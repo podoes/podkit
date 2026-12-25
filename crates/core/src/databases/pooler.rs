@@ -468,7 +468,7 @@ async fn deploy(
 	client: &AgentClient,
 ) -> AppResult<()> {
 	let spec = spec(s, instance_id, database, pooler, password).await?;
-	let team = crate::quotas::service::team_of_project(&s.db, database.project_id)
+	let team = crate::projects::team_of(&s.db, database.project_id)
 		.await?
 		.ok_or(ServerError::NotFound)?;
 	let admitted = crate::quotas::guard::deploy(&s.db, team, &spec).await?;

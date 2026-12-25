@@ -153,6 +153,9 @@ pub enum ItemKind {
 	Model,
 	ModelFile,
 	CronTask,
+	Sandbox,
+	/// A data volume no application mounts.
+	Volume,
 }
 
 impl ItemKind {
@@ -166,6 +169,8 @@ impl ItemKind {
 			Self::Model => "model",
 			Self::ModelFile => "model file",
 			Self::CronTask => "scheduled task",
+			Self::Sandbox => "sandbox",
+			Self::Volume => "volume",
 		}
 	}
 }

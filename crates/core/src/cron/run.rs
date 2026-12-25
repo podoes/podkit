@@ -19,6 +19,7 @@ use crate::logs::JobLog;
 use crate::networks::attach::{Home, for_resource};
 use crate::networks::{self, ResourceKind};
 use crate::notifications::event::{Event as Notice, EventKind, clip};
+use crate::projects;
 use crate::servers::Server;
 use crate::state::AppState;
 use crate::{deployments, registries, scope, volumes};
@@ -130,7 +131,7 @@ pub async fn run(
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the task was deleted"))?;
-	let team = crate::quotas::service::team_of_project(&state.db, task.project_id)
+	let team = projects::team_of(&state.db, task.project_id)
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the task's project no longer exists"))?;
@@ -273,9 +274,7 @@ async fn load_server(state: &AppState, task: &CronTask) -> Result<Server, JobFai
 }
 
 async fn team_of(state: &AppState, task: &CronTask) -> Result<TeamId, JobFailure> {
-	sqlx::query_scalar::<_, TeamId>("SELECT team_id FROM projects WHERE id = $1")
-		.bind(task.project_id)
-		.fetch_optional(&state.db)
+	projects::team_of(&state.db, task.project_id)
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("project not found"))
@@ -535,11 +534,7 @@ async fn emit(
 	run: &CronRun,
 	message: Option<&str>,
 ) {
-	let team = match sqlx::query_scalar::<_, TeamId>("SELECT team_id FROM projects WHERE id = $1")
-		.bind(task.project_id)
-		.fetch_optional(&state.db)
-		.await
-	{
+	let team = match projects::team_of(&state.db, task.project_id).await {
 		Ok(Some(team)) => team,
 		Ok(None) => return,
 		Err(e) => {

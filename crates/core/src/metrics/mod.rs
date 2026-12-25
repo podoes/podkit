@@ -98,7 +98,7 @@ pub struct ServerPoint {
 	pub vram_used: Option<i64>,
 }
 
-/// One reading of an application, database, model or stack. `at` is unix seconds.
+/// One reading of an application, database, model, stack or storage bucket. `at` is unix seconds.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ResourcePoint {
 	pub at: i64,
@@ -113,6 +113,7 @@ pub enum Kind {
 	Database,
 	Model,
 	Stack,
+	Bucket,
 }
 
 impl Kind {
@@ -123,6 +124,7 @@ impl Kind {
 			Self::Database => "database",
 			Self::Model => "model",
 			Self::Stack => "stack",
+			Self::Bucket => "bucket",
 		}
 	}
 }

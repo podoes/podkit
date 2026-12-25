@@ -76,9 +76,7 @@ pub async fn run(
 }
 
 async fn team_of(state: &AppState, project: ProjectId) -> Result<TeamId, JobFailure> {
-	sqlx::query_scalar::<_, TeamId>("SELECT team_id FROM projects WHERE id = $1")
-		.bind(project)
-		.fetch_optional(&state.db)
+	crate::projects::team_of(&state.db, project)
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("project not found"))
@@ -172,7 +170,7 @@ async fn deploy(
 	spec: &proto::DeploySpec,
 ) -> Result<String, JobFailure> {
 	let JobCtx { state, cancel, .. } = *cx;
-	let team = crate::quotas::service::team_of_project(&state.db, app.project_id)
+	let team = crate::projects::team_of(&state.db, app.project_id)
 		.await
 		.map_err(|e| failed(e.to_string()))?
 		.ok_or_else(|| failed("the application's project no longer exists"))?;

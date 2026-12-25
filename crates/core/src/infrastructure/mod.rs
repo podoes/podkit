@@ -5,4 +5,4 @@
 
 pub mod service;
 pub mod setup;
-mod store;
+pub(crate) mod store;

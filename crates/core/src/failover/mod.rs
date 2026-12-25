@@ -425,10 +425,9 @@ pub(crate) async fn mode_of(db: &PgPool, app: ApplicationId) -> Result<Mode, sql
 }
 
 async fn team_of(db: &PgPool, app: &Application) -> Result<TeamId, sqlx::Error> {
-	sqlx::query_scalar("SELECT team_id FROM projects WHERE id = $1")
-		.bind(app.project_id)
-		.fetch_one(db)
-		.await
+	crate::projects::team_of(db, app.project_id)
+		.await?
+		.ok_or(sqlx::Error::RowNotFound)
 }
 
 /// The server that takes the application, or why none can. Every other server of the
@@ -529,10 +528,8 @@ async fn announce(state: &AppState, server: ServerId) {
 	};
 	let rows = sqlx::query_as::<_, (String, bool)>(
 		"SELECT 'application ' || name, failover = 'auto' FROM applications WHERE server_id = $1
-		UNION ALL SELECT 'database ' || name, FALSE FROM databases WHERE server_id = $1
-		UNION ALL SELECT 'storage bucket ' || name, FALSE FROM buckets WHERE server_id = $1
-		UNION ALL SELECT 'stack ' || name, FALSE FROM stacks WHERE server_id = $1
-		UNION ALL SELECT 'model ' || name, FALSE FROM models WHERE server_id = $1
+		UNION ALL SELECT label || ' ' || name, FALSE FROM project_resources
+			WHERE server_id = $1 AND kind IN ('database', 'bucket', 'stack', 'model')
 		ORDER BY 1",
 	)
 	.bind(server)

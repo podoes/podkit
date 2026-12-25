@@ -857,7 +857,7 @@ pub async fn create_alert(
 			}
 			let target = if matches!(
 				kind.as_str(),
-				"application" | "database" | "model" | "stack"
+				"application" | "database" | "model" | "stack" | "bucket"
 			) {
 				hooks::by_kind(db, &kind, id).await
 			} else {
@@ -973,7 +973,7 @@ pub async fn remove_alert(
 #[derive(Debug, Clone, Default)]
 pub struct AlertTargets {
 	pub servers: Vec<(i64, String)>,
-	/// `(kind, id, name)` with kind one of application, database, model, stack.
+	/// `(kind, id, name)` with kind one of application, database, model, stack, bucket.
 	pub resources: Vec<(String, i64, String)>,
 }
 
@@ -987,10 +987,8 @@ pub async fn alert_targets(db: &PgPool, user: UserId, team: TeamId) -> AppResult
 	.fetch_all(db)
 	.await?;
 	let resources = sqlx::query_as::<_, (String, i64, String)>(
-		"SELECT 'application', a.id, a.name FROM applications a JOIN projects p ON p.id = a.project_id WHERE p.team_id = $1
-		UNION ALL SELECT 'database', d.id, d.name FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
-		UNION ALL SELECT 'model', m.id, m.name FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1
-		UNION ALL SELECT 'stack', s.id, s.name FROM stacks s JOIN projects p ON p.id = s.project_id WHERE p.team_id = $1
+		"SELECT r.kind, r.id, r.name FROM project_resources r JOIN projects p ON p.id = r.project_id
+		WHERE p.team_id = $1 AND r.kind IN ('application', 'database', 'model', 'stack', 'bucket')
 		ORDER BY 3, 1",
 	)
 	.bind(team)

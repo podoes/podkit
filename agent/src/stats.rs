@@ -485,7 +485,7 @@ pub fn parse_nvidia_usage(text: &str) -> Option<(f64, u64)> {
 }
 
 /// The podkit resource behind a `podkit.service` label: `app-<id>`,
-/// `db-<id>`, `model-<id>` or `stack-<id>-<service>`.
+/// `db-<id>`, `model-<id>`, `bucket-<id>` or `stack-<id>-<service>`.
 #[must_use]
 pub fn resource_of(service: &str) -> Option<ResourceRef> {
 	let (kind, rest) = service.split_once('-')?;
@@ -493,6 +493,7 @@ pub fn resource_of(service: &str) -> Option<ResourceRef> {
 		"app" => ("application", rest, None),
 		"db" => ("database", rest, None),
 		"model" => ("model", rest, None),
+		"bucket" => ("bucket", rest, None),
 		"stack" => {
 			let (id, name) = rest.split_once('-')?;
 			if name.is_empty() {
@@ -657,6 +658,8 @@ mod tests {
 			("application", 76_699_709_579_710_464, None)
 		);
 		assert_eq!(resource_of("db-5").unwrap().kind, "database");
+		let bucket = resource_of("bucket-7").unwrap();
+		assert_eq!((bucket.kind.as_str(), bucket.id), ("bucket", 7));
 		assert_eq!(resource_of("model-9").unwrap().kind, "model");
 		let s = resource_of("stack-12-web-api").unwrap();
 		assert_eq!((s.kind.as_str(), s.id), ("stack", 12));

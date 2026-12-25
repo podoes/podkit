@@ -135,7 +135,7 @@ pub(crate) async fn provision(
 	.map_err(|e| db_failure(&e))?;
 
 	let spec = full_spec(state, job.id.0, database).await?;
-	let team = crate::quotas::service::team_of_project(&state.db, database.project_id)
+	let team = crate::projects::team_of(&state.db, database.project_id)
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the database's project no longer exists"))?;
