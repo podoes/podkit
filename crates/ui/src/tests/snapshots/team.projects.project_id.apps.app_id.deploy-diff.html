@@ -1,0 +1,134 @@
+event: datastar-patch-elements
+data: elements <div id="deploy-body" class="flex flex-col gap-4">
+<p class="text-sm text-muted-foreground">Nothing has been deployed successfully yet, so everything below is new.</p>
+<div class="flex flex-col gap-1">
+<p class="text-sm font-medium">Source</p>
+<p class="text-sm">
+<code class="break-all">https://forge.example.com/shop/storefront at main</code>
+</p>
+</div>
+<div class="flex flex-col gap-1">
+<p class="text-sm font-medium">Environment variables</p>
+<ul class="list-disc pl-5 text-sm">
+<li>
+<span class="font-medium">Added: </span>
+<code>API_KEY</code>, <code>DATABASE_URL</code>, <code>LOG_LEVEL</code>, <code>MCP_TOOLS_KEY</code>, <code>MCP_TOOLS_URL</code>, <code>PODKIT_MCP_SERVERS</code>, <code>REGION</code>
+</li>
+</ul>
+<p class="text-xs text-muted-foreground">Names only; values are never shown.</p>
+</div>
+<div class="flex flex-col gap-1">
+<p class="text-sm font-medium">Settings</p>
+<ul class="list-disc pl-5 text-sm">
+<li>
+<span class="font-medium">canary: </span>off</li>
+<li>
+<span class="font-medium">cpu limit: </span>1.5 cores</li>
+<li>
+<span class="font-medium">domains: </span>storefront.127-0-0-1.sslip.io</li>
+<li>
+<span class="font-medium">health check: </span>Http { path: &quot;/healthz&quot;, status: 200, port: 8080 }</li>
+<li>
+<span class="font-medium">memory limit: </span>512 MB</li>
+<li>
+<span class="font-medium">replicas: </span>1</li>
+<li>
+<span class="font-medium">sleep when idle: </span>off</li>
+</ul>
+</div>
+</div>
+
+event: datastar-patch-signals
+data: signals {"_action_error":""}
+
+
+<!-- app_id 2: 200 -->
+event: datastar-patch-elements
+data: elements <div id="deploy-body" class="flex flex-col gap-4">
+<p class="text-sm text-muted-foreground">Nothing has been deployed successfully yet, so everything below is new.</p>
+<div class="flex flex-col gap-1">
+<p class="text-sm font-medium">Source</p>
+<p class="text-sm">
+<code class="break-all">ghcr.io/shop/worker:1.2</code>
+</p>
+</div>
+<div class="flex flex-col gap-1">
+<p class="text-sm font-medium">Environment variables</p>
+<ul class="list-disc pl-5 text-sm">
+<li>
+<span class="font-medium">Added: </span>
+<code>API_KEY</code>, <code>REGION</code>
+</li>
+</ul>
+<p class="text-xs text-muted-foreground">Names only; values are never shown.</p>
+</div>
+<div class="flex flex-col gap-1">
+<p class="text-sm font-medium">Settings</p>
+<ul class="list-disc pl-5 text-sm">
+<li>
+<span class="font-medium">canary: </span>off</li>
+<li>
+<span class="font-medium">cpu limit: </span>none</li>
+<li>
+<span class="font-medium">domains: </span>worker.127-0-0-1.sslip.io</li>
+<li>
+<span class="font-medium">health check: </span>off</li>
+<li>
+<span class="font-medium">memory limit: </span>none</li>
+<li>
+<span class="font-medium">replicas: </span>2 (surge 1, unavailable 0)</li>
+<li>
+<span class="font-medium">sleep when idle: </span>off</li>
+</ul>
+</div>
+</div>
+
+event: datastar-patch-signals
+data: signals {"_action_error":""}
+
+
+<!-- app_id 3: 200 -->
+event: datastar-patch-elements
+data: elements <div id="deploy-body" class="flex flex-col gap-4">
+<p class="text-sm text-muted-foreground">Nothing has been deployed successfully yet, so everything below is new.</p>
+<div class="flex flex-col gap-1">
+<p class="text-sm font-medium">Source</p>
+<p class="text-sm">
+<code class="break-all">https://github.com/traefik/whoami at master</code>
+</p>
+</div>
+<div class="flex flex-col gap-1">
+<p class="text-sm font-medium">Environment variables</p>
+<ul class="list-disc pl-5 text-sm">
+<li>
+<span class="font-medium">Added: </span>
+<code>REGION</code>
+</li>
+</ul>
+<p class="text-xs text-muted-foreground">Names only; values are never shown.</p>
+</div>
+<div class="flex flex-col gap-1">
+<p class="text-sm font-medium">Settings</p>
+<ul class="list-disc pl-5 text-sm">
+<li>
+<span class="font-medium">canary: </span>off</li>
+<li>
+<span class="font-medium">cpu limit: </span>none</li>
+<li>
+<span class="font-medium">domains: </span>preview.10-0-0-10.sslip.io</li>
+<li>
+<span class="font-medium">health check: </span>off</li>
+<li>
+<span class="font-medium">memory limit: </span>none</li>
+<li>
+<span class="font-medium">replicas: </span>1</li>
+<li>
+<span class="font-medium">sleep when idle: </span>off</li>
+</ul>
+</div>
+</div>
+
+event: datastar-patch-signals
+data: signals {"_action_error":""}
+
+

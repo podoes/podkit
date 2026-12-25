@@ -1,0 +1,31 @@
+event: datastar-patch-elements
+data: elements <div id="tailnet-card">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Tailscale</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-check-row">
+<input id="tn-expose" type="checkbox" switch role="switch" class="ui-switch" disabled>
+<div class="min-w-0">
+<label for="tn-expose" class="ui-check-title">Expose on the tailnet</label>
+<small>Reachable at an https address from your devices on Tailscale, with no public route.</small>
+</div>
+</div>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">No auth key is stored yet. Add one in Settings, then come back here.</div>
+<a href="/teams/1/settings/tailscale" class="ui-button ui-button-outline ui-button-sm">Settings → Tailscale</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+

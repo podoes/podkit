@@ -8,6 +8,7 @@
 //!
 //! Each streaming entry point sends exactly one terminal event on `tx`.
 
+use proto::names;
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::sync::Arc;
@@ -20,21 +21,23 @@ use flate2::write::GzEncoder;
 use futures_util::StreamExt;
 use proto::{
 	Event, PitrBaseRequest, PitrFinishRequest, PitrPlan, PitrRelaxRequest, PitrRestoreRequest,
-	Stream, UploadRequest, WalList, WalSegment, WalShip, WalShipRequest, WalShipResult, WalShipped,
+	UploadRequest, WalList, WalSegment, WalShip, WalShipRequest, WalShipResult, WalShipped,
 };
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 use tokio::sync::mpsc;
 
 use crate::Ctx;
+use crate::backup::system_log;
 use crate::backup::{
 	DumpSink, Exec, StderrLines, TempFile, backups_dir, body_prefix, create_private_file, download,
 	drain_output, exec_sh, exit_code, exit_failure, forward_stderr, hex, http_error,
 	next_restore_seq,
 };
 use crate::model_download::{ensure_image, valid_ref};
+use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman, summary_name};
-use crate::volume_backup::Helper;
+use crate::volume_backup::helper_guard;
 
 /// Where Postgres archives its WAL, inside the container.
 pub const SPOOL: &str = "/wal-spool";
@@ -315,7 +318,7 @@ async fn base_inner(
 	// The server trusts local connections, as the image's own scripts rely on.
 	let cmd = r#"pg_basebackup -U "$POSTGRES_USER" -D - -Ft -X none --checkpoint=fast"#;
 	let mut exec = exec_sh(&ctx.docker, container, cmd.to_owned(), false).await?;
-	log(tx, "running pg_basebackup".to_owned()).await?;
+	system_log(tx, "running pg_basebackup".to_owned()).await?;
 
 	let (chunk_tx, chunk_rx) = mpsc::channel::<Bytes>(16);
 	let writer = tokio::task::spawn_blocking(move || write_base(file, chunk_rx));
@@ -385,15 +388,6 @@ async fn base_inner(
 }
 
 // --- restore ---
-
-async fn log(tx: &mpsc::Sender<Event>, line: String) -> Result<(), String> {
-	tx.send(Event::Log {
-		stream: Stream::System,
-		line,
-	})
-	.await
-	.map_err(|_| "client disconnected".to_owned())
-}
 
 /// Streams the body of `resp` into the stdin of `script` in the helper. Fails with the
 /// download's error, else the script's.
@@ -467,8 +461,8 @@ async fn start_helper(
 	data_volume: &str,
 	wal_volume: Option<&str>,
 	data_path: &str,
-) -> Result<(String, Helper), String> {
-	let name = format!("podkit-pitr-{}", next_restore_seq());
+) -> Result<(String, OneOff), String> {
+	let name = names::Helper::Pitr(next_restore_seq()).name();
 	// A helper left by a crashed agent would hold the name.
 	podman
 		.remove(&name)
@@ -488,10 +482,7 @@ async fn start_helper(
 		})
 		.await
 		.map_err(|e| format!("helper create failed: {e}"))?;
-	let guard = Helper {
-		podman: podman.clone(),
-		name: name.clone(),
-	};
+	let guard = helper_guard(podman.clone(), &name);
 	podman
 		.start(&name)
 		.await
@@ -559,7 +550,7 @@ pub async fn prepare(
 	)
 	.await?;
 
-	log(tx, "unpacking the base backup".to_owned()).await?;
+	system_log(tx, "unpacking the base backup".to_owned()).await?;
 	let base = download(&ctx.http, &plan.base_url).await?;
 	exec_feed(
 		ctx,
@@ -570,7 +561,7 @@ pub async fn prepare(
 	)
 	.await?;
 
-	log(tx, format!("fetching {} WAL files", plan.wal.len())).await?;
+	system_log(tx, format!("fetching {} WAL files", plan.wal.len())).await?;
 	for wal in &plan.wal {
 		let resp = download(&ctx.http, &wal.url).await?;
 		exec_feed(
@@ -658,7 +649,7 @@ async fn relax_inner(
 		_ => return Err("more WAL needs a valid WAL volume".to_owned()),
 	};
 	let podman = ctx.podman();
-	let prefix = format!("podkit-{}-", req.service);
+	let prefix = names::replica_prefix(&req.service);
 	let newest = podman
 		.list(&prefix)
 		.await
@@ -684,7 +675,7 @@ async fn relax_inner(
 	if req.wal.is_empty()
 		&& let Some(at) = tail.as_deref().and_then(last_commit_time)
 	{
-		log(
+		system_log(
 			tx,
 			format!(
 				"the last transaction in the archive committed at {at}, before the target: the new database is as of then, not as of the target"
@@ -703,7 +694,7 @@ async fn relax_inner(
 	)
 	.await?;
 	if wal_volume.is_some() {
-		log(
+		system_log(
 			tx,
 			format!(
 				"the archive holds {} more WAL files after what was fetched; adding them",
@@ -724,7 +715,7 @@ async fn relax_inner(
 		}
 		return Ok(());
 	}
-	log(
+	system_log(
 		tx,
 		"the archive ends before the target time; replaying to its end".to_owned(),
 	)
@@ -767,7 +758,7 @@ pub async fn wait_recovered(
 	timeout: Duration,
 	tx: &mpsc::Sender<Event>,
 ) -> Result<(), String> {
-	log(
+	system_log(
 		tx,
 		"waiting for the server to replay the WAL and promote".to_owned(),
 	)

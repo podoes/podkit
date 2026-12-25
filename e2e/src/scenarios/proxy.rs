@@ -9,11 +9,9 @@ use super::common::{Deployed, create_app, expect_page, server_active, set_proxy}
 use super::containers::{PODGATE, TRAEFIK, proxies};
 use super::servers::enroll;
 use crate::ctx::{Ctx, until};
+use crate::remote::AS_PODKIT;
 
 const NODE: &str = "rootless";
-
-/// `rootless` runs its agent as a user unit that restarts itself two seconds after it dies.
-pub(super) const AGENT: &str = "cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) systemctl --user";
 
 /// An application behind Traefik is reached through podgate after the server switches to it,
 /// and through Traefik again after the switch back. A switch whose agent dies in the middle ends
@@ -81,7 +79,7 @@ async fn killed_midway(ctx: &Ctx, id: &Value, app: &Deployed) -> Result<()> {
 			.ssh(
 				NODE,
 				&format!(
-					"{AGENT} kill --signal=KILL podkit-agent.service && {AGENT} stop podkit-agent.service"
+					"{AS_PODKIT} systemctl --user kill --signal=KILL podkit-agent.service && {AS_PODKIT} systemctl --user stop podkit-agent.service"
 				),
 			)
 			.await
@@ -132,7 +130,10 @@ async fn failure_audited(ctx: &Ctx, id: &Value) -> Result<()> {
 /// status check does not apply it, and the next deploy does.
 async fn chosen_while_down(ctx: &Ctx, id: &Value, app: &Deployed) -> Result<()> {
 	ctx.nodes
-		.ssh(NODE, &format!("{AGENT} stop podkit-agent.service"))
+		.ssh(
+			NODE,
+			&format!("{AS_PODKIT} systemctl --user stop podkit-agent.service"),
+		)
 		.await
 		.context("stop the agent")?;
 	let answer = ctx
@@ -200,7 +201,10 @@ async fn settled(ctx: &Ctx, id: &Value) -> Result<()> {
 
 async fn start_agent(ctx: &Ctx) -> Result<()> {
 	ctx.nodes
-		.ssh(NODE, &format!("{AGENT} start podkit-agent.service"))
+		.ssh(
+			NODE,
+			&format!("{AS_PODKIT} systemctl --user start podkit-agent.service"),
+		)
 		.await
 		.context("start the agent")
 		.map(drop)

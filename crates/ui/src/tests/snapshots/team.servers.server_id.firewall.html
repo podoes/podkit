@@ -1,0 +1,620 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;fw_note&quot;:&quot;&quot;,&quot;fw_port&quot;:&quot;&quot;,&quot;fw_proto&quot;:&quot;tcp&quot;,&quot;fw_source&quot;:&quot;&quot;,&quot;fw_ssh&quot;:&quot;10.0.0.0/8&quot;}">
+<div class="ui-stack">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-srv-title">
+<h1>local</h1>
+<span id="server-badge">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Local</span>
+</div>
+<p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
+</div>
+<div class="ui-page-actions">
+</div>
+</header>
+<nav aria-label="Server sections" class="ui-tabs">
+<a href="/teams/1/servers/1" class="ui-tab">Overview</a>
+<a href="/teams/1/servers/1/containers" class="ui-tab">Containers</a>
+<a href="/teams/1/servers/1/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/servers/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/servers/1/firewall" class="ui-tab ui-tab-on" aria-current="page">Firewall</a>
+<a href="/teams/1/servers/1/settings" class="ui-tab">Settings</a>
+</nav>
+</div>
+<div id="firewall-body" class="ui-stack">
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>podkit cannot talk to the firewall helper.</b> The agent did not answer.</div>
+</div>
+<section id="firewall-rules" class="ui-card" aria-labelledby="fw-rules-title">
+<div class="ui-card-h">
+<h2 id="fw-rules-title" class="ui-card-title">local rules</h2>
+<div class="ui-card-action">
+<span class="ui-tag ui-tag-warning">Helper not answering</span>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="ui-infra-note">Always open besides these: replies to connections that are already open, loopback and ping. Everything else coming in is dropped, including ports that containers publish: they are filtered before Podman's forwarding. SSH sessions open when you apply stay open, podkit's own among them.</p>
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="firewall-rules-table-caption" id="firewall-rules-table">
+<table class="ui-table">
+<caption id="firewall-rules-table-caption" class="ui-visually-hidden">Firewall rules</caption>
+<thead>
+<tr>
+<th scope="col">Port</th>
+<th scope="col">Source</th>
+<th scope="col">Target</th>
+<th scope="col">Action</th>
+<th scope="col">Rule from</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="ui-mono">443/tcp</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">ingress</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">podkit</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">80/tcp</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">ingress</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">podkit</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">22/tcp</span>
+</th>
+<td data-label="Source">
+<span class="ui-mono">10.0.0.0/8</span>
+</td>
+<td data-label="Target">SSH</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">you</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">8080/tcp</span>
+</th>
+<td data-label="Source">
+<span class="ui-mono">10.0.0.0/8</span>
+</td>
+<td data-label="Target">admin panel</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">you</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-ghost ui-button-icon" data-on:click="@post('/teams/1/servers/1/firewall/allow/1/delete')" data-indicator:_busy data-attr:disabled="$_busy">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>
+<span class="sr-only">Remove tcp 8080 from 10.0.0.0/8</span>
+</button>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">*</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">everything else</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-danger">Deny</span>
+</td>
+<td data-label="Rule from">default</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<section class="ui-card" aria-labelledby="fw-add-title">
+<div class="ui-card-h">
+<h2 id="fw-add-title" class="ui-card-title">Add an allow</h2>
+</div>
+<div class="ui-card-b">
+<form id="firewall-add" class="ui-fw-form" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/allow')">
+<div class="ui-field-group">
+<label for="fw-proto" class="ui-label">Protocol</label>
+<select id="fw-proto" class="ui-field ui-select" data-bind:fw_proto>
+<option value="tcp">TCP</option>
+<option value="udp">UDP</option>
+</select>
+</div>
+<div class="ui-field-group">
+<label for="fw-port" class="ui-label">Port</label>
+<input id="fw-port" class="ui-field" type="number" inputmode="numeric" min="1" max="65535" data-bind:fw_port>
+</div>
+<div class="ui-field-group">
+<label for="fw-source" class="ui-label">From (optional)</label>
+<input id="fw-source" class="ui-field" type="text" autocomplete="off" spellcheck="false" placeholder="Anywhere, or 10.0.0.0/24" data-bind:fw_source>
+</div>
+<div class="ui-field-group">
+<label for="fw-note" class="ui-label">Note</label>
+<input id="fw-note" class="ui-field" type="text" maxlength="80" autocomplete="off" data-bind:fw_note>
+</div>
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_busy data-attr:disabled="$_busy">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add allow</button>
+</form>
+</div>
+</section>
+<section class="ui-card" aria-labelledby="fw-ssh-title">
+<div class="ui-card-h">
+<h2 id="fw-ssh-title" class="ui-card-title">SSH sources</h2>
+</div>
+<div class="ui-card-b">
+<form id="firewall-ssh" class="ui-stack" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/ssh')">
+<div class="ui-field-group">
+<label for="fw-ssh" class="ui-label">Limit SSH to these ranges</label>
+<textarea id="fw-ssh" class="ui-field ui-textarea font-mono text-sm" rows="2" spellcheck="false" aria-describedby="fw-ssh-help" data-bind:fw_ssh>
+</textarea>
+<small id="fw-ssh-help" class="text-xs text-muted-foreground">One per line or separated by commas. Empty means anywhere. The source of every SSH session open when you apply is allowed too, so a typo cannot lock you out; it stays allowed until the next apply, and the preview lists those sources.</small>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {fw_ssh: $fw_ssh})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($fw_ssh !== $_initial.fw_ssh)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$fw_ssh !== $_initial.fw_ssh].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$fw_ssh = $_initial.fw_ssh; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</section>
+<dialog id="firewall-install" class="ui-dialog" closedby="any" aria-labelledby="firewall-install-title" aria-describedby="firewall-install-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="firewall-install-title" class="ui-dialog-title">Install the firewall helper?</h2>
+<p id="firewall-install-description" class="ui-dialog-desc">A small program that runs as root and owns one nftables table.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>podkit re-runs the server's bootstrap. It uploads <code>podkit-firewall</code> to <code>/usr/local/lib/podkit</code>, owned by root, and starts it as a systemd service, using <code>sudo</code> over the SSH login (or directly when that login is root).</p>
+<p class="text-sm text-muted-foreground">The login needs passwordless sudo. If it fails, the bootstrap log on the Overview page says why. Nothing is blocked until you apply rules.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/servers/1/firewall/install')" data-indicator:_busy data-attr:disabled="$_busy">Install</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;fw_note&quot;:&quot;&quot;,&quot;fw_port&quot;:&quot;&quot;,&quot;fw_proto&quot;:&quot;tcp&quot;,&quot;fw_source&quot;:&quot;&quot;,&quot;fw_ssh&quot;:&quot;10.0.0.0/8&quot;}">
+<div class="ui-stack">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-srv-title">
+<h1>local</h1>
+<span id="server-badge">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Local</span>
+</div>
+<p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
+</div>
+<div class="ui-page-actions">
+</div>
+</header>
+<nav aria-label="Server sections" class="ui-tabs">
+<a href="/teams/1/servers/1" class="ui-tab">Overview</a>
+<a href="/teams/1/servers/1/containers" class="ui-tab">Containers</a>
+<a href="/teams/1/servers/1/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/servers/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/servers/1/firewall" class="ui-tab ui-tab-on" aria-current="page">Firewall</a>
+<a href="/teams/1/servers/1/settings" class="ui-tab">Settings</a>
+</nav>
+</div>
+<div id="firewall-body" class="ui-stack">
+<div class="ui-banner ui-banner-info" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
+<use href="/static/icons.svg?v=HASH#info">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>You can only read this firewall.</b> This is the podkit host, one machine for every team: only the instance administrator changes its firewall.</div>
+</div>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>podkit cannot talk to the firewall helper.</b> The agent did not answer.</div>
+</div>
+<section id="firewall-rules" class="ui-card" aria-labelledby="fw-rules-title">
+<div class="ui-card-h">
+<h2 id="fw-rules-title" class="ui-card-title">local rules</h2>
+<div class="ui-card-action">
+<span class="ui-tag ui-tag-warning">Helper not answering</span>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="ui-infra-note">Always open besides these: replies to connections that are already open, loopback and ping. Everything else coming in is dropped, including ports that containers publish: they are filtered before Podman's forwarding. SSH sessions open when you apply stay open, podkit's own among them.</p>
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="firewall-rules-table-caption" id="firewall-rules-table">
+<table class="ui-table">
+<caption id="firewall-rules-table-caption" class="ui-visually-hidden">Firewall rules</caption>
+<thead>
+<tr>
+<th scope="col">Port</th>
+<th scope="col">Source</th>
+<th scope="col">Target</th>
+<th scope="col">Action</th>
+<th scope="col">Rule from</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="ui-mono">443/tcp</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">ingress</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">podkit</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">80/tcp</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">ingress</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">podkit</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">22/tcp</span>
+</th>
+<td data-label="Source">
+<span class="ui-mono">10.0.0.0/8</span>
+</td>
+<td data-label="Target">SSH</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">you</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">8080/tcp</span>
+</th>
+<td data-label="Source">
+<span class="ui-mono">10.0.0.0/8</span>
+</td>
+<td data-label="Target">admin panel</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">you</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">*</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">everything else</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-danger">Deny</span>
+</td>
+<td data-label="Rule from">default</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<section class="ui-card" aria-labelledby="fw-ssh-title">
+<div class="ui-card-h">
+<h2 id="fw-ssh-title" class="ui-card-title">SSH sources</h2>
+</div>
+<div class="ui-card-b">
+<form id="firewall-ssh" class="ui-stack" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/ssh')">
+<div class="ui-field-group">
+<label for="fw-ssh" class="ui-label">Limit SSH to these ranges</label>
+<textarea id="fw-ssh" class="ui-field ui-textarea font-mono text-sm" rows="2" spellcheck="false" disabled aria-describedby="fw-ssh-help" data-bind:fw_ssh>
+</textarea>
+<small id="fw-ssh-help" class="text-xs text-muted-foreground">One per line or separated by commas. Empty means anywhere. The source of every SSH session open when you apply is allowed too, so a typo cannot lock you out; it stays allowed until the next apply, and the preview lists those sources.</small>
+</div>
+</form>
+</div>
+</section>
+</div>
+</div>
+</main>
+<!-- server_id 10: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;fw_note&quot;:&quot;&quot;,&quot;fw_port&quot;:&quot;&quot;,&quot;fw_proto&quot;:&quot;tcp&quot;,&quot;fw_source&quot;:&quot;&quot;,&quot;fw_ssh&quot;:&quot;&quot;}">
+<div class="ui-stack">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-srv-title">
+<h1>edge-fra</h1>
+<span id="server-badge">
+<span class="ui-badge" data-status="unreachable">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Unreachable</span>
+</span>
+</span>
+</div>
+<p class="ui-lede">Linux · 10.0.0.10:22</p>
+</div>
+<div class="ui-page-actions">
+</div>
+</header>
+<nav aria-label="Server sections" class="ui-tabs">
+<a href="/teams/1/servers/10" class="ui-tab">Overview</a>
+<a href="/teams/1/servers/10/containers" class="ui-tab">Containers</a>
+<a href="/teams/1/servers/10/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/servers/10/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/servers/10/firewall" class="ui-tab ui-tab-on" aria-current="page">Firewall</a>
+<a href="/teams/1/servers/10/settings" class="ui-tab">Settings</a>
+</nav>
+</div>
+<div id="firewall-body" class="ui-stack">
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>podkit cannot talk to the firewall helper.</b> Podkit cannot reach the agent of this server.</div>
+</div>
+<section id="firewall-rules" class="ui-card" aria-labelledby="fw-rules-title">
+<div class="ui-card-h">
+<h2 id="fw-rules-title" class="ui-card-title">edge-fra rules</h2>
+<div class="ui-card-action">
+<span class="ui-tag ui-tag-warning">Helper not answering</span>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="ui-infra-note">Always open besides these: replies to connections that are already open, loopback and ping. Everything else coming in is dropped, including ports that containers publish: they are filtered before Podman's forwarding. SSH sessions open when you apply stay open, podkit's own among them.</p>
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="firewall-rules-table-caption" id="firewall-rules-table">
+<table class="ui-table">
+<caption id="firewall-rules-table-caption" class="ui-visually-hidden">Firewall rules</caption>
+<thead>
+<tr>
+<th scope="col">Port</th>
+<th scope="col">Source</th>
+<th scope="col">Target</th>
+<th scope="col">Action</th>
+<th scope="col">Rule from</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="ui-mono">443/tcp</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">ingress</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">podkit</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">80/tcp</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">ingress</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">podkit</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">22/tcp</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">SSH</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">podkit</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">*</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">everything else</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-danger">Deny</span>
+</td>
+<td data-label="Rule from">default</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<section class="ui-card" aria-labelledby="fw-add-title">
+<div class="ui-card-h">
+<h2 id="fw-add-title" class="ui-card-title">Add an allow</h2>
+</div>
+<div class="ui-card-b">
+<form id="firewall-add" class="ui-fw-form" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/firewall/allow')">
+<div class="ui-field-group">
+<label for="fw-proto" class="ui-label">Protocol</label>
+<select id="fw-proto" class="ui-field ui-select" data-bind:fw_proto>
+<option value="tcp">TCP</option>
+<option value="udp">UDP</option>
+</select>
+</div>
+<div class="ui-field-group">
+<label for="fw-port" class="ui-label">Port</label>
+<input id="fw-port" class="ui-field" type="number" inputmode="numeric" min="1" max="65535" data-bind:fw_port>
+</div>
+<div class="ui-field-group">
+<label for="fw-source" class="ui-label">From (optional)</label>
+<input id="fw-source" class="ui-field" type="text" autocomplete="off" spellcheck="false" placeholder="Anywhere, or 10.0.0.0/24" data-bind:fw_source>
+</div>
+<div class="ui-field-group">
+<label for="fw-note" class="ui-label">Note</label>
+<input id="fw-note" class="ui-field" type="text" maxlength="80" autocomplete="off" data-bind:fw_note>
+</div>
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_busy data-attr:disabled="$_busy">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add allow</button>
+</form>
+</div>
+</section>
+<section class="ui-card" aria-labelledby="fw-ssh-title">
+<div class="ui-card-h">
+<h2 id="fw-ssh-title" class="ui-card-title">SSH sources</h2>
+</div>
+<div class="ui-card-b">
+<form id="firewall-ssh" class="ui-stack" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/firewall/ssh')">
+<div class="ui-field-group">
+<label for="fw-ssh" class="ui-label">Limit SSH to these ranges</label>
+<textarea id="fw-ssh" class="ui-field ui-textarea font-mono text-sm" rows="2" spellcheck="false" aria-describedby="fw-ssh-help" data-bind:fw_ssh>
+</textarea>
+<small id="fw-ssh-help" class="text-xs text-muted-foreground">One per line or separated by commas. Empty means anywhere. The source of every SSH session open when you apply is allowed too, so a typo cannot lock you out; it stays allowed until the next apply, and the preview lists those sources.</small>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {fw_ssh: $fw_ssh})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($fw_ssh !== $_initial.fw_ssh)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$fw_ssh !== $_initial.fw_ssh].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$fw_ssh = $_initial.fw_ssh; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</section>
+<dialog id="firewall-install" class="ui-dialog" closedby="any" aria-labelledby="firewall-install-title" aria-describedby="firewall-install-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="firewall-install-title" class="ui-dialog-title">Install the firewall helper?</h2>
+<p id="firewall-install-description" class="ui-dialog-desc">A small program that runs as root and owns one nftables table.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>podkit re-runs the server's bootstrap. It uploads <code>podkit-firewall</code> to <code>/usr/local/lib/podkit</code>, owned by root, and starts it as a systemd service, using <code>sudo</code> over the SSH login (or directly when that login is root).</p>
+<p class="text-sm text-muted-foreground">The login needs passwordless sudo. If it fails, the bootstrap log on the Overview page says why. Nothing is blocked until you apply rules.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/servers/10/firewall/install')" data-indicator:_busy data-attr:disabled="$_busy">Install</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+</main>

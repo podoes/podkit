@@ -1,0 +1,374 @@
+event: datastar-patch-elements
+data: elements <div id="app-header" class="flex flex-col gap-4">
+<div class="ui-apphead">
+<div class="ui-apphead-id">
+<div class="ui-apphead-title">
+<h1>storefront</h1>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+<a class="ui-sev-group" href="/teams/1/projects/1/apps/1/security" title="1 critical (1 act now)" aria-label="Security: 1 critical (1 act now)">
+<span class="ui-sev" data-level="critical">
+<span class="ui-sev-mark" aria-hidden="true">
+</span>
+<span>Critical</span>
+</span>
+<span class="ui-sev-act" title="Listed as actively exploited, or likely to be and severe">Act now</span>
+</a>
+</div>
+<div class="ui-head-sub">
+<a href="http://storefront.127-0-0-1.sslip.io:8088" class="ui-head-url" target="_blank" rel="noopener noreferrer">
+<span class="truncate">storefront.127-0-0-1.sslip.io:8088</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+<span class="ui-head-ref">shop/storefront, main</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<button id="app-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for storefront" command="toggle-popover" commandfor="app-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="app-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="app-menu-trigger">
+<div class="ui-menu-label">Application</div>
+<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/apps/1/restart')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Restart</button>
+<button type="button" class="ui-menu-item" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-up-right">
+<use href="/static/icons.svg?v=HASH#arrow-up-right">
+</use>
+</svg>Promote</button>
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>Move to another server</button>
+<hr>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+<button type="button" class="ui-button ui-button-ghost ui-app-secondary" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<button type="button" class="ui-button ui-button-outline" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
+<use href="/static/icons.svg?v=HASH#undo-2">
+</use>
+</svg>Roll back</button>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-phone-head" class="ui-phone-head">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+<div>
+<p>
+<b>storefront</b>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</p>
+<p class="ui-head-ref">shop/storefront @ main</p>
+</div>
+</div>
+
+
+<!-- viewer: 200 -->
+event: datastar-patch-elements
+data: elements <div id="app-header" class="flex flex-col gap-4">
+<div class="ui-apphead">
+<div class="ui-apphead-id">
+<div class="ui-apphead-title">
+<h1>storefront</h1>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+<a class="ui-sev-group" href="/teams/1/projects/1/apps/1/security" title="1 critical (1 act now)" aria-label="Security: 1 critical (1 act now)">
+<span class="ui-sev" data-level="critical">
+<span class="ui-sev-mark" aria-hidden="true">
+</span>
+<span>Critical</span>
+</span>
+<span class="ui-sev-act" title="Listed as actively exploited, or likely to be and severe">Act now</span>
+</a>
+</div>
+<div class="ui-head-sub">
+<a href="http://storefront.127-0-0-1.sslip.io:8088" class="ui-head-url" target="_blank" rel="noopener noreferrer">
+<span class="truncate">storefront.127-0-0-1.sslip.io:8088</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+<span class="ui-head-ref">shop/storefront, main</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-phone-head" class="ui-phone-head">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+<div>
+<p>
+<b>storefront</b>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</p>
+<p class="ui-head-ref">shop/storefront @ main</p>
+</div>
+</div>
+
+
+<!-- app_id 2: 200 -->
+event: datastar-patch-elements
+data: elements <div id="app-header" class="flex flex-col gap-4">
+<div class="ui-apphead">
+<div class="ui-apphead-id">
+<div class="ui-apphead-title">
+<h1>worker</h1>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Crashed</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<a href="http://worker.127-0-0-1.sslip.io:8088" class="ui-head-url" target="_blank" rel="noopener noreferrer">
+<span class="truncate">worker.127-0-0-1.sslip.io:8088</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+<span class="ui-head-ref">ghcr.io/shop/worker:1.2</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<button id="app-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for worker" command="toggle-popover" commandfor="app-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="app-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="app-menu-trigger">
+<div class="ui-menu-label">Application</div>
+<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/apps/2/restart')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Restart</button>
+<button type="button" class="ui-menu-item" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-up-right">
+<use href="/static/icons.svg?v=HASH#arrow-up-right">
+</use>
+</svg>Promote</button>
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>Move to another server</button>
+<hr>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+<button type="button" class="ui-button ui-button-ghost ui-app-secondary" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="rollback-dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
+<use href="/static/icons.svg?v=HASH#undo-2">
+</use>
+</svg>Roll back</button>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-phone-head" class="ui-phone-head">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+<div>
+<p>
+<b>worker</b>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Crashed</span>
+</span>
+</p>
+<p class="ui-head-ref">ghcr.io/shop/worker:1.2</p>
+</div>
+</div>
+
+
+<!-- app_id 3: 200 -->
+event: datastar-patch-elements
+data: elements <div id="app-header" class="flex flex-col gap-4">
+<div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/apps/3/header')">
+</div>
+<div class="ui-apphead">
+<div class="ui-apphead-id">
+<div class="ui-apphead-title">
+<h1>preview</h1>
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Queued…</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<a href="http://preview.10-0-0-10.sslip.io:8088" class="ui-head-url" target="_blank" rel="noopener noreferrer">
+<span class="truncate">preview.10-0-0-10.sslip.io:8088</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+<span class="ui-head-ref">traefik/whoami, master</span>
+<span>edge-fra</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<button id="app-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for preview" command="toggle-popover" commandfor="app-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="app-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="app-menu-trigger">
+<div class="ui-menu-label">Application</div>
+<button type="button" class="ui-menu-item" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Restart</button>
+<button type="button" class="ui-menu-item" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-up-right">
+<use href="/static/icons.svg?v=HASH#arrow-up-right">
+</use>
+</svg>Promote</button>
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>Move to another server</button>
+<hr>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+<button type="button" class="ui-button ui-button-ghost ui-app-secondary" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<button type="button" class="ui-button ui-button-outline" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
+<use href="/static/icons.svg?v=HASH#undo-2">
+</use>
+</svg>Roll back</button>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-phone-head" class="ui-phone-head">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="github">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#github">
+</use>
+</svg>
+</span>
+<div>
+<p>
+<b>preview</b>
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Queued…</span>
+</span>
+</p>
+<p class="ui-head-ref">traefik/whoami @ master</p>
+</div>
+</div>
+
+

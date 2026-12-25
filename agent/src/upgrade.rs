@@ -13,40 +13,39 @@
 //! [`mark_served`] records on this server which volumes a database has served clients from,
 //! so a control plane restored from a backup cannot have one deleted as if it had not.
 
+use proto::names;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use bollard::Docker;
-use bollard::container::LogOutput;
-use bollard::exec::{CreateExecOptions, StartExecResults};
-use futures_util::StreamExt;
-use proto::{Event, Stream, UpgradeDatabase, UpgradeProbe, UpgradeProbeRequest, UpgradeRunRequest};
+use bollard::exec::CreateExecOptions;
+use proto::{Event, UpgradeDatabase, UpgradeProbe, UpgradeProbeRequest, UpgradeRunRequest};
 use serde::Deserialize;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::Ctx;
-use crate::backup::{exit_code, next_restore_seq};
+use crate::backup::system_log;
+use crate::backup::{exec_start, finish_exec, next_restore_seq};
 use crate::drill::valid_image;
 use crate::model_download::{ensure_image, valid_ref};
 use crate::podman::{ContainerSpec, Podman, summary_name};
 
 /// Every container of an upgrade starts with this.
-pub const NAME_PREFIX: &str = "podkit-upgrade-";
 const LABEL: &str = "podkit.upgrade";
 /// How long a clean shutdown may take before Podman kills the server.
 const STOP_TIMEOUT_S: i32 = 600;
 const READY_TIMEOUT: Duration = Duration::from_mins(10);
 
 fn source_name(database: i64) -> String {
-	format!("{NAME_PREFIX}src-{database}")
+	names::Helper::UpgradeSource(database).name()
 }
 
 fn target_name(database: i64) -> String {
-	format!("{NAME_PREFIX}dst-{database}")
+	names::Helper::UpgradeTarget(database).name()
 }
 
 // --- volumes that served ---
@@ -191,7 +190,7 @@ async fn remove_containers(podman: &Podman, database: i64) -> Result<(), String>
 
 /// Removes what an agent that died in the middle of an upgrade left running.
 pub async fn sweep(podman: &Podman) {
-	let containers = match podman.list(NAME_PREFIX).await {
+	let containers = match podman.list(names::UPGRADE_PREFIX).await {
 		Ok(list) => list,
 		Err(e) => {
 			tracing::warn!(error = %e, "cannot list upgrade containers");
@@ -215,49 +214,28 @@ async fn exec(
 	env: &[(&str, &str)],
 	stdin: Option<&str>,
 ) -> Result<(i64, String, String), String> {
-	let created = docker
-		.create_exec(
-			container,
-			CreateExecOptions::<String> {
-				attach_stdin: Some(stdin.is_some()),
-				attach_stdout: Some(true),
-				attach_stderr: Some(true),
-				env: Some(env.iter().map(|(k, v)| format!("{k}={v}")).collect()),
-				cmd: Some(vec!["sh".to_owned(), "-c".to_owned(), script.to_owned()]),
-				..Default::default()
-			},
-		)
-		.await
-		.map_err(|e| format!("create exec in {container}: {e}"))?;
-	let StartExecResults::Attached {
-		mut output,
-		mut input,
-	} = docker
-		.start_exec(&created.id, None)
-		.await
-		.map_err(|e| format!("start exec in {container}: {e}"))?
-	else {
-		return Err("exec started detached".to_owned());
+	let options = CreateExecOptions {
+		attach_stdin: Some(stdin.is_some()),
+		attach_stdout: Some(true),
+		attach_stderr: Some(true),
+		env: Some(env.iter().map(|(k, v)| format!("{k}={v}")).collect()),
+		cmd: Some(vec!["sh".to_owned(), "-c".to_owned(), script.to_owned()]),
+		..Default::default()
 	};
+	let mut exec = exec_start(docker, container, options).await?;
 	if let Some(stdin) = stdin {
-		input
+		exec.input
 			.write_all(stdin.as_bytes())
 			.await
 			.map_err(|e| format!("cannot write to {container}: {e}"))?;
-		input
+		exec.input
 			.shutdown()
 			.await
 			.map_err(|e| format!("cannot write to {container}: {e}"))?;
 	}
-	let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
-	while let Some(item) = output.next().await {
-		match item.map_err(|e| format!("exec stream: {e}"))? {
-			LogOutput::StdErr { message } => stderr.extend_from_slice(&message),
-			other => stdout.extend_from_slice(&other.into_bytes()),
-		}
-	}
+	let (code, stdout, stderr) = finish_exec(docker, &exec.id, exec.output).await?;
 	Ok((
-		exit_code(docker, &created.id).await?,
+		code,
 		String::from_utf8_lossy(&stdout).into_owned(),
 		String::from_utf8_lossy(&stderr).into_owned(),
 	))
@@ -373,7 +351,7 @@ async fn image_extensions(ctx: &Ctx, image: &str) -> Result<Vec<String>, String>
 	drop(tx);
 	let _ = drain.await;
 	pulled?;
-	let name = format!("{NAME_PREFIX}probe-{}", next_restore_seq());
+	let name = names::Helper::UpgradeProbe(next_restore_seq()).name();
 	podman
 		.remove(&name)
 		.await
@@ -598,15 +576,6 @@ fn validate(req: &UpgradeRunRequest) -> Result<(), String> {
 	Ok(())
 }
 
-async fn log(tx: &mpsc::Sender<Event>, line: impl Into<String>) -> Result<(), String> {
-	tx.send(Event::Log {
-		stream: Stream::System,
-		line: line.into(),
-	})
-	.await
-	.map_err(|_| "client disconnected".to_owned())
-}
-
 /// Stops the database cleanly and removes its containers, so no client can reach it and
 /// nothing restarts it.
 async fn stop_database(ctx: &Ctx, database: i64) -> Result<(), String> {
@@ -689,7 +658,7 @@ async fn run_inner(
 		ensure_image(&podman, image, tx).await?;
 	}
 
-	log(tx, "stopping the database; clients are refused from now on").await?;
+	system_log(tx, "stopping the database; clients are refused from now on").await?;
 	stop_database(ctx, id).await?;
 
 	podman
@@ -699,7 +668,7 @@ async fn run_inner(
 
 	let source = source_name(id);
 	let target = target_name(id);
-	log(tx, "starting the old server with no network").await?;
+	system_log(tx, "starting the old server with no network").await?;
 	start_source(&podman, req, &source).await?;
 	let old = Server {
 		container: &source,
@@ -716,10 +685,10 @@ async fn run_inner(
 		));
 	}
 
-	log(tx, "starting the new server on an empty volume").await?;
+	system_log(tx, "starting the new server on an empty volume").await?;
 	start_target(&podman, req, &target, &source).await?;
 
-	log(tx, "copying every database, role and setting").await?;
+	system_log(tx, "copying every database, role and setting").await?;
 	let env = [
 		("DB_USER", req.user.as_str()),
 		("PGPASSWORD", req.password.as_str()),
@@ -729,7 +698,7 @@ async fn run_inner(
 		return Err(format!("the copy failed: {}", error_line(&stderr)));
 	}
 
-	log(tx, "analyzing the new databases").await?;
+	system_log(tx, "analyzing the new databases").await?;
 	let (code, _, stderr) = exec(
 		&ctx.docker,
 		&target,
@@ -742,14 +711,14 @@ async fn run_inner(
 		return Err(format!("ANALYZE failed: {}", error_line(&stderr)));
 	}
 
-	log(tx, "comparing row counts and sequences").await?;
+	system_log(tx, "comparing row counts and sequences").await?;
 	let new = Server {
 		container: &target,
 		port: "5433",
 		..old
 	};
 	let (databases, tables) = verify(&ctx.docker, old, new).await?;
-	log(
+	system_log(
 		tx,
 		format!("the copy matches: {databases} databases, {tables} tables"),
 	)
@@ -1186,3 +1155,6 @@ SQL",
 		assert!(!shown.contains("secret"), "{shown}");
 	}
 }
+
+#[cfg(test)]
+mod exec_tests;

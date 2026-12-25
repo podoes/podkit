@@ -1,0 +1,391 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{_loading: false, _error: ''}">
+<header class="ui-page-head">
+<div class="ui-head-id">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="monogram" data-h="3">Mc</span>
+<div class="ui-page-title">
+<p class="ui-eyebrow">MCP server · Shop</p>
+<h1>tools</h1>
+<ul class="ui-chips" aria-label="MCP server details">
+<li>
+<span class="ui-tag ui-tag-success">Running</span>
+</li>
+<li>
+<span class="ui-tag ui-tag-neutral">http</span>
+</li>
+<li>
+<span class="ui-tag ui-tag-neutral">local</span>
+</li>
+</ul>
+</div>
+</div>
+<div class="ui-page-actions">
+<a href="/teams/1/projects/1/apps/4" class="ui-button ui-button-outline">Deploys and settings</a>
+</div>
+</header>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Connection</h2>
+<p class="ui-card-sub">Linked applications reach the server through the gateway with a key of their own. It is never routed to the internet.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-facts">
+<div class="ui-fact">
+<dt>Gateway URL</dt>
+<dd>
+<code>http://llm.podkit.internal:8088/mcp/tools</code>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Transport</dt>
+<dd>Streamable HTTP, served by the image</dd>
+</div>
+<div class="ui-fact">
+<dt>Endpoint</dt>
+<dd>
+<code>/mcp</code> on port <code>8000</code>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Command</dt>
+<dd>Not used</dd>
+</div>
+</dl>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Tools</h2>
+<p class="ui-card-sub">Asked from the running server, through the gateway, when you press the button.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/mcp/4/tools')" data-indicator:_loading data-attr:disabled="$_loading">List tools</button>
+</div>
+<div id="mcp-tools">
+<p class="text-sm text-muted-foreground">Not loaded yet.</p>
+</div>
+</div>
+</div>
+</div>
+<div id="mcp-links">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Linked applications</h2>
+<p class="ui-card-sub">Link an application from its MCP page. It gets the URL and its key on its next deploy.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="flex flex-col" aria-label="Linked applications">
+<li class="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 text-sm first:border-t-0 first:pt-0">
+<a class="font-medium hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/mcp/4/unlink?app=1')">Unlink</button>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Usage</h2>
+<p class="ui-card-sub">Requests the gateway forwarded in the last 7 days, per key.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Nothing has used this server in the last 7 days.</h2>
+<p class="ui-empty-text">Requests through the gateway show up here, per key.</p>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Log</h2>
+<p class="ui-card-sub">The server's own output.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-logbox" data-signals="{_live: true, _follow: true, _q: '', _copied: false}">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<span class="ui-logbar-live" role="status">
+<span class="ui-dot ui-dot-progress" data-class:ui-dot-progress="$_live" data-class:ui-dot-neutral="!$_live" aria-hidden="true">
+</span>
+<span data-text="$_live ? 'Live' : 'Ended'">Live</span>
+</span>
+<div class="ui-logbar-end">
+<label class="ui-check text-xs text-muted-foreground">
+<input type="checkbox" class="ui-checkbox" data-bind:_follow>Follow</label>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const root = document.getElementById('runtime-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span data-text="$_copied ? 'Copied' : 'Copy'">Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-logbar-filter">
+<div class="ui-seg" role="group" aria-label="Show log levels">
+<button type="button" class="ui-seg-btn" aria-pressed="true" data-on:click="const s = document.getElementById('runtime-log-scroll'); delete s.dataset.filter; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">All</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('runtime-log-scroll'); s.dataset.filter = 'INFO'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Info</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('runtime-log-scroll'); s.dataset.filter = 'WARN'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Warn</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('runtime-log-scroll'); s.dataset.filter = 'ERR'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Error</button>
+</div>
+<div class="ui-field-icon ui-logbar-search">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<input type="search" class="ui-field" autocomplete="off" placeholder="Search the log" aria-label="Search the server log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('runtime-log-scroll')._apply()">
+</div>
+</div>
+</div>
+<div id="runtime-log-scroll" class="ui-log" tabindex="0" role="region" aria-label="Server log" data-init="const apply = () =&gt; { const q = ($_q || '').toLowerCase(); if (q !== '' || el._filtered) { for (const l of el.firstElementChild.children) l.hidden = q !== '' &amp;&amp; !l.textContent.toLowerCase().includes(q); el._filtered = q !== '' } if ($_follow) el.scrollTop = el.scrollHeight }; el._apply = apply; new MutationObserver(apply).observe(el, {childList: true, subtree: true})">
+<div id="runtime-log" data-init="@get('/teams/1/projects/1/apps/4/logs/stream?tail=200&amp;follow=1')">
+</div>
+<p class="ui-log-none">No lines match. Change the level or the search.</p>
+</div>
+<p class="sr-only" role="status" data-text="$_copied ? 'Copied the log' : ''">
+</p>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{_loading: false, _error: ''}">
+<header class="ui-page-head">
+<div class="ui-head-id">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="monogram" data-h="3">Mc</span>
+<div class="ui-page-title">
+<p class="ui-eyebrow">MCP server · Shop</p>
+<h1>tools</h1>
+<ul class="ui-chips" aria-label="MCP server details">
+<li>
+<span class="ui-tag ui-tag-success">Running</span>
+</li>
+<li>
+<span class="ui-tag ui-tag-neutral">http</span>
+</li>
+<li>
+<span class="ui-tag ui-tag-neutral">local</span>
+</li>
+</ul>
+</div>
+</div>
+<div class="ui-page-actions">
+<a href="/teams/1/projects/1/apps/4" class="ui-button ui-button-outline">Deploys and settings</a>
+</div>
+</header>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Connection</h2>
+<p class="ui-card-sub">Linked applications reach the server through the gateway with a key of their own. It is never routed to the internet.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-facts">
+<div class="ui-fact">
+<dt>Gateway URL</dt>
+<dd>
+<code>http://llm.podkit.internal:8088/mcp/tools</code>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Transport</dt>
+<dd>Streamable HTTP, served by the image</dd>
+</div>
+<div class="ui-fact">
+<dt>Endpoint</dt>
+<dd>
+<code>/mcp</code> on port <code>8000</code>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Command</dt>
+<dd>Not used</dd>
+</div>
+</dl>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Tools</h2>
+<p class="ui-card-sub">Asked from the running server, through the gateway, when you press the button.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div id="mcp-tools">
+<p class="text-sm text-muted-foreground">Not loaded yet.</p>
+</div>
+</div>
+</div>
+</div>
+<div id="mcp-links">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Linked applications</h2>
+<p class="ui-card-sub">Link an application from its MCP page. It gets the URL and its key on its next deploy.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="flex flex-col" aria-label="Linked applications">
+<li class="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 text-sm first:border-t-0 first:pt-0">
+<a class="font-medium hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Usage</h2>
+<p class="ui-card-sub">Requests the gateway forwarded in the last 7 days, per key.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Nothing has used this server in the last 7 days.</h2>
+<p class="ui-empty-text">Requests through the gateway show up here, per key.</p>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Log</h2>
+<p class="ui-card-sub">The server's own output.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-logbox" data-signals="{_live: true, _follow: true, _q: '', _copied: false}">
+<div class="ui-logbar">
+<div class="ui-logbar-main">
+<span class="ui-logbar-live" role="status">
+<span class="ui-dot ui-dot-progress" data-class:ui-dot-progress="$_live" data-class:ui-dot-neutral="!$_live" aria-hidden="true">
+</span>
+<span data-text="$_live ? 'Live' : 'Ended'">Live</span>
+</span>
+<div class="ui-logbar-end">
+<label class="ui-check text-xs text-muted-foreground">
+<input type="checkbox" class="ui-checkbox" data-bind:_follow>Follow</label>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const root = document.getElementById('runtime-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span data-text="$_copied ? 'Copied' : 'Copy'">Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-logbar-filter">
+<div class="ui-seg" role="group" aria-label="Show log levels">
+<button type="button" class="ui-seg-btn" aria-pressed="true" data-on:click="const s = document.getElementById('runtime-log-scroll'); delete s.dataset.filter; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">All</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('runtime-log-scroll'); s.dataset.filter = 'INFO'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Info</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('runtime-log-scroll'); s.dataset.filter = 'WARN'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Warn</button>
+<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('runtime-log-scroll'); s.dataset.filter = 'ERR'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Error</button>
+</div>
+<div class="ui-field-icon ui-logbar-search">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<input type="search" class="ui-field" autocomplete="off" placeholder="Search the log" aria-label="Search the server log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('runtime-log-scroll')._apply()">
+</div>
+</div>
+</div>
+<div id="runtime-log-scroll" class="ui-log" tabindex="0" role="region" aria-label="Server log" data-init="const apply = () =&gt; { const q = ($_q || '').toLowerCase(); if (q !== '' || el._filtered) { for (const l of el.firstElementChild.children) l.hidden = q !== '' &amp;&amp; !l.textContent.toLowerCase().includes(q); el._filtered = q !== '' } if ($_follow) el.scrollTop = el.scrollHeight }; el._apply = apply; new MutationObserver(apply).observe(el, {childList: true, subtree: true})">
+<div id="runtime-log" data-init="@get('/teams/1/projects/1/apps/4/logs/stream?tail=200&amp;follow=1')">
+</div>
+<p class="ui-log-none">No lines match. Change the level or the search.</p>
+</div>
+<p class="sr-only" role="status" data-text="$_copied ? 'Copied the log' : ''">
+</p>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- app_id 2: 404 -->
+<main id="main" tabindex="-1" class="ui-page">
+<section class="ui-nf" aria-labelledby="nf-t">
+<p class="ui-nf-code">404</p>
+<h1 id="nf-t">This page isn’t here</h1>
+<p class="ui-lede ui-nf-path">Nothing matches <code>/teams/1/projects/1/mcp/2</code>. It may have been deleted or renamed, or it belongs to another team.</p>
+<div class="ui-page-actions">
+<a class="ui-button ui-button-default" href="/teams/1/projects">
+<span>Go to projects</span>
+</a>
+<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
+<use href="/static/icons.svg?v=HASH#arrow-left">
+</use>
+</svg>
+<span>Go back</span>
+</button>
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<span>Search</span>
+<kbd class="ui-kbd">Ctrl K</kbd>
+</button>
+</div>
+</section>
+</main>
+<!-- app_id 3: 404 -->
+<main id="main" tabindex="-1" class="ui-page">
+<section class="ui-nf" aria-labelledby="nf-t">
+<p class="ui-nf-code">404</p>
+<h1 id="nf-t">This page isn’t here</h1>
+<p class="ui-lede ui-nf-path">Nothing matches <code>/teams/1/projects/1/mcp/3</code>. It may have been deleted or renamed, or it belongs to another team.</p>
+<div class="ui-page-actions">
+<a class="ui-button ui-button-default" href="/teams/1/projects">
+<span>Go to projects</span>
+</a>
+<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
+<use href="/static/icons.svg?v=HASH#arrow-left">
+</use>
+</svg>
+<span>Go back</span>
+</button>
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<span>Search</span>
+<kbd class="ui-kbd">Ctrl K</kbd>
+</button>
+</div>
+</section>
+</main>

@@ -10,6 +10,7 @@
 //! lives in a guard's `Drop`, because the handler's future is dropped without being polled
 //! again.
 
+use proto::names;
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
@@ -22,6 +23,8 @@ use proto::{CronRunRequest, CronTarget, Event, NetworkAttach, RegistryAuth, Stre
 use tokio::sync::mpsc;
 
 use crate::Ctx;
+use crate::backup::exit_code_within;
+use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman};
 
 /// Longest line sent on; the server clips again.
@@ -50,7 +53,7 @@ pub async fn run(ctx: Arc<Ctx>, req: CronRunRequest, tx: mpsc::Sender<Event>) {
 			egress,
 		} => {
 			let task = Container {
-				name: format!("podkit-cron-{}", req.run_id),
+				name: names::Helper::Cron(req.run_id).name(),
 				labels: vec![("podkit.cron".to_owned(), req.run_id.to_string())],
 				image,
 				auth,
@@ -263,7 +266,7 @@ async fn run_exec(
 	}
 	send(tx, lines.finish()).await?;
 
-	let code = exit_code(docker, &created.id).await;
+	let code = exit_code_within(docker, &created.id, EXIT_WAIT).await;
 	// Done: nothing left to kill. Only the pid file is.
 	guard.armed = false;
 	let _ = quiet_exec(
@@ -277,26 +280,6 @@ async fn run_exec(
 	)
 	.await;
 	code
-}
-
-/// Podman can report `running` for a moment after the output closes.
-async fn exit_code(docker: &Docker, exec_id: &str) -> Result<i64, String> {
-	let deadline = tokio::time::Instant::now() + EXIT_WAIT;
-	loop {
-		let info = docker
-			.inspect_exec(exec_id)
-			.await
-			.map_err(|e| format!("inspect exec: {e}"))?;
-		if info.running != Some(true) {
-			return info
-				.exit_code
-				.ok_or_else(|| "exec exit code unavailable".to_owned());
-		}
-		if tokio::time::Instant::now() >= deadline {
-			return Err("exec still running after its output closed".to_owned());
-		}
-		tokio::time::sleep(Duration::from_millis(100)).await;
-	}
 }
 
 // ----- container ------------------------------------------------------------------------
@@ -314,24 +297,6 @@ pub(crate) struct Container {
 	pub(crate) cpu_cores: Option<f64>,
 	pub(crate) volumes: Vec<VolumeMount>,
 	pub(crate) egress: Option<Box<proto::Egress>>,
-}
-
-/// Removes the container however the run ends.
-struct ContainerGuard {
-	podman: Podman,
-	name: String,
-}
-
-impl Drop for ContainerGuard {
-	fn drop(&mut self) {
-		let podman = self.podman.clone();
-		let name = std::mem::take(&mut self.name);
-		tokio::spawn(async move {
-			if let Err(e) = podman.remove(&name).await {
-				tracing::warn!(container = %name, error = %e, "removing a one-off container failed");
-			}
-		});
-	}
 }
 
 fn validate(task: &Container) -> Result<(), String> {
@@ -437,10 +402,10 @@ pub(crate) async fn run_container(
 		egress: task.egress.as_deref().cloned(),
 		..Default::default()
 	};
-	let _guard = ContainerGuard {
-		podman: podman.clone(),
-		name: name.clone(),
-	};
+	let mut guard = OneOff::new(podman.clone(), |name, e| {
+		tracing::warn!(container = %name, error = %e, "removing a one-off container failed");
+	});
+	guard.arm(name.clone());
 	crate::sources::create(podman, spec, &task.volumes).await?;
 	podman
 		.start(&name)

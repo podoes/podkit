@@ -12,7 +12,6 @@ use std::net::Ipv4Addr;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 
-use futures_util::StreamExt;
 use proto::TunnelCredentials;
 use sha2::{Digest, Sha256};
 use tracing::info;
@@ -206,17 +205,7 @@ pub async fn ensure_running(
 			.await
 			.map_err(|e| format!("removing the old cloudflared failed: {e}"))?;
 	}
-	if podman
-		.inspect_image(IMAGE)
-		.await
-		.map_err(|e| format!("image check failed: {e}"))?
-		.is_none()
-	{
-		let mut pull = std::pin::pin!(podman.pull_image(IMAGE));
-		while let Some(item) = pull.next().await {
-			item.map_err(|e| format!("image pull failed: {e}"))?;
-		}
-	}
+	podman.pull_if_missing(IMAGE).await?;
 	podman
 		.create_container(container_spec(ip, &token_hash, &dir(data_dir)))
 		.await

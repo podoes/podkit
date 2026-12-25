@@ -1,0 +1,345 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" data-logo="docker" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Compose stack</p>
+<div class="ui-reshead-title">
+<h1>observability</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>1 service</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/stacks/1/compose">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Edit compose</a>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/1/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for observability" command="toggle-popover" commandfor="stack-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="stack-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
+<a href="/teams/1/projects/1/stacks/1/compose" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Compose file</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Logs</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>Environment</a>
+<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/1/stop')" data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<hr>
+<a href="/teams/1/projects/1/stacks/1/advanced" class="ui-menu-item ui-menu-item-danger">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Remove stack</a>
+</div>
+</div>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<nav aria-label="Stack sections" class="ui-tabs">
+<a href="/teams/1/projects/1/stacks/1" class="ui-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/1/compose" class="ui-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="ui-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/1/domains" class="ui-tab ui-tab-on" aria-current="page">Domains</a>
+<a href="/teams/1/projects/1/stacks/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/1/deployments" class="ui-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/1/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/1/networks" class="ui-tab">Settings</a>
+</nav>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;h0&quot;:&quot;grafana.example.com&quot;,&quot;p0&quot;:&quot;3000&quot;}">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Domains</h2>
+<p class="ui-card-sub">Route a hostname to a service. It starts answering after the next deploy.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="flex flex-col gap-6">
+<li class="flex flex-col gap-3" data-service="grafana">
+<div class="flex flex-wrap items-center gap-3">
+<span class="font-mono text-sm font-medium">grafana</span>
+<span class="ui-tag ui-tag-success">Running</span>
+<a class="inline-flex items-center gap-1 text-sm hover:underline" href="http://grafana.example.com:8088" target="_blank" rel="noopener noreferrer">grafana.example.com<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+</div>
+<form class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem_auto]" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/1/domains/grafana')">
+<label class="flex flex-col gap-2 text-sm font-medium">
+<span class="sr-only">Hostname for grafana</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" placeholder="app.example.com" data-bind="h0">
+</label>
+<label class="flex flex-col gap-2 text-sm font-medium">
+<span class="sr-only">Container port for grafana</span>
+<input class="ui-field" type="text" inputmode="numeric" placeholder="Port (auto)" data-bind="p0">
+</label>
+<div class="flex items-center gap-2">
+<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Save</button>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/stacks/1/domains/grafana/clear')">Remove</button>
+</div>
+</form>
+</li>
+</ul>
+<p class="mt-4 text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" data-logo="docker" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Compose stack</p>
+<div class="ui-reshead-title">
+<h1>observability</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>1 service</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<nav aria-label="Stack sections" class="ui-tabs">
+<a href="/teams/1/projects/1/stacks/1" class="ui-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/1/compose" class="ui-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="ui-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/1/domains" class="ui-tab ui-tab-on" aria-current="page">Domains</a>
+<a href="/teams/1/projects/1/stacks/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/1/deployments" class="ui-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/1/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/1/networks" class="ui-tab">Settings</a>
+</nav>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;h0&quot;:&quot;grafana.example.com&quot;,&quot;p0&quot;:&quot;3000&quot;}">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Domains</h2>
+<p class="ui-card-sub">Route a hostname to a service. It starts answering after the next deploy.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="flex flex-col gap-6">
+<li class="flex flex-col gap-3" data-service="grafana">
+<div class="flex flex-wrap items-center gap-3">
+<span class="font-mono text-sm font-medium">grafana</span>
+<span class="ui-tag ui-tag-success">Running</span>
+<a class="inline-flex items-center gap-1 text-sm hover:underline" href="http://grafana.example.com:8088" target="_blank" rel="noopener noreferrer">grafana.example.com<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<use href="/static/icons.svg?v=HASH#external-link">
+</use>
+</svg>
+</a>
+</div>
+</li>
+</ul>
+<p class="mt-4 text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- stack_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" data-logo="docker" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Compose stack</p>
+<div class="ui-reshead-title">
+<h1>broken</h1>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>1 service</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/stacks/2/compose">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Edit compose</a>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/2/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for broken" command="toggle-popover" commandfor="stack-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="stack-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
+<a href="/teams/1/projects/1/stacks/2/compose" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Compose file</a>
+<a href="/teams/1/projects/1/stacks/2/logs" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Logs</a>
+<a href="/teams/1/projects/1/stacks/2/env" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>Environment</a>
+<button type="button" class="ui-menu-item" disabled data-on:click="@post('/teams/1/projects/1/stacks/2/stop')" data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<hr>
+<a href="/teams/1/projects/1/stacks/2/advanced" class="ui-menu-item ui-menu-item-danger">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Remove stack</a>
+</div>
+</div>
+</div>
+</div>
+<div data-status-message>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>This stack failed.</b> port already in use</div>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<nav aria-label="Stack sections" class="ui-tabs">
+<a href="/teams/1/projects/1/stacks/2" class="ui-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/2/compose" class="ui-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/2/env" class="ui-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/2/domains" class="ui-tab ui-tab-on" aria-current="page">Domains</a>
+<a href="/teams/1/projects/1/stacks/2/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/2/deployments" class="ui-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/2/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/2/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/2/networks" class="ui-tab">Settings</a>
+</nav>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;h0&quot;:&quot;&quot;,&quot;p0&quot;:&quot;&quot;}">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Domains</h2>
+<p class="ui-card-sub">Route a hostname to a service. It starts answering after the next deploy.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="flex flex-col gap-6">
+<li class="flex flex-col gap-3" data-service="web">
+<div class="flex flex-wrap items-center gap-3">
+<span class="font-mono text-sm font-medium">web</span>
+<span class="ui-tag ui-tag-danger">Failed</span>
+</div>
+<form class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem_auto]" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/2/domains/web')">
+<label class="flex flex-col gap-2 text-sm font-medium">
+<span class="sr-only">Hostname for web</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" placeholder="app.example.com" data-bind="h0">
+</label>
+<label class="flex flex-col gap-2 text-sm font-medium">
+<span class="sr-only">Container port for web</span>
+<input class="ui-field" type="text" inputmode="numeric" placeholder="Port (auto)" data-bind="p0">
+</label>
+<div class="flex items-center gap-2">
+<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Save</button>
+</div>
+</form>
+</li>
+</ul>
+<p class="mt-4 text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+</div>
+</div>
+</main>

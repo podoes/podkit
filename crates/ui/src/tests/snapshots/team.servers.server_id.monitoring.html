@@ -1,0 +1,194 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<div class="ui-stack">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-srv-title">
+<h1>local</h1>
+<span id="server-badge">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Local</span>
+</div>
+<p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
+</div>
+<div class="ui-page-actions">
+</div>
+</header>
+<nav aria-label="Server sections" class="ui-tabs">
+<a href="/teams/1/servers/1" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
+<a href="/teams/1/servers/1/containers" class="ui-tab">Containers</a>
+<a href="/teams/1/servers/1/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/servers/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/servers/1/firewall" class="ui-tab">Firewall</a>
+<a href="/teams/1/servers/1/settings" class="ui-tab">Settings</a>
+</nav>
+</div>
+<section id="metrics" aria-labelledby="metrics-title" class="flex flex-col gap-4" data-signals="{_tables: false}" data-on-interval__duration.30s="document.hidden || @get('/teams/1/servers/1/monitoring/charts?range=1h')" data-on:visibilitychange__window="document.hidden || @get('/teams/1/servers/1/monitoring/charts?range=1h')">
+<div class="ui-range-bar">
+<h2 id="metrics-title" class="ui-sec-h">Metrics</h2>
+<div class="ui-range-tools">
+<nav aria-label="Time range" class="ui-range">
+<a href="/teams/1/servers/1/monitoring?range=1h" class="ui-range-link" aria-current="true">1h</a>
+<a href="/teams/1/servers/1/monitoring?range=24h" class="ui-range-link">24h</a>
+<a href="/teams/1/servers/1/monitoring?range=7d" class="ui-range-link">7d</a>
+</nav>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" aria-pressed="false" data-on:click="$_tables = !$_tables" data-attr:aria-pressed="$_tables ? 'true' : 'false'">Data tables</button>
+</div>
+</div>
+<div id="metrics-body" class="flex flex-col gap-4">
+<div class="grid gap-x-8 gap-y-8 lg:grid-cols-2" data-class="{'lg:grid-cols-2': !$_tables}">
+<figure id="chart-cpu" class="flex flex-col gap-2">
+<figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+<h3 id="chart-cpu-title" class="text-sm font-medium">CPU</h3>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-2" aria-hidden="true">
+</span>CPU</span>
+</div>
+</figcaption>
+<p id="chart-cpu-summary" class="flex h-32 items-center justify-center rounded-[length:var(--r-md)] border border-dashed border-border px-4 text-center text-sm text-muted-foreground">No readings in this range yet. podkit samples every 30 seconds.</p>
+</figure>
+<figure id="chart-memory" class="flex flex-col gap-2">
+<figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+<h3 id="chart-memory-title" class="text-sm font-medium">Memory</h3>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-1" aria-hidden="true">
+</span>Used</span>
+</div>
+</figcaption>
+<p id="chart-memory-summary" class="flex h-32 items-center justify-center rounded-[length:var(--r-md)] border border-dashed border-border px-4 text-center text-sm text-muted-foreground">No readings in this range yet. podkit samples every 30 seconds.</p>
+</figure>
+<figure id="chart-disk" class="flex flex-col gap-2">
+<figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+<h3 id="chart-disk-title" class="text-sm font-medium">Disk</h3>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-3" aria-hidden="true">
+</span>Used</span>
+</div>
+</figcaption>
+<p id="chart-disk-summary" class="flex h-32 items-center justify-center rounded-[length:var(--r-md)] border border-dashed border-border px-4 text-center text-sm text-muted-foreground">No readings in this range yet. podkit samples every 30 seconds.</p>
+</figure>
+<figure id="chart-network" class="flex flex-col gap-2">
+<figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+<h3 id="chart-network-title" class="text-sm font-medium">Network</h3>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-1" aria-hidden="true">
+</span>Received</span>
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-3" aria-hidden="true">
+</span>Sent</span>
+</div>
+</figcaption>
+<p id="chart-network-summary" class="flex h-32 items-center justify-center rounded-[length:var(--r-md)] border border-dashed border-border px-4 text-center text-sm text-muted-foreground">No readings in this range yet. podkit samples every 30 seconds.</p>
+</figure>
+</div>
+<p class="text-xs text-muted-foreground">Updated TIME UTC. Refreshes every 30 seconds while this tab is visible.</p>
+</div>
+</section>
+</div>
+</main>
+<!-- server_id 10: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<div class="ui-stack">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-srv-title">
+<h1>edge-fra</h1>
+<span id="server-badge">
+<span class="ui-badge" data-status="unreachable">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Unreachable</span>
+</span>
+</span>
+</div>
+<p class="ui-lede">Linux · 10.0.0.10:22</p>
+</div>
+<div class="ui-page-actions">
+</div>
+</header>
+<nav aria-label="Server sections" class="ui-tabs">
+<a href="/teams/1/servers/10" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
+<a href="/teams/1/servers/10/containers" class="ui-tab">Containers</a>
+<a href="/teams/1/servers/10/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/servers/10/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/servers/10/firewall" class="ui-tab">Firewall</a>
+<a href="/teams/1/servers/10/settings" class="ui-tab">Settings</a>
+</nav>
+</div>
+<section id="metrics" aria-labelledby="metrics-title" class="flex flex-col gap-4" data-signals="{_tables: false}" data-on-interval__duration.30s="document.hidden || @get('/teams/1/servers/10/monitoring/charts?range=1h')" data-on:visibilitychange__window="document.hidden || @get('/teams/1/servers/10/monitoring/charts?range=1h')">
+<div class="ui-range-bar">
+<h2 id="metrics-title" class="ui-sec-h">Metrics</h2>
+<div class="ui-range-tools">
+<nav aria-label="Time range" class="ui-range">
+<a href="/teams/1/servers/10/monitoring?range=1h" class="ui-range-link" aria-current="true">1h</a>
+<a href="/teams/1/servers/10/monitoring?range=24h" class="ui-range-link">24h</a>
+<a href="/teams/1/servers/10/monitoring?range=7d" class="ui-range-link">7d</a>
+</nav>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" aria-pressed="false" data-on:click="$_tables = !$_tables" data-attr:aria-pressed="$_tables ? 'true' : 'false'">Data tables</button>
+</div>
+</div>
+<div id="metrics-body" class="flex flex-col gap-4">
+<div class="grid gap-x-8 gap-y-8 lg:grid-cols-2" data-class="{'lg:grid-cols-2': !$_tables}">
+<figure id="chart-cpu" class="flex flex-col gap-2">
+<figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+<h3 id="chart-cpu-title" class="text-sm font-medium">CPU</h3>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-2" aria-hidden="true">
+</span>CPU</span>
+</div>
+</figcaption>
+<p id="chart-cpu-summary" class="flex h-32 items-center justify-center rounded-[length:var(--r-md)] border border-dashed border-border px-4 text-center text-sm text-muted-foreground">No readings in this range yet. podkit samples every 30 seconds.</p>
+</figure>
+<figure id="chart-memory" class="flex flex-col gap-2">
+<figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+<h3 id="chart-memory-title" class="text-sm font-medium">Memory</h3>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-1" aria-hidden="true">
+</span>Used</span>
+</div>
+</figcaption>
+<p id="chart-memory-summary" class="flex h-32 items-center justify-center rounded-[length:var(--r-md)] border border-dashed border-border px-4 text-center text-sm text-muted-foreground">No readings in this range yet. podkit samples every 30 seconds.</p>
+</figure>
+<figure id="chart-disk" class="flex flex-col gap-2">
+<figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+<h3 id="chart-disk-title" class="text-sm font-medium">Disk</h3>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-3" aria-hidden="true">
+</span>Used</span>
+</div>
+</figcaption>
+<p id="chart-disk-summary" class="flex h-32 items-center justify-center rounded-[length:var(--r-md)] border border-dashed border-border px-4 text-center text-sm text-muted-foreground">No readings in this range yet. podkit samples every 30 seconds.</p>
+</figure>
+<figure id="chart-network" class="flex flex-col gap-2">
+<figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+<h3 id="chart-network-title" class="text-sm font-medium">Network</h3>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-1" aria-hidden="true">
+</span>Received</span>
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-3" aria-hidden="true">
+</span>Sent</span>
+</div>
+</figcaption>
+<p id="chart-network-summary" class="flex h-32 items-center justify-center rounded-[length:var(--r-md)] border border-dashed border-border px-4 text-center text-sm text-muted-foreground">No readings in this range yet. podkit samples every 30 seconds.</p>
+</figure>
+</div>
+<p class="text-xs text-muted-foreground">Updated TIME UTC. Refreshes every 30 seconds while this tab is visible.</p>
+</div>
+</section>
+</div>
+</main>

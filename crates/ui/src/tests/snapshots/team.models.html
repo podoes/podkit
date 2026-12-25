@@ -1,0 +1,432 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{_error: ''}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>AI models</h1>
+<p class="ui-lede">Open models on your own servers, reached by your apps through the podkit gateway.</p>
+</div>
+<div class="ui-page-actions">
+<a class="ui-button ui-button-default" href="/teams/1/models/catalog">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Deploy model</a>
+</div>
+</header>
+<nav aria-label="Models sections" class="ui-tabs">
+<a href="/teams/1/models" class="ui-tab ui-tab-on" aria-current="page">Models</a>
+<a href="/teams/1/models/mcp" class="ui-tab">MCP</a>
+</nav>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Deployed models</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="models-caption" id="models">
+<table class="ui-table">
+<caption id="models-caption" class="ui-visually-hidden">Deployed models</caption>
+<thead>
+<tr>
+<th scope="col">Model</th>
+<th scope="col">Runtime</th>
+<th scope="col">Project</th>
+<th scope="col">Server</th>
+<th scope="col">Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="hover:underline" href="/teams/1/projects/1/models/1">assistant</a>
+<span class="block text-xs font-normal text-muted-foreground">assistant</span>
+</th>
+<td data-label="Runtime">
+<span class="ui-tag ui-tag-neutral">llama.cpp (CPU)</span>
+</td>
+<td data-label="Project">Shop</td>
+<td data-label="Server">local</td>
+<td data-label="Status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<a class="hover:underline" href="/teams/1/projects/1/models/2">coder</a>
+<span class="block text-xs font-normal text-muted-foreground">coder</span>
+</th>
+<td data-label="Runtime">
+<span class="ui-tag ui-tag-neutral">llama.cpp (CPU)</span>
+</td>
+<td data-label="Project">Shop</td>
+<td data-label="Server">local</td>
+<td data-label="Status">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Downloads</h2>
+<p class="ui-card-sub">Weights fetched from Hugging Face onto a server. A model serves one of these.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="downloads-caption" id="downloads">
+<table class="ui-table">
+<caption id="downloads-caption" class="ui-visually-hidden">Downloads</caption>
+<thead>
+<tr>
+<th scope="col">Repository</th>
+<th scope="col">Status</th>
+<th scope="col">Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="font-medium break-all hover:underline" href="/teams/1/models/downloads/2">acme/big-gguf</a>
+</th>
+<td data-label="Status">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</td>
+<td data-label="Size">9.0 GB</td>
+</tr>
+<tr>
+<th scope="row">
+<a class="font-medium break-all hover:underline" href="/teams/1/models/downloads/1">acme/small-gguf</a>
+</th>
+<td data-label="Status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Ready</span>
+</span>
+</td>
+<td data-label="Size">1.0 GB</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="ui-two ui-two-wide">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">OpenAI-compatible endpoint</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<pre class="ui-model-curl" tabindex="0" aria-label="Example request">curl &quot;$OPENAI_BASE_URL/chat/completions&quot; \
+  -H &quot;Authorization: Bearer $OPENAI_API_KEY&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d '{&quot;model&quot;: &quot;assistant&quot;, &quot;messages&quot;: [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;hi&quot;}]}'</pre>
+<p class="ui-hint">From an application linked to a model; the link sets both variables on its next deploy.</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Settings</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-1">
+<p class="text-sm font-medium">Hugging Face token</p>
+<p class="ui-hint">For gated models and higher rate limits. Stored encrypted and never shown again.</p>
+</div>
+<div id="hf-token" class="flex flex-col gap-4">
+<div class="flex items-center gap-3 text-sm">
+<span class="ui-tag ui-tag-neutral">Not set</span>
+<span class="text-muted-foreground">Public models download without one.</span>
+</div>
+<form class="flex flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/1/models/settings/token', {contentType: 'form'})">
+<label class="ui-label">Token<input class="ui-field" type="password" name="token" required maxlength="512" autocomplete="off" placeholder="hf_…">
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="flex gap-3">
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_busy data-attr:disabled="$_busy">Save</button>
+</div>
+</form>
+</div>
+<fieldset class="ui-later-set" id="idle-unload" disabled aria-describedby="idle-unload-why">
+<p id="idle-unload-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="flex items-center justify-between gap-4 border-t border-border pt-4">
+<span class="flex items-center gap-2 text-sm font-medium">Unload models idle for 15 minutes<span class="ui-later-tag">Soon</span>
+</span>
+<input type="checkbox" role="switch" switch class="ui-switch" disabled>
+</label>
+</fieldset>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{_error: ''}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>AI models</h1>
+<p class="ui-lede">Open models on your own servers, reached by your apps through the podkit gateway.</p>
+</div>
+<div class="ui-page-actions">
+</div>
+</header>
+<nav aria-label="Models sections" class="ui-tabs">
+<a href="/teams/1/models" class="ui-tab ui-tab-on" aria-current="page">Models</a>
+<a href="/teams/1/models/mcp" class="ui-tab">MCP</a>
+</nav>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Deployed models</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="models-caption" id="models">
+<table class="ui-table">
+<caption id="models-caption" class="ui-visually-hidden">Deployed models</caption>
+<thead>
+<tr>
+<th scope="col">Model</th>
+<th scope="col">Runtime</th>
+<th scope="col">Project</th>
+<th scope="col">Server</th>
+<th scope="col">Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="hover:underline" href="/teams/1/projects/1/models/1">assistant</a>
+<span class="block text-xs font-normal text-muted-foreground">assistant</span>
+</th>
+<td data-label="Runtime">
+<span class="ui-tag ui-tag-neutral">llama.cpp (CPU)</span>
+</td>
+<td data-label="Project">Shop</td>
+<td data-label="Server">local</td>
+<td data-label="Status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<a class="hover:underline" href="/teams/1/projects/1/models/2">coder</a>
+<span class="block text-xs font-normal text-muted-foreground">coder</span>
+</th>
+<td data-label="Runtime">
+<span class="ui-tag ui-tag-neutral">llama.cpp (CPU)</span>
+</td>
+<td data-label="Project">Shop</td>
+<td data-label="Server">local</td>
+<td data-label="Status">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Downloads</h2>
+<p class="ui-card-sub">Weights fetched from Hugging Face onto a server. A model serves one of these.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="downloads-caption" id="downloads">
+<table class="ui-table">
+<caption id="downloads-caption" class="ui-visually-hidden">Downloads</caption>
+<thead>
+<tr>
+<th scope="col">Repository</th>
+<th scope="col">Status</th>
+<th scope="col">Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="font-medium break-all hover:underline" href="/teams/1/models/downloads/2">acme/big-gguf</a>
+</th>
+<td data-label="Status">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</td>
+<td data-label="Size">9.0 GB</td>
+</tr>
+<tr>
+<th scope="row">
+<a class="font-medium break-all hover:underline" href="/teams/1/models/downloads/1">acme/small-gguf</a>
+</th>
+<td data-label="Status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Ready</span>
+</span>
+</td>
+<td data-label="Size">1.0 GB</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="ui-two ui-two-wide">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">OpenAI-compatible endpoint</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<pre class="ui-model-curl" tabindex="0" aria-label="Example request">curl &quot;$OPENAI_BASE_URL/chat/completions&quot; \
+  -H &quot;Authorization: Bearer $OPENAI_API_KEY&quot; \
+  -H &quot;Content-Type: application/json&quot; \
+  -d '{&quot;model&quot;: &quot;assistant&quot;, &quot;messages&quot;: [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;hi&quot;}]}'</pre>
+<p class="ui-hint">From an application linked to a model; the link sets both variables on its next deploy.</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Settings</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-1">
+<p class="text-sm font-medium">Hugging Face token</p>
+<p class="ui-hint">For gated models and higher rate limits. Stored encrypted and never shown again.</p>
+</div>
+<div id="hf-token" class="flex flex-col gap-4">
+<div class="flex items-center gap-3 text-sm">
+<span class="ui-tag ui-tag-neutral">Not set</span>
+<span class="text-muted-foreground">Public models download without one.</span>
+</div>
+</div>
+<fieldset class="ui-later-set" id="idle-unload" disabled aria-describedby="idle-unload-why">
+<p id="idle-unload-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="flex items-center justify-between gap-4 border-t border-border pt-4">
+<span class="flex items-center gap-2 text-sm font-medium">Unload models idle for 15 minutes<span class="ui-later-tag">Soon</span>
+</span>
+<input type="checkbox" role="switch" switch class="ui-switch" disabled>
+</label>
+</fieldset>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{_error: ''}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>AI models</h1>
+<p class="ui-lede">Open models on your own servers, reached by your apps through the podkit gateway.</p>
+</div>
+<div class="ui-page-actions">
+<a class="ui-button ui-button-default" href="/teams/4/models/catalog">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Deploy model</a>
+</div>
+</header>
+<nav aria-label="Models sections" class="ui-tabs">
+<a href="/teams/4/models" class="ui-tab ui-tab-on" aria-current="page">Models</a>
+<a href="/teams/4/models/mcp" class="ui-tab">MCP</a>
+</nav>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="brain">
+<use href="/static/icons.svg?v=HASH#brain">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No models yet</h2>
+<p class="ui-empty-text">Pick one from the catalog to download and start it.</p>
+<div class="ui-empty-act">
+<a class="ui-button ui-button-default" href="/teams/4/models/catalog">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Deploy model</a>
+</div>
+</div>
+<div class="ui-two ui-two-wide">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Settings</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-1">
+<p class="text-sm font-medium">Hugging Face token</p>
+<p class="ui-hint">For gated models and higher rate limits. Stored encrypted and never shown again.</p>
+</div>
+<div id="hf-token" class="flex flex-col gap-4">
+<div class="flex items-center gap-3 text-sm">
+<span class="ui-tag ui-tag-neutral">Not set</span>
+<span class="text-muted-foreground">Public models download without one.</span>
+</div>
+<form class="flex flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/4/models/settings/token', {contentType: 'form'})">
+<label class="ui-label">Token<input class="ui-field" type="password" name="token" required maxlength="512" autocomplete="off" placeholder="hf_…">
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="flex gap-3">
+<button type="submit" class="ui-button ui-button-outline" data-indicator:_busy data-attr:disabled="$_busy">Save</button>
+</div>
+</form>
+</div>
+<fieldset class="ui-later-set" id="idle-unload" disabled aria-describedby="idle-unload-why">
+<p id="idle-unload-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="flex items-center justify-between gap-4 border-t border-border pt-4">
+<span class="flex items-center gap-2 text-sm font-medium">Unload models idle for 15 minutes<span class="ui-later-tag">Soon</span>
+</span>
+<input type="checkbox" role="switch" switch class="ui-switch" disabled>
+</label>
+</fieldset>
+</div>
+</div>
+</div>
+</div>
+</main>

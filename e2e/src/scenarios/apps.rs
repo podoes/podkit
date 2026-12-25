@@ -3,13 +3,12 @@
 use anyhow::{Result, ensure};
 
 use super::common::{IMAGE, create_app, expect_page, local_server};
+use super::containers::podman;
 use crate::ctx::{Ctx, until};
-
-const PODMAN_PS: &str = "cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) podman ps --format '{{.Image}}'";
 
 /// Containers of the application's image that run on the server.
 async fn app_containers(ctx: &Ctx) -> Result<usize> {
-	let out = ctx.nodes.ssh("server", PODMAN_PS).await?;
+	let out = podman(ctx, "server", "ps --format '{{.Image}}'").await?;
 	Ok(out.lines().filter(|image| image.ends_with(IMAGE)).count())
 }
 

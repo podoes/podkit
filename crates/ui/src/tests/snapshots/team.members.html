@@ -1,0 +1,936 @@
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Members</h1>
+<p class="ui-lede">Who can use alice, and what they can do.</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="add-member-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-member-dialog').showModal()">Add member</button>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="invite-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('invite-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Invite</button>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="ui-settings-members" data-signals="{email: '', newrole: '2', invemail: '', invrole: '2', invite: '', target: '', role: '', token: '', sel: '', confirm: '', _rm_name: '', _rm_email: '', _rm_tokens: '', _rm_error: '', _tk_name: '', _tk_error: '', _error: ''}" data-on:close__capture="$_error = ''">
+<div id="invite-result" class="ui-slot">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">2 members</h2>
+<p class="ui-card-sub">Everyone who can work in this team. What each role allows is under <a class="ui-link" href="/teams/1/settings/roles">Roles</a>.</p>
+</div>
+</div>
+<div id="member-list">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Team members</caption>
+<thead>
+<tr>
+<th scope="col">Person</th>
+<th scope="col">Role</th>
+<th scope="col">Status</th>
+<th scope="col">Two-factor</th>
+<th scope="col">Last sign-in</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<div class="ui-who">
+<span class="ui-avatar ui-avatar-pic-host" data-h="1" role="img" aria-label="alice">A</span>
+<div>
+<b>
+<a class="ui-link" href="/teams/1/members?member=1">alice</a> (you)</b>
+<small>alice@example.com</small>
+</div>
+</div>
+</th>
+<td data-label="Role">
+<div class="ui-select-wrap ui-select-sm">
+<select class="ui-field ui-select" aria-label="Role of alice" data-user="1" data-on:change="$target = el.dataset.user; $role = el.value; @post('/teams/1/members/role')">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1" selected>Owner</option>
+<option value="2">Member</option>
+<option value="3">Admin</option>
+<option value="4">Developer</option>
+<option value="5">Viewer</option>
+</select>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</div>
+</td>
+<td data-label="Status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Active</span>
+</span>
+</td>
+<td data-label="Two-factor">
+<span class="ui-tag ui-tag-warning">Off</span>
+</td>
+<td data-label="Last sign-in">DATE</td>
+<td class="ui-table-act">
+<button id="member-menu-1-trigger" type="button" class="ui-button ui-button-ghost ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for alice" command="toggle-popover" commandfor="member-menu-1">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="member-menu-1" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="member-menu-1-trigger">
+<a class="ui-menu-item" href="/teams/1/members?member=1">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
+<use href="/static/icons.svg?v=HASH#eye">
+</use>
+</svg>View access</a>
+</div>
+</div>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-who">
+<span class="ui-avatar ui-avatar-pic-host" data-h="5" role="img" aria-label="vera">V</span>
+<div>
+<b>
+<a class="ui-link" href="/teams/1/members?member=3">vera</a>
+</b>
+<small>vera@example.com</small>
+</div>
+</div>
+</th>
+<td data-label="Role">
+<div class="ui-select-wrap ui-select-sm">
+<select class="ui-field ui-select" aria-label="Role of vera" data-user="3" data-on:change="$target = el.dataset.user; $role = el.value; @post('/teams/1/members/role')">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1">Owner</option>
+<option value="2">Member</option>
+<option value="3">Admin</option>
+<option value="4">Developer</option>
+<option value="5" selected>Viewer</option>
+</select>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</div>
+</td>
+<td data-label="Status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Active</span>
+</span>
+</td>
+<td data-label="Two-factor">
+<span class="ui-tag ui-tag-warning">Off</span>
+</td>
+<td data-label="Last sign-in">DATE</td>
+<td class="ui-table-act">
+<button id="member-menu-3-trigger" type="button" class="ui-button ui-button-ghost ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for vera" command="toggle-popover" commandfor="member-menu-3">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="member-menu-3" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="member-menu-3-trigger">
+<a class="ui-menu-item" href="/teams/1/members?member=3">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
+<use href="/static/icons.svg?v=HASH#eye">
+</use>
+</svg>View access</a>
+<button type="button" class="ui-menu-item ui-menu-item-danger" aria-label="Remove vera from the team" command="show-modal" commandfor="remove-member-dialog" aria-haspopup="dialog" data-on:click="$target = '3'; $_rm_name = 'vera'; $_rm_email = 'vera@example.com'; $_rm_tokens = 'They\u0020have\u0020no\u0020API\u0020tokens\u0020in\u0020this\u0020team.'; $confirm = ''; $_rm_error = ''">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Remove from team…</button>
+</div>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<dialog id="add-member-dialog" class="ui-dialog" closedby="any" aria-labelledby="add-member-dialog-title" aria-describedby="add-member-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="add-member-dialog-title" class="ui-dialog-title">Add a member</h2>
+<p id="add-member-dialog-description" class="ui-dialog-desc">The person needs a podkit account already. Use the email they signed up with.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="add-member" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/members')">
+<div class="ui-field-group">
+<label class="ui-label" for="member-email">Email</label>
+<input id="member-email" class="ui-field" type="email" required placeholder="name@example.com" data-bind:email>
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="member-role">Role</label>
+<div class="ui-select-wrap">
+<select id="member-role" class="ui-field ui-select" data-bind="newrole">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1">Owner</option>
+<option value="2">Member</option>
+<option value="3">Admin</option>
+<option value="4">Developer</option>
+<option value="5">Viewer</option>
+</select>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="add-member" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Add member</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="invite-dialog" class="ui-dialog" closedby="any" aria-labelledby="invite-dialog-title" aria-describedby="invite-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="invite-dialog-title" class="ui-dialog-title">Invite by email</h2>
+<p id="invite-dialog-description" class="ui-dialog-desc">For someone without a podkit account, or who should join with one. The link lets them sign up even when sign-up is closed, works once and expires in 7 days.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="invite-member" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/members/invites')">
+<div class="ui-field-group">
+<label class="ui-label" for="invite-email">Email</label>
+<input id="invite-email" class="ui-field" type="email" required maxlength="100" placeholder="name@example.com" data-bind:invemail>
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="invite-role">Role</label>
+<div class="ui-select-wrap">
+<select id="invite-role" class="ui-field ui-select" data-bind="invrole">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1">Owner</option>
+<option value="2">Member</option>
+<option value="3">Admin</option>
+<option value="4">Developer</option>
+<option value="5">Viewer</option>
+</select>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="invite-member" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Send invite</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div id="invite-list">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Pending invites<span class="ui-count">1</span>
+</h2>
+<p class="ui-card-sub">Sent and not accepted yet. Resending makes a new link; the old one stops working.</p>
+</div>
+</div>
+<table class="ui-table">
+<caption class="ui-visually-hidden">Pending invites</caption>
+<thead>
+<tr>
+<th scope="col">Email</th>
+<th scope="col">Role</th>
+<th scope="col">Expires</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<div class="ui-who">
+<div>
+<b>new@example.com</b>
+<small>Invited by alice</small>
+</div>
+</div>
+</th>
+<td data-label="Role">Member</td>
+<td data-label="Expires">DATE UTC</td>
+<td data-label="Actions">
+<button type="button" class="ui-button ui-button-outline" data-invite="100" data-on:click="$invite = el.dataset.invite; @post('/teams/1/members/invites/resend')" data-indicator:_busy data-attr:disabled="$_busy">Resend</button> <button type="button" class="ui-button ui-button-outline" data-invite="100" aria-label="Revoke the invite for new@example.com" data-on:click="$invite = el.dataset.invite; @post('/teams/1/members/invites/revoke')" data-indicator:_busy data-attr:disabled="$_busy">Revoke</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div id="member-tokens">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Members' API tokens<span class="ui-count">1</span>
+</h2>
+<p class="ui-card-sub">What each member made in this team, without the secrets. A token acts as its member and stops working when you revoke it or remove the member.</p>
+</div>
+</div>
+<table class="ui-table">
+<caption class="ui-visually-hidden">API tokens of the team's members</caption>
+<thead>
+<tr>
+<th scope="col">Member</th>
+<th scope="col">Token</th>
+<th scope="col">Expires</th>
+<th scope="col">Last used</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<div class="ui-who">
+<div>
+<b>alice</b>
+<small>alice@example.com</small>
+</div>
+</div>
+</th>
+<td data-label="Token">
+<b>ci</b> <small class="ui-mono">pk_pk_abcd_…</small>
+<div class="ui-token-scopes">
+<span class="ui-tag ui-tag-neutral">read</span>
+<span class="ui-tag ui-tag-neutral">deploy</span>
+</div>
+</td>
+<td data-label="Expires">Never</td>
+<td data-label="Last used">Never</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-ghost ui-button-icon" aria-label="Revoke ci" command="show-modal" commandfor="revoke-member-token-dialog" aria-haspopup="dialog" data-on:click="$target = '1'; $token = '1'; $_tk_name = 'ci'; $_tk_error = ''">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<dialog id="remove-member-dialog" class="ui-dialog" closedby="any" aria-labelledby="remove-member-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="remove-member-dialog-title" class="ui-dialog-title">Remove this member?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Remove <strong class="break-all" data-text="$_rm_name">
+</strong> from alice?</p>
+<p class="text-sm">They lose access at once. <span data-text="$_rm_tokens">
+</span> Open invites to their address are dropped. Applications they deployed keep running and the audit log keeps their actions.</p>
+<p class="text-sm text-muted-foreground">Log streams they already have open keep running until they close them, and secrets they saw stay known to them: rotate those. Their account and other teams stay as they are.</p>
+<label class="ui-label">
+<span>Type <strong class="break-all" data-text="$_rm_email">
+</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_rm_error" data-text="$_rm_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/members/remove')" data-indicator:_removing data-attr:disabled="$_removing || $confirm.trim() !== $_rm_email">Remove member</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="revoke-member-token-dialog" class="ui-dialog" closedby="any" aria-labelledby="revoke-member-token-dialog-title" aria-describedby="revoke-member-token-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="revoke-member-token-dialog-title" class="ui-dialog-title">Revoke this token?</h2>
+<p id="revoke-member-token-dialog-description" class="ui-dialog-desc">Anything that uses it stops working at once. This cannot be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Revoke <strong class="break-all" data-text="$_tk_name">
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_tk_error" data-text="$_tk_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/members/tokens/revoke')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke token</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="revoke-all-tokens-dialog" class="ui-dialog" closedby="any" aria-labelledby="revoke-all-tokens-dialog-title" aria-describedby="revoke-all-tokens-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="revoke-all-tokens-dialog-title" class="ui-dialog-title">Revoke all their tokens?</h2>
+<p id="revoke-all-tokens-dialog-description" class="ui-dialog-desc">Anything that uses one stops working at once. This cannot be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Revoke every API token <strong class="break-all" data-text="$_tk_name">
+</strong> made in this team?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_tk_error" data-text="$_tk_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep them</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/members/tokens/revoke-all')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke all</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Members</h1>
+<p class="ui-lede">Who can use alice, and what they can do.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="ui-settings-members" data-signals="{email: '', newrole: '2', invemail: '', invrole: '2', invite: '', target: '', role: '', token: '', sel: '', confirm: '', _rm_name: '', _rm_email: '', _rm_tokens: '', _rm_error: '', _tk_name: '', _tk_error: '', _error: ''}" data-on:close__capture="$_error = ''">
+<div id="invite-result" class="ui-slot">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">2 members</h2>
+<p class="ui-card-sub">Everyone who can work in this team. What each role allows is under <a class="ui-link" href="/teams/1/settings/roles">Roles</a>.</p>
+</div>
+</div>
+<div id="member-list">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Team members</caption>
+<thead>
+<tr>
+<th scope="col">Person</th>
+<th scope="col">Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<div class="ui-who">
+<span class="ui-avatar ui-avatar-pic-host" data-h="1" role="img" aria-label="alice">A</span>
+<div>
+<b>
+<a class="ui-link" href="/teams/1/members?member=1">alice</a>
+</b>
+<small>alice@example.com</small>
+</div>
+</div>
+</th>
+<td data-label="Role">
+<span class="ui-role-fixed">Owner</span>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-who">
+<span class="ui-avatar ui-avatar-pic-host" data-h="5" role="img" aria-label="vera">V</span>
+<div>
+<b>
+<a class="ui-link" href="/teams/1/members?member=3">vera</a> (you)</b>
+<small>vera@example.com</small>
+</div>
+</div>
+</th>
+<td data-label="Role">
+<span class="ui-role-fixed">Viewer</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div id="invite-list">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Pending invites<span class="ui-count">1</span>
+</h2>
+<p class="ui-card-sub">Sent and not accepted yet.</p>
+</div>
+</div>
+<table class="ui-table">
+<caption class="ui-visually-hidden">Pending invites</caption>
+<thead>
+<tr>
+<th scope="col">Email</th>
+<th scope="col">Role</th>
+<th scope="col">Expires</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<div class="ui-who">
+<div>
+<b>new@example.com</b>
+<small>Invited by alice</small>
+</div>
+</div>
+</th>
+<td data-label="Role">Member</td>
+<td data-label="Expires">DATE UTC</td>
+<td data-label="Actions">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div id="member-tokens">
+</div>
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Members</h1>
+<p class="ui-lede">Who can use empty, and what they can do.</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="add-member-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-member-dialog').showModal()">Add member</button>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="invite-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('invite-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Invite</button>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="ui-settings-members" data-signals="{email: '', newrole: '2', invemail: '', invrole: '2', invite: '', target: '', role: '', token: '', sel: '', confirm: '', _rm_name: '', _rm_email: '', _rm_tokens: '', _rm_error: '', _tk_name: '', _tk_error: '', _error: ''}" data-on:close__capture="$_error = ''">
+<div id="invite-result" class="ui-slot">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">1 member</h2>
+<p class="ui-card-sub">Everyone who can work in this team. What each role allows is under <a class="ui-link" href="/teams/4/settings/roles">Roles</a>.</p>
+</div>
+</div>
+<div id="member-list">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Team members</caption>
+<thead>
+<tr>
+<th scope="col">Person</th>
+<th scope="col">Role</th>
+<th scope="col">Status</th>
+<th scope="col">Two-factor</th>
+<th scope="col">Last sign-in</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<div class="ui-who">
+<span class="ui-avatar ui-avatar-pic-host" data-h="1" role="img" aria-label="alice">A</span>
+<div>
+<b>
+<a class="ui-link" href="/teams/4/members?member=1">alice</a> (you)</b>
+<small>alice@example.com</small>
+</div>
+</div>
+</th>
+<td data-label="Role">
+<div class="ui-select-wrap ui-select-sm">
+<select class="ui-field ui-select" aria-label="Role of alice" data-user="1" data-on:change="$target = el.dataset.user; $role = el.value; @post('/teams/4/members/role')">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1" selected>Owner</option>
+<option value="2">Member</option>
+<option value="3">Admin</option>
+<option value="4">Developer</option>
+<option value="5">Viewer</option>
+</select>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</div>
+</td>
+<td data-label="Status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Active</span>
+</span>
+</td>
+<td data-label="Two-factor">
+<span class="ui-tag ui-tag-warning">Off</span>
+</td>
+<td data-label="Last sign-in">DATE</td>
+<td class="ui-table-act">
+<button id="member-menu-1-trigger" type="button" class="ui-button ui-button-ghost ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for alice" command="toggle-popover" commandfor="member-menu-1">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="member-menu-1" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="member-menu-1-trigger">
+<a class="ui-menu-item" href="/teams/4/members?member=1">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
+<use href="/static/icons.svg?v=HASH#eye">
+</use>
+</svg>View access</a>
+</div>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<dialog id="add-member-dialog" class="ui-dialog" closedby="any" aria-labelledby="add-member-dialog-title" aria-describedby="add-member-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="add-member-dialog-title" class="ui-dialog-title">Add a member</h2>
+<p id="add-member-dialog-description" class="ui-dialog-desc">The person needs a podkit account already. Use the email they signed up with.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="add-member" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/members')">
+<div class="ui-field-group">
+<label class="ui-label" for="member-email">Email</label>
+<input id="member-email" class="ui-field" type="email" required placeholder="name@example.com" data-bind:email>
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="member-role">Role</label>
+<div class="ui-select-wrap">
+<select id="member-role" class="ui-field ui-select" data-bind="newrole">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1">Owner</option>
+<option value="2">Member</option>
+<option value="3">Admin</option>
+<option value="4">Developer</option>
+<option value="5">Viewer</option>
+</select>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="add-member" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Add member</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="invite-dialog" class="ui-dialog" closedby="any" aria-labelledby="invite-dialog-title" aria-describedby="invite-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="invite-dialog-title" class="ui-dialog-title">Invite by email</h2>
+<p id="invite-dialog-description" class="ui-dialog-desc">For someone without a podkit account, or who should join with one. The link lets them sign up even when sign-up is closed, works once and expires in 7 days.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="invite-member" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/members/invites')">
+<div class="ui-field-group">
+<label class="ui-label" for="invite-email">Email</label>
+<input id="invite-email" class="ui-field" type="email" required maxlength="100" placeholder="name@example.com" data-bind:invemail>
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="invite-role">Role</label>
+<div class="ui-select-wrap">
+<select id="invite-role" class="ui-field ui-select" data-bind="invrole">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1">Owner</option>
+<option value="2">Member</option>
+<option value="3">Admin</option>
+<option value="4">Developer</option>
+<option value="5">Viewer</option>
+</select>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="invite-member" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Send invite</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div id="invite-list">
+</div>
+<div id="member-tokens">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Members' API tokens<span class="ui-count">0</span>
+</h2>
+<p class="ui-card-sub">What each member made in this team, without the secrets. A token acts as its member and stops working when you revoke it or remove the member.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="ui-hint">No member has an API token in this team.</p>
+</div>
+</div>
+</div>
+<dialog id="remove-member-dialog" class="ui-dialog" closedby="any" aria-labelledby="remove-member-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="remove-member-dialog-title" class="ui-dialog-title">Remove this member?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Remove <strong class="break-all" data-text="$_rm_name">
+</strong> from empty?</p>
+<p class="text-sm">They lose access at once. <span data-text="$_rm_tokens">
+</span> Open invites to their address are dropped. Applications they deployed keep running and the audit log keeps their actions.</p>
+<p class="text-sm text-muted-foreground">Log streams they already have open keep running until they close them, and secrets they saw stay known to them: rotate those. Their account and other teams stay as they are.</p>
+<label class="ui-label">
+<span>Type <strong class="break-all" data-text="$_rm_email">
+</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_rm_error" data-text="$_rm_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/4/members/remove')" data-indicator:_removing data-attr:disabled="$_removing || $confirm.trim() !== $_rm_email">Remove member</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="revoke-member-token-dialog" class="ui-dialog" closedby="any" aria-labelledby="revoke-member-token-dialog-title" aria-describedby="revoke-member-token-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="revoke-member-token-dialog-title" class="ui-dialog-title">Revoke this token?</h2>
+<p id="revoke-member-token-dialog-description" class="ui-dialog-desc">Anything that uses it stops working at once. This cannot be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Revoke <strong class="break-all" data-text="$_tk_name">
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_tk_error" data-text="$_tk_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/4/members/tokens/revoke')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke token</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="revoke-all-tokens-dialog" class="ui-dialog" closedby="any" aria-labelledby="revoke-all-tokens-dialog-title" aria-describedby="revoke-all-tokens-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="revoke-all-tokens-dialog-title" class="ui-dialog-title">Revoke all their tokens?</h2>
+<p id="revoke-all-tokens-dialog-description" class="ui-dialog-desc">Anything that uses one stops working at once. This cannot be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Revoke every API token <strong class="break-all" data-text="$_tk_name">
+</strong> made in this team?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_tk_error" data-text="$_tk_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep them</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/4/members/tokens/revoke-all')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke all</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+</main>

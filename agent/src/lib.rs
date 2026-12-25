@@ -32,6 +32,7 @@ pub mod mcp_bridge;
 pub mod model_download;
 pub mod networks;
 pub mod nixpacks;
+mod oneoff;
 pub mod pitr;
 pub mod podgate;
 pub mod podgate_events;
@@ -57,6 +58,8 @@ pub mod static_site;
 pub mod stats;
 pub mod supervisor;
 pub mod terminal;
+#[cfg(test)]
+mod test_podman;
 pub mod tunnel;
 pub mod upgrade;
 pub mod upload;

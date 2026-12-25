@@ -9,12 +9,12 @@
 //! for a death, `exitCode`.
 
 use bollard::models::EventMessage;
+use proto::names;
 use proto::{ContainerEvent, ContainerEventKind};
 
 use crate::podman::Podman;
 use crate::stats::resource_of;
 
-const SERVICE_LABEL: &str = "podkit.service";
 /// Exit statuses of a deliberate stop (SIGTERM). A user stopping a container is not a crash.
 const STOPPED_BY_REQUEST: i64 = 143;
 
@@ -24,7 +24,7 @@ const STOPPED_BY_REQUEST: i64 = 143;
 pub fn parse_event(event: &EventMessage) -> Option<ContainerEvent> {
 	let actor = event.actor.as_ref()?;
 	let attributes = actor.attributes.as_ref()?;
-	let resource = resource_of(attributes.get(SERVICE_LABEL)?)?;
+	let resource = resource_of(attributes.get(names::SERVICE_LABEL)?)?;
 	let (kind, exit_code) = match event.action.as_deref()? {
 		"die" | "died" => {
 			let code: i64 = attributes.get("exitCode")?.trim().parse().ok()?;

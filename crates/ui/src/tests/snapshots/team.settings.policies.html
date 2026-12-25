@@ -1,0 +1,199 @@
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Policies</h1>
+<p class="ui-lede">Rules every project in alice will follow.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="ui-later" role="note">
+<span class="ui-later-tag">Coming later</span>
+<div class="ui-later-body">
+<p>Policies are rules every project in the team follows. None of these is enforced yet: nothing you do is blocked by them.</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Planned rules</h2>
+</div>
+</div>
+<div class="ui-table-wrap">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Planned rules, none of them enforced</caption>
+<thead>
+<tr>
+<th scope="col">Rule</th>
+<th scope="col">State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" class="ui-rule">
+<code>no_public_database_ports</code>
+<small>Databases are never published on a host port.</small>
+</th>
+<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>allowed_registries</code>
+<small>Images only from a list you keep.</small>
+</th>
+<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>require_access_rules_on_public_apps</code>
+<small>A public app needs an access rule or an IP list.</small>
+</th>
+<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>max_replicas</code>
+<small>No app above a number of replicas you set.</small>
+</th>
+<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>sandbox_full_egress</code>
+<small>Sandboxes may not have full egress without an Owner.</small>
+</th>
+<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">How a blocked deploy will read</h2>
+<p class="ui-card-sub">An example of the message, shown where you create the thing. It is not a real block.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-banner ui-banner-info" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
+<use href="/static/icons.svg?v=HASH#info">
+</use>
+</svg>
+<div class="ui-banner-body">
+<p>
+<strong>Can't deploy this image</strong>
+</p>
+<p>Blocked by team policy <strong>allowed_registries</strong>: the image's registry is not on the list. Ask an Owner to add it, or push the image to a registry that is.</p>
+</div>
+</div>
+<p class="ui-hint">A rule set by the podkit administrator will say so, and a team cannot loosen it.</p>
+</div>
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Policies</h1>
+<p class="ui-lede">Rules every project in empty will follow.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="ui-later" role="note">
+<span class="ui-later-tag">Coming later</span>
+<div class="ui-later-body">
+<p>Policies are rules every project in the team follows. None of these is enforced yet: nothing you do is blocked by them.</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Planned rules</h2>
+</div>
+</div>
+<div class="ui-table-wrap">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Planned rules, none of them enforced</caption>
+<thead>
+<tr>
+<th scope="col">Rule</th>
+<th scope="col">State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" class="ui-rule">
+<code>no_public_database_ports</code>
+<small>Databases are never published on a host port.</small>
+</th>
+<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>allowed_registries</code>
+<small>Images only from a list you keep.</small>
+</th>
+<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>require_access_rules_on_public_apps</code>
+<small>A public app needs an access rule or an IP list.</small>
+</th>
+<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>max_replicas</code>
+<small>No app above a number of replicas you set.</small>
+</th>
+<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>sandbox_full_egress</code>
+<small>Sandboxes may not have full egress without an Owner.</small>
+</th>
+<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">How a blocked deploy will read</h2>
+<p class="ui-card-sub">An example of the message, shown where you create the thing. It is not a real block.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-banner ui-banner-info" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
+<use href="/static/icons.svg?v=HASH#info">
+</use>
+</svg>
+<div class="ui-banner-body">
+<p>
+<strong>Can't deploy this image</strong>
+</p>
+<p>Blocked by team policy <strong>allowed_registries</strong>: the image's registry is not on the list. Ask an Owner to add it, or push the image to a registry that is.</p>
+</div>
+</div>
+<p class="ui-hint">A rule set by the podkit administrator will say so, and a team cannot loosen it.</p>
+</div>
+</div>
+</div>
+</main>

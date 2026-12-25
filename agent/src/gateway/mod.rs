@@ -28,11 +28,13 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get, post};
 use axum::{Json, Router};
 use futures_util::StreamExt;
-use proto::{GatewayConfig, GatewayMcp, GatewayModel, GatewayUsage};
+use proto::{Event, GatewayConfig, GatewayMcp, GatewayModel, GatewayUsage, Stream};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::podman::{ContainerSpec, Podman};
 use meter::{Meter, Tokens};
+use tokio::sync::mpsc;
 
 /// Largest request body the gateway reads (it has to, to find the model).
 const MAX_REQUEST_BYTES: usize = 64 << 20;
@@ -442,3 +444,47 @@ async fn forward(
 
 #[cfg(test)]
 mod tests;
+
+/// Starts a one-off container and sends each line it prints on `tx`, until it ends or the
+/// reader goes away. `what` names it in a failure.
+async fn follow(
+	podman: &Podman,
+	spec: ContainerSpec,
+	what: &str,
+	tx: &mpsc::Sender<Event>,
+) -> Result<(), String> {
+	let name = spec.name.clone();
+	podman
+		.create_container(spec)
+		.await
+		.map_err(|e| format!("{what} create failed: {e}"))?;
+	podman
+		.start(&name)
+		.await
+		.map_err(|e| format!("{what} start failed: {e}"))?;
+	let mut pending = String::new();
+	let mut logs = std::pin::pin!(podman.logs(&name, None, true));
+	while let Some(item) = logs.next().await {
+		let chunk = item.map_err(|e| format!("reading {what} output failed: {e}"))?;
+		pending.push_str(&String::from_utf8_lossy(chunk.as_ref()));
+		while let Some(end) = pending.find('\n') {
+			let line: String = pending.drain(..=end).collect();
+			let line = line.trim_end().to_owned();
+			if !line.is_empty()
+				&& tx
+					.send(Event::Log {
+						stream: Stream::Stdout,
+						line,
+					})
+					.await
+					.is_err()
+			{
+				return Ok(());
+			}
+		}
+	}
+	Ok(())
+}
+
+#[cfg(test)]
+mod cleanup_tests;

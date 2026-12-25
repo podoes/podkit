@@ -1,0 +1,92 @@
+event: datastar-patch-elements
+data: elements <div id="server-list">
+<ul class="ui-srv-list ui-reveal" aria-label="Servers">
+<li class="ui-srv">
+<div class="ui-srv-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name ui-srv-name">
+<a href="/teams/1/servers/10" class="ui-row-link">edge-fra</a>
+</h2>
+<p class="ui-row-sub">Linux · 10.0.0.10:22</p>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+<p class="ui-err">ssh: connection refused</p>
+</div>
+<div class="ui-row-end">
+<span class="ui-badge" data-status="unreachable">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Unreachable</span>
+</span>
+</div>
+</div>
+<p class="ui-row-sub">No readings yet.</p>
+</li>
+<li class="ui-srv">
+<div class="ui-srv-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name ui-srv-name">
+<a href="/teams/1/servers/1" class="ui-row-link">local</a> <span class="ui-tag ui-tag-neutral">Local</span>
+</h2>
+<p class="ui-row-sub">Linux · x86_64 · this host · Agent 0.3.0</p>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+</div>
+<div class="ui-row-end">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+</div>
+</div>
+<p class="ui-row-sub">No readings yet.</p>
+</li>
+<li class="ui-srv">
+<div class="ui-srv-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name ui-srv-name">
+<a href="/teams/1/servers/11" class="ui-row-link">new-box</a>
+</h2>
+<p class="ui-row-sub">Linux · 10.0.0.11:22</p>
+<p class="ui-row-sub">Hardware not reported yet.</p>
+</div>
+<div class="ui-row-end">
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Pending</span>
+</span>
+</div>
+</div>
+<p class="ui-row-sub">No readings yet.</p>
+</li>
+</ul>
+<div hidden data-on-interval__duration.3s="document.hidden || document.querySelector('dialog[open]') || @get('/teams/1/servers/rows', {filterSignals: {include: /^$/}})">
+</div>
+</div>
+
+
+<!-- empty team: 200 -->
+event: datastar-patch-elements
+data: elements <div id="server-list">
+<p class="ui-lede">Add a server, or ask the administrator to lend you one.</p>
+</div>
+
+

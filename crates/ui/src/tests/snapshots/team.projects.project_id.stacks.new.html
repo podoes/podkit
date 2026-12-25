@@ -1,0 +1,90 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;compose&quot;:&quot;&quot;,&quot;deploy&quot;:true,&quot;envText&quot;:&quot;&quot;,&quot;environment&quot;:&quot;&quot;,&quot;name&quot;:&quot;&quot;,&quot;registry_id&quot;:&quot;&quot;,&quot;server&quot;:&quot;1&quot;}">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h1 class="ui-card-title">New compose stack</h1>
+<p class="ui-card-sub">Paste a docker-compose.yml. podkit runs every service on one private network of the server you pick.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-5" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks')">
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus data-bind:name>
+</label>
+<label class="ui-label">Server<select class="ui-field ui-select" required data-bind:server>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1">local</option>
+</select>
+</label>
+</div>
+<label class="ui-label">Registry<select class="ui-field ui-select" data-bind:registry_id>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">None (public images)</option>
+<option value="1">ghcr · ghcr.io</option>
+</select>
+<span class="text-xs font-normal text-muted-foreground">The login used to pull private images. <a class="underline underline-offset-2" href="/teams/1/registries">Manage registries</a>.</span>
+</label>
+<label class="ui-label">docker-compose.yml<textarea class="ui-field ui-textarea font-mono text-sm min-h-80" required spellcheck="false" autocomplete="off" wrap="off" placeholder="services:
+  web:
+    image: nginx:1.27
+    ports:
+      - &quot;8080:80&quot;" data-bind:compose>
+</textarea>
+</label>
+<div id="compose-check">
+</div>
+<label class="ui-label">
+<span>Variables <span class="font-normal text-muted-foreground">(optional)</span>
+</span>
+<textarea class="ui-field ui-textarea font-mono text-sm" spellcheck="false" autocomplete="off" wrap="off" placeholder="DB_PASSWORD=change-me" data-bind="envText">
+</textarea>
+<span class="text-sm leading-normal font-normal text-muted-foreground">One NAME=value per line, for the <code class="font-mono">${NAME}</code> the file uses. Values are encrypted and never shown again.</span>
+</label>
+<label class="flex cursor-pointer items-center gap-3 text-sm font-medium">
+<input type="checkbox" class="ui-checkbox" data-bind:deploy>Deploy as soon as it is created</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="flex flex-wrap items-center gap-2">
+<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Create stack</button>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/stacks/validate')" data-indicator:_checking data-attr:disabled="$_checking">Check file</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 403 -->
+<main id="main" tabindex="-1" class="ui-page">
+<section class="ui-nf" aria-labelledby="nf-t">
+<p class="ui-nf-code">403</p>
+<h1 id="nf-t">You don’t have access to this</h1>
+<p class="ui-lede ui-nf-path">You don't have permission to do that.</p>
+<div class="ui-page-actions">
+<a class="ui-button ui-button-default" href="/teams/1/projects">
+<span>Go to projects</span>
+</a>
+<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
+<use href="/static/icons.svg?v=HASH#arrow-left">
+</use>
+</svg>
+<span>Go back</span>
+</button>
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<span>Search</span>
+<kbd class="ui-kbd">Ctrl K</kbd>
+</button>
+</div>
+</section>
+</main>

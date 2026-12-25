@@ -1,0 +1,1042 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Models &amp; MCP</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="contents" data-signals="{_models_error: ''}">
+<div id="linked-models">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Linked models</h2>
+<p class="ui-card-sub">Each link gives storefront the model's address and a key of its own, through the gateway. Changes apply on the next deploy.</p>
+</div>
+<div class="ui-card-action">
+<a href="/teams/1/models/catalog?project=1" class="ui-button ui-button-outline ui-button-sm">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Link a model</a>
+</div>
+</div>
+<div class="ui-card-table">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="models-table-caption" id="models-table">
+<table class="ui-table">
+<caption id="models-table-caption" class="ui-visually-hidden">Linked models</caption>
+<thead>
+<tr>
+<th scope="col">Model</th>
+<th scope="col">Through</th>
+<th scope="col">Status</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="flex min-w-0 items-center gap-3">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="huggingface">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#huggingface">
+</use>
+</svg>
+</span>
+<span class="flex min-w-0 flex-col">
+<span class="flex flex-wrap items-center gap-2">
+<a class="break-words underline" href="/teams/1/projects/1/models/1">assistant</a>
+<span class="ui-tag ui-tag-neutral">default</span>
+</span>
+<span class="ui-hint break-all">served as <code class="font-mono">assistant</code>
+</span>
+</span>
+</span>
+</th>
+<td data-label="Through">
+<span class="ui-tag ui-tag-neutral">gateway</span>
+</td>
+<td data-label="Status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-ghost ui-button-sm" command="show-modal" commandfor="unlink-model-1" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('unlink-model-1').showModal()">Unlink</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<dialog id="unlink-model-1" class="ui-dialog" closedby="any" aria-labelledby="unlink-model-1-title" aria-describedby="unlink-model-1-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="unlink-model-1-title" class="ui-dialog-title">Unlink assistant?</h2>
+<p id="unlink-model-1-description" class="ui-dialog-desc">The key storefront holds for this model stops working, so its calls to it are refused. Its variables go away with the next deploy.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<p class="text-sm text-destructive" role="alert" data-show="$_models_error" data-text="$_models_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Keep the link</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/models/1/unlink')" data-busy-label="Unlinking…">Unlink</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Usage from storefront</h2>
+<p class="ui-card-sub">The last 24 hours, over every model.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-stats" aria-label="Model usage">
+<div>
+<dt>Requests</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>Tokens in</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>Tokens out</dt>
+<dd>0</dd>
+</div>
+</dl>
+</div>
+</div>
+<div class="contents" data-signals="{mcpServer: '', _error: '', _busy: false}">
+<div id="mcp-links">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">MCP servers</h2>
+<p class="ui-card-sub">A linked server is reached through the gateway with a key of its own for this application. Changes apply on the next deploy.</p>
+</div>
+</div>
+<div class="ui-card-table">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="mcp-table-caption" id="mcp-table">
+<table class="ui-table">
+<caption id="mcp-table-caption" class="ui-visually-hidden">Linked MCP servers</caption>
+<thead>
+<tr>
+<th scope="col">Server</th>
+<th scope="col">Variables</th>
+<th scope="col">Transport</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="hover:underline" href="/teams/1/projects/1/mcp/4">tools</a>
+</th>
+<td data-label="Variables">
+<code class="font-mono break-all">MCP_TOOLS_URL, MCP_TOOLS_KEY</code>
+</td>
+<td data-label="Transport">
+<span class="ui-tag ui-tag-neutral">http</span>
+</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/apps/1/mcp/unlink?server=4')">Unlink</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">MCP server</h2>
+</div>
+<div class="ui-card-action">
+<span class="ui-later-tag">Soon</span>
+</div>
+</div>
+<div class="ui-card-b">
+<fieldset class="ui-later-set" id="mcp-own" disabled aria-describedby="mcp-own-why">
+<p id="mcp-own-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="ui-switch-line">
+<span class="flex flex-col gap-1">Run an MCP server for this app<span class="ui-hint font-normal">Lets an AI client call this application's tools, with a token you hand out.</span>
+</span>
+<input type="checkbox" switch role="switch" class="ui-switch">
+</label>
+</fieldset>
+</div>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Models &amp; MCP</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="contents" data-signals="{_models_error: ''}">
+<div id="linked-models">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Linked models</h2>
+<p class="ui-card-sub">Each link gives storefront the model's address and a key of its own, through the gateway. Changes apply on the next deploy.</p>
+</div>
+</div>
+<div class="ui-card-table">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="models-table-caption" id="models-table">
+<table class="ui-table">
+<caption id="models-table-caption" class="ui-visually-hidden">Linked models</caption>
+<thead>
+<tr>
+<th scope="col">Model</th>
+<th scope="col">Through</th>
+<th scope="col">Status</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="flex min-w-0 items-center gap-3">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="huggingface">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#huggingface">
+</use>
+</svg>
+</span>
+<span class="flex min-w-0 flex-col">
+<span class="flex flex-wrap items-center gap-2">
+<a class="break-words underline" href="/teams/1/projects/1/models/1">assistant</a>
+<span class="ui-tag ui-tag-neutral">default</span>
+</span>
+<span class="ui-hint break-all">served as <code class="font-mono">assistant</code>
+</span>
+</span>
+</span>
+</th>
+<td data-label="Through">
+<span class="ui-tag ui-tag-neutral">gateway</span>
+</td>
+<td data-label="Status">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Usage from storefront</h2>
+<p class="ui-card-sub">The last 24 hours, over every model.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-stats" aria-label="Model usage">
+<div>
+<dt>Requests</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>Tokens in</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>Tokens out</dt>
+<dd>0</dd>
+</div>
+</dl>
+</div>
+</div>
+<div class="contents" data-signals="{mcpServer: '', _error: '', _busy: false}">
+<div id="mcp-links">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">MCP servers</h2>
+<p class="ui-card-sub">A linked server is reached through the gateway with a key of its own for this application. Changes apply on the next deploy.</p>
+</div>
+</div>
+<div class="ui-card-table">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="mcp-table-caption" id="mcp-table">
+<table class="ui-table">
+<caption id="mcp-table-caption" class="ui-visually-hidden">Linked MCP servers</caption>
+<thead>
+<tr>
+<th scope="col">Server</th>
+<th scope="col">Variables</th>
+<th scope="col">Transport</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="hover:underline" href="/teams/1/projects/1/mcp/4">tools</a>
+</th>
+<td data-label="Variables">
+<code class="font-mono break-all">MCP_TOOLS_URL, MCP_TOOLS_KEY</code>
+</td>
+<td data-label="Transport">
+<span class="ui-tag ui-tag-neutral">http</span>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">MCP server</h2>
+</div>
+<div class="ui-card-action">
+<span class="ui-later-tag">Soon</span>
+</div>
+</div>
+<div class="ui-card-b">
+<fieldset class="ui-later-set" id="mcp-own" disabled aria-describedby="mcp-own-why">
+<p id="mcp-own-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="ui-switch-line">
+<span class="flex flex-col gap-1">Run an MCP server for this app<span class="ui-hint font-normal">Lets an AI client call this application's tools, with a token you hand out.</span>
+</span>
+<input type="checkbox" switch role="switch" class="ui-switch">
+</label>
+</fieldset>
+</div>
+</div>
+</div>
+</main>
+<!-- app_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Models &amp; MCP</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="contents" data-signals="{_models_error: ''}">
+<div id="linked-models">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Linked models</h2>
+<p class="ui-card-sub">Each link gives worker the model's address and a key of its own, through the gateway. Changes apply on the next deploy.</p>
+</div>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="brain">
+<use href="/static/icons.svg?v=HASH#brain">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No model is linked to this application.</h2>
+<p class="ui-empty-text">Open a model and link this application to let it call the model through the gateway.</p>
+<div class="ui-empty-act">
+<a href="/teams/1/models/catalog?project=1" class="ui-button ui-button-outline">Browse the model catalog</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="contents" data-signals="{mcpServer: '', _error: '', _busy: false}">
+<div id="mcp-links">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">MCP servers</h2>
+<p class="ui-card-sub">A linked server is reached through the gateway with a key of its own for this application. Changes apply on the next deploy.</p>
+</div>
+<div class="ui-card-action">
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="mcp-link-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('mcp-link-dialog').showModal()">Link an MCP server</button>
+</div>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plug">
+<use href="/static/icons.svg?v=HASH#plug">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No MCP server is linked to this application.</h2>
+<p class="ui-empty-text">Link one that runs on the same server, or make one first. A template is the quickest way.</p>
+<div class="ui-empty-act">
+<a href="/teams/1/projects/1/mcp/new" class="ui-button ui-button-outline">New MCP server</a>
+</div>
+</div>
+</div>
+<dialog id="mcp-link-dialog" class="ui-dialog" closedby="any" aria-labelledby="mcp-link-dialog-title" aria-describedby="mcp-link-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="mcp-link-dialog-title" class="ui-dialog-title">Link an MCP server</h2>
+<p id="mcp-link-dialog-description" class="ui-dialog-desc">The application gets the server's gateway URL and a key made for this link.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">MCP server<select class="ui-field ui-select" required data-bind="mcpServer" autofocus>
+<option value="">Choose…</option>
+<option value="4">tools</option>
+</select>
+</label>
+<p class="text-sm text-muted-foreground">Only servers on this application's own server are listed: the gateway reaches no others.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/mcp/link')" data-indicator:_busy data-attr:disabled="$_busy || !$mcpServer" disabled>Link</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">MCP server</h2>
+</div>
+<div class="ui-card-action">
+<span class="ui-later-tag">Soon</span>
+</div>
+</div>
+<div class="ui-card-b">
+<fieldset class="ui-later-set" id="mcp-own" disabled aria-describedby="mcp-own-why">
+<p id="mcp-own-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="ui-switch-line">
+<span class="flex flex-col gap-1">Run an MCP server for this app<span class="ui-hint font-normal">Lets an AI client call this application's tools, with a token you hand out.</span>
+</span>
+<input type="checkbox" switch role="switch" class="ui-switch">
+</label>
+</fieldset>
+</div>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- app_id 3: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Models &amp; MCP</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="contents" data-signals="{_models_error: ''}">
+<div id="linked-models">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Linked models</h2>
+<p class="ui-card-sub">Each link gives preview the model's address and a key of its own, through the gateway. Changes apply on the next deploy.</p>
+</div>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="brain">
+<use href="/static/icons.svg?v=HASH#brain">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No model is linked to this application.</h2>
+<p class="ui-empty-text">Open a model and link this application to let it call the model through the gateway.</p>
+<div class="ui-empty-act">
+<a href="/teams/1/models/catalog?project=1" class="ui-button ui-button-outline">Browse the model catalog</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="contents" data-signals="{mcpServer: '', _error: '', _busy: false}">
+<div id="mcp-links">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">MCP servers</h2>
+<p class="ui-card-sub">A linked server is reached through the gateway with a key of its own for this application. Changes apply on the next deploy.</p>
+</div>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plug">
+<use href="/static/icons.svg?v=HASH#plug">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No MCP server is linked to this application.</h2>
+<p class="ui-empty-text">Link one that runs on the same server, or make one first. A template is the quickest way.</p>
+<div class="ui-empty-act">
+<a href="/teams/1/projects/1/mcp/new" class="ui-button ui-button-outline">New MCP server</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">MCP server</h2>
+</div>
+<div class="ui-card-action">
+<span class="ui-later-tag">Soon</span>
+</div>
+</div>
+<div class="ui-card-b">
+<fieldset class="ui-later-set" id="mcp-own" disabled aria-describedby="mcp-own-why">
+<p id="mcp-own-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="ui-switch-line">
+<span class="flex flex-col gap-1">Run an MCP server for this app<span class="ui-hint font-normal">Lets an AI client call this application's tools, with a token you hand out.</span>
+</span>
+<input type="checkbox" switch role="switch" class="ui-switch">
+</label>
+</fieldset>
+</div>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

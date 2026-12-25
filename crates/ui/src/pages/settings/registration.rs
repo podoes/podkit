@@ -18,7 +18,8 @@ use tower_cookies::Cookies;
 
 use super::frame::settings_page;
 use crate::components::{
-	INPUT, LABEL, Tone, badge, card, card_content, card_heading, save_bar, save_bar_saved,
+	INPUT, LABEL, Tone, badge, card, card_content, card_heading, save_bar, save_bar_in,
+	save_bar_saved, save_bar_saved_in,
 };
 use crate::extract::TeamCtx;
 use crate::sse::{self, js_string};
@@ -203,12 +204,12 @@ fn uploads_card(ctx: &TeamCtx, max_mb: i64, admin: bool) -> Markup {
 		(card_content(&html! {
 			@if admin {
 				form class="flex flex-col gap-4" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&save)) ")" }
-					"data-signals"=(json!({ "uploadmb": max_mb.to_string(), "_error": "" }).to_string()) {
+					"data-signals"=(json!({ "uploadmb": max_mb.to_string(), "_uploads_error": "" }).to_string()) {
 					label class=(LABEL) {
 						"Largest archive (MB)"
 						input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" "data-bind:uploadmb";
 					}
-					(save_bar(&["uploadmb"]))
+					(save_bar_in("uploads", &["uploadmb"]))
 				}
 			} @else {
 				p class="text-sm" { (max_mb) " MB" }
@@ -239,12 +240,12 @@ async fn save_uploads(
 	match saved {
 		Ok(()) => {
 			shell::flash(&cookies, Tone::Success, "Saved.");
-			sse::signals(&json!({ "_error": "" }))
-				.and(save_bar_saved())
+			sse::signals(&json!({ "_uploads_error": "" }))
+				.and(save_bar_saved_in("uploads"))
 				.and(sse::redirect(&url(ctx.team.id)))
 				.into_response()
 		}
-		Err(e) => error::action(&e),
+		Err(e) => sse::signals(&json!({ "_uploads_error": error::message(&e) })).into_response(),
 	}
 }
 

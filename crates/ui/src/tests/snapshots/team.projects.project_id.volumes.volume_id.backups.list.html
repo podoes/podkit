@@ -1,0 +1,187 @@
+event: datastar-patch-elements
+data: elements <div id="vb-1">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Backups · uploads</h2>
+</div>
+<div class="ui-card-action">
+<div class="flex flex-wrap items-center gap-2">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/volumes/1/backups')" data-indicator:_vb_starting data-attr:disabled="$_vb_starting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
+<use href="/static/icons.svg?v=HASH#archive">
+</use>
+</svg>Back up now</button>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="vb-settings-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/volumes/1/backups'; $vb_target = '1'; $vb_schedule = '0\u00204\u0020*\u0020*\u0020*'; $vb_keep = '5'; $vb_consistency = 'live'; $_vb_error = ''; @post('/teams/1/projects/1/volumes/1/backups/schedule'); el.commandForElement || document.getElementById('vb-settings-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="settings">
+<use href="/static/icons.svg?v=HASH#settings">
+</use>
+</svg>Settings</button>
+</div>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-facts ui-vb-facts">
+<div>
+<dt>Destination</dt>
+<dd>offsite</dd>
+</div>
+<div>
+<dt>Schedule (cron, UTC)</dt>
+<dd>
+<code>0 4 * * *</code> · next DATE</dd>
+</div>
+<div>
+<dt>Kept</dt>
+<dd>5</dd>
+</div>
+<div>
+<dt>While backing up</dt>
+<dd>Live: it keeps running</dd>
+</div>
+</dl>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="vb-table-1-caption" id="vb-table-1">
+<table class="ui-table">
+<caption id="vb-table-1-caption" class="ui-visually-hidden">Backups of uploads</caption>
+<thead>
+<tr>
+<th scope="col">Started</th>
+<th scope="col">Trigger</th>
+<th scope="col">Size</th>
+<th scope="col">Status</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">manual · alice</td>
+<td data-label="Size">
+<div class="ui-stat-cell">
+<span class="whitespace-nowrap">2.0 KB</span>
+</div>
+</td>
+<td data-label="Status">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Succeeded</span>
+</span>
+</div>
+</td>
+<td class="ui-table-act">
+<button id="vb-menu-1-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" command="toggle-popover" commandfor="vb-menu-1">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="vb-menu-1" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="vb-menu-1-trigger">
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="vb-restore-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/volumes/1/backups'; $vb_backup = '1'; $vb_label = 'uploads'; $vb_when = 'DATE\u0020TIME UTC'; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; el.commandForElement || document.getElementById('vb-restore-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
+<use href="/static/icons.svg?v=HASH#rotate-ccw">
+</use>
+</svg>Restore</button>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="vb-delete-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/volumes/1/backups'; $vb_backup = '1'; $vb_label = 'uploads'; $vb_when = 'DATE\u0020TIME UTC'; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; el.commandForElement || document.getElementById('vb-delete-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+
+
+<!-- viewer: 200 -->
+event: datastar-patch-elements
+data: elements <div id="vb-1">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Backups · uploads</h2>
+</div>
+<div class="ui-card-action">
+<div class="flex flex-wrap items-center gap-2">
+</div>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-facts ui-vb-facts">
+<div>
+<dt>Destination</dt>
+<dd>offsite</dd>
+</div>
+<div>
+<dt>Schedule (cron, UTC)</dt>
+<dd>
+<code>0 4 * * *</code> · next DATE</dd>
+</div>
+<div>
+<dt>Kept</dt>
+<dd>5</dd>
+</div>
+<div>
+<dt>While backing up</dt>
+<dd>Live: it keeps running</dd>
+</div>
+</dl>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="vb-table-1-caption" id="vb-table-1">
+<table class="ui-table">
+<caption id="vb-table-1-caption" class="ui-visually-hidden">Backups of uploads</caption>
+<thead>
+<tr>
+<th scope="col">Started</th>
+<th scope="col">Trigger</th>
+<th scope="col">Size</th>
+<th scope="col">Status</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">manual · alice</td>
+<td data-label="Size">
+<div class="ui-stat-cell">
+<span class="whitespace-nowrap">2.0 KB</span>
+</div>
+</td>
+<td data-label="Status">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Succeeded</span>
+</span>
+</div>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+
+

@@ -12,6 +12,7 @@ use super::common::{
 use super::containers::{podman, running, sole_running};
 use super::servers::enroll;
 use crate::ctx::{Ctx, until};
+use crate::remote::{IN_PODKIT_SESSION, line};
 
 const HOST: &str = "whoami.e2e.test";
 const EDGE_HOST: &str = "failover.e2e.test";
@@ -362,8 +363,13 @@ async fn with_traefik_logs(ctx: &Ctx, node: &str, result: Result<()>) -> Result<
 }
 
 async fn traefik_logs(ctx: &Ctx, node: &str) -> String {
-	let cmd = "cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait /run/current-system/sw/bin/sh -c '/run/current-system/sw/bin/podman logs podkit-traefik 2>&1 | tail -12 | cut -c1-300' 2>&1";
-	ctx.nodes.ssh(node, cmd).await.map_or_else(
+	let script =
+		r"/run/current-system/sw/bin/podman logs podkit-traefik 2>&1 | tail -12 | cut -c1-300";
+	let cmd = line(
+		IN_PODKIT_SESSION,
+		&["/run/current-system/sw/bin/sh", "-c", script],
+	) + " 2>&1";
+	ctx.nodes.ssh(node, &cmd).await.map_or_else(
 		|e| format!("no Traefik logs on {node}: {e:#}"),
 		|l| format!("Traefik on {node}:\n{l}"),
 	)
@@ -371,9 +377,13 @@ async fn traefik_logs(ctx: &Ctx, node: &str) -> String {
 
 /// What podgate said on the rootless node, for the failure message.
 pub(super) async fn podgate_logs(ctx: &Ctx) -> String {
-	let cmd = "cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait /run/current-system/sw/bin/sh -c '/run/current-system/sw/bin/podman logs podkit-podgate 2>&1 | grep -v \"Downstream handshake\" | tail -8 | cut -c1-300; P=/run/current-system/sw/bin/podman; echo ---hosts; $P inspect podkit-podgate --format \"{{.HostsPath}} net={{.HostConfig.NetworkMode}} dns={{.HostConfig.Dns}} extra={{.HostConfig.ExtraHosts}}\"; cat $($P inspect podkit-podgate --format \"{{.HostsPath}}\"); echo ---provider; $P logs podkit-podgate-provider 2>&1 | tail -15 | cut -c1-300' 2>&1";
+	let script = r#"/run/current-system/sw/bin/podman logs podkit-podgate 2>&1 | grep -v "Downstream handshake" | tail -8 | cut -c1-300; P=/run/current-system/sw/bin/podman; echo ---hosts; $P inspect podkit-podgate --format "{{.HostsPath}} net={{.HostConfig.NetworkMode}} dns={{.HostConfig.Dns}} extra={{.HostConfig.ExtraHosts}}"; cat $($P inspect podkit-podgate --format "{{.HostsPath}}"); echo ---provider; $P logs podkit-podgate-provider 2>&1 | tail -15 | cut -c1-300"#;
+	let cmd = line(
+		IN_PODKIT_SESSION,
+		&["/run/current-system/sw/bin/sh", "-c", script],
+	) + " 2>&1";
 	ctx.nodes
-		.ssh("rootless", cmd)
+		.ssh("rootless", &cmd)
 		.await
 		.unwrap_or_else(|e| format!("no podgate logs: {e:#}"))
 }

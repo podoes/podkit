@@ -1,0 +1,789 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;import_name&quot;:&quot;&quot;,&quot;net_internal&quot;:false,&quot;net_name&quot;:&quot;&quot;}">
+<div class="ui-stack">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-srv-title">
+<h1>local</h1>
+<span id="server-badge">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Local</span>
+</div>
+<p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="migrate-networks" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('migrate-networks').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Migrate</button>
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="import-network" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('import-network').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Import</button>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="new-network" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-network').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>New network</button>
+</div>
+</header>
+<nav aria-label="Server sections" class="ui-tabs">
+<a href="/teams/1/servers/1" class="ui-tab">Overview</a>
+<a href="/teams/1/servers/1/containers" class="ui-tab">Containers</a>
+<a href="/teams/1/servers/1/networks" class="ui-tab ui-tab-on" aria-current="page">Networks</a>
+<a href="/teams/1/servers/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/servers/1/firewall" class="ui-tab">Firewall</a>
+<a href="/teams/1/servers/1/settings" class="ui-tab">Settings</a>
+</nav>
+</div>
+<div class="ui-stack">
+<p class="ui-lede">Every environment gets a private network, so production and staging cannot reach each other. Create a network to connect resources on purpose.</p>
+<div class="flex flex-col gap-3" id="exposure-warnings">
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>orders publishes host port 15432.</b> Traffic to it goes straight to the container, around the proxy and every access rule. Anyone who can reach the server can reach it.</div>
+<a class="whitespace-nowrap text-sm font-medium hover:underline" href="/teams/1/projects/1/databases/1">Change the public port</a>
+</div>
+</div>
+<section id="network-list" class="ui-card" aria-labelledby="networks-title">
+<div class="ui-card-h">
+<h2 id="networks-title" class="ui-card-title">Networks</h2>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="networks-table-caption" id="networks-table">
+<table class="ui-table">
+<caption id="networks-table-caption" class="ui-visually-hidden">Networks on this server</caption>
+<thead>
+<tr>
+<th scope="col">Network</th>
+<th scope="col">Kind</th>
+<th scope="col">Outbound</th>
+<th scope="col">Used by</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="flex flex-col">
+<span class="font-medium">production (Shop)</span>
+<code class="font-mono text-xs text-muted-foreground">podkit-env-1</code>
+</span>
+</th>
+<td data-label="Kind">
+<span class="ui-tag ui-tag-progress">Environment</span>
+</td>
+<td data-label="Outbound">
+<span class="ui-tag ui-tag-neutral">Outbound</span>
+</td>
+<td data-label="Used by">
+<ul class="flex flex-wrap gap-x-3 gap-y-1" aria-label="On production (Shop)">
+<li>
+<a class="hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
+</li>
+<li>
+<a class="hover:underline" href="/teams/1/projects/1/apps/2">worker</a>
+</li>
+<li>
+<a class="hover:underline" href="/teams/1/projects/1/databases/2">cache</a>
+</li>
+<li>
+<a class="hover:underline" href="/teams/1/projects/1/databases/1">orders</a>
+</li>
+</ul>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="flex flex-col">
+<span class="font-medium">backplane</span>
+<code class="font-mono text-xs text-muted-foreground">podkit-net-backplane</code>
+</span>
+</th>
+<td data-label="Kind">
+<span class="ui-tag ui-tag-neutral">User</span>
+</td>
+<td data-label="Outbound">
+<span class="ui-tag ui-tag-warning">No outbound</span>
+</td>
+<td data-label="Used by">
+<ul class="flex flex-wrap gap-x-3 gap-y-1" aria-label="On backplane">
+<li>
+<a class="hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
+</li>
+</ul>
+</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-ghost ui-button-icon" command="show-modal" commandfor="delete-network-1" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-network-1').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>
+<span class="sr-only">Delete backplane</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<dialog id="delete-network-1" class="ui-dialog" closedby="any" aria-labelledby="delete-network-1-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-network-1-title" class="ui-dialog-title">Delete backplane?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Detach the resources on it first: 1 still is on this network.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger" data-on:click="@post('/teams/1/servers/1/networks/1/delete')" data-indicator:_busy data-attr:disabled="$_busy">Delete network</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</section>
+</div>
+<section class="ui-stack" aria-labelledby="policy-title" id="network-policy">
+<div>
+<h2 id="policy-title" class="ui-sec-h">Who can reach what</h2>
+<p class="ui-lede">Resources on the same network reach each other; nothing reaches across networks. The badge says how each is reached from outside the server. Set access rules and internal only on an application's Access page.</p>
+</div>
+<div class="ui-two">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">production (Shop)</h2>
+<p class="ui-card-sub">These 4 resources reach each other by name.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label="Resources on production (Shop)">
+<li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+<span class="flex min-w-0 items-center gap-2">
+<a class="font-medium hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
+<span class="text-muted-foreground">application</span>
+</span>
+<span class="ui-tag ui-tag-success">Public, with rules</span>
+</li>
+<li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+<span class="flex min-w-0 items-center gap-2">
+<a class="font-medium hover:underline" href="/teams/1/projects/1/apps/2">worker</a>
+<span class="text-muted-foreground">application</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Public</span>
+</li>
+<li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+<span class="flex min-w-0 items-center gap-2">
+<a class="font-medium hover:underline" href="/teams/1/projects/1/databases/2">cache</a>
+<span class="text-muted-foreground">database</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Private</span>
+</li>
+<li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+<span class="flex min-w-0 items-center gap-2">
+<a class="font-medium hover:underline" href="/teams/1/projects/1/databases/1">orders</a>
+<span class="text-muted-foreground">database</span>
+</span>
+<span class="ui-tag ui-tag-warning">Port 15432 open</span>
+</li>
+</ul>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">backplane</h2>
+<p class="ui-card-sub">One resource. Nothing else shares this network.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label="Resources on backplane">
+<li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+<span class="flex min-w-0 items-center gap-2">
+<a class="font-medium hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
+<span class="text-muted-foreground">application</span>
+</span>
+<span class="ui-tag ui-tag-success">Public, with rules</span>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<dialog id="new-network" class="ui-dialog" closedby="any" aria-labelledby="new-network-title" aria-describedby="new-network-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="new-network-title" class="ui-dialog-title">New network</h2>
+<p id="new-network-description" class="ui-dialog-desc">Resources you attach to it reach each other by name, across environments.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="new-network-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/networks')">
+<div class="ui-field-group">
+<label for="net-name" class="ui-label">Name</label>
+<input id="net-name" class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus data-bind:net_name>
+</div>
+<div class="ui-check-row">
+<input id="net-internal" type="checkbox" switch role="switch" class="ui-switch" data-bind:net_internal>
+<div>
+<label for="net-internal" class="ui-check-title">No outbound access</label>
+<small>Containers on it can reach each other and nothing outside the server.</small>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="new-network-form" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Create network</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="import-network" class="ui-dialog" closedby="any" aria-labelledby="import-network-title" aria-describedby="import-network-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="import-network-title" class="ui-dialog-title">Import a network</h2>
+<p id="import-network-description" class="ui-dialog-desc">Use a Podman network that already exists on this server. podkit never removes it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="import-network-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/networks/import')">
+<div class="ui-field-group">
+<label for="import-name" class="ui-label">Podman network name</label>
+<input id="import-name" class="ui-field" type="text" required autocomplete="off" spellcheck="false" list="importable-networks" autofocus data-bind:import_name>
+<datalist id="importable-networks">
+</datalist>
+<small class="text-xs text-muted-foreground">No unmanaged networks were found. Type a name to check one.</small>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="import-network-form" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Import network</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="migrate-networks" class="ui-dialog" closedby="any" aria-labelledby="migrate-networks-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="migrate-networks-title" class="ui-dialog-title">Migrate this server's networks?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Moves every running app, database and model from the shared <code>podkit</code> network onto its environment's own network, without restarting it. Compose stacks move on their next deploy.</p>
+<p class="text-sm text-muted-foreground">Do this once after upgrading. Anything left behind moves on its next deploy anyway.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/servers/1/networks/migrate')" data-indicator:_busy data-attr:disabled="$_busy">Migrate networks</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;import_name&quot;:&quot;&quot;,&quot;net_internal&quot;:false,&quot;net_name&quot;:&quot;&quot;}">
+<div class="ui-stack">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-srv-title">
+<h1>local</h1>
+<span id="server-badge">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Local</span>
+</div>
+<p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
+</div>
+<div class="ui-page-actions">
+</div>
+</header>
+<nav aria-label="Server sections" class="ui-tabs">
+<a href="/teams/1/servers/1" class="ui-tab">Overview</a>
+<a href="/teams/1/servers/1/containers" class="ui-tab">Containers</a>
+<a href="/teams/1/servers/1/networks" class="ui-tab ui-tab-on" aria-current="page">Networks</a>
+<a href="/teams/1/servers/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/servers/1/firewall" class="ui-tab">Firewall</a>
+<a href="/teams/1/servers/1/settings" class="ui-tab">Settings</a>
+</nav>
+</div>
+<div class="ui-stack">
+<p class="ui-lede">Every environment gets a private network, so production and staging cannot reach each other. Create a network to connect resources on purpose.</p>
+<div class="flex flex-col gap-3" id="exposure-warnings">
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>orders publishes host port 15432.</b> Traffic to it goes straight to the container, around the proxy and every access rule. Anyone who can reach the server can reach it.</div>
+<a class="whitespace-nowrap text-sm font-medium hover:underline" href="/teams/1/projects/1/databases/1">Change the public port</a>
+</div>
+</div>
+<section id="network-list" class="ui-card" aria-labelledby="networks-title">
+<div class="ui-card-h">
+<h2 id="networks-title" class="ui-card-title">Networks</h2>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="networks-table-caption" id="networks-table">
+<table class="ui-table">
+<caption id="networks-table-caption" class="ui-visually-hidden">Networks on this server</caption>
+<thead>
+<tr>
+<th scope="col">Network</th>
+<th scope="col">Kind</th>
+<th scope="col">Outbound</th>
+<th scope="col">Used by</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="flex flex-col">
+<span class="font-medium">production (Shop)</span>
+<code class="font-mono text-xs text-muted-foreground">podkit-env-1</code>
+</span>
+</th>
+<td data-label="Kind">
+<span class="ui-tag ui-tag-progress">Environment</span>
+</td>
+<td data-label="Outbound">
+<span class="ui-tag ui-tag-neutral">Outbound</span>
+</td>
+<td data-label="Used by">
+<ul class="flex flex-wrap gap-x-3 gap-y-1" aria-label="On production (Shop)">
+<li>
+<a class="hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
+</li>
+<li>
+<a class="hover:underline" href="/teams/1/projects/1/apps/2">worker</a>
+</li>
+<li>
+<a class="hover:underline" href="/teams/1/projects/1/databases/2">cache</a>
+</li>
+<li>
+<a class="hover:underline" href="/teams/1/projects/1/databases/1">orders</a>
+</li>
+</ul>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="flex flex-col">
+<span class="font-medium">backplane</span>
+<code class="font-mono text-xs text-muted-foreground">podkit-net-backplane</code>
+</span>
+</th>
+<td data-label="Kind">
+<span class="ui-tag ui-tag-neutral">User</span>
+</td>
+<td data-label="Outbound">
+<span class="ui-tag ui-tag-warning">No outbound</span>
+</td>
+<td data-label="Used by">
+<ul class="flex flex-wrap gap-x-3 gap-y-1" aria-label="On backplane">
+<li>
+<a class="hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
+</li>
+</ul>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+</div>
+<section class="ui-stack" aria-labelledby="policy-title" id="network-policy">
+<div>
+<h2 id="policy-title" class="ui-sec-h">Who can reach what</h2>
+<p class="ui-lede">Resources on the same network reach each other; nothing reaches across networks. The badge says how each is reached from outside the server. Set access rules and internal only on an application's Access page.</p>
+</div>
+<div class="ui-two">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">production (Shop)</h2>
+<p class="ui-card-sub">These 4 resources reach each other by name.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label="Resources on production (Shop)">
+<li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+<span class="flex min-w-0 items-center gap-2">
+<a class="font-medium hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
+<span class="text-muted-foreground">application</span>
+</span>
+<span class="ui-tag ui-tag-success">Public, with rules</span>
+</li>
+<li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+<span class="flex min-w-0 items-center gap-2">
+<a class="font-medium hover:underline" href="/teams/1/projects/1/apps/2">worker</a>
+<span class="text-muted-foreground">application</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Public</span>
+</li>
+<li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+<span class="flex min-w-0 items-center gap-2">
+<a class="font-medium hover:underline" href="/teams/1/projects/1/databases/2">cache</a>
+<span class="text-muted-foreground">database</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Private</span>
+</li>
+<li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+<span class="flex min-w-0 items-center gap-2">
+<a class="font-medium hover:underline" href="/teams/1/projects/1/databases/1">orders</a>
+<span class="text-muted-foreground">database</span>
+</span>
+<span class="ui-tag ui-tag-warning">Port 15432 open</span>
+</li>
+</ul>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">backplane</h2>
+<p class="ui-card-sub">One resource. Nothing else shares this network.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label="Resources on backplane">
+<li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+<span class="flex min-w-0 items-center gap-2">
+<a class="font-medium hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
+<span class="text-muted-foreground">application</span>
+</span>
+<span class="ui-tag ui-tag-success">Public, with rules</span>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+</div>
+</main>
+<!-- server_id 10: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;import_name&quot;:&quot;&quot;,&quot;net_internal&quot;:false,&quot;net_name&quot;:&quot;&quot;}">
+<div class="ui-stack">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-srv-title">
+<h1>edge-fra</h1>
+<span id="server-badge">
+<span class="ui-badge" data-status="unreachable">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Unreachable</span>
+</span>
+</span>
+</div>
+<p class="ui-lede">Linux · 10.0.0.10:22</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="migrate-networks" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('migrate-networks').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Migrate</button>
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="import-network" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('import-network').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Import</button>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="new-network" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-network').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>New network</button>
+</div>
+</header>
+<nav aria-label="Server sections" class="ui-tabs">
+<a href="/teams/1/servers/10" class="ui-tab">Overview</a>
+<a href="/teams/1/servers/10/containers" class="ui-tab">Containers</a>
+<a href="/teams/1/servers/10/networks" class="ui-tab ui-tab-on" aria-current="page">Networks</a>
+<a href="/teams/1/servers/10/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/servers/10/firewall" class="ui-tab">Firewall</a>
+<a href="/teams/1/servers/10/settings" class="ui-tab">Settings</a>
+</nav>
+</div>
+<div class="ui-stack">
+<p class="ui-lede">Every environment gets a private network, so production and staging cannot reach each other. Create a network to connect resources on purpose.</p>
+<section id="network-list" class="ui-card" aria-labelledby="networks-title">
+<div class="ui-card-h">
+<h2 id="networks-title" class="ui-card-title">Networks</h2>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="networks-table-caption" id="networks-table">
+<table class="ui-table">
+<caption id="networks-table-caption" class="ui-visually-hidden">Networks on this server</caption>
+<thead>
+<tr>
+<th scope="col">Network</th>
+<th scope="col">Kind</th>
+<th scope="col">Outbound</th>
+<th scope="col">Used by</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="flex flex-col">
+<span class="font-medium">Staging (Shop)</span>
+<code class="font-mono text-xs text-muted-foreground">podkit-env-3</code>
+</span>
+</th>
+<td data-label="Kind">
+<span class="ui-tag ui-tag-progress">Environment</span>
+</td>
+<td data-label="Outbound">
+<span class="ui-tag ui-tag-neutral">Outbound</span>
+</td>
+<td data-label="Used by">
+<ul class="flex flex-wrap gap-x-3 gap-y-1" aria-label="On Staging (Shop)">
+<li>
+<a class="hover:underline" href="/teams/1/projects/1/apps/3">preview</a>
+</li>
+<li>
+<a class="hover:underline" href="/teams/1/projects/1/databases/3">legacy</a>
+</li>
+</ul>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+</div>
+<section class="ui-stack" aria-labelledby="policy-title" id="network-policy">
+<div>
+<h2 id="policy-title" class="ui-sec-h">Who can reach what</h2>
+<p class="ui-lede">Resources on the same network reach each other; nothing reaches across networks. The badge says how each is reached from outside the server. Set access rules and internal only on an application's Access page.</p>
+</div>
+<div class="ui-two">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Staging (Shop)</h2>
+<p class="ui-card-sub">These 2 resources reach each other by name.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label="Resources on Staging (Shop)">
+<li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+<span class="flex min-w-0 items-center gap-2">
+<a class="font-medium hover:underline" href="/teams/1/projects/1/apps/3">preview</a>
+<span class="text-muted-foreground">application</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Public</span>
+</li>
+<li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+<span class="flex min-w-0 items-center gap-2">
+<a class="font-medium hover:underline" href="/teams/1/projects/1/databases/3">legacy</a>
+<span class="text-muted-foreground">database</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Private</span>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+<dialog id="new-network" class="ui-dialog" closedby="any" aria-labelledby="new-network-title" aria-describedby="new-network-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="new-network-title" class="ui-dialog-title">New network</h2>
+<p id="new-network-description" class="ui-dialog-desc">Resources you attach to it reach each other by name, across environments.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="new-network-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/networks')">
+<div class="ui-field-group">
+<label for="net-name" class="ui-label">Name</label>
+<input id="net-name" class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus data-bind:net_name>
+</div>
+<div class="ui-check-row">
+<input id="net-internal" type="checkbox" switch role="switch" class="ui-switch" data-bind:net_internal>
+<div>
+<label for="net-internal" class="ui-check-title">No outbound access</label>
+<small>Containers on it can reach each other and nothing outside the server.</small>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="new-network-form" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Create network</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="import-network" class="ui-dialog" closedby="any" aria-labelledby="import-network-title" aria-describedby="import-network-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="import-network-title" class="ui-dialog-title">Import a network</h2>
+<p id="import-network-description" class="ui-dialog-desc">Use a Podman network that already exists on this server. podkit never removes it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="import-network-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/networks/import')">
+<div class="ui-field-group">
+<label for="import-name" class="ui-label">Podman network name</label>
+<input id="import-name" class="ui-field" type="text" required autocomplete="off" spellcheck="false" list="importable-networks" autofocus data-bind:import_name>
+<datalist id="importable-networks">
+</datalist>
+<small class="text-xs text-muted-foreground">No unmanaged networks were found. Type a name to check one.</small>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="import-network-form" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Import network</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="migrate-networks" class="ui-dialog" closedby="any" aria-labelledby="migrate-networks-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="migrate-networks-title" class="ui-dialog-title">Migrate this server's networks?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Moves every running app, database and model from the shared <code>podkit</code> network onto its environment's own network, without restarting it. Compose stacks move on their next deploy.</p>
+<p class="text-sm text-muted-foreground">Do this once after upgrading. Anything left behind moves on its next deploy anyway.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/servers/10/networks/migrate')" data-indicator:_busy data-attr:disabled="$_busy">Migrate networks</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

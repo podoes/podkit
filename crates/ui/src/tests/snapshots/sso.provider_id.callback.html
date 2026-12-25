@@ -1,0 +1,65 @@
+<main id="main" class="ui-auth">
+<div class="ui-auth-aside">
+<a class="ui-brand" href="/" data-on:mouseenter="el.classList.add('ui-brand-play')" data-on:animationend="el.classList.remove('ui-brand-play')">
+<svg class="ui-brand-mark" viewBox="0 9 200 200" aria-hidden="true" focusable="false">
+<g class="ui-brand-eyes">
+<circle class="ui-brand-eye-edge" cx="76" cy="104" r="25">
+</circle>
+<circle class="ui-brand-eye-edge" cx="124" cy="104" r="25">
+</circle>
+<circle class="ui-brand-eye" cx="76" cy="104" r="20">
+</circle>
+<circle class="ui-brand-eye" cx="124" cy="104" r="20">
+</circle>
+<g class="ui-brand-pupils">
+<circle cx="84" cy="98" r="10">
+</circle>
+<circle cx="132" cy="98" r="10">
+</circle>
+</g>
+</g>
+<rect class="ui-brand-lid" x="26" y="58" width="148" height="22" rx="10">
+</rect>
+<rect class="ui-brand-box" x="32" y="120" width="136" height="52" rx="12">
+</rect>
+</svg>
+<span class="ui-brand-name">podkit</span>
+</a>
+<div class="ui-auth-pitch">
+<p class="ui-auth-claim">Your apps, on your own servers, on Podman.</p>
+<p>A small PaaS for homelabs and small servers. The control plane idles at about 13 MB.</p>
+</div>
+<p class="ui-auth-by">podkit VERSION · by podoes · AGPL</p>
+</div>
+<div class="ui-auth-side">
+<section class="ui-auth-card" aria-labelledby="auth-t">
+<div class="ui-auth-head">
+<h1 id="auth-t">Sign-in did not work</h1>
+<p class="ui-lede">That sign-in link is not valid any more. Start again from the sign-in page.</p>
+</div>
+<a class="ui-button ui-button-default ui-button-lg ui-button-block" href="/login">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
+<use href="/static/icons.svg?v=HASH#arrow-left">
+</use>
+</svg>
+<span>Back to sign in</span>
+</a>
+</section>
+<div class="ui-auth-theme">
+<form method="post" action="/theme" class="contents">
+<button type="submit" name="theme" value="light" class="ui-icon-btn ui-only-dark" aria-label="Switch to the light theme">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="sun">
+<use href="/static/icons.svg?v=HASH#sun">
+</use>
+</svg>
+</button>
+<button type="submit" name="theme" value="dark" class="ui-icon-btn ui-only-light" aria-label="Switch to the dark theme">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="moon">
+<use href="/static/icons.svg?v=HASH#moon">
+</use>
+</svg>
+</button>
+</form>
+</div>
+</div>
+</main>

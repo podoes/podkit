@@ -1,0 +1,178 @@
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Shared variables</h1>
+<p class="ui-lede">Variables every project of the team can use.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sv_key&quot;:&quot;&quot;,&quot;sv_secret&quot;:true,&quot;sv_value&quot;:&quot;&quot;}">
+<div id="shared-changed">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Shared variables (team)</h2>
+<p class="ui-card-sub">Every application and stack in this team inherits these. Precedence, lowest first: team, project, environment, then the application's own. Reference one inside a value with ${{shared.NAME}}; a value may hold ${{secret.…}} references.</p>
+</div>
+</div>
+<div class="ui-card-list">
+<div class="ui-card-slot">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div id="shared-list">
+<ul class="ui-card-rows" aria-label="Shared variables">
+<li class="ui-card-row">
+<div class="flex min-w-0 flex-col">
+<code class="font-mono text-sm font-medium break-all">REGION</code>
+<code class="font-mono text-xs text-muted-foreground break-all">eu</code>
+</div>
+<div class="flex items-center gap-2">
+<button type="button" class="ui-button ui-button-ghost ui-button-icon" aria-label="Delete REGION" data-on:click="@post('/teams/1/settings/shared-variables/1/delete')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>
+</button>
+</div>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Add or update a variable</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/shared-variables')">
+<label class="ui-label">Name<input class="ui-field font-mono" type="text" required maxlength="255" placeholder="STRIPE_KEY" autocomplete="off" spellcheck="false" data-bind:sv_key>
+</label>
+<label class="ui-label">Value<textarea id="sv-value" class="ui-field ui-textarea font-mono text-sm" rows="3" autocomplete="off" spellcheck="false" data-bind:sv_value data-on:input__debounce.300ms="$sv_value.lastIndexOf('{{') &gt; $sv_value.lastIndexOf('}}') &amp;&amp; @post('/teams/1/settings/secret-providers/suggest?signal=sv_value&amp;input=sv-value')">
+</textarea>
+</label>
+<div data-show="$sv_value.lastIndexOf('{{') &gt; $sv_value.lastIndexOf('}}')" style="display: none">
+<ul id="sv-value-suggest" class="flex flex-wrap gap-1" aria-label="Reference suggestions">
+</ul>
+</div>
+<label class="ui-check">
+<input type="checkbox" class="ui-checkbox" data-bind:sv_secret>Secret: hide the value once saved</label>
+<div>
+<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Save variable</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Shared variables</h1>
+<p class="ui-lede">Variables every project of the team can use.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sv_key&quot;:&quot;&quot;,&quot;sv_secret&quot;:true,&quot;sv_value&quot;:&quot;&quot;}">
+<div id="shared-changed">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Shared variables (team)</h2>
+<p class="ui-card-sub">Every application and stack in this team inherits these. Precedence, lowest first: team, project, environment, then the application's own. Reference one inside a value with ${{shared.NAME}}; a value may hold ${{secret.…}} references.</p>
+</div>
+</div>
+<div class="ui-card-list">
+<div class="ui-card-slot">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div id="shared-list">
+<ul class="ui-card-rows" aria-label="Shared variables">
+<li class="ui-card-row">
+<div class="flex min-w-0 flex-col">
+<code class="font-mono text-sm font-medium break-all">REGION</code>
+<code class="font-mono text-xs text-muted-foreground break-all">eu</code>
+</div>
+<div class="flex items-center gap-2">
+</div>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Shared variables</h1>
+<p class="ui-lede">Variables every project of the team can use.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sv_key&quot;:&quot;&quot;,&quot;sv_secret&quot;:true,&quot;sv_value&quot;:&quot;&quot;}">
+<div id="shared-changed">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Shared variables (team)</h2>
+<p class="ui-card-sub">Every application and stack in this team inherits these. Precedence, lowest first: team, project, environment, then the application's own. Reference one inside a value with ${{shared.NAME}}; a value may hold ${{secret.…}} references.</p>
+</div>
+</div>
+<div class="ui-card-list">
+<div class="ui-card-slot">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div id="shared-list">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No shared variables here yet.</h2>
+<p class="ui-empty-text">Set a value once and every application and stack below inherits it. An application's own variable of the same name wins.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Add or update a variable</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/shared-variables')">
+<label class="ui-label">Name<input class="ui-field font-mono" type="text" required maxlength="255" placeholder="STRIPE_KEY" autocomplete="off" spellcheck="false" data-bind:sv_key>
+</label>
+<label class="ui-label">Value<textarea id="sv-value" class="ui-field ui-textarea font-mono text-sm" rows="3" autocomplete="off" spellcheck="false" data-bind:sv_value data-on:input__debounce.300ms="$sv_value.lastIndexOf('{{') &gt; $sv_value.lastIndexOf('}}') &amp;&amp; @post('/teams/4/settings/secret-providers/suggest?signal=sv_value&amp;input=sv-value')">
+</textarea>
+</label>
+<div data-show="$sv_value.lastIndexOf('{{') &gt; $sv_value.lastIndexOf('}}')" style="display: none">
+<ul id="sv-value-suggest" class="flex flex-wrap gap-1" aria-label="Reference suggestions">
+</ul>
+</div>
+<label class="ui-check">
+<input type="checkbox" class="ui-checkbox" data-bind:sv_secret>Secret: hide the value once saved</label>
+<div>
+<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Save variable</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+</div>
+</main>

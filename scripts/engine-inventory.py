@@ -126,7 +126,11 @@ OTHER = (
         "Engine socket handed to a container",
         r"/var/run/docker\.sock",
         {
-            "agent/src/ingress.rs": (
+            "agent/src/ingress/command.rs": (
+                "containers",
+                "Traefik's docker provider reads the Podman socket (Docker-compatible API)",
+            ),
+            "agent/src/ingress/setup.rs": (
                 "containers",
                 "Traefik's docker provider reads the Podman socket (Docker-compatible API)",
             ),

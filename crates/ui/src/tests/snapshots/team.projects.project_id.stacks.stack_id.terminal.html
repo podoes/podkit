@@ -1,0 +1,285 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" data-logo="docker" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Compose stack</p>
+<div class="ui-reshead-title">
+<h1>observability</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>1 service</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/stacks/1/compose">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Edit compose</a>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/1/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for observability" command="toggle-popover" commandfor="stack-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="stack-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
+<a href="/teams/1/projects/1/stacks/1/compose" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Compose file</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Logs</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>Environment</a>
+<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/1/stop')" data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<hr>
+<a href="/teams/1/projects/1/stacks/1/advanced" class="ui-menu-item ui-menu-item-danger">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Remove stack</a>
+</div>
+</div>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<nav aria-label="Stack sections" class="ui-tabs">
+<a href="/teams/1/projects/1/stacks/1" class="ui-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/1/compose" class="ui-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="ui-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/1/domains" class="ui-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/1/deployments" class="ui-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/1/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/1/networks" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+<nav class="ui-range ui-subnav" aria-label="Stack settings">
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/networks">Networks</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/security">Security</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/quadlet">Quadlet</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/terminal" aria-current="page">Terminal</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/advanced">Advanced</a>
+</nav>
+<div class="flex flex-col gap-4">
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">You are inside the running container. Changes made here are lost when it is replaced, except in its volumes. Every session is in the audit log, but what you type and see here is not recorded.</div>
+</div>
+<div class="ui-terminal" data-terminal data-socket="/ws/terminal/stack-1-grafana?team=1&amp;project=1" data-xterm="/static/xterm.js?v=HASH" data-fit="/static/xterm-fit.js?v=HASH">
+<div class="ui-terminal-bar">
+<p class="ui-terminal-state" data-state="connecting">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span data-label>Connecting…</span>
+</p>
+<div class="ui-terminal-tools" role="toolbar" aria-label="Terminal tools">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="copy">Copy</button>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="log">Copy session log</button>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="paste">Paste</button>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="reconnect" hidden>Reconnect</button>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="full" aria-pressed="false">
+<span>Full screen</span>
+</button>
+</div>
+</div>
+<div class="ui-terminal-screen" data-screen role="group" aria-label="Terminal in observability / grafana">
+</div>
+<p class="ui-terminal-note" data-note role="status">
+</p>
+<noscript>
+<p class="ui-terminal-hint">The terminal needs JavaScript.</p>
+</noscript>
+</div>
+<p class="ui-terminal-hint">Closes after 15 minutes with nothing typed or printed. Ctrl+Shift+C copies the selection and Ctrl+Shift+V pastes.</p>
+<link rel="stylesheet" href="/static/xterm.css?v=HASH">
+<script type="module" src="/static/terminal.js?v=HASH">
+</script>
+</div>
+</div>
+</main>
+<!-- viewer: 403 -->
+<main id="main" tabindex="-1" class="ui-page">
+<section class="ui-nf" aria-labelledby="nf-t">
+<p class="ui-nf-code">403</p>
+<h1 id="nf-t">You don’t have access to this</h1>
+<p class="ui-lede ui-nf-path">You don't have permission to do that.</p>
+<div class="ui-page-actions">
+<a class="ui-button ui-button-default" href="/teams/1/projects">
+<span>Go to projects</span>
+</a>
+<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
+<use href="/static/icons.svg?v=HASH#arrow-left">
+</use>
+</svg>
+<span>Go back</span>
+</button>
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<span>Search</span>
+<kbd class="ui-kbd">Ctrl K</kbd>
+</button>
+</div>
+</section>
+</main>
+<!-- stack_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" data-logo="docker" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Compose stack</p>
+<div class="ui-reshead-title">
+<h1>broken</h1>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>1 service</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/stacks/2/compose">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Edit compose</a>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/2/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for broken" command="toggle-popover" commandfor="stack-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="stack-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
+<a href="/teams/1/projects/1/stacks/2/compose" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Compose file</a>
+<a href="/teams/1/projects/1/stacks/2/logs" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Logs</a>
+<a href="/teams/1/projects/1/stacks/2/env" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>Environment</a>
+<button type="button" class="ui-menu-item" disabled data-on:click="@post('/teams/1/projects/1/stacks/2/stop')" data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<hr>
+<a href="/teams/1/projects/1/stacks/2/advanced" class="ui-menu-item ui-menu-item-danger">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Remove stack</a>
+</div>
+</div>
+</div>
+</div>
+<div data-status-message>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>This stack failed.</b> port already in use</div>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<nav aria-label="Stack sections" class="ui-tabs">
+<a href="/teams/1/projects/1/stacks/2" class="ui-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/2/compose" class="ui-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/2/env" class="ui-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/2/domains" class="ui-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/2/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/2/deployments" class="ui-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/2/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/2/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/2/networks" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+<nav class="ui-range ui-subnav" aria-label="Stack settings">
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/networks">Networks</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/security">Security</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/quadlet">Quadlet</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/terminal" aria-current="page">Terminal</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/advanced">Advanced</a>
+</nav>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">This stack isn't running.</h2>
+<p class="ui-empty-text">There is no container to open a shell in. Start it and come back.</p>
+</div>
+</div>
+</main>

@@ -1,0 +1,110 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Scheduled jobs</h1>
+<p class="ui-lede">Every cron job across the team's apps.</p>
+</div>
+</header>
+<nav aria-label="Monitoring sections" class="ui-tabs">
+<a href="/teams/1/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/uptime" class="ui-tab">Uptime</a>
+<a href="/teams/1/cron" class="ui-tab ui-tab-on" aria-current="page">Scheduled jobs</a>
+</nav>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Jobs</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="team-cron-table-caption" id="team-cron-table">
+<table class="ui-table">
+<caption id="team-cron-table-caption" class="ui-visually-hidden">Scheduled jobs of this team</caption>
+<thead>
+<tr>
+<th scope="col">Job</th>
+<th scope="col">App</th>
+<th scope="col">Schedule</th>
+<th scope="col">Last run</th>
+<th scope="col">Next</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="ui-link font-medium" href="/teams/1/projects/1/cron/2">cleanup</a>
+</th>
+<td data-label="App">
+<span class="ui-mono break-all">alpine:3</span>
+<p class="ui-hint">Shop</p>
+</td>
+<td data-label="Schedule">
+<code>*/5 * * * *</code>
+<p class="ui-hint">UTC</p>
+</td>
+<td data-label="Last run">
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Paused</span>
+</span>
+</td>
+<td data-label="Next">Paused</td>
+</tr>
+<tr>
+<th scope="row">
+<a class="ui-link font-medium" href="/teams/1/projects/1/cron/1">nightly-report</a>
+</th>
+<td data-label="App">
+<a class="ui-link" href="/teams/1/projects/1/apps/1/cron">storefront</a>
+<p class="ui-hint">Shop</p>
+</td>
+<td data-label="Schedule">
+<code>0 2 * * *</code>
+<p class="ui-hint">UTC</p>
+</td>
+<td data-label="Last run">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Succeeded</span>
+</span>
+</td>
+<td data-label="Next">
+<span class="whitespace-nowrap" title="DATE">WHEN</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Scheduled jobs</h1>
+<p class="ui-lede">Every cron job across the team's apps.</p>
+</div>
+</header>
+<nav aria-label="Monitoring sections" class="ui-tabs">
+<a href="/teams/4/logs" class="ui-tab">Logs</a>
+<a href="/teams/4/uptime" class="ui-tab">Uptime</a>
+<a href="/teams/4/cron" class="ui-tab ui-tab-on" aria-current="page">Scheduled jobs</a>
+</nav>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No scheduled jobs yet.</h2>
+<p class="ui-empty-text">Add one from an application's Cron tab, or from a project's scheduled tasks.</p>
+</div>
+</div>
+</main>

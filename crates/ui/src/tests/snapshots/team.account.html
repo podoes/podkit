@@ -1,0 +1,320 @@
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Profile</h1>
+<p class="ui-lede">alice · alice@example.com</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pname&quot;:&quot;alice&quot;}">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">You</h2>
+<p class="ui-card-sub">Teammates see your picture and name in the sidebar and the members list.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="ui-avatar-field" method="post" action="/teams/1/account/avatar" enctype="multipart/form-data" data-signals="{_preview: '', _big: false}">
+<div class="ui-avatar-field-pic">
+<span class="ui-avatar ui-avatar-pic-host ui-avatar-lg" data-h="1" role="img" aria-label="alice">A</span>
+<img class="ui-avatar-pic ui-avatar-preview" alt="Preview of the new account picture" data-show="$_preview" data-attr:src="$_preview" style="display: none">
+</div>
+<div class="ui-avatar-field-body">
+<div class="ui-field-group">
+<label class="ui-label" for="account-picture">Image file</label>
+<input id="account-picture" class="ui-file" type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required aria-describedby="account-picture-hint" data-on:change="const f = el.files[0]; $_big = !!f &amp;&amp; f.size &gt; 2097152; el.setCustomValidity($_big ? 'The picture is over 2 MB.' : ''); $_preview = f &amp;&amp; !$_big ? URL.createObjectURL(f) : ''">
+<p id="account-picture-hint" class="ui-hint">PNG, JPEG, WebP or GIF, up to 2 MB. It is cropped to a square.</p>
+</div>
+<div class="ui-form-actions">
+<button type="submit" class="ui-button ui-button-outline">Upload picture</button>
+</div>
+</div>
+</form>
+<form class="ui-pref-list" data-on:submit="evt.preventDefault(); @post('/teams/1/account')">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="name" data-bind:pname>
+</label>
+<div class="ui-field-group">
+<label class="ui-label" for="account-email">Email</label>
+<input id="account-email" class="ui-field" type="email" readonly value="alice@example.com" aria-describedby="account-email-why">
+<p id="account-email-why" class="ui-hint">It is how you sign in. podkit cannot change it yet, because it has no way to confirm that a new address is yours.</p>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {pname: $pname})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($pname !== $_initial.pname)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$pname !== $_initial.pname].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$pname = $_initial.pname; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Appearance</h2>
+<p class="ui-card-sub">Follows your system by default. The choices are kept in this browser.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-pref-list">
+<form method="post" action="/theme" class="ui-theme-opts" aria-label="Color theme">
+<button type="submit" name="theme" value="system" aria-pressed="true" class="ui-theme-opt">
+<span class="ui-theme-opt-head">System</span>
+<span class="ui-theme-opt-hint">Follow the device.</span>
+</button>
+<button type="submit" name="theme" value="dark" aria-pressed="false" class="ui-theme-opt">
+<span class="ui-theme-opt-head">Dark</span>
+<span class="ui-theme-opt-hint">Warm dark.</span>
+</button>
+<button type="submit" name="theme" value="light" aria-pressed="false" class="ui-theme-opt">
+<span class="ui-theme-opt-head">Light</span>
+<span class="ui-theme-opt-hint">Warm paper.</span>
+</button>
+</form>
+<form method="post" action="/teams/1/account/preferences" class="ui-pref-list">
+<input type="hidden" name="back" value="account">
+<div class="ui-check-row">
+<input id="pref-motion" name="motion" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-motion-hint" data-on:change="el.form.submit()">
+<div>
+<label for="pref-motion" class="ui-check-title">Reduce motion</label>
+<small id="pref-motion-hint">On top of your system setting.</small>
+</div>
+</div>
+<div class="ui-check-row">
+<input id="pref-folded" name="folded" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-folded-hint" data-on:change="el.form.submit()">
+<div>
+<label for="pref-folded" class="ui-check-title">Start with the sidebar folded</label>
+<small id="pref-folded-hint">The sidebar's own button changes it too.</small>
+</div>
+</div>
+<noscript>
+<button type="submit" class="ui-button ui-button-outline">Save</button>
+</noscript>
+</form>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Profile</h1>
+<p class="ui-lede">vera · vera@example.com</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pname&quot;:&quot;vera&quot;}">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">You</h2>
+<p class="ui-card-sub">Teammates see your picture and name in the sidebar and the members list.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="ui-avatar-field" method="post" action="/teams/1/account/avatar" enctype="multipart/form-data" data-signals="{_preview: '', _big: false}">
+<div class="ui-avatar-field-pic">
+<span class="ui-avatar ui-avatar-pic-host ui-avatar-lg" data-h="5" role="img" aria-label="vera">V</span>
+<img class="ui-avatar-pic ui-avatar-preview" alt="Preview of the new account picture" data-show="$_preview" data-attr:src="$_preview" style="display: none">
+</div>
+<div class="ui-avatar-field-body">
+<div class="ui-field-group">
+<label class="ui-label" for="account-picture">Image file</label>
+<input id="account-picture" class="ui-file" type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required aria-describedby="account-picture-hint" data-on:change="const f = el.files[0]; $_big = !!f &amp;&amp; f.size &gt; 2097152; el.setCustomValidity($_big ? 'The picture is over 2 MB.' : ''); $_preview = f &amp;&amp; !$_big ? URL.createObjectURL(f) : ''">
+<p id="account-picture-hint" class="ui-hint">PNG, JPEG, WebP or GIF, up to 2 MB. It is cropped to a square.</p>
+</div>
+<div class="ui-form-actions">
+<button type="submit" class="ui-button ui-button-outline">Upload picture</button>
+</div>
+</div>
+</form>
+<form class="ui-pref-list" data-on:submit="evt.preventDefault(); @post('/teams/1/account')">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="name" data-bind:pname>
+</label>
+<div class="ui-field-group">
+<label class="ui-label" for="account-email">Email</label>
+<input id="account-email" class="ui-field" type="email" readonly value="vera@example.com" aria-describedby="account-email-why">
+<p id="account-email-why" class="ui-hint">It is how you sign in. podkit cannot change it yet, because it has no way to confirm that a new address is yours.</p>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {pname: $pname})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($pname !== $_initial.pname)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$pname !== $_initial.pname].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$pname = $_initial.pname; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Appearance</h2>
+<p class="ui-card-sub">Follows your system by default. The choices are kept in this browser.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-pref-list">
+<form method="post" action="/theme" class="ui-theme-opts" aria-label="Color theme">
+<button type="submit" name="theme" value="system" aria-pressed="true" class="ui-theme-opt">
+<span class="ui-theme-opt-head">System</span>
+<span class="ui-theme-opt-hint">Follow the device.</span>
+</button>
+<button type="submit" name="theme" value="dark" aria-pressed="false" class="ui-theme-opt">
+<span class="ui-theme-opt-head">Dark</span>
+<span class="ui-theme-opt-hint">Warm dark.</span>
+</button>
+<button type="submit" name="theme" value="light" aria-pressed="false" class="ui-theme-opt">
+<span class="ui-theme-opt-head">Light</span>
+<span class="ui-theme-opt-hint">Warm paper.</span>
+</button>
+</form>
+<form method="post" action="/teams/1/account/preferences" class="ui-pref-list">
+<input type="hidden" name="back" value="account">
+<div class="ui-check-row">
+<input id="pref-motion" name="motion" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-motion-hint" data-on:change="el.form.submit()">
+<div>
+<label for="pref-motion" class="ui-check-title">Reduce motion</label>
+<small id="pref-motion-hint">On top of your system setting.</small>
+</div>
+</div>
+<div class="ui-check-row">
+<input id="pref-folded" name="folded" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-folded-hint" data-on:change="el.form.submit()">
+<div>
+<label for="pref-folded" class="ui-check-title">Start with the sidebar folded</label>
+<small id="pref-folded-hint">The sidebar's own button changes it too.</small>
+</div>
+</div>
+<noscript>
+<button type="submit" class="ui-button ui-button-outline">Save</button>
+</noscript>
+</form>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Profile</h1>
+<p class="ui-lede">alice · alice@example.com</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pname&quot;:&quot;alice&quot;}">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">You</h2>
+<p class="ui-card-sub">Teammates see your picture and name in the sidebar and the members list.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="ui-avatar-field" method="post" action="/teams/4/account/avatar" enctype="multipart/form-data" data-signals="{_preview: '', _big: false}">
+<div class="ui-avatar-field-pic">
+<span class="ui-avatar ui-avatar-pic-host ui-avatar-lg" data-h="1" role="img" aria-label="alice">A</span>
+<img class="ui-avatar-pic ui-avatar-preview" alt="Preview of the new account picture" data-show="$_preview" data-attr:src="$_preview" style="display: none">
+</div>
+<div class="ui-avatar-field-body">
+<div class="ui-field-group">
+<label class="ui-label" for="account-picture">Image file</label>
+<input id="account-picture" class="ui-file" type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required aria-describedby="account-picture-hint" data-on:change="const f = el.files[0]; $_big = !!f &amp;&amp; f.size &gt; 2097152; el.setCustomValidity($_big ? 'The picture is over 2 MB.' : ''); $_preview = f &amp;&amp; !$_big ? URL.createObjectURL(f) : ''">
+<p id="account-picture-hint" class="ui-hint">PNG, JPEG, WebP or GIF, up to 2 MB. It is cropped to a square.</p>
+</div>
+<div class="ui-form-actions">
+<button type="submit" class="ui-button ui-button-outline">Upload picture</button>
+</div>
+</div>
+</form>
+<form class="ui-pref-list" data-on:submit="evt.preventDefault(); @post('/teams/4/account')">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="name" data-bind:pname>
+</label>
+<div class="ui-field-group">
+<label class="ui-label" for="account-email">Email</label>
+<input id="account-email" class="ui-field" type="email" readonly value="alice@example.com" aria-describedby="account-email-why">
+<p id="account-email-why" class="ui-hint">It is how you sign in. podkit cannot change it yet, because it has no way to confirm that a new address is yours.</p>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {pname: $pname})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($pname !== $_initial.pname)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$pname !== $_initial.pname].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$pname = $_initial.pname; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Appearance</h2>
+<p class="ui-card-sub">Follows your system by default. The choices are kept in this browser.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-pref-list">
+<form method="post" action="/theme" class="ui-theme-opts" aria-label="Color theme">
+<button type="submit" name="theme" value="system" aria-pressed="true" class="ui-theme-opt">
+<span class="ui-theme-opt-head">System</span>
+<span class="ui-theme-opt-hint">Follow the device.</span>
+</button>
+<button type="submit" name="theme" value="dark" aria-pressed="false" class="ui-theme-opt">
+<span class="ui-theme-opt-head">Dark</span>
+<span class="ui-theme-opt-hint">Warm dark.</span>
+</button>
+<button type="submit" name="theme" value="light" aria-pressed="false" class="ui-theme-opt">
+<span class="ui-theme-opt-head">Light</span>
+<span class="ui-theme-opt-hint">Warm paper.</span>
+</button>
+</form>
+<form method="post" action="/teams/4/account/preferences" class="ui-pref-list">
+<input type="hidden" name="back" value="account">
+<div class="ui-check-row">
+<input id="pref-motion" name="motion" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-motion-hint" data-on:change="el.form.submit()">
+<div>
+<label for="pref-motion" class="ui-check-title">Reduce motion</label>
+<small id="pref-motion-hint">On top of your system setting.</small>
+</div>
+</div>
+<div class="ui-check-row">
+<input id="pref-folded" name="folded" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-folded-hint" data-on:change="el.form.submit()">
+<div>
+<label for="pref-folded" class="ui-check-title">Start with the sidebar folded</label>
+<small id="pref-folded-hint">The sidebar's own button changes it too.</small>
+</div>
+</div>
+<noscript>
+<button type="submit" class="ui-button ui-button-outline">Save</button>
+</noscript>
+</form>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>

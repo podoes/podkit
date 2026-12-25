@@ -1,0 +1,736 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_delete_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_gh_ready&quot;:false,&quot;_p_id&quot;:&quot;&quot;,&quot;_p_name&quot;:&quot;&quot;,&quot;_p_uses&quot;:&quot;&quot;,&quot;bb_name&quot;:&quot;&quot;,&quot;bb_token&quot;:&quot;&quot;,&quot;bb_url&quot;:&quot;&quot;,&quot;bb_workspace&quot;:&quot;&quot;,&quot;ge_name&quot;:&quot;&quot;,&quot;ge_token&quot;:&quot;&quot;,&quot;ge_url&quot;:&quot;&quot;,&quot;gh_name&quot;:&quot;&quot;,&quot;gh_org&quot;:&quot;&quot;,&quot;gh_url&quot;:&quot;&quot;,&quot;gl_name&quot;:&quot;&quot;,&quot;gl_token&quot;:&quot;&quot;,&quot;gl_url&quot;:&quot;&quot;}" data-on:close__capture="$gl_token = ''; $ge_token = ''; $bb_token = ''; $_error = ''; $_gh_ready = false">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Git providers</h1>
+<p class="ui-lede">Connect where your code lives, then pick a repository when you create an application. Private repositories need no token or deploy key of their own.</p>
+</div>
+<div class="ui-page-actions">
+<button id="add-provider-menu-trigger" type="button" class="ui-button ui-button-default ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Add provider" command="toggle-popover" commandfor="add-provider-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add provider</button>
+<div id="add-provider-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="add-provider-menu-trigger">
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="connect-github" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-github').showModal()">GitHub</button>
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="connect-gitlab" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-gitlab').showModal()">GitLab</button>
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="connect-gitea" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-gitea').showModal()">Gitea</button>
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="connect-bitbucket" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-bitbucket').showModal()">Bitbucket</button>
+</div>
+</div>
+</div>
+</header>
+<ul class="ui-gp-grid" id="provider-list" aria-label="Git providers">
+<li class="ui-card ui-gp">
+<div class="ui-gp-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name">forge</h2>
+<p class="ui-row-sub">Gitea · forge.example.com</p>
+</div>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Connected</span>
+</span>
+<button id="provider-menu-1-trigger" type="button" class="ui-button ui-button-ghost ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for forge" command="toggle-popover" commandfor="provider-menu-1">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="provider-menu-1" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="provider-menu-1-trigger">
+<div class="ui-menu-label">Provider</div>
+<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/git-providers/1/test')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-check">
+<use href="/static/icons.svg?v=HASH#circle-check">
+</use>
+</svg>Test connection</button>
+<hr>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-provider" aria-haspopup="dialog" data-on:click="$_p_id = '1'; $_p_name = 'forge'; $_p_uses = ''; $_delete_error = ''; el.commandForElement || document.getElementById('delete-provider').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete…</button>
+</div>
+</div>
+</div>
+<div class="ui-gp-foot">
+<span class="ui-gp-uses">
+<span class="text-muted-foreground">Not used</span>
+</span>
+<span class="ui-infra-note">Added <time datetime="DATE" title="DATE">9 d ago</time>
+</span>
+</div>
+</li>
+<li class="ui-card ui-gp">
+<div class="ui-gp-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name">GitHub</h2>
+<p class="ui-row-sub">GitHub App</p>
+</div>
+</div>
+<div class="ui-gp-foot">
+<span class="ui-infra-note">Not connected</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="connect-github" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-github').showModal()">Connect<span class="ui-visually-hidden"> GitHub</span>
+</button>
+</div>
+</li>
+<li class="ui-card ui-gp">
+<div class="ui-gp-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name">GitLab</h2>
+<p class="ui-row-sub">gitlab.com or self-managed</p>
+</div>
+</div>
+<div class="ui-gp-foot">
+<span class="ui-infra-note">Not connected</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="connect-gitlab" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-gitlab').showModal()">Connect<span class="ui-visually-hidden"> GitLab</span>
+</button>
+</div>
+</li>
+<li class="ui-card ui-gp">
+<div class="ui-gp-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name">Bitbucket</h2>
+<p class="ui-row-sub">Bitbucket Cloud</p>
+</div>
+</div>
+<div class="ui-gp-foot">
+<span class="ui-infra-note">Not connected</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="connect-bitbucket" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-bitbucket').showModal()">Connect<span class="ui-visually-hidden"> Bitbucket</span>
+</button>
+</div>
+</li>
+<li class="ui-card ui-gp">
+<div class="ui-gp-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name">Any git URL</h2>
+<p class="ui-row-sub">HTTPS, or SSH with a deploy key</p>
+</div>
+</div>
+<div class="ui-gp-foot">
+<span class="ui-infra-note">No connection needed</span>
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects">Add<span class="ui-visually-hidden"> an application from a git URL</span>
+</a>
+</div>
+</li>
+</ul>
+<dialog id="connect-github" class="ui-dialog" closedby="any" aria-labelledby="connect-github-title" aria-describedby="connect-github-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="connect-github-title" class="ui-dialog-title">Connect GitHub</h2>
+<p id="connect-github-description" class="ui-dialog-desc">podkit creates a GitHub App that can read your repositories. GitHub shows you what it asks for before anything is made.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="github-form" class="flex flex-col gap-4" data-show="!$_gh_ready" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/github/start')" data-indicator:_busy>
+<label class="ui-label">App name<input class="ui-field" type="text" required maxlength="34" autocomplete="off" placeholder="podkit" autofocus data-bind:gh_name>
+<span class="ui-hint">GitHub app names are unique across GitHub, so make it your own.</span>
+</label>
+<label class="ui-label">Organization<input class="ui-field" type="text" maxlength="39" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Optional" data-bind:gh_org>
+<span class="ui-hint">Create the app under an organization. Leave empty for your own account.</span>
+</label>
+<label class="ui-label">GitHub Enterprise address<input class="ui-field" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Optional: https://github.example.com" data-bind:gh_url>
+<span class="ui-hint">Only for GitHub Enterprise Server. Leave empty for github.com.</span>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+<div id="github-go" class="flex flex-col gap-3" data-show="$_gh_ready" style="display: none">
+</div>
+</div>
+<div class="ui-dialog-foot">
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="!$_gh_ready">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="github-form" class="ui-button ui-button-default" data-attr:disabled="$_busy">Continue</button>
+</div>
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_gh_ready" style="display: none">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="github-go-form" class="ui-button ui-button-default">Continue to GitHub</button>
+</div>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="connect-gitlab" class="ui-dialog" closedby="any" aria-labelledby="connect-gitlab-title" aria-describedby="connect-gitlab-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="connect-gitlab-title" class="ui-dialog-title">Connect GitLab</h2>
+<p id="connect-gitlab-description" class="ui-dialog-desc">podkit checks the token against the provider before it keeps it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="gitlab-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/gitlab')" data-indicator:_busy>
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="gitlab.com" data-bind="gl_name">
+</label>
+<label class="ui-label">Address<input class="ui-field" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="https://gitlab.com" data-bind="gl_url">
+<span class="ui-hint">Leave empty for gitlab.com. Self-managed: the address of your GitLab.</span>
+</label>
+<label class="ui-label">Access token<input class="ui-field" type="password" required autocomplete="off" spellcheck="false" data-bind="gl_token">
+<span class="ui-hint">A personal or group access token with the read_repository and api scopes. api lets podkit create the push webhook. Stored encrypted and never shown again.</span>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="gitlab-form" class="ui-button ui-button-default" data-attr:disabled="$_busy">Connect GitLab</button>
+</div>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="connect-gitea" class="ui-dialog" closedby="any" aria-labelledby="connect-gitea-title" aria-describedby="connect-gitea-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="connect-gitea-title" class="ui-dialog-title">Connect Gitea</h2>
+<p id="connect-gitea-description" class="ui-dialog-desc">podkit checks the token against the provider before it keeps it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="gitea-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/gitea')" data-indicator:_busy>
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="home" data-bind="ge_name">
+</label>
+<label class="ui-label">Address<input class="ui-field" type="url" required autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="https://git.example.com" data-bind="ge_url">
+<span class="ui-hint">The address of your Gitea or Forgejo, like https://git.example.com.</span>
+</label>
+<label class="ui-label">Access token<input class="ui-field" type="password" required autocomplete="off" spellcheck="false" data-bind="ge_token">
+<span class="ui-hint">An access token with read access to repositories (read:repository) and write access to repository hooks (write:repository). Stored encrypted and never shown again.</span>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="gitea-form" class="ui-button ui-button-default" data-attr:disabled="$_busy">Connect Gitea</button>
+</div>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="connect-bitbucket" class="ui-dialog" closedby="any" aria-labelledby="connect-bitbucket-title" aria-describedby="connect-bitbucket-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="connect-bitbucket-title" class="ui-dialog-title">Connect Bitbucket</h2>
+<p id="connect-bitbucket-description" class="ui-dialog-desc">podkit checks the token against the provider before it keeps it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="bitbucket-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/bitbucket')" data-indicator:_busy>
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="acme" data-bind="bb_name">
+</label>
+<label class="ui-label">Workspace<input class="ui-field font-mono" type="text" required maxlength="100" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="acme" data-bind="bb_workspace">
+<span class="ui-hint">The short name in your Bitbucket address: acme in bitbucket.org/acme. Applications pick repositories of this workspace.</span>
+</label>
+<label class="ui-label">Address<input class="ui-field" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="" data-bind="bb_url">
+<span class="ui-hint">Leave empty for Bitbucket Cloud. Another address is taken to serve Bitbucket's 2.0 API under /2.0, like a proxy in front of it.</span>
+</label>
+<label class="ui-label">Access token<input class="ui-field" type="password" required autocomplete="off" spellcheck="false" data-bind="bb_token">
+<span class="ui-hint">An API token (Atlassian account settings, Security) or a workspace access token, with scopes to read repositories, read and write pull requests and webhooks, and write commit statuses. Stored encrypted and never shown again.</span>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="bitbucket-form" class="ui-button ui-button-default" data-attr:disabled="$_busy">Connect Bitbucket</button>
+</div>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-provider" class="ui-dialog" closedby="any" aria-labelledby="delete-provider-title" aria-describedby="delete-provider-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-provider-title" class="ui-dialog-title">Delete this provider?</h2>
+<p id="delete-provider-description" class="ui-dialog-desc">podkit forgets its credentials. The GitHub App or token itself stays where you made it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Delete <strong class="break-all" data-text="$_p_name">
+</strong>?</p>
+<p class="text-sm text-destructive" data-show="$_p_uses !== ''" style="display: none">It is in use by <span data-text="$_p_uses">
+</span>. Move them to another source first.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/git-providers/' + $_p_id + '/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $_p_uses !== ''">Delete provider</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_delete_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_gh_ready&quot;:false,&quot;_p_id&quot;:&quot;&quot;,&quot;_p_name&quot;:&quot;&quot;,&quot;_p_uses&quot;:&quot;&quot;,&quot;bb_name&quot;:&quot;&quot;,&quot;bb_token&quot;:&quot;&quot;,&quot;bb_url&quot;:&quot;&quot;,&quot;bb_workspace&quot;:&quot;&quot;,&quot;ge_name&quot;:&quot;&quot;,&quot;ge_token&quot;:&quot;&quot;,&quot;ge_url&quot;:&quot;&quot;,&quot;gh_name&quot;:&quot;&quot;,&quot;gh_org&quot;:&quot;&quot;,&quot;gh_url&quot;:&quot;&quot;,&quot;gl_name&quot;:&quot;&quot;,&quot;gl_token&quot;:&quot;&quot;,&quot;gl_url&quot;:&quot;&quot;}" data-on:close__capture="$gl_token = ''; $ge_token = ''; $bb_token = ''; $_error = ''; $_gh_ready = false">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Git providers</h1>
+<p class="ui-lede">Connect where your code lives, then pick a repository when you create an application. Private repositories need no token or deploy key of their own.</p>
+</div>
+</header>
+<ul class="ui-gp-grid" id="provider-list" aria-label="Git providers">
+<li class="ui-card ui-gp">
+<div class="ui-gp-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name">forge</h2>
+<p class="ui-row-sub">Gitea · forge.example.com</p>
+</div>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Connected</span>
+</span>
+<button id="provider-menu-1-trigger" type="button" class="ui-button ui-button-ghost ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for forge" command="toggle-popover" commandfor="provider-menu-1">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="provider-menu-1" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="provider-menu-1-trigger">
+<div class="ui-menu-label">Provider</div>
+</div>
+</div>
+</div>
+<div class="ui-gp-foot">
+<span class="ui-gp-uses">
+<span class="text-muted-foreground">Not used</span>
+</span>
+<span class="ui-infra-note">Added <time datetime="DATE" title="DATE">9 d ago</time>
+</span>
+</div>
+</li>
+</ul>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_delete_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_gh_ready&quot;:false,&quot;_p_id&quot;:&quot;&quot;,&quot;_p_name&quot;:&quot;&quot;,&quot;_p_uses&quot;:&quot;&quot;,&quot;bb_name&quot;:&quot;&quot;,&quot;bb_token&quot;:&quot;&quot;,&quot;bb_url&quot;:&quot;&quot;,&quot;bb_workspace&quot;:&quot;&quot;,&quot;ge_name&quot;:&quot;&quot;,&quot;ge_token&quot;:&quot;&quot;,&quot;ge_url&quot;:&quot;&quot;,&quot;gh_name&quot;:&quot;&quot;,&quot;gh_org&quot;:&quot;&quot;,&quot;gh_url&quot;:&quot;&quot;,&quot;gl_name&quot;:&quot;&quot;,&quot;gl_token&quot;:&quot;&quot;,&quot;gl_url&quot;:&quot;&quot;}" data-on:close__capture="$gl_token = ''; $ge_token = ''; $bb_token = ''; $_error = ''; $_gh_ready = false">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Git providers</h1>
+<p class="ui-lede">Connect where your code lives, then pick a repository when you create an application. Private repositories need no token or deploy key of their own.</p>
+</div>
+<div class="ui-page-actions">
+<button id="add-provider-menu-trigger" type="button" class="ui-button ui-button-default ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Add provider" command="toggle-popover" commandfor="add-provider-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add provider</button>
+<div id="add-provider-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="add-provider-menu-trigger">
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="connect-github" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-github').showModal()">GitHub</button>
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="connect-gitlab" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-gitlab').showModal()">GitLab</button>
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="connect-gitea" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-gitea').showModal()">Gitea</button>
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="connect-bitbucket" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-bitbucket').showModal()">Bitbucket</button>
+</div>
+</div>
+</div>
+</header>
+<ul class="ui-gp-grid" aria-label="Git providers">
+<li class="ui-card ui-gp">
+<div class="ui-gp-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name">GitHub</h2>
+<p class="ui-row-sub">GitHub App</p>
+</div>
+</div>
+<div class="ui-gp-foot">
+<span class="ui-infra-note">Not connected</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="connect-github" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-github').showModal()">Connect<span class="ui-visually-hidden"> GitHub</span>
+</button>
+</div>
+</li>
+<li class="ui-card ui-gp">
+<div class="ui-gp-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name">GitLab</h2>
+<p class="ui-row-sub">gitlab.com or self-managed</p>
+</div>
+</div>
+<div class="ui-gp-foot">
+<span class="ui-infra-note">Not connected</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="connect-gitlab" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-gitlab').showModal()">Connect<span class="ui-visually-hidden"> GitLab</span>
+</button>
+</div>
+</li>
+<li class="ui-card ui-gp">
+<div class="ui-gp-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name">Gitea</h2>
+<p class="ui-row-sub">Gitea or Forgejo</p>
+</div>
+</div>
+<div class="ui-gp-foot">
+<span class="ui-infra-note">Not connected</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="connect-gitea" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-gitea').showModal()">Connect<span class="ui-visually-hidden"> Gitea</span>
+</button>
+</div>
+</li>
+<li class="ui-card ui-gp">
+<div class="ui-gp-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name">Bitbucket</h2>
+<p class="ui-row-sub">Bitbucket Cloud</p>
+</div>
+</div>
+<div class="ui-gp-foot">
+<span class="ui-infra-note">Not connected</span>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="connect-bitbucket" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-bitbucket').showModal()">Connect<span class="ui-visually-hidden"> Bitbucket</span>
+</button>
+</div>
+</li>
+<li class="ui-card ui-gp">
+<div class="ui-gp-head">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+</span>
+<div class="ui-row-main">
+<h2 class="ui-row-name">Any git URL</h2>
+<p class="ui-row-sub">HTTPS, or SSH with a deploy key</p>
+</div>
+</div>
+<div class="ui-gp-foot">
+<span class="ui-infra-note">No connection needed</span>
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/4/projects">Add<span class="ui-visually-hidden"> an application from a git URL</span>
+</a>
+</div>
+</li>
+</ul>
+<dialog id="connect-github" class="ui-dialog" closedby="any" aria-labelledby="connect-github-title" aria-describedby="connect-github-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="connect-github-title" class="ui-dialog-title">Connect GitHub</h2>
+<p id="connect-github-description" class="ui-dialog-desc">podkit creates a GitHub App that can read your repositories. GitHub shows you what it asks for before anything is made.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="github-form" class="flex flex-col gap-4" data-show="!$_gh_ready" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/github/start')" data-indicator:_busy>
+<label class="ui-label">App name<input class="ui-field" type="text" required maxlength="34" autocomplete="off" placeholder="podkit" autofocus data-bind:gh_name>
+<span class="ui-hint">GitHub app names are unique across GitHub, so make it your own.</span>
+</label>
+<label class="ui-label">Organization<input class="ui-field" type="text" maxlength="39" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Optional" data-bind:gh_org>
+<span class="ui-hint">Create the app under an organization. Leave empty for your own account.</span>
+</label>
+<label class="ui-label">GitHub Enterprise address<input class="ui-field" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Optional: https://github.example.com" data-bind:gh_url>
+<span class="ui-hint">Only for GitHub Enterprise Server. Leave empty for github.com.</span>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+<div id="github-go" class="flex flex-col gap-3" data-show="$_gh_ready" style="display: none">
+</div>
+</div>
+<div class="ui-dialog-foot">
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="!$_gh_ready">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="github-form" class="ui-button ui-button-default" data-attr:disabled="$_busy">Continue</button>
+</div>
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_gh_ready" style="display: none">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="github-go-form" class="ui-button ui-button-default">Continue to GitHub</button>
+</div>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="connect-gitlab" class="ui-dialog" closedby="any" aria-labelledby="connect-gitlab-title" aria-describedby="connect-gitlab-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="connect-gitlab-title" class="ui-dialog-title">Connect GitLab</h2>
+<p id="connect-gitlab-description" class="ui-dialog-desc">podkit checks the token against the provider before it keeps it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="gitlab-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/gitlab')" data-indicator:_busy>
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="gitlab.com" data-bind="gl_name">
+</label>
+<label class="ui-label">Address<input class="ui-field" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="https://gitlab.com" data-bind="gl_url">
+<span class="ui-hint">Leave empty for gitlab.com. Self-managed: the address of your GitLab.</span>
+</label>
+<label class="ui-label">Access token<input class="ui-field" type="password" required autocomplete="off" spellcheck="false" data-bind="gl_token">
+<span class="ui-hint">A personal or group access token with the read_repository and api scopes. api lets podkit create the push webhook. Stored encrypted and never shown again.</span>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="gitlab-form" class="ui-button ui-button-default" data-attr:disabled="$_busy">Connect GitLab</button>
+</div>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="connect-gitea" class="ui-dialog" closedby="any" aria-labelledby="connect-gitea-title" aria-describedby="connect-gitea-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="connect-gitea-title" class="ui-dialog-title">Connect Gitea</h2>
+<p id="connect-gitea-description" class="ui-dialog-desc">podkit checks the token against the provider before it keeps it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="gitea-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/gitea')" data-indicator:_busy>
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="home" data-bind="ge_name">
+</label>
+<label class="ui-label">Address<input class="ui-field" type="url" required autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="https://git.example.com" data-bind="ge_url">
+<span class="ui-hint">The address of your Gitea or Forgejo, like https://git.example.com.</span>
+</label>
+<label class="ui-label">Access token<input class="ui-field" type="password" required autocomplete="off" spellcheck="false" data-bind="ge_token">
+<span class="ui-hint">An access token with read access to repositories (read:repository) and write access to repository hooks (write:repository). Stored encrypted and never shown again.</span>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="gitea-form" class="ui-button ui-button-default" data-attr:disabled="$_busy">Connect Gitea</button>
+</div>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="connect-bitbucket" class="ui-dialog" closedby="any" aria-labelledby="connect-bitbucket-title" aria-describedby="connect-bitbucket-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="connect-bitbucket-title" class="ui-dialog-title">Connect Bitbucket</h2>
+<p id="connect-bitbucket-description" class="ui-dialog-desc">podkit checks the token against the provider before it keeps it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="bitbucket-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/bitbucket')" data-indicator:_busy>
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="acme" data-bind="bb_name">
+</label>
+<label class="ui-label">Workspace<input class="ui-field font-mono" type="text" required maxlength="100" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="acme" data-bind="bb_workspace">
+<span class="ui-hint">The short name in your Bitbucket address: acme in bitbucket.org/acme. Applications pick repositories of this workspace.</span>
+</label>
+<label class="ui-label">Address<input class="ui-field" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="" data-bind="bb_url">
+<span class="ui-hint">Leave empty for Bitbucket Cloud. Another address is taken to serve Bitbucket's 2.0 API under /2.0, like a proxy in front of it.</span>
+</label>
+<label class="ui-label">Access token<input class="ui-field" type="password" required autocomplete="off" spellcheck="false" data-bind="bb_token">
+<span class="ui-hint">An API token (Atlassian account settings, Security) or a workspace access token, with scopes to read repositories, read and write pull requests and webhooks, and write commit statuses. Stored encrypted and never shown again.</span>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="bitbucket-form" class="ui-button ui-button-default" data-attr:disabled="$_busy">Connect Bitbucket</button>
+</div>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-provider" class="ui-dialog" closedby="any" aria-labelledby="delete-provider-title" aria-describedby="delete-provider-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-provider-title" class="ui-dialog-title">Delete this provider?</h2>
+<p id="delete-provider-description" class="ui-dialog-desc">podkit forgets its credentials. The GitHub App or token itself stays where you made it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Delete <strong class="break-all" data-text="$_p_name">
+</strong>?</p>
+<p class="text-sm text-destructive" data-show="$_p_uses !== ''" style="display: none">It is in use by <span data-text="$_p_uses">
+</span>. Move them to another source first.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/4/git-providers/' + $_p_id + '/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $_p_uses !== ''">Delete provider</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

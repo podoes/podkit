@@ -1,0 +1,284 @@
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Administration</h1>
+<p class="ui-lede">Instance admin. Only the administrator of this podkit sees this page.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<nav aria-label="Administration" class="ui-tabs">
+<a href="/teams/1/settings/administration" class="ui-tab">Users</a>
+<a href="/teams/1/settings/administration/teams" class="ui-tab ui-tab-on" aria-current="page">Teams</a>
+</nav>
+<div class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;stop&quot;:false}">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">alice</h2>
+<p class="ui-card-sub">alice</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="grid grid-cols-2 gap-2 text-sm">
+<dt>Status</dt>
+<dd>
+<span class="ui-tag ui-tag-success">Active</span>
+</dd>
+<dt>Created</dt>
+<dd>DATE</dd>
+<dt>Owners</dt>
+<dd>alice</dd>
+<dt>Servers</dt>
+<dd>3</dd>
+</dl>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Usage</h2>
+<p class="ui-card-sub">What the team reserves, against the limits it has.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="admin-team-usage-caption" id="admin-team-usage">
+<table class="ui-table">
+<caption id="admin-team-usage-caption" class="ui-visually-hidden">Usage of this team</caption>
+<thead>
+<tr>
+<th scope="col">
+</th>
+<th scope="col">Used</th>
+<th scope="col">Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">Applications</th>
+<td data-label="Used">4</td>
+<td data-label="Limit">No limit</td>
+</tr>
+<tr>
+<th scope="row">Databases</th>
+<td data-label="Used">3</td>
+<td data-label="Limit">No limit</td>
+</tr>
+<tr>
+<th scope="row">Models</th>
+<td data-label="Used">2</td>
+<td data-label="Limit">No limit</td>
+</tr>
+<tr>
+<th scope="row">Stacks</th>
+<td data-label="Used">2</td>
+<td data-label="Limit">No limit</td>
+</tr>
+<tr>
+<th scope="row">Previews</th>
+<td data-label="Used">1</td>
+<td data-label="Limit">No limit</td>
+</tr>
+<tr>
+<th scope="row">Sandboxes</th>
+<td data-label="Used">1</td>
+<td data-label="Limit">No limit</td>
+</tr>
+<tr>
+<th scope="row">CPU</th>
+<td data-label="Used">3 cores</td>
+<td data-label="Limit">No limit</td>
+</tr>
+<tr>
+<th scope="row">Memory</th>
+<td data-label="Used">4.25 GB</td>
+<td data-label="Limit">No limit</td>
+</tr>
+<tr>
+<th scope="row">Disk</th>
+<td data-label="Used">1 GB</td>
+<td data-label="Limit">No limit</td>
+</tr>
+<tr>
+<th scope="row">GPUs</th>
+<td data-label="Used">1</td>
+<td data-label="Limit">No limit</td>
+</tr>
+<tr>
+<th scope="row">Model tokens</th>
+<td data-label="Used">0</td>
+<td data-label="Limit">No limit</td>
+</tr>
+<tr>
+<th scope="row">Build minutes</th>
+<td data-label="Used">3 min</td>
+<td data-label="Limit">No limit</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Members</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="admin-team-members-caption" id="admin-team-members">
+<table class="ui-table">
+<caption id="admin-team-members-caption" class="ui-visually-hidden">Members of this team</caption>
+<thead>
+<tr>
+<th scope="col">Name</th>
+<th scope="col">Email</th>
+<th scope="col">Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<a class="ui-link" href="/teams/1/settings/administration/users/1">alice</a>
+</th>
+<td data-label="Email">
+<span class="break-all">alice@example.com</span>
+</td>
+<td data-label="Role">Owner</td>
+</tr>
+<tr>
+<th scope="row">
+<a class="ui-link" href="/teams/1/settings/administration/users/3">vera</a>
+</th>
+<td data-label="Email">
+<span class="break-all">vera@example.com</span>
+</td>
+<td data-label="Role">Viewer</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Actions</h2>
+<p class="ui-card-sub">A suspended team can be read but not deployed to or changed. Backups keep running.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-wrap gap-2">
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="suspend-team" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('suspend-team').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="lock">
+<use href="/static/icons.svg?v=HASH#lock">
+</use>
+</svg>
+<span>Suspend</span>
+</button>
+<button type="button" class="ui-button ui-button-danger-solid" command="show-modal" commandfor="delete-team" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-team').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>
+<span>Delete</span>
+</button>
+</div>
+</div>
+</div>
+<dialog id="suspend-team" class="ui-dialog" closedby="any" aria-labelledby="suspend-team-title" aria-describedby="suspend-team-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="suspend-team-title" class="ui-dialog-title">Suspend this team?</h2>
+<p id="suspend-team-description" class="ui-dialog-desc">Deploys, creates, restarts and changes are refused. What runs keeps running unless you stop it here.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="flex items-center gap-2 text-sm">
+<input type="checkbox" data-bind:stop>Also stop every running application, database, model and stack</label>
+<label class="ui-label">Type <strong class="break-all">alice</strong> to confirm<input class="ui-field" type="text" autocomplete="off" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/settings/administration/teams/1/suspend')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'alice'">Suspend</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-team" class="ui-dialog" closedby="any" aria-labelledby="delete-team-title" aria-describedby="delete-team-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-team-title" class="ui-dialog-title">Delete this team?</h2>
+<p id="delete-team-description" class="ui-dialog-desc">It cannot be deleted yet. alice still has 4 applications, 3 databases, 2 models, 2 stacks, 1 volume, 1 external resource, 1 storage bucket, 2 servers, 2 model files, 1 DNS provider. Delete them first, or suspend the team instead.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">Type <strong class="break-all">alice</strong> to confirm<input class="ui-field" type="text" autocomplete="off" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/settings/administration/teams/1/delete')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'alice'">Delete team</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+</main>
+<!-- viewer: 404 -->
+<main id="main" tabindex="-1" class="ui-page">
+<section class="ui-nf" aria-labelledby="nf-t">
+<p class="ui-nf-code">404</p>
+<h1 id="nf-t">This page isn’t here</h1>
+<p class="ui-lede ui-nf-path">Nothing matches <code>/teams/1/settings/administration/teams/1</code>. It may have been deleted or renamed, or it belongs to another team.</p>
+<div class="ui-page-actions">
+<a class="ui-button ui-button-default" href="/teams/1/projects">
+<span>Go to projects</span>
+</a>
+<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
+<use href="/static/icons.svg?v=HASH#arrow-left">
+</use>
+</svg>
+<span>Go back</span>
+</button>
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<span>Search</span>
+<kbd class="ui-kbd">Ctrl K</kbd>
+</button>
+</div>
+</section>
+</main>

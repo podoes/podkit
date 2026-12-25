@@ -3764,6 +3764,7 @@ dependencies = [
  "podkit-core",
  "podkit-firewall",
  "proto",
+ "regex",
  "reqwest",
  "rsa",
  "serde",

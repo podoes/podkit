@@ -216,17 +216,24 @@ pub(crate) async fn exec_sh(
 	script: String,
 	attach_stdin: bool,
 ) -> Result<Exec, String> {
+	let options = CreateExecOptions {
+		attach_stdin: Some(attach_stdin),
+		attach_stdout: Some(true),
+		attach_stderr: Some(true),
+		cmd: Some(vec!["sh".to_owned(), "-c".to_owned(), script]),
+		..Default::default()
+	};
+	exec_start(docker, container, options).await
+}
+
+/// Creates an exec in `container` and attaches to it.
+pub(crate) async fn exec_start(
+	docker: &Docker,
+	container: &str,
+	options: CreateExecOptions<String>,
+) -> Result<Exec, String> {
 	let created = docker
-		.create_exec(
-			container,
-			CreateExecOptions::<String> {
-				attach_stdin: Some(attach_stdin),
-				attach_stdout: Some(true),
-				attach_stderr: Some(true),
-				cmd: Some(vec!["sh".to_owned(), "-c".to_owned(), script]),
-				..Default::default()
-			},
-		)
+		.create_exec(container, options)
 		.await
 		.map_err(|e| format!("create exec in {container}: {e}"))?;
 	match docker.start_exec(&created.id, None).await {
@@ -240,9 +247,35 @@ pub(crate) async fn exec_sh(
 	}
 }
 
+/// Reads a started exec to its end: its exit code, stdout and stderr.
+pub(crate) async fn finish_exec(
+	docker: &Docker,
+	id: &str,
+	mut output: ExecOutput,
+) -> Result<(i64, Vec<u8>, Vec<u8>), String> {
+	let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+	while let Some(item) = output.next().await {
+		match item.map_err(|e| format!("exec stream: {e}"))? {
+			LogOutput::StdErr { message } => stderr.extend_from_slice(&message),
+			other => stdout.extend_from_slice(&other.into_bytes()),
+		}
+	}
+	Ok((exit_code(docker, id).await?, stdout, stderr))
+}
+
 /// Exit code of a finished exec. Podman can report `running` briefly after the output closes.
 pub(crate) async fn exit_code(docker: &Docker, exec_id: &str) -> Result<i64, String> {
-	for _ in 0..50 {
+	exit_code_within(docker, exec_id, Duration::from_secs(5)).await
+}
+
+/// [`exit_code`], waiting up to `wait` for the exec to stop running.
+pub(crate) async fn exit_code_within(
+	docker: &Docker,
+	exec_id: &str,
+	wait: Duration,
+) -> Result<i64, String> {
+	let deadline = tokio::time::Instant::now() + wait;
+	loop {
 		let info = docker
 			.inspect_exec(exec_id)
 			.await
@@ -252,9 +285,24 @@ pub(crate) async fn exit_code(docker: &Docker, exec_id: &str) -> Result<i64, Str
 				.exit_code
 				.ok_or_else(|| "exec exit code unavailable".to_owned());
 		}
+		if tokio::time::Instant::now() >= deadline {
+			return Err("exec still running after its output closed".to_owned());
+		}
 		tokio::time::sleep(Duration::from_millis(100)).await;
 	}
-	Err("exec still running after its output closed".to_owned())
+}
+
+/// Sends a line of podkit's own to the job's log.
+pub(crate) async fn system_log(
+	tx: &mpsc::Sender<Event>,
+	line: impl Into<String>,
+) -> Result<(), String> {
+	tx.send(Event::Log {
+		stream: proto::Stream::System,
+		line: line.into(),
+	})
+	.await
+	.map_err(|_| "client disconnected".to_owned())
 }
 
 pub(crate) async fn forward_stderr(tx: &mpsc::Sender<Event>, line: String) -> Result<(), String> {

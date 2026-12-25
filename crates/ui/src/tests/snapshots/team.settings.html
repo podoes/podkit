@@ -1,0 +1,641 @@
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Team settings</h1>
+<p class="ui-lede">alice · created DATE</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="flex flex-col gap-6" data-signals="{name: 'alice', confirm: '', _error: '', _busy: false, data_write: false, data_timeout: '10', _data_error: ''}">
+<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/settings')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Team</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<label class="ui-label">Team name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" data-bind:name>
+<span class="ui-hint">Shown in the sidebar and the team switcher.</span>
+</label>
+<div class="ui-field-group">
+<label class="ui-label" for="team-slug">Slug</label>
+<input id="team-slug" class="ui-field font-mono" type="text" readonly value="alice" aria-describedby="team-slug-why">
+<p id="team-slug-why" class="ui-hint">The short name the team was created with. It does not change.</p>
+</div>
+<fieldset class="ui-later-set" id="default-server" disabled aria-describedby="default-server-why">
+<p id="default-server-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="ui-label">
+<span>Default server for new apps <span class="ui-later-tag">Soon</span>
+</span>
+<select class="ui-field ui-select">
+<option>Chosen for each app</option>
+</select>
+</label>
+</fieldset>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {name: $name})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($name !== $_initial.name)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$name !== $_initial.name].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$name = $_initial.name; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/database-data')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Database data view</h2>
+<p class="ui-card-sub">The Data tab of Postgres and MySQL databases. Reads are always read only.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<label class="ui-check">
+<input type="checkbox" data-bind="data_write">Write mode: edit, add and delete single rows</label>
+<label class="ui-label">Statement timeout in seconds<input class="ui-field" type="number" min="1" max="60" required inputmode="numeric" data-bind="data_timeout" value="10">
+</label>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_data: ''}" data-effect="$_initial_data === '' &amp;&amp; ($_initial_data = {data_write: $data_write, data_timeout: $data_timeout})" data-attr:data-dirty="$_initial_data !== '' &amp;&amp; ($data_write !== $_initial_data.data_write || $data_timeout !== $_initial_data.data_timeout)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_data === '' ? 0 : [$data_write !== $_initial_data.data_write, $data_timeout !== $_initial_data.data_timeout].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_data_error" data-text="$_data_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$data_write = $_initial_data.data_write; $data_timeout = $_initial_data.data_timeout; $_data_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_data_busy" data-attr:disabled="$_data_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Email (SMTP)</h2>
+<p class="ui-card-sub">Sends password resets and invitations. Alert emails have their own channel under Notifications.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-pair">
+<div class="ui-field-group">
+<label class="ui-label" for="smtp-host">SMTP host</label>
+<input id="smtp-host" class="ui-field font-mono" type="text" readonly value="smtp.example.com">
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="smtp-port">Port</label>
+<input id="smtp-port" class="ui-field font-mono" type="text" readonly value="587">
+</div>
+</div>
+<div class="ui-pair">
+<div class="ui-field-group">
+<label class="ui-label" for="smtp-user">Username</label>
+<input id="smtp-user" class="ui-field font-mono" type="text" readonly value="None">
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="smtp-password">Password</label>
+<input id="smtp-password" class="ui-field font-mono" type="text" readonly value="None">
+</div>
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="smtp-from">Send as</label>
+<input id="smtp-from" class="ui-field font-mono" type="text" readonly value="podkit@example.com">
+</div>
+<p class="ui-hint">Set with the SMTP_* variables where podkit runs; restart to change it.</p>
+<fieldset class="ui-later-set" id="smtp-test" disabled aria-describedby="smtp-test-why">
+<p id="smtp-test-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<div>
+<button type="button" class="ui-button ui-button-outline">Send a test email <span class="ui-later-tag">Soon</span>
+</button>
+</div>
+</fieldset>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Integrations</h2>
+<p class="ui-card-sub">Keys podkit uses on your behalf.</p>
+</div>
+</div>
+<ul class="ui-sec-list" aria-label="Integrations">
+<li class="ui-sec-item">
+<div class="ui-sec-main">
+<b>Tailscale auth key</b>
+<small class="ui-hint">Puts applications on your tailnet.</small>
+</div>
+<div class="ui-actions">
+<a class="ui-button ui-button-outline" href="/teams/1/settings/tailscale">Manage<span class="ui-visually-hidden"> Tailscale auth key</span>
+</a>
+</div>
+</li>
+<li class="ui-sec-item">
+<div class="ui-sec-main">
+<b>Hugging Face token</b>
+<small class="ui-hint">For gated models and higher download limits.</small>
+</div>
+<div class="ui-actions">
+<a class="ui-button ui-button-outline" href="/teams/1/models/settings">Manage<span class="ui-visually-hidden"> Hugging Face token</span>
+</a>
+</div>
+</li>
+</ul>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Team picture</h2>
+<p class="ui-card-sub">Shown beside the team's name in the sidebar and the team switcher.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="ui-avatar-field" method="post" action="/teams/1/settings/avatar" enctype="multipart/form-data" data-signals="{_preview: '', _big: false}">
+<div class="ui-avatar-field-pic">
+<span class="ui-team-mark ui-team-mark-lg ui-avatar-pic-host" aria-hidden="true">A</span>
+<img class="ui-avatar-pic ui-avatar-preview" alt="Preview of the new team picture" data-show="$_preview" data-attr:src="$_preview" style="display: none">
+</div>
+<div class="ui-avatar-field-body">
+<div class="ui-field-group">
+<label class="ui-label" for="team-picture">Image file</label>
+<input id="team-picture" class="ui-file" type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required aria-describedby="team-picture-hint" data-on:change="const f = el.files[0]; $_big = !!f &amp;&amp; f.size &gt; 2097152; el.setCustomValidity($_big ? 'The picture is over 2 MB.' : ''); $_preview = f &amp;&amp; !$_big ? URL.createObjectURL(f) : ''">
+<p id="team-picture-hint" class="ui-hint">PNG, JPEG, WebP or GIF, up to 2 MB. It is cropped to a square.</p>
+</div>
+<div class="ui-form-actions">
+<button type="submit" class="ui-button ui-button-outline">Upload picture</button>
+</div>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Eject to Quadlet</h2>
+<p class="ui-card-sub">Every container of every project as Podman Quadlet units, one folder per server, with a README on installing them and what podkit then stops doing.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form method="post" action="/teams/1/settings/quadlet/export" class="flex flex-col gap-4">
+<label class="ui-check text-sm">
+<input type="checkbox" class="ui-checkbox" name="secrets" value="on">Include the env files, with their secret values. This is recorded in the audit log.</label>
+<div>
+<button type="submit" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Download .tar.gz</button>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-danger-zone">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Danger zone</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-wrap items-center justify-between gap-4">
+<div class="flex max-w-prose flex-col gap-1">
+<p class="text-sm font-medium">Delete team</p>
+<p class="text-sm text-muted-foreground">Removes the team's members, roles, invites, API tokens, settings and audit log. Applications, databases, models, stacks and servers must be deleted first. A suspended team can only be deleted by the instance administrator.</p>
+</div>
+<button type="button" class="ui-button ui-button-danger-solid" command="show-modal" commandfor="delete-team" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-team').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete team</button>
+</div>
+</div>
+</div>
+</div>
+<dialog id="delete-team" class="ui-dialog" closedby="any" aria-labelledby="delete-team-title" aria-describedby="delete-team-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-team-title" class="ui-dialog-title">Delete this team?</h2>
+<p id="delete-team-description" class="ui-dialog-desc">Its members, roles, invites, API tokens, settings and audit log go, and this cannot be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">Type <strong class="break-all">alice</strong> to confirm<input class="ui-field" type="text" autocomplete="off" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/settings/delete')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'alice'">Delete team</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Team settings</h1>
+<p class="ui-lede">alice · created DATE</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="flex flex-col gap-6" data-signals="{name: 'alice', confirm: '', _error: '', _busy: false, data_write: false, data_timeout: '10', _data_error: ''}">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Team</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-field-group">
+<span class="ui-hint">Team name</span>
+<p class="text-sm">alice</p>
+<p class="ui-hint">Only people who can update the team may rename it.</p>
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="team-slug">Slug</label>
+<input id="team-slug" class="ui-field font-mono" type="text" readonly value="alice" aria-describedby="team-slug-why">
+<p id="team-slug-why" class="ui-hint">The short name the team was created with. It does not change.</p>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Database data view</h2>
+<p class="ui-card-sub">The Data tab of Postgres and MySQL databases. Reads are always read only.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm">Write mode is off. A statement runs for at most 10 s.</p>
+<p class="ui-hint">Only people who can update the team may change this.</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Email (SMTP)</h2>
+<p class="ui-card-sub">Sends password resets and invitations. Alert emails have their own channel under Notifications.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm">Email is set up on this podkit. Its administrator manages it.</p>
+<fieldset class="ui-later-set" id="smtp-test" disabled aria-describedby="smtp-test-why">
+<p id="smtp-test-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<div>
+<button type="button" class="ui-button ui-button-outline">Send a test email <span class="ui-later-tag">Soon</span>
+</button>
+</div>
+</fieldset>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Integrations</h2>
+<p class="ui-card-sub">Keys podkit uses on your behalf.</p>
+</div>
+</div>
+<ul class="ui-sec-list" aria-label="Integrations">
+<li class="ui-sec-item">
+<div class="ui-sec-main">
+<b>Tailscale auth key</b>
+<small class="ui-hint">Puts applications on your tailnet.</small>
+</div>
+<div class="ui-actions">
+<a class="ui-button ui-button-outline" href="/teams/1/settings/tailscale">Manage<span class="ui-visually-hidden"> Tailscale auth key</span>
+</a>
+</div>
+</li>
+<li class="ui-sec-item">
+<div class="ui-sec-main">
+<b>Hugging Face token</b>
+<small class="ui-hint">For gated models and higher download limits.</small>
+</div>
+<div class="ui-actions">
+<a class="ui-button ui-button-outline" href="/teams/1/models/settings">Manage<span class="ui-visually-hidden"> Hugging Face token</span>
+</a>
+</div>
+</li>
+</ul>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Team picture</h2>
+<p class="ui-card-sub">Shown beside the team's name in the sidebar and the team switcher.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-avatar-field">
+<div class="ui-avatar-field-pic">
+<span class="ui-team-mark ui-team-mark-lg ui-avatar-pic-host" aria-hidden="true">A</span>
+</div>
+<p class="text-sm text-muted-foreground">Only people who can update the team may change its picture.</p>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Eject to Quadlet</h2>
+<p class="ui-card-sub">Every container of every project as Podman Quadlet units, one folder per server, with a README on installing them and what podkit then stops doing.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form method="post" action="/teams/1/settings/quadlet/export" class="flex flex-col gap-4">
+<p class="text-sm text-muted-foreground">The archive has no env files: putting secrets in it needs update rights on variables, databases, models and stacks.</p>
+<div>
+<button type="submit" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Download .tar.gz</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Team settings</h1>
+<p class="ui-lede">empty · created DATE</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="flex flex-col gap-6" data-signals="{name: 'empty', confirm: '', _error: '', _busy: false, data_write: false, data_timeout: '10', _data_error: ''}">
+<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/4/settings')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Team</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<label class="ui-label">Team name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" data-bind:name>
+<span class="ui-hint">Shown in the sidebar and the team switcher.</span>
+</label>
+<div class="ui-field-group">
+<label class="ui-label" for="team-slug">Slug</label>
+<input id="team-slug" class="ui-field font-mono" type="text" readonly value="empty" aria-describedby="team-slug-why">
+<p id="team-slug-why" class="ui-hint">The short name the team was created with. It does not change.</p>
+</div>
+<fieldset class="ui-later-set" id="default-server" disabled aria-describedby="default-server-why">
+<p id="default-server-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<label class="ui-label">
+<span>Default server for new apps <span class="ui-later-tag">Soon</span>
+</span>
+<select class="ui-field ui-select">
+<option>Chosen for each app</option>
+</select>
+</label>
+</fieldset>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {name: $name})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($name !== $_initial.name)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$name !== $_initial.name].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$name = $_initial.name; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/database-data')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Database data view</h2>
+<p class="ui-card-sub">The Data tab of Postgres and MySQL databases. Reads are always read only.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<label class="ui-check">
+<input type="checkbox" data-bind="data_write">Write mode: edit, add and delete single rows</label>
+<label class="ui-label">Statement timeout in seconds<input class="ui-field" type="number" min="1" max="60" required inputmode="numeric" data-bind="data_timeout" value="10">
+</label>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_data: ''}" data-effect="$_initial_data === '' &amp;&amp; ($_initial_data = {data_write: $data_write, data_timeout: $data_timeout})" data-attr:data-dirty="$_initial_data !== '' &amp;&amp; ($data_write !== $_initial_data.data_write || $data_timeout !== $_initial_data.data_timeout)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_data === '' ? 0 : [$data_write !== $_initial_data.data_write, $data_timeout !== $_initial_data.data_timeout].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_data_error" data-text="$_data_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$data_write = $_initial_data.data_write; $data_timeout = $_initial_data.data_timeout; $_data_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_data_busy" data-attr:disabled="$_data_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Email (SMTP)</h2>
+<p class="ui-card-sub">Sends password resets and invitations. Alert emails have their own channel under Notifications.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-pair">
+<div class="ui-field-group">
+<label class="ui-label" for="smtp-host">SMTP host</label>
+<input id="smtp-host" class="ui-field font-mono" type="text" readonly value="smtp.example.com">
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="smtp-port">Port</label>
+<input id="smtp-port" class="ui-field font-mono" type="text" readonly value="587">
+</div>
+</div>
+<div class="ui-pair">
+<div class="ui-field-group">
+<label class="ui-label" for="smtp-user">Username</label>
+<input id="smtp-user" class="ui-field font-mono" type="text" readonly value="None">
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="smtp-password">Password</label>
+<input id="smtp-password" class="ui-field font-mono" type="text" readonly value="None">
+</div>
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="smtp-from">Send as</label>
+<input id="smtp-from" class="ui-field font-mono" type="text" readonly value="podkit@example.com">
+</div>
+<p class="ui-hint">Set with the SMTP_* variables where podkit runs; restart to change it.</p>
+<fieldset class="ui-later-set" id="smtp-test" disabled aria-describedby="smtp-test-why">
+<p id="smtp-test-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<div>
+<button type="button" class="ui-button ui-button-outline">Send a test email <span class="ui-later-tag">Soon</span>
+</button>
+</div>
+</fieldset>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Integrations</h2>
+<p class="ui-card-sub">Keys podkit uses on your behalf.</p>
+</div>
+</div>
+<ul class="ui-sec-list" aria-label="Integrations">
+<li class="ui-sec-item">
+<div class="ui-sec-main">
+<b>Tailscale auth key</b>
+<small class="ui-hint">Puts applications on your tailnet.</small>
+</div>
+<div class="ui-actions">
+<a class="ui-button ui-button-outline" href="/teams/4/settings/tailscale">Manage<span class="ui-visually-hidden"> Tailscale auth key</span>
+</a>
+</div>
+</li>
+<li class="ui-sec-item">
+<div class="ui-sec-main">
+<b>Hugging Face token</b>
+<small class="ui-hint">For gated models and higher download limits.</small>
+</div>
+<div class="ui-actions">
+<a class="ui-button ui-button-outline" href="/teams/4/models/settings">Manage<span class="ui-visually-hidden"> Hugging Face token</span>
+</a>
+</div>
+</li>
+</ul>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Team picture</h2>
+<p class="ui-card-sub">Shown beside the team's name in the sidebar and the team switcher.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="ui-avatar-field" method="post" action="/teams/4/settings/avatar" enctype="multipart/form-data" data-signals="{_preview: '', _big: false}">
+<div class="ui-avatar-field-pic">
+<span class="ui-team-mark ui-team-mark-lg ui-avatar-pic-host" aria-hidden="true">E</span>
+<img class="ui-avatar-pic ui-avatar-preview" alt="Preview of the new team picture" data-show="$_preview" data-attr:src="$_preview" style="display: none">
+</div>
+<div class="ui-avatar-field-body">
+<div class="ui-field-group">
+<label class="ui-label" for="team-picture">Image file</label>
+<input id="team-picture" class="ui-file" type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required aria-describedby="team-picture-hint" data-on:change="const f = el.files[0]; $_big = !!f &amp;&amp; f.size &gt; 2097152; el.setCustomValidity($_big ? 'The picture is over 2 MB.' : ''); $_preview = f &amp;&amp; !$_big ? URL.createObjectURL(f) : ''">
+<p id="team-picture-hint" class="ui-hint">PNG, JPEG, WebP or GIF, up to 2 MB. It is cropped to a square.</p>
+</div>
+<div class="ui-form-actions">
+<button type="submit" class="ui-button ui-button-outline">Upload picture</button>
+</div>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Eject to Quadlet</h2>
+<p class="ui-card-sub">Every container of every project as Podman Quadlet units, one folder per server, with a README on installing them and what podkit then stops doing.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form method="post" action="/teams/4/settings/quadlet/export" class="flex flex-col gap-4">
+<label class="ui-check text-sm">
+<input type="checkbox" class="ui-checkbox" name="secrets" value="on">Include the env files, with their secret values. This is recorded in the audit log.</label>
+<div>
+<button type="submit" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Download .tar.gz</button>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-danger-zone">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Danger zone</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-wrap items-center justify-between gap-4">
+<div class="flex max-w-prose flex-col gap-1">
+<p class="text-sm font-medium">Delete team</p>
+<p class="text-sm text-muted-foreground">Removes the team's members, roles, invites, API tokens, settings and audit log. Applications, databases, models, stacks and servers must be deleted first. A suspended team can only be deleted by the instance administrator.</p>
+</div>
+<button type="button" class="ui-button ui-button-danger-solid" command="show-modal" commandfor="delete-team" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-team').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete team</button>
+</div>
+</div>
+</div>
+</div>
+<dialog id="delete-team" class="ui-dialog" closedby="any" aria-labelledby="delete-team-title" aria-describedby="delete-team-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-team-title" class="ui-dialog-title">Delete this team?</h2>
+<p id="delete-team-description" class="ui-dialog-desc">Its members, roles, invites, API tokens, settings and audit log go, and this cannot be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">Type <strong class="break-all">empty</strong> to confirm<input class="ui-field" type="text" autocomplete="off" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/4/settings/delete')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'empty'">Delete team</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+</main>

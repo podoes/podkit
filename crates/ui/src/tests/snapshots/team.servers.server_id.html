@@ -1,0 +1,376 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body ui-srv-detail" data-signals="{confirm: '', _busy: false, _error: '', _delete_error: ''}">
+<div class="ui-stack">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-srv-title">
+<h1>local</h1>
+<span id="server-badge">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Local</span>
+</div>
+<p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
+</div>
+<div class="ui-page-actions">
+<fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
+<p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<button type="button" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Terminal<span class="ui-later-tag">Soon</span>
+</button>
+</fieldset>
+<span data-on:click="@get('/teams/1/servers/1/drain/plan')">
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('drain-server').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="log-out">
+<use href="/static/icons.svg?v=HASH#log-out">
+</use>
+</svg>Drain server</button>
+</span>
+</div>
+</header>
+<nav aria-label="Server sections" class="ui-tabs">
+<a href="/teams/1/servers/1" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
+<a href="/teams/1/servers/1/containers" class="ui-tab">Containers</a>
+<a href="/teams/1/servers/1/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/servers/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/servers/1/firewall" class="ui-tab">Firewall</a>
+<a href="/teams/1/servers/1/settings" class="ui-tab">Settings</a>
+</nav>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="ui-banner ui-banner-info" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
+<use href="/static/icons.svg?v=HASH#info">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>Rootless Podman.</b> The ingress and every application behind it see a container address instead of the visitor's, so allow lists match nobody and rate limits are shared by all callers. This Podman cannot keep the address for the networks podkit creates. Use rootful Podman, or Podman 6 or later, for allow lists and per-address rate limits. See docs/trusted-proxies.md.</div>
+</div>
+<div id="server-status" class="ui-stack">
+<p class="ui-lede">Hardware not reported yet.</p>
+<dl class="ui-facts">
+<div class="ui-fact">
+<dt>Last answered</dt>
+<dd>
+<time datetime="DATE" title="DATE">WHEN</time>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Address</dt>
+<dd>this host</dd>
+</div>
+<div class="ui-fact">
+<dt>Podman socket</dt>
+<dd>
+<span class="font-mono">/run/podman.sock</span>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Agent version</dt>
+<dd>0.3.0</dd>
+</div>
+<div class="ui-fact">
+<dt>Architecture</dt>
+<dd>x86_64</dd>
+</div>
+<div class="ui-fact">
+<dt>Podman</dt>
+<dd>5.4.0</dd>
+</div>
+</dl>
+</div>
+<section class="ui-stack" aria-labelledby="runtimes-title">
+<h2 id="runtimes-title" class="ui-sec-h">Runtime classes</h2>
+<p class="ui-lede">The agent has not reported a runtime class.</p>
+</section>
+<section class="ui-stack" aria-labelledby="runs-title">
+<div class="ui-srv-cardhead">
+<h2 id="runs-title" class="ui-sec-h">Runs here</h2>
+<div class="ui-srv-cardact">
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/servers/1/monitoring">Charts</a>
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/servers/1/containers">10 resources</a>
+</div>
+</div>
+<p class="ui-lede">No readings yet.</p>
+</section>
+<section id="server-drain" class="ui-stack" aria-labelledby="drain-title">
+</section>
+<dialog id="drain-server" class="ui-dialog" closedby="any" aria-labelledby="drain-server-title" aria-describedby="drain-server-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="drain-server-title" class="ui-dialog-title">Drain local</h2>
+<p id="drain-server-description" class="ui-dialog-desc">Moves every application that can move to another server, one at a time, and keeps anything new off this one until you stop draining it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3" data-signals="{drain_target: '', drain_backup: ''}">
+<div id="drain-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/servers/1/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">Drain</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body ui-srv-detail" data-signals="{confirm: '', _busy: false, _error: '', _delete_error: ''}">
+<div class="ui-stack">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-srv-title">
+<h1>local</h1>
+<span id="server-badge">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Online</span>
+</span>
+</span>
+<span class="ui-tag ui-tag-neutral">Local</span>
+</div>
+<p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
+</div>
+<div class="ui-page-actions">
+<fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
+<p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<button type="button" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Terminal<span class="ui-later-tag">Soon</span>
+</button>
+</fieldset>
+</div>
+</header>
+<nav aria-label="Server sections" class="ui-tabs">
+<a href="/teams/1/servers/1" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
+<a href="/teams/1/servers/1/containers" class="ui-tab">Containers</a>
+<a href="/teams/1/servers/1/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/servers/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/servers/1/firewall" class="ui-tab">Firewall</a>
+<a href="/teams/1/servers/1/settings" class="ui-tab">Settings</a>
+</nav>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="ui-banner ui-banner-info" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
+<use href="/static/icons.svg?v=HASH#info">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>Rootless Podman.</b> The ingress and every application behind it see a container address instead of the visitor's, so allow lists match nobody and rate limits are shared by all callers. This Podman cannot keep the address for the networks podkit creates. Use rootful Podman, or Podman 6 or later, for allow lists and per-address rate limits. See docs/trusted-proxies.md.</div>
+</div>
+<div id="server-status" class="ui-stack">
+<p class="ui-lede">Hardware not reported yet.</p>
+<dl class="ui-facts">
+<div class="ui-fact">
+<dt>Last answered</dt>
+<dd>
+<time datetime="DATE" title="DATE">WHEN</time>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Address</dt>
+<dd>this host</dd>
+</div>
+<div class="ui-fact">
+<dt>Podman socket</dt>
+<dd>
+<span class="font-mono">/run/podman.sock</span>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Agent version</dt>
+<dd>0.3.0</dd>
+</div>
+<div class="ui-fact">
+<dt>Architecture</dt>
+<dd>x86_64</dd>
+</div>
+<div class="ui-fact">
+<dt>Podman</dt>
+<dd>5.4.0</dd>
+</div>
+</dl>
+</div>
+<section class="ui-stack" aria-labelledby="runtimes-title">
+<h2 id="runtimes-title" class="ui-sec-h">Runtime classes</h2>
+<p class="ui-lede">The agent has not reported a runtime class.</p>
+</section>
+<section class="ui-stack" aria-labelledby="runs-title">
+<div class="ui-srv-cardhead">
+<h2 id="runs-title" class="ui-sec-h">Runs here</h2>
+<div class="ui-srv-cardact">
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/servers/1/monitoring">Charts</a>
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/servers/1/containers">10 resources</a>
+</div>
+</div>
+<p class="ui-lede">No readings yet.</p>
+</section>
+<section id="server-drain" class="ui-stack" aria-labelledby="drain-title">
+</section>
+</div>
+</main>
+<!-- server_id 10: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body ui-srv-detail" data-signals="{confirm: '', _busy: false, _error: '', _delete_error: ''}">
+<div class="ui-stack">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<div class="ui-srv-title">
+<h1>edge-fra</h1>
+<span id="server-badge">
+<span class="ui-badge" data-status="unreachable">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Unreachable</span>
+</span>
+</span>
+</div>
+<p class="ui-lede">Linux · 10.0.0.10:22</p>
+</div>
+<div class="ui-page-actions">
+<fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
+<p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<button type="button" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Terminal<span class="ui-later-tag">Soon</span>
+</button>
+</fieldset>
+<span data-on:click="@get('/teams/1/servers/10/drain/plan')">
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('drain-server').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="log-out">
+<use href="/static/icons.svg?v=HASH#log-out">
+</use>
+</svg>Drain server</button>
+</span>
+</div>
+</header>
+<nav aria-label="Server sections" class="ui-tabs">
+<a href="/teams/1/servers/10" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
+<a href="/teams/1/servers/10/containers" class="ui-tab">Containers</a>
+<a href="/teams/1/servers/10/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/servers/10/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/servers/10/firewall" class="ui-tab">Firewall</a>
+<a href="/teams/1/servers/10/settings" class="ui-tab">Settings</a>
+</nav>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div id="server-status" class="ui-stack">
+<p class="ui-err">ssh: connection refused</p>
+<p class="ui-lede">Hardware not reported yet.</p>
+<dl class="ui-facts">
+<div class="ui-fact">
+<dt>Address</dt>
+<dd>10.0.0.10:22</dd>
+</div>
+<div class="ui-fact">
+<dt>SSH user</dt>
+<dd>podkit</dd>
+</div>
+<div class="ui-fact">
+<dt>Podman socket</dt>
+<dd>
+<span class="font-mono">/run/podman.sock</span>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Agent version</dt>
+<dd>not installed yet</dd>
+</div>
+<div class="ui-fact">
+<dt>Architecture</dt>
+<dd>unknown</dd>
+</div>
+<div class="ui-fact">
+<dt>Host key</dt>
+<dd>not pinned yet; the next bootstrap scans it</dd>
+</div>
+</dl>
+</div>
+<section class="ui-stack" aria-labelledby="runtimes-title">
+<h2 id="runtimes-title" class="ui-sec-h">Runtime classes</h2>
+<p class="ui-lede">The agent has not reported a runtime class.</p>
+</section>
+<section class="ui-stack" aria-labelledby="runs-title">
+<div class="ui-srv-cardhead">
+<h2 id="runs-title" class="ui-sec-h">Runs here</h2>
+<div class="ui-srv-cardact">
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/servers/10/monitoring">Charts</a>
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/servers/10/containers">2 resources</a>
+</div>
+</div>
+<p class="ui-lede">No readings yet.</p>
+</section>
+<section id="server-drain" class="ui-stack" aria-labelledby="drain-title">
+</section>
+<section class="ui-stack" aria-labelledby="bootstrap-title">
+<h2 id="bootstrap-title" class="ui-sec-h">Bootstrap log</h2>
+<p class="ui-lede">No bootstrap has run yet.</p>
+</section>
+<dialog id="drain-server" class="ui-dialog" closedby="any" aria-labelledby="drain-server-title" aria-describedby="drain-server-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="drain-server-title" class="ui-dialog-title">Drain edge-fra</h2>
+<p id="drain-server-description" class="ui-dialog-desc">Moves every application that can move to another server, one at a time, and keeps anything new off this one until you stop draining it.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3" data-signals="{drain_target: '', drain_backup: ''}">
+<div id="drain-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/servers/10/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">Drain</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
