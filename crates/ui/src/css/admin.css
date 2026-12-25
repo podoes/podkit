@@ -42,3 +42,11 @@ html[data-motion="reduce"]::view-transition-new(*) { animation: none !important;
 
 /* The disclosure that ends a card needs no rule under it. */
 .cn-card > :last-child details.ui-disclosure:last-child, .cn-card details.ui-disclosure:last-child { border-block-end: 0; }
+
+/* A button's sprite icon sits before its label: the component puts extra markup after it. */
+.ui-icon-lead > .ui-icon { order: -1; }
+
+/* A field in a table cell: the row and column name it for the eye, its label for a screen reader. */
+.ui-label-hidden .cn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ui-role-matrix .cn-toggle { justify-content: center; }
+.ui-token-scope-names .cn-label { font-family: var(--font-mono); }

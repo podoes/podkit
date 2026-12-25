@@ -10,6 +10,10 @@ use axum::extract::{Json, Path, Query, State};
 use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::disclosure::Disclosure;
+use chadcn_components::field::{Input, PasswordField};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -17,7 +21,7 @@ use serde_json::{Value, json};
 use tower_cookies::Cookies;
 
 use crate::assets::passkey_script;
-use crate::components::{BUTTON, INPUT, LABEL, icon, reveal_button};
+use crate::components::icon;
 use crate::layout::{self, form_banner};
 use crate::{error, safe_next, sse};
 use podkit_core::auth::origin::external_base;
@@ -73,7 +77,68 @@ struct StepSignals {
 	recovery: String,
 }
 
+/// The wide button that sends a sign-in or sign-up form, off while the request runs.
+pub(super) fn auth_submit(label: &str) -> Button<'_> {
+	Button::new(label)
+		.variant(Variant::Primary)
+		.size(Size::Large)
+		.class("ui-button-block")
+		.submit()
+		.flag("data-indicator:_busy")
+		.attr("data-attr:disabled", "$_busy")
+		.attr("data-attr:aria-busy", "$_busy")
+}
+
+/// The wide link that is the one way on from a page of the sign-in.
+pub(super) fn auth_link<'a>(label: &'a str, href: &'a str) -> Button<'a> {
+	Button::link(label, href)
+		.variant(Variant::Primary)
+		.size(Size::Large)
+		.class("ui-button-block")
+}
+
+/// Posts the form's signals. `method="post"` keeps a secret out of the address bar if the
+/// form is sent before the scripts run.
+pub(super) fn auth_form(url: &str, body: &Markup) -> Markup {
+	let submit = format!("evt.preventDefault(); @post({url})");
+	html! {
+		form class="ui-auth-form" method="post" "data-on:submit"=(submit) { (body) }
+	}
+}
+
 fn step_card(totp: bool, passkeys: bool) -> Markup {
+	let code = Input::new(Label("Code"), "code")
+		.id("tf-code")
+		.help("Six digits. It changes every 30 seconds.")
+		.autocomplete("one-time-code")
+		.required()
+		.attr("inputmode", "numeric")
+		.attr("pattern", "[0-9 ]{6,7}")
+		.attr("maxlength", 7)
+		.flag("autofocus")
+		.flag("data-bind:code");
+	let recovery = Input::new(Label("Recovery code"), "recovery")
+		.id("tf-recovery")
+		.help("One of the codes you saved. Each works once.")
+		.autocomplete("off")
+		.required()
+		.attr("autocapitalize", "none")
+		.attr("spellcheck", "false")
+		.attr("maxlength", 24)
+		.flag("data-bind:recovery");
+	let by_recovery = auth_form(
+		"'/login/two-step'",
+		&html! {
+			(recovery)
+			(Button::new("Use recovery code")
+				.variant(Variant::Primary)
+				.size(Size::Large)
+				.class("ui-button-block")
+				.submit()
+				.flag("data-indicator:_busy")
+				.attr("data-attr:disabled", "$_busy"))
+		},
+	);
 	html! {
 		div class="ui-auth-head" {
 			h1 id="auth-t" { "Two-step verification" }
@@ -83,36 +148,21 @@ fn step_card(totp: bool, passkeys: bool) -> Markup {
 			}
 		}
 		@if totp {
-			form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/login/two-step')" {
-				div class="cn-field" {
-					label class=(LABEL) for="tf-code" { "Code" }
-					p id="tf-code-hint" class="cn-help" { "Six digits. It changes every 30 seconds." }
-					input id="tf-code" class=(INPUT) type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus aria-describedby="tf-code-hint" "data-bind:code";
-				}
+			(auth_form("'/login/two-step'", &html! {
+				(code)
 				(form_banner())
-				button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
-					span { "Verify" }
-					(icon("arrow-right"))
-				}
-			}
-			details class="ui-auth-alt" {
-				summary { "Use a recovery code instead" }
-				form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/login/two-step')" {
-					div class="cn-field" {
-						label class=(LABEL) for="tf-recovery" { "Recovery code" }
-						p id="tf-recovery-hint" class="cn-help" { "One of the codes you saved. Each works once." }
-						input id="tf-recovery" class=(INPUT) type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" required aria-describedby="tf-recovery-hint" "data-bind:recovery";
-					}
-					button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" { span { "Use recovery code" } }
-				}
-			}
+				(auth_submit("Verify").trailing(icon("arrow-right")))
+			}))
+			(Disclosure::new(Label("Use a recovery code instead"), by_recovery).class("ui-auth-alt"))
 		}
 		@if passkeys {
 			div class="ui-auth-form" {
-				button type="button" class={ "cn-button cn-button-secondary cn-button-lg ui-button-block" } data-passkey="second" hidden {
-					(icon("key-round"))
-					span { "Use a passkey" }
-				}
+				(Button::new("Use a passkey")
+					.size(Size::Large)
+					.class("ui-button-block ui-icon-lead")
+					.trailing(icon("key-round"))
+					.attr("data-passkey", "second")
+					.flag("hidden"))
 				p class="cn-help" data-passkey-status role="status" {}
 				p class="cn-help" data-passkey-note hidden { "Passkeys need a secure connection (HTTPS) and a browser that supports them." }
 			}
@@ -297,10 +347,7 @@ fn sign_in_failed(e: &ServerError) -> Response {
 			h1 id="auth-t" { "Sign-in did not work" }
 			p class="ui-lede" { (message) }
 		}
-		a class={ (BUTTON) " cn-button-lg ui-button-block" } href="/login" {
-			(icon("arrow-left"))
-			span { "Back to sign in" }
-		}
+		(auth_link("Back to sign in", "/login").class("ui-icon-lead").trailing(icon("arrow-left")))
 	};
 	(
 		e.status(),
@@ -330,20 +377,15 @@ async fn link_page(State(s): State<AppState>, cookies: Cookies) -> Response {
 				". Enter its password to link " strong { (prompt.provider) } " to it. You only do this once."
 			}
 		}
-		form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/sso/link')" {
-			div class="cn-field" {
-				label class=(LABEL) for="lk-pw" { "Password" }
-				div class="ui-pw" {
-					input id="lk-pw" class=(INPUT) type="password" autocomplete="current-password" required autofocus "data-bind:password";
-					(reveal_button())
-				}
-			}
+		(auth_form("'/sso/link'", &html! {
+			(PasswordField::new(Label("Password"), "password")
+				.id("lk-pw")
+				.required()
+				.flag("autofocus")
+				.flag("data-bind:password"))
 			(form_banner())
-			button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
-				span { "Link and sign in" }
-				(icon("arrow-right"))
-			}
-		}
+			(auth_submit("Link and sign in").trailing(icon("arrow-right")))
+		}))
 		p class="ui-auth-foot" { a href="/login" { "Cancel" } }
 	};
 	layout::auth_page(

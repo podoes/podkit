@@ -6,14 +6,17 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Label};
+use chadcn_components::field::{Input, InputKind, PasswordField};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 use tower_cookies::Cookies;
 
-use crate::components::{BUTTON, INPUT, LABEL, icon, reveal_button};
+use crate::components::icon;
 use crate::layout::{self, form_banner};
+use crate::pages::sign_in::{auth_form, auth_link, auth_submit};
 use crate::{error, sse};
 use podkit_core::auth::{self, Credentials, service};
 use podkit_core::error::ServerError;
@@ -29,10 +32,7 @@ fn closed_page() -> Markup {
 			h1 id="auth-t" { "Registration is closed" }
 			p class="ui-lede" { "This podkit instance doesn't accept new sign-ups. Ask an administrator to add you." }
 		}
-		a class={ (BUTTON) " cn-button-lg ui-button-block" } href="/login" {
-			(icon("arrow-left"))
-			span { "Back to sign in" }
-		}
+		(auth_link("Back to sign in", "/login").class("ui-icon-lead").trailing(icon("arrow-left")))
 	};
 	layout::auth_page("Registration is closed", None, &card)
 }
@@ -48,58 +48,60 @@ async fn page(State(s): State<AppState>) -> Response {
 			Ok(needed) => needed,
 			Err(e) => return error::bare(None, &e),
 		};
+	// Not a sign-in password: `new-password` keeps a saved one from being filled in.
+	let setup = needs_setup.then(|| {
+		PasswordField::new(Label("Setup token"), "setup")
+			.id("su-setup")
+			.new_password()
+			.required()
+			.help(html! {
+				"podkit printed a one-time setup token in its log when it started (look for \"setup token\"), or it is the "
+				code { "SETUP_TOKEN" }
+				" you set. It proves you run this server."
+			})
+			.attr("spellcheck", "false")
+			.flag("data-bind:setup")
+	});
 	let card = html! {
 		div class="ui-auth-head" {
 			h1 id="auth-t" { "Create your account" }
 			p class="ui-lede" { "On a new install the first account becomes the administrator." }
 		}
-		form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/register')" {
-			@if needs_setup {
-				div class="cn-field" {
-					label class=(LABEL) for="su-setup" { "Setup token" }
-					div class="ui-pw" {
-						input id="su-setup" class=(INPUT) type="password" autocomplete="off" required spellcheck="false" aria-describedby="su-setup-hint" "data-bind:setup";
-						(reveal_button())
-					}
-					p class="cn-help" id="su-setup-hint" {
-						"podkit printed a one-time setup token in its log when it started (look for \"setup token\"), or it is the "
-						code { "SETUP_TOKEN" }
-						" you set. It proves you run this server."
-					}
-				}
-			}
-			div class="cn-field" {
-				label class=(LABEL) for="su-name" { "Name" }
-				input id="su-name" class=(INPUT) type="text" autocomplete="name" required autofocus maxlength="100" "data-bind:name";
-			}
-			div class="cn-field" {
-				label class=(LABEL) for="su-email" { "Email" }
-				input id="su-email" class=(INPUT) type="email" autocomplete="username" required placeholder="you@example.com" "data-bind:email";
-			}
-			div class="cn-field" {
-				label class=(LABEL) for="su-pw" { "Password" }
-				div class="ui-pw" {
-					input id="su-pw" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:password";
-					(reveal_button())
-				}
-				p class="cn-help" { "At least 8 characters." }
-			}
-			div class="cn-field" {
-				label class=(LABEL) for="su-confirm" { "Confirm password" }
-				div class="ui-pw" {
-					input id="su-confirm" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:confirm";
-					(reveal_button())
-				}
-			}
+		(auth_form("'/register'", &html! {
+			@if let Some(setup) = &setup { (setup) }
+			(Input::new(Label("Name"), "name")
+				.id("su-name")
+				.autocomplete("name")
+				.required()
+				.attr("maxlength", 100)
+				.flag("autofocus")
+				.flag("data-bind:name"))
+			(Input::new(Label("Email"), "email")
+				.id("su-email")
+				.kind(InputKind::Email)
+				.autocomplete("username")
+				.required()
+				.placeholder("you@example.com")
+				.flag("data-bind:email"))
+			(PasswordField::new(Label("Password"), "password")
+				.id("su-pw")
+				.new_password()
+				.required()
+				.help("At least 8 characters.")
+				.attr("minlength", 8)
+				.flag("data-bind:password"))
+			(PasswordField::new(Label("Confirm password"), "confirm")
+				.id("su-confirm")
+				.new_password()
+				.required()
+				.attr("minlength", 8)
+				.flag("data-bind:confirm"))
 			(form_banner())
 			p class="ui-auth-foot" "data-show"="!window.isSecureContext" style="display: none" {
 				"This connection isn't encrypted, so your password and session travel in plain text. Use HTTPS when podkit is reachable from other machines."
 			}
-			button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
-				span { "Create account" }
-				(icon("arrow-right"))
-			}
-		}
+			(auth_submit("Create account").trailing(icon("arrow-right")))
+		}))
 		p class="ui-auth-foot" { "Already have an account? " a href="/login" { "Sign in" } }
 	};
 	layout::auth_page(
