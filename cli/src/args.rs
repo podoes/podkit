@@ -191,7 +191,9 @@ Usage: podkit <command> [options]
   templates deploy <id>  deploy a template into a project
   templates import <dir> deploy a template from its files, marked unofficial
   import <platform>      bring projects over from Coolify, Dokploy or CapRover
-  export, plan, apply    a project as podkit.toml: write it, compare it, apply it
+  export                 write a project as podkit.toml
+  plan <file>            show what applying a podkit.toml would change
+  apply <file>           apply a podkit.toml to a project
   project export|import  move a project and its data as one sealed bundle
   mcp                    serve podkit's MCP tools over stdio
   completion <shell>     print a completion script for bash, zsh or fish
@@ -219,6 +221,7 @@ was cancelled or was rolled back. run, exec, shell and connect exit with the com
 #[allow(clippy::too_many_lines, reason = "one table of help texts")]
 pub fn help(command: &str) -> Option<&'static str> {
 	Some(match command {
+		"export" | "plan" | "apply" | "project" => crate::files::USAGE,
 		"login" => {
 			"Usage: podkit login [--url <address>] [--token <pk_...>] [--team <t>] [--project <p>]
 

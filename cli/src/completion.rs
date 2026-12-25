@@ -48,6 +48,13 @@ pub const COMMANDS: &[(&str, &str)] = &[
 		"deploy import --server --name --set --yes --team --project --json",
 	),
 	("import", "coolify dokploy caprover"),
+	("export", "--output --team --project"),
+	("plan", "--secrets --prune --team --project"),
+	("apply", "--secrets --prune --deploy --team --project"),
+	(
+		"project",
+		"export import --output --stop --recipient --identity --map-server --apply --deploy --team",
+	),
 	("mcp", ""),
 	("completion", "bash zsh fish"),
 	("help", ""),

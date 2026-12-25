@@ -37,8 +37,6 @@ base64.workspace = true
 flate2.workspace = true
 age.workspace = true
 reqwest = { workspace = true, features = ["json"] }
-rusty-s3.workspace = true
-url.workspace = true
 regex.workspace = true
 thiserror.workspace = true
 getrandom.workspace = true

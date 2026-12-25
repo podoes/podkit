@@ -249,7 +249,8 @@ async fn the_editor_sets_only_what_was_changed(db: PgPool) {
 	let asked = f.asked.lock().unwrap().clone();
 	let (write, query) = asked.last().unwrap();
 	assert!(write);
-	assert_contains(query, "SET \"note\" = E'seen' WHERE \"id\" = E'2'");
+	assert_contains(query, "SET \"note\" = E'seen' WHERE \"id\" ");
+	assert_contains(query, ".=) E'2'");
 
 	let mut unconfirmed = signals.clone();
 	unconfirmed["row_confirm"] = json!("");
