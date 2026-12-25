@@ -126,6 +126,8 @@ pub async fn grant(
 	.await?;
 	// The borrower's DNS providers go to this server's agent now, not at the next sync.
 	crate::dns_providers::resend_team(s, grantee).await;
+	// So does the news that the host's logs are now two teams'.
+	crate::log_search::sync::push_server(s, &server).await;
 	audit::log(
 		&s.db,
 		user,

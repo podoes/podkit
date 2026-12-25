@@ -214,9 +214,21 @@ impl Files {
 	/// resource directories go too.
 	pub fn enforce(&self, retention_days: u32, max_bytes: u64, now: i64) -> Removed {
 		let cutoff = now.saturating_sub(i64::from(retention_days) * 86_400_000);
+		self.enforce_groups(|_| (cutoff, 0, max_bytes))
+	}
+
+	/// [`Self::enforce`] with each resource's own cutoff and size cap: `rule` names the group a
+	/// resource is in and the bytes that group may take, so one group never evicts another's
+	/// lines.
+	pub fn enforce_groups(&self, rule: impl Fn(&str) -> (i64, i64, u64)) -> Removed {
 		let mut removed = Removed::default();
-		let mut keep: Vec<(String, Segment)> = Vec::new();
+		let mut groups: HashMap<i64, (u64, Vec<(String, Segment)>)> = HashMap::new();
 		for svc in self.services() {
+			let (cutoff, group, max_bytes) = rule(&svc);
+			let keep = &mut groups
+				.entry(group)
+				.or_insert_with(|| (max_bytes, Vec::new()))
+				.1;
 			for s in self.segments(&svc) {
 				if s.modified < cutoff {
 					self.remove(&svc, &s, &mut removed);
@@ -225,14 +237,16 @@ impl Files {
 				}
 			}
 		}
-		let mut total: u64 = keep.iter().map(|(_, s)| s.size).sum();
-		keep.sort_by_key(|(_, s)| (s.first_ts, s.modified));
-		for (svc, s) in &keep {
-			if total <= max_bytes {
-				break;
+		for (max_bytes, mut keep) in groups.into_values() {
+			let mut total: u64 = keep.iter().map(|(_, s)| s.size).sum();
+			keep.sort_by_key(|(_, s)| (s.first_ts, s.modified));
+			for (svc, s) in &keep {
+				if total <= max_bytes {
+					break;
+				}
+				total = total.saturating_sub(s.size);
+				self.remove(svc, s, &mut removed);
 			}
-			total = total.saturating_sub(s.size);
-			self.remove(svc, s, &mut removed);
 		}
 		for svc in self.services() {
 			let dir = self.dir.join(&svc);

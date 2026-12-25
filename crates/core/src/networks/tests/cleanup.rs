@@ -45,7 +45,17 @@ impl Setup {
 			.count()
 	}
 
-	fn host_has(&self, names: &[&str]) {
+	/// Puts `names` on the agent, as networks this database had.
+	async fn host_has(&self, names: &[&str]) {
+		sqlx::query(
+			"INSERT INTO retired_networks (podman_name)
+			SELECT n FROM UNNEST($1::TEXT[]) n WHERE n ~ '^podkit-env-[0-9]+$'
+			ON CONFLICT DO NOTHING",
+		)
+		.bind(names)
+		.execute(&self.db)
+		.await
+		.unwrap();
 		*self.agent.host_networks.lock().unwrap() = names.iter().map(|n| (*n).to_owned()).collect();
 	}
 
@@ -77,11 +87,23 @@ async fn networks_a_pass_removes_only_networks_of_deleted_environments(db: PgPoo
 		"podkit-env-",
 		"podkit-env-12x",
 		"imported",
-	]);
+	])
+	.await;
 
 	s.pass(AT_ONCE).await;
 
 	assert_eq!(s.removed(), [format!("/v1/networks/{gone_name}")]);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn networks_a_pass_leaves_a_network_another_control_plane_made(db: PgPool) {
+	let s = Setup::new(db).await;
+	// On the agent, named like this database's, and never in it.
+	*s.agent.host_networks.lock().unwrap() = vec!["podkit-env-987654".to_owned()];
+
+	s.pass(AT_ONCE).await;
+
+	assert!(s.removed().is_empty(), "{:?}", s.removed());
 }
 
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
@@ -90,7 +112,7 @@ async fn networks_a_pass_waits_while_connections_are_open_and_goes_at_the_cap(db
 	let gone = 987_654;
 	let name = format!("podkit-env-{gone}");
 
-	s.host_has(&[&name]);
+	s.host_has(&[&name]).await;
 	*s.agent.connections.lock().unwrap() = Connections::Open(2);
 	let quiet = Quiet {
 		poll: Duration::from_millis(20),
@@ -117,7 +139,7 @@ async fn networks_a_pass_waits_while_connections_are_open_and_goes_at_the_cap(db
 	assert!(*s.agent.connection_polls.lock().unwrap() >= 5);
 
 	// A quiet proxy: removed on the first answer, long before the cap.
-	s.host_has(&[&name]);
+	s.host_has(&[&name]).await;
 	*s.agent.connections.lock().unwrap() = Connections::Open(0);
 	let long = Quiet {
 		poll: Duration::from_secs(30),
@@ -130,7 +152,7 @@ async fn networks_a_pass_waits_while_connections_are_open_and_goes_at_the_cap(db
 
 	// An answer of "unknown" and an agent without the route both mean no waiting.
 	for connections in [Connections::Unknown, Connections::Missing] {
-		s.host_has(&[&name]);
+		s.host_has(&[&name]).await;
 		*s.agent.connections.lock().unwrap() = connections;
 		let before = s.removed().len();
 		let started = Instant::now();
@@ -143,7 +165,8 @@ async fn networks_a_pass_waits_while_connections_are_open_and_goes_at_the_cap(db
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_a_network_with_containers_is_left_and_the_pass_goes_on(db: PgPool) {
 	let s = Setup::new(db).await;
-	s.host_has(&["podkit-env-987654", "podkit-env-987655"]);
+	s.host_has(&["podkit-env-987654", "podkit-env-987655"])
+		.await;
 	s.agent
 		.delete_refusals
 		.lock()
@@ -184,7 +207,8 @@ async fn networks_deleting_an_environment_removes_its_network_afterwards(db: PgP
 		format!("podkit-env-{live}"),
 		format!("podkit-env-{}", s.staging),
 	);
-	s.host_has(&[&live_name, &doomed_name]);
+	// Set directly: the delete itself has to record the network.
+	*s.agent.host_networks.lock().unwrap() = vec![live_name.clone(), doomed_name.clone()];
 
 	let (status, body) = s
 		.send(
@@ -217,7 +241,7 @@ async fn environments_deleting_an_empty_project_removes_its_networks(db: PgPool)
 		.await
 		.unwrap();
 	let name = format!("podkit-env-{}", s.staging);
-	s.host_has(&[&name]);
+	s.host_has(&[&name]).await;
 
 	let (status, body) = s
 		.send(
@@ -242,7 +266,8 @@ async fn environments_deleting_an_empty_project_removes_its_networks(db: PgPool)
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn networks_a_refusal_of_one_network_does_not_stop_the_pass(db: PgPool) {
 	let s = Setup::new(db).await;
-	s.host_has(&["podkit-env-987654", "podkit-env-987655"]);
+	s.host_has(&["podkit-env-987654", "podkit-env-987655"])
+		.await;
 	s.agent.delete_refusals.lock().unwrap().push((
 		"podkit-env-987654".to_owned(),
 		StatusCode::INTERNAL_SERVER_ERROR,
@@ -263,7 +288,8 @@ async fn networks_a_pass_gives_up_after_three_failures_in_a_row(db: PgPool) {
 	let names: Vec<String> = (987_650..987_655)
 		.map(|n| format!("podkit-env-{n}"))
 		.collect();
-	s.host_has(&names.iter().map(String::as_str).collect::<Vec<_>>());
+	s.host_has(&names.iter().map(String::as_str).collect::<Vec<_>>())
+		.await;
 	for name in &names {
 		s.agent
 			.delete_refusals
@@ -284,7 +310,8 @@ async fn pass_answering(db: PgPool, answers: &[Option<StatusCode>]) -> (Vec<Stri
 	let names: Vec<String> = (0..answers.len())
 		.map(|n| format!("podkit-env-{}", 987_000 + n))
 		.collect();
-	s.host_has(&names.iter().map(String::as_str).collect::<Vec<_>>());
+	s.host_has(&names.iter().map(String::as_str).collect::<Vec<_>>())
+		.await;
 	for (name, answer) in names.iter().zip(answers) {
 		if let Some(status) = answer {
 			s.agent
@@ -370,7 +397,7 @@ async fn networks_two_server_rows_of_one_agent_get_one_pass(db: PgPool) {
 	let name = "podkit-env-987654";
 
 	// The sweep.
-	s.host_has(&[name]);
+	s.host_has(&[name]).await;
 	cleanup::sweep(&s.state).await;
 	assert_eq!(s.removed(), [format!("/v1/networks/{name}")]);
 	assert_eq!(
@@ -381,7 +408,7 @@ async fn networks_two_server_rows_of_one_agent_get_one_pass(db: PgPool) {
 
 	// A kick of both rows.
 	let before = s.network_lists();
-	s.host_has(&[name]);
+	s.host_has(&[name]).await;
 	cleanup::kick(&s.state, rows);
 	let end = Instant::now() + Duration::from_secs(5);
 	while s.removed().len() < 2 || !s.state.agents.cleaning.lock().unwrap().is_empty() {
@@ -410,7 +437,7 @@ async fn networks_the_sweep_tries_again_while_no_agent_answers(db: PgPool) {
 	let agent = std::sync::Arc::new(super::FakeAgent::default());
 	let s = Setup::on(db, state, agent.clone()).await;
 	let name = "podkit-env-987654";
-	s.host_has(&[name]);
+	s.host_has(&[name]).await;
 	let retry = Retry {
 		attempts: 100,
 		delay: Duration::from_millis(20),
@@ -465,7 +492,7 @@ async fn networks_a_deleted_teams_own_local_server_still_gets_its_networks_clean
 		.await
 		.unwrap();
 	let name = format!("podkit-env-{}", s.staging);
-	s.host_has(&[&name]);
+	s.host_has(&[&name]).await;
 	let user = UserId(crate::tests::user_id(&s.db, "alice").await);
 
 	crate::teams::service::delete(&s.state, user, TeamId(s.team), "alice")
@@ -493,7 +520,7 @@ async fn networks_a_kick_is_ignored_while_a_pass_runs_and_the_claim_ends_with_th
 	let server = s.server().await;
 	let agent = AgentKey::of(&server);
 	let name = "podkit-env-987654";
-	s.host_has(&[name]);
+	s.host_has(&[name]).await;
 
 	// A pass is running: a kick starts no second one.
 	s.state
@@ -524,7 +551,7 @@ async fn networks_a_kick_is_ignored_while_a_pass_runs_and_the_claim_ends_with_th
 async fn networks_the_hourly_maintenance_runs_the_sweep_without_waiting_for_it(db: PgPool) {
 	let s = Setup::new(db).await;
 	let name = "podkit-env-987654";
-	s.host_has(&[name]);
+	s.host_has(&[name]).await;
 	// A proxy that never goes quiet: the sweep waits for its cap, the tick must not.
 	*s.agent.connections.lock().unwrap() = Connections::Open(5);
 	let started = Instant::now();

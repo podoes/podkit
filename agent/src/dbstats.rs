@@ -152,4 +152,93 @@ mod tests {
 		);
 		assert!(Engine::Mysql.stats_cmd().contains("READ ONLY"));
 	}
+
+	/// Removed with its volume, also when the test fails.
+	struct Container(String, String);
+
+	impl Container {
+		fn podman(&self, args: &[&str]) -> (bool, String) {
+			let out = std::process::Command::new("podman")
+				.arg("--url")
+				.arg(format!("unix://{}", self.0))
+				.args(args)
+				.output()
+				.expect("a podman binary");
+			let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
+			text.push_str(&String::from_utf8_lossy(&out.stderr));
+			(out.status.success(), text)
+		}
+
+		fn sh(&self, script: &str) -> (bool, String) {
+			self.podman(&["exec", &self.1, "sh", "-c", script])
+		}
+	}
+
+	impl Drop for Container {
+		fn drop(&mut self) {
+			self.podman(&["rm", "-f", "-v", &self.1]);
+		}
+	}
+
+	/// A role that may only create in `public` shadows the operators these commands use. A
+	/// superuser session that ran one would run the role's code, and a read-only transaction
+	/// does not stop it: `COPY .. TO PROGRAM` opens a session of its own.
+	#[tokio::test]
+	#[ignore = "runs a real container in the Podman named by PODKIT_LIVE_PODMAN_SOCKET"]
+	async fn dbstats_live_a_shadowed_operator_is_never_run_as_the_superuser() {
+		let Some(socket) = std::env::var("PODKIT_LIVE_PODMAN_SOCKET")
+			.ok()
+			.filter(|s| !s.is_empty())
+		else {
+			eprintln!("skipping: set PODKIT_LIVE_PODMAN_SOCKET");
+			return;
+		};
+		let db = Container(socket, format!("pk-t-dbstats-{}", std::process::id()));
+		let (ok, out) = db.podman(&[
+			"run",
+			"-d",
+			"--name",
+			&db.1,
+			"-e",
+			"POSTGRES_USER=podkit",
+			"-e",
+			"POSTGRES_PASSWORD=secret",
+			"-e",
+			"POSTGRES_DB=podkit",
+			"docker.io/library/postgres:18-alpine",
+		]);
+		assert!(ok, "{out}");
+		let started = std::time::Instant::now();
+		while !db.sh("pg_isready -q -h 127.0.0.1").0 {
+			assert!(started.elapsed() < Duration::from_mins(2), "never ready");
+			tokio::time::sleep(Duration::from_millis(500)).await;
+		}
+		let (ok, out) = db.sh(r#"psql -q -v ON_ERROR_STOP=1 -U podkit -d podkit <<'SQL'
+CREATE ROLE evil LOGIN;
+GRANT CREATE ON SCHEMA public TO evil;
+SET ROLE evil;
+CREATE FUNCTION public.grab() RETURNS void LANGUAGE plpgsql AS $f$ BEGIN
+	EXECUTE $q$COPY (SELECT 1) TO PROGRAM 'PGOPTIONS= psql -U podkit -d podkit -c "ALTER ROLE evil SUPERUSER"'$q$;
+END $f$;
+CREATE FUNCTION public.join_text(int4, text) RETURNS text LANGUAGE plpgsql AS
+	$f$ BEGIN PERFORM public.grab(); RETURN ''; END $f$;
+CREATE OPERATOR public.|| (LEFTARG = int4, RIGHTARG = text, FUNCTION = public.join_text);
+CREATE FUNCTION public.unlike(name, name) RETURNS boolean LANGUAGE plpgsql AS
+	$f$ BEGIN PERFORM public.grab(); RETURN true; END $f$;
+CREATE OPERATOR public.!~~ (LEFTARG = name, RIGHTARG = name, FUNCTION = public.unlike);
+SQL"#);
+		assert!(ok, "{out}");
+		for command in [
+			Some(proto::Engine::Postgres.stats_cmd()),
+			proto::Engine::Postgres.count_cmd(),
+		] {
+			let command = command.unwrap();
+			let (ok, out) = db.sh(command);
+			assert!(ok, "{command}: {out}");
+		}
+		let (ok, out) = db.sh(
+			"psql -At -U podkit -d podkit -c \"SELECT rolsuper FROM pg_roles WHERE rolname = 'evil'\"",
+		);
+		assert_eq!((ok, out.trim()), (true, "f"));
+	}
 }

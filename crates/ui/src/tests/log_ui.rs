@@ -10,7 +10,7 @@ use crate::testing::{
 	assert_contains, assert_not_contains, get_html, post_signals, ui_login, ui_session,
 };
 use crate::tests::log_search::{StubAgent, add_member, now_ms, sealed_header, stub_agent};
-use crate::tests::{count, project_id, seed_app_and_database, state, user_with_team};
+use crate::tests::{count, project_id, seed_app_and_database, server_id, state, user_with_team};
 
 const SECRET: &str = "Bearer s3cr3t-token-value";
 
@@ -195,4 +195,22 @@ async fn log_search_saying_that_the_header_went_with_the_old_address(db: PgPool)
 	assert_contains(&flash, "t=warning");
 	assert_contains(&flash, "removed");
 	assert!(sealed_header(&db, w.team).await.is_none());
+}
+
+#[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
+async fn log_search_the_page_names_a_server_that_cannot_forward_a_teams_lines(db: PgPool) {
+	let w = world(&db).await;
+	w.agent.features.lock().unwrap().clear();
+	let save =
+		async || post_signals(&w.app, &w.url(""), Some(&w.cookie), &settings(&json!({}))).await;
+	save().await;
+	let (_, _, alone) = get_html(&w.app, &w.url(""), Some(&w.cookie)).await;
+	assert_not_contains(&alone, "Not forwarded from");
+
+	// A second team on the same host.
+	let (_, bobs) = user_with_team(&w.app, "bob").await;
+	server_id(&db, bobs).await;
+	save().await;
+	let (_, _, shared) = get_html(&w.app, &w.url(""), Some(&w.cookie)).await;
+	assert_contains(&shared, "Not forwarded from local:");
 }

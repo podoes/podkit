@@ -71,7 +71,9 @@ impl Mode {
 	}
 }
 
-/// Renews the lease of `server`'s agent, naming the `auto` applications on it. An agent
+/// Renews the lease of `server`'s agent, naming the `auto` applications on its host. Several
+/// server rows can be one agent, which replaces the whole set at each renewal, so every renewal
+/// names them all and counts for every row. An agent
 /// without the lease feature is never rescheduled off: it cannot fence, so its marks are
 /// cleared.
 pub async fn renew(
@@ -80,16 +82,23 @@ pub async fn renew(
 	client: &AgentClient,
 	health: &proto::Health,
 ) {
+	let host = match servers::host_ids(&state.db, server.id).await {
+		Ok(host) => host,
+		Err(e) => {
+			tracing::warn!(server = %server.id, error = %e, "cannot list the rows of a server for a lease");
+			return;
+		}
+	};
 	if !health.features.iter().any(|f| f == proto::FEATURE_LEASE) {
 		let _ = sqlx::query(
-			"UPDATE servers SET lease_renewed_at = NULL, lease_listed_at = NULL WHERE id = $1",
+			"UPDATE servers SET lease_renewed_at = NULL, lease_listed_at = NULL WHERE id = ANY($1)",
 		)
-		.bind(server.id)
+		.bind(&host)
 		.execute(&state.db)
 		.await;
 		return;
 	}
-	let listed = match renewal_inputs(&state.db, server.id).await {
+	let listed = match renewal_inputs(&state.db, &host).await {
 		Ok(inputs) => inputs,
 		Err(e) => {
 			tracing::warn!(server = %server.id, error = %e, "cannot list the applications for a lease");
@@ -106,18 +115,18 @@ pub async fn renew(
 		// The agent may have applied it before the call failed, so its deadline can be later
 		// than the last answered renewal. Only ever later: nothing is fenced wrongly by it.
 		let _ = sqlx::query(
-			"UPDATE servers SET lease_renewed_at = NOW() WHERE id = $1 AND lease_renewed_at IS NOT NULL",
+			"UPDATE servers SET lease_renewed_at = NOW() WHERE id = ANY($1) AND lease_renewed_at IS NOT NULL",
 		)
-		.bind(server.id)
+		.bind(&host)
 		.execute(&state.db)
 		.await;
 		return;
 	}
 	// The clock of the database for both: the lease is compared with it, never with an agent's.
 	let marked = sqlx::query(
-		"UPDATE servers SET lease_listed_at = $2, lease_renewed_at = NOW() WHERE id = $1",
+		"UPDATE servers SET lease_listed_at = $2, lease_renewed_at = NOW() WHERE id = ANY($1)",
 	)
-	.bind(server.id)
+	.bind(&host)
 	.bind(listed.at)
 	.execute(&state.db)
 	.await;
@@ -132,20 +141,20 @@ struct RenewalInputs {
 	resident: Vec<String>,
 }
 
-async fn renewal_inputs(db: &PgPool, server: ServerId) -> Result<RenewalInputs, sqlx::Error> {
+async fn renewal_inputs(db: &PgPool, host: &[ServerId]) -> Result<RenewalInputs, sqlx::Error> {
 	Ok(RenewalInputs {
 		at: sqlx::query_scalar("SELECT NOW()").fetch_one(db).await?,
 		services: sqlx::query_scalar(
 			"SELECT 'app-' || id FROM applications
-			WHERE server_id = $1 AND failover = 'auto' ORDER BY id",
+			WHERE server_id = ANY($1) AND failover = 'auto' ORDER BY id",
 		)
-		.bind(server)
+		.bind(host)
 		.fetch_all(db)
 		.await?,
 		resident: sqlx::query_scalar(
-			"SELECT 'app-' || id FROM applications WHERE server_id = $1 ORDER BY id",
+			"SELECT 'app-' || id FROM applications WHERE server_id = ANY($1) ORDER BY id",
 		)
-		.bind(server)
+		.bind(host)
 		.fetch_all(db)
 		.await?,
 	})

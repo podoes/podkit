@@ -2,9 +2,9 @@
 //!
 //! Deleting an environment, a project or a team deletes database rows; the Podman network
 //! `podkit-env-<id>` on the server stays, and the proxy stays attached to it. A network is an
-//! orphan when its name is `podkit-env-` and digits and no `environments` row has that id. Ids
-//! are never reused, and the `networks` row of a deploy is inserted before the Podman network is
-//! made, so a live deploy never looks like an orphan.
+//! orphan when this database had it (`retired_networks`, filled as `networks` rows go) and no
+//! `environments` row has its id. Another control plane may use the same agent: its networks are
+//! never in this database. Ids are never reused.
 //!
 //! [`pass`] removes the orphans of one server. The delete paths start it with [`kick`], and the
 //! hourly maintenance runs it on every server with [`sweep`], which also cleans what older
@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 
 use axum::http::Method;
 use futures_util::StreamExt;
-use proto::{ENV_NETWORK_PREFIX, IngressConnections, NetworkInfo};
+use proto::{IngressConnections, NetworkInfo};
 
 use crate::agents::{AgentClient, AgentKey, Claim};
 use crate::error::ServerError;
@@ -224,38 +224,25 @@ pub async fn pass(state: &AppState, server: &Server, quiet: Quiet) -> bool {
 	true
 }
 
-/// The networks on the agent that no environment owns.
+/// The networks on the agent that this database had and no environment owns any more.
 async fn orphans(state: &AppState, client: &AgentClient) -> Result<Vec<NetworkInfo>, ServerError> {
 	let listed: Vec<NetworkInfo> = client
 		.json(Method::GET, "/v1/networks", None::<&()>)
 		.await?;
-	let candidates: Vec<(i64, NetworkInfo)> = listed
+	let gone: HashSet<String> = sqlx::query_scalar(
+		"SELECT r.podman_name FROM retired_networks r WHERE r.podman_name = ANY($1)
+		AND NOT EXISTS (SELECT 1 FROM environments e WHERE r.podman_name = $2 || e.id)",
+	)
+	.bind(listed.iter().map(|n| n.name.as_str()).collect::<Vec<_>>())
+	.bind(proto::ENV_NETWORK_PREFIX)
+	.fetch_all(&state.db)
+	.await?
+	.into_iter()
+	.collect();
+	Ok(listed
 		.into_iter()
-		.filter_map(|n| Some((environment_id(&n.name)?, n)))
-		.collect();
-	if candidates.is_empty() {
-		return Ok(Vec::new());
-	}
-	let alive: HashSet<i64> = sqlx::query_scalar("SELECT id FROM environments WHERE id = ANY($1)")
-		.bind(candidates.iter().map(|(id, _)| *id).collect::<Vec<_>>())
-		.fetch_all(&state.db)
-		.await?
-		.into_iter()
-		.collect();
-	Ok(candidates
-		.into_iter()
-		.filter(|(id, _)| !alive.contains(id))
-		.map(|(_, n)| n)
+		.filter(|n| gone.contains(&n.name))
 		.collect())
-}
-
-/// The environment id in `podkit-env-<digits>`; nothing else matches.
-fn environment_id(name: &str) -> Option<i64> {
-	let digits = name.strip_prefix(ENV_NETWORK_PREFIX)?;
-	if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-		return None;
-	}
-	digits.parse().ok()
 }
 
 /// Returns when the proxy has no open connection, when the agent cannot say, or at the cap.
@@ -272,21 +259,5 @@ async fn wait_quiet(client: &AgentClient, quiet: Quiet) {
 			return;
 		}
 		tokio::time::sleep(quiet.poll.min(left)).await;
-	}
-}
-
-#[cfg(test)]
-mod tests {
-	use super::environment_id;
-
-	#[test]
-	fn only_podkit_env_and_digits_names_an_environment() {
-		assert_eq!(environment_id("podkit-env-12"), Some(12));
-		assert_eq!(environment_id("podkit-env-"), None);
-		assert_eq!(environment_id("podkit-env-12x"), None);
-		assert_eq!(environment_id("podkit-env--1"), None);
-		assert_eq!(environment_id("podkit-net-1"), None);
-		assert_eq!(environment_id("podkit-stack-9"), None);
-		assert_eq!(environment_id("podkit-env-99999999999999999999"), None);
 	}
 }
