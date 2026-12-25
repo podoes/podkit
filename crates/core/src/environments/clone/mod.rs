@@ -254,22 +254,19 @@ pub async fn fail_clone(
 	state: &AppState,
 	target_id: i64,
 	failure: &JobFailure,
-) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
-	let message = match failure {
-		JobFailure::Cancelled => "cancelled".to_owned(),
-		JobFailure::Failed(m) => m.clone(),
-	};
+) -> Result<(), sqlx::Error> {
+	let message = failure.message("cancelled");
 	let Some(clone) = find_by_id(&state.db, CloneId(target_id)).await? else {
-		return Ok(sqlx::postgres::PgQueryResult::default());
+		return Ok(());
 	};
 	if clone.status.is_final() {
-		return Ok(sqlx::postgres::PgQueryResult::default());
+		return Ok(());
 	}
 	let mut report = clone.report.0;
 	for step in &mut report {
 		if matches!(step.status, StepStatus::Pending | StepStatus::Running) {
 			step.status = StepStatus::Skipped;
-			step.detail = Some(message.clone());
+			step.detail = Some(message.to_owned());
 		}
 	}
 	sqlx::query(
@@ -279,5 +276,6 @@ pub async fn fail_clone(
 	.bind(clone.id)
 	.bind(Json(&report))
 	.execute(&state.db)
-	.await
+	.await?;
+	Ok(())
 }

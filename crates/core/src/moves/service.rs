@@ -19,7 +19,7 @@ use crate::auth::permission::{Action, Resource, authorize};
 use crate::db;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, BackupTargetId, ProjectId, ServerId, TeamId, UserId};
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobKind, LockKey};
 use crate::networks::{self, ResourceKind};
 use crate::servers::{self, Server, ServerStatus};
 use crate::state::AppState;
@@ -320,7 +320,7 @@ pub async fn queue(s: &AppState, new: &NewMove<'_>) -> AppResult<Move> {
 		JobKind::ApplicationMove,
 		new.to.id,
 		mv.id.0,
-		format!("move:{}", new.application),
+		LockKey::Move(new.application),
 	)
 	.await
 	{
@@ -726,7 +726,7 @@ pub async fn start_drain(
 		JobKind::ServerDrain,
 		server.id,
 		drain.id.0,
-		format!("drain:{}", server.id),
+		LockKey::Drain(server.id),
 	)
 	.await
 	{

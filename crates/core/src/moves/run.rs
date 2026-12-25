@@ -27,8 +27,8 @@ use crate::applications::{self, Application};
 use crate::backups::BackupStatus;
 use crate::deployments::{self, Deployment, DeploymentStatus};
 use crate::error::ServerError;
-use crate::ids::{ApplicationId, DrainId, MoveId, TeamId, UserId, VolumeBackupId};
-use crate::jobs::{self, Job, JobFailure, JobKind};
+use crate::ids::{ApplicationId, BackupTargetId, DrainId, MoveId, TeamId, UserId, VolumeBackupId};
+use crate::jobs::{self, Job, JobCtx, JobFailure, JobKind, LockKey, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::servers::{Server, ServerStatus};
 use crate::state::AppState;
@@ -40,14 +40,7 @@ use crate::{builds, db, scope, volumes};
 const STEP_LIMIT: Duration = Duration::from_hours(1);
 const POLL: Duration = Duration::from_secs(2);
 
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
-
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("move job database error: {e}");
-	failed("database error")
-}
+define_db_failure!(db_failure, "move job database error");
 
 /// Polls `check` until it gives a value, fails, the limit passes or `cancel` fires.
 async fn wait<T, F, Fut>(cancel: &CancellationToken, mut check: F) -> Result<T, JobFailure>
@@ -267,7 +260,7 @@ async fn restore(
 		JobKind::VolumeRestore,
 		app.server_id,
 		row.id.0,
-		format!("app:{}", app.id),
+		LockKey::App(app.id),
 	)
 	.await
 	.map_err(|e| db_failure(&e))?;
@@ -454,7 +447,153 @@ pub async fn run_move(
 	}
 	step(state, mv.id, log, "checking").await;
 
-	// Judged again now: things change between the request and the turn of the job.
+	let (method, starts, borrowed) = recheck(state, log, team, &mv, &app, &from, &to).await?;
+
+	let running = deployments::latest_running(&state.db, app.id)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	// What the target runs: the live image, or the newest one when nothing runs (copied so a
+	// restart there works). A rebuild has none.
+	let image = match running.as_ref().filter(|d| d.image_tag.is_some()) {
+		_ if method == Method::Rebuild => None,
+		Some(d) => Some(d.clone()),
+		None => deployments::latest_with_image(&state.db, app.id)
+			.await
+			.map_err(|e| db_failure(&e))?,
+	};
+
+	let from_client = if method == Method::Rebuild {
+		None
+	} else {
+		Some(client(state, &from).await?)
+	};
+	if let (Some(from_client), Some(tag)) = (
+		from_client.as_ref(),
+		image.as_ref().and_then(|d| d.image_tag.as_deref()),
+	) {
+		step(
+			state,
+			mv.id,
+			log,
+			&format!("copying the image to {}", to.name),
+		)
+		.await;
+		let to_client = client(state, &to).await?;
+		builds::delivery::deliver(from_client, &to_client, tag, cancel, log).await?;
+	}
+
+	// Volumes: stop, archive each through the destination.
+	let mut stopped: Vec<String> = Vec::new();
+	let mut archives = Vec::new();
+	if method == Method::StopCopy {
+		// From a lent server, the destination the move names is the lender's: not used.
+		let target =
+			if borrowed {
+				None
+			} else {
+				Some(mv.backup_target_id.ok_or_else(|| {
+					failed("no backup destination was chosen for the volume data")
+				})?)
+			};
+		let from_client = from_client
+			.as_ref()
+			.ok_or_else(|| failed("the old server is unavailable"))?;
+		if let Some(live) = &running {
+			step(
+				state,
+				mv.id,
+				log,
+				&format!("stopping {} on {}", app.name, from.name),
+			)
+			.await;
+			let ids = containers(from_client, app.id, live).await;
+			stopped = stop_all(from_client, &ids).await?;
+		}
+		let cx = &mut JobCtx {
+			state,
+			job,
+			cancel,
+			log,
+		};
+		archives = archive_volumes(cx, team, &mv, &app, from_client, &stopped, target).await?;
+	}
+
+	// The switch.
+	step(
+		state,
+		mv.id,
+		log,
+		&format!("pointing {} at {}", app.name, to.name),
+	)
+	.await;
+	if let Err(refused) = switch_over(state, mv.id, &app, &from, &to).await {
+		if let Some(c) = from_client.as_ref() {
+			start_all(c, &stopped).await;
+		}
+		return Err(refused);
+	}
+
+	if let Err(e) = on_target(
+		state,
+		cancel,
+		log,
+		&mv,
+		&to,
+		&archives,
+		starts,
+		image.as_ref(),
+		borrowed,
+	)
+	.await
+	{
+		log.push(
+			LogStream::Stderr,
+			&format!("putting {} back on {}", app.name, from.name),
+		)
+		.await;
+		if let Err(back) = switch_back(&state.db, mv.id, app.id, from.id, to.id).await {
+			tracing::error!(move_id = %mv.id, "cannot put the application back: {back}");
+		}
+		if let Some(c) = from_client.as_ref() {
+			start_all(c, &stopped).await;
+		}
+		return Err(e);
+	}
+
+	step(
+		state,
+		mv.id,
+		log,
+		&format!("removing the old container on {}", from.name),
+	)
+	.await;
+	let note = clean_up(state, app.id, &from).await;
+	if let Some(note) = &note {
+		log.push(LogStream::Stderr, note).await;
+	}
+	let done = match &note {
+		Some(note) => format!("on {}; {note}", to.name),
+		None => format!("on {}", to.name),
+	};
+	finish_move(&state.db, mv.id, MoveStatus::Succeeded, &done, None)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	log.push(LogStream::System, &format!("{} is {done}", app.name))
+		.await;
+	Ok(())
+}
+
+/// Judges the move again: things change between the request and the turn of the job. Returns
+/// how to move, whether to start it there, and whether the old server is lent to the team.
+async fn recheck(
+	state: &AppState,
+	log: &mut JobLog,
+	team: TeamId,
+	mv: &Move,
+	app: &Application,
+	from: &Server,
+	to: &Server,
+) -> Result<(Method, bool, bool), JobFailure> {
 	crate::volumes::settle(&state.db, app.id)
 		.await
 		.map_err(|e| db_failure(&e))?;
@@ -463,9 +602,9 @@ pub async fn run_move(
 		.map_err(|e| db_failure(&e))?;
 	let mut facts = service::facts(
 		&state.db,
-		&app,
-		Some(&from),
-		Some(&to),
+		app,
+		Some(from),
+		Some(to),
 		mv.backup_target_id.is_some(),
 		&draining,
 	)
@@ -509,170 +648,79 @@ pub async fn run_move(
 		),
 	)
 	.await;
+	Ok((method, verdict.starts, facts.borrowed))
+}
 
-	let running = deployments::latest_running(&state.db, app.id)
+/// Archives each data volume of the application through `target`, returning the archives by
+/// volume name. Starts what was `stopped` again when one fails.
+async fn archive_volumes(
+	cx: &mut JobCtx<'_>,
+	team: TeamId,
+	mv: &Move,
+	app: &Application,
+	client: &AgentClient,
+	stopped: &[String],
+	target: Option<BackupTargetId>,
+) -> Result<Vec<(String, VolumeBackupId)>, JobFailure> {
+	let state = cx.state;
+	let mut archives = Vec::new();
+	for volume in volumes::mounts_of_app(&state.db, app.id)
 		.await
-		.map_err(|e| db_failure(&e))?;
-	// What the target runs: the live image, or the newest one when nothing runs (copied so a
-	// restart there works). A rebuild has none.
-	let image = match running.as_ref().filter(|d| d.image_tag.is_some()) {
-		_ if method == Method::Rebuild => None,
-		Some(d) => Some(d.clone()),
-		None => deployments::latest_with_image(&state.db, app.id)
-			.await
-			.map_err(|e| db_failure(&e))?,
-	};
-
-	let from_client = if method == Method::Rebuild {
-		None
-	} else {
-		Some(client(state, &from).await?)
-	};
-	if let (Some(from_client), Some(tag)) = (
-		from_client.as_ref(),
-		image.as_ref().and_then(|d| d.image_tag.as_deref()),
-	) {
+		.map_err(|e| db_failure(&e))?
+		.into_iter()
+		.filter(|v| v.kind == volumes::VolumeKind::Data)
+	{
 		step(
 			state,
 			mv.id,
-			log,
-			&format!("copying the image to {}", to.name),
+			cx.log,
+			&format!("archiving {} ({})", volume.mount_path, volume.name),
 		)
 		.await;
-		let to_client = client(state, &to).await?;
-		builds::delivery::deliver(from_client, &to_client, tag, cancel, log).await?;
-	}
-
-	// Volumes: stop, archive each through the destination.
-	let mut stopped: Vec<String> = Vec::new();
-	let mut archives: Vec<(String, VolumeBackupId)> = Vec::new();
-	if method == Method::StopCopy {
-		// From a lent server, the destination the move names is the lender's: not used.
-		let target =
-			if facts.borrowed {
-				None
-			} else {
-				Some(mv.backup_target_id.ok_or_else(|| {
-					failed("no backup destination was chosen for the volume data")
-				})?)
-			};
-		let from_client = from_client
-			.as_ref()
-			.ok_or_else(|| failed("the old server is unavailable"))?;
-		if let Some(live) = &running {
-			step(
-				state,
-				mv.id,
-				log,
-				&format!("stopping {} on {}", app.name, from.name),
-			)
-			.await;
-			let ids = containers(from_client, app.id, live).await;
-			stopped = stop_all(from_client, &ids).await?;
-		}
-		for volume in volumes::mounts_of_app(&state.db, app.id)
-			.await
-			.map_err(|e| db_failure(&e))?
-			.into_iter()
-			.filter(|v| v.kind == volumes::VolumeKind::Data)
+		match archive(
+			state,
+			cx.cancel,
+			team,
+			app,
+			&volume,
+			target,
+			mv.requested_by,
+		)
+		.await
 		{
-			step(
-				state,
-				mv.id,
-				log,
-				&format!("archiving {} ({})", volume.mount_path, volume.name),
-			)
-			.await;
-			match archive(state, cancel, team, &app, &volume, target, mv.requested_by).await {
-				Ok(backup) => archives.push((volume.name.clone(), backup)),
-				Err(e) => {
-					start_all(from_client, &stopped).await;
-					return Err(e);
-				}
+			Ok(backup) => archives.push((volume.name.clone(), backup)),
+			Err(e) => {
+				start_all(client, stopped).await;
+				return Err(e);
 			}
 		}
 	}
+	Ok(archives)
+}
 
-	// The switch.
-	step(
-		state,
-		mv.id,
-		log,
-		&format!("pointing {} at {}", app.name, to.name),
-	)
-	.await;
-	let switched = switch(&state.db, mv.id, app.id, from.id, to.id).await;
-	let refused = match switched {
-		Ok(true) => None,
-		Ok(false) => Some(failed(format!(
+/// Points the application at `to`, or says why it cannot be.
+async fn switch_over(
+	state: &AppState,
+	mv: MoveId,
+	app: &Application,
+	from: &Server,
+	to: &Server,
+) -> Result<(), JobFailure> {
+	match switch(&state.db, mv, app.id, from.id, to.id).await {
+		Ok(true) => Ok(()),
+		Ok(false) => Err(failed(format!(
 			"{} no longer runs on {}",
 			app.name, from.name
 		))),
 		Err(e) if db::is_unique_violation(&e, applications::SLUG_CONSTRAINT) => {
-			Some(failed(format!(
+			Err(failed(format!(
 				"another application on {} is called `{}` now",
 				to.name, app.slug
 			)))
 		}
-		Err(e) => Some(db_failure(&e)),
-	};
-	if let Some(refused) = refused {
-		if let Some(c) = from_client.as_ref() {
-			start_all(c, &stopped).await;
-		}
-		return Err(refused);
+		Err(e) => Err(db_failure(&e)),
 	}
-
-	if let Err(e) = on_target(
-		state,
-		cancel,
-		log,
-		&mv,
-		&to,
-		&archives,
-		verdict.starts,
-		image.as_ref(),
-		facts.borrowed,
-	)
-	.await
-	{
-		log.push(
-			LogStream::Stderr,
-			&format!("putting {} back on {}", app.name, from.name),
-		)
-		.await;
-		if let Err(back) = switch_back(&state.db, mv.id, app.id, from.id, to.id).await {
-			tracing::error!(move_id = %mv.id, "cannot put the application back: {back}");
-		}
-		if let Some(c) = from_client.as_ref() {
-			start_all(c, &stopped).await;
-		}
-		return Err(e);
-	}
-
-	step(
-		state,
-		mv.id,
-		log,
-		&format!("removing the old container on {}", from.name),
-	)
-	.await;
-	let note = clean_up(state, app.id, &from).await;
-	if let Some(note) = &note {
-		log.push(LogStream::Stderr, note).await;
-	}
-	let done = match &note {
-		Some(note) => format!("on {}; {note}", to.name),
-		None => format!("on {}", to.name),
-	};
-	finish_move(&state.db, mv.id, MoveStatus::Succeeded, &done, None)
-		.await
-		.map_err(|e| db_failure(&e))?;
-	log.push(LogStream::System, &format!("{} is {done}", app.name))
-		.await;
-	Ok(())
 }
-
 // --- drains -----------------------------------------------------------------------------------
 
 async fn save(

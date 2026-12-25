@@ -26,7 +26,7 @@ use time::OffsetDateTime;
 use crate::change::Change;
 use crate::error::ServerError;
 use crate::ids::{EnvironmentId, ProjectId, RegistryId, ServerId, StackId, StackServiceId, TeamId};
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobKind, LockKey};
 use crate::state::AppState;
 
 pub use routes::router;
@@ -536,7 +536,7 @@ pub async fn enqueue(
 		kind,
 		stack.server_id,
 		target,
-		format!("stack:{}", stack.id),
+		LockKey::Stack(stack.id),
 	)
 	.await?)
 }

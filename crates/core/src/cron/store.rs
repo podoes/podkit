@@ -11,7 +11,7 @@ use super::{run_cols, task_cols};
 use crate::ids::{
 	ApplicationId, CronRunId, CronTaskId, EnvironmentId, JobId, ProjectId, ServerId, TeamId,
 };
-use crate::jobs::JobKind;
+use crate::jobs::{JobKind, LockKey};
 
 /// A task to insert.
 #[derive(Debug, Clone)]
@@ -332,8 +332,8 @@ pub async fn enqueue_run(
 	let job = JobId::generate();
 	// Runs sharing a lock key never run at the same time: that is what `queue` means.
 	let lock = match effective(task.concurrency, team_limited(&mut *conn, task).await?) {
-		Concurrency::Allow => format!("cron-run:{run}"),
-		Concurrency::Skip | Concurrency::Queue => format!("cron:{}", task.id),
+		Concurrency::Allow => LockKey::CronRun(run),
+		Concurrency::Skip | Concurrency::Queue => LockKey::CronTask(task.id),
 	};
 	sqlx::query(
 		"INSERT INTO jobs (id, kind, server_id, target_id, lock_key, run_after)
@@ -343,7 +343,7 @@ pub async fn enqueue_run(
 	.bind(JobKind::CronRun)
 	.bind(task.server_id)
 	.bind(run)
-	.bind(lock)
+	.bind(lock.to_string())
 	.bind(run_after)
 	.execute(&mut *conn)
 	.await?;

@@ -11,13 +11,14 @@ use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
 use super::{Deployment, DeploymentStatus};
+use crate::agents::AgentClient;
 use crate::applications::{self, Application, BuildStrategy, SourceKind, StoredRegistryAuth};
 use crate::builds;
 use crate::dns_providers;
 use crate::error::ServerError;
 use crate::health_gate::machine::{Machine, Signal};
 use crate::ids::{DeploymentId, TeamId};
-use crate::jobs::{Job, JobFailure};
+use crate::jobs::{Job, JobFailure, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::previews::{self, Pin};
 use crate::servers::Server;
@@ -29,14 +30,7 @@ use crate::{
 
 const LOST_CONNECTION: &str = "lost connection to server agent";
 
-pub(super) fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
-
-pub(super) fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("deploy job database error: {e}");
-	failed("database error")
-}
+define_db_failure!(pub(super) db_failure, "deploy job database error");
 
 /// Runs one Deploy job. Every `Err` is mapped onto the deployment row by
 /// the worker (`jobs::fail_target`), so this only moves the row through
@@ -65,38 +59,7 @@ pub async fn run(
 		.ok_or_else(|| failed("application not found"))?;
 	let (team, server) = load_server(state, &application).await?;
 
-	// A deploy a person started (the dashboard, an API token) does not run once the
-	// administrator has suspended them. A webhook or a schedule started by nobody does.
-	let starter_suspended: bool = sqlx::query_scalar(
-		"SELECT EXISTS (SELECT 1 FROM deployments d JOIN users u ON u.id = d.triggered_by
-			WHERE d.id = $1 AND u.suspended_at IS NOT NULL)",
-	)
-	.bind(deployment.id.0)
-	.fetch_one(&state.db)
-	.await
-	.map_err(|e| db_failure(&e))?;
-	if starter_suspended {
-		return Err(failed(ServerError::AccountSuspended.to_string()));
-	}
-
-	// Nor once an Owner has removed them from the team. Not being a member is not enough: the
-	// owner of a lent server who drains it queues deploys of the borrowing team's applications.
-	let starter_removed: bool = sqlx::query_scalar(
-		"SELECT EXISTS (SELECT 1 FROM deployments d JOIN users u ON u.id = d.triggered_by
-			JOIN removed_team_members r ON r.team_id = $2 AND r.email = lower(u.email)
-			WHERE d.id = $1 AND NOT EXISTS (SELECT 1 FROM team_members m
-				WHERE m.team_id = $2 AND m.user_id = u.id))",
-	)
-	.bind(deployment.id.0)
-	.bind(team.0)
-	.fetch_one(&state.db)
-	.await
-	.map_err(|e| db_failure(&e))?;
-	if starter_removed {
-		return Err(failed(
-			"The person who started this deploy was removed from the team.",
-		));
-	}
+	refuse_starter(state, team, deployment.id).await?;
 
 	// Decided before the build, which names an image for a deployment that had none.
 	let runs_predeploy = predeploy::applies(
@@ -160,24 +123,7 @@ pub async fn run(
 			_ => failed("server agent unavailable"),
 		}
 	})?;
-	if spec.canary.is_some() || spec.predeploy.is_some() {
-		let health = client
-			.health()
-			.await
-			.map_err(|_| failed("the agent did not answer"))?;
-		let has = |feature: &str| health.features.iter().any(|f| f == feature);
-		if spec.canary.is_some() && !has(proto::FEATURE_CANARY) {
-			return Err(failed(crate::canary::NEEDS_NEWER_AGENT));
-		}
-		// Refused before anything is sent: an older agent would ignore the command and
-		// deploy without running it.
-		if spec.predeploy.is_some() && !has(proto::FEATURE_PREDEPLOY) {
-			return Err(failed(format!(
-				"the agent on {} (version {}) is too old to run the pre-deploy command: update podkit-agent",
-				server.name, health.version
-			)));
-		}
-	}
+	require_features(&client, &spec, &server).await?;
 	if let Source::Git { commit, build, .. } = &spec.source {
 		require_commit_pin(state, &application, &client, commit.as_deref()).await?;
 		require_build_modes(state, &application, &client, build).await?;
@@ -269,70 +215,7 @@ pub async fn run(
 					deployment.commit_sha = commit_sha;
 				}
 				advance(state, &mut deployment, DeploymentStatus::Running).await?;
-				if let Some(routing) = &spec.routing
-					&& let Err(e) =
-						crate::domains::release_moved(state, application.id, routing).await
-				{
-					warn!(
-						deployment = deployment.id.0,
-						"failed to release the moved domains: {e}"
-					);
-				}
-				let mut ran =
-					deployments::diff::Fingerprint::of(&spec, &application, &state.secrets);
-				ran.set_predeploy(&configured);
-				if let Some(session) = crate::secret_providers::session::current() {
-					ran.keep_references(&spec, &session.templates(), &state.secrets);
-					if let Err(e) = session
-						.record(
-							state,
-							team,
-							application.project_id,
-							deployment.id,
-							application.id,
-						)
-						.await
-					{
-						warn!(
-							deployment = deployment.id.0,
-							"failed to keep what the deployment read from secret providers: {e}"
-						);
-					}
-				}
-				if let Err(e) = deployments::diff::store(&state.db, deployment.id, &ran).await {
-					warn!(
-						deployment = deployment.id.0,
-						"failed to keep what the deployment ran with: {e}"
-					);
-				}
-				if let Err(e) = crate::sleep::mark_awake(&state.db, application.id).await {
-					warn!(
-						deployment = deployment.id.0,
-						"failed to mark the application awake: {e}"
-					);
-				}
-				// Queued, never awaited: the deploy is done whether or not the scan ever runs.
-				if let Some(image) = deployment.image_tag.as_deref() {
-					crate::scanning::queue(
-						state,
-						application.server_id,
-						crate::scanning::Target {
-							kind: crate::scanning::ResourceKind::Application,
-							resource_id: application.id.0,
-							image_ref: image,
-							deployment: Some(deployment.id),
-						},
-					)
-					.await;
-				}
-				if let Err(e) =
-					deployments::retire_others(&state.db, application.id, deployment.id).await
-				{
-					warn!(
-						deployment = deployment.id.0,
-						"failed to mark replaced deployments stopped: {e}"
-					);
-				}
+				record_running(state, team, &application, &deployment, &spec, &configured).await;
 				return Ok(());
 			}
 			Some(Ok(Event::Failed { message })) => {
@@ -370,6 +253,147 @@ pub async fn run(
 				return Err(failed(LOST_CONNECTION));
 			}
 		}
+	}
+}
+
+/// Refuses a deploy whose starter has lost the right to it since it was queued.
+async fn refuse_starter(
+	state: &AppState,
+	team: TeamId,
+	deployment: DeploymentId,
+) -> Result<(), JobFailure> {
+	// A deploy a person started (the dashboard, an API token) does not run once the
+	// administrator has suspended them. A webhook or a schedule started by nobody does.
+	let starter_suspended: bool = sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM deployments d JOIN users u ON u.id = d.triggered_by
+			WHERE d.id = $1 AND u.suspended_at IS NOT NULL)",
+	)
+	.bind(deployment.0)
+	.fetch_one(&state.db)
+	.await
+	.map_err(|e| db_failure(&e))?;
+	if starter_suspended {
+		return Err(failed(ServerError::AccountSuspended.to_string()));
+	}
+
+	// Nor once an Owner has removed them from the team. Not being a member is not enough: the
+	// owner of a lent server who drains it queues deploys of the borrowing team's applications.
+	let starter_removed: bool = sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM deployments d JOIN users u ON u.id = d.triggered_by
+			JOIN removed_team_members r ON r.team_id = $2 AND r.email = lower(u.email)
+			WHERE d.id = $1 AND NOT EXISTS (SELECT 1 FROM team_members m
+				WHERE m.team_id = $2 AND m.user_id = u.id))",
+	)
+	.bind(deployment.0)
+	.bind(team.0)
+	.fetch_one(&state.db)
+	.await
+	.map_err(|e| db_failure(&e))?;
+	if starter_removed {
+		return Err(failed(
+			"The person who started this deploy was removed from the team.",
+		));
+	}
+	Ok(())
+}
+
+/// Refuses, before anything is sent, what the server's agent is too old to do.
+async fn require_features(
+	client: &AgentClient,
+	spec: &DeploySpec,
+	server: &Server,
+) -> Result<(), JobFailure> {
+	if spec.canary.is_none() && spec.predeploy.is_none() {
+		return Ok(());
+	}
+	let health = client
+		.health()
+		.await
+		.map_err(|_| failed("the agent did not answer"))?;
+	let has = |feature: &str| health.features.iter().any(|f| f == feature);
+	if spec.canary.is_some() && !has(proto::FEATURE_CANARY) {
+		return Err(failed(crate::canary::NEEDS_NEWER_AGENT));
+	}
+	// An older agent would ignore the command and deploy without running it.
+	if spec.predeploy.is_some() && !has(proto::FEATURE_PREDEPLOY) {
+		return Err(failed(format!(
+			"the agent on {} (version {}) is too old to run the pre-deploy command: update podkit-agent",
+			server.name, health.version
+		)));
+	}
+	Ok(())
+}
+
+/// What follows a deploy that came up: the moved domains are let go, what it ran with is kept,
+/// its image is scanned and the deployments it replaced are stopped. None of it fails the
+/// deploy.
+async fn record_running(
+	state: &AppState,
+	team: TeamId,
+	application: &Application,
+	deployment: &Deployment,
+	spec: &DeploySpec,
+	configured: &predeploy::Settings,
+) {
+	if let Some(routing) = &spec.routing
+		&& let Err(e) = crate::domains::release_moved(state, application.id, routing).await
+	{
+		warn!(
+			deployment = deployment.id.0,
+			"failed to release the moved domains: {e}"
+		);
+	}
+	let mut ran = deployments::diff::Fingerprint::of(spec, application, &state.secrets);
+	ran.set_predeploy(configured);
+	if let Some(session) = crate::secret_providers::session::current() {
+		ran.keep_references(spec, &session.templates(), &state.secrets);
+		if let Err(e) = session
+			.record(
+				state,
+				team,
+				application.project_id,
+				deployment.id,
+				application.id,
+			)
+			.await
+		{
+			warn!(
+				deployment = deployment.id.0,
+				"failed to keep what the deployment read from secret providers: {e}"
+			);
+		}
+	}
+	if let Err(e) = deployments::diff::store(&state.db, deployment.id, &ran).await {
+		warn!(
+			deployment = deployment.id.0,
+			"failed to keep what the deployment ran with: {e}"
+		);
+	}
+	if let Err(e) = crate::sleep::mark_awake(&state.db, application.id).await {
+		warn!(
+			deployment = deployment.id.0,
+			"failed to mark the application awake: {e}"
+		);
+	}
+	// Queued, never awaited: the deploy is done whether or not the scan ever runs.
+	if let Some(image) = deployment.image_tag.as_deref() {
+		crate::scanning::queue(
+			state,
+			application.server_id,
+			crate::scanning::Target {
+				kind: crate::scanning::ResourceKind::Application,
+				resource_id: application.id.0,
+				image_ref: image,
+				deployment: Some(deployment.id),
+			},
+		)
+		.await;
+	}
+	if let Err(e) = deployments::retire_others(&state.db, application.id, deployment.id).await {
+		warn!(
+			deployment = deployment.id.0,
+			"failed to mark replaced deployments stopped: {e}"
+		);
 	}
 }
 

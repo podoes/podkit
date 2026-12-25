@@ -2,109 +2,237 @@
 //! against a server's agent. This module holds the row type, enqueueing and
 //! the mapping from a failed job onto the row it was acting on.
 
+#[cfg(test)]
+mod fail_tests;
+mod failure;
+mod lock;
 pub mod worker;
 
 use sqlx::PgExecutor;
+use tokio_util::sync::CancellationToken;
 
-use crate::ids::{JobId, ServerId};
+use crate::ids::{BucketId, DatabaseId, JobId, ServerId, StackId};
+use crate::logs::JobLog;
 use crate::state::AppState;
 
-/// What a job does; `target_id` points at the row of the matching table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
-#[sqlx(type_name = "varchar", rename_all = "snake_case")]
-#[serde(rename_all = "snake_case")]
-pub enum JobKind {
-	/// `target_id` is a deployment id.
-	Deploy,
-	/// `target_id` is a server id.
-	ServerBootstrap,
-	/// `target_id` is a database id.
-	DatabaseProvision,
-	/// `target_id` is a database id.
-	DatabaseStart,
-	/// `target_id` is a database id.
-	DatabaseStop,
-	/// `target_id` is a database id.
-	DatabaseRemove,
-	/// `target_id` is a database id.
-	DatabasePurge,
-	/// `target_id` is a database id. Makes its connection pooler match its settings.
-	DatabasePooler,
-	/// `target_id` is a bucket id. Deploys its engine and sets it up.
-	BucketDeploy,
-	/// `target_id` is a bucket id. Brings a running engine in line with the row.
-	BucketConfigure,
-	/// `target_id` is a bucket id.
-	BucketStop,
-	/// `target_id` is a bucket id. Removes the bucket and keeps its data volume.
-	BucketRemove,
-	/// `target_id` is a bucket id. Like [`JobKind::BucketRemove`], and deletes the volume.
-	BucketPurge,
-	/// `target_id` is a database id. Takes its open version upgrade or roll back one phase
-	/// further, and removes copies whose retention ended.
-	DatabaseUpgrade,
-	/// `target_id` is a backup id.
-	Backup,
-	/// `target_id` is a backup id, not a database id.
-	Restore,
-	/// `target_id` is a restore drill id. Restores the drill's backup into a throwaway copy
-	/// of the database and counts its tables; the real database is never touched.
-	RestoreDrill,
-	/// `target_id` is a `pitr_base_backups` id. Runs `pg_basebackup` in the database's container
-	/// and uploads it to the backup target.
-	PitrBase,
-	/// `target_id` is the id of a new database that is being built from a base backup and WAL
-	/// of another, to the time it was asked for.
-	PitrRestore,
-	/// `target_id` is a control plane backup id. Dumps podkit's own Postgres on one server's
-	/// agent, encrypted to the instance's age recipient, and uploads it.
-	ControlPlaneBackup,
-	/// `target_id` is a model file id.
-	ModelDownload,
-	/// `target_id` is a model id. Deploys the engine container and waits until it answers.
-	ModelStart,
-	/// `target_id` is a model id.
-	ModelStop,
-	/// `target_id` is a model id.
-	ModelRemove,
-	/// `target_id` is a stack id. Translates the compose file and deploys what changed.
-	StackDeploy,
-	/// `target_id` is a stack id.
-	StackStop,
-	/// `target_id` is a stack id. Removes containers and network, keeps volumes.
-	StackRemove,
-	/// `target_id` is a stack id. Like [`JobKind::StackRemove`], and deletes the volumes.
-	StackPurge,
-	/// `target_id` is a stack service id.
-	StackRestartService,
-	/// `target_id` is an image scan id. Resolves the image, scans it and stores the findings.
-	ImageScan,
-	/// `target_id` is a server id. Runs Grype over the stored SBOMs of its running images.
-	ImageRescan,
-	/// `target_id` is a cron run id. Runs a scheduled task's command once.
-	CronRun,
-	/// `target_id` is a volume backup id.
-	VolumeBackup,
-	/// `target_id` is a volume restore id.
-	VolumeRestore,
-	/// `target_id` is an environment clone id. Provisions the cloned databases, copies their
-	/// data and the volumes when asked, and deploys; the report says what each step did.
-	EnvironmentClone,
-	/// `target_id` is a preview id. Brings the pull request's preview up (or redeploys it) and
-	/// runs its post-deploy command, or takes it down when the preview is `removing`.
-	Preview,
-	/// `target_id` is an application id. Starts the Tailscale sidecar and waits for its node.
-	TailscaleStart,
-	/// `target_id` is an application id. Logs the node out and removes the sidecar.
-	TailscaleRemove,
-	/// `target_id` is an application move id. Copies the application to another server and
-	/// switches it over; waits for the backup, restore and deploy jobs it queues.
-	ApplicationMove,
-	/// `target_id` is a server drain id. Moves the server's applications one at a time.
-	ServerDrain,
-	/// `target_id` is the id of the rows of `bundle_stopped` a bundle export wrote. Starts
-	/// what it stopped on this server, when the export could not.
-	BundleRestart,
+pub use failure::JobFailure;
+pub(crate) use failure::{define_agent_failure, define_db_failure, failed};
+pub use lock::LockKey;
+
+/// Declares the enum together with `ALL`, so no kind can be missing from it.
+macro_rules! job_kinds {
+	($(#[$meta:meta])* pub enum $name:ident { $($(#[$doc:meta])* $kind:ident,)+ }) => {
+		$(#[$meta])*
+		pub enum $name {
+			$($(#[$doc])* $kind,)+
+		}
+
+		impl $name {
+			pub const ALL: &[Self] = &[$(Self::$kind),+];
+		}
+	};
+}
+
+job_kinds! {
+	/// What a job does; `target_id` points at the row of the matching table.
+	#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+	#[sqlx(type_name = "varchar", rename_all = "snake_case")]
+	#[serde(rename_all = "snake_case")]
+	pub enum JobKind {
+		/// `target_id` is a deployment id.
+		Deploy,
+		/// `target_id` is a server id.
+		ServerBootstrap,
+		/// `target_id` is a database id.
+		DatabaseProvision,
+		/// `target_id` is a database id.
+		DatabaseStart,
+		/// `target_id` is a database id.
+		DatabaseStop,
+		/// `target_id` is a database id.
+		DatabaseRemove,
+		/// `target_id` is a database id.
+		DatabasePurge,
+		/// `target_id` is a database id. Makes its connection pooler match its settings.
+		DatabasePooler,
+		/// `target_id` is a bucket id. Deploys its engine and sets it up.
+		BucketDeploy,
+		/// `target_id` is a bucket id. Brings a running engine in line with the row.
+		BucketConfigure,
+		/// `target_id` is a bucket id.
+		BucketStop,
+		/// `target_id` is a bucket id. Removes the bucket and keeps its data volume.
+		BucketRemove,
+		/// `target_id` is a bucket id. Like [`JobKind::BucketRemove`], and deletes the volume.
+		BucketPurge,
+		/// `target_id` is a database id. Takes its open version upgrade or roll back one phase
+		/// further, and removes copies whose retention ended.
+		DatabaseUpgrade,
+		/// `target_id` is a backup id.
+		Backup,
+		/// `target_id` is a backup id, not a database id.
+		Restore,
+		/// `target_id` is a restore drill id. Restores the drill's backup into a throwaway copy
+		/// of the database and counts its tables; the real database is never touched.
+		RestoreDrill,
+		/// `target_id` is a `pitr_base_backups` id. Runs `pg_basebackup` in the database's container
+		/// and uploads it to the backup target.
+		PitrBase,
+		/// `target_id` is the id of a new database that is being built from a base backup and WAL
+		/// of another, to the time it was asked for.
+		PitrRestore,
+		/// `target_id` is a control plane backup id. Dumps podkit's own Postgres on one server's
+		/// agent, encrypted to the instance's age recipient, and uploads it.
+		ControlPlaneBackup,
+		/// `target_id` is a model file id.
+		ModelDownload,
+		/// `target_id` is a model id. Deploys the engine container and waits until it answers.
+		ModelStart,
+		/// `target_id` is a model id.
+		ModelStop,
+		/// `target_id` is a model id.
+		ModelRemove,
+		/// `target_id` is a stack id. Translates the compose file and deploys what changed.
+		StackDeploy,
+		/// `target_id` is a stack id.
+		StackStop,
+		/// `target_id` is a stack id. Removes containers and network, keeps volumes.
+		StackRemove,
+		/// `target_id` is a stack id. Like [`JobKind::StackRemove`], and deletes the volumes.
+		StackPurge,
+		/// `target_id` is a stack service id.
+		StackRestartService,
+		/// `target_id` is an image scan id. Resolves the image, scans it and stores the findings.
+		ImageScan,
+		/// `target_id` is a server id. Runs Grype over the stored SBOMs of its running images.
+		ImageRescan,
+		/// `target_id` is a cron run id. Runs a scheduled task's command once.
+		CronRun,
+		/// `target_id` is a volume backup id.
+		VolumeBackup,
+		/// `target_id` is a volume restore id.
+		VolumeRestore,
+		/// `target_id` is an environment clone id. Provisions the cloned databases, copies their
+		/// data and the volumes when asked, and deploys; the report says what each step did.
+		EnvironmentClone,
+		/// `target_id` is a preview id. Brings the pull request's preview up (or redeploys it) and
+		/// runs its post-deploy command, or takes it down when the preview is `removing`.
+		Preview,
+		/// `target_id` is an application id. Starts the Tailscale sidecar and waits for its node.
+		TailscaleStart,
+		/// `target_id` is an application id. Logs the node out and removes the sidecar.
+		TailscaleRemove,
+		/// `target_id` is an application move id. Copies the application to another server and
+		/// switches it over; waits for the backup, restore and deploy jobs it queues.
+		ApplicationMove,
+		/// `target_id` is a server drain id. Moves the server's applications one at a time.
+		ServerDrain,
+		/// `target_id` is the id of the rows of `bundle_stopped` a bundle export wrote. Starts
+		/// what it stopped on this server, when the export could not.
+		BundleRestart,
+	}
+}
+
+impl JobKind {
+	/// Whether a job of this kind counts against the running jobs of its server. Scans and cron
+	/// runs do not: scans have a lane of their own (one at a time per server, by lock key), and
+	/// a run of a scheduled task is policed by its task's concurrency policy, so a deploy never
+	/// waits for either and neither waits for a deploy. Nor does an environment clone, a
+	/// preview, an application move or a server drain: each mostly waits for the jobs it
+	/// queues, which need the slots. A bundle restart is inserted already running.
+	pub const fn takes_slot(self) -> bool {
+		match self {
+			Self::ImageScan
+			| Self::ImageRescan
+			| Self::CronRun
+			| Self::EnvironmentClone
+			| Self::Preview
+			| Self::ApplicationMove
+			| Self::ServerDrain
+			| Self::BundleRestart => false,
+			Self::Deploy
+			| Self::ServerBootstrap
+			| Self::DatabaseProvision
+			| Self::DatabaseStart
+			| Self::DatabaseStop
+			| Self::DatabaseRemove
+			| Self::DatabasePurge
+			| Self::DatabasePooler
+			| Self::BucketDeploy
+			| Self::BucketConfigure
+			| Self::BucketStop
+			| Self::BucketRemove
+			| Self::BucketPurge
+			| Self::DatabaseUpgrade
+			| Self::Backup
+			| Self::Restore
+			| Self::RestoreDrill
+			| Self::PitrBase
+			| Self::PitrRestore
+			| Self::ControlPlaneBackup
+			| Self::ModelDownload
+			| Self::ModelStart
+			| Self::ModelStop
+			| Self::ModelRemove
+			| Self::StackDeploy
+			| Self::StackStop
+			| Self::StackRemove
+			| Self::StackPurge
+			| Self::StackRestartService
+			| Self::VolumeBackup
+			| Self::VolumeRestore
+			| Self::TailscaleStart
+			| Self::TailscaleRemove => true,
+		}
+	}
+
+	/// Whether the job is one a database's page shows as what was last done to it. Its
+	/// `target_id` is then the database.
+	pub const fn changes_database(self) -> bool {
+		match self {
+			Self::DatabaseProvision
+			| Self::DatabaseStart
+			| Self::DatabaseStop
+			| Self::DatabaseRemove
+			| Self::DatabasePurge
+			| Self::PitrRestore
+			| Self::DatabaseUpgrade => true,
+			Self::Deploy
+			| Self::ServerBootstrap
+			| Self::DatabasePooler
+			| Self::BucketDeploy
+			| Self::BucketConfigure
+			| Self::BucketStop
+			| Self::BucketRemove
+			| Self::BucketPurge
+			| Self::Backup
+			| Self::Restore
+			| Self::RestoreDrill
+			| Self::PitrBase
+			| Self::ControlPlaneBackup
+			| Self::ModelDownload
+			| Self::ModelStart
+			| Self::ModelStop
+			| Self::ModelRemove
+			| Self::StackDeploy
+			| Self::StackStop
+			| Self::StackRemove
+			| Self::StackPurge
+			| Self::StackRestartService
+			| Self::ImageScan
+			| Self::ImageRescan
+			| Self::CronRun
+			| Self::VolumeBackup
+			| Self::VolumeRestore
+			| Self::EnvironmentClone
+			| Self::Preview
+			| Self::TailscaleStart
+			| Self::TailscaleRemove
+			| Self::ApplicationMove
+			| Self::ServerDrain
+			| Self::BundleRestart => false,
+		}
+	}
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
@@ -134,23 +262,24 @@ pub struct Job {
 	pub error: Option<String>,
 }
 
-/// Why a job did not succeed.
-#[derive(Debug, Clone)]
-pub enum JobFailure {
-	Cancelled,
-	Failed(String),
+/// What a running job works with.
+pub struct JobCtx<'a> {
+	pub state: &'a AppState,
+	pub job: &'a Job,
+	pub cancel: &'a CancellationToken,
+	pub log: &'a mut JobLog,
 }
 
-/// Inserts a queued job and wakes the dispatcher. Jobs sharing a `lock_key`
+/// Inserts a queued job and wakes the dispatcher. Jobs sharing a `lock`
 /// never run concurrently.
 pub async fn enqueue(
 	state: &AppState,
 	kind: JobKind,
 	server: ServerId,
 	target_id: i64,
-	lock_key: String,
+	lock: LockKey,
 ) -> Result<JobId, sqlx::Error> {
-	let id = insert(&state.db, kind, server, target_id, lock_key).await?;
+	let id = insert(&state.db, kind, server, target_id, lock).await?;
 	state.jobs.notify.notify_one();
 	Ok(id)
 }
@@ -162,7 +291,7 @@ pub async fn insert(
 	kind: JobKind,
 	server: ServerId,
 	target_id: i64,
-	lock_key: String,
+	lock: LockKey,
 ) -> Result<JobId, sqlx::Error> {
 	let id = JobId::generate();
 	sqlx::query(
@@ -172,7 +301,7 @@ pub async fn insert(
 	.bind(kind)
 	.bind(server)
 	.bind(target_id)
-	.bind(lock_key)
+	.bind(lock.to_string())
 	.execute(db)
 	.await?;
 	Ok(id)
@@ -199,13 +328,18 @@ pub async fn latest_for_database(
 	db: impl PgExecutor<'_>,
 	database: i64,
 ) -> Result<Option<Job>, sqlx::Error> {
+	let kinds: Vec<JobKind> = JobKind::ALL
+		.iter()
+		.copied()
+		.filter(|k| k.changes_database())
+		.collect();
 	sqlx::query_as::<_, Job>(
 		"SELECT id, kind, server_id, target_id, lock_key, status, error FROM jobs
-		WHERE kind IN ('database_provision', 'database_start', 'database_stop',
-			'database_remove', 'database_purge', 'pitr_restore', 'database_upgrade') AND target_id = $1
+		WHERE kind = ANY($2) AND target_id = $1
 		ORDER BY id DESC LIMIT 1",
 	)
 	.bind(database)
+	.bind(kinds)
 	.fetch_optional(db)
 	.await
 }
@@ -220,7 +354,7 @@ pub async fn latest_for_stack(
 		"SELECT id, kind, server_id, target_id, lock_key, status, error FROM jobs
 		WHERE lock_key = $1 ORDER BY id DESC LIMIT 1",
 	)
-	.bind(format!("stack:{stack}"))
+	.bind(LockKey::Stack(StackId(stack)).to_string())
 	.fetch_optional(db)
 	.await
 }
@@ -244,224 +378,64 @@ pub async fn active_exists(
 /// Reflects a failed or cancelled job onto the row it was acting on. A
 /// missing row is ignored; database errors are logged, not returned, because
 /// callers are already on a failure path.
-#[allow(clippy::too_many_lines, reason = "one arm per job kind")]
 pub async fn fail_target(state: &AppState, kind: JobKind, target_id: i64, failure: &JobFailure) {
 	let result = match kind {
-		JobKind::Deploy => {
-			let (status, message) = match failure {
-				JobFailure::Cancelled => ("cancelled", "cancelled"),
-				JobFailure::Failed(m) => ("failed", m.as_str()),
-			};
-			// The status guard keeps a deployment that already went live from being rewritten.
-			sqlx::query(
-				"UPDATE deployments SET status = $2, error_message = $3, finished_at = NOW()
-				WHERE id = $1 AND status IN ('queued', 'building', 'deploying')",
-			)
-			.bind(target_id)
-			.bind(status)
-			.bind(message)
-			.execute(&state.db)
-			.await
-		}
+		JobKind::Deploy => crate::deployments::job_failed(state, target_id, failure).await,
 		JobKind::ServerBootstrap => {
-			let message = match failure {
-				JobFailure::Cancelled => "agent bootstrap cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE servers SET status = 'unreachable', status_message = $2, updated_at = NOW()
-				WHERE id = $1",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
+			crate::servers::bootstrap::job_failed(state, target_id, failure).await
 		}
 		JobKind::DatabaseProvision
 		| JobKind::DatabaseStart
 		| JobKind::DatabaseStop
+		| JobKind::DatabaseRemove
+		| JobKind::DatabasePurge
 		| JobKind::PitrRestore => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE databases SET status = 'failed', status_message = $2, updated_at = NOW()
-				WHERE id = $1 AND status <> 'upgrading'",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
-		}
-		JobKind::DatabaseRemove | JobKind::DatabasePurge => {
-			sqlx::query("UPDATE databases SET status = 'failed', updated_at = NOW() WHERE id = $1")
-				.bind(target_id)
-				.execute(&state.db)
-				.await
+			crate::databases::run::job_failed(state, kind, target_id, failure).await
 		}
 		JobKind::BucketDeploy
 		| JobKind::BucketConfigure
 		| JobKind::BucketStop
 		| JobKind::BucketRemove
 		| JobKind::BucketPurge => {
-			crate::buckets::run::fail(state, kind, crate::ids::BucketId(target_id), failure).await
+			crate::buckets::run::fail(state, kind, BucketId(target_id), failure).await
 		}
 		JobKind::DatabasePooler => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			crate::databases::pooler::set_message(
-				&state.db,
-				crate::ids::DatabaseId(target_id),
-				message,
-			)
-			.await
+			crate::databases::pooler::job_failed(state, target_id, failure).await
 		}
 		JobKind::DatabaseUpgrade => {
-			crate::databases::upgrade::job_failed(state, crate::ids::DatabaseId(target_id), failure)
-				.await
+			crate::databases::upgrade::job_failed(state, DatabaseId(target_id), failure).await
 		}
-		JobKind::Backup => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			// The status guard keeps a finished backup from being rewritten.
-			sqlx::query(
-				"UPDATE backups SET status = 'failed', error = $2, finished_at = NOW()
-				WHERE id = $1 AND status IN ('queued', 'running')",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
-		}
-		// A failed restore leaves the dump intact and restorable, so it is
-		// reported on the database instead of the backup.
-		JobKind::Restore => {
-			let message = match failure {
-				JobFailure::Cancelled => "restore cancelled".to_owned(),
-				JobFailure::Failed(m) => format!("restore failed: {m}"),
-			};
-			sqlx::query(
-				"UPDATE databases SET status_message = $2, updated_at = NOW()
-				WHERE id = (SELECT database_id FROM backups WHERE id = $1)",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
-		}
+		JobKind::Backup => crate::backups::job_failed(state, target_id, failure).await,
+		JobKind::Restore => crate::backups::restore_failed(state, target_id, failure).await,
 		// The drill row says how it ended; the database and its backup are untouched.
 		JobKind::RestoreDrill => crate::backups::drills::fail(state, target_id, failure).await,
 		JobKind::PitrBase => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			crate::backups::pitr::fail_base(&state.db, target_id, message).await
+			crate::backups::pitr::fail_base(&state.db, target_id, failure.message("cancelled"))
+				.await
+				.map(drop)
 		}
 		JobKind::ControlPlaneBackup => {
 			crate::control_plane_backup::fail(state, target_id, failure).await
 		}
-		// The volume keeps what was downloaded, so a retry resumes.
 		JobKind::ModelDownload => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE model_files SET status = 'failed', error = $2, updated_at = NOW()
-				WHERE id = $1 AND status IN ('queued', 'downloading')",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
+			crate::model_files::run::job_failed(state, target_id, failure).await
 		}
-		// A failed removal leaves the row so it can be retried. A start or stop that
-		// fails after a removal was requested must not hide the removal.
 		JobKind::ModelStart | JobKind::ModelStop | JobKind::ModelRemove => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE models SET status = 'failed', error = $2, updated_at = NOW()
-				WHERE id = $1 AND ($3 OR status <> 'removing')",
-			)
-			.bind(target_id)
-			.bind(message)
-			.bind(kind == JobKind::ModelRemove)
-			.execute(&state.db)
-			.await
+			crate::models::run::job_failed(state, kind, target_id, failure).await
 		}
-		// A failed removal leaves the row so it can be retried.
 		JobKind::StackDeploy | JobKind::StackStop | JobKind::StackRemove | JobKind::StackPurge => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE stacks SET status = 'failed', status_message = $2, updated_at = NOW()
-				WHERE id = $1",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
+			crate::stacks::run::job_failed(state, target_id, failure).await
 		}
 		JobKind::StackRestartService => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE stack_services SET status = 'failed', status_message = $2, updated_at = NOW()
-				WHERE id = $1",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
+			crate::stacks::run::service_failed(state, target_id, failure).await
 		}
-		// A failed scan never touches the resource it was scanning.
-		JobKind::ImageScan => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE image_scans SET status = 'failed', error = $2, finished_at = NOW()
-				WHERE id = $1 AND status IN ('queued', 'scanning')",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
-		}
+		JobKind::ImageScan => crate::scanning::run::job_failed(state, target_id, failure).await,
 		// The daily rescan keeps the findings it had when it fails.
 		JobKind::ImageRescan => {
 			tracing::warn!(target_id, ?failure, "daily rescan did not finish");
 			return;
 		}
-		// The run row says how it ended; a cancelled one is the user's doing.
-		JobKind::CronRun => {
-			let (status, message) = match failure {
-				JobFailure::Cancelled => (crate::cron::RunStatus::Cancelled, "cancelled"),
-				JobFailure::Failed(m) => (crate::cron::RunStatus::Failed, m.as_str()),
-			};
-			crate::cron::store::mark_finished(
-				&state.db,
-				crate::ids::CronRunId(target_id),
-				status,
-				None,
-				Some(message),
-			)
-			.await
-		}
+		JobKind::CronRun => crate::cron::run::job_failed(state, target_id, failure).await,
 		JobKind::VolumeBackup => {
 			crate::volume_backups::fail_backup(state, target_id, failure).await
 		}
@@ -472,34 +446,15 @@ pub async fn fail_target(state: &AppState, kind: JobKind, target_id: i64, failur
 			crate::environments::clone::fail_clone(state, target_id, failure).await
 		}
 		JobKind::Preview => crate::previews::run::fail(state, target_id, failure).await,
-		// A failed start leaves the row (the sidecar may be half there) so the page can show
-		// why; a failed removal leaves it so the removal can be tried again.
 		JobKind::TailscaleStart | JobKind::TailscaleRemove => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE tailscale_exposures SET status = 'failed', error = $2, updated_at = NOW()
-				WHERE application_id = $1",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
+			crate::tailscale::run::job_failed(state, target_id, failure).await
 		}
 		// A move cut off after its switch is put back on the old server.
-		JobKind::ApplicationMove => crate::moves::fail_move(state, target_id, failure)
-			.await
-			.map(|()| sqlx::postgres::PgQueryResult::default()),
+		JobKind::ApplicationMove => crate::moves::fail_move(state, target_id, failure).await,
 		// The containers are still stopped: cut off, not failed, the job runs again.
-		JobKind::BundleRestart => crate::bundle::restart::fail(state, target_id, failure)
-			.await
-			.map(|()| sqlx::postgres::PgQueryResult::default()),
+		JobKind::BundleRestart => crate::bundle::restart::fail(state, target_id, failure).await,
 		// The report keeps what it said; the server stays draining.
-		JobKind::ServerDrain => crate::moves::fail_drain(state, target_id, failure)
-			.await
-			.map(|()| sqlx::postgres::PgQueryResult::default()),
+		JobKind::ServerDrain => crate::moves::fail_drain(state, target_id, failure).await,
 	};
 	if let Err(e) = result {
 		tracing::warn!(

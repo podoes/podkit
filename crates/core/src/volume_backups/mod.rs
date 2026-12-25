@@ -19,7 +19,6 @@ mod tests;
 
 use serde::{Deserialize, Serialize};
 use sqlx::PgExecutor;
-use sqlx::postgres::PgQueryResult;
 use time::OffsetDateTime;
 
 use crate::backups::BackupStatus;
@@ -619,11 +618,8 @@ pub async fn fail_backup(
 	state: &AppState,
 	id: i64,
 	failure: &JobFailure,
-) -> Result<PgQueryResult, sqlx::Error> {
-	let message = match failure {
-		JobFailure::Cancelled => "cancelled",
-		JobFailure::Failed(m) => m.as_str(),
-	};
+) -> Result<(), sqlx::Error> {
+	let message = failure.message("cancelled");
 	// The status guard keeps a finished backup from being rewritten.
 	sqlx::query(
 		"UPDATE volume_backups SET status = 'failed', error = $2, finished_at = NOW()
@@ -632,7 +628,8 @@ pub async fn fail_backup(
 	.bind(id)
 	.bind(message)
 	.execute(&state.db)
-	.await
+	.await?;
+	Ok(())
 }
 
 /// Reflects a failed or cancelled restore job on its row, from whatever state it was in.
@@ -640,7 +637,7 @@ pub async fn fail_restore(
 	state: &AppState,
 	id: i64,
 	failure: &JobFailure,
-) -> Result<PgQueryResult, sqlx::Error> {
+) -> Result<(), sqlx::Error> {
 	let (status, message) = match failure {
 		JobFailure::Cancelled => (RestoreState::Cancelled, "cancelled"),
 		JobFailure::Failed(m) => (RestoreState::Failed, m.as_str()),
@@ -653,5 +650,6 @@ pub async fn fail_restore(
 	.bind(status)
 	.bind(message)
 	.execute(&state.db)
-	.await
+	.await?;
+	Ok(())
 }

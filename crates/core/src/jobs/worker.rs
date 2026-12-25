@@ -9,16 +9,13 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 
-use super::{Job, JobFailure, JobKind, JobStatus, fail_target};
+use super::{Job, JobFailure, JobKind, JobStatus, LockKey, fail_target};
 use crate::ids::JobId;
 use crate::logs::JobLog;
 use crate::state::AppState;
 
-/// Concurrent running jobs allowed per server. Scans and cron runs do not count: scans have
-/// a lane of their own (one at a time per server, by lock key), and a run of a scheduled
-/// task is policed by its task's concurrency policy, so a deploy never waits for either and
-/// neither waits for a deploy. Nor does an environment clone, a preview, an application move or a
-/// server drain: each mostly waits for the jobs it queues, which need the slots.
+/// Concurrent running jobs allowed per server, of the kinds that
+/// [take a slot](JobKind::takes_slot).
 const MAX_JOBS_PER_SERVER: i64 = 2;
 
 /// How long a deploy job may run when the instance does not say (`DEPLOY_DEADLINE_MINUTES`),
@@ -272,6 +269,11 @@ async fn claim_one(
 	max: i64,
 	instance: i64,
 ) -> Result<Option<Job>, sqlx::Error> {
+	let slot_free: Vec<JobKind> = JobKind::ALL
+		.iter()
+		.copied()
+		.filter(|k| !k.takes_slot())
+		.collect();
 	sqlx::query_as::<_, Job>(
 		"UPDATE jobs SET status = 'running', started_at = NOW(), heartbeat_at = NOW(), claimed_by = $2,
 			canary = CASE WHEN kind = 'deploy' THEN EXISTS (
@@ -287,9 +289,9 @@ async fn claim_one(
 					ON (r.lock_key = 'volume:' || m.volume_id AND j.lock_key = 'app:' || m.application_id)
 						OR (r.lock_key = 'app:' || m.application_id AND j.lock_key = 'volume:' || m.volume_id)
 					WHERE r.status = 'running')
-				AND (j.kind IN ('image_scan', 'image_rescan', 'cron_run', 'environment_clone', 'preview', 'application_move', 'server_drain', 'bundle_restart')
+				AND (j.kind = ANY($3)
 					OR (SELECT COUNT(*) FROM jobs r WHERE r.status = 'running' AND r.server_id = j.server_id
-						AND r.kind NOT IN ('image_scan', 'image_rescan', 'cron_run', 'environment_clone', 'preview', 'application_move', 'server_drain', 'bundle_restart')) < $1)
+						AND r.kind <> ALL($3)) < $1)
 				AND NOT (j.kind = 'deploy' AND EXISTS (
 						SELECT 1 FROM deployments d JOIN applications a ON a.id = d.application_id
 						WHERE d.id = j.target_id AND a.canary IS NOT NULL)
@@ -302,6 +304,7 @@ async fn claim_one(
 	)
 	.bind(max)
 	.bind(instance)
+	.bind(slot_free)
 	.fetch_optional(conn)
 	.await
 }
@@ -578,13 +581,13 @@ pub async fn cancel(state: &AppState, id: JobId) -> Result<bool, sqlx::Error> {
 	}))
 }
 
-/// Cancels every queued job and signals every running one that shares `lock_key`: what a
+/// Cancels every queued job and signals every running one that shares `lock`: what a
 /// delete does before it takes the row the jobs are about.
-pub async fn cancel_active(state: &AppState, lock_key: &str) -> Result<(), sqlx::Error> {
+pub async fn cancel_active(state: &AppState, lock: LockKey) -> Result<(), sqlx::Error> {
 	let active: Vec<JobId> = sqlx::query_scalar(
 		"SELECT id FROM jobs WHERE lock_key = $1 AND status IN ('queued', 'running')",
 	)
-	.bind(lock_key)
+	.bind(lock.to_string())
 	.fetch_all(&state.db)
 	.await?;
 	for job in active {
@@ -799,6 +802,46 @@ mod tests {
 				.unwrap()
 				.is_none()
 		);
+	}
+
+	#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+	async fn on_a_full_server_only_the_slot_free_kinds_are_claimed(db: PgPool) {
+		use JobKind as K;
+		let free = [
+			K::ImageScan,
+			K::ImageRescan,
+			K::CronRun,
+			K::EnvironmentClone,
+			K::Preview,
+			K::ApplicationMove,
+			K::ServerDrain,
+			K::BundleRestart,
+		];
+		let server = seed_server(&db).await;
+		for lock in ["app:1", "app:2"] {
+			queue(&db, server, lock).await;
+			claim(&db, MAX_JOBS_PER_SERVER, INSTANCE)
+				.await
+				.unwrap()
+				.unwrap();
+		}
+		for &kind in K::ALL {
+			sqlx::query(
+				"INSERT INTO jobs (id, kind, server_id, target_id, lock_key) VALUES ($1, $2, $3, $1, 'x')",
+			)
+			.bind(crypto::generate_id())
+			.bind(kind)
+			.bind(server)
+			.execute(&db)
+			.await
+			.unwrap();
+			let claimed = claim(&db, MAX_JOBS_PER_SERVER, INSTANCE).await.unwrap();
+			assert_eq!(claimed.is_some(), free.contains(&kind), "{kind:?}");
+			sqlx::query("DELETE FROM jobs WHERE lock_key = 'x'")
+				.execute(&db)
+				.await
+				.unwrap();
+		}
 	}
 
 	#[sqlx::test(migrator = "crate::db::MIGRATOR")]

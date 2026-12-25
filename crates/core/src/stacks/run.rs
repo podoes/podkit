@@ -20,7 +20,7 @@ use super::{
 use crate::agents::AgentClient;
 use crate::error::ServerError;
 use crate::ids::{StackId, StackServiceId};
-use crate::jobs::{Job, JobFailure, JobKind};
+use crate::jobs::{Job, JobFailure, JobKind, define_agent_failure, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::networks;
 use crate::registries;
@@ -42,25 +42,9 @@ const HEALTH_POLL: Duration = if cfg!(test) {
 	Duration::from_secs(1)
 };
 
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
+define_db_failure!(db_failure, "stack job database error");
 
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("stack job database error: {e}");
-	failed("database error")
-}
-
-/// Keeps the agent's own client-facing messages and hides the rest.
-fn agent_failure(e: ServerError) -> JobFailure {
-	match e {
-		ServerError::Conflict(m) | ServerError::Validation(m) => failed(m),
-		e => {
-			warn!("agent request failed: {e}");
-			failed("server agent unavailable")
-		}
-	}
-}
+define_agent_failure!();
 
 /// Runs one Stack* job.
 ///
@@ -621,4 +605,38 @@ fn describe(issues: &[compose::Issue]) -> String {
 	} else {
 		format!("compose file refused: {list}")
 	}
+}
+
+/// A failed removal leaves the row so it can be retried.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE stacks SET status = 'failed', status_message = $2, updated_at = NOW()
+				WHERE id = $1",
+	)
+	.bind(id)
+	.bind(failure.message("cancelled"))
+	.execute(&state.db)
+	.await?;
+	Ok(())
+}
+
+/// Records on the service why its restart did not succeed.
+pub(crate) async fn service_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE stack_services SET status = 'failed', status_message = $2, updated_at = NOW()
+				WHERE id = $1",
+	)
+	.bind(id)
+	.bind(failure.message("cancelled"))
+	.execute(&state.db)
+	.await?;
+	Ok(())
 }
