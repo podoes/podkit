@@ -1,21 +1,20 @@
 //! The form that makes an MCP server: an image or a git repository, how it is reached,
 //! and the server it runs on. Templates are the other way in; a link says so.
 
-use crate::components::card_fields;
 use axum::Router;
 use axum::extract::{Form, Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use maud::{Markup, html};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 
 use super::{mcp_url, new_url};
-use crate::components::{
-	Size, Variant, button_class, checkbox_field, link_button, select_field, text_field,
-	textarea_field,
-};
+use crate::components::{checkbox_field, select_field, text_field, textarea_field};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
+use crate::pages::servers::kit::while_busy;
 use crate::{error, sse};
 use podkit_core::applications::service as applications;
 use podkit_core::error::ServerError;
@@ -30,6 +29,17 @@ pub fn router() -> Router<AppState> {
 		"/teams/{team_id}/projects/{project_id}/mcp/new",
 		get(page).post(create),
 	)
+}
+
+/// A card of the form: its title and the fields stacked under it.
+fn fields(title: &str, description: Option<&str>, fields: &Markup) -> Markup {
+	let mut card = Card::new()
+		.title(title)
+		.body(html! { div class="flex flex-col gap-4" { (fields) } });
+	if let Some(description) = description {
+		card = card.description(description);
+	}
+	card.render()
 }
 
 #[derive(Deserialize, Default)]
@@ -92,15 +102,15 @@ async fn page(
 				}
 			}
 			form class="flex flex-col gap-6" "data-on:submit"=(post) {
-				(card_fields("Server", None, &html! {
+				(fields("Server", None, &html! {
 					(text_field("mcp-name", "name", "Name", "text", None, Some("It is also the name in the gateway URL."), None))
 					(select_field("mcp-server", "server_id", "Runs on", &server_options, server_options.first().map(|(v, _)| *v), None, None))
 				}))
-				(card_fields("Source", Some("Fill in one. A private image or repository takes its credentials on the application's page afterwards."), &html! {
+				(fields("Source", Some("Fill in one. A private image or repository takes its credentials on the application's page afterwards."), &html! {
 					(text_field("mcp-image", "image", "Image", "text", None, Some("For example ghcr.io/acme/mcp-server:1.2"), None))
 					(text_field("mcp-repo", "repo_url", "Git repository", "url", None, Some("Built from its Dockerfile on the main branch."), None))
 				}))
-				(card_fields("How it is reached", None, &html! {
+				(fields("How it is reached", None, &html! {
 					(select_field("mcp-transport", "transport", "Transport", &[("stdio", "stdio, wrapped by podkit's bridge"), ("http", "Streamable HTTP, served by the image")], Some("stdio"), None, None))
 					(text_field("mcp-port", "container_port", "Port", "number", Some("8080"), Some("What the server, or the bridge for a stdio server, listens on."), None))
 					(text_field("mcp-path", "path", "Endpoint path", "text", Some("/mcp"), None, None))
@@ -109,9 +119,8 @@ async fn page(
 				(checkbox_field("mcp-deploy", "deploy", "Deploy it now", true, None))
 				(form_error())
 				div class="flex flex-wrap items-center justify-end gap-2" {
-					(link_button(Variant::Outline, Size::Md, &back, &html! { "Cancel" }))
-					button type="submit" class=(button_class(Variant::Default, Size::Md))
-						"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create MCP server" }
+					(Button::link("Cancel", &back))
+					(while_busy(Button::new("Create MCP server").variant(Variant::Primary).submit()))
 				}
 			}
 		}
