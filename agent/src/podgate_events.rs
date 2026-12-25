@@ -11,6 +11,7 @@
 //! of its ring (`410`), the old numbers mean nothing and the agent starts from the newest event
 //! without replaying the rest: an application that is still asleep asks for a wake again.
 
+use proto::names;
 use std::collections::{BTreeSet, VecDeque};
 use std::fmt::Write as _;
 use std::io;
@@ -41,7 +42,6 @@ const BACKOFF_MAX: Duration = Duration::from_secs(30);
 /// Name of the provider's Docker source (`podgate::provider_config`): podgate's app id is
 /// `<source>-<app>`, and the app defaults to the container's Traefik service name.
 const SOURCE: &str = "podkit";
-const SERVICE_LABEL: &str = "podkit.service";
 /// The label that makes an application sleep; only containers that carry it are stopped.
 pub const IDLE_LABEL: &str = "podgate.scale_to_zero.idle_secs";
 
@@ -364,7 +364,10 @@ impl Host {
 		service: &str,
 	) -> Result<Vec<bollard::models::ContainerSummary>, PodmanError> {
 		self.podman
-			.containers_with_labels(&[format!("{SERVICE_LABEL}={service}"), IDLE_LABEL.to_owned()])
+			.containers_with_labels(&[
+				format!("{}={service}", names::SERVICE_LABEL),
+				IDLE_LABEL.to_owned(),
+			])
 			.await
 	}
 }
@@ -403,7 +406,7 @@ impl Sleepers for Host {
 			self.supervisor.remove(name).await;
 			put_to_sleep(
 				&self.data_dir,
-				&format!("podkit-{service}-"),
+				&names::replica_prefix(service),
 				&live,
 				name,
 				|| self.podman.stop(name),

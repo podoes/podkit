@@ -12,6 +12,7 @@
 //! future when the client disconnects, so the helper container and every temp
 //! file are owned by guards.
 
+use proto::names;
 use std::fs::File;
 use std::io::{self, BufReader, Write};
 use std::path::{Component, PathBuf};
@@ -331,7 +332,7 @@ async fn dump_inner(
 	// Opened here, not in the blocking task, so dropping this future always leaves nothing to delete late.
 	let file = create_private_file(&guard.path).await?.into_std().await;
 
-	let name = format!("podkit-volbk-{}", req.backup_id);
+	let name = names::Helper::VolumeBackup(req.backup_id).name();
 	let _helper = start_helper(ctx, &name, &req.volume, true, tx).await?;
 	log(tx, format!("archiving {} read-only", req.volume)).await?;
 
@@ -570,7 +571,7 @@ pub(crate) async fn extract(
 		.await
 		.map_err(|e| format!("volume {volume} setup failed: {e}"))?;
 	let docker = long_docker(ctx)?;
-	let name = format!("podkit-volrs-{seq}");
+	let name = names::Helper::VolumeRestore(seq).name();
 	let _helper = start_helper(ctx, &name, volume, false, tx).await?;
 
 	if wipe {

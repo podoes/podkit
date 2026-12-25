@@ -5,6 +5,7 @@
 //! `garage json-api`, and a request is made from a throwaway container on the bucket's network,
 //! as a probe is.
 
+use proto::names;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -327,11 +328,11 @@ pub async fn request(
 			item.map_err(|e| format!("image pull failed: {e}"))?;
 		}
 	}
-	let name = format!(
-		"podkit-bucket-io-{}-{}",
-		std::process::id(),
-		COUNTER.fetch_add(1, Ordering::Relaxed)
-	);
+	let name = names::Helper::BucketIo {
+		pid: std::process::id(),
+		seq: COUNTER.fetch_add(1, Ordering::Relaxed),
+	}
+	.name();
 	let io: PathBuf = dir.join("bucket-io").join(&name);
 	let result = tokio::time::timeout(REQUEST_TIMEOUT, run(podman, &io, &name, network, request))
 		.await

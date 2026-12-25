@@ -4,6 +4,7 @@ use super::{
 	VolumeDumpRequest, VolumeQuery, VolumeRestoreRequest, backup, check_ref, get, ndjson, post,
 	record_failed,
 };
+use proto::names;
 
 pub(super) fn bundle_router() -> Router<Arc<Ctx>> {
 	Router::new()
@@ -284,7 +285,7 @@ async fn database_container(ctx: &Ctx, id: &str, refusal: &str) -> Result<Podman
 		.map_err(|e| ApiError::podman("inspect failed", &e))?
 		.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, format!("container {id} not found")))?;
 	let is_database = info.config.and_then(|c| c.labels).is_some_and(|l| {
-		l.get("podkit.service")
+		l.get(names::SERVICE_LABEL)
 			.is_some_and(|s| s.starts_with("db-"))
 	});
 	if !is_database {
@@ -313,7 +314,7 @@ async fn bucket_container(
 		.as_ref()
 		.and_then(|c| c.labels.as_ref())
 		.and_then(|l| {
-			l.get("podkit.service")?
+			l.get(names::SERVICE_LABEL)?
 				.strip_prefix("bucket-")?
 				.parse()
 				.ok()

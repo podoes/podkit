@@ -10,6 +10,7 @@
 //! lives in a guard's `Drop`, because the handler's future is dropped without being polled
 //! again.
 
+use proto::names;
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
@@ -50,7 +51,7 @@ pub async fn run(ctx: Arc<Ctx>, req: CronRunRequest, tx: mpsc::Sender<Event>) {
 			egress,
 		} => {
 			let task = Container {
-				name: format!("podkit-cron-{}", req.run_id),
+				name: names::Helper::Cron(req.run_id).name(),
 				labels: vec![("podkit.cron".to_owned(), req.run_id.to_string())],
 				image,
 				auth,

@@ -5,6 +5,7 @@
 //! created through the libpod API over the same socket. Everything after the create (start, exec,
 //! files, removal) goes through `bollard` as for any container.
 
+use proto::names;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
@@ -394,7 +395,7 @@ impl Podman {
 
 	/// Runs `exe --version` in a container of `class` and removes the container.
 	async fn probe_class(&self, class: &str, exe: &Path) -> Result<(), String> {
-		let name = format!("podkit-runtime-probe-{class}");
+		let name = names::Helper::RuntimeProbe(class).name();
 		let mut binds = vec![format!("{0}:{0}:ro", exe.display())];
 		if crate::gateway::sidecar::needs_nix_store(exe) {
 			binds.push("/nix/store:/nix/store:ro".to_owned());

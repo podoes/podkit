@@ -8,6 +8,7 @@
 //!
 //! Each streaming entry point sends exactly one terminal event on `tx`.
 
+use proto::names;
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::sync::Arc;
@@ -468,7 +469,7 @@ async fn start_helper(
 	wal_volume: Option<&str>,
 	data_path: &str,
 ) -> Result<(String, Helper), String> {
-	let name = format!("podkit-pitr-{}", next_restore_seq());
+	let name = names::Helper::Pitr(next_restore_seq()).name();
 	// A helper left by a crashed agent would hold the name.
 	podman
 		.remove(&name)
@@ -658,7 +659,7 @@ async fn relax_inner(
 		_ => return Err("more WAL needs a valid WAL volume".to_owned()),
 	};
 	let podman = ctx.podman();
-	let prefix = format!("podkit-{}-", req.service);
+	let prefix = names::replica_prefix(&req.service);
 	let newest = podman
 		.list(&prefix)
 		.await

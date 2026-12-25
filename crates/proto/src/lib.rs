@@ -15,6 +15,7 @@ pub mod cidr;
 pub mod data;
 pub mod egress;
 pub mod host;
+pub mod names;
 pub mod quadlet;
 pub mod requests;
 pub mod sandbox;

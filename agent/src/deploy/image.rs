@@ -2,6 +2,7 @@ use super::{
 	Ctx, DeploySpec, Event, HashSet, ImageSummary, KEEP_IMAGES, Phase, Podman, RegistryAuth,
 	Source, Stream, StreamExt, log, mpsc, phase, railpack, source, warn,
 };
+use proto::names;
 
 /// Where the code of a build comes from.
 pub(crate) enum Code<'a> {
@@ -103,7 +104,7 @@ pub(crate) async fn build_image_from(
 	log(tx, Stream::System, format!("source {short}")).await?;
 
 	phase(tx, Phase::Building).await?;
-	let tag = format!("podkit-{service}:{short}");
+	let tag = format!("{}{short}", names::image_prefix(service));
 	if !options.cache {
 		log(tx, Stream::System, "build cache is off for this app").await?;
 	}
@@ -232,7 +233,7 @@ pub(super) fn prune_candidates(
 	used: &HashSet<String>,
 	service: &str,
 ) -> Vec<String> {
-	let prefix = format!("podkit-{service}:");
+	let prefix = names::image_prefix(service);
 	images
 		.iter()
 		.skip(KEEP_IMAGES)

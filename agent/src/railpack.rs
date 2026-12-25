@@ -8,6 +8,7 @@
 //! a Dockerfile build puts it. Its layers and the package caches of Railpack's steps live in
 //! the volume [`CACHE_VOLUME`], which a build with the cache off ignores.
 
+use proto::names;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -28,8 +29,6 @@ pub const RAILPACK_IMAGE: &str = "ghcr.io/railwayapp/railpack-frontend:v0.45.0";
 pub const BUILDKIT_IMAGE: &str = "docker.io/moby/buildkit:v0.35.1";
 /// Holds `BuildKit`'s layers and caches between builds.
 pub const CACHE_VOLUME: &str = "podkit-railpack-cache";
-/// Name prefix of the containers a build starts; [`sweep`] removes what a crash left.
-pub const NAME_PREFIX: &str = "podkit-build-";
 /// How long one step may run.
 const STEP_TIMEOUT: Duration = Duration::from_mins(30);
 /// `railpack prepare` exits with this when the failure says nothing about the app (a download
@@ -137,7 +136,8 @@ pub async fn build(
 
 fn container_name(role: &str) -> String {
 	format!(
-		"{NAME_PREFIX}{role}-{}-{}",
+		"{}{role}-{}-{}",
+		names::BUILD_PREFIX,
 		std::process::id(),
 		COUNTER.fetch_add(1, Ordering::Relaxed)
 	)
@@ -384,7 +384,7 @@ async fn emit_line(
 
 /// Removes the containers a build left behind when the agent stopped. Run once at start-up.
 pub async fn sweep(podman: &Podman) {
-	match podman.list(NAME_PREFIX).await {
+	match podman.list(names::BUILD_PREFIX).await {
 		Ok(containers) => {
 			for c in containers {
 				if let Some(name) = crate::podman::summary_name(&c) {

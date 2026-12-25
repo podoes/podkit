@@ -1,4 +1,5 @@
 use super::*;
+use proto::names;
 
 fn host_rule(hosts: &[String]) -> String {
 	hosts
@@ -201,7 +202,7 @@ pub(crate) fn retry_span() -> Duration {
 pub fn sticky_labels(service: &str) -> Vec<(String, String)> {
 	let base = format!("traefik.http.services.{service}.loadbalancer.sticky.cookie");
 	vec![
-		(format!("{base}.name"), format!("podkit-{service}")),
+		(format!("{base}.name"), names::service(service)),
 		(format!("{base}.httponly"), "true".to_string()),
 		(format!("{base}.samesite"), "lax".to_string()),
 	]

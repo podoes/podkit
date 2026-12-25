@@ -14,6 +14,7 @@
 //! UI can show what a server offers (the host cannot reach containers on
 //! rootless Podman).
 
+use proto::names;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -301,11 +302,11 @@ async fn execute(
 			item.map_err(|e| format!("image pull failed: {e}"))?;
 		}
 	}
-	let name = format!(
-		"podkit-mcp-{}-{}",
-		std::process::id(),
-		COUNTER.fetch_add(1, Ordering::Relaxed)
-	);
+	let name = names::Helper::Mcp {
+		pid: std::process::id(),
+		seq: COUNTER.fetch_add(1, Ordering::Relaxed),
+	}
+	.name();
 	let _cleanup = Cleanup {
 		podman: podman.clone(),
 		name: name.clone(),

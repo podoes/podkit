@@ -5,6 +5,7 @@
 //! disconnects), so everything created along the way is undone by [`Cleanup`]'s
 //! `Drop` as well as by its explicit [`Cleanup::run`] on failure.
 
+use proto::names;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -223,7 +224,7 @@ async fn execute(
 		}
 	}
 	// Oldest first: a rolling update replaces them in that order.
-	let prefix = format!("podkit-{service}-");
+	let prefix = names::replica_prefix(service);
 	old.sort_by_key(|n| n.strip_prefix(&prefix).and_then(replicas::order_key));
 	let mut old: VecDeque<String> = old.into();
 

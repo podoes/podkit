@@ -1,6 +1,7 @@
 //! The agent's HTTP API. Errors are non-2xx with an [`ErrorBody`]; streams are
 //! `application/x-ndjson` of [`Event`], ending with one terminal event.
 
+use proto::names;
 use std::convert::Infallible;
 use std::sync::Arc;
 
@@ -60,7 +61,6 @@ use sandboxes::sandbox_router;
 
 /// Events buffered between a job and the response body.
 const STREAM_CAPACITY: usize = 256;
-const DEFAULT_PREFIX: &str = "podkit-";
 
 /// Builds the router for all `/v1` routes.
 pub fn router(ctx: Arc<Ctx>) -> Router {
@@ -558,7 +558,7 @@ async fn list_containers(
 	State(ctx): State<Arc<Ctx>>,
 	Query(query): Query<ListQuery>,
 ) -> Result<Json<Vec<ContainerInfo>>, ApiError> {
-	let prefix = query.prefix.unwrap_or_else(|| DEFAULT_PREFIX.to_string());
+	let prefix = query.prefix.unwrap_or_else(|| names::PREFIX.to_string());
 	let podman = ctx.podman();
 	let summaries = podman
 		.list(&prefix)
@@ -857,7 +857,7 @@ async fn delete_service(
 	match podman.service_images(&service).await {
 		Ok(images) => {
 			for tag in images.iter().flat_map(|i| &i.repo_tags) {
-				if tag.starts_with(&format!("podkit-{service}:"))
+				if tag.starts_with(&names::image_prefix(&service))
 					&& let Err(e) = podman.remove_image(tag).await
 				{
 					warn!(image = %tag, error = %e, "image removal failed");
@@ -1208,7 +1208,7 @@ async fn container_exec(
 		.config
 		.as_ref()
 		.and_then(|c| c.labels.as_ref())
-		.and_then(|l| l.get("podkit.service"))
+		.and_then(|l| l.get(names::SERVICE_LABEL))
 		.map(String::as_str);
 	if !is_exec_service(service) {
 		return Err(ApiError::new(

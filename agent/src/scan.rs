@@ -9,6 +9,7 @@
 //! the scanner containers (force-removed, and by a drop guard if the request
 //! is abandoned). Only the Grype database volume outlives a scan.
 
+use proto::names;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
@@ -37,7 +38,6 @@ const DB_MAX_AGE_ENV: &str = "336h";
 const TOOL_TIMEOUT: Duration = Duration::from_mins(20);
 /// Largest SBOM or Grype report read back.
 const MAX_OUTPUT_BYTES: u64 = 64 << 20;
-const NAME_PREFIX: &str = "podkit-scan-";
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Where a scan runs and what it runs; the defaults are the production ones.
@@ -435,7 +435,8 @@ impl ContainerGuard {
 
 	fn name(&mut self, role: &str) -> String {
 		let name = format!(
-			"{NAME_PREFIX}{role}-{}-{}",
+			"{}{role}-{}-{}",
+			names::SCAN_PREFIX,
 			std::process::id(),
 			COUNTER.fetch_add(1, Ordering::Relaxed)
 		);
@@ -467,7 +468,7 @@ impl Drop for ContainerGuard {
 /// Removes scanner containers and work directories an earlier agent process
 /// left behind. Run once at start-up, before requests are served.
 pub async fn sweep(podman: &Podman, data_dir: &Path) {
-	match podman.list(NAME_PREFIX).await {
+	match podman.list(names::SCAN_PREFIX).await {
 		Ok(containers) => {
 			for c in containers {
 				if let Some(name) = crate::podman::summary_name(&c) {
@@ -787,7 +788,7 @@ mod tests {
 
 	/// Nothing a scan makes may outlive it.
 	async fn assert_clean(podman: &Podman, config: &ScanConfig) {
-		let containers = podman.list(NAME_PREFIX).await.unwrap();
+		let containers = podman.list(names::SCAN_PREFIX).await.unwrap();
 		assert!(containers.is_empty(), "scanner containers left behind");
 		let left: Vec<_> = std::fs::read_dir(config.work_root())
 			.unwrap()

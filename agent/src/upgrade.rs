@@ -13,6 +13,7 @@
 //! [`mark_served`] records on this server which volumes a database has served clients from,
 //! so a control plane restored from a backup cannot have one deleted as if it had not.
 
+use proto::names;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -35,18 +36,17 @@ use crate::model_download::{ensure_image, valid_ref};
 use crate::podman::{ContainerSpec, Podman, summary_name};
 
 /// Every container of an upgrade starts with this.
-pub const NAME_PREFIX: &str = "podkit-upgrade-";
 const LABEL: &str = "podkit.upgrade";
 /// How long a clean shutdown may take before Podman kills the server.
 const STOP_TIMEOUT_S: i32 = 600;
 const READY_TIMEOUT: Duration = Duration::from_mins(10);
 
 fn source_name(database: i64) -> String {
-	format!("{NAME_PREFIX}src-{database}")
+	names::Helper::UpgradeSource(database).name()
 }
 
 fn target_name(database: i64) -> String {
-	format!("{NAME_PREFIX}dst-{database}")
+	names::Helper::UpgradeTarget(database).name()
 }
 
 // --- volumes that served ---
@@ -191,7 +191,7 @@ async fn remove_containers(podman: &Podman, database: i64) -> Result<(), String>
 
 /// Removes what an agent that died in the middle of an upgrade left running.
 pub async fn sweep(podman: &Podman) {
-	let containers = match podman.list(NAME_PREFIX).await {
+	let containers = match podman.list(names::UPGRADE_PREFIX).await {
 		Ok(list) => list,
 		Err(e) => {
 			tracing::warn!(error = %e, "cannot list upgrade containers");
@@ -373,7 +373,7 @@ async fn image_extensions(ctx: &Ctx, image: &str) -> Result<Vec<String>, String>
 	drop(tx);
 	let _ = drain.await;
 	pulled?;
-	let name = format!("{NAME_PREFIX}probe-{}", next_restore_seq());
+	let name = names::Helper::UpgradeProbe(next_restore_seq()).name();
 	podman
 		.remove(&name)
 		.await

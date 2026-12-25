@@ -12,6 +12,7 @@
 //! in the command line, and every line the container prints is scrubbed of it
 //! before it leaves the agent.
 
+use proto::names;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
@@ -164,7 +165,7 @@ fn container_spec(req: &ModelDownloadRequest, name: &str) -> ContainerSpec {
 }
 
 fn container_name(volume: &str) -> String {
-	format!("podkit-modeldl-{volume}")
+	names::Helper::ModelDownload(volume).name()
 }
 
 /// Replaces the token in `line`. Tokens are never printed by `hf`, but a

@@ -16,6 +16,7 @@
 //!
 //! Each entry point sends exactly one terminal event on `tx`.
 
+use proto::names;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -26,8 +27,6 @@ use crate::Ctx;
 use crate::model_download::{ensure_image, valid_ref};
 use crate::podman::{ContainerSpec, Podman, summary_name};
 
-/// Every drill container's name starts with this.
-pub const NAME_PREFIX: &str = "podkit-drill-";
 /// Marks a drill container, with the drill id as the value.
 const LABEL: &str = "podkit.drill";
 /// A drill container older than this belongs to no running drill: the server gives up on a
@@ -61,7 +60,7 @@ pub async fn count(ctx: Arc<Ctx>, req: CountRequest, tx: mpsc::Sender<Event>) {
 /// `podkit-drill-{id}`.
 #[must_use]
 pub fn container_name(drill_id: i64) -> String {
-	format!("{NAME_PREFIX}{drill_id}")
+	names::Helper::Drill(drill_id).name()
 }
 
 /// The drill containers to remove before a new drill starts: those named like one, other
@@ -72,7 +71,7 @@ pub fn stale_drills(containers: &[(String, Option<i64>)], now: i64, current: &st
 	containers
 		.iter()
 		.filter(|(name, created)| {
-			name.starts_with(NAME_PREFIX)
+			name.starts_with(names::DRILL_PREFIX)
 				&& name != current
 				&& created.is_some_and(|c| now.saturating_sub(c) > STALE_AFTER_SECS)
 		})
@@ -204,7 +203,7 @@ async fn log(tx: &mpsc::Sender<Event>, line: String) -> Result<(), String> {
 
 /// Best effort: a container that cannot be listed or removed now is tried again next time.
 async fn sweep_stale(podman: &Podman, current: &str, tx: &mpsc::Sender<Event>) {
-	let containers = match podman.list(NAME_PREFIX).await {
+	let containers = match podman.list(names::DRILL_PREFIX).await {
 		Ok(list) => list,
 		Err(e) => {
 			tracing::warn!(error = %e, "cannot list drill containers");
@@ -476,7 +475,7 @@ mod tests {
 	fn names_are_private_to_drills() {
 		assert_eq!(container_name(42), "podkit-drill-42");
 		// A database's own container is `podkit-db-{id}-{instance}`: never a drill name.
-		assert!(!"podkit-db-42-7".starts_with(NAME_PREFIX));
+		assert!(!"podkit-db-42-7".starts_with(names::DRILL_PREFIX));
 	}
 
 	#[test]

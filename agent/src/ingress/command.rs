@@ -4,6 +4,7 @@ use super::{
 	METRICS_PORT, PRIVATE_ENTRYPOINT, Podman, PodmanError, PublishedPort, TRAEFIK_CONTAINER_NAME,
 	TUNNEL_ENTRYPOINT,
 };
+use proto::names;
 
 /// The access log, off on every entrypoint so that only a router that asks for it is logged
 /// (`traefik.http.routers.<name>.observability.accesslogs`).
@@ -52,7 +53,7 @@ pub(super) async fn unlabelled_routed(podman: &Podman) -> Result<Vec<String>, Po
 		.filter(|c| {
 			c.labels
 				.as_ref()
-				.and_then(|l| l.get("podkit.service"))
+				.and_then(|l| l.get(names::SERVICE_LABEL))
 				.is_none_or(String::is_empty)
 		})
 		.filter_map(|c| {

@@ -6,6 +6,7 @@
 //! back line by line. The key reaches the container as an environment
 //! variable and the body as an argument, never as part of the script.
 
+use proto::names;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -149,11 +150,11 @@ async fn execute(
 			item.map_err(|e| format!("image pull failed: {e}"))?;
 		}
 	}
-	let name = format!(
-		"podkit-chat-{}-{}",
-		std::process::id(),
-		COUNTER.fetch_add(1, Ordering::Relaxed)
-	);
+	let name = names::Helper::Chat {
+		pid: std::process::id(),
+		seq: COUNTER.fetch_add(1, Ordering::Relaxed),
+	}
+	.name();
 	let _cleanup = Cleanup {
 		podman: podman.clone(),
 		name: name.clone(),

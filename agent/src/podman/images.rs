@@ -4,6 +4,7 @@ use super::{
 	ListImagesOptions, Path, Podman, PodmanError, RegistryAuth, RemoveImageOptions, Stream,
 	StreamExt, stream,
 };
+use proto::names;
 
 /// The CPU period the build's quota is measured against, in microseconds (the cgroup default).
 const BUILD_CPU_PERIOD: i64 = 100_000;
@@ -215,7 +216,7 @@ impl Podman {
 	/// # Errors
 	/// Podman is unreachable.
 	pub async fn service_images(&self, service: &str) -> Result<Vec<ImageSummary>, PodmanError> {
-		let prefix = format!("podkit-{service}:");
+		let prefix = names::image_prefix(service);
 		let filters = HashMap::from([("reference".to_string(), vec![format!("{prefix}*")])]);
 		let mut images: Vec<ImageSummary> = self
 			.docker

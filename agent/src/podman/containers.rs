@@ -6,6 +6,7 @@ use super::{
 	PortBinding, RemoveContainerOptions, ResourcesUlimits, RestartPolicy, RestartPolicyNameEnum,
 	StartContainerOptions, StopContainerOptions, StreamExt,
 };
+use proto::names;
 
 /// Everything needed to create a container. Restart policy is always `no`
 /// (the supervisor owns restarts) and logs always go to a capped `k8s-file`.
@@ -625,7 +626,7 @@ impl Podman {
 		&self,
 		service: &str,
 	) -> Result<Vec<ContainerSummary>, PodmanError> {
-		let prefix = format!("podkit-{service}-");
+		let prefix = names::replica_prefix(service);
 		Ok(self
 			.list(&prefix)
 			.await?

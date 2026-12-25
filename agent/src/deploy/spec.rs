@@ -1,4 +1,5 @@
 use super::{ContainerSpec, DeploySpec, NETWORK, Podman, ingress};
+use proto::names;
 
 /// Where the agent binary appears inside a container that runs a bridge.
 const BRIDGE_EXE: &str = "/podkit-agent";
@@ -233,7 +234,7 @@ pub(super) fn container_spec(
 	name: &str,
 	file_binds: &[String],
 ) -> ContainerSpec {
-	let mut labels = vec![("podkit.service".to_string(), spec.service.clone())];
+	let mut labels = vec![(names::SERVICE_LABEL.to_string(), spec.service.clone())];
 	labels.extend(traefik_labels(spec));
 	// Says that podkit watches the image's tag. Not `io.containers.autoupdate`: podman's own
 	// `podman auto-update` would then list the container, fail it for having no systemd unit,

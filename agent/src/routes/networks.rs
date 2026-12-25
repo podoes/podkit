@@ -1,7 +1,7 @@
 use super::{
-	ApiError, Arc, Ctx, DEFAULT_PREFIX, Json, Path, Podman, PodmanError, State, StatusCode,
-	check_ref, deploy,
+	ApiError, Arc, Ctx, Json, Path, Podman, PodmanError, State, StatusCode, check_ref, deploy,
 };
+use proto::names;
 
 /// Removes a network podkit created. Podman refuses (409) while containers
 /// other than the proxy are on it; an imported network is never removed by the agent.
@@ -124,7 +124,7 @@ pub(super) async fn create_network(
 /// A podkit container: only those may be moved between networks.
 fn check_member(req: &proto::NetworkMember) -> Result<(), ApiError> {
 	check_ref(&req.container)?;
-	if !req.container.starts_with(DEFAULT_PREFIX) {
+	if !req.container.starts_with(names::PREFIX) {
 		return Err(ApiError::new(
 			StatusCode::BAD_REQUEST,
 			format!("{:?} is not a podkit container", req.container),

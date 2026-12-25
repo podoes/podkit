@@ -6,6 +6,7 @@
 //! that downloads weights. Values reach the script as arguments, never as
 //! part of it.
 
+use proto::names;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -145,11 +146,11 @@ pub async fn run(podman: &Podman, req: &ProbeRequest) -> Result<ProbeResponse, S
 		}
 	}
 
-	let name = format!(
-		"podkit-probe-{}-{}",
-		std::process::id(),
-		COUNTER.fetch_add(1, Ordering::Relaxed)
-	);
+	let name = names::Helper::Probe {
+		pid: std::process::id(),
+		seq: COUNTER.fetch_add(1, Ordering::Relaxed),
+	}
+	.name();
 	let result = tokio::time::timeout(
 		Duration::from_secs(u64::from(req.timeout_s)) + SLACK,
 		execute(podman, req, &name, &network),

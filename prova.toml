@@ -25,6 +25,7 @@ unmapped = [
 	"crates/core/src/sec_regression.rs",
 	"crates/core/src/validate.rs",
 	"crates/proto/src/lib.rs",
+	"crates/proto/src/names.rs",
 	"crates/proto/src/backup.rs",
 	"crates/proto/src/build.rs",
 	"crates/proto/src/database.rs",
