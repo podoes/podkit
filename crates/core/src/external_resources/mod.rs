@@ -23,8 +23,10 @@ mod tests;
 
 /// Picks the icon and the names a form starts with; nothing else depends on it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "openapi", schemars(rename = "ExternalResourcesPreset"))]
 pub enum Preset {
 	Postgres,
 	Mysql,
@@ -82,6 +84,7 @@ impl Preset {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum VarSource {
@@ -94,12 +97,14 @@ pub enum VarSource {
 
 /// Row of `external_resources`.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct ExternalResource {
 	pub id: ExternalResourceId,
 	pub environment_id: EnvironmentId,
 	pub name: String,
 	pub preset: Preset,
 	pub detail: String,
+	#[cfg_attr(feature = "openapi", schemars(with = "String"))]
 	#[serde(serialize_with = "rfc3339")]
 	pub created_at: OffsetDateTime,
 }
@@ -300,6 +305,7 @@ pub(crate) async fn referenced(
 
 /// An application or stack that reads from external resources of its environment.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Consumer {
 	#[serde(serialize_with = "kind")]
 	pub kind: ResourceKind,
@@ -311,6 +317,7 @@ pub struct Consumer {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Read {
 	/// The consumer's variable.
 	pub name: String,

@@ -19,6 +19,8 @@ const MAX_ENTRIES: usize = 100;
 const MAX_REASON: usize = 500;
 
 /// One layer's setting of a rule.
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "PolicySetting"))]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Setting {
 	pub enabled: bool,
@@ -27,6 +29,8 @@ pub struct Setting {
 	pub allowed: Vec<String>,
 }
 
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "PolicyRule"))]
 #[derive(Debug, Serialize)]
 pub struct RuleView {
 	pub rule: Rule,
@@ -36,6 +40,8 @@ pub struct RuleView {
 	pub team: Option<Setting>,
 }
 
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "PolicyException"))]
 #[derive(Debug, Serialize, sqlx::FromRow)]
 pub struct Exception {
 	pub resource_kind: String,
@@ -43,6 +49,7 @@ pub struct Exception {
 	pub rule: String,
 	pub reason: String,
 	#[serde(serialize_with = "rfc3339")]
+	#[cfg_attr(feature = "openapi", schemars(with = "String", extend("format" = "date-time")))]
 	pub created_at: OffsetDateTime,
 }
 
@@ -54,6 +61,8 @@ fn rfc3339<S: serde::Serializer>(t: &OffsetDateTime, s: S) -> Result<S::Ok, S::E
 }
 
 /// A resource that breaks a rule.
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "PolicyViolation"))]
 #[derive(Debug, Serialize)]
 pub struct Broken {
 	pub kind: Kind,
@@ -65,6 +74,8 @@ pub struct Broken {
 	pub reason: String,
 }
 
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "PoliciesView"))]
 #[derive(Debug, Serialize)]
 pub struct View {
 	pub rules: Vec<RuleView>,

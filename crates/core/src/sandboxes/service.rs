@@ -48,6 +48,7 @@ const MAX_VARIABLE_BYTES: usize = 64 * 1024;
 const AUDITED_CMD: usize = 4096;
 
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Variable {
 	pub key: String,
@@ -59,6 +60,7 @@ pub struct Variable {
 
 /// Where the value of a variable goes.
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Inject {
 	/// A name of the allow list, with `:port` when it is not 443.
@@ -69,6 +71,7 @@ pub struct Inject {
 
 /// A request to create a sandbox. Everything but what to run has a default.
 #[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct NewSandbox {
 	pub name: Option<String>,
@@ -1309,6 +1312,8 @@ fn supports_allowlist(health: &proto::Health, server: &Server) -> AppResult<()> 
 
 /// An allow list with what the proxy refused.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "SandboxesNetwork"))]
 pub struct Network {
 	pub allow: Vec<String>,
 	pub injections: Vec<Injected>,
@@ -1504,6 +1509,7 @@ async fn redactor(s: &AppState, id: SandboxId) -> AppResult<Redactor> {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Command {
 	/// A command line for `sh -c`.

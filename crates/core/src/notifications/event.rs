@@ -8,6 +8,7 @@ use crate::ids::{EnvironmentId, ProjectId, TeamId};
 /// How serious an event is. A rule's minimum severity filters on it, and quiet hours let
 /// only [`Severity::Critical`] through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Severity {
 	Info,

@@ -105,6 +105,7 @@ struct Archive {
 
 /// What a refresh brought in.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Refreshed {
 	/// Commit of the template repository.
 	pub commit: String,

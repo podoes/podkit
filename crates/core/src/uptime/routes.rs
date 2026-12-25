@@ -11,21 +11,34 @@ use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{TeamId, UptimeCheckId};
 use crate::metrics::Range;
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/checks", get(list).post(create))
-		.route("/checks/{check_id}", get(show).put(update).delete(remove))
-		.route("/checks/{check_id}/run", post(run))
-		.route("/checks/{check_id}/results", get(results))
-		.route("/checks/{check_id}/incidents", get(incidents))
-		.route("/status-page", get(get_status_page).put(put_status_page))
-		.route("/settings", get(get_settings).put(put_settings))
+		.route(
+			"/checks",
+			get(api!(list)).post(api!(create => .status(201))),
+		)
+		.route(
+			"/checks/{check_id}",
+			get(api!(show))
+				.put(api!(update))
+				.delete(api!(remove => .status(204))),
+		)
+		.route("/checks/{check_id}/run", post(api!(run => .status(202))))
+		.route("/checks/{check_id}/results", get(api!(results)))
+		.route("/checks/{check_id}/incidents", get(api!(incidents)))
+		.route(
+			"/status-page",
+			get(api!(get_status_page)).put(api!(put_status_page)),
+		)
+		.route("/settings", get(api!(get_settings)).put(api!(put_settings)))
 }
 
 /// A check as the API shows it. The target is in here: only members of the team read it.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[allow(
 	clippy::struct_excessive_bools,
 	reason = "the JSON the API has always had"
@@ -148,11 +161,14 @@ async fn run(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "UptimeRangeQuery"))]
 struct RangeQuery {
 	range: Option<String>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ResultsResponse {
 	points: Vec<LatencyPoint>,
 }
@@ -174,6 +190,7 @@ async fn results(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct IncidentResponse {
 	started_at: Option<String>,
 	ended_at: Option<String>,
@@ -200,6 +217,7 @@ async fn incidents(
 }
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct StatusPageBody {
 	enabled: bool,
 	#[serde(default)]
@@ -232,6 +250,8 @@ async fn put_status_page(
 }
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "UptimeSettingsBody"))]
 struct SettingsBody {
 	auto_checks: bool,
 }

@@ -8,16 +8,18 @@ use super::{Export, Settings};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::TeamId;
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/settings", get(get_settings).put(put_settings))
-		.route("/sources", get(list_sources))
-		.route("/search", post(search))
+		.route("/settings", get(api!(get_settings)).put(api!(put_settings)))
+		.route("/sources", get(api!(list_sources)))
+		.route("/search", post(api!(search)))
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ExportResponse {
 	kind: &'static str,
 	url: String,
@@ -38,6 +40,8 @@ impl From<&Export> for ExportResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "LogSearchSettingsResponse"))]
 struct SettingsResponse {
 	retention_days: i32,
 	max_mb: i32,
@@ -81,6 +85,7 @@ async fn put_settings(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct SourceResponse {
 	service: String,
 	kind: &'static str,
@@ -109,6 +114,7 @@ async fn list_sources(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct LineResponse {
 	/// Unix milliseconds.
 	ts: i64,
@@ -122,6 +128,8 @@ struct LineResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "LogSearchSearchResponse"))]
 struct SearchResponse {
 	lines: Vec<LineResponse>,
 	truncated: bool,

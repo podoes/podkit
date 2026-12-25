@@ -53,6 +53,7 @@ pub const DEFAULT_NEW_PER_SECOND: u32 = 200;
 
 /// What happens to a limited team's container on a server that cannot apply the policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Enforcement {
 	/// The container is not started; the deploy fails with the reason.
@@ -80,6 +81,8 @@ impl Enforcement {
 
 /// The instance's outbound policy for limited teams.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "EgressSettings"))]
 pub struct Settings {
 	/// Whether any container is limited.
 	pub enabled: bool,
@@ -108,7 +111,9 @@ impl Default for Settings {
 /// A change to the policy: what is left out stays as it is. A field the API does not know is
 /// refused, so a misspelled one cannot read as "saved".
 #[derive(Debug, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "openapi", schemars(rename = "EgressChange"))]
 pub struct Change {
 	/// Turns the limits on or off.
 	pub enabled: Option<bool>,

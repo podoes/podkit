@@ -13,6 +13,7 @@ use crate::ids::{NotificationChannelId, TeamId};
 
 /// Where a channel sends to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
 pub enum ChannelKind {
@@ -120,6 +121,7 @@ pub const CHANNEL_COLUMNS: &str = "id, team_id, name, kind, config, hint, secret
 /// Everything a channel is made from, as the API and the page post it. Empty strings count as
 /// not given.
 #[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct ChannelFields {
 	pub url: String,

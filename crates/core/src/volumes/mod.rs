@@ -22,6 +22,7 @@ mod tests;
 pub use routes::{app_router, router};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum VolumeKind {
@@ -35,6 +36,7 @@ pub enum VolumeKind {
 
 /// Row of `volumes`, without the sealed content.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Volume {
 	pub id: VolumeId,
 	pub environment_id: EnvironmentId,
@@ -59,6 +61,7 @@ pub struct Volume {
 	pub subpath: String,
 	/// The cap of a tmpfs volume, in MiB.
 	pub size_mb: Option<i32>,
+	#[cfg_attr(feature = "openapi", schemars(with = "String"))]
 	#[serde(serialize_with = "rfc3339")]
 	pub created_at: OffsetDateTime,
 }
@@ -72,6 +75,7 @@ fn rfc3339<S: serde::Serializer>(t: &OffsetDateTime, s: S) -> Result<S::Ok, S::E
 
 /// A volume as one application mounts it.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct AppVolume {
 	pub id: VolumeId,
 	pub volume_id: VolumeId,
@@ -89,6 +93,7 @@ pub struct AppVolume {
 
 /// One application that mounts a volume.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Mounter {
 	#[serde(skip)]
 	pub volume_id: VolumeId,

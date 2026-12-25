@@ -12,24 +12,35 @@ use super::{Archive, Request, Scope, View};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{ApplicationId, DatabaseId, EnvironmentId, ModelId, ProjectId, StackId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// Under `/teams/{team_id}/projects/{project_id}`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/applications/{application_id}/quadlet", get(application))
-		.route("/databases/{database_id}/quadlet", get(database))
-		.route("/models/{model_id}/quadlet", get(model))
-		.route("/stacks/{stack_id}/quadlet", get(stack))
-		.route("/quadlet/export", post(export_project))
+		.route(
+			"/applications/{application_id}/quadlet",
+			get(api!(application)),
+		)
+		.route("/databases/{database_id}/quadlet", get(api!(database)))
+		.route("/models/{model_id}/quadlet", get(api!(model)))
+		.route("/stacks/{stack_id}/quadlet", get(api!(stack)))
+		.route(
+			"/quadlet/export",
+			post(api!(opaque export_project => .download("application/gzip"))),
+		)
 }
 
 /// Under `/teams/{team_id}/quadlet`.
 pub fn team_router() -> Router<AppState> {
-	Router::new().route("/export", post(export_team))
+	Router::new().route(
+		"/export",
+		post(api!(opaque export_team => .download("application/gzip"))),
+	)
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct UnitBody {
 	name: String,
 	/// Where it goes for a rootless Podman.
@@ -38,6 +49,7 @@ struct UnitBody {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct EnvFileBody {
 	name: String,
 	/// The variable names; the values only come in an export with secrets.
@@ -45,6 +57,7 @@ struct EnvFileBody {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ViewBody {
 	kind: &'static str,
 	id: i64,
@@ -130,6 +143,7 @@ async fn stack(
 }
 
 #[derive(Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ExportQuery {
 	/// Only this environment of the project.
 	#[serde(default)]

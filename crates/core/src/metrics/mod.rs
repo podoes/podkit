@@ -85,6 +85,7 @@ impl Range {
 /// One reading of a server. `at` is unix seconds. Counters (`net_*`) are bytes
 /// since boot.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct ServerPoint {
 	pub at: i64,
 	pub cpu: Option<f64>,
@@ -100,6 +101,7 @@ pub struct ServerPoint {
 
 /// One reading of an application, database, model, stack or storage bucket. `at` is unix seconds.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct ResourcePoint {
 	pub at: i64,
 	pub cpu: Option<f64>,

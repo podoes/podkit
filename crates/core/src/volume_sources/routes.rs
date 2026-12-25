@@ -7,21 +7,25 @@ use crate::auth::AuthUser;
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{TeamId, UserId, VolumeSourceId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// Mounted at `/api/v1/instance/volume-sources`. Instance administrator only, and only with a
 /// signed-in session: a source names a folder of a host.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(list).post(create))
-		.route("/{source_id}", patch(update).delete(remove))
-		.route("/{source_id}/test", post(test))
-		.route("/{source_id}/grants/{team_id}", put(grant).delete(revoke))
+		.route("/", get(api!(list)).post(api!(create)))
+		.route("/{source_id}", patch(api!(update)).delete(api!(remove)))
+		.route("/{source_id}/test", post(api!(test)))
+		.route(
+			"/{source_id}/grants/{team_id}",
+			put(api!(grant)).delete(api!(revoke)),
+		)
 }
 
 /// Mounted at `/api/v1/teams/{team_id}/volume-sources`.
 pub fn team_router() -> Router<AppState> {
-	Router::new().route("/", get(offers))
+	Router::new().route("/", get(api!(offers)))
 }
 
 fn session(user: &AuthUser) -> AppResult<UserId> {

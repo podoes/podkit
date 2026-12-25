@@ -1,0 +1,6 @@
+{
+	"name": "@podkit/client",
+	"private": true,
+	"type": "module",
+	"exports": "./client.ts"
+}

@@ -2,6 +2,7 @@ use super::{Deserialize, Serialize};
 
 /// One line of an agent stream.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
 	/// Output line.
@@ -122,6 +123,7 @@ impl Event {
 
 /// Origin of a log line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Stream {
 	/// Process stdout.
@@ -139,7 +141,9 @@ pub enum Stream {
 
 /// Deploy phases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "openapi", schemars(rename = "AgentEventsPhase"))]
 pub enum Phase {
 	/// Cloning the repository.
 	Cloning,
@@ -252,6 +256,7 @@ pub struct PodgateEventsGone {
 
 /// Container state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ContainerState {
 	/// Created, never started.

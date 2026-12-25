@@ -54,6 +54,7 @@ pub const LEASE_MARGIN_S: i64 = 30;
 
 /// Whether an application is rescheduled when its server is down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
@@ -614,6 +615,8 @@ async fn remove_one(state: &AppState, app: ApplicationId, from: ServerId) -> boo
 
 /// What a person sees about an application's failover.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "FailoverView"))]
 pub struct View {
 	pub mode: Mode,
 	/// Why `auto` is refused for it now; empty when it can be turned on.
@@ -623,9 +626,11 @@ pub struct View {
 }
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Attempt {
 	pub outcome: String,
 	pub detail: String,
+	#[cfg_attr(feature = "openapi", schemars(with = "String"))]
 	#[serde(serialize_with = "rfc3339")]
 	pub down_since: OffsetDateTime,
 	pub move_id: Option<MoveId>,

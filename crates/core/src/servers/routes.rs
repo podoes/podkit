@@ -10,17 +10,24 @@ use super::{Server, ServerStatus, host_key_fingerprint};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ServerId, SshKeyId, TeamId};
+use crate::openapi::api;
 use crate::ssh_keys::service::KeyChoice;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{server_id}", delete(remove))
-		.route("/{server_id}/bootstrap", post(bootstrap))
-		.route("/{server_id}/availability", put(set_availability))
-		.route("/{server_id}/address", put(set_address))
-		.route("/{server_id}/proxy", put(set_proxy))
+		.route("/", post(api!(create => .status(202))).get(api!(list)))
+		.route("/{server_id}", delete(api!(remove)))
+		.route(
+			"/{server_id}/bootstrap",
+			post(api!(bootstrap => .status(202))),
+		)
+		.route("/{server_id}/availability", put(api!(set_availability)))
+		.route("/{server_id}/address", put(api!(set_address)))
+		.route(
+			"/{server_id}/proxy",
+			put(api!(set_proxy => .status(202).also::<ProxyResponse>(200))),
+		)
 		.merge(crate::placement::routes::grants_router())
 }
 
@@ -33,6 +40,7 @@ fn default_podman_socket_path() -> String {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CreateServerRequest {
 	name: String,
 	hostname: String,
@@ -54,6 +62,7 @@ struct CreateServerRequest {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct BootstrapQuery {
 	/// Forget the pinned host key and scan it again (the host was reinstalled).
 	#[serde(default)]
@@ -61,6 +70,8 @@ struct BootstrapQuery {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ServersServerResponse"))]
 struct ServerResponse {
 	id: ServerId,
 	team_id: TeamId,
@@ -100,6 +111,7 @@ struct ServerResponse {
 
 /// Why a proxy switch has not ended.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ProxySwitchBody {
 	/// What the agent or podkit said when the last attempt failed.
 	error: Option<String>,
@@ -176,6 +188,7 @@ impl From<&Server> for ServerResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DeleteServerResponse {
 	id: ServerId,
 }
@@ -255,6 +268,7 @@ async fn bootstrap(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct AvailabilityRequest {
 	/// The address other servers reach this one at; `""` clears it, leaving it out keeps it.
 	#[serde(default)]
@@ -289,6 +303,7 @@ async fn set_availability(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct AddressRequest {
 	/// The IPv4 address the local server is reached at from outside; `""` puts back `localhost`.
 	address: String,
@@ -308,12 +323,14 @@ async fn set_address(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ProxyRequest {
 	/// `traefik` or `podgate`; `null` or `""` follows the instance default.
 	proxy: Option<String>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ProxyResponse {
 	proxy: Option<proto::Proxy>,
 	/// Whether the running proxy was replaced now; otherwise the server picks the choice up at

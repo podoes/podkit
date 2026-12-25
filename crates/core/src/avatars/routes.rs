@@ -11,6 +11,7 @@ use super::{Stored, service, team_url, user_url};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{TeamId, UserId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// The request body may be the picture plus the multipart framing around it.
@@ -21,14 +22,14 @@ pub fn api_router() -> Router<AppState> {
 	Router::new()
 		.route(
 			"/teams/{team_id}/avatar",
-			put(put_team)
-				.delete(delete_team)
+			put(api!(put_team))
+				.delete(api!(delete_team => .status(204)))
 				.layer(DefaultBodyLimit::max(BODY_LIMIT)),
 		)
 		.route(
 			"/me/avatar",
-			put(put_me)
-				.delete(delete_me)
+			put(api!(put_me))
+				.delete(api!(delete_me => .status(204)))
 				.layer(DefaultBodyLimit::max(BODY_LIMIT)),
 		)
 }
@@ -36,8 +37,14 @@ pub fn api_router() -> Router<AppState> {
 /// The pictures themselves, at `/avatars/...`.
 pub fn public_router() -> Router<AppState> {
 	Router::new()
-		.route("/avatars/team/{team_id}", get(serve_team))
-		.route("/avatars/user/{user_id}", get(serve_user))
+		.route(
+			"/avatars/team/{team_id}",
+			get(api!(opaque serve_team => .download("image/*"))),
+		)
+		.route(
+			"/avatars/user/{user_id}",
+			get(api!(opaque serve_user => .download("image/*"))),
+		)
 }
 
 /// The `file` part of a multipart upload: its declared type and its bytes.
@@ -73,6 +80,7 @@ fn upload_error(e: &axum::extract::multipart::MultipartError) -> ServerError {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct AvatarResponse {
 	/// Where the picture is served, with its cache-busting hash.
 	url: String,

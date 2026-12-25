@@ -12,6 +12,7 @@ use crate::auth::access::{Need, StreamAccess};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, DeploymentId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 use crate::{deployments, logs, scope};
 
@@ -20,16 +21,25 @@ const MAX_PAGE_SIZE: i64 = 200;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{deployment_id}", get(get_one))
-		.route("/{deployment_id}/rollback", post(rollback))
-		.route("/{deployment_id}/cancel", post(cancel))
-		.route("/{deployment_id}/build-logs", get(build_logs))
+		.route("/", post(api!(create => .status(202))).get(api!(list)))
+		.route("/{deployment_id}", get(api!(get_one)))
+		.route(
+			"/{deployment_id}/rollback",
+			post(api!(rollback => .status(202))),
+		)
+		.route(
+			"/{deployment_id}/cancel",
+			post(api!(cancel => .status(202))),
+		)
+		.route(
+			"/{deployment_id}/build-logs",
+			get(api!(opaque build_logs => .sse::<crate::logs::LogLine>())),
+		)
 }
 
 /// `GET .../deploy-diff`: what deploying now changes against the last deployment that succeeded.
 pub fn diff_router() -> Router<AppState> {
-	Router::new().route("/", get(deploy_diff))
+	Router::new().route("/", get(api!(deploy_diff)))
 }
 
 async fn deploy_diff(
@@ -43,6 +53,7 @@ async fn deploy_diff(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DeploymentResponse {
 	pub id: DeploymentId,
 	pub application_id: ApplicationId,
@@ -100,6 +111,8 @@ impl From<&Deployment> for DeploymentResponse {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "DeploymentsListParams"))]
 struct ListParams {
 	limit: Option<i64>,
 	before: Option<DeploymentId>,

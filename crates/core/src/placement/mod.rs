@@ -29,7 +29,9 @@ pub const MAX_LIVE_MEMORY: f64 = 0.9;
 
 /// How a resource is placed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "openapi", schemars(rename = "PlacementPolicy"))]
 pub enum Policy {
 	/// The server it was created with.
 	#[default]

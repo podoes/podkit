@@ -2,6 +2,8 @@
 
 podkit has a JSON API under `/api/v1`. Anything the web UI does, the API does.
 
+The whole API is described in OpenAPI 3.1: [`crates/core/openapi.json`](../crates/core/openapi.json), and `GET /api/v1/openapi.json` on a running podkit, which needs no token. Each operation says its request and answer, the permission it asks for (`x-podkit-permission`) and the API token scopes that may call it (`x-podkit-token-scopes`). Ids are 64-bit integers, larger than a JavaScript `number` holds exactly. A generated TypeScript client with no dependencies is in [`sdk/ts`](../sdk/ts/client.ts); its `bigint` handling takes care of the ids. A test checks the examples on this page against the description.
+
 ## Authenticate
 
 Two kinds of bearer token are accepted:

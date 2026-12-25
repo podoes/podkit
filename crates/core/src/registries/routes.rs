@@ -8,17 +8,19 @@ use super::service::{self, CreateInput, LoginOutcome, UpdateInput};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{RegistryId, ServerId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/test", post(test_new))
-		.route("/{registry_id}", patch(update).delete(remove))
-		.route("/{registry_id}/test", post(test))
+		.route("/", post(api!(create)).get(api!(list)))
+		.route("/test", post(api!(test_new)))
+		.route("/{registry_id}", patch(api!(update)).delete(api!(remove)))
+		.route("/{registry_id}/test", post(api!(test)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CreateRegistryRequest {
 	name: String,
 	url: String,
@@ -30,6 +32,7 @@ struct CreateRegistryRequest {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct UpdateRegistryRequest {
 	name: String,
 	username: String,
@@ -39,6 +42,7 @@ struct UpdateRegistryRequest {
 }
 
 #[derive(Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct TestRequest {
 	#[serde(default)]
 	server_id: Option<ServerId>,
@@ -46,6 +50,7 @@ struct TestRequest {
 
 /// No `password`: it goes in once and never comes out.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RegistryResponse {
 	id: RegistryId,
 	name: String,
@@ -67,11 +72,14 @@ impl From<&Registry> for RegistryResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DeleteRegistryResponse {
 	id: RegistryId,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "RegistriesLoginResponse"))]
 struct LoginResponse {
 	ok: bool,
 	message: String,

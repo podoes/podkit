@@ -11,19 +11,23 @@ use super::{Kind, Resource, Rule};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::TeamId;
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// Mounted at `/api/v1/teams/{team_id}/policies`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(view))
-		.route("/rules/{rule}", put(set_team))
-		.route("/exceptions", post(grant).delete(revoke))
+		.route("/", get(api!(view)))
+		.route("/rules/{rule}", put(api!(set_team => .status(204))))
+		.route(
+			"/exceptions",
+			post(api!(grant => .status(204))).delete(api!(revoke => .status(204))),
+		)
 }
 
 /// Mounted at `/api/v1/instance/policies`.
 pub fn instance_router() -> Router<AppState> {
-	Router::new().route("/{rule}", put(set_instance))
+	Router::new().route("/{rule}", put(api!(set_instance => .status(204))))
 }
 
 fn rule_of(key: &str) -> AppResult<Rule> {
@@ -59,6 +63,8 @@ async fn set_instance(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "PoliciesExceptionInput"))]
 struct ExceptionInput {
 	resource_kind: Kind,
 	resource_id: i64,

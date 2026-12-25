@@ -7,18 +7,24 @@ use super::{Environment, service};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{EnvironmentId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(list).post(create))
-		.route("/order", put(reorder))
-		.route("/{environment_id}", get(show).patch(update).delete(remove))
+		.route("/", get(api!(list)).post(api!(create)))
+		.route("/order", put(api!(reorder)))
+		.route(
+			"/{environment_id}",
+			get(api!(show)).patch(api!(update)).delete(api!(remove)),
+		)
 		.merge(super::clone::router())
 		.merge(crate::placement::routes::pool_router())
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "EnvironmentsCreateRequest"))]
 struct CreateRequest {
 	name: String,
 	slug: String,
@@ -26,6 +32,8 @@ struct CreateRequest {
 
 /// `slug` is optional: omitted keeps the current one.
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "EnvironmentsUpdateRequest"))]
 struct UpdateRequest {
 	name: String,
 	#[serde(default)]
@@ -33,12 +41,14 @@ struct UpdateRequest {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct OrderRequest {
 	/// Every environment of the project, first = default.
 	ids: Vec<EnvironmentId>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct EnvironmentResponse {
 	id: EnvironmentId,
 	project_id: ProjectId,
@@ -62,6 +72,8 @@ impl From<&Environment> for EnvironmentResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "EnvironmentsDeleteResponse"))]
 struct DeleteResponse {
 	id: EnvironmentId,
 }

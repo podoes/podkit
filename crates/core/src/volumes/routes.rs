@@ -11,31 +11,40 @@ use crate::error::AppResult;
 use crate::ids::{
 	ApplicationId, EnvironmentId, ProjectId, ServerId, TeamId, VolumeId, VolumeSourceId,
 };
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// `/teams/{team_id}/projects/{project_id}/volumes`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create_volume).get(list_volumes))
+		.route("/", post(api!(create_volume)).get(api!(list_volumes)))
 		.route(
 			"/{volume_id}",
-			get(get_volume).patch(update_volume).delete(remove_volume),
+			get(api!(get_volume))
+				.patch(api!(update_volume))
+				.delete(api!(remove_volume)),
 		)
 }
 
 /// `.../applications/{application_id}/volumes`.
 pub fn app_router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{volume_id}", put(attach).merge(delete(detach)))
+		.route("/", post(api!(create)).get(api!(list)))
+		.route(
+			"/{volume_id}",
+			put(api!(attach)).merge(delete(api!(detach))),
+		)
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct CreateVolumeRequest {
 	pub mount_path: String,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "VolumesAttachRequest"))]
 pub struct AttachRequest {
 	pub mount_path: String,
 	#[serde(default)]
@@ -43,6 +52,7 @@ pub struct AttachRequest {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct NewVolumeRequest {
 	#[serde(default)]
 	pub environment_id: Option<EnvironmentId>,
@@ -61,6 +71,7 @@ pub struct NewVolumeRequest {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DeleteVolumeResponse {
 	pub id: VolumeId,
 }

@@ -30,6 +30,8 @@ const TICK: Duration = Duration::from_secs(60);
 
 /// What the pages and the API say about an application's secrets.
 #[derive(Debug, Clone, Default, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "SecretProvidersDriftStatus"))]
 pub struct Status {
 	/// `<provider>.<ref>` of everything the running deployment read.
 	pub references: Vec<String>,
@@ -37,6 +39,7 @@ pub struct Status {
 	pub changed: Vec<String>,
 	/// Those that could not be read, each with why.
 	pub failed: Vec<String>,
+	#[cfg_attr(feature = "openapi", schemars(with = "Option<String>"))]
 	#[serde(serialize_with = "text")]
 	pub checked_at: Option<OffsetDateTime>,
 	/// Whether a change redeploys the application.

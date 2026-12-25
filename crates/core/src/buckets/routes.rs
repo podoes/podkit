@@ -15,27 +15,31 @@ use crate::auth::AuthUser;
 use crate::environments::EnvironmentFilter;
 use crate::error::AppResult;
 use crate::ids::{BucketId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	const ONE: &str = "/{bucket_id}";
 	Router::new()
-		.route("/", post(create).get(list))
-		.route(ONE, get(one).delete(remove))
-		.route(&format!("{ONE}/credentials"), get(credentials))
-		.route(&format!("{ONE}/rotate"), post(rotate))
-		.route(&format!("{ONE}/restart"), post(restart))
-		.route(&format!("{ONE}/stop"), post(stop))
-		.route(&format!("{ONE}/public"), put(expose))
-		.route(&format!("{ONE}/backup-target"), post(backup_target))
+		.route("/", post(api!(create)).get(api!(list)))
+		.route(ONE, get(api!(one)).delete(api!(remove)))
+		.route(&format!("{ONE}/credentials"), get(api!(credentials)))
+		.route(&format!("{ONE}/rotate"), post(api!(rotate)))
+		.route(&format!("{ONE}/restart"), post(api!(restart)))
+		.route(&format!("{ONE}/stop"), post(api!(stop)))
+		.route(&format!("{ONE}/public"), put(api!(expose)))
+		.route(&format!("{ONE}/backup-target"), post(api!(backup_target)))
 		.route(
 			&format!("{ONE}/objects"),
-			get(objects)
-				.put(upload)
-				.delete(delete_object)
+			get(api!(objects))
+				.put(api!(upload))
+				.delete(api!(delete_object))
 				.layer(DefaultBodyLimit::max(MAX_OBJECT_BYTES)),
 		)
-		.route(&format!("{ONE}/objects/content"), get(download))
+		.route(
+			&format!("{ONE}/objects/content"),
+			get(api!(opaque download => .download("application/octet-stream"))),
+		)
 }
 
 type One = Path<(TeamId, ProjectId, BucketId)>;
@@ -128,11 +132,13 @@ async fn expose(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct NewTarget {
 	name: String,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct Created {
 	id: crate::ids::BackupTargetId,
 }
@@ -148,6 +154,8 @@ async fn backup_target(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "BucketsListing"))]
 struct Listing {
 	#[serde(default)]
 	prefix: String,
@@ -155,6 +163,8 @@ struct Listing {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "BucketsAt"))]
 struct At {
 	key: String,
 }

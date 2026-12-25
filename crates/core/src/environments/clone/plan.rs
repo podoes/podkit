@@ -230,6 +230,8 @@ pub fn suffixed(base: &str, env_slug: &str, max: usize) -> String {
 
 /// One resource the clone will make.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "EnvironmentsClonePlanItem"))]
 pub struct Item {
 	pub kind: Kind,
 	pub name: String,
@@ -245,6 +247,8 @@ pub struct Item {
 
 /// What a clone would do.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "EnvironmentsClonePlan"))]
 pub struct Plan {
 	pub environment_name: String,
 	pub environment_slug: String,

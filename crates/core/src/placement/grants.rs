@@ -14,10 +14,13 @@ use crate::state::AppState;
 
 /// A team a server is lent to.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "PlacementGrantsGrant"))]
 pub struct Grant {
 	pub team_id: TeamId,
 	pub team_name: String,
 	pub team_slug: String,
+	#[cfg_attr(feature = "openapi", schemars(with = "String"))]
 	#[serde(serialize_with = "rfc3339")]
 	pub granted_at: OffsetDateTime,
 	/// What the team has on the server now; revoking leaves it running.
@@ -33,6 +36,7 @@ fn rfc3339<S: serde::Serializer>(t: &OffsetDateTime, s: S) -> Result<S::Ok, S::E
 
 /// A server lent to the team.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Lent {
 	pub server_id: ServerId,
 	pub server_name: String,
@@ -140,6 +144,7 @@ pub async fn grant(
 
 /// What a revoke left behind.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Revoked {
 	pub team_name: String,
 	/// Applications, databases, models, stacks, storage buckets and sandboxes of the team that

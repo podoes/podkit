@@ -410,6 +410,15 @@ paths = ["crates/core/src/auth/tokens/**", "cli/src/**", "crates/crypto/src/toke
 scenarios = ["smoke.tokens"]
 
 [[feature]]
+id = "api.openapi"
+title = "Describe the API in OpenAPI and generate a TypeScript client from it"
+doc = "docs/api.md"
+paths = ["crates/core/src/openapi/**"]
+unproven = [
+	{ what = "the description served by an installed podkit, and the generated client against it, in the lab", issue = 473, blocks_release = false },
+]
+
+[[feature]]
 id = "audit.log"
 title = "Record security and lifecycle events in a searchable audit log"
 doc = "docs/administration.md"

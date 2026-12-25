@@ -6,6 +6,7 @@ macro_rules! id {
 		#[derive(
 			Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, sqlx::Type,
 		)]
+		#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 		#[serde(transparent)]
 		#[sqlx(transparent)]
 		pub struct $name(pub i64);

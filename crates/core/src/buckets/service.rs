@@ -56,6 +56,7 @@ fn new_key() -> (String, String) {
 
 /// What a new bucket is made from.
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct NewBucket {
 	/// The project's first when `None`.
@@ -79,6 +80,8 @@ pub struct NewBucket {
 
 /// A bucket with what refers to it.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "BucketsDetail"))]
 pub struct Detail {
 	#[serde(flatten)]
 	pub bucket: Bucket,
@@ -93,6 +96,7 @@ pub struct Detail {
 
 /// A backup target that writes into the bucket.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct TargetUse {
 	pub id: BackupTargetId,
 	pub name: String,
@@ -682,6 +686,7 @@ pub async fn rotate(
 
 /// What of a bucket the internet reaches.
 #[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Exposure {
 	#[serde(default)]
@@ -981,6 +986,7 @@ async fn configured_by_job(s: &AppState, bucket: &Bucket) -> AppResult<()> {
 
 /// What deleting a bucket takes with it.
 #[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Removal {
 	/// The bucket's name, typed, to delete the data volume too; without it the volume stays.
