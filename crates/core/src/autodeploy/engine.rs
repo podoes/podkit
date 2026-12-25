@@ -247,9 +247,7 @@ async fn changed_files(s: &AppState, app: &Application, push: &Push) -> Option<V
 }
 
 async fn team_of(s: &AppState, app: &Application) -> Option<TeamId> {
-	sqlx::query_scalar::<_, TeamId>("SELECT team_id FROM projects WHERE id = $1")
-		.bind(app.project_id)
-		.fetch_optional(&s.db)
+	crate::projects::team_of(&s.db, app.project_id)
 		.await
 		.ok()
 		.flatten()

@@ -425,10 +425,9 @@ pub(crate) async fn mode_of(db: &PgPool, app: ApplicationId) -> Result<Mode, sql
 }
 
 async fn team_of(db: &PgPool, app: &Application) -> Result<TeamId, sqlx::Error> {
-	sqlx::query_scalar("SELECT team_id FROM projects WHERE id = $1")
-		.bind(app.project_id)
-		.fetch_one(db)
-		.await
+	crate::projects::team_of(db, app.project_id)
+		.await?
+		.ok_or(sqlx::Error::RowNotFound)
 }
 
 /// The server that takes the application, or why none can. Every other server of the

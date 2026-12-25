@@ -137,6 +137,17 @@ pub async fn delete(
 	Ok(())
 }
 
+/// The team a project belongs to; `None` when there is no such project.
+pub async fn team_of(
+	db: impl sqlx::PgExecutor<'_>,
+	id: ProjectId,
+) -> Result<Option<TeamId>, sqlx::Error> {
+	sqlx::query_scalar("SELECT team_id FROM projects WHERE id = $1")
+		.bind(id)
+		.fetch_optional(db)
+		.await
+}
+
 /// What lives in a project, as `(kind, name)` pairs: applications, databases, models, then
 /// stacks.
 pub async fn resources(

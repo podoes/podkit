@@ -103,10 +103,7 @@ pub async fn facts(
 		.collect();
 	// Another team's stored destination is never used for this application's data: on a
 	// lent server only its own team's choice on each volume counts.
-	let team: Option<TeamId> = sqlx::query_scalar("SELECT team_id FROM projects WHERE id = $1")
-		.bind(app.project_id)
-		.fetch_optional(db)
-		.await?;
+	let team = crate::projects::team_of(db, app.project_id).await?;
 	let borrowed = from.is_some_and(|s| Some(s.team_id) != team);
 	let backup_target = if borrowed {
 		has_own_destinations(db, app.id, team).await?

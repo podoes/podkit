@@ -33,7 +33,7 @@ pub async fn required_in_project(
 	db: &PgPool,
 	project: crate::ids::ProjectId,
 ) -> Result<Required, sqlx::Error> {
-	match crate::quotas::service::team_of_project(db, project).await? {
+	match crate::projects::team_of(db, project).await? {
 		Some(team) => required(db, team).await,
 		None => Ok(Required::NONE),
 	}

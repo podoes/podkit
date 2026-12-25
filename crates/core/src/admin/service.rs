@@ -5,6 +5,7 @@ use time::OffsetDateTime;
 
 use super::stop::{self, Stopped};
 use crate::audit::{self, Diff, Target};
+use crate::auth::session;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ServerId, TeamId, UserId};
 use crate::members;
@@ -455,15 +456,8 @@ pub async fn suspend_user(db: &PgPool, admin: UserId, id: UserId) -> AppResult<U
 			.await?;
 	}
 	// Whatever else is open: a session, a token, a half-done sign-in.
-	sqlx::query("DELETE FROM sessions WHERE user_id = $1")
-		.bind(id.0)
-		.execute(&mut *tx)
-		.await?;
+	session::revoke_logins(&mut tx, id).await?;
 	sqlx::query("DELETE FROM api_tokens WHERE user_id = $1")
-		.bind(id.0)
-		.execute(&mut *tx)
-		.await?;
-	sqlx::query("DELETE FROM auth_flows WHERE user_id = $1")
 		.bind(id.0)
 		.execute(&mut *tx)
 		.await?;
@@ -545,11 +539,10 @@ pub async fn reset_second_factors(db: &PgPool, admin: UserId, id: UserId) -> App
 		"DELETE FROM totp_credentials WHERE user_id = $1",
 		"DELETE FROM passkeys WHERE user_id = $1",
 		"DELETE FROM recovery_codes WHERE user_id = $1",
-		"DELETE FROM sessions WHERE user_id = $1",
-		"DELETE FROM auth_flows WHERE user_id = $1",
 	] {
 		sqlx::query(sql).bind(id.0).execute(&mut *tx).await?;
 	}
+	session::revoke_logins(&mut tx, id).await?;
 	let row = user_row(&mut *tx, id).await?;
 	tx.commit().await?;
 	record(

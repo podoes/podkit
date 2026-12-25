@@ -205,7 +205,7 @@ impl Ctx<'_> {
 		let mut plan = self.plan(&rows).await?;
 		// What the plan reserves counts against the team before anything starts: shared
 		// variables and the services' own limits may have changed since the deploy was queued.
-		let team = crate::quotas::service::team_of_project(&self.state.db, self.stack.project_id)
+		let team = crate::projects::team_of(&self.state.db, self.stack.project_id)
 			.await
 			.map_err(|e| db_failure(&e))?
 			.ok_or_else(|| failed("the stack's project no longer exists"))?;
@@ -301,7 +301,7 @@ impl Ctx<'_> {
 				*auth = Some(login);
 			}
 		}
-		let team = crate::quotas::service::team_of_project(&self.state.db, self.stack.project_id)
+		let team = crate::projects::team_of(&self.state.db, self.stack.project_id)
 			.await
 			.map_err(|e| db_failure(&e))?
 			.ok_or_else(|| failed("the stack's project no longer exists"))?;

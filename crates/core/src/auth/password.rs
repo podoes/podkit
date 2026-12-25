@@ -390,14 +390,7 @@ pub async fn reset(s: &AppState, token: &str, new: &str) -> AppResult<()> {
 		return Err(ServerError::Validation(BAD_LINK.to_owned()));
 	}
 	spend_links(&mut tx, UserId(user)).await?;
-	sqlx::query("DELETE FROM sessions WHERE user_id = $1")
-		.bind(user)
-		.execute(&mut *tx)
-		.await?;
-	sqlx::query("DELETE FROM auth_flows WHERE user_id = $1")
-		.bind(user)
-		.execute(&mut *tx)
-		.await?;
+	session::revoke_logins(&mut tx, UserId(user)).await?;
 	tx.commit().await?;
 	let user = UserId(user);
 	// The lockout of the password is lifted, but not for an account with a second factor: the

@@ -438,14 +438,10 @@ struct Prepared {
 }
 
 pub(crate) async fn team_of(db: &PgPool, project: ProjectId) -> Result<TeamId, JobFailure> {
-	sqlx::query_scalar!(
-		r#"SELECT team_id AS "team_id!: TeamId" FROM projects WHERE id = $1"#,
-		project.0,
-	)
-	.fetch_optional(db)
-	.await
-	.map_err(|e| db_failure(&e))?
-	.ok_or_else(|| failed("project not found"))
+	crate::projects::team_of(db, project)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.ok_or_else(|| failed("project not found"))
 }
 
 /// A backup with everything needed to reach its dump and its database's server: what a
