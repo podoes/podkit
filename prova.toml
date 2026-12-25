@@ -500,9 +500,9 @@ title = "Stop what a team or the instance forbids from being deployed"
 doc = "docs/policies.md"
 paths = ["crates/core/src/policies/**", "crates/ui/src/pages/settings/policies.rs"]
 unproven = [
-	{ what = "a policy refusal on a running lab: a refused deploy leaving the old container serving", issue = 470, blocks_release = false },
-	{ what = "the Policies page and the database form hint in a browser", issue = 470, blocks_release = false },
-	{ what = "an image without a host is pulled from docker.io by every agent's Podman, which is how the registry rule reads it", issue = 470, blocks_release = false },
+	{ what = "a policy refusal on a running lab: a refused deploy leaving the old container serving", issue = 598, blocks_release = false },
+	{ what = "the Policies page and the database form hint in a browser", issue = 598, blocks_release = false },
+	{ what = "an image without a host is pulled from docker.io by every agent's Podman, which is how the registry rule reads it", issue = 598, blocks_release = false },
 ]
 
 [[feature]]
