@@ -19,7 +19,9 @@ use super::{Model, ModelStatus};
 use crate::agents::AgentClient;
 use crate::error::ServerError;
 use crate::ids::ModelId;
-use crate::jobs::{Job, JobFailure, JobKind, define_agent_failure, define_db_failure, failed};
+use crate::jobs::{
+	Job, JobCtx, JobFailure, JobKind, define_agent_failure, define_db_failure, failed,
+};
 use crate::logs::JobLog;
 use crate::model_files::ModelFile;
 use crate::servers::{self, Server};
@@ -48,6 +50,12 @@ pub async fn run(
 	cancel: &CancellationToken,
 	log: &mut JobLog,
 ) -> Result<(), JobFailure> {
+	let cx = &mut JobCtx {
+		state,
+		job,
+		cancel,
+		log,
+	};
 	let model = models::find_by_id(&state.db, ModelId(job.target_id))
 		.await
 		.map_err(|e| db_failure(&e))?
@@ -69,22 +77,20 @@ pub async fn run(
 	})?;
 
 	match job.kind {
-		JobKind::ModelStart => start(state, job, cancel, log, &model, &server, &client).await,
-		JobKind::ModelStop => stop(state, log, &model, &client).await,
-		JobKind::ModelRemove => remove(state, log, &model, &client).await,
+		JobKind::ModelStart => start(cx, &model, &server, &client).await,
+		JobKind::ModelStop => stop(state, cx.log, &model, &client).await,
+		JobKind::ModelRemove => remove(state, cx.log, &model, &client).await,
 		_ => Err(failed("not a model job")),
 	}
 }
 
 async fn start(
-	state: &AppState,
-	job: &Job,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	model: &Model,
 	server: &Server,
 	client: &AgentClient,
 ) -> Result<(), JobFailure> {
+	let JobCtx { state, job, .. } = *cx;
 	let file = model_files::find_by_id(&state.db, model.model_files_id)
 		.await
 		.map_err(|e| db_failure(&e))?
@@ -97,22 +103,21 @@ async fn start(
 	let engine = engines::spec(model.engine);
 	let spec = full_spec(state, model, server, &file, job.id.0).await?;
 
-	let container_id = deploy(state, cancel, log, model, client, &spec).await?;
+	let container_id = deploy(cx, model, client, &spec).await?;
 
 	let timeout = state.config.model_ready_timeout.unwrap_or_else(|| {
 		Duration::from_secs(engine.ready_timeout_s(u64::try_from(file.total_bytes).unwrap_or(0)))
 	});
-	wait_ready(state, cancel, log, model, &container_id, client, timeout).await
+	wait_ready(cx, model, &container_id, client, timeout).await
 }
 
 async fn deploy(
-	state: &AppState,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	model: &Model,
 	client: &AgentClient,
 	spec: &DeploySpec,
 ) -> Result<String, JobFailure> {
+	let JobCtx { state, cancel, .. } = *cx;
 	let team = crate::quotas::service::team_of_project(&state.db, model.project_id)
 		.await
 		.map_err(|e| db_failure(&e))?
@@ -133,7 +138,7 @@ async fn deploy(
 			event = events.next() => event,
 		};
 		match event {
-			Some(Ok(Event::Log { stream, line })) => log.push(stream, &line).await,
+			Some(Ok(Event::Log { stream, line })) => cx.log.push(stream, &line).await,
 			Some(Ok(Event::Deployed {
 				container_id,
 				image,
@@ -321,14 +326,13 @@ fn build_spec(
 /// output go into the error, and the container is stopped so a model that
 /// never loaded does not keep holding memory.
 async fn wait_ready(
-	state: &AppState,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	model: &Model,
 	container_id: &str,
 	client: &AgentClient,
 	timeout: Duration,
 ) -> Result<(), JobFailure> {
+	let JobCtx { state, cancel, .. } = *cx;
 	let engine = engines::spec(model.engine);
 	let (method, path, body) = engine.ready_request(&model.served_name);
 	let request = ProbeRequest {
@@ -340,14 +344,15 @@ async fn wait_ready(
 		body,
 		timeout_s: PROBE_TIMEOUT_S,
 	};
-	log.push(
-		Stream::System,
-		&format!(
-			"waiting for the engine to load the model ({method} {path}, up to {}s)",
-			timeout.as_secs()
-		),
-	)
-	.await;
+	cx.log
+		.push(
+			Stream::System,
+			&format!(
+				"waiting for the engine to load the model ({method} {path}, up to {}s)",
+				timeout.as_secs()
+			),
+		)
+		.await;
 
 	let started = Instant::now();
 	let mut logged = String::new();
@@ -366,11 +371,12 @@ async fn wait_ready(
 				status: Some(200..=299),
 				..
 			}) => {
-				log.push(
-					Stream::System,
-					&format!("model loaded after {}s", started.elapsed().as_secs()),
-				)
-				.await;
+				cx.log
+					.push(
+						Stream::System,
+						&format!("model loaded after {}s", started.elapsed().as_secs()),
+					)
+					.await;
 				return mark_running(state, model).await;
 			}
 			Ok(r) => match r.status {
@@ -383,7 +389,8 @@ async fn wait_ready(
 			}
 		};
 		if last != logged {
-			log.push(Stream::System, &format!("not ready yet: {last}"))
+			cx.log
+				.push(Stream::System, &format!("not ready yet: {last}"))
 				.await;
 			logged.clone_from(&last);
 		}

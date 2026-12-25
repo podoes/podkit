@@ -17,7 +17,7 @@ use crate::backups::{self, drills};
 use crate::databases::run::{data_volume, provision, wal_volume};
 use crate::databases::{self, Database, engines};
 use crate::error::ServerError;
-use crate::jobs::{self, Job, JobFailure, JobKind, LockKey, define_db_failure, failed};
+use crate::jobs::{self, Job, JobCtx, JobFailure, JobKind, LockKey, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::notifications::event::EventKind;
 use crate::state::AppState;
@@ -77,21 +77,19 @@ async fn reload(state: &AppState, database: &Database) -> Result<Database, JobFa
 /// # Errors
 /// [`JobFailure`]; the worker records it on the upgrade through [`super::job_failed`].
 pub async fn run(
-	state: &AppState,
-	job: &Job,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	database: &Database,
 	client: &AgentClient,
 ) -> Result<(), JobFailure> {
+	let JobCtx { state, .. } = *cx;
 	let open = super::open(&state.db, database.id)
 		.await
 		.map_err(|e| db_failure(&e))?;
 	if let Some(upgrade) = open
-		&& !follow_server(state, job, cancel, log, database, client, &upgrade).await?
+		&& !follow_server(cx, database, client, &upgrade).await?
 	{
 		match upgrade.phase {
-			Phase::Queued => start(state, job, cancel, log, database, client, &upgrade).await?,
+			Phase::Queued => start(cx, database, client, &upgrade).await?,
 			// The job that was preparing is gone; nothing was touched.
 			Phase::Preparing => {
 				return Err(failed("interrupted before the database was touched"));
@@ -105,33 +103,31 @@ pub async fn run(
 				.execute(&state.db)
 				.await
 				.map_err(|e| db_failure(&e))?;
-				revert(state, job, cancel, log, database, client, &upgrade).await?;
+				revert(cx, database, client, &upgrade).await?;
 			}
 			Phase::Reverting => {
-				revert(state, job, cancel, log, database, client, &upgrade).await?;
+				revert(cx, database, client, &upgrade).await?;
 			}
-			Phase::Swapped => finish(state, job, cancel, log, database, client, &upgrade).await?,
+			Phase::Swapped => finish(cx, database, client, &upgrade).await?,
 			Phase::RollingBack => {
-				finish_rollback(state, job, cancel, log, database, client, &upgrade).await?;
+				finish_rollback(cx, database, client, &upgrade).await?;
 			}
 			Phase::Done | Phase::Failed | Phase::RolledBack => {}
 		}
 	}
-	delete_expired(state, log, database, client).await
+	delete_expired(state, cx.log, database, client).await
 }
 
 /// Puts records that are behind the server right: podkit's own database can be restored from a
 /// backup taken before an upgrade ended. Whichever of the two versions the server ran last
 /// serves and the other is kept. Returns whether it ended the upgrade that way.
 async fn follow_server(
-	state: &AppState,
-	job: &Job,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	database: &Database,
 	client: &AgentClient,
 	upgrade: &Upgrade,
 ) -> Result<bool, JobFailure> {
+	let JobCtx { state, .. } = *cx;
 	if upgrade.phase == Phase::RollingBack {
 		return Ok(false);
 	}
@@ -145,40 +141,41 @@ async fn follow_server(
 		return Ok(false);
 	}
 	if served.iter().rev().find(|v| **v == old || **v == new) == Some(&old) {
-		log.push(
-			Stream::System,
-			"the server is ahead of podkit's records: this upgrade ran and was rolled back",
-		)
-		.await;
+		cx.log
+			.push(
+				Stream::System,
+				"the server is ahead of podkit's records: this upgrade ran and was rolled back",
+			)
+			.await;
 		set_phase(state, upgrade.id, Phase::RollingBack).await?;
-		finish_rollback(state, job, cancel, log, database, client, upgrade).await?;
+		finish_rollback(cx, database, client, upgrade).await?;
 	} else if upgrade.phase == Phase::Swapped {
 		return Ok(false);
 	} else {
-		log.push(
-			Stream::System,
-			"the server is ahead of podkit's records: this upgrade had finished",
-		)
-		.await;
+		cx.log
+			.push(
+				Stream::System,
+				"the server is ahead of podkit's records: this upgrade had finished",
+			)
+			.await;
 		clear(client, database).await?;
 		swap(state, upgrade).await?;
-		finish(state, job, cancel, log, database, client, upgrade).await?;
+		finish(cx, database, client, upgrade).await?;
 	}
 	Ok(true)
 }
 
 /// From the request to the swap: checks again, backs up, stops the old server and copies.
 async fn start(
-	state: &AppState,
-	job: &Job,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	database: &Database,
 	client: &AgentClient,
 	upgrade: &Upgrade,
 ) -> Result<(), JobFailure> {
+	let JobCtx { state, job, .. } = *cx;
 	set_phase(state, upgrade.id, Phase::Preparing).await?;
-	log.push(Stream::System, "running the preflight again")
+	cx.log
+		.push(Stream::System, "running the preflight again")
 		.await;
 	let checked = super::check(state, database, client, &upgrade.to_version)
 		.await
@@ -194,7 +191,7 @@ async fn start(
 		)));
 	}
 	if database.backup_target_id.is_some() {
-		back_up(state, job, cancel, log, database, upgrade).await?;
+		back_up(cx, database, upgrade).await?;
 	}
 	sqlx::query("UPDATE database_upgrades SET bytes = $2 WHERE id = $1")
 		.bind(upgrade.id)
@@ -212,12 +209,12 @@ async fn start(
 		.await
 		.map_err(|e| failed(e.to_string()))?;
 	set_phase(state, upgrade.id, Phase::Copying).await?;
-	match copy(state, cancel, log, database, client, upgrade).await {
+	match copy(cx, database, client, upgrade).await {
 		Ok(()) => {}
 		Err(failure) => {
 			let why = match &failure {
 				JobFailure::Failed(m) => {
-					log.push(Stream::System, m).await;
+					cx.log.push(Stream::System, m).await;
 					public(m)
 				}
 				JobFailure::Cancelled => "cancelled".to_owned(),
@@ -231,35 +228,47 @@ async fn start(
 			.execute(&state.db)
 			.await
 			.map_err(|e| db_failure(&e))?;
-			log.push(Stream::System, "starting the old version again")
+			cx.log
+				.push(Stream::System, "starting the old version again")
 				.await;
 			// Not the job's token: a cancelled job still puts the database back.
 			let back = CancellationToken::new();
-			revert(state, job, &back, log, database, client, upgrade).await?;
+			revert(
+				&mut JobCtx {
+					state,
+					job,
+					cancel: &back,
+					log: cx.log,
+				},
+				database,
+				client,
+				upgrade,
+			)
+			.await?;
 			// The partial copy goes now; a failure here is retried by the status sync.
-			if let Err(e) = delete_expired(state, log, database, client).await {
+			if let Err(e) = delete_expired(state, cx.log, database, client).await {
 				warn!(database = database.id.0, "partial copy not removed: {e:?}");
 			}
 			return Err(failed(why));
 		}
 	}
 	swap(state, upgrade).await?;
-	finish(state, job, cancel, log, database, client, upgrade).await
+	finish(cx, database, client, upgrade).await
 }
 
 /// A backup with the existing machinery, proven by a restore drill into a throwaway copy.
 async fn back_up(
-	state: &AppState,
-	job: &Job,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	database: &Database,
 	upgrade: &Upgrade,
 ) -> Result<(), JobFailure> {
+	let JobCtx {
+		state, job, cancel, ..
+	} = *cx;
 	let target = database
 		.backup_target_id
 		.ok_or_else(|| failed("no backup target"))?;
-	log.push(Stream::System, "taking a backup first").await;
+	cx.log.push(Stream::System, "taking a backup first").await;
 	let backup = backups::insert(&state.db, database.id, target, upgrade.requested_by)
 		.await
 		.map_err(|e| db_failure(&e))?;
@@ -268,14 +277,15 @@ async fn back_up(
 		target_id: backup.id.0,
 		..job.clone()
 	};
-	if let Err(failure) = backups::run_backup(state, &as_backup, cancel, log).await {
+	if let Err(failure) = backups::run_backup(state, &as_backup, cancel, cx.log).await {
 		jobs::fail_target(state, JobKind::Backup, backup.id.0, &failure).await;
 		return Err(match failure {
 			JobFailure::Failed(m) => failed(format!("the backup failed: {m}")),
 			JobFailure::Cancelled => JobFailure::Cancelled,
 		});
 	}
-	log.push(Stream::System, "restoring the backup into a throwaway copy")
+	cx.log
+		.push(Stream::System, "restoring the backup into a throwaway copy")
 		.await;
 	let candidate = drills::candidate(&state.db, database.id)
 		.await
@@ -298,7 +308,7 @@ async fn back_up(
 		target_id: drill.id.0,
 		..job.clone()
 	};
-	if let Err(failure) = drills::run(state, &as_drill, cancel, log).await {
+	if let Err(failure) = drills::run(state, &as_drill, cancel, cx.log).await {
 		jobs::fail_target(state, JobKind::RestoreDrill, drill.id.0, &failure).await;
 		return Err(match failure {
 			JobFailure::Failed(m) => failed(format!("the backup could not be restored: {m}")),
@@ -311,19 +321,19 @@ async fn back_up(
 /// Takes the database offline and has its agent copy it. Every client is refused from here on:
 /// the containers that listen are removed and the temporary ones have no network.
 async fn copy(
-	state: &AppState,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	database: &Database,
 	client: &AgentClient,
 	upgrade: &Upgrade,
 ) -> Result<(), JobFailure> {
+	let JobCtx { state, cancel, .. } = *cx;
 	if databases::pooler::find(&state.db, database.id)
 		.await
 		.map_err(|e| db_failure(&e))?
 		.is_some()
 	{
-		log.push(Stream::System, "stopping the connection pooler")
+		cx.log
+			.push(Stream::System, "stopping the connection pooler")
 			.await;
 		databases::pooler::remove_containers(client, database.id)
 			.await
@@ -338,7 +348,8 @@ async fn copy(
 	if database.pitr_enabled
 		&& let Err(e) = backups::pitr::ship_waiting(state, database).await
 	{
-		log.push(Stream::System, &format!("shipping the last WAL: {e}"))
+		cx.log
+			.push(Stream::System, &format!("shipping the last WAL: {e}"))
 			.await;
 	}
 	sqlx::query("UPDATE databases SET container_id = NULL WHERE id = $1")
@@ -370,7 +381,8 @@ async fn copy(
 			.memory_limit_mb
 			.map(|mb| i64::from(mb) * 1024 * 1024),
 	};
-	let Event::Done = backups::call(client, "/v1/database-upgrades", &request, cancel, log).await?
+	let Event::Done =
+		backups::call(client, "/v1/database-upgrades", &request, cancel, cx.log).await?
 	else {
 		return Err(failed(
 			"server agent finished the copy without confirming it",
@@ -468,38 +480,38 @@ async fn follow_pooler(
 
 /// Deploys the new version until it runs.
 async fn finish(
-	state: &AppState,
-	job: &Job,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	database: &Database,
 	client: &AgentClient,
 	upgrade: &Upgrade,
 ) -> Result<(), JobFailure> {
+	let JobCtx { state, job, .. } = *cx;
 	clear(client, database).await?;
 	let database = reload(state, database).await?;
-	log.push(
-		Stream::System,
-		&format!("starting Postgres {}", upgrade.to_version),
-	)
-	.await;
-	provision(state, job, cancel, log, &database, client, false).await?;
+	cx.log
+		.push(
+			Stream::System,
+			&format!("starting Postgres {}", upgrade.to_version),
+		)
+		.await;
+	provision(cx, &database, client, false).await?;
 	if !settle(state, upgrade, Phase::Swapped, Phase::Done, RETENTION_DAYS).await? {
 		return Ok(());
 	}
 	let database = reload(state, &database).await?;
-	follow_pooler(state, job, log, &database, client).await;
+	follow_pooler(state, job, cx.log, &database, client).await;
 	if database.pitr_enabled {
 		base_backup(state, &database).await;
 	}
-	log.push(
-		Stream::System,
-		&format!(
-			"upgraded to Postgres {}; the old data is kept for {RETENTION_DAYS} days",
-			upgrade.to_version
-		),
-	)
-	.await;
+	cx.log
+		.push(
+			Stream::System,
+			&format!(
+				"upgraded to Postgres {}; the old data is kept for {RETENTION_DAYS} days",
+				upgrade.to_version
+			),
+		)
+		.await;
 	super::notify(
 		state,
 		upgrade,
@@ -532,14 +544,12 @@ async fn base_backup(state: &AppState, database: &Database) {
 /// Starts the old version again after a copy that failed or was cut off. The partial new volume
 /// is due for deletion at once.
 async fn revert(
-	state: &AppState,
-	job: &Job,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	database: &Database,
 	client: &AgentClient,
 	upgrade: &Upgrade,
 ) -> Result<(), JobFailure> {
+	let JobCtx { state, job, .. } = *cx;
 	clear(client, database).await?;
 	// The temporary old server archived nothing, so the WAL may have a hole here: a new base
 	// backup is due.
@@ -549,9 +559,9 @@ async fn revert(
 		.await
 		.map_err(|e| db_failure(&e))?;
 	let database = reload(state, database).await?;
-	provision(state, job, cancel, log, &database, client, false).await?;
+	provision(cx, &database, client, false).await?;
 	if settle(state, upgrade, Phase::Reverting, Phase::Failed, 0).await? {
-		follow_pooler(state, job, log, &database, client).await;
+		follow_pooler(state, job, cx.log, &database, client).await;
 		if database.pitr_enabled {
 			base_backup(state, &database).await;
 		}
@@ -568,24 +578,23 @@ async fn revert(
 
 /// Stops the new version, points the database at the old copy again and starts it.
 async fn finish_rollback(
-	state: &AppState,
-	job: &Job,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	database: &Database,
 	client: &AgentClient,
 	upgrade: &Upgrade,
 ) -> Result<(), JobFailure> {
+	let JobCtx { state, job, .. } = *cx;
 	clear(client, database).await?;
 	let generation = databases::generation(&state.db, database.id)
 		.await
 		.map_err(|e| db_failure(&e))?;
 	if generation == upgrade.id {
-		log.push(
-			Stream::System,
-			&format!("stopping Postgres {}", upgrade.to_version),
-		)
-		.await;
+		cx.log
+			.push(
+				Stream::System,
+				&format!("stopping Postgres {}", upgrade.to_version),
+			)
+			.await;
 		databases::pooler::remove_containers(client, database.id)
 			.await
 			.map_err(|e| agent_failure(&e))?;
@@ -609,12 +618,13 @@ async fn finish_rollback(
 		.map_err(|e| db_failure(&e))?;
 	}
 	let database = reload(state, database).await?;
-	log.push(
-		Stream::System,
-		&format!("starting Postgres {}", upgrade.from_version),
-	)
-	.await;
-	provision(state, job, cancel, log, &database, client, false).await?;
+	cx.log
+		.push(
+			Stream::System,
+			&format!("starting Postgres {}", upgrade.from_version),
+		)
+		.await;
+	provision(cx, &database, client, false).await?;
 	if settle(
 		state,
 		upgrade,
@@ -624,7 +634,7 @@ async fn finish_rollback(
 	)
 	.await?
 	{
-		follow_pooler(state, job, log, &database, client).await;
+		follow_pooler(state, job, cx.log, &database, client).await;
 	}
 	Ok(())
 }

@@ -9,8 +9,10 @@ mod lock;
 pub mod worker;
 
 use sqlx::PgExecutor;
+use tokio_util::sync::CancellationToken;
 
 use crate::ids::{BucketId, DatabaseId, JobId, ServerId, StackId};
+use crate::logs::JobLog;
 use crate::state::AppState;
 
 pub use failure::JobFailure;
@@ -258,6 +260,14 @@ pub struct Job {
 	pub lock_key: String,
 	pub status: JobStatus,
 	pub error: Option<String>,
+}
+
+/// What a running job works with.
+pub struct JobCtx<'a> {
+	pub state: &'a AppState,
+	pub job: &'a Job,
+	pub cancel: &'a CancellationToken,
+	pub log: &'a mut JobLog,
 }
 
 /// Inserts a queued job and wakes the dispatcher. Jobs sharing a `lock`
