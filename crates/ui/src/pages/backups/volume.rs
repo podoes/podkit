@@ -9,12 +9,13 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::components::{
-	BUTTON_OUTLINE, INPUT, LABEL, SELECT, Size, TEXTAREA, TabItem, Tone, Variant, badge,
+	BUTTON_OUTLINE, Confirm, INPUT, LABEL, SELECT, Size, TEXTAREA, TabItem, Tone, Variant, badge,
 	button_class, card, card_content, card_section, dialog, dialog_cancel, dialog_open_button,
 	icon, later_empty, later_notice, table, tabs_with_soon,
 };
@@ -197,45 +198,38 @@ fn page(ctx: &TeamCtx, project: &Project, detail: &Detail, tab: Tab, content: &M
 	)
 }
 
-fn dialog_error() -> Markup {
-	html! {
-		p class="text-sm text-destructive" role="alert" "data-show"="$_error" "data-text"="$_error" style="display: none" {}
-	}
-}
-
 fn delete_dialog(base: &str, detail: &Detail) -> Markup {
 	let post = act::post(&format!("{base}/delete"));
 	let file = detail.summary.volume.kind == VolumeKind::File;
-	dialog(
-		"delete-volume-dialog",
-		"Delete this volume?",
-		None,
-		&html! {
-			div class="flex flex-col gap-3" {
-				p {
-					@if let Some(source) = &detail.summary.volume.source {
-						strong { "This removes " (detail.summary.volume.label) " from podkit." }
-						" The files in " (source) " are not deleted."
-					} @else if detail.summary.volume.kind == VolumeKind::Tmpfs {
-						strong { "This removes " (detail.summary.volume.label) "." }
-					} @else if file {
-						strong { "This permanently deletes the content of " (detail.summary.volume.label) "." }
-					} @else {
-						strong { "This permanently deletes all data in " (detail.summary.volume.label) "." }
-						" The files are removed from " (detail.server.as_deref().unwrap_or("its server")) " and can't be recovered."
-					}
+	let kept =
+		detail.summary.volume.source.is_some() || detail.summary.volume.kind == VolumeKind::Tmpfs;
+	let verb = if kept {
+		"Delete volume"
+	} else {
+		"Delete volume and its data"
+	};
+	Confirm::new("delete-volume-dialog", "Delete this volume?", verb, post)
+		.stacked()
+		.body(html! {
+			p {
+				@if let Some(source) = &detail.summary.volume.source {
+					strong { "This removes " (detail.summary.volume.label) " from podkit." }
+					" The files in " (source) " are not deleted."
+				} @else if detail.summary.volume.kind == VolumeKind::Tmpfs {
+					strong { "This removes " (detail.summary.volume.label) "." }
+				} @else if file {
+					strong { "This permanently deletes the content of " (detail.summary.volume.label) "." }
+				} @else {
+					strong { "This permanently deletes all data in " (detail.summary.volume.label) "." }
+					" The files are removed from " (detail.server.as_deref().unwrap_or("its server")) " and can't be recovered."
 				}
-				(dialog_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" data-busy-label="Deleting\u{2026}" {
-				@if detail.summary.volume.source.is_some() || detail.summary.volume.kind == VolumeKind::Tmpfs { "Delete volume" } @else { "Delete volume and its data" }
-			}
-		},
-	)
+		})
+		.error("_error")
+		.keep("Cancel")
+		.no_autofocus()
+		.busy_label("Deleting\u{2026}")
+		.render()
 }
 
 fn danger(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
@@ -423,7 +417,7 @@ async fn attach_dialog(
 				p class="text-sm text-muted-foreground" {
 					"A running app is redeployed. An app of another environment or, for a data volume, another server is not offered."
 				}
-				(dialog_error())
+				(form_error())
 			}
 		},
 		&html! {

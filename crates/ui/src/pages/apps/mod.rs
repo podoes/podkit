@@ -9,7 +9,6 @@
 //! password, environment variable value or the webhook secret (after the create response)
 //! into HTML or a signal.
 
-use crate::act;
 use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, State};
@@ -661,8 +660,7 @@ fn toast_ok(message: &str) -> sse::Events {
 /// Put inside a dialog: it closes that dialog when the server sets the `_close` signal to the
 /// dialog's id (`close_dialog`), so an action can close the form it came from.
 fn closer(id: &str) -> Markup {
-	let effect = act::close_when("_close", id);
-	html! { span hidden "data-effect"=(effect) {} }
+	crate::components::closer("_close", id)
 }
 
 fn close_dialog(id: &str) -> sse::Events {

@@ -8,6 +8,7 @@ use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
@@ -15,8 +16,8 @@ use serde_json::json;
 use super::form::{self, FIELDS, Signals};
 use super::{cron_url, runs, target};
 use crate::components::{
-	BUTTON_DANGER, Size, Variant, button_class, card, card_content, card_section, dialog, icon,
-	save_bar, save_bar_saved,
+	Confirm, Size, Variant, button_class, card, card_content, card_section, icon, save_bar,
+	save_bar_saved,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
@@ -60,21 +61,16 @@ fn delete_dialog(ctx: &TeamCtx, project: ProjectId, view: &TaskView) -> Markup {
 		"{}/delete",
 		super::task_url(ctx.team.id, project, view.task.id)
 	));
-	dialog(
+	Confirm::new(
 		"delete-cron-dialog",
 		"Delete this task?",
-		Some("A run that is going is cancelled. The history and its logs go with it."),
-		&html! {
-			p { "Delete " strong class="break-all" { (view.task.name) } "?" }
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(BUTTON_DANGER) "data-on:click"=(action)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" { "Delete task" }
-		},
+		"Delete task",
+		action,
 	)
+	.description("A run that is going is cancelled. The history and its logs go with it.")
+	.body(html! { p { "Delete " strong class="break-all" { (view.task.name) } "?" } })
+	.quiet()
+	.render()
 }
 
 /// The page body for a task; `selected` is the run whose log is shown.

@@ -15,14 +15,15 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::components::{
-	BUTTON, BUTTON_DANGER, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size,
-	Status as Shape, Variant, button_class, card, card_content, card_section, dialog,
-	dropdown_menu, empty_state, icon, table,
+	BUTTON, Confirm, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size, Status as Shape,
+	Variant, button_class, card, card_content, card_section, dropdown_menu, empty_state, icon,
+	signal_error, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -340,7 +341,7 @@ fn pitr_card(
 							"Name of the new database"
 							input class=(INPUT) type="text" autocomplete="off" maxlength="60" "data-bind:pitr_name";
 						}
-						p class="text-sm text-destructive" role="alert" "data-show"="$_pitr_error" "data-text"="$_pitr_error" style="display: none" {}
+						(signal_error("_pitr_error"))
 						button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(restore)
 							"data-indicator:_pitr_restoring" "data-attr:disabled"="$_pitr_restoring" {
 							(icon("rotate-ccw")) "Restore to a new database"
@@ -405,83 +406,65 @@ async fn pitr_restore(
 
 // --- dialogs ------------------------------------------------------------------------------
 
-/// A hidden element that closes the dialog around it when the server sets `_close` to the
-/// dialog's id, so an action can close the form it came from.
-pub(super) fn closer(id: &str) -> Markup {
-	let effect = act::close_when("_close", id);
-	html! { span hidden "data-effect"=(effect) {} }
-}
-
-fn dialog_error() -> Markup {
-	html! {
-		p class="text-sm text-destructive" role="alert" "data-show"="$_dialog_error" "data-text"="$_dialog_error" style="display: none" {}
-	}
-}
-
 /// The typed confirmation of a restore. `base` is the database's Backups address and `users`
 /// the applications that hold its address, so the dialog names what will see the old data.
 pub(super) fn restore_dialog(base: &str, name: &str, users: &[String]) -> Markup {
-	let action = act::post_row(base, "restore_id", "restore");
-	// The button stays off until the name matches; the service checks it again.
-	let off = act::busy_or("_restoring", &act::differs("confirm", name));
-	dialog(
+	Confirm::new(
 		"restore-dialog",
 		"Restore this backup?",
-		None,
-		&html! {
-			(closer("restore-dialog"))
-			div class="flex flex-col gap-3" {
-				p class="font-medium text-destructive" {
-					"Restoring the backup from " span "data-text"="$_restore_label" {}
-					" overwrites the current data of this database."
-				}
-				@if !users.is_empty() {
-					p {
-						strong { (users.join(", ")) }
-						@if users.len() == 1 { " uses" } @else { " use" }
-						" this database and will see the older data."
-					}
-				}
-				p {
-					"Everything written since that backup is lost. Type "
-					strong class="break-all" { (name) }
-					" to confirm."
-				}
-				input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
-					aria-label="Database name" "data-bind:confirm";
-				(dialog_error())
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus
-					"data-on:click"="$restore_id = ''; $confirm = ''; $_dialog_error = ''" { "Cancel" }
-			}
-			button type="button" class=(BUTTON_DANGER) "data-on:click"=(action) "data-indicator:_restoring"
-				"data-attr:disabled"=(off) disabled data-busy-label="Queuing\u{2026}" { "Restore and overwrite" }
-		},
+		"Restore and overwrite",
+		act::post_row(base, "restore_id", "restore"),
 	)
+	.closes_on("_close")
+	.stacked()
+	.body(html! {
+		p class="font-medium text-destructive" {
+			"Restoring the backup from " span "data-text"="$_restore_label" {}
+			" overwrites the current data of this database."
+		}
+		@if !users.is_empty() {
+			p {
+				strong { (users.join(", ")) }
+				@if users.len() == 1 { " uses" } @else { " use" }
+				" this database and will see the older data."
+			}
+		}
+		p {
+			"Everything written since that backup is lost. Type "
+			strong class="break-all" { (name) }
+			" to confirm."
+		}
+		input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
+			aria-label="Database name" "data-bind:confirm";
+	})
+	.error("_dialog_error")
+	.keep("Cancel")
+	.on_keep(
+		act::set("restore_id", "")
+			.set("confirm", "")
+			.set("_dialog_error", ""),
+	)
+	.quiet()
+	.busy("_restoring")
+	// The button stays off until the name matches; the service checks it again.
+	.disabled_when(act::differs("confirm", name))
+	.busy_label("Queuing\u{2026}")
+	.render()
 }
 
 fn delete_dialog(base: &str) -> Markup {
-	let action = act::post_row(base, "backup_id", "delete");
-	dialog(
+	Confirm::new(
 		"delete-backup-dialog",
 		"Delete this backup?",
-		Some("Its file is removed from the destination. This can't be undone."),
-		&html! {
-			(closer("delete-backup-dialog"))
-			p { "The backup of " strong "data-text"="$_delete_label" {} " will be gone." }
-			(dialog_error())
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus "data-on:click"="$backup_id = ''" { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" { "Delete backup" }
-		},
+		"Delete backup",
+		act::post_row(base, "backup_id", "delete"),
 	)
+	.description("Its file is removed from the destination. This can't be undone.")
+	.closes_on("_close")
+	.body(html! { p { "The backup of " strong "data-text"="$_delete_label" {} " will be gone." } })
+	.error("_dialog_error")
+	.on_keep(act::set("backup_id", ""))
+	.render()
 }
 
 // --- pages and actions --------------------------------------------------------------------

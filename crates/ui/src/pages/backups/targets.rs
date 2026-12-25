@@ -12,6 +12,7 @@ use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
@@ -19,9 +20,9 @@ use std::collections::HashMap;
 
 use super::history;
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class,
-	card, card_content, card_section, dialog, dialog_open_button, empty_state, icon, logo,
-	soon_tag, table, unchecked_mark,
+	BUTTON, BUTTON_OUTLINE, CHECKBOX, Confirm, INPUT, LABEL, LogoSize, SELECT, Size, Variant,
+	button_class, card, card_content, card_section, dialog, dialog_open_button, empty_state, icon,
+	logo, soon_tag, table, unchecked_mark,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -297,25 +298,20 @@ fn provider_picker() -> Markup {
 
 fn delete_dialog(team: TeamId) -> Markup {
 	let action = act::post_row(&targets_url(team), "_del_id", "delete");
-	dialog(
+	Confirm::new(
 		"delete-target-dialog",
 		"Delete this destination?",
-		Some("Backups already made to it can no longer be restored from podkit."),
-		&html! {
-			div class="flex flex-col gap-3" {
-				p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" }
-				p class="break-words" "data-text"="$_del_affects" {}
-				p class="text-sm text-destructive" role="alert" "data-show"="$_delete_error" "data-text"="$_delete_error" style="display: none" {}
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" { "Delete destination" }
-		},
+		"Delete destination",
+		action,
 	)
+	.description("Backups already made to it can no longer be restored from podkit.")
+	.stacked()
+	.body(html! {
+		p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" }
+		p class="break-words" "data-text"="$_del_affects" {}
+	})
+	.error("_delete_error")
+	.render()
 }
 
 fn add_dialog(team: TeamId) -> Markup {

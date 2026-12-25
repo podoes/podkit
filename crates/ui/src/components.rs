@@ -72,12 +72,12 @@ pub use card::{
 };
 pub use chip::{chip, chip_group};
 pub use coming_later::{later_controls, later_empty, later_notice, later_table, soon_tag};
-pub use dialog::{dialog, dialog_cancel, dialog_open_button, discard_confirm};
+pub use dialog::{Confirm, closer, dialog, dialog_cancel, dialog_open_button, discard_confirm};
 pub use empty_state::empty_state;
 pub use field::{
 	CHECKBOX, INPUT, LABEL, SELECT, SWITCH, TEXTAREA, checkbox_field, choice_option, copy_field,
-	error_text, help_text, invalid_text, password_field, reveal_button, select_field, switch_field,
-	text_field, textarea_field,
+	error_text, help_text, invalid_text, password_field, reveal_button, select_field, signal_error,
+	switch_field, text_field, textarea_field,
 };
 pub use icon::{icon, icon_with};
 pub use image_logo::{Priority, image_logo};

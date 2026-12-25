@@ -96,6 +96,12 @@ pub fn set_to(signal: &'static str, value: &Js) -> Js {
 	new().set_to(signal, value)
 }
 
+/// A fixed expression written in the source.
+#[must_use]
+pub fn fixed(js: &'static str) -> Js {
+	Js(js.to_owned())
+}
+
 /// `@get` of `url`.
 #[must_use]
 pub fn get(url: &str) -> Js {

@@ -19,14 +19,15 @@ use axum::extract::State;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::components::{
-	BUTTON, BUTTON_DANGER, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size,
-	Status as Shape, Variant, button_class, card, card_content, card_section, dialog,
-	dropdown_menu, empty_state, icon, table,
+	BUTTON, Confirm, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size, Status as Shape,
+	Variant, button_class, card, card_content, card_section, closer, dialog, dropdown_menu,
+	empty_state, icon, signal_error, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -351,19 +352,6 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 
 // --- the dialogs --------------------------------------------------------------------------
 
-/// A hidden element that closes the dialog around it when the server sets `_vb_close` to
-/// the dialog's id.
-fn closer(id: &str) -> Markup {
-	let effect = act::close_when("_vb_close", id);
-	html! { span hidden "data-effect"=(effect) {} }
-}
-
-fn dialog_error() -> Markup {
-	html! {
-		p class="text-sm text-destructive" role="alert" "data-show"="$_vb_error" "data-text"="$_vb_error" style="display: none" {}
-	}
-}
-
 fn preset(label: &str, cron: &str, preview: &act::Js) -> Markup {
 	let click = act::set("vb_schedule", cron).then(preview);
 	html! { button type="button" class="ui-chip" "data-on:click"=(click) { (label) } }
@@ -381,7 +369,7 @@ fn settings_dialog(
 		"Volume backups",
 		Some("Where this volume is backed up, when, and how many copies are kept."),
 		&html! {
-			(closer("vb-settings-dialog"))
+			(closer("_vb_close", "vb-settings-dialog"))
 			form id="vb-settings-form" class="flex flex-col gap-4" "data-on:submit"=(save) {
 				label class=(LABEL) {
 					"Destination"
@@ -422,7 +410,7 @@ fn settings_dialog(
 						"Live reads the files as they are, so something that writes while it is read can end up inconsistent in the copy; the backup says when that may have happened. Stopping takes a short downtime for a consistent copy."
 					}
 				}
-				(dialog_error())
+				(signal_error("_vb_error"))
 			}
 		},
 		&html! {
@@ -435,70 +423,58 @@ fn settings_dialog(
 fn restore_dialog(kind: Kind) -> Markup {
 	let action = act::post_row_at("vb_url", "vb_backup", "restore");
 	// The button stays off until the path or name matches; the service checks it again.
-	let off = "$_vb_restoring || $vb_confirm !== $vb_label || ($vb_mode === 'new' && $vb_new.trim() === '')";
-	dialog(
-		"vb-restore-dialog",
-		"Restore this backup?",
-		None,
-		&html! {
-			(closer("vb-restore-dialog"))
-			div class="flex flex-col gap-3" {
-				p {
-					"Restoring the backup from " strong "data-text"="$vb_when" {} " writes its files back."
-				}
-				label class=(LABEL) {
-					"Restore"
-					select class=(SELECT) "data-bind:vb_mode" {
-						button { selectedcontent {} }
-						option value="same" { "Into this volume, replacing its files" }
-						option value="new" { "Into a new volume, leaving this one alone" }
-					}
-				}
-				p class="font-medium text-destructive" "data-show"="$vb_mode === 'same'" {
-					"Everything in this volume now is deleted first. " (kind.owner()) " is stopped while the files are written and started again after."
-				}
-				label class=(LABEL) "data-show"="$vb_mode === 'new'" style="display: none" {
-					(kind.new_volume_label())
-					input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
-						placeholder=(kind.new_volume_hint()) "data-bind:vb_new";
-				}
-				p {
-					"Type " strong class="break-all" "data-text"="$vb_label" {} " to confirm."
-				}
-				input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
-					aria-label="Volume name" "data-bind:vb_confirm";
-				(dialog_error())
+	let off =
+		act::fixed("$vb_confirm !== $vb_label || ($vb_mode === 'new' && $vb_new.trim() === '')");
+	Confirm::new("vb-restore-dialog", "Restore this backup?", "Restore", action)
+		.closes_on("_vb_close")
+		.stacked()
+		.body(html! {
+			p {
+				"Restoring the backup from " strong "data-text"="$vb_when" {} " writes its files back."
 			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" }
+			label class=(LABEL) {
+				"Restore"
+				select class=(SELECT) "data-bind:vb_mode" {
+					button { selectedcontent {} }
+					option value="same" { "Into this volume, replacing its files" }
+					option value="new" { "Into a new volume, leaving this one alone" }
+				}
 			}
-			button type="button" class=(BUTTON_DANGER) "data-on:click"=(action) "data-indicator:_vb_restoring"
-				"data-attr:disabled"=(off) disabled { "Restore" }
-		},
-	)
+			p class="font-medium text-destructive" "data-show"="$vb_mode === 'same'" {
+				"Everything in this volume now is deleted first. " (kind.owner()) " is stopped while the files are written and started again after."
+			}
+			label class=(LABEL) "data-show"="$vb_mode === 'new'" style="display: none" {
+				(kind.new_volume_label())
+				input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
+					placeholder=(kind.new_volume_hint()) "data-bind:vb_new";
+			}
+			p {
+				"Type " strong class="break-all" "data-text"="$vb_label" {} " to confirm."
+			}
+			input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
+				aria-label="Volume name" "data-bind:vb_confirm";
+		})
+		.error("_vb_error")
+		.keep("Cancel")
+		.quiet()
+		.busy("_vb_restoring")
+		.disabled_when(off)
+		.render()
 }
 
 fn delete_dialog() -> Markup {
-	let action = act::post_row_at("vb_url", "vb_backup", "delete");
-	dialog(
+	Confirm::new(
 		"vb-delete-dialog",
 		"Delete this backup?",
-		Some("Its file is removed from the destination. This can't be undone."),
-		&html! {
-			(closer("vb-delete-dialog"))
-			p { "The backup from " strong "data-text"="$vb_when" {} "." }
-			(dialog_error())
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_vb_deleting" "data-attr:disabled"="$_vb_deleting" { "Delete backup" }
-		},
+		"Delete backup",
+		act::post_row_at("vb_url", "vb_backup", "delete"),
 	)
+	.description("Its file is removed from the destination. This can't be undone.")
+	.closes_on("_vb_close")
+	.body(html! { p { "The backup from " strong "data-text"="$vb_when" {} "." } })
+	.error("_vb_error")
+	.busy("_vb_deleting")
+	.render()
 }
 
 /// Every volume's card and the three dialogs, for a Volumes tab. `volumes_base` is the
@@ -520,7 +496,7 @@ pub fn panel(
 	let can_configure = ctx.perms.can(Action::Update, Resource::Backup);
 	html! {
 		div class="flex flex-col gap-6" data-signals=(signals().to_string()) {
-			p class="text-sm text-destructive" role="alert" "data-show"="$_vb_note" "data-text"="$_vb_note" style="display: none" {}
+			(signal_error("_vb_note"))
 			@for v in views { (section(ctx, &volume_url(volumes_base, v), v)) }
 			@if can_configure { (settings_dialog(ctx.team.id, destinations, ctx.perms.can(Action::Create, Resource::Backup))) }
 			@if can_restore { (restore_dialog(kind)) }

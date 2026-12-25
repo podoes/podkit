@@ -12,14 +12,15 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, Size, TEXTAREA, Variant, button_class, card,
+	BUTTON, BUTTON_OUTLINE, Confirm, INPUT, LABEL, Size, TEXTAREA, Variant, button_class, card,
 	card_content, card_heading, dialog, dialog_cancel, dialog_open_button, empty_state, icon,
-	later_controls, soon_tag, table,
+	later_controls, signal_error, soon_tag, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -129,24 +130,19 @@ fn registry_row(
 
 fn delete_dialog(team: TeamId) -> Markup {
 	let action = act::post_row(&registries_url(team), "_del_id", "delete");
-	dialog(
+	Confirm::new(
 		"delete-registry-dialog",
 		"Delete this registry?",
-		Some("Applications and stacks that pull with it must be moved to another registry first."),
-		&html! {
-			div class="flex flex-col gap-3" {
-				p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" }
-				p class="text-sm text-destructive" role="alert" "data-show"="$_delete_error" "data-text"="$_delete_error" style="display: none" {}
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" { "Delete registry" }
-		},
+		"Delete registry",
+		action,
 	)
+	.description(
+		"Applications and stacks that pull with it must be moved to another registry first.",
+	)
+	.stacked()
+	.body(html! { p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" } })
+	.error("_delete_error")
+	.render()
 }
 
 fn edit_dialog(team: TeamId) -> Markup {
@@ -170,7 +166,7 @@ fn edit_dialog(team: TeamId) -> Markup {
 					input class=(INPUT) type="password" autocomplete="new-password" placeholder="Leave empty to keep the stored one" "data-bind:ed_password";
 					span class="ui-hint" { "Stored encrypted and never shown again." }
 				}
-				p class="text-sm text-destructive" role="alert" "data-show"="$_edit_error" "data-text"="$_edit_error" style="display: none" {}
+				(signal_error("_edit_error"))
 			}
 		},
 		&html! {

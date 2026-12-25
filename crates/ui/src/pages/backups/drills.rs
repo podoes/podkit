@@ -20,7 +20,7 @@ use serde_json::json;
 
 use crate::components::{
 	BUTTON, LABEL, SELECT, Size, Status as Shape, Variant, button_class, card, card_content,
-	card_section, empty_state, icon, table,
+	card_section, empty_state, icon, signal_error, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -178,7 +178,7 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 					Some("A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched."),
 					Some(&action),
 				))
-				p class="text-sm text-destructive" role="alert" "data-show"="$_drill_error" "data-text"="$_drill_error" style="display: none" {}
+				(signal_error("_drill_error"))
 				@if let Some(last) = o.entries.first() {
 					(card_content(&html! {
 						(last_result(&last.drill))

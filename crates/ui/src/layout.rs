@@ -6,6 +6,7 @@ use super::assets::{
 	APPLE_TOUCH_ICON_HREF, FAVICON_PNG_HREF, FAVICON_SVG_HREF, FEEDBACK_JS_HREF, FONT_DISPLAY_HREF,
 	FONT_MONO_HREF, FONT_SANS_HREF, NAV_JS_HREF, PAGE_JS_HREF, PODKIT_JS_HREF,
 };
+use super::components::signal_error;
 use super::components::{BUTTON_OUTLINE, icon, toast, toast_region, toast_region_with};
 use super::extract::TeamCtx;
 use super::{APP_CSS_HREF, DATASTAR_PATH, shell, theme};
@@ -85,9 +86,7 @@ fn flash_toast() -> Option<Markup> {
 
 /// Shows the `_error` signal that action handlers patch on failure.
 pub fn form_error() -> Markup {
-	html! {
-		p class="text-sm text-destructive" role="alert" "data-show"="$_error" "data-text"="$_error" style="display: none" {}
-	}
+	signal_error("_error")
 }
 
 /// The `_error` signal as a banner, for the sign-in and sign-up forms: the error sits above
