@@ -4,7 +4,7 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Requests</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div data-ui="notice" role="status" class="cn-notice cn-notice-info">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -18,26 +18,42 @@
 </div>
 </div>
 <search>
-<form class="ui-filter" method="get" action="/teams/1/projects/1/apps/1/requests" aria-label="Filter requests">
-<input class="cn-input ui-requests-query font-mono" type="search" name="q" value="" maxlength="500" aria-label="Text" placeholder="Find text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-<input class="cn-input ui-requests-path font-mono" type="text" name="path" value="" maxlength="2048" aria-label="Path starts with" placeholder="Path starts with /" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-<input class="cn-input ui-requests-ms" type="number" name="min_ms" value="" min="0" step="any" inputmode="numeric" aria-label="Minimum duration in milliseconds" placeholder="Min ms">
-<select class="cn-input ui-requests-pick" name="status" aria-label="Status">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<form class="ui-filter ui-requests-filter" method="get" action="/teams/1/projects/1/apps/1/requests" aria-label="Filter requests">
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-sr">Text</span>
+<input name="q" type="search" value="" placeholder="Find text" class="cn-search-input font-mono" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+</label>
+<div data-ui="input" class="cn-field">
+<label for="path" class="cn-label">Path starts with</label>
+<input id="path" name="path" type="text" value="" placeholder="Path starts with /" autocomplete="off" class="cn-input font-mono" maxlength="2048" autocapitalize="none" autocorrect="off" spellcheck="false">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="min_ms" class="cn-label">Minimum duration in milliseconds</label>
+<input id="min_ms" name="min_ms" type="number" value="" placeholder="Min ms" class="cn-input" min="0" step="any" inputmode="numeric">
+</div>
+<div data-ui="select" class="cn-field">
+<label for="status" class="cn-label">Status</label>
+<div class="cn-select">
+<select id="status" name="status" class="cn-input">
 <option value="" selected>All statuses</option>
 <option value="2xx">2xx</option>
 <option value="3xx">3xx</option>
 <option value="4xx">4xx</option>
 <option value="5xx">5xx</option>
 </select>
-<select class="cn-input ui-requests-pick" name="method" aria-label="Method">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="method" class="cn-label">Method</label>
+<div class="cn-select">
+<select id="method" name="method" class="cn-input">
 <option value="" selected>All methods</option>
 <option value="GET">GET</option>
 <option value="POST">POST</option>
@@ -47,21 +63,36 @@
 <option value="HEAD">HEAD</option>
 <option value="OPTIONS">OPTIONS</option>
 </select>
-<select class="cn-input ui-requests-pick" name="range" aria-label="Range">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="range" class="cn-label">Range</label>
+<div class="cn-select">
+<select id="range" name="range" class="cn-input">
 <option value="15m">Last 15 minutes</option>
 <option value="1h" selected>Last hour</option>
 <option value="24h">Last 24 hours</option>
 <option value="7d">Last 7 days</option>
 </select>
-<div class="ui-check">
-<input id="requests-tail" type="checkbox" class="cn-checkbox" name="tail" value="1">
-<label for="requests-tail" class="cursor-pointer">Live tail</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<button type="submit" class="cn-button cn-button-secondary">Search</button>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="requests-tail" name="tail" type="checkbox" value="1" class="cn-checkbox">
+<div class="cn-toggle-text">
+<label for="requests-tail" class="cn-label">Live tail</label>
+</div>
+</div>
+</div>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Search</span>
+</button>
 </form>
 </search>
 <div id="requests-results" class="flex min-w-0 flex-col gap-4">
@@ -83,11 +114,16 @@
 <dd>—</dd>
 </div>
 </dl>
-<section class="ui-box" aria-labelledby="requests-title">
-<h2 id="requests-title" class="ui-box-title">Requests</h2>
-<div class="cn-table cn-table-stacked">
+<div data-ui="card" class="cn-card" role="region" aria-label="Requests">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Requests</h2>
+</div>
+</div>
+<div class="cn-card-body">
+<div data-ui="table" role="region" aria-label="Requests, newest first, times in UTC" tabindex="0" class="cn-table cn-table-stacked">
 <table>
-<caption class="ui-visually-hidden">Requests, newest first, times in UTC</caption>
+<caption class="cn-sr">Requests, newest first, times in UTC</caption>
 <thead>
 <tr>
 <th scope="col">Time (UTC)</th>
@@ -100,62 +136,79 @@
 </tr>
 </thead>
 <tbody>
-<tr>
-<td colspan="7">No requests match.</td>
-</tr>
 </tbody>
 </table>
 </div>
-</section>
+<p class="cn-help">No requests match.</p>
 </div>
-<section class="ui-box" aria-labelledby="recording-title">
+</div>
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Recording">
+<div class="cn-card-head">
 <div>
-<h2 id="recording-title" class="ui-box-title">Recording</h2>
-<p class="ui-box-sub">Per application. The proxy writes the log, so the application changes nothing.</p>
+<h2 class="cn-card-title">Recording</h2>
+<p class="cn-card-text">Per application. The proxy writes the log, so the application changes nothing.</p>
 </div>
+</div>
+<div class="cn-card-body">
 <form class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;rq_client&quot;:&quot;masked&quot;,&quot;rq_keep&quot;:&quot;24&quot;,&quot;rq_on&quot;:false,&quot;rq_query&quot;:false}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/requests')">
-<div class="ui-check-row">
-<input id="record-requests" type="checkbox" switch role="switch" class="cn-switch" data-bind:rq_on>
-<div class="min-w-0">
-<label for="record-requests" class="ui-check-title">Record requests</label>
-<small>Off by default: paths and client addresses can be personal data.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="record-requests" name="record-requests" type="checkbox" role="switch" aria-describedby="record-requests-help" class="cn-switch" data-bind:rq_on>
+<div class="cn-toggle-text">
+<label for="record-requests" class="cn-label">Record requests</label>
+<p id="record-requests-help" class="cn-help">Off by default: paths and client addresses can be personal data.</p>
+</div>
 </div>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">Keep for<select class="cn-input" data-bind:rq_keep>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="rq_keep" class="cn-label">Keep for</label>
+<div class="cn-select">
+<select id="rq_keep" name="rq_keep" class="cn-input" data-bind:rq_keep>
 <option value="1">1 hour</option>
 <option value="6">6 hours</option>
 <option value="24">24 hours</option>
 <option value="72">3 days</option>
 <option value="168">7 days</option>
 </select>
-</label>
-<label class="cn-field cn-label">Client address<select class="cn-input" data-bind:rq_client>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="rq_client" class="cn-label">Client address</label>
+<div class="cn-select">
+<select id="rq_client" name="rq_client" class="cn-input" data-bind:rq_client>
 <option value="masked">Cut to /24 and /48</option>
 <option value="full">Full</option>
 <option value="none">Not stored</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<div class="ui-check">
-<input id="keep-query" type="checkbox" class="cn-checkbox" data-bind:rq_query>
-<label for="keep-query" class="cursor-pointer">Keep query strings (they often carry tokens)</label>
 </div>
-<p class="cn-help text-destructive" data-show="$_error !== ''" data-text="$_error" role="alert">
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="keep-query" name="keep-query" type="checkbox" class="cn-checkbox" data-bind:rq_query>
+<div class="cn-toggle-text">
+<label for="keep-query" class="cn-label">Keep query strings (they often carry tokens)</label>
+</div>
+</div>
+</div>
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-primary">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
 </div>
 </form>
-</section>
+</div>
+</div>
 <dialog data-ui="dialog" id="promote-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description" class="cn-dialog">
 <header class="cn-dialog-head">
 <div>
@@ -173,13 +226,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -215,13 +268,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -256,18 +309,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -304,15 +361,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -346,21 +405,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type storefront to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">
@@ -389,7 +452,7 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Requests</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div data-ui="notice" role="status" class="cn-notice cn-notice-info">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -403,26 +466,42 @@
 </div>
 </div>
 <search>
-<form class="ui-filter" method="get" action="/teams/1/projects/1/apps/1/requests" aria-label="Filter requests">
-<input class="cn-input ui-requests-query font-mono" type="search" name="q" value="" maxlength="500" aria-label="Text" placeholder="Find text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-<input class="cn-input ui-requests-path font-mono" type="text" name="path" value="" maxlength="2048" aria-label="Path starts with" placeholder="Path starts with /" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-<input class="cn-input ui-requests-ms" type="number" name="min_ms" value="" min="0" step="any" inputmode="numeric" aria-label="Minimum duration in milliseconds" placeholder="Min ms">
-<select class="cn-input ui-requests-pick" name="status" aria-label="Status">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<form class="ui-filter ui-requests-filter" method="get" action="/teams/1/projects/1/apps/1/requests" aria-label="Filter requests">
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-sr">Text</span>
+<input name="q" type="search" value="" placeholder="Find text" class="cn-search-input font-mono" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+</label>
+<div data-ui="input" class="cn-field">
+<label for="path" class="cn-label">Path starts with</label>
+<input id="path" name="path" type="text" value="" placeholder="Path starts with /" autocomplete="off" class="cn-input font-mono" maxlength="2048" autocapitalize="none" autocorrect="off" spellcheck="false">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="min_ms" class="cn-label">Minimum duration in milliseconds</label>
+<input id="min_ms" name="min_ms" type="number" value="" placeholder="Min ms" class="cn-input" min="0" step="any" inputmode="numeric">
+</div>
+<div data-ui="select" class="cn-field">
+<label for="status" class="cn-label">Status</label>
+<div class="cn-select">
+<select id="status" name="status" class="cn-input">
 <option value="" selected>All statuses</option>
 <option value="2xx">2xx</option>
 <option value="3xx">3xx</option>
 <option value="4xx">4xx</option>
 <option value="5xx">5xx</option>
 </select>
-<select class="cn-input ui-requests-pick" name="method" aria-label="Method">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="method" class="cn-label">Method</label>
+<div class="cn-select">
+<select id="method" name="method" class="cn-input">
 <option value="" selected>All methods</option>
 <option value="GET">GET</option>
 <option value="POST">POST</option>
@@ -432,21 +511,36 @@
 <option value="HEAD">HEAD</option>
 <option value="OPTIONS">OPTIONS</option>
 </select>
-<select class="cn-input ui-requests-pick" name="range" aria-label="Range">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="range" class="cn-label">Range</label>
+<div class="cn-select">
+<select id="range" name="range" class="cn-input">
 <option value="15m">Last 15 minutes</option>
 <option value="1h" selected>Last hour</option>
 <option value="24h">Last 24 hours</option>
 <option value="7d">Last 7 days</option>
 </select>
-<div class="ui-check">
-<input id="requests-tail" type="checkbox" class="cn-checkbox" name="tail" value="1">
-<label for="requests-tail" class="cursor-pointer">Live tail</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<button type="submit" class="cn-button cn-button-secondary">Search</button>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="requests-tail" name="tail" type="checkbox" value="1" class="cn-checkbox">
+<div class="cn-toggle-text">
+<label for="requests-tail" class="cn-label">Live tail</label>
+</div>
+</div>
+</div>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Search</span>
+</button>
 </form>
 </search>
 <div id="requests-results" class="flex min-w-0 flex-col gap-4">
@@ -468,11 +562,16 @@
 <dd>—</dd>
 </div>
 </dl>
-<section class="ui-box" aria-labelledby="requests-title">
-<h2 id="requests-title" class="ui-box-title">Requests</h2>
-<div class="cn-table cn-table-stacked">
+<div data-ui="card" class="cn-card" role="region" aria-label="Requests">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Requests</h2>
+</div>
+</div>
+<div class="cn-card-body">
+<div data-ui="table" role="region" aria-label="Requests, newest first, times in UTC" tabindex="0" class="cn-table cn-table-stacked">
 <table>
-<caption class="ui-visually-hidden">Requests, newest first, times in UTC</caption>
+<caption class="cn-sr">Requests, newest first, times in UTC</caption>
 <thead>
 <tr>
 <th scope="col">Time (UTC)</th>
@@ -485,21 +584,24 @@
 </tr>
 </thead>
 <tbody>
-<tr>
-<td colspan="7">No requests match.</td>
-</tr>
 </tbody>
 </table>
 </div>
-</section>
+<p class="cn-help">No requests match.</p>
 </div>
-<section class="ui-box" aria-labelledby="recording-title">
+</div>
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Recording">
+<div class="cn-card-head">
 <div>
-<h2 id="recording-title" class="ui-box-title">Recording</h2>
-<p class="ui-box-sub">Per application. The proxy writes the log, so the application changes nothing.</p>
+<h2 class="cn-card-title">Recording</h2>
+<p class="cn-card-text">Per application. The proxy writes the log, so the application changes nothing.</p>
 </div>
+</div>
+<div class="cn-card-body">
 <p class="text-sm">Requests are not recorded. Only people who can update the application may change this.</p>
-</section>
+</div>
+</div>
 </div>
 </div>
 </main>
@@ -510,7 +612,7 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Requests</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div data-ui="notice" role="status" class="cn-notice cn-notice-info">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -524,26 +626,42 @@
 </div>
 </div>
 <search>
-<form class="ui-filter" method="get" action="/teams/1/projects/1/apps/2/requests" aria-label="Filter requests">
-<input class="cn-input ui-requests-query font-mono" type="search" name="q" value="" maxlength="500" aria-label="Text" placeholder="Find text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-<input class="cn-input ui-requests-path font-mono" type="text" name="path" value="" maxlength="2048" aria-label="Path starts with" placeholder="Path starts with /" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-<input class="cn-input ui-requests-ms" type="number" name="min_ms" value="" min="0" step="any" inputmode="numeric" aria-label="Minimum duration in milliseconds" placeholder="Min ms">
-<select class="cn-input ui-requests-pick" name="status" aria-label="Status">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<form class="ui-filter ui-requests-filter" method="get" action="/teams/1/projects/1/apps/2/requests" aria-label="Filter requests">
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-sr">Text</span>
+<input name="q" type="search" value="" placeholder="Find text" class="cn-search-input font-mono" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+</label>
+<div data-ui="input" class="cn-field">
+<label for="path" class="cn-label">Path starts with</label>
+<input id="path" name="path" type="text" value="" placeholder="Path starts with /" autocomplete="off" class="cn-input font-mono" maxlength="2048" autocapitalize="none" autocorrect="off" spellcheck="false">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="min_ms" class="cn-label">Minimum duration in milliseconds</label>
+<input id="min_ms" name="min_ms" type="number" value="" placeholder="Min ms" class="cn-input" min="0" step="any" inputmode="numeric">
+</div>
+<div data-ui="select" class="cn-field">
+<label for="status" class="cn-label">Status</label>
+<div class="cn-select">
+<select id="status" name="status" class="cn-input">
 <option value="" selected>All statuses</option>
 <option value="2xx">2xx</option>
 <option value="3xx">3xx</option>
 <option value="4xx">4xx</option>
 <option value="5xx">5xx</option>
 </select>
-<select class="cn-input ui-requests-pick" name="method" aria-label="Method">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="method" class="cn-label">Method</label>
+<div class="cn-select">
+<select id="method" name="method" class="cn-input">
 <option value="" selected>All methods</option>
 <option value="GET">GET</option>
 <option value="POST">POST</option>
@@ -553,21 +671,36 @@
 <option value="HEAD">HEAD</option>
 <option value="OPTIONS">OPTIONS</option>
 </select>
-<select class="cn-input ui-requests-pick" name="range" aria-label="Range">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="range" class="cn-label">Range</label>
+<div class="cn-select">
+<select id="range" name="range" class="cn-input">
 <option value="15m">Last 15 minutes</option>
 <option value="1h" selected>Last hour</option>
 <option value="24h">Last 24 hours</option>
 <option value="7d">Last 7 days</option>
 </select>
-<div class="ui-check">
-<input id="requests-tail" type="checkbox" class="cn-checkbox" name="tail" value="1">
-<label for="requests-tail" class="cursor-pointer">Live tail</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<button type="submit" class="cn-button cn-button-secondary">Search</button>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="requests-tail" name="tail" type="checkbox" value="1" class="cn-checkbox">
+<div class="cn-toggle-text">
+<label for="requests-tail" class="cn-label">Live tail</label>
+</div>
+</div>
+</div>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Search</span>
+</button>
 </form>
 </search>
 <div id="requests-results" class="flex min-w-0 flex-col gap-4">
@@ -589,11 +722,16 @@
 <dd>—</dd>
 </div>
 </dl>
-<section class="ui-box" aria-labelledby="requests-title">
-<h2 id="requests-title" class="ui-box-title">Requests</h2>
-<div class="cn-table cn-table-stacked">
+<div data-ui="card" class="cn-card" role="region" aria-label="Requests">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Requests</h2>
+</div>
+</div>
+<div class="cn-card-body">
+<div data-ui="table" role="region" aria-label="Requests, newest first, times in UTC" tabindex="0" class="cn-table cn-table-stacked">
 <table>
-<caption class="ui-visually-hidden">Requests, newest first, times in UTC</caption>
+<caption class="cn-sr">Requests, newest first, times in UTC</caption>
 <thead>
 <tr>
 <th scope="col">Time (UTC)</th>
@@ -606,62 +744,79 @@
 </tr>
 </thead>
 <tbody>
-<tr>
-<td colspan="7">No requests match.</td>
-</tr>
 </tbody>
 </table>
 </div>
-</section>
+<p class="cn-help">No requests match.</p>
 </div>
-<section class="ui-box" aria-labelledby="recording-title">
+</div>
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Recording">
+<div class="cn-card-head">
 <div>
-<h2 id="recording-title" class="ui-box-title">Recording</h2>
-<p class="ui-box-sub">Per application. The proxy writes the log, so the application changes nothing.</p>
+<h2 class="cn-card-title">Recording</h2>
+<p class="cn-card-text">Per application. The proxy writes the log, so the application changes nothing.</p>
 </div>
+</div>
+<div class="cn-card-body">
 <form class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;rq_client&quot;:&quot;masked&quot;,&quot;rq_keep&quot;:&quot;24&quot;,&quot;rq_on&quot;:false,&quot;rq_query&quot;:false}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/requests')">
-<div class="ui-check-row">
-<input id="record-requests" type="checkbox" switch role="switch" class="cn-switch" data-bind:rq_on>
-<div class="min-w-0">
-<label for="record-requests" class="ui-check-title">Record requests</label>
-<small>Off by default: paths and client addresses can be personal data.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="record-requests" name="record-requests" type="checkbox" role="switch" aria-describedby="record-requests-help" class="cn-switch" data-bind:rq_on>
+<div class="cn-toggle-text">
+<label for="record-requests" class="cn-label">Record requests</label>
+<p id="record-requests-help" class="cn-help">Off by default: paths and client addresses can be personal data.</p>
+</div>
 </div>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">Keep for<select class="cn-input" data-bind:rq_keep>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="rq_keep" class="cn-label">Keep for</label>
+<div class="cn-select">
+<select id="rq_keep" name="rq_keep" class="cn-input" data-bind:rq_keep>
 <option value="1">1 hour</option>
 <option value="6">6 hours</option>
 <option value="24">24 hours</option>
 <option value="72">3 days</option>
 <option value="168">7 days</option>
 </select>
-</label>
-<label class="cn-field cn-label">Client address<select class="cn-input" data-bind:rq_client>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="rq_client" class="cn-label">Client address</label>
+<div class="cn-select">
+<select id="rq_client" name="rq_client" class="cn-input" data-bind:rq_client>
 <option value="masked">Cut to /24 and /48</option>
 <option value="full">Full</option>
 <option value="none">Not stored</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<div class="ui-check">
-<input id="keep-query" type="checkbox" class="cn-checkbox" data-bind:rq_query>
-<label for="keep-query" class="cursor-pointer">Keep query strings (they often carry tokens)</label>
 </div>
-<p class="cn-help text-destructive" data-show="$_error !== ''" data-text="$_error" role="alert">
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="keep-query" name="keep-query" type="checkbox" class="cn-checkbox" data-bind:rq_query>
+<div class="cn-toggle-text">
+<label for="keep-query" class="cn-label">Keep query strings (they often carry tokens)</label>
+</div>
+</div>
+</div>
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-primary">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
 </div>
 </form>
-</section>
+</div>
+</div>
 <dialog data-ui="dialog" id="promote-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description" class="cn-dialog">
 <header class="cn-dialog-head">
 <div>
@@ -679,13 +834,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -721,13 +876,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -762,18 +917,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -810,15 +969,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -852,21 +1013,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type worker to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">
@@ -895,7 +1060,7 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Requests</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div data-ui="notice" role="status" class="cn-notice cn-notice-info">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -909,26 +1074,42 @@
 </div>
 </div>
 <search>
-<form class="ui-filter" method="get" action="/teams/1/projects/1/apps/3/requests" aria-label="Filter requests">
-<input class="cn-input ui-requests-query font-mono" type="search" name="q" value="" maxlength="500" aria-label="Text" placeholder="Find text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-<input class="cn-input ui-requests-path font-mono" type="text" name="path" value="" maxlength="2048" aria-label="Path starts with" placeholder="Path starts with /" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
-<input class="cn-input ui-requests-ms" type="number" name="min_ms" value="" min="0" step="any" inputmode="numeric" aria-label="Minimum duration in milliseconds" placeholder="Min ms">
-<select class="cn-input ui-requests-pick" name="status" aria-label="Status">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<form class="ui-filter ui-requests-filter" method="get" action="/teams/1/projects/1/apps/3/requests" aria-label="Filter requests">
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-sr">Text</span>
+<input name="q" type="search" value="" placeholder="Find text" class="cn-search-input font-mono" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+</label>
+<div data-ui="input" class="cn-field">
+<label for="path" class="cn-label">Path starts with</label>
+<input id="path" name="path" type="text" value="" placeholder="Path starts with /" autocomplete="off" class="cn-input font-mono" maxlength="2048" autocapitalize="none" autocorrect="off" spellcheck="false">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="min_ms" class="cn-label">Minimum duration in milliseconds</label>
+<input id="min_ms" name="min_ms" type="number" value="" placeholder="Min ms" class="cn-input" min="0" step="any" inputmode="numeric">
+</div>
+<div data-ui="select" class="cn-field">
+<label for="status" class="cn-label">Status</label>
+<div class="cn-select">
+<select id="status" name="status" class="cn-input">
 <option value="" selected>All statuses</option>
 <option value="2xx">2xx</option>
 <option value="3xx">3xx</option>
 <option value="4xx">4xx</option>
 <option value="5xx">5xx</option>
 </select>
-<select class="cn-input ui-requests-pick" name="method" aria-label="Method">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="method" class="cn-label">Method</label>
+<div class="cn-select">
+<select id="method" name="method" class="cn-input">
 <option value="" selected>All methods</option>
 <option value="GET">GET</option>
 <option value="POST">POST</option>
@@ -938,21 +1119,36 @@
 <option value="HEAD">HEAD</option>
 <option value="OPTIONS">OPTIONS</option>
 </select>
-<select class="cn-input ui-requests-pick" name="range" aria-label="Range">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="range" class="cn-label">Range</label>
+<div class="cn-select">
+<select id="range" name="range" class="cn-input">
 <option value="15m">Last 15 minutes</option>
 <option value="1h" selected>Last hour</option>
 <option value="24h">Last 24 hours</option>
 <option value="7d">Last 7 days</option>
 </select>
-<div class="ui-check">
-<input id="requests-tail" type="checkbox" class="cn-checkbox" name="tail" value="1">
-<label for="requests-tail" class="cursor-pointer">Live tail</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<button type="submit" class="cn-button cn-button-secondary">Search</button>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="requests-tail" name="tail" type="checkbox" value="1" class="cn-checkbox">
+<div class="cn-toggle-text">
+<label for="requests-tail" class="cn-label">Live tail</label>
+</div>
+</div>
+</div>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Search</span>
+</button>
 </form>
 </search>
 <div id="requests-results" class="flex min-w-0 flex-col gap-4">
@@ -974,11 +1170,16 @@
 <dd>—</dd>
 </div>
 </dl>
-<section class="ui-box" aria-labelledby="requests-title">
-<h2 id="requests-title" class="ui-box-title">Requests</h2>
-<div class="cn-table cn-table-stacked">
+<div data-ui="card" class="cn-card" role="region" aria-label="Requests">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Requests</h2>
+</div>
+</div>
+<div class="cn-card-body">
+<div data-ui="table" role="region" aria-label="Requests, newest first, times in UTC" tabindex="0" class="cn-table cn-table-stacked">
 <table>
-<caption class="ui-visually-hidden">Requests, newest first, times in UTC</caption>
+<caption class="cn-sr">Requests, newest first, times in UTC</caption>
 <thead>
 <tr>
 <th scope="col">Time (UTC)</th>
@@ -991,62 +1192,79 @@
 </tr>
 </thead>
 <tbody>
-<tr>
-<td colspan="7">No requests match.</td>
-</tr>
 </tbody>
 </table>
 </div>
-</section>
+<p class="cn-help">No requests match.</p>
 </div>
-<section class="ui-box" aria-labelledby="recording-title">
+</div>
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Recording">
+<div class="cn-card-head">
 <div>
-<h2 id="recording-title" class="ui-box-title">Recording</h2>
-<p class="ui-box-sub">Per application. The proxy writes the log, so the application changes nothing.</p>
+<h2 class="cn-card-title">Recording</h2>
+<p class="cn-card-text">Per application. The proxy writes the log, so the application changes nothing.</p>
 </div>
+</div>
+<div class="cn-card-body">
 <form class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;rq_client&quot;:&quot;masked&quot;,&quot;rq_keep&quot;:&quot;24&quot;,&quot;rq_on&quot;:false,&quot;rq_query&quot;:false}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/requests')">
-<div class="ui-check-row">
-<input id="record-requests" type="checkbox" switch role="switch" class="cn-switch" data-bind:rq_on>
-<div class="min-w-0">
-<label for="record-requests" class="ui-check-title">Record requests</label>
-<small>Off by default: paths and client addresses can be personal data.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="record-requests" name="record-requests" type="checkbox" role="switch" aria-describedby="record-requests-help" class="cn-switch" data-bind:rq_on>
+<div class="cn-toggle-text">
+<label for="record-requests" class="cn-label">Record requests</label>
+<p id="record-requests-help" class="cn-help">Off by default: paths and client addresses can be personal data.</p>
+</div>
 </div>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">Keep for<select class="cn-input" data-bind:rq_keep>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="rq_keep" class="cn-label">Keep for</label>
+<div class="cn-select">
+<select id="rq_keep" name="rq_keep" class="cn-input" data-bind:rq_keep>
 <option value="1">1 hour</option>
 <option value="6">6 hours</option>
 <option value="24">24 hours</option>
 <option value="72">3 days</option>
 <option value="168">7 days</option>
 </select>
-</label>
-<label class="cn-field cn-label">Client address<select class="cn-input" data-bind:rq_client>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="rq_client" class="cn-label">Client address</label>
+<div class="cn-select">
+<select id="rq_client" name="rq_client" class="cn-input" data-bind:rq_client>
 <option value="masked">Cut to /24 and /48</option>
 <option value="full">Full</option>
 <option value="none">Not stored</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<div class="ui-check">
-<input id="keep-query" type="checkbox" class="cn-checkbox" data-bind:rq_query>
-<label for="keep-query" class="cursor-pointer">Keep query strings (they often carry tokens)</label>
 </div>
-<p class="cn-help text-destructive" data-show="$_error !== ''" data-text="$_error" role="alert">
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="keep-query" name="keep-query" type="checkbox" class="cn-checkbox" data-bind:rq_query>
+<div class="cn-toggle-text">
+<label for="keep-query" class="cn-label">Keep query strings (they often carry tokens)</label>
+</div>
+</div>
+</div>
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-primary">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
 </div>
 </form>
-</section>
+</div>
+</div>
 <dialog data-ui="dialog" id="promote-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description" class="cn-dialog">
 <header class="cn-dialog-head">
 <div>
@@ -1064,13 +1282,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -1106,13 +1324,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -1147,18 +1365,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -1195,15 +1417,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -1237,21 +1461,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type preview to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">

@@ -6,17 +6,17 @@
 //! The card says what a preview gets, in one screen: a fresh empty database, only the
 //! variables marked "available to previews", caps lower than production.
 
-use chadcn::{Attributes, Label};
-use chadcn_components::button::{Button, Size};
-use chadcn_components::disclosure::Disclosure;
-use chadcn_components::field::{Input, SelectField};
-use maud::Render;
 use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::disclosure::Disclosure;
+use chadcn_components::field::{Input, SelectField};
+use maud::Render;
 use maud::{Markup, html};
 use serde_json::{Value, json};
 
@@ -92,7 +92,12 @@ fn wildcard_fields(view: &View) -> Markup {
 	let providers: Vec<(String, String)> = view
 		.providers
 		.iter()
-		.map(|p| (p.id.to_string(), format!("{} ({})", p.name, p.zones.join(", "))))
+		.map(|p| {
+			(
+				p.id.to_string(),
+				format!("{} ({})", p.name, p.zones.join(", ")),
+			)
+		})
 		.collect();
 	let provider = providers.iter().fold(
 		SelectField::new(Label("DNS provider"), "pv_provider")

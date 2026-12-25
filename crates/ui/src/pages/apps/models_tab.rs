@@ -4,15 +4,15 @@
 //! Linking is done from the model's own page (it owns the key, the served name and the
 //! preview of what changes), so the button here leads there.
 
-use chadcn::{Attributes, Id};
-use chadcn_components::button::{Button, Size, Variant};
-use chadcn_components::icon as glyph;
-use maud::Render;
 use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::icon as glyph;
+use maud::Render;
 use maud::{Markup, html};
 
 use super::{Tab, app_url, bleed_card, load, mcp_tab, page, titled};
@@ -153,9 +153,21 @@ fn usage_card(app: &ApplicationView, used: &AppUsage) -> Markup {
 		stat_strip(
 			"Model usage",
 			&[
-				Stat { label: "Requests", value: &requests, sub: None },
-				Stat { label: "Tokens in", value: &input, sub: None },
-				Stat { label: "Tokens out", value: &output, sub: None },
+				Stat {
+					label: "Requests",
+					value: &requests,
+					sub: None,
+				},
+				Stat {
+					label: "Tokens in",
+					value: &input,
+					sub: None,
+				},
+				Stat {
+					label: "Tokens out",
+					value: &output,
+					sub: None,
+				},
 			],
 		),
 	)

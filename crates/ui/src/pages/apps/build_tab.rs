@@ -5,23 +5,21 @@
 //! service authorizes and scopes: reading needs `read application`, saving `update
 //! application`; someone who may not save sees the same facts as text.
 
-use chadcn::{Attributes, Label};
-use chadcn_components::choice::Checkbox;
-use chadcn_components::field::{Input, SelectField, TextArea};
-use maud::Render;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, SelectField, TextArea};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::form::HELP;
-use super::{
-	AppPath, Tab, app_url, header, load, page, switch_row, titled, toast_ok,
-};
+use super::{AppPath, Tab, app_url, header, load, page, switch_row, titled, toast_ok};
 use crate::components::{later_controls, radio_card, save_bar, save_bar_saved, soon_tag};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
@@ -136,25 +134,29 @@ fn source_card(app: &ApplicationView) -> Markup {
 	} else {
 		"Push a folder from your terminal. The last upload is what runs.".to_owned()
 	};
-	titled("Source", None, html! {
-			div class="flex flex-col gap-4" {
-				fieldset class="ui-choice-grid" disabled {
-					legend class="sr-only" { "Source" }
-					@for (value, title, hint, checked) in [
-						("git", "Git repository", git_hint.as_str(), kind == SourceKind::Git),
-						("image", "Container image", image_hint.as_str(), kind == SourceKind::Image),
-						("upload", "Upload with podkit up", upload_hint.as_str(), kind == SourceKind::Upload),
-					] {
-						(radio_card("source", value, title, Some(hint), checked, None))
+	titled(
+		"Source",
+		None,
+		html! {
+				div class="flex flex-col gap-4" {
+					fieldset class="ui-choice-grid" disabled {
+						legend class="sr-only" { "Source" }
+						@for (value, title, hint, checked) in [
+							("git", "Git repository", git_hint.as_str(), kind == SourceKind::Git),
+							("image", "Container image", image_hint.as_str(), kind == SourceKind::Image),
+							("upload", "Upload with podkit up", upload_hint.as_str(), kind == SourceKind::Upload),
+						] {
+							(radio_card("source", value, title, Some(hint), checked, None))
+						}
+					}
+					p class="cn-help" {
+						"The source is chosen when an application is created and can't be changed."
+						@if kind == SourceKind::Upload { " `podkit up` deploys this one: it has no webhook, auto-deploy or previews." }
+						@if kind == SourceKind::Image { " This application runs a registry image, so there is nothing to build: pulling it is part of the deploy." }
 					}
 				}
-				p class="cn-help" {
-					"The source is chosen when an application is created and can't be changed."
-					@if kind == SourceKind::Upload { " `podkit up` deploys this one: it has no webhook, auto-deploy or previews." }
-					@if kind == SourceKind::Image { " This application runs a registry image, so there is nothing to build: pulling it is part of the deploy." }
-				}
-			}
-	})
+		},
+	)
 }
 
 /// The timeouts the form offers, in seconds.
@@ -176,7 +178,11 @@ fn pre_deploy_card(setting: &predeploy::Settings, editable: bool) -> Markup {
 	let options: Vec<(String, &str)> = TIMEOUTS
 		.iter()
 		.map(|(secs, title)| (secs.to_string(), *title))
-		.chain(other.as_ref().map(|(secs, title)| (secs.to_string(), title.as_str())))
+		.chain(
+			other
+				.as_ref()
+				.map(|(secs, title)| (secs.to_string(), title.as_str())),
+		)
 		.collect();
 	let timeout = options.iter().fold(
 		SelectField::new(Label("Timeout"), "b_predeploy_timeout")
@@ -184,35 +190,39 @@ fn pre_deploy_card(setting: &predeploy::Settings, editable: bool) -> Markup {
 			.flag("data-bind:b_predeploy_timeout"),
 		|select, (value, title)| select.option(value, title),
 	);
-	titled("Pre-deploy", Some("For migrations and other one-time steps."), html! {
-			@if editable {
-				div class="flex flex-col gap-4" {
-					(TextArea::new(Label("Pre-deploy command"), "b_predeploy")
-						.rows(2)
-						.help("Runs with sh once per deploy, in a one-off container of the new image with the same variables and networks, before any replica starts. It mounts no volumes. For a pooled database, use the direct URL. A deploy may run it again, so it must be safe to repeat. If it fails the deploy stops and the live version keeps serving. Leave empty to skip.")
-						.class("font-mono text-sm")
-						.attr("placeholder", "sqlx migrate run")
-						.attr("autocomplete", "off")
-						.attr("autocapitalize", "none")
-						.attr("spellcheck", "false")
-						.flag("data-bind:b_predeploy"))
-					(timeout)
-				}
-			} @else {
-				dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3" {
-					div class="flex flex-col gap-1 sm:col-span-2" {
-						dt class="text-muted-foreground" { "Pre-deploy command" }
-						dd class="m-0 font-medium font-mono break-all" {
-							@if setting.command.is_empty() { "None" } @else { (setting.command) }
+	titled(
+		"Pre-deploy",
+		Some("For migrations and other one-time steps."),
+		html! {
+				@if editable {
+					div class="flex flex-col gap-4" {
+						(TextArea::new(Label("Pre-deploy command"), "b_predeploy")
+							.rows(2)
+							.help("Runs with sh once per deploy, in a one-off container of the new image with the same variables and networks, before any replica starts. It mounts no volumes. For a pooled database, use the direct URL. A deploy may run it again, so it must be safe to repeat. If it fails the deploy stops and the live version keeps serving. Leave empty to skip.")
+							.class("font-mono text-sm")
+							.attr("placeholder", "sqlx migrate run")
+							.attr("autocomplete", "off")
+							.attr("autocapitalize", "none")
+							.attr("spellcheck", "false")
+							.flag("data-bind:b_predeploy"))
+						(timeout)
+					}
+				} @else {
+					dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3" {
+						div class="flex flex-col gap-1 sm:col-span-2" {
+							dt class="text-muted-foreground" { "Pre-deploy command" }
+							dd class="m-0 font-medium font-mono break-all" {
+								@if setting.command.is_empty() { "None" } @else { (setting.command) }
+							}
+						}
+						div class="flex flex-col gap-1" {
+							dt class="text-muted-foreground" { "Timeout" }
+							dd class="m-0 font-medium" { (stored) " seconds" }
 						}
 					}
-					div class="flex flex-col gap-1" {
-						dt class="text-muted-foreground" { "Timeout" }
-						dd class="m-0 font-medium" { (stored) " seconds" }
-					}
 				}
-			}
-	})
+		},
+	)
 }
 
 /// The whole form of an application that runs a registry image: it has nothing to build.

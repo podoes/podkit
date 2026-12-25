@@ -15,9 +15,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, Size};
-use chadcn_components::field::{Input, SelectField};
+use chadcn_components::field::{Input, InputKind, SelectField};
 use datastar::axum::ReadSignals;
-use maud::{Markup, PreEscaped, Render, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -91,13 +91,11 @@ fn signals(view: &View) -> Value {
 	})
 }
 
-/// A time of day. chadcn's `Input` has no time kind, so the type is swapped.
 fn time_field(label: &str, signal: &str) -> Markup {
-	let html = Input::new(Label(label), signal)
+	Input::new(Label(label), signal)
+		.kind(InputKind::Time)
 		.attr("data-bind", signal)
 		.render()
-		.into_string();
-	PreEscaped(html.replacen("type=\"text\"", "type=\"time\"", 1))
 }
 
 fn fields() -> Markup {

@@ -6,16 +6,16 @@
 //! The page never shows the auth key: it only says whether one is stored, and links to
 //! Settings → Tailscale where it is set.
 
-use chadcn::{Attributes, Id, Label};
-use chadcn_components::button::{Button, Size, Variant};
-use chadcn_components::choice::Switch;
-use chadcn_components::field::Input;
-use maud::Render;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::choice::Switch;
+use chadcn_components::field::Input;
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 
@@ -81,7 +81,9 @@ fn expose_row(on: bool, disabled: bool, on_change: Option<&str>) -> Markup {
 	let mut switch = Switch::new(Label("Expose on the tailnet"), "tn-expose")
 		.checked(on)
 		.disabled(disabled)
-		.help("Reachable at an https address from your devices on Tailscale, with no public route.");
+		.help(
+			"Reachable at an https address from your devices on Tailscale, with no public route.",
+		);
 	if let Some(on_change) = on_change {
 		switch = switch.attr("data-on:change", on_change);
 	}

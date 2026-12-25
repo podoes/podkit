@@ -20,8 +20,7 @@ use serde::Deserialize;
 
 use super::app_url;
 use super::header::fail;
-use super::icons::ARROW_RIGHT;
-use crate::components::{Tone, badge, dialog, signal_error};
+use crate::components::{Tone, badge, dialog, glyph, signal_error};
 use crate::extract::TeamCtx;
 use crate::sse;
 use crate::sse::js_string;
@@ -124,7 +123,7 @@ fn move_button(base: &str, plan: &Plan, c: &Candidate) -> Markup {
 	Button::new(&format!("Move to {}", c.server.name))
 		.variant(Variant::Primary)
 		.size(Size::Small)
-		.icon(ARROW_RIGHT)
+		.icon(glyph("arrow-right"))
 		.attr("data-on:click", post)
 		.flag("data-indicator:_acting")
 		.attr("data-attr:disabled", disabled)
@@ -144,7 +143,11 @@ fn destination_field(plan: &Plan) -> Markup {
 			}
 		};
 	}
-	let ids: Vec<String> = plan.destinations.iter().map(|d| d.id.0.to_string()).collect();
+	let ids: Vec<String> = plan
+		.destinations
+		.iter()
+		.map(|d| d.id.0.to_string())
+		.collect();
 	plan.destinations
 		.iter()
 		.zip(&ids)

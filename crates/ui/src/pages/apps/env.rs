@@ -23,11 +23,10 @@ use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::icons::{FILE_TEXT, LAYERS};
 use super::{AppPath, Tab, app_url, bleed_card, close_dialog, closer, load, page, saved_slot};
 use crate::components::{
-	BannerKind, Tone, badge, dialog, empty_state, later_notice, notice, signal_error, soon_tag,
-	table,
+	BannerKind, Tone, badge, dialog, empty_state, glyph, later_notice, notice, signal_error,
+	soon_tag, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -470,7 +469,9 @@ fn inherited_card(inherited: &[Inherited]) -> Markup {
 		}
 	};
 	bleed_card("Inherited variables", list)
-		.description("Set once for the team, project or environment. A variable of the same name set here wins.")
+		.description(
+			"Set once for the team, project or environment. A variable of the same name set here wins.",
+		)
 		.render()
 }
 
@@ -578,9 +579,9 @@ async fn env_page(
 			div class="ui-page-actions" {
 				@if can_create {
 					(Button::new("Add variable").variant(Variant::Primary).icon(glyph::PLUS).opens(Id::new(ADD)))
-					(Button::new("Edit as .env").icon(FILE_TEXT).opens(Id::new("env-bulk")))
+					(Button::new("Edit as .env").icon(glyph("file-text")).opens(Id::new("env-bulk")))
 				}
-				(Button::link("Shared variables", &shared).icon(LAYERS))
+				(Button::link("Shared variables", &shared).icon(glyph("layers")))
 				// Values are write-only in this version, so there is nothing to reveal yet.
 				div class="ui-env-reveal" {
 					(Checkbox::new(Label("Reveal values"), "env-reveal").disabled(true).help(soon_tag()))

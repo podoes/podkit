@@ -13,10 +13,9 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::select_of;
 use crate::components::copy_field;
 use crate::extract::TeamCtx;
-use crate::pages::server_pick::Picks;
+use crate::pages::server_pick::{Picks, with_servers};
 use podkit_core::applications::service::{AppInput, ApplicationView};
 use podkit_core::applications::{BuildStrategy, SourceKind};
 use podkit_core::auth::permission::{Action, Resource};
@@ -311,6 +310,7 @@ pub(super) fn registry_hint(app: Option<&ApplicationView>) -> Markup {
 /// Name and slug; with `servers` also where to run (a created application cannot move).
 /// With `derive_slug` the slug follows the name until someone edits it.
 pub(super) fn identity_fields(picks: Option<&Picks>, derive_slug: bool) -> Markup {
+	let choices = picks.map(Picks::choices).unwrap_or_default();
 	let derive = "if (!$_slugEdited) $slug = $name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)";
 	let mut name = Input::new(Label("Name"), "name")
 		.required()
@@ -321,7 +321,9 @@ pub(super) fn identity_fields(picks: Option<&Picks>, derive_slug: bool) -> Marku
 		.required()
 		.autocomplete("off")
 		.placeholder("my-app")
-		.help("Part of the public hostname. Lowercase letters, digits and hyphens; unique per server.")
+		.help(
+			"Part of the public hostname. Lowercase letters, digits and hyphens; unique per server.",
+		)
 		.class("font-mono")
 		.attr("maxlength", 60)
 		.attr("spellcheck", "false")
@@ -341,11 +343,11 @@ pub(super) fn identity_fields(picks: Option<&Picks>, derive_slug: bool) -> Marku
 		}
 		@if let Some(picks) = picks {
 			div class="flex flex-col gap-1" {
-				(select_of(
+				(with_servers(
 					SelectField::new(Label("Server"), "server_id")
 						.required()
 						.flag("data-bind:server_id"),
-					&picks.options(),
+					&choices,
 				))
 				@if !picks.any_active() {
 					span class="text-xs font-normal text-destructive" { "No server is active, so nothing can be deployed yet. Check the Servers page." }

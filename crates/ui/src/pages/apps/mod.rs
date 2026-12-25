@@ -20,12 +20,9 @@ use chadcn_components::button::{Button, Size};
 use chadcn_components::card::Card;
 use chadcn_components::choice::Switch;
 use chadcn_components::disclosure::Disclosure;
-use chadcn_components::field::SelectField;
-use maud::{Markup, PreEscaped, Render, html};
+use maud::{Markup, Render, html};
 
-use crate::components::{
-	BannerKind, LogoSize, dropdown_menu, icon, logo, menu_label, notice,
-};
+use crate::components::{BannerKind, LogoSize, dropdown_menu, icon, logo, menu_label, notice};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::shell::nav::{self, NavItem, PlaceGroup};
@@ -63,7 +60,6 @@ mod general;
 mod git_tab;
 mod header;
 mod health;
-pub(crate) mod icons;
 mod logs;
 mod mcp_tab;
 mod models_tab;
@@ -552,7 +548,8 @@ async fn page(
 				(Disclosure::new(
 					Label("Activity: who changed this application, and when"),
 					crate::components::activity_card(ctx.team.id, events, all),
-				))
+				)
+				.class("ui-app-activity"))
 			}
 			(header::dialogs(ctx, app))
 		}
@@ -643,17 +640,8 @@ fn field_card(title: &str, description: Option<&str>, fields: &Markup) -> Markup
 	)
 }
 
-/// `select` around `<option>`s it can't be given one by one, such as disabled ones.
-fn select_of(select: SelectField<'_>, options: &Markup) -> Markup {
-	PreEscaped(select.render().into_string().replacen(
-		"</select>",
-		&format!("{}</select>", options.0),
-		1,
-	))
-}
-
 /// A card whose content is a list or table that reaches its edges.
-fn bleed_card<'a>(title: &'a str, body: Markup) -> Card<'a> {
+fn bleed_card(title: &str, body: Markup) -> Card<'_> {
 	Card::new()
 		.flush()
 		.class("ui-card-bleed")

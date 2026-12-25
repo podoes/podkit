@@ -21,9 +21,8 @@ use chadcn_components::menu::{Item, Menu};
 use maud::{Markup, Render, html};
 use serde_json::json;
 
-use super::icons::{ARROW_UP_RIGHT, REFRESH, ROCKET, SERVER, SQUARE, UNDO};
 use super::{AppPath, app_url, chrome, phone_head};
-use crate::components::{Status as Shape, dialog, icon, signal_error};
+use crate::components::{Status as Shape, dialog, glyph, icon, signal_error};
 use crate::extract::TeamCtx;
 use crate::pages::security;
 use crate::sse::js_string;
@@ -69,7 +68,7 @@ pub(super) fn deployment_url(base: &str, id: podkit_core::ids::DeploymentId) -> 
 fn deploy_button(base: &str) -> Markup {
 	Button::new("Deploy")
 		.variant(Variant::Primary)
-		.icon(ROCKET)
+		.icon(glyph("rocket"))
 		.opens(Id::new(super::deploy_diff::DIALOG))
 		.attr("data-on:click", super::deploy_diff::open_action(base))
 		.render()
@@ -84,7 +83,7 @@ fn open_dialog(id: &str) -> String {
 
 /// Rolls back to `target`, the newest build that is not live; disabled when there is none.
 fn roll_back_button(target: Option<&DeploymentView>) -> Markup {
-	let button = Button::new("Roll back").icon(UNDO);
+	let button = Button::new("Roll back").icon(glyph("undo-2"));
 	match target {
 		Some(target) => button
 			.opens(Id::new("rollback-dialog"))
@@ -121,7 +120,7 @@ fn actions(ctx: &TeamCtx, app: &ApplicationView, rollback_to: Option<&Deployment
 			.icon_only(glyph::ELLIPSIS)
 			.heading("Application");
 		if can_create {
-			let item = Item::button("Restart").icon(REFRESH);
+			let item = Item::button("Restart").icon(glyph("refresh-cw"));
 			menu = menu.item(if can_restart {
 				item.attr("data-on:click", post("restart"))
 			} else {
@@ -131,14 +130,14 @@ fn actions(ctx: &TeamCtx, app: &ApplicationView, rollback_to: Option<&Deployment
 		if can_stop && running {
 			menu = menu.item(
 				Item::button("Stop")
-					.icon(SQUARE)
+					.icon(glyph("square"))
 					.danger()
 					.class("ui-app-collapsed")
 					.attr("data-on:click", post("stop")),
 			);
 		}
 		if can_create {
-			let item = Item::button("Promote").icon(ARROW_UP_RIGHT);
+			let item = Item::button("Promote").icon(glyph("arrow-up-right"));
 			// Only a running release has an image to promote.
 			menu = menu.item(if running {
 				item.opens(Id::new(super::promote::DIALOG))
@@ -150,7 +149,7 @@ fn actions(ctx: &TeamCtx, app: &ApplicationView, rollback_to: Option<&Deployment
 		if can_move {
 			menu = menu.item(
 				Item::button("Move to another server")
-					.icon(SERVER)
+					.icon(glyph("server"))
 					.opens(Id::new(super::move_app::DIALOG))
 					.attr("data-on:click", super::move_app::open_action(&base)),
 			);
@@ -174,7 +173,7 @@ fn actions(ctx: &TeamCtx, app: &ApplicationView, rollback_to: Option<&Deployment
 	});
 	let stop = Button::new("Stop")
 		.variant(Variant::Ghost)
-		.icon(SQUARE)
+		.icon(glyph("square"))
 		.class("ui-app-secondary");
 	html! {
 		div class="ui-app-actions" {
@@ -423,8 +422,7 @@ pub fn dialogs(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 	let delete_anyway = format!("$force = true; {delete}");
 	let busy_or_unconfirmed = format!("$_deleting || $confirm !== {}", js_string(&app.slug));
 	let confirm_label = format!("Type {} to confirm", app.slug);
-	let (rollback_dialog, delete_dialog) =
-		(Id::new("rollback-dialog"), Id::new("delete-dialog"));
+	let (rollback_dialog, delete_dialog) = (Id::new("rollback-dialog"), Id::new("delete-dialog"));
 	html! {
 		(super::promote::dialog_for(ctx))
 		(super::move_app::dialog_for(ctx))

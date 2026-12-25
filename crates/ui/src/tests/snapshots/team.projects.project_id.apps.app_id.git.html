@@ -4,11 +4,11 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Git</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;fz_eday&quot;:&quot;0&quot;,&quot;fz_etime&quot;:&quot;08:00&quot;,&quot;fz_from&quot;:&quot;&quot;,&quot;fz_kind&quot;:&quot;recurring&quot;,&quot;fz_note&quot;:&quot;&quot;,&quot;fz_offset&quot;:&quot;0&quot;,&quot;fz_sday&quot;:&quot;4&quot;,&quot;fz_stime&quot;:&quot;16:00&quot;,&quot;fz_to&quot;:&quot;&quot;}">
 <form class="flex flex-col gap-6" data-signals="{&quot;ad_anyway&quot;:false,&quot;ad_branches&quot;:&quot;main&quot;,&quot;ad_enabled&quot;:true,&quot;ad_paths&quot;:&quot;&quot;,&quot;ad_status&quot;:true,&quot;ad_tags&quot;:false,&quot;ad_timeout&quot;:&quot;15&quot;,&quot;ad_wait&quot;:false}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/git')">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Repository</h2>
@@ -28,48 +28,67 @@
 <p class="font-medium break-all">shop/storefront</p>
 <p class="cn-help">Cloned by URL</p>
 </div>
-<a href="/teams/1/projects/1/apps/1/settings" class="cn-button cn-button-secondary cn-button-sm">Change</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/1/settings" class="cn-button cn-button-secondary cn-button-sm">
+<span>Change</span>
+</a>
 </div>
 <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">Branch<input class="cn-input font-mono" type="text" readonly value="main">
-<span class="cn-help">Which ref is built is set with Change.</span>
-</label>
-<label class="cn-field cn-label">
-<span class="flex items-center gap-2">Base directory<span class="ui-later-tag">Soon</span>
-</span>
-<input class="cn-input font-mono" type="text" disabled value="/">
-<span class="cn-help">The repository's root is built. Building a folder inside it is coming later.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="branch" class="cn-label">Branch</label>
+<input id="branch" name="branch" type="text" value="main" aria-describedby="branch-help" class="cn-input font-mono" readonly>
+<p id="branch-help" class="cn-help">Which ref is built is set with Change.</p>
 </div>
-<div class="ui-check-row">
-<input id="ad-enabled" type="checkbox" switch role="switch" class="cn-switch" data-bind="ad_enabled">
-<div class="min-w-0">
-<label for="ad-enabled" class="ui-check-title">Deploy on every push to main</label>
+<div data-ui="input" class="cn-field">
+<label for="base_directory" class="cn-label">Base directory</label>
+<input id="base_directory" name="base_directory" type="text" value="/" aria-describedby="base_directory-help" disabled class="cn-input font-mono">
+<p id="base_directory-help" class="cn-help">The repository's root is built. Building a folder inside it is coming later. <span class="ui-later-tag">Soon</span>
+</p>
+</div>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="ad-enabled" name="ad-enabled" type="checkbox" role="switch" class="cn-switch" data-bind="ad_enabled">
+<div class="cn-toggle-text">
+<label for="ad-enabled" class="cn-label">Deploy on every push to main</label>
+</div>
 </div>
 </div>
 <div class="flex flex-col gap-4" data-show="$ad_enabled">
 <p class="cn-help">A commit with [skip deploy], [skip ci] or [ci skip] in its message never deploys.</p>
-<label class="cn-field cn-label">Watch paths<textarea class="cn-input cn-textarea font-mono text-sm font-mono" rows="3" placeholder="api/**
-!docs/**" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:ad_paths>
+<div data-ui="textarea" class="cn-field">
+<label for="ad_paths" class="cn-label">Watch paths</label>
+<textarea id="ad_paths" name="ad_paths" rows="3" aria-describedby="ad_paths-help" class="cn-input cn-textarea font-mono text-sm" placeholder="api/**
+!docs/**" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="ad_paths">
 </textarea>
-<span class="cn-help">Only pushes that touch these paths deploy. Empty means everything. One pattern per line, <code class="font-mono">!</code> in front to leave files out.</span>
-</label>
-<details class="ui-disclosure">
-<summary>Branches, tags and checks</summary>
-<div class="flex flex-col gap-4 pt-4">
-<label class="cn-field cn-label">Branches<textarea class="cn-input cn-textarea font-mono text-sm font-mono" rows="2" placeholder="main
-release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:ad_branches>
+<p id="ad_paths-help" class="cn-help">Only pushes that touch these paths deploy. Empty means everything. One pattern per line, <code class="font-mono">!</code> in front to leave files out.</p>
+</div>
+<details data-ui="disclosure" class="cn-disclosure">
+<summary class="cn-disclosure-line">
+<span>Branches, tags and checks</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
+<div class="flex flex-col gap-4">
+<div data-ui="textarea" class="cn-field">
+<label for="ad_branches" class="cn-label">Branches</label>
+<textarea id="ad_branches" name="ad_branches" rows="2" aria-describedby="ad_branches-help" class="cn-input cn-textarea font-mono text-sm" placeholder="main
+release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="ad_branches">
 </textarea>
-<span class="cn-help">One pattern per line; <code class="font-mono">*</code> stays in one path segment, <code class="font-mono">**</code> crosses them. Empty means the branch this application follows. A push to one of these deploys the application's own ref.</span>
-</label>
-<div class="ui-check-row">
-<input id="ad-tags" type="checkbox" switch role="switch" class="cn-switch" data-bind="ad_tags">
-<div class="min-w-0">
-<label for="ad-tags" class="ui-check-title">Tag pushes count too</label>
-<small>Tags are matched against the same patterns.</small>
+<p id="ad_branches-help" class="cn-help">One pattern per line; <code class="font-mono">*</code> stays in one path segment, <code class="font-mono">**</code> crosses them. Empty means the branch this application follows. A push to one of these deploys the application's own ref.</p>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="ad-tags" name="ad-tags" type="checkbox" role="switch" aria-describedby="ad-tags-help" class="cn-switch" data-bind="ad_tags">
+<div class="cn-toggle-text">
+<label for="ad-tags" class="cn-label">Tag pushes count too</label>
+<p id="ad-tags-help" class="cn-help">Tags are matched against the same patterns.</p>
+</div>
 </div>
 </div>
 <p class="text-sm text-muted-foreground">This application is not cloned through a git provider, so podkit can't read checks or post a status. Connect a provider under Git providers and create the application from it.</p>
+</div>
 </div>
 </details>
 </div>
@@ -103,7 +122,7 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 </div>
 </form>
 <div id="autodeploy-freezes">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Freeze windows</h2>
@@ -119,25 +138,36 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <span class="text-muted-foreground break-words">weekend</span>
 </span>
 <span class="flex items-center gap-3">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/apps/1/git/freezes/1/remove')">Remove</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/apps/1/git/freezes/1/remove')">
+<span>Remove</span>
+</button>
 </span>
 </li>
 </ul>
-<details class="ui-disclosure">
-<summary>Add a freeze</summary>
-<form class="flex flex-col gap-4 pt-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/git/freezes')">
-<fieldset class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
-<legend class="sr-only">How often</legend>
-<div class="flex flex-wrap gap-x-6 gap-y-2">
-<label class="flex items-center gap-2 text-sm font-normal">
-<input type="radio" name="fz_kind" value="recurring" data-bind:fz_kind>Every week</label>
-<label class="flex items-center gap-2 text-sm font-normal">
-<input type="radio" name="fz_kind" value="once" data-bind:fz_kind>Once</label>
+<details data-ui="disclosure" class="cn-disclosure">
+<summary class="cn-disclosure-line">
+<span>Add a freeze</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/git/freezes')">
+<fieldset data-ui="segmented" class="cn-field cn-fieldset">
+<legend class="cn-sr">How often</legend>
+<div class="cn-segments">
+<label class="cn-segment">
+<input type="radio" name="fz_kind" value="recurring" checked class="cn-segment-input" data-bind:fz_kind>Every week</label>
+<label class="cn-segment">
+<input type="radio" name="fz_kind" value="once" class="cn-segment-input" data-bind:fz_kind>Once</label>
 </div>
 </fieldset>
 <div class="flex flex-col gap-4" data-show="$fz_kind === 'recurring'">
 <div class="ui-pair">
-<label class="cn-field cn-label">From<select class="cn-input" data-bind:fz_sday>
+<div data-ui="select" class="cn-field">
+<label for="fz_sday" class="cn-label">From</label>
+<div class="cn-select">
+<select id="fz_sday" name="fz_sday" class="cn-input" data-bind="fz_sday">
 <option value="0">Monday</option>
 <option value="1">Tuesday</option>
 <option value="2">Wednesday</option>
@@ -146,12 +176,21 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <option value="5">Saturday</option>
 <option value="6">Sunday</option>
 </select>
-</label>
-<label class="cn-field cn-label">at<input class="cn-input" type="time" data-bind:fz_stime>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="fz_stime" class="cn-label">at</label>
+<input id="fz_stime" name="fz_stime" type="time" class="cn-input" data-bind="fz_stime">
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Until<select class="cn-input" data-bind:fz_eday>
+<div data-ui="select" class="cn-field">
+<label for="fz_eday" class="cn-label">Until</label>
+<div class="cn-select">
+<select id="fz_eday" name="fz_eday" class="cn-input" data-bind="fz_eday">
 <option value="0">Monday</option>
 <option value="1">Tuesday</option>
 <option value="2">Wednesday</option>
@@ -160,20 +199,33 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <option value="5">Saturday</option>
 <option value="6">Sunday</option>
 </select>
-</label>
-<label class="cn-field cn-label">at<input class="cn-input" type="time" data-bind:fz_etime>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="fz_etime" class="cn-label">at</label>
+<input id="fz_etime" name="fz_etime" type="time" class="cn-input" data-bind="fz_etime">
+</div>
 </div>
 <span class="cn-help">Friday 16:00 until Monday 08:00 wraps over the weekend.</span>
 </div>
 <div class="ui-pair" data-show="$fz_kind === 'once'">
-<label class="cn-field cn-label">Starts<input class="cn-input" type="datetime-local" data-bind:fz_from>
-</label>
-<label class="cn-field cn-label">Ends<input class="cn-input" type="datetime-local" data-bind:fz_to>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="fz_from" class="cn-label">Starts</label>
+<input id="fz_from" name="fz_from" type="datetime-local" class="cn-input" data-bind="fz_from">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="fz_to" class="cn-label">Ends</label>
+<input id="fz_to" name="fz_to" type="datetime-local" class="cn-input" data-bind="fz_to">
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Clock<select class="cn-input" data-bind:fz_offset>
+<div data-ui="select" class="cn-field">
+<label for="fz_offset" class="cn-label">Clock</label>
+<div class="cn-select">
+<select id="fz_offset" name="fz_offset" aria-describedby="fz_offset-help" class="cn-input" data-bind:fz_offset>
 <option value="-720">UTC-12:00</option>
 <option value="-690">UTC-11:30</option>
 <option value="-660">UTC-11:00</option>
@@ -228,30 +280,40 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <option value="810">UTC+13:30</option>
 <option value="840">UTC+14:00</option>
 </select>
-<span class="cn-help">A fixed offset from UTC: it does not follow daylight saving.</span>
-</label>
-<label class="cn-field cn-label">Note (optional)<input class="cn-input" type="text" maxlength="120" autocomplete="off" data-bind:fz_note>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="fz_offset-help" class="cn-help">A fixed offset from UTC: it does not follow daylight saving.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="fz_note" class="cn-label">Note (optional)</label>
+<input id="fz_note" name="fz_note" type="text" autocomplete="off" class="cn-input" maxlength="120" data-bind:fz_note>
+</div>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary">Add freeze</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Add freeze</span>
+</button>
 </div>
 </form>
+</div>
 </details>
 </div>
 </div>
 </div>
 </div>
 <div id="autodeploy-pushes">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Recent pushes</h2>
 <p class="cn-card-text">What became of the latest pushes to this repository.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
@@ -261,6 +323,7 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 </span>
 <h2>No pushes yet</h2>
 <p>Pushes that reach this application show up here with what was done about them.</p>
+</div>
 </div>
 </div>
 </div>
@@ -282,13 +345,13 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -324,13 +387,13 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -365,18 +428,22 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -413,15 +480,17 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -455,21 +524,25 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type storefront to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">
@@ -498,10 +571,10 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <div class="ui-apphead ui-apphead-view">
 <h1>Git</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;fz_eday&quot;:&quot;0&quot;,&quot;fz_etime&quot;:&quot;08:00&quot;,&quot;fz_from&quot;:&quot;&quot;,&quot;fz_kind&quot;:&quot;recurring&quot;,&quot;fz_note&quot;:&quot;&quot;,&quot;fz_offset&quot;:&quot;0&quot;,&quot;fz_sday&quot;:&quot;4&quot;,&quot;fz_stime&quot;:&quot;16:00&quot;,&quot;fz_to&quot;:&quot;&quot;}">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Repository</h2>
@@ -522,15 +595,17 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 </div>
 </div>
 <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">Branch<input class="cn-input font-mono" type="text" readonly value="main">
-<span class="cn-help">Which ref is built is set with Change.</span>
-</label>
-<label class="cn-field cn-label">
-<span class="flex items-center gap-2">Base directory<span class="ui-later-tag">Soon</span>
-</span>
-<input class="cn-input font-mono" type="text" disabled value="/">
-<span class="cn-help">The repository's root is built. Building a folder inside it is coming later.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="branch" class="cn-label">Branch</label>
+<input id="branch" name="branch" type="text" value="main" aria-describedby="branch-help" class="cn-input font-mono" readonly>
+<p id="branch-help" class="cn-help">Which ref is built is set with Change.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="base_directory" class="cn-label">Base directory</label>
+<input id="base_directory" name="base_directory" type="text" value="/" aria-describedby="base_directory-help" disabled class="cn-input font-mono">
+<p id="base_directory-help" class="cn-help">The repository's root is built. Building a folder inside it is coming later. <span class="ui-later-tag">Soon</span>
+</p>
+</div>
 </div>
 <dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
 <div class="flex flex-col gap-1">
@@ -556,7 +631,7 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 </div>
 </div>
 <div id="autodeploy-freezes">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Freeze windows</h2>
@@ -580,13 +655,14 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 </div>
 </div>
 <div id="autodeploy-pushes">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Recent pushes</h2>
 <p class="cn-card-text">What became of the latest pushes to this repository.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
@@ -602,6 +678,7 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 </div>
 </div>
 </div>
+</div>
 </main>
 <!-- app_id 2: 200 -->
 <main id="main" tabindex="-1" class="cn-shell-content">
@@ -610,9 +687,9 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <div class="ui-apphead ui-apphead-view">
 <h1>Git</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
 <div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
@@ -624,7 +701,9 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <h2>No repository</h2>
 <p>This application runs a registry image, so there is nothing to push to. An application created from a Git repository has this page.</p>
 <div class="ui-empty-act">
-<a href="/teams/1/projects/1/apps/2/build" class="cn-button cn-button-secondary">See its source</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/2/build" class="cn-button cn-button-secondary">
+<span>See its source</span>
+</a>
 </div>
 </div>
 </div>
@@ -646,13 +725,13 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -688,13 +767,13 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -729,18 +808,22 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -777,15 +860,17 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -819,21 +904,25 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type worker to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">
@@ -862,11 +951,11 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <div class="ui-apphead ui-apphead-view">
 <h1>Git</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;fz_eday&quot;:&quot;0&quot;,&quot;fz_etime&quot;:&quot;08:00&quot;,&quot;fz_from&quot;:&quot;&quot;,&quot;fz_kind&quot;:&quot;recurring&quot;,&quot;fz_note&quot;:&quot;&quot;,&quot;fz_offset&quot;:&quot;0&quot;,&quot;fz_sday&quot;:&quot;4&quot;,&quot;fz_stime&quot;:&quot;16:00&quot;,&quot;fz_to&quot;:&quot;&quot;}">
 <form class="flex flex-col gap-6" data-signals="{&quot;ad_anyway&quot;:false,&quot;ad_branches&quot;:&quot;&quot;,&quot;ad_enabled&quot;:true,&quot;ad_paths&quot;:&quot;&quot;,&quot;ad_status&quot;:true,&quot;ad_tags&quot;:false,&quot;ad_timeout&quot;:&quot;15&quot;,&quot;ad_wait&quot;:false}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/git')">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Repository</h2>
@@ -886,48 +975,67 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <p class="font-medium break-all">traefik/whoami</p>
 <p class="cn-help">Cloned by URL</p>
 </div>
-<a href="/teams/1/projects/1/apps/3/settings" class="cn-button cn-button-secondary cn-button-sm">Change</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/3/settings" class="cn-button cn-button-secondary cn-button-sm">
+<span>Change</span>
+</a>
 </div>
 <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">Branch<input class="cn-input font-mono" type="text" readonly value="master">
-<span class="cn-help">Which ref is built is set with Change.</span>
-</label>
-<label class="cn-field cn-label">
-<span class="flex items-center gap-2">Base directory<span class="ui-later-tag">Soon</span>
-</span>
-<input class="cn-input font-mono" type="text" disabled value="/">
-<span class="cn-help">The repository's root is built. Building a folder inside it is coming later.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="branch" class="cn-label">Branch</label>
+<input id="branch" name="branch" type="text" value="master" aria-describedby="branch-help" class="cn-input font-mono" readonly>
+<p id="branch-help" class="cn-help">Which ref is built is set with Change.</p>
 </div>
-<div class="ui-check-row">
-<input id="ad-enabled" type="checkbox" switch role="switch" class="cn-switch" data-bind="ad_enabled">
-<div class="min-w-0">
-<label for="ad-enabled" class="ui-check-title">Deploy on every push to master</label>
+<div data-ui="input" class="cn-field">
+<label for="base_directory" class="cn-label">Base directory</label>
+<input id="base_directory" name="base_directory" type="text" value="/" aria-describedby="base_directory-help" disabled class="cn-input font-mono">
+<p id="base_directory-help" class="cn-help">The repository's root is built. Building a folder inside it is coming later. <span class="ui-later-tag">Soon</span>
+</p>
+</div>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="ad-enabled" name="ad-enabled" type="checkbox" role="switch" class="cn-switch" data-bind="ad_enabled">
+<div class="cn-toggle-text">
+<label for="ad-enabled" class="cn-label">Deploy on every push to master</label>
+</div>
 </div>
 </div>
 <div class="flex flex-col gap-4" data-show="$ad_enabled">
 <p class="cn-help">A commit with [skip deploy], [skip ci] or [ci skip] in its message never deploys.</p>
-<label class="cn-field cn-label">Watch paths<textarea class="cn-input cn-textarea font-mono text-sm font-mono" rows="3" placeholder="api/**
-!docs/**" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:ad_paths>
+<div data-ui="textarea" class="cn-field">
+<label for="ad_paths" class="cn-label">Watch paths</label>
+<textarea id="ad_paths" name="ad_paths" rows="3" aria-describedby="ad_paths-help" class="cn-input cn-textarea font-mono text-sm" placeholder="api/**
+!docs/**" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="ad_paths">
 </textarea>
-<span class="cn-help">Only pushes that touch these paths deploy. Empty means everything. One pattern per line, <code class="font-mono">!</code> in front to leave files out.</span>
-</label>
-<details class="ui-disclosure">
-<summary>Branches, tags and checks</summary>
-<div class="flex flex-col gap-4 pt-4">
-<label class="cn-field cn-label">Branches<textarea class="cn-input cn-textarea font-mono text-sm font-mono" rows="2" placeholder="main
-release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:ad_branches>
+<p id="ad_paths-help" class="cn-help">Only pushes that touch these paths deploy. Empty means everything. One pattern per line, <code class="font-mono">!</code> in front to leave files out.</p>
+</div>
+<details data-ui="disclosure" class="cn-disclosure">
+<summary class="cn-disclosure-line">
+<span>Branches, tags and checks</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
+<div class="flex flex-col gap-4">
+<div data-ui="textarea" class="cn-field">
+<label for="ad_branches" class="cn-label">Branches</label>
+<textarea id="ad_branches" name="ad_branches" rows="2" aria-describedby="ad_branches-help" class="cn-input cn-textarea font-mono text-sm" placeholder="main
+release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="ad_branches">
 </textarea>
-<span class="cn-help">One pattern per line; <code class="font-mono">*</code> stays in one path segment, <code class="font-mono">**</code> crosses them. Empty means the branch this application follows. A push to one of these deploys the application's own ref.</span>
-</label>
-<div class="ui-check-row">
-<input id="ad-tags" type="checkbox" switch role="switch" class="cn-switch" data-bind="ad_tags">
-<div class="min-w-0">
-<label for="ad-tags" class="ui-check-title">Tag pushes count too</label>
-<small>Tags are matched against the same patterns.</small>
+<p id="ad_branches-help" class="cn-help">One pattern per line; <code class="font-mono">*</code> stays in one path segment, <code class="font-mono">**</code> crosses them. Empty means the branch this application follows. A push to one of these deploys the application's own ref.</p>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="ad-tags" name="ad-tags" type="checkbox" role="switch" aria-describedby="ad-tags-help" class="cn-switch" data-bind="ad_tags">
+<div class="cn-toggle-text">
+<label for="ad-tags" class="cn-label">Tag pushes count too</label>
+<p id="ad-tags-help" class="cn-help">Tags are matched against the same patterns.</p>
+</div>
 </div>
 </div>
 <p class="text-sm text-muted-foreground">This application is not cloned through a git provider, so podkit can't read checks or post a status. Connect a provider under Git providers and create the application from it.</p>
+</div>
 </div>
 </details>
 </div>
@@ -961,7 +1069,7 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 </div>
 </form>
 <div id="autodeploy-freezes">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Freeze windows</h2>
@@ -971,21 +1079,30 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <p class="text-sm text-muted-foreground">No freezes. Deploys from pushes and auto-update start at once.</p>
-<details class="ui-disclosure">
-<summary>Add a freeze</summary>
-<form class="flex flex-col gap-4 pt-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/git/freezes')">
-<fieldset class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
-<legend class="sr-only">How often</legend>
-<div class="flex flex-wrap gap-x-6 gap-y-2">
-<label class="flex items-center gap-2 text-sm font-normal">
-<input type="radio" name="fz_kind" value="recurring" data-bind:fz_kind>Every week</label>
-<label class="flex items-center gap-2 text-sm font-normal">
-<input type="radio" name="fz_kind" value="once" data-bind:fz_kind>Once</label>
+<details data-ui="disclosure" class="cn-disclosure">
+<summary class="cn-disclosure-line">
+<span>Add a freeze</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/git/freezes')">
+<fieldset data-ui="segmented" class="cn-field cn-fieldset">
+<legend class="cn-sr">How often</legend>
+<div class="cn-segments">
+<label class="cn-segment">
+<input type="radio" name="fz_kind" value="recurring" checked class="cn-segment-input" data-bind:fz_kind>Every week</label>
+<label class="cn-segment">
+<input type="radio" name="fz_kind" value="once" class="cn-segment-input" data-bind:fz_kind>Once</label>
 </div>
 </fieldset>
 <div class="flex flex-col gap-4" data-show="$fz_kind === 'recurring'">
 <div class="ui-pair">
-<label class="cn-field cn-label">From<select class="cn-input" data-bind:fz_sday>
+<div data-ui="select" class="cn-field">
+<label for="fz_sday" class="cn-label">From</label>
+<div class="cn-select">
+<select id="fz_sday" name="fz_sday" class="cn-input" data-bind="fz_sday">
 <option value="0">Monday</option>
 <option value="1">Tuesday</option>
 <option value="2">Wednesday</option>
@@ -994,12 +1111,21 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <option value="5">Saturday</option>
 <option value="6">Sunday</option>
 </select>
-</label>
-<label class="cn-field cn-label">at<input class="cn-input" type="time" data-bind:fz_stime>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="fz_stime" class="cn-label">at</label>
+<input id="fz_stime" name="fz_stime" type="time" class="cn-input" data-bind="fz_stime">
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Until<select class="cn-input" data-bind:fz_eday>
+<div data-ui="select" class="cn-field">
+<label for="fz_eday" class="cn-label">Until</label>
+<div class="cn-select">
+<select id="fz_eday" name="fz_eday" class="cn-input" data-bind="fz_eday">
 <option value="0">Monday</option>
 <option value="1">Tuesday</option>
 <option value="2">Wednesday</option>
@@ -1008,20 +1134,33 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <option value="5">Saturday</option>
 <option value="6">Sunday</option>
 </select>
-</label>
-<label class="cn-field cn-label">at<input class="cn-input" type="time" data-bind:fz_etime>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="fz_etime" class="cn-label">at</label>
+<input id="fz_etime" name="fz_etime" type="time" class="cn-input" data-bind="fz_etime">
+</div>
 </div>
 <span class="cn-help">Friday 16:00 until Monday 08:00 wraps over the weekend.</span>
 </div>
 <div class="ui-pair" data-show="$fz_kind === 'once'">
-<label class="cn-field cn-label">Starts<input class="cn-input" type="datetime-local" data-bind:fz_from>
-</label>
-<label class="cn-field cn-label">Ends<input class="cn-input" type="datetime-local" data-bind:fz_to>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="fz_from" class="cn-label">Starts</label>
+<input id="fz_from" name="fz_from" type="datetime-local" class="cn-input" data-bind="fz_from">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="fz_to" class="cn-label">Ends</label>
+<input id="fz_to" name="fz_to" type="datetime-local" class="cn-input" data-bind="fz_to">
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Clock<select class="cn-input" data-bind:fz_offset>
+<div data-ui="select" class="cn-field">
+<label for="fz_offset" class="cn-label">Clock</label>
+<div class="cn-select">
+<select id="fz_offset" name="fz_offset" aria-describedby="fz_offset-help" class="cn-input" data-bind:fz_offset>
 <option value="-720">UTC-12:00</option>
 <option value="-690">UTC-11:30</option>
 <option value="-660">UTC-11:00</option>
@@ -1076,30 +1215,40 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <option value="810">UTC+13:30</option>
 <option value="840">UTC+14:00</option>
 </select>
-<span class="cn-help">A fixed offset from UTC: it does not follow daylight saving.</span>
-</label>
-<label class="cn-field cn-label">Note (optional)<input class="cn-input" type="text" maxlength="120" autocomplete="off" data-bind:fz_note>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="fz_offset-help" class="cn-help">A fixed offset from UTC: it does not follow daylight saving.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="fz_note" class="cn-label">Note (optional)</label>
+<input id="fz_note" name="fz_note" type="text" autocomplete="off" class="cn-input" maxlength="120" data-bind:fz_note>
+</div>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary">Add freeze</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Add freeze</span>
+</button>
 </div>
 </form>
+</div>
 </details>
 </div>
 </div>
 </div>
 </div>
 <div id="autodeploy-pushes">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Recent pushes</h2>
 <p class="cn-card-text">What became of the latest pushes to this repository.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
@@ -1109,6 +1258,7 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 </span>
 <h2>No pushes yet</h2>
 <p>Pushes that reach this application show up here with what was done about them.</p>
+</div>
 </div>
 </div>
 </div>
@@ -1130,13 +1280,13 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -1172,13 +1322,13 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -1213,18 +1363,22 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -1261,15 +1415,17 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -1303,21 +1459,25 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type preview to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">

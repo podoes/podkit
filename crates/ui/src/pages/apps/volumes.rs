@@ -5,17 +5,16 @@
 //! detaches. A failure (the agent unreachable, the application still running) is shown inside
 //! the dialog, which stays open, and the row stays.
 
-use chadcn::{Attributes, Id, Label};
-use chadcn_components::button::{Button, Size, Variant};
-use chadcn_components::choice::Checkbox;
-use chadcn_components::field::{Input, SelectField};
-use chadcn_components::icon as glyph;
-use maud::Render;
 use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, SelectField};
+use chadcn_components::icon as glyph;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -308,7 +307,9 @@ fn attach_form(base: &str, view: &View, elsewhere: &[(String, String)]) -> Marku
 	);
 	titled(
 		"Attach an existing volume",
-		Some("A shared volume that several applications write can corrupt its data: mount it read only where the application only reads."),
+		Some(
+			"A shared volume that several applications write can corrupt its data: mount it read only where the application only reads.",
+		),
 		html! {
 			div id="volume-attach" class="flex flex-col gap-4" {
 				@if choices.is_empty() {
@@ -341,7 +342,7 @@ fn attach_form(base: &str, view: &View, elsewhere: &[(String, String)]) -> Marku
 }
 
 /// Where a volume is mounted inside the container.
-fn mount_path(signal: &str, help: &str) -> Markup {
+fn mount_path<'a>(signal: &'a str, help: &'a str) -> Input<'a> {
 	Input::new(Label("Mount path"), signal)
 		.required()
 		.placeholder("/data")
@@ -350,7 +351,6 @@ fn mount_path(signal: &str, help: &str) -> Markup {
 		.class("font-mono")
 		.attr("spellcheck", "false")
 		.attr("data-bind", signal)
-		.render()
 }
 
 fn add_dialog(base: &str) -> Markup {
@@ -365,7 +365,7 @@ fn add_dialog(base: &str) -> Markup {
 		&html! {
 			form id="volume-add-form" class="flex flex-col gap-4" "data-on:submit"=(add) {
 				(closer(ADD))
-				(mount_path("volume_path", "An absolute path inside the container, such as /var/lib/app."))
+				(mount_path("volume_path", "An absolute path inside the container, such as /var/lib/app.").flag("autofocus"))
 				(form_error())
 			}
 		},

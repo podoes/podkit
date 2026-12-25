@@ -1,15 +1,15 @@
 //! The Failover page (`docs/failover.md`): off, or rescheduled onto the rest of the
 //! environment's pool when the application's server is down.
 
-use chadcn::{Attributes, Label};
-use chadcn_components::button::{Button, Size};
-use chadcn_components::choice::Switch;
-use chadcn_components::field::SelectField;
 use super::moved_availability;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::choice::Switch;
+use chadcn_components::field::SelectField;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -84,7 +84,9 @@ fn card_for(base: &str, view: &View, server: &str, can_update: bool) -> Markup {
 	};
 	let card = titled(
 		"Failover",
-		Some("Start the application on another server of the environment's pool when its server is down."),
+		Some(
+			"Start the application on another server of the environment's pool when its server is down.",
+		),
 		body,
 	);
 	html! {

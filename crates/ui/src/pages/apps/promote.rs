@@ -19,8 +19,7 @@ use maud::{Markup, html};
 
 use super::app_url;
 use super::header::{deployment_url, fail};
-use super::icons::ARROW_UP_RIGHT;
-use crate::components::{dialog, signal_error};
+use crate::components::{dialog, glyph, signal_error};
 use crate::extract::TeamCtx;
 use crate::sse;
 use crate::sse::js_string;
@@ -186,7 +185,7 @@ fn destination_row(base: &str, plan: &Plan, d: &Destination, source: DeploymentI
 				(Button::new(&format!("Promote to {}", d.environment.name))
 					.variant(Variant::Primary)
 					.size(Size::Small)
-					.icon(ARROW_UP_RIGHT)
+					.icon(glyph("arrow-up-right"))
 					.attr("data-on:click", post)
 					.flag("data-indicator:_acting")
 					.attr("data-attr:disabled", "$_acting"))

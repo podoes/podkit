@@ -1,14 +1,14 @@
 //! The Security page: what scanning found in the application's image. The page body is
 //! `pages::security::content`, shared by every kind of resource.
 
-use chadcn::Label;
-use chadcn_components::card::Card;
-use chadcn_components::choice::Checkbox;
-use maud::Render;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::routing::get;
+use chadcn::Label;
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use maud::Render;
 use maud::{Markup, html};
 
 use super::{Tab, access, app_url, forbid_unless_allowed, load, page};

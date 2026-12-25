@@ -1,23 +1,23 @@
 //! The Canary page (`docs/canary.md`): roll a new release out beside the running one and promote
 //! it only while podgate sees it stay healthy.
 
-use chadcn::{Attributes, Label};
-use chadcn_components::button::Button;
-use chadcn_components::card::Card;
-use chadcn_components::field::Input;
-use maud::Render;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::Button;
+use chadcn_components::card::Card;
+use chadcn_components::field::Input;
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::{
-	titled,
 	AppPath, Tab, app_url, forbid_unless_allowed, load, page, refusals, saved_slot, switch_row,
+	titled,
 };
 use crate::components::{later_controls, save_bar, save_bar_saved, soon_tag};
 use crate::extract::TeamCtx;
@@ -91,7 +91,9 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 	};
 	let card = titled(
 		"Canary",
-		Some("Start a new release beside the running one and give it more of the traffic step by step. It is pulled back, and the running release keeps serving, when too many of its responses are server errors."),
+		Some(
+			"Start a new release beside the running one and give it more of the traffic step by step. It is pulled back, and the running release keeps serving, when too many of its responses are server errors.",
+		),
 		body,
 	);
 	html! {
@@ -122,7 +124,9 @@ fn in_progress() -> Markup {
 	Card::new()
 		.flush()
 		.title("Canary in progress")
-		.description("A rollout's shares will show here while it runs, with a button to promote it or pull it back.")
+		.description(
+			"A rollout's shares will show here while it runs, with a button to promote it or pull it back.",
+		)
 		.action(soon_tag())
 		.body(body)
 		.render()

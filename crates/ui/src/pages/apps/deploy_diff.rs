@@ -13,8 +13,7 @@ use chadcn_components::table::Table;
 use maud::{Markup, Render, html};
 
 use super::header::{action_error, fail};
-use super::icons::ROCKET;
-use crate::components::{dialog, signal_error};
+use crate::components::{dialog, glyph, signal_error};
 use crate::extract::TeamCtx;
 use crate::sse;
 use crate::sse::js_string;
@@ -63,7 +62,7 @@ pub fn dialog_for(ctx: &TeamCtx, base: &str) -> Markup {
 			(Button::new("Cancel").closes(Id::new(DIALOG)).flag("autofocus"))
 			(Button::new("Deploy")
 				.variant(Variant::Primary)
-				.icon(ROCKET)
+				.icon(glyph("rocket"))
 				.attr("data-on:click", post)
 				.flag("data-indicator:_acting")
 				.attr("data-attr:disabled", "$_acting")

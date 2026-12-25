@@ -7,6 +7,7 @@
 //! application. Nothing here reads the database: `access_rules::service` hands over an
 //! [`AccessView`]. Basic-auth passwords are write-only; the page lists user names only.
 
+use crate::extract::text_or_number;
 use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, IconButton, Size, Variant};
 use chadcn_components::choice::Switch;
@@ -14,7 +15,6 @@ use chadcn_components::disclosure::Disclosure;
 use chadcn_components::field::{Input, PasswordField, TextArea};
 use chadcn_components::icon as glyph;
 use maud::Render;
-use crate::extract::text_or_number;
 use std::net::IpAddr;
 
 use axum::Router;
@@ -235,8 +235,8 @@ fn proxy_form(base: &str, view: &AccessView, can_update: bool) -> Markup {
 							Some("HSTS for a year, no framing, no content sniffing, a strict referrer policy. On for new applications; turn it off if the app embeds itself or sets its own."), !can_update))
 						(later_controls("proxy-protocol", &html! {
 							div class="flex flex-col gap-4" {
-								@for title in ["Compress responses", "HTTP/3"] {
-									(Switch::new(Label(title), title).help(soon_tag()))
+								@for (name, title) in [("compress", "Compress responses"), ("http3", "HTTP/3")] {
+									(Switch::new(Label(title), name).help(soon_tag()))
 								}
 							}
 						}))
@@ -432,25 +432,29 @@ pub(super) fn security_card(base: &str, view: &AccessView) -> Markup {
 			}
 		}
 	};
-	titled("Access", Some("What Traefik does to requests before they reach this application."), html! {
-				@if r.internal_only {
-					(banner(BannerKind::Info, Some("Internal only."), "It has no public route; only the resources on its networks reach it.", None))
-				}
-				ul class="m-0 flex list-none flex-col gap-2 p-0 text-sm" {
-					(line(!r.allow_cidrs.is_empty() || !r.deny_cidrs.is_empty(), "IP allow and deny lists"))
-					(line(r.rate_average.is_some(), "Rate limit"))
-					(line(!view.users.is_empty(), "Basic auth"))
-					(line(r.max_body_mb.is_some(), "Request size limit"))
-					(line(r.security_headers, "Security headers"))
-					(line(r.redirect_https || r.redirect_www || !r.redirect_rules.is_empty(), "Redirects"))
-					(line(!r.request_headers.is_empty() || !r.response_headers.is_empty(), "Custom headers"))
-				}
-				p class="m-0 text-sm" {
-					a class="ui-link" href={ (base) "/access" } { "Change access" }
-					" or "
-					a class="ui-link" href={ (base) "/edge" } { "change limits, headers and redirects" }
-				}
-	})
+	titled(
+		"Access",
+		Some("What Traefik does to requests before they reach this application."),
+		html! {
+					@if r.internal_only {
+						(banner(BannerKind::Info, Some("Internal only."), "It has no public route; only the resources on its networks reach it.", None))
+					}
+					ul class="m-0 flex list-none flex-col gap-2 p-0 text-sm" {
+						(line(!r.allow_cidrs.is_empty() || !r.deny_cidrs.is_empty(), "IP allow and deny lists"))
+						(line(r.rate_average.is_some(), "Rate limit"))
+						(line(!view.users.is_empty(), "Basic auth"))
+						(line(r.max_body_mb.is_some(), "Request size limit"))
+						(line(r.security_headers, "Security headers"))
+						(line(r.redirect_https || r.redirect_www || !r.redirect_rules.is_empty(), "Redirects"))
+						(line(!r.request_headers.is_empty() || !r.response_headers.is_empty(), "Custom headers"))
+					}
+					p class="m-0 text-sm" {
+						a class="ui-link" href={ (base) "/access" } { "Change access" }
+						" or "
+						a class="ui-link" href={ (base) "/edge" } { "change limits, headers and redirects" }
+					}
+		},
+	)
 }
 
 // --- actions -------------------------------------------------------------------------------

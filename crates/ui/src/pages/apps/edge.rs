@@ -5,15 +5,15 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Label};
+use chadcn_components::field::SelectField;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{AppPath, Tab, access, app_url, forbid_unless_allowed, load, page, saved_slot};
-use crate::components::{
-	LABEL, SELECT, card, card_content, card_section, save_bar_in, save_bar_saved,
-};
+use super::{AppPath, Tab, access, app_url, forbid_unless_allowed, load, page, saved_slot, titled};
+use crate::components::{save_bar_in, save_bar_saved};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -89,24 +89,24 @@ fn card_for(
 		.iter()
 		.find(|s| Some(s.id) == view.edge_server_id)
 		.map(|s| s.name.as_str());
-	card(&html! {
-		(card_section(
-			"Edge server",
-			Some("The server whose proxy answers the custom domains. Point their DNS at it."),
-			None,
-		))
-		(card_content(&html! {
+	let own = format!("{own_name} (where it runs)");
+	let options: Vec<(String, &str)> = candidates
+		.iter()
+		.map(|server| (server.id.0.to_string(), server.name.as_str()))
+		.collect();
+	let picker = options.iter().fold(
+		SelectField::new(Label("Served from"), "edge_server")
+			.option("", &own)
+			.flag("data-bind:edge_server"),
+		|select, (id, name)| select.option(id, name),
+	);
+	titled(
+		"Edge server",
+		Some("The server whose proxy answers the custom domains. Point their DNS at it."),
+		html! {
 			@if can_update {
 				form class="flex flex-col gap-4" "data-on:submit"=(save) {
-					label class=(LABEL) {
-						"Served from"
-						select class=(SELECT) "data-bind:edge_server" {
-							option value="" { (own_name) " (where it runs)" }
-							@for server in &candidates {
-								option value=(server.id.0) { (server.name) }
-							}
-						}
-					}
+					(picker)
 					p class="text-xs text-muted-foreground" {
 						"Another server needs Traefik on both and a private address on " (own_name)
 						": the edge sends requests to it over that address, to a port bound to nothing else. "
@@ -121,8 +121,8 @@ fn card_for(
 					"."
 				}
 			}
-		}))
-	})
+		},
+	)
 }
 
 #[derive(Deserialize, Default)]

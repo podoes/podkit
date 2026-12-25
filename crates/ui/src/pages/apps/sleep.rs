@@ -1,17 +1,17 @@
 //! The Sleep page (`docs/sleep.md`): stop the application after a quiet spell, and start it on
 //! the next request. podgate holds that request while the container starts.
 
-use chadcn::{Attributes, Label};
-use chadcn_components::choice::Switch;
-use chadcn_components::disclosure::Disclosure;
-use chadcn_components::field::{Input, SelectField};
-use maud::Render;
 use super::moved_availability;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Label};
+use chadcn_components::choice::Switch;
+use chadcn_components::disclosure::Disclosure;
+use chadcn_components::field::{Input, SelectField};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;

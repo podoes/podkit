@@ -23,9 +23,10 @@ use time::OffsetDateTime;
 
 use super::chrome;
 use super::header::{action_error, deployment_url, deployments_header, fail};
-use super::icons::SQUARE;
 use super::{Tab, app_url, load, page, phone_head, recent_deployments};
-use crate::components::{BannerKind, Status as Shape, banner, empty_state, log_viewer_titled};
+use crate::components::{
+	BannerKind, Status as Shape, banner, empty_state, glyph, log_viewer_titled,
+};
 use crate::extract::TeamCtx;
 use crate::live::job_log;
 use crate::pages::projects::cards::relative_time;
@@ -520,7 +521,7 @@ fn status_card(
 				}
 				@if can_update && d.can_cancel() {
 					(Button::new("Cancel deployment")
-						.icon(SQUARE)
+						.icon(glyph("square"))
 						.class("ui-cancel")
 						.attr("data-on:click", format!("@post({})", js_string(&format!("{url}/cancel")))))
 				}

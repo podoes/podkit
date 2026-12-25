@@ -17,12 +17,16 @@
 <p class="ui-later-sub">Plain HTTP · None: no ACME email is set</p>
 </div>
 <div class="ui-later-acts ui-later-foot">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/apps/1/domains">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add route</a>
-<button type="button" class="cn-button cn-button-danger" command="show-modal" commandfor="domain-remove" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('domain-remove').showModal()">Remove domain</button>
+<a data-ui="button" href="/teams/1/projects/1/apps/1/domains" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add route</span>
+</a>
+<button data-ui="button" type="button" command="show-modal" commandfor="domain-remove" aria-haspopup="dialog" class="cn-button cn-button-danger">
+<span>Remove domain</span>
+</button>
 </div>
 </header>
 <div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
@@ -35,13 +39,14 @@
 <span class="cn-sr">Warning: </span>
 <b class="ui-banner-title">HTTPS is off for custom domains</b>No ACME email is configured on this podkit server. Set <code>ACME_EMAIL</code> in its configuration and restart it to get certificates.</div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Routes</h2>
 <p class="cn-card-text">The longest matching path answers a request.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <div class="ui-card-table">
 <div data-ui="table" id="domain-routes" role="region" aria-label="Routes of this hostname" tabindex="0" class="cn-table cn-table-stacked">
 <table>
@@ -67,8 +72,9 @@
 </div>
 </div>
 </div>
+</div>
 <div class="ui-grid-2">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Certificate</h2>
@@ -95,7 +101,7 @@
 </dl>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">DNS record</h2>
@@ -136,7 +142,7 @@
 </div>
 </div>
 <div class="ui-grid-2">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">DNS check</h2>
@@ -163,12 +169,14 @@
 <fieldset class="ui-later-set" id="domain-renew" disabled aria-describedby="domain-renew-why">
 <p id="domain-renew-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div class="ui-later-foot">
-<button type="button" class="cn-button cn-button-secondary">Renew certificate</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<span>Renew certificate</span>
+</button>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Point elsewhere</h2>
@@ -177,16 +185,21 @@
 <div class="cn-card-body">
 <fieldset class="ui-later-set" id="domain-move" disabled aria-describedby="domain-move-why">
 <p id="domain-move-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<label class="cn-field cn-label">Application<select class="cn-input">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
-<option>storefront</option>
+<div data-ui="select" class="cn-field">
+<label for="move_to" class="cn-label">Application</label>
+<div class="cn-select">
+<select id="move_to" name="move_to" class="cn-input">
+<option value="">storefront</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <div class="ui-later-foot">
-<button type="button" class="cn-button cn-button-secondary">Move route</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<span>Move route</span>
+</button>
 </div>
 </fieldset>
 </div>
@@ -211,10 +224,12 @@
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/domains/1/remove')">Remove domain</button>
+<button data-ui="button" type="button" command="close" commandfor="domain-remove" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/domains/1/remove')">
+<span>Remove domain</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="domain-remove-discard">
 <header class="cn-dialog-head">
@@ -268,13 +283,14 @@
 <span class="cn-sr">Warning: </span>
 <b class="ui-banner-title">HTTPS is off for custom domains</b>No ACME email is configured on this podkit server. Set <code>ACME_EMAIL</code> in its configuration and restart it to get certificates.</div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Routes</h2>
 <p class="cn-card-text">The longest matching path answers a request.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <div class="ui-card-table">
 <div data-ui="table" id="domain-routes" role="region" aria-label="Routes of this hostname" tabindex="0" class="cn-table cn-table-stacked">
 <table>
@@ -300,8 +316,9 @@
 </div>
 </div>
 </div>
+</div>
 <div class="ui-grid-2">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Certificate</h2>
@@ -328,7 +345,7 @@
 </dl>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">DNS record</h2>
@@ -369,7 +386,7 @@
 </div>
 </div>
 <div class="ui-grid-2">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">DNS check</h2>
@@ -396,12 +413,14 @@
 <fieldset class="ui-later-set" id="domain-renew" disabled aria-describedby="domain-renew-why">
 <p id="domain-renew-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div class="ui-later-foot">
-<button type="button" class="cn-button cn-button-secondary">Renew certificate</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<span>Renew certificate</span>
+</button>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Point elsewhere</h2>
@@ -410,16 +429,21 @@
 <div class="cn-card-body">
 <fieldset class="ui-later-set" id="domain-move" disabled aria-describedby="domain-move-why">
 <p id="domain-move-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<label class="cn-field cn-label">Application<select class="cn-input">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
-<option>storefront</option>
+<div data-ui="select" class="cn-field">
+<label for="move_to" class="cn-label">Application</label>
+<div class="cn-select">
+<select id="move_to" name="move_to" class="cn-input">
+<option value="">storefront</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <div class="ui-later-foot">
-<button type="button" class="cn-button cn-button-secondary">Move route</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<span>Move route</span>
+</button>
 </div>
 </fieldset>
 </div>

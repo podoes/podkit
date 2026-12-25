@@ -24,12 +24,11 @@ use serde_json::{Map, Value, json};
 
 use super::create::copy_row;
 use super::form::{AppSignals, HELP, limit_input, prefilled_signals};
-use super::icons::SERVER;
 use super::{
 	AppPath, Tab, app_url, field_card, forbid_unless_allowed, health, load, page, saved_slot,
 	titled, toast_ok,
 };
-use crate::components::{later_controls, later_table, save_bar, save_bar_saved, soon_tag};
+use crate::components::{glyph, later_controls, later_table, save_bar, save_bar_saved, soon_tag};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -207,7 +206,7 @@ async fn advanced_page(
 										p class="text-sm text-muted-foreground" { "Its settings, variables, domains and history come with it." }
 									}
 									(Button::new("Move")
-										.icon(SERVER)
+										.icon(glyph("server"))
 										.opens(Id::new(super::move_app::DIALOG))
 										.attr("data-on:click", super::move_app::open_action(&base)))
 								}

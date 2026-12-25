@@ -30,65 +30,83 @@
 </div>
 <div class="ui-app-actions">
 <div data-ui="menu" class="cn-menu-root">
-<button type="button" id="app-menu-trigger" popovertarget="app-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for storefront" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button type="button" id="app-menu-trigger" popovertarget="app-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for storefront" class="cn-button cn-button-secondary cn-button-square">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <div id="app-menu" role="menu" aria-labelledby="app-menu-trigger" popover="auto" class="cn-menu">
 <div class="cn-menu-heading" role="presentation">Application</div>
-<button type="button" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/apps/1/restart')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
+<button type="button" role="menuitem" tabindex="-1" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/apps/1/restart')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
 </svg>Restart</button>
-<button type="button" class="cn-menu-item" disabled>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-up-right">
-<use href="/static/icons.svg?v=HASH#arrow-up-right">
-</use>
+<button type="button" role="menuitem" tabindex="-1" aria-disabled="true" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M7 7h10v10" />
+<path d="M7 17 17 7" />
 </svg>Promote</button>
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
-<use href="/static/icons.svg?v=HASH#server">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="move-dialog" class="cn-menu-item" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="20" height="8" x="2" y="2" rx="2" ry="2" />
+<rect width="20" height="8" x="2" y="14" rx="2" ry="2" />
+<line x1="6" x2="6.01" y1="6" y2="6" />
+<line x1="6" x2="6.01" y1="18" y2="18" />
 </svg>Move to another server</button>
 <div class="cn-menu-line" role="separator">
 </div>
-<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="delete-dialog" class="cn-menu-item cn-menu-danger" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>Delete</button>
 </div>
 </div>
-<button type="button" class="cn-button cn-button-ghost ui-app-secondary" disabled>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
-<use href="/static/icons.svg?v=HASH#square">
-</use>
-</svg>Stop</button>
-<button type="button" class="cn-button cn-button-secondary" disabled>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
-<use href="/static/icons.svg?v=HASH#undo-2">
-</use>
-</svg>Roll back</button>
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-ghost ui-app-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="18" height="18" x="3" y="3" rx="2" />
+</svg>
+<span>Stop</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M9 14 4 9l5-5" />
+<path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+</svg>
+<span>Roll back</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="deploy-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <div id="app-deploying" hidden>
 </div>
 <div class="ui-figures">
-<section class="ui-box" aria-label="Requests">
-<div class="ui-box-head">
-<h2 class="ui-box-title">Requests</h2>
+<div data-ui="card" class="cn-card ui-figure" role="region" aria-label="Requests">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Requests</h2>
 </div>
+</div>
+<div class="cn-card-body">
 <p class="ui-figure-value">
 <b>—</b> <span>in 24 hours</span>
 </p>
@@ -97,11 +115,15 @@
 <span>WHEN</span>
 <span>now</span>
 </p>
-</section>
-<section class="ui-box" aria-label="Memory">
-<div class="ui-box-head">
-<h2 class="ui-box-title">Memory</h2>
 </div>
+</div>
+<div data-ui="card" class="cn-card ui-figure" role="region" aria-label="Memory">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Memory</h2>
+</div>
+</div>
+<div class="cn-card-body">
 <p class="ui-figure-value">
 <b>—</b> <span>of 512 MB</span>
 </p>
@@ -117,11 +139,15 @@
 <span>WHEN</span>
 <span>now</span>
 </p>
-</section>
-<section class="ui-box" aria-label="Processor">
-<div class="ui-box-head">
-<h2 class="ui-box-title">Processor</h2>
 </div>
+</div>
+<div data-ui="card" class="cn-card ui-figure" role="region" aria-label="Processor">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Processor</h2>
+</div>
+</div>
+<div class="cn-card-body">
 <p class="ui-figure-value">
 <b>—</b> <span>of the server</span>
 </p>
@@ -137,14 +163,18 @@
 <span>WHEN</span>
 <span>now</span>
 </p>
-</section>
+</div>
+</div>
 </div>
 <div class="ui-overview-pair">
-<section id="app-versions" class="ui-box ui-versions" aria-labelledby="versions-title">
-<div class="ui-box-head">
-<h2 id="versions-title" class="ui-box-title">Versions</h2>
+<div data-ui="card" class="cn-card ui-versions" id="app-versions" role="region" aria-label="Versions">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Versions</h2>
+</div>
 <a class="ui-box-link" href="/teams/1/projects/1/apps/1/deployments">All deployments</a>
 </div>
+<div class="cn-card-body">
 <ul>
 <li class="ui-version">
 <div class="ui-version-id">
@@ -155,7 +185,9 @@
 </div>
 <span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 <div class="ui-version-act">
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/projects/1/apps/1/deployments/2">See why</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/1/deployments/2" class="cn-button cn-button-secondary cn-button-sm">
+<span>See why</span>
+</a>
 </div>
 </li>
 <li class="ui-version">
@@ -170,12 +202,16 @@
 </div>
 </li>
 </ul>
-</section>
-<section class="ui-box" aria-labelledby="setup-title">
-<div class="ui-box-head">
-<h2 id="setup-title" class="ui-box-title">Setup</h2>
+</div>
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Setup">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Setup</h2>
+</div>
 <a class="ui-box-link" href="/teams/1/projects/1/apps/1/settings">Edit</a>
 </div>
+<div class="cn-card-body">
 <dl class="ui-setup-list">
 <div>
 <dt>Builds from</dt>
@@ -206,17 +242,28 @@
 <dd>assistant, uploads, nginx.conf, scratch, /app/uploads, /etc/nginx/nginx.conf, /tmp/scratch</dd>
 </div>
 </dl>
-</section>
 </div>
-<section class="ui-box" aria-labelledby="uptime-title">
-<div class="ui-box-head">
-<h2 id="uptime-title" class="ui-box-title">Uptime</h2>
+</div>
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Uptime">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Uptime</h2>
+</div>
 <a class="ui-box-link" href="/teams/1/uptime">Add a check</a>
 </div>
+<div class="cn-card-body">
 <p class="ui-box-sub">The check has not run yet. Its results show up here once it has.</p>
-</section>
-<details class="ui-app-activity">
-<summary>Activity: who changed this application, and when</summary>
+</div>
+</div>
+<details data-ui="disclosure" class="cn-disclosure ui-app-activity">
+<summary class="cn-disclosure-line">
+<span>Activity: who changed this application, and when</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
 <div class="cn-card cn-card-flush" data-ui="card">
 <div class="cn-card-head">
 <div>
@@ -258,6 +305,7 @@
 </p>
 </div>
 </div>
+</div>
 </details>
 <dialog data-ui="dialog" id="promote-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description" class="cn-dialog">
 <header class="cn-dialog-head">
@@ -276,13 +324,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -318,13 +366,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -359,18 +407,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -407,15 +459,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -449,21 +503,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type storefront to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">
@@ -519,16 +577,19 @@
 <div class="ui-app-actions">
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <div id="app-deploying" hidden>
 </div>
 <div class="ui-figures">
-<section class="ui-box" aria-label="Requests">
-<div class="ui-box-head">
-<h2 class="ui-box-title">Requests</h2>
+<div data-ui="card" class="cn-card ui-figure" role="region" aria-label="Requests">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Requests</h2>
 </div>
+</div>
+<div class="cn-card-body">
 <p class="ui-figure-value">
 <b>—</b> <span>in 24 hours</span>
 </p>
@@ -537,11 +598,15 @@
 <span>WHEN</span>
 <span>now</span>
 </p>
-</section>
-<section class="ui-box" aria-label="Memory">
-<div class="ui-box-head">
-<h2 class="ui-box-title">Memory</h2>
 </div>
+</div>
+<div data-ui="card" class="cn-card ui-figure" role="region" aria-label="Memory">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Memory</h2>
+</div>
+</div>
+<div class="cn-card-body">
 <p class="ui-figure-value">
 <b>—</b> <span>of 512 MB</span>
 </p>
@@ -557,11 +622,15 @@
 <span>WHEN</span>
 <span>now</span>
 </p>
-</section>
-<section class="ui-box" aria-label="Processor">
-<div class="ui-box-head">
-<h2 class="ui-box-title">Processor</h2>
 </div>
+</div>
+<div data-ui="card" class="cn-card ui-figure" role="region" aria-label="Processor">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Processor</h2>
+</div>
+</div>
+<div class="cn-card-body">
 <p class="ui-figure-value">
 <b>—</b> <span>of the server</span>
 </p>
@@ -577,14 +646,18 @@
 <span>WHEN</span>
 <span>now</span>
 </p>
-</section>
+</div>
+</div>
 </div>
 <div class="ui-overview-pair">
-<section id="app-versions" class="ui-box ui-versions" aria-labelledby="versions-title">
-<div class="ui-box-head">
-<h2 id="versions-title" class="ui-box-title">Versions</h2>
+<div data-ui="card" class="cn-card ui-versions" id="app-versions" role="region" aria-label="Versions">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Versions</h2>
+</div>
 <a class="ui-box-link" href="/teams/1/projects/1/apps/1/deployments">All deployments</a>
 </div>
+<div class="cn-card-body">
 <ul>
 <li class="ui-version">
 <div class="ui-version-id">
@@ -595,7 +668,9 @@
 </div>
 <span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 <div class="ui-version-act">
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/projects/1/apps/1/deployments/2">See why</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/1/deployments/2" class="cn-button cn-button-secondary cn-button-sm">
+<span>See why</span>
+</a>
 </div>
 </li>
 <li class="ui-version">
@@ -610,11 +685,15 @@
 </div>
 </li>
 </ul>
-</section>
-<section class="ui-box" aria-labelledby="setup-title">
-<div class="ui-box-head">
-<h2 id="setup-title" class="ui-box-title">Setup</h2>
 </div>
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Setup">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Setup</h2>
+</div>
+</div>
+<div class="cn-card-body">
 <dl class="ui-setup-list">
 <div>
 <dt>Builds from</dt>
@@ -645,15 +724,20 @@
 <dd>assistant, uploads, nginx.conf, scratch, /app/uploads, /etc/nginx/nginx.conf, /tmp/scratch</dd>
 </div>
 </dl>
-</section>
 </div>
-<section class="ui-box" aria-labelledby="uptime-title">
-<div class="ui-box-head">
-<h2 id="uptime-title" class="ui-box-title">Uptime</h2>
+</div>
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Uptime">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Uptime</h2>
+</div>
 <a class="ui-box-link" href="/teams/1/uptime">Uptime checks</a>
 </div>
+<div class="cn-card-body">
 <p class="ui-box-sub">The check has not run yet. Its results show up here once it has.</p>
-</section>
+</div>
+</div>
 </div>
 </div>
 </main>
@@ -682,65 +766,83 @@
 </div>
 <div class="ui-app-actions">
 <div data-ui="menu" class="cn-menu-root">
-<button type="button" id="app-menu-trigger" popovertarget="app-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for worker" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button type="button" id="app-menu-trigger" popovertarget="app-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for worker" class="cn-button cn-button-secondary cn-button-square">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <div id="app-menu" role="menu" aria-labelledby="app-menu-trigger" popover="auto" class="cn-menu">
 <div class="cn-menu-heading" role="presentation">Application</div>
-<button type="button" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/apps/2/restart')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
+<button type="button" role="menuitem" tabindex="-1" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/apps/2/restart')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
 </svg>Restart</button>
-<button type="button" class="cn-menu-item" disabled>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-up-right">
-<use href="/static/icons.svg?v=HASH#arrow-up-right">
-</use>
+<button type="button" role="menuitem" tabindex="-1" aria-disabled="true" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M7 7h10v10" />
+<path d="M7 17 17 7" />
 </svg>Promote</button>
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
-<use href="/static/icons.svg?v=HASH#server">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="move-dialog" class="cn-menu-item" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="20" height="8" x="2" y="2" rx="2" ry="2" />
+<rect width="20" height="8" x="2" y="14" rx="2" ry="2" />
+<line x1="6" x2="6.01" y1="6" y2="6" />
+<line x1="6" x2="6.01" y1="18" y2="18" />
 </svg>Move to another server</button>
 <div class="cn-menu-line" role="separator">
 </div>
-<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="delete-dialog" class="cn-menu-item cn-menu-danger" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>Delete</button>
 </div>
 </div>
-<button type="button" class="cn-button cn-button-ghost ui-app-secondary" disabled>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
-<use href="/static/icons.svg?v=HASH#square">
-</use>
-</svg>Stop</button>
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="rollback-dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
-<use href="/static/icons.svg?v=HASH#undo-2">
-</use>
-</svg>Roll back</button>
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-ghost ui-app-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="18" height="18" x="3" y="3" rx="2" />
+</svg>
+<span>Stop</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="rollback-dialog" aria-haspopup="dialog" class="cn-button cn-button-secondary" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M9 14 4 9l5-5" />
+<path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+</svg>
+<span>Roll back</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="deploy-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <div id="app-deploying" hidden>
 </div>
 <div class="ui-figures">
-<section class="ui-box" aria-label="Requests">
-<div class="ui-box-head">
-<h2 class="ui-box-title">Requests</h2>
+<div data-ui="card" class="cn-card ui-figure" role="region" aria-label="Requests">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Requests</h2>
 </div>
+</div>
+<div class="cn-card-body">
 <p class="ui-figure-value">
 <b>—</b> <span>in 24 hours</span>
 </p>
@@ -749,11 +851,15 @@
 <span>WHEN</span>
 <span>now</span>
 </p>
-</section>
-<section class="ui-box" aria-label="Memory">
-<div class="ui-box-head">
-<h2 class="ui-box-title">Memory</h2>
 </div>
+</div>
+<div data-ui="card" class="cn-card ui-figure" role="region" aria-label="Memory">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Memory</h2>
+</div>
+</div>
+<div class="cn-card-body">
 <p class="ui-figure-value">
 <b>—</b> <span>in use</span>
 </p>
@@ -769,11 +875,15 @@
 <span>WHEN</span>
 <span>now</span>
 </p>
-</section>
-<section class="ui-box" aria-label="Processor">
-<div class="ui-box-head">
-<h2 class="ui-box-title">Processor</h2>
 </div>
+</div>
+<div data-ui="card" class="cn-card ui-figure" role="region" aria-label="Processor">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Processor</h2>
+</div>
+</div>
+<div class="cn-card-body">
 <p class="ui-figure-value">
 <b>—</b> <span>of the server</span>
 </p>
@@ -789,14 +899,18 @@
 <span>WHEN</span>
 <span>now</span>
 </p>
-</section>
+</div>
+</div>
 </div>
 <div class="ui-overview-pair">
-<section id="app-versions" class="ui-box ui-versions" aria-labelledby="versions-title">
-<div class="ui-box-head">
-<h2 id="versions-title" class="ui-box-title">Versions</h2>
+<div data-ui="card" class="cn-card ui-versions" id="app-versions" role="region" aria-label="Versions">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Versions</h2>
+</div>
 <a class="ui-box-link" href="/teams/1/projects/1/apps/2/deployments">All deployments</a>
 </div>
+<div class="cn-card-body">
 <ul>
 <li class="ui-version">
 <div class="ui-version-id">
@@ -806,16 +920,22 @@
 </div>
 <span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Crashed</span>
 <div class="ui-version-act">
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/projects/1/apps/2/deployments/3">See why</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/2/deployments/3" class="cn-button cn-button-secondary cn-button-sm">
+<span>See why</span>
+</a>
 </div>
 </li>
 </ul>
-</section>
-<section class="ui-box" aria-labelledby="setup-title">
-<div class="ui-box-head">
-<h2 id="setup-title" class="ui-box-title">Setup</h2>
+</div>
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Setup">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Setup</h2>
+</div>
 <a class="ui-box-link" href="/teams/1/projects/1/apps/2/settings">Edit</a>
 </div>
+<div class="cn-card-body">
 <dl class="ui-setup-list">
 <div>
 <dt>Image</dt>
@@ -838,17 +958,28 @@
 <dd>local</dd>
 </div>
 </dl>
-</section>
 </div>
-<section class="ui-box" aria-labelledby="uptime-title">
-<div class="ui-box-head">
-<h2 id="uptime-title" class="ui-box-title">Uptime</h2>
+</div>
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Uptime">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Uptime</h2>
+</div>
 <a class="ui-box-link" href="/teams/1/uptime">Add a check</a>
 </div>
+<div class="cn-card-body">
 <p class="ui-box-sub">No uptime check watches this application, so there is no history to show.</p>
-</section>
-<details class="ui-app-activity">
-<summary>Activity: who changed this application, and when</summary>
+</div>
+</div>
+<details data-ui="disclosure" class="cn-disclosure ui-app-activity">
+<summary class="cn-disclosure-line">
+<span>Activity: who changed this application, and when</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
 <div class="cn-card cn-card-flush" data-ui="card">
 <div class="cn-card-head">
 <div>
@@ -866,6 +997,7 @@
 </span>
 <h2>Nothing yet.</h2>
 <p>Changes made to this from now on show up here.</p>
+</div>
 </div>
 </div>
 </div>
@@ -887,13 +1019,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -929,13 +1061,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -970,18 +1102,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -1018,15 +1154,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -1060,21 +1198,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type worker to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">
@@ -1123,68 +1265,87 @@
 </div>
 <div class="ui-app-actions">
 <div data-ui="menu" class="cn-menu-root">
-<button type="button" id="app-menu-trigger" popovertarget="app-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for preview" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button type="button" id="app-menu-trigger" popovertarget="app-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for preview" class="cn-button cn-button-secondary cn-button-square">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <div id="app-menu" role="menu" aria-labelledby="app-menu-trigger" popover="auto" class="cn-menu">
 <div class="cn-menu-heading" role="presentation">Application</div>
-<button type="button" class="cn-menu-item" disabled>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
+<button type="button" role="menuitem" tabindex="-1" aria-disabled="true" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
 </svg>Restart</button>
-<button type="button" class="cn-menu-item" disabled>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-up-right">
-<use href="/static/icons.svg?v=HASH#arrow-up-right">
-</use>
+<button type="button" role="menuitem" tabindex="-1" aria-disabled="true" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M7 7h10v10" />
+<path d="M7 17 17 7" />
 </svg>Promote</button>
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
-<use href="/static/icons.svg?v=HASH#server">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="move-dialog" class="cn-menu-item" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="20" height="8" x="2" y="2" rx="2" ry="2" />
+<rect width="20" height="8" x="2" y="14" rx="2" ry="2" />
+<line x1="6" x2="6.01" y1="6" y2="6" />
+<line x1="6" x2="6.01" y1="18" y2="18" />
 </svg>Move to another server</button>
 <div class="cn-menu-line" role="separator">
 </div>
-<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="delete-dialog" class="cn-menu-item cn-menu-danger" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>Delete</button>
 </div>
 </div>
-<button type="button" class="cn-button cn-button-ghost ui-app-secondary" disabled>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
-<use href="/static/icons.svg?v=HASH#square">
-</use>
-</svg>Stop</button>
-<button type="button" class="cn-button cn-button-secondary" disabled>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
-<use href="/static/icons.svg?v=HASH#undo-2">
-</use>
-</svg>Roll back</button>
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-ghost ui-app-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="18" height="18" x="3" y="3" rx="2" />
+</svg>
+<span>Stop</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M9 14 4 9l5-5" />
+<path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+</svg>
+<span>Roll back</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="deploy-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<section id="app-deploying" class="ui-deploying" aria-labelledby="deploying-title">
+<div data-ui="card" class="cn-card cn-card-active" id="app-deploying" role="region" aria-label="Deploying #4">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Deploying #4</h2>
+</div>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cancel" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/4/cancel')">
+<span>Cancel deploy</span>
+</button>
+</div>
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/apps/3/overview/live')">
 </div>
-<div class="ui-box-head">
-<div>
-<h2 id="deploying-title" class="ui-box-title">Deploying #4</h2>
 <p class="ui-box-sub">Queued <time datetime="DATE" title="DATE">WHEN</time>.</p>
-</div>
-<button type="button" class="cn-button cn-button-secondary ui-cancel" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/4/cancel')">Cancel deploy</button>
-</div>
 <ol class="ui-stages" aria-label="Stages">
 <li data-state="next">Clone</li>
 <li data-state="next">Build</li>
@@ -1195,13 +1356,20 @@
 <div id="build-tail-4" data-init="@get('/teams/1/projects/1/apps/3/deployments/4/log-tail')">
 </div>
 </div>
+<div>
 <a class="ui-box-link" href="/teams/1/projects/1/apps/3/deployments/4">Open the full log</a>
-</section>
-<div class="ui-figures">
-<section class="ui-box" aria-label="Requests">
-<div class="ui-box-head">
-<h2 class="ui-box-title">Requests</h2>
 </div>
+</div>
+</div>
+</div>
+<div class="ui-figures">
+<div data-ui="card" class="cn-card ui-figure" role="region" aria-label="Requests">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Requests</h2>
+</div>
+</div>
+<div class="cn-card-body">
 <p class="ui-figure-value">
 <b>—</b> <span>in 24 hours</span>
 </p>
@@ -1210,11 +1378,15 @@
 <span>WHEN</span>
 <span>now</span>
 </p>
-</section>
-<section class="ui-box" aria-label="Memory">
-<div class="ui-box-head">
-<h2 class="ui-box-title">Memory</h2>
 </div>
+</div>
+<div data-ui="card" class="cn-card ui-figure" role="region" aria-label="Memory">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Memory</h2>
+</div>
+</div>
+<div class="cn-card-body">
 <p class="ui-figure-value">
 <b>—</b> <span>in use</span>
 </p>
@@ -1230,11 +1402,15 @@
 <span>WHEN</span>
 <span>now</span>
 </p>
-</section>
-<section class="ui-box" aria-label="Processor">
-<div class="ui-box-head">
-<h2 class="ui-box-title">Processor</h2>
 </div>
+</div>
+<div data-ui="card" class="cn-card ui-figure" role="region" aria-label="Processor">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Processor</h2>
+</div>
+</div>
+<div class="cn-card-body">
 <p class="ui-figure-value">
 <b>—</b> <span>of the server</span>
 </p>
@@ -1250,14 +1426,18 @@
 <span>WHEN</span>
 <span>now</span>
 </p>
-</section>
+</div>
+</div>
 </div>
 <div class="ui-overview-pair">
-<section id="app-versions" class="ui-box ui-versions" aria-labelledby="versions-title">
-<div class="ui-box-head">
-<h2 id="versions-title" class="ui-box-title">Versions</h2>
+<div data-ui="card" class="cn-card ui-versions" id="app-versions" role="region" aria-label="Versions">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Versions</h2>
+</div>
 <a class="ui-box-link" href="/teams/1/projects/1/apps/3/deployments">All deployments</a>
 </div>
+<div class="cn-card-body">
 <ul>
 <li class="ui-version">
 <div class="ui-version-id">
@@ -1270,12 +1450,16 @@
 </div>
 </li>
 </ul>
-</section>
-<section class="ui-box" aria-labelledby="setup-title">
-<div class="ui-box-head">
-<h2 id="setup-title" class="ui-box-title">Setup</h2>
+</div>
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Setup">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Setup</h2>
+</div>
 <a class="ui-box-link" href="/teams/1/projects/1/apps/3/settings">Edit</a>
 </div>
+<div class="cn-card-body">
 <dl class="ui-setup-list">
 <div>
 <dt>Builds from</dt>
@@ -1302,17 +1486,28 @@
 <dd>edge-fra</dd>
 </div>
 </dl>
-</section>
 </div>
-<section class="ui-box" aria-labelledby="uptime-title">
-<div class="ui-box-head">
-<h2 id="uptime-title" class="ui-box-title">Uptime</h2>
+</div>
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Uptime">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Uptime</h2>
+</div>
 <a class="ui-box-link" href="/teams/1/uptime">Add a check</a>
 </div>
+<div class="cn-card-body">
 <p class="ui-box-sub">No uptime check watches this application, so there is no history to show.</p>
-</section>
-<details class="ui-app-activity">
-<summary>Activity: who changed this application, and when</summary>
+</div>
+</div>
+<details data-ui="disclosure" class="cn-disclosure ui-app-activity">
+<summary class="cn-disclosure-line">
+<span>Activity: who changed this application, and when</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
 <div class="cn-card cn-card-flush" data-ui="card">
 <div class="cn-card-head">
 <div>
@@ -1330,6 +1525,7 @@
 </span>
 <h2>Nothing yet.</h2>
 <p>Changes made to this from now on show up here.</p>
+</div>
 </div>
 </div>
 </div>
@@ -1351,13 +1547,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -1393,13 +1589,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -1434,18 +1630,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -1482,15 +1682,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -1524,21 +1726,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type preview to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">
