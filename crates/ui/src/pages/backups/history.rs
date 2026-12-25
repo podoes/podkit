@@ -178,6 +178,7 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 		}
 	};
 	let body = html! {
+		div class="flex flex-col gap-4" {
 		(form_error())
 		@if o.entries.is_empty() {
 			(empty_state("archive", "No backups yet.", Some("A backup is a dump of this database, stored in the destination. Back one up now or set a schedule."), None))
@@ -185,6 +186,7 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 			(table("backup-table", "Backups of this database", &["Started", "Trigger", "Size", "Status", ""], &rows))
 		}
 		(poll(&format!("{base}/list"), in_flight))
+		}
 	};
 	html! {
 		div id="backup-section" {
@@ -319,6 +321,7 @@ fn pitr_card(can_restore: bool, base: &str, message: Option<&str>, o: &pitr::Ove
 		.collect();
 	let restore = act::post(&format!("{base}/pitr/restore"));
 	let body = html! {
+		div class="flex flex-col gap-4" {
 			@if !o.enabled {
 				p class="cn-help" { "Off. Turn it on in the schedule to archive the WAL and take base backups." }
 			}
@@ -361,6 +364,7 @@ fn pitr_card(can_restore: bool, base: &str, message: Option<&str>, o: &pitr::Ove
 					Err(why) => p class="cn-help" { (why) "." },
 				}
 			}
+		}
 	};
 	Card::new()
 		.title("Point-in-time recovery")

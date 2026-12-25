@@ -267,29 +267,31 @@ impl Picked<'_> {
 			}
 		};
 		let body = html! {
-				form class="ui-data-filter" method="get" action={ (self.base) "/data" } {
-					input type="hidden" name="schema" value=(self.schema);
-					input type="hidden" name="table" value=(self.table);
-					div class="ui-bare" { (column_filter) }
-					div class="ui-bare" { (value_filter) }
-					(Button::new("Filter").submit())
-				}
-				@if self.writes && !keyed {
-					p class="cn-help" { "This table has no primary key, so its rows cannot be edited." }
-				}
-				@if found.rows.is_empty() {
-					(empty_state("file-text", "No rows", None, None))
-				} @else {
-					(grid(&format!("Rows of {}.{}", self.schema, self.table), &columns, &found.rows, writes.then_some(&edit as &dyn Fn(usize) -> Markup)))
-				}
-				@if found.truncated { p class="cn-help" { "This page was cut at 5 MB." } }
-				div class="flex flex-wrap items-center justify-between gap-2" {
-					span class="cn-help" { (found.rows.len()) " rows shown" }
-					div class="flex gap-2" {
-						(step(&found.previous, "Previous"))
-						(step(&found.next, "Next"))
+			div class="flex flex-col gap-4" {
+					form class="ui-data-filter" method="get" action={ (self.base) "/data" } {
+						input type="hidden" name="schema" value=(self.schema);
+						input type="hidden" name="table" value=(self.table);
+						div class="ui-bare" { (column_filter) }
+						div class="ui-bare" { (value_filter) }
+						(Button::new("Filter").submit())
 					}
-				}
+					@if self.writes && !keyed {
+						p class="cn-help" { "This table has no primary key, so its rows cannot be edited." }
+					}
+					@if found.rows.is_empty() {
+						(empty_state("file-text", "No rows", None, None))
+					} @else {
+						(grid(&format!("Rows of {}.{}", self.schema, self.table), &columns, &found.rows, writes.then_some(&edit as &dyn Fn(usize) -> Markup)))
+					}
+					@if found.truncated { p class="cn-help" { "This page was cut at 5 MB." } }
+					div class="flex flex-wrap items-center justify-between gap-2" {
+						span class="cn-help" { (found.rows.len()) " rows shown" }
+						div class="flex gap-2" {
+							(step(&found.previous, "Previous"))
+							(step(&found.next, "Next"))
+						}
+					}
+			}
 		};
 		Card::new()
 			.title(&title)
@@ -424,6 +426,7 @@ fn outcome(result: Result<&proto::data::DataResult, &str>) -> Markup {
 fn sql_box(base: &str, timeout_s: i32) -> Markup {
 	let run = format!("@post({})", js_string(&format!("{base}/data/query")));
 	let body = html! {
+		div class="flex flex-col gap-4" {
 			form class="flex flex-col gap-3" data-signals="{_querying: false}" data-indicator:_querying
 				"data-on:submit"={ "evt.preventDefault(); " (run) } {
 				div class="ui-bare" {
@@ -447,6 +450,7 @@ fn sql_box(base: &str, timeout_s: i32) -> Markup {
 				}
 			}
 			div id="data-result" {}
+		}
 	};
 	Card::new().title("SQL").body(body).render()
 }

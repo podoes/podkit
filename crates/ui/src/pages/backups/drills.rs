@@ -174,6 +174,7 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 		})
 		.collect();
 	let body = html! {
+		div class="flex flex-col gap-4" {
 		(signal_error("_drill_error"))
 		@if let Some(last) = o.entries.first() {
 			(last_result(&last.drill))
@@ -182,6 +183,7 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 			(empty_state("rotate-ccw", "No drills yet.", Some("A backup that was never restored is a guess. Run a drill now or schedule one."), None))
 		}
 		(poll(&format!("{base}/list"), active))
+		}
 	};
 	html! {
 		div id="drill-section" {
@@ -212,10 +214,12 @@ fn schedule_card(ctx: &TeamCtx, base: &str, settings: &Settings) -> Markup {
 	let custom = !PRESETS.iter().any(|(cron, _)| *cron == current);
 	if !ctx.perms.can(Action::Update, Resource::Database) {
 		let body = html! {
-			dl class="ui-facts ui-facts-col" {
-				div { dt { "Schedule (cron, UTC)" } dd { code { (settings.schedule.as_deref().unwrap_or("Off")) } } }
+			div class="flex flex-col gap-4" {
+				dl class="ui-facts ui-facts-col" {
+					div { dt { "Schedule (cron, UTC)" } dd { code { (settings.schedule.as_deref().unwrap_or("Off")) } } }
+				}
+				(next_run(settings))
 			}
-			(next_run(settings))
 		};
 		return Card::new().title("Drill schedule").body(body).render();
 	}

@@ -326,6 +326,7 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 	let id = ident(v);
 	let title = format!("Backups \u{b7} {}", v.subject.label);
 	let body = html! {
+		div class="flex flex-col gap-4" {
 		dl class="ui-facts ui-vb-facts" {
 			div {
 				dt { "Destination" }
@@ -359,6 +360,7 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 			}
 		}
 		(poll_when(&format!("{url}/list"), in_flight))
+		}
 	};
 	html! {
 		div id={ "vb-" (id) } {

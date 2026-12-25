@@ -278,6 +278,7 @@ fn content(ctx: &TeamCtx, database: &Database, base: &str, last: Option<&Upgrade
 				.title("Major version upgrade")
 				.description("The data is copied into a new volume. Nothing changes until you start.")
 				.body(html! {
+					div class="flex flex-col gap-4" {
 					div class="ui-upgrade-path" {
 						div {
 							span class="cn-help" { "From" }
@@ -304,6 +305,7 @@ fn content(ctx: &TeamCtx, database: &Database, base: &str, last: Option<&Upgrade
 							}
 						}
 					}
+				}
 				}))
 			(last_upgrade(ctx, database, base, last))
 		}

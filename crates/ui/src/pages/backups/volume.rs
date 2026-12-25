@@ -298,6 +298,7 @@ fn mounted_by(ctx: &TeamCtx, project: &Project, base: &str, detail: &Detail) -> 
 		})
 		.collect();
 	let body = html! {
+		div class="flex flex-col gap-4" {
 		@if rows.is_empty() {
 			p class="ui-lede" { "No application mounts this volume." }
 		} @else {
@@ -307,6 +308,7 @@ fn mounted_by(ctx: &TeamCtx, project: &Project, base: &str, detail: &Detail) -> 
 			p class="cn-help" { "Several applications writing one volume can corrupt its data: mount it read only where an application only reads." }
 		}
 		(form_error())
+		}
 	};
 	Card::new()
 		.title("Mounted by")
@@ -550,6 +552,7 @@ async fn settings(
 	let post = act::submit(&format!("{base}/rename"));
 	let can_update = ctx.perms.can(Action::Update, Resource::Volume);
 	let rename = html! {
+		div class="flex flex-col gap-4" {
 		form class="flex flex-col gap-4" "data-on:submit"=(post) {
 			(Input::new(Label("Name"), "name")
 				.required()
@@ -565,6 +568,7 @@ async fn settings(
 			dl class="ui-facts ui-facts-col" {
 				div { dt { "Podman name" } dd { code { (v.name) } } }
 			}
+		}
 		}
 	};
 	let content = html! {

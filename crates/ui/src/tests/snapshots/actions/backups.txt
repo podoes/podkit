@@ -38,6 +38,7 @@ data: elements <div id="backup-section">
 </button>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div data-ui="table" id="backup-table" role="region" aria-label="Backups of this database" tabindex="0" class="cn-table cn-table-stacked">
@@ -150,6 +151,7 @@ data: elements <div id="backup-section">
 </table>
 </div>
 <div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/databases/1/backups/list')">
+</div>
 </div>
 </div>
 </div>
@@ -182,6 +184,7 @@ data: elements <div id="backup-section">
 </button>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div data-ui="table" id="backup-table" role="region" aria-label="Backups of this database" tabindex="0" class="cn-table cn-table-stacked">
@@ -294,6 +297,7 @@ data: elements <div id="backup-section">
 </table>
 </div>
 <div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/databases/1/backups/list')">
+</div>
 </div>
 </div>
 </div>
@@ -389,6 +393,7 @@ data: elements <div id="backup-section">
 </button>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div data-ui="table" id="backup-table" role="region" aria-label="Backups of this database" tabindex="0" class="cn-table cn-table-stacked">
@@ -469,6 +474,7 @@ data: elements <div id="backup-section">
 </div>
 </div>
 </div>
+</div>
 
 event: datastar-patch-signals
 data: signals {"_close":"delete-backup-dialog","_dialog_error":"","backup_id":""}
@@ -511,6 +517,7 @@ data: elements <div id="drill-section">
 </button>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
 <dl class="ui-facts ui-facts-col" id="drill-last">
@@ -589,6 +596,7 @@ data: elements <div id="drill-section">
 </table>
 </div>
 <div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/databases/1/backups/drills/list')">
+</div>
 </div>
 </div>
 </div>
@@ -640,6 +648,7 @@ data: elements <div id="drill-section">
 </button>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
 <dl class="ui-facts ui-facts-col" id="drill-last">
@@ -718,6 +727,7 @@ data: elements <div id="drill-section">
 </table>
 </div>
 <div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/databases/1/backups/drills/list')">
+</div>
 </div>
 </div>
 </div>

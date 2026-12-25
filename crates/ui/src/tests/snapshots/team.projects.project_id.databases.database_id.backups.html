@@ -105,6 +105,7 @@
 </button>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div data-ui="table" id="backup-table" role="region" aria-label="Backups of this database" tabindex="0" class="cn-table cn-table-stacked">
@@ -199,6 +200,7 @@
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 </div>
 </div>
@@ -387,6 +389,7 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-help">Off. Turn it on in the schedule to archive the WAL and take base backups.</p>
 <dl class="ui-facts ui-facts-col">
 <div>
@@ -401,6 +404,7 @@
 </div>
 </dl>
 <p class="cn-help">there is no archived time to restore to yet.</p>
+</div>
 </div>
 </div>
 <div class="ui-two ui-two-wide" data-signals="{&quot;_drill_error&quot;:&quot;&quot;,&quot;drill_schedule&quot;:&quot;&quot;}">
@@ -420,6 +424,7 @@
 </button>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
 <dl class="ui-facts ui-facts-col" id="drill-last">
@@ -482,6 +487,7 @@
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 </div>
 </div>
@@ -629,6 +635,7 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div data-ui="table" id="backup-table" role="region" aria-label="Backups of this database" tabindex="0" class="cn-table cn-table-stacked">
@@ -684,6 +691,7 @@
 </div>
 </div>
 </div>
+</div>
 <div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
@@ -714,6 +722,7 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-help">Off. Turn it on in the schedule to archive the WAL and take base backups.</p>
 <dl class="ui-facts ui-facts-col">
 <div>
@@ -729,6 +738,7 @@
 </dl>
 </div>
 </div>
+</div>
 <div class="ui-two ui-two-wide" data-signals="{&quot;_drill_error&quot;:&quot;&quot;,&quot;drill_schedule&quot;:&quot;&quot;}">
 <div id="drill-section">
 <div data-ui="card" class="cn-card">
@@ -739,6 +749,7 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
 <dl class="ui-facts ui-facts-col" id="drill-last">
@@ -805,6 +816,7 @@
 </div>
 </div>
 </div>
+</div>
 <div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
@@ -812,6 +824,7 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <dl class="ui-facts ui-facts-col">
 <div>
 <dt>Schedule (cron, UTC)</dt>
@@ -821,6 +834,7 @@
 </div>
 </dl>
 <p id="drill-next" class="text-sm text-muted-foreground" role="status">Scheduled drills are off.</p>
+</div>
 </div>
 </div>
 </div>
@@ -900,6 +914,7 @@
 <p class="cn-help ui-card-why">redis backups are not supported.</p>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div data-ui="empty-state" class="cn-empty">
@@ -911,6 +926,7 @@
 </span>
 <h2>No backups yet.</h2>
 <p>A backup is a dump of this database, stored in the destination. Back one up now or set a schedule.</p>
+</div>
 </div>
 </div>
 </div>
@@ -1082,6 +1098,7 @@
 <p class="cn-help ui-card-why">redis databases have no backups to drill.</p>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
 <div data-ui="empty-state" class="cn-empty">
@@ -1093,6 +1110,7 @@
 </span>
 <h2>No drills yet.</h2>
 <p>A backup that was never restored is a guess. Run a drill now or schedule one.</p>
+</div>
 </div>
 </div>
 </div>
@@ -1276,6 +1294,7 @@
 <p class="cn-help ui-card-why">configure a backup target first.</p>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div data-ui="empty-state" class="cn-empty">
@@ -1287,6 +1306,7 @@
 </span>
 <h2>No backups yet.</h2>
 <p>A backup is a dump of this database, stored in the destination. Back one up now or set a schedule.</p>
+</div>
 </div>
 </div>
 </div>
@@ -1458,6 +1478,7 @@
 <p class="cn-help ui-card-why">There is no succeeded backup to drill yet.</p>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
 <div data-ui="empty-state" class="cn-empty">
@@ -1469,6 +1490,7 @@
 </span>
 <h2>No drills yet.</h2>
 <p>A backup that was never restored is a guess. Run a drill now or schedule one.</p>
+</div>
 </div>
 </div>
 </div>
