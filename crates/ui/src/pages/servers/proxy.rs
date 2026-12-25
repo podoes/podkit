@@ -5,13 +5,16 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::Button;
+use chadcn_components::field::SelectField;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::detail_url;
-use crate::components::{BUTTON_OUTLINE, LABEL, SELECT};
+use crate::components::signal_error;
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -46,6 +49,9 @@ pub fn section(
 		"_proxy_error": "",
 		"_proxy_busy": false,
 	});
+	let instance = format!("Instance default ({})", default.label());
+	let podgate = format!("{} (experimental)", proto::Proxy::Podgate.label());
+	let proxy_label = proto::Proxy::Traefik.label();
 	html! {
 		section class="ui-stack" aria-labelledby="proxy-title" data-signals=(signals) {
 			h2 id="proxy-title" class="ui-sec-h" { "Reverse proxy" }
@@ -76,20 +82,19 @@ pub fn section(
 			form class="flex max-w-md flex-col gap-4" "data-on:submit"=(post) {
 				fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
 					legend class="ui-visually-hidden" { "Reverse proxy" }
-					label class=(LABEL) {
-						"Proxy"
-						select class=(SELECT) "data-bind:ingress_proxy" {
-							button { selectedcontent {} }
-							option value="" { "Instance default (" (default.label()) ")" }
-							option value="traefik" { (proto::Proxy::Traefik.label()) }
-							option value="podgate" { (proto::Proxy::Podgate.label()) " (experimental)" }
-						}
-					}
+					(SelectField::new(Label("Proxy"), "ingress_proxy")
+						.option("", &instance)
+						.option("traefik", &proxy_label)
+						.option("podgate", &podgate)
+						.flag("data-bind:ingress_proxy"))
 				}
-				p class="text-sm text-destructive" role="alert" "data-show"="$_proxy_error" "data-text"="$_proxy_error" style="display: none" {}
+				(signal_error("_proxy_error"))
 				@if can_update {
 					div {
-						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_proxy_busy" "data-attr:disabled"="$_proxy_busy" { "Save" }
+						(Button::new("Save")
+							.submit()
+							.flag("data-indicator:_proxy_busy")
+							.attr("data-attr:disabled", "$_proxy_busy"))
 					}
 				} @else {
 					p class="text-sm text-muted-foreground" { "Only people who can update servers may change this." }

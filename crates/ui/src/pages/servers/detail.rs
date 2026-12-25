@@ -6,8 +6,11 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::field::Input;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -16,9 +19,9 @@ use super::{
 	ServerTab, crumbs, detail_url, host_port, human_mb, list_url, local_badge, server_mark,
 	server_tabs,
 };
-use crate::components::{
-	BUTTON_DANGER, BUTTON_OUTLINE, BannerKind, INPUT, Size, Variant, banner, button_class, dialog,
-	dialog_cancel, icon, later_controls, soon_tag,
+use crate::act;
+use crate::components::{glyph, 
+	BannerKind, Confirm, banner, icon, later_controls, soon_tag,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -72,14 +75,6 @@ fn job_label(status: JobStatus) -> &'static str {
 
 fn job_in_flight(job: Option<&Job>) -> bool {
 	job.is_some_and(|j| matches!(j.status, JobStatus::Queued | JobStatus::Running))
-}
-
-/// The message line of one action. Each action has its own signal, so a refusal shows only
-/// where it was asked for.
-fn action_error(signal: &str) -> Markup {
-	html! {
-		p class="text-sm text-destructive" role="alert" "data-show"=(format!("${signal}")) "data-text"=(format!("${signal}")) style="display: none" {}
-	}
 }
 
 fn fact(label: &str, value: &Markup) -> Markup {
@@ -300,55 +295,55 @@ fn caller_address_note(podman: &PodmanFacts) -> Option<Markup> {
 }
 
 pub(super) fn reset_dialog(ctx: &TeamCtx, server: &Server) -> Markup {
-	let reset = format!(
-		"@post('{}/bootstrap?reset_host_key=true')",
+	let reset = act::post(&format!(
+		"{}/bootstrap?reset_host_key=true",
 		detail_url(ctx.team.id, server.id)
-	);
-	dialog(
+	));
+	Confirm::new(
 		RESET_DIALOG,
 		"Reset the host key?",
-		None,
-		&html! {
-			p {
-				"podkit pins the server's SSH host key the first time it connects and refuses any other key afterwards. "
-				"Reset it only when you know the host changed, for example after reinstalling its OS. "
-				"If you did not change the host, a different key can mean someone is intercepting the connection."
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(BUTTON_OUTLINE) autofocus { "Cancel" }
-			}
-			button type="button" class=(BUTTON_DANGER) "data-on:click"=(reset) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Forget the key and bootstrap" }
-		},
+		"Forget the key and bootstrap",
+		reset,
 	)
+	.keep("Cancel")
+	.quiet()
+	.busy("_busy")
+	.body(html! {
+		p {
+			"podkit pins the server's SSH host key the first time it connects and refuses any other key afterwards. "
+			"Reset it only when you know the host changed, for example after reinstalling its OS. "
+			"If you did not change the host, a different key can mean someone is intercepting the connection."
+		}
+	})
+	.render()
 }
 
 pub(super) fn delete_dialog(ctx: &TeamCtx, server: &Server, here: &[&str]) -> Markup {
-	let post = format!("@post('{}/delete')", detail_url(ctx.team.id, server.id));
-	dialog(
-		DELETE_DIALOG,
-		"Delete server",
-		Some("podkit forgets this server. Nothing is removed from the host itself."),
-		&html! {
-			div class="flex flex-col gap-3" {
-				p {
-					@if here.is_empty() {
-						"Nothing of yours runs on it."
-					} @else {
-						"Runs on it now: " (here.join(", ")) ". A server that still runs applications, databases or storage buckets is not deleted."
-					}
+	let post = act::post(&format!("{}/delete", detail_url(ctx.team.id, server.id)));
+	let confirm = format!("Type {} to confirm.", server.name);
+	Confirm::new(DELETE_DIALOG, "Delete server", "Delete server", post)
+		.description("podkit forgets this server. Nothing is removed from the host itself.")
+		.keep("Cancel")
+		.no_autofocus()
+		.quiet()
+		.busy("_busy")
+		.stacked()
+		.body(html! {
+			p {
+				@if here.is_empty() {
+					"Nothing of yours runs on it."
+				} @else {
+					"Runs on it now: " (here.join(", ")) ". A server that still runs applications, databases or storage buckets is not deleted."
 				}
-				p { "Type " strong { (server.name) } " to confirm." }
-				input class=(INPUT) type="text" autocomplete="off" aria-label="Server name" "data-bind:confirm";
-				(action_error("_delete_error"))
 			}
-		},
-		&html! {
-			(dialog_cancel(BUTTON_OUTLINE, &html! { "Cancel" }))
-			button type="button" class=(BUTTON_DANGER) "data-on:click"=(post) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Delete server" }
-		},
-	)
+			(Input::new(Label(&confirm), "confirm")
+				.id("delete-server-name")
+				.autocomplete("off")
+				.attr("aria-label", "Server name")
+				.flag("data-bind:confirm"))
+		})
+		.error("_delete_error")
+		.render()
 }
 
 /// The state beside the server's name; the status poll patches it.
@@ -439,7 +434,7 @@ impl Frame {
 		// A server terminal is designed and has no backend, so its button does nothing.
 		let actions = html! {
 			(later_controls("server-terminal", &html! {
-				button type="button" class=(BUTTON_OUTLINE) { (icon("terminal")) "Terminal" (soon_tag()) }
+				(Button::new("Terminal").icon(glyph("terminal")).trailing(soon_tag()))
 			}))
 			(super::drain::open_button(ctx, server))
 		};
@@ -469,15 +464,16 @@ fn load_card(
 ) -> Markup {
 	let here = tenants.iter().filter(|t| t.server_id == server).count();
 	let base = detail_url(ctx.team.id, server);
+	let charts = format!("{base}/monitoring");
+	let containers = format!("{base}/containers");
+	let resources = format!("{here} resource{}", if here == 1 { "" } else { "s" });
 	html! {
 		section class="ui-stack" aria-labelledby="runs-title" {
 			div class="ui-srv-cardhead" {
 				h2 id="runs-title" class="ui-sec-h" { "Runs here" }
 				div class="ui-srv-cardact" {
-					a class=(button_class(Variant::Outline, Size::Sm)) href=(format!("{base}/monitoring")) { "Charts" }
-					a class=(button_class(Variant::Outline, Size::Sm)) href=(format!("{base}/containers")) {
-						(here) @if here == 1 { " resource" } @else { " resources" }
-					}
+					(Button::link("Charts", &charts).size(Size::Small))
+					(Button::link(&resources, &containers).size(Size::Small))
 				}
 			}
 			@if let Some(p) = point {

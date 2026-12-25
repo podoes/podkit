@@ -6,13 +6,16 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::Button;
+use chadcn_components::field::SelectField;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::{detail_url, settings_url};
-use crate::components::{BUTTON_OUTLINE, LABEL, SELECT};
+use crate::components::signal_error;
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -50,6 +53,10 @@ pub fn section(
 		"_tunnel_error": "",
 		"_tunnel_busy": false,
 	});
+	let options: Vec<(String, &str)> = accounts
+		.iter()
+		.map(|a| (a.id.0.to_string(), a.name.as_str()))
+		.collect();
 	html! {
 		section class="ui-stack" aria-labelledby="tunnel-title" data-signals=(signals) {
 			h2 id="tunnel-title" class="ui-sec-h" { "Cloudflare Tunnel" }
@@ -62,7 +69,10 @@ pub fn section(
 				}
 				@if can_update {
 					div {
-						button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(off) "data-indicator:_tunnel_busy" "data-attr:disabled"="$_tunnel_busy" { "Turn off" }
+						(Button::new("Turn off")
+							.attr("data-on:click", &off)
+							.flag("data-indicator:_tunnel_busy")
+							.attr("data-attr:disabled", "$_tunnel_busy"))
 					}
 				}
 			} @else if accounts.is_empty() {
@@ -73,21 +83,24 @@ pub fn section(
 				}
 			} @else if can_update {
 				form class="flex max-w-md flex-col gap-4" "data-on:submit"=(on) {
-					label class=(LABEL) {
-						"Cloudflare account"
-						select class=(SELECT) "data-bind:tunnel_account" {
-							button { selectedcontent {} }
-							@for a in accounts { option value=(a.id.0) { (a.name) } }
-						}
-					}
+					(options
+						.iter()
+						.fold(
+							SelectField::new(Label("Cloudflare account"), "tunnel_account"),
+							|select, (value, name)| select.option(value, name),
+						)
+						.flag("data-bind:tunnel_account"))
 					div {
-						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_tunnel_busy" "data-attr:disabled"="$_tunnel_busy" { "Turn on" }
+						(Button::new("Turn on")
+							.submit()
+							.flag("data-indicator:_tunnel_busy")
+							.attr("data-attr:disabled", "$_tunnel_busy"))
 					}
 				}
 			} @else {
 				p class="text-sm text-muted-foreground" { "Only people who can update servers may change this." }
 			}
-			p class="text-sm text-destructive" role="alert" "data-show"="$_tunnel_error" "data-text"="$_tunnel_error" style="display: none" {}
+			(signal_error("_tunnel_error"))
 		}
 	}
 }
