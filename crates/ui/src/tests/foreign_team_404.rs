@@ -7,46 +7,22 @@
 //! tomorrow is covered the day it exists. `cargo test -p podkit-ui --all-features -- foreign_team_404`
 
 use axum::http::StatusCode;
-use serde_json::{Value, json};
+use serde_json::json;
 use sqlx::PgPool;
 
 use crate::testing::{get_html, ui_login};
+use crate::tests::route_table;
+pub(super) use crate::tests::route_table::paths;
 use crate::tests::{app, call, user_with_team};
 
 const METHODS: [&str; 5] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
-/// Every path of the router, as it was registered (`/api/v1/teams/{team_id}/…`).
-pub(super) fn paths(router: &axum::Router) -> Vec<String> {
-	let debug = format!("{router:?}");
-	let mut found: Vec<String> = debug
-		.split('"')
-		.skip(1)
-		.step_by(2)
-		.filter(|s| s.starts_with('/'))
-		.map(str::to_owned)
-		.collect();
-	found.sort();
-	found.dedup();
-	found
-}
-
 /// `path` with `{team_id}` replaced by `team` and every other parameter by `1`.
 pub(super) fn fill(path: &str, team: i64) -> String {
-	let mut out = String::new();
-	let mut rest = path;
-	while let Some(open) = rest.find('{') {
-		out.push_str(&rest[..open]);
-		let close = rest[open..].find('}').map_or(rest.len(), |c| open + c + 1);
-		let name = &rest[open + 1..close - 1];
-		if name == "team_id" {
-			out.push_str(&team.to_string());
-		} else {
-			out.push('1');
-		}
-		rest = &rest[close..];
-	}
-	out.push_str(rest);
-	out
+	route_table::fill(path, |name| match name {
+		"team_id" => team.to_string(),
+		_ => "1".to_owned(),
+	})
 }
 
 fn team_routes(all: &[String], prefix: &str) -> Vec<String> {
@@ -253,18 +229,4 @@ async fn foreign_team_404_the_web_pages_of_another_team_are_not_found_either(db:
 		}
 	}
 	assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-}
-
-#[test]
-fn foreign_team_404_fill_replaces_the_team_and_every_other_parameter() {
-	assert_eq!(
-		fill(
-			"/api/v1/teams/{team_id}/projects/{project_id}/cron/{task_id}/run",
-			7
-		),
-		"/api/v1/teams/7/projects/1/cron/1/run"
-	);
-	assert_eq!(fill("/api/v1/teams/{team_id}", 7), "/api/v1/teams/7");
-	assert_eq!(fill("/health", 7), "/health");
-	let _: Value = json!(null);
 }
