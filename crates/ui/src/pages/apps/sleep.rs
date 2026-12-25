@@ -6,16 +6,18 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Label};
+use chadcn_components::choice::Switch;
+use chadcn_components::disclosure::Disclosure;
+use chadcn_components::field::{Input, SelectField};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::form::HELP;
-use super::{AppPath, app_url, refusals, saved_slot};
-use crate::components::{
-	INPUT, LABEL, SELECT, card, card_content, card_section, save_bar_in, save_bar_saved,
-};
+use super::{AppPath, app_url, refusals, saved_slot, titled};
+use crate::components::{save_bar_in, save_bar_saved};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -46,17 +48,18 @@ const IDLE: &[(i32, &str)] = &[
 
 fn idle_field(current: Option<i32>) -> Markup {
 	let other = current.filter(|c| IDLE.iter().all(|(s, _)| s != c));
-	html! {
-		label class=(LABEL) {
-			"Idle for"
-			select class=(SELECT) "data-bind:sl_idle" {
-				button { selectedcontent {} }
-				option value="" { "Never, it stays awake" }
-				@if let Some(seconds) = other { option value=(seconds) { (seconds) " seconds" } }
-				@for (seconds, label) in IDLE { option value=(seconds) { (label) } }
-			}
-		}
+	let other = other.map(|s| (s.to_string(), format!("{s} seconds")));
+	let offered: Vec<(String, &str)> = IDLE.iter().map(|(s, l)| (s.to_string(), *l)).collect();
+	let mut select = SelectField::new(Label("Idle for"), "sl_idle")
+		.option("", "Never, it stays awake")
+		.flag("data-bind:sl_idle");
+	if let Some((value, text)) = &other {
+		select = select.option(value, text);
 	}
+	offered
+		.iter()
+		.fold(select, |select, (value, text)| select.option(value, text))
+		.render()
 }
 
 fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
@@ -71,29 +74,25 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 	})
 	.to_string();
 	let body = html! {
-		(card_content(&html! {
 			div class="flex flex-col gap-4" {
 				@if can_update {
 					// The switch writes the idle time: empty keeps the application awake.
-					div class="ui-check-row" {
-						input id="sleep-on" type="checkbox" switch role="switch" class="cn-switch"
-							"data-effect"="el.checked = $sl_idle !== ''" "data-on:change"="$sl_idle = el.checked ? '3600' : ''";
-						div class="min-w-0" {
-							label for="sleep-on" class="ui-check-title" { "Sleep when idle" }
-							small { "Stops the container when no request comes, and starts it on the next one. The visitor waits for it." }
-						}
-					}
+					(Switch::new(Label("Sleep when idle"), "sleep-on")
+						.help("Stops the container when no request comes, and starts it on the next one. The visitor waits for it.")
+						.attr("data-effect", "el.checked = $sl_idle !== ''")
+						.attr("data-on:change", "$sl_idle = el.checked ? '3600' : ''"))
 					(idle_field(view.settings.sleep_after_s))
 					p class="cn-help" { "The first request after sleeping waits for the application to start." }
-					details class="ui-disclosure" {
-						summary { "How long a request waits" }
-						label class={ (LABEL) " pt-4" } {
-							"A request waits for it to start (seconds)"
-							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
-								autocomplete="off" "data-bind:sl_wake";
-							span class=(HELP) { "1 to 3600. After that the visitor gets a 503." }
-						}
-					}
+					(Disclosure::new(
+						Label("How long a request waits"),
+						Input::new(Label("A request waits for it to start (seconds)"), "sl_wake")
+							.autocomplete("off")
+							.help("1 to 3600. After that the visitor gets a 503.")
+							.attr("inputmode", "numeric")
+							.attr("pattern", "[0-9]*")
+							.flag("data-bind:sl_wake")
+							.render(),
+					))
 				} @else {
 					p class="text-sm" {
 						@if let Some(idle) = view.settings.sleep_after_s {
@@ -109,17 +108,16 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 					 and so does anything else that sends it a request."
 				}
 			}
-		}))
 	};
-	let head = card_section("Sleep", None, None);
+	let card = titled("Sleep", None, body);
 	html! {
 		@if can_update {
 			form class="flex flex-col gap-6" data-signals=(signals) "data-on:submit"=(save) {
-				(card(&html! { (head) (body) }))
+				(card)
 				(save_bar_in("sleep", &["sl_idle", "sl_wake"]))
 			}
 		} @else {
-			(card(&html! { (head) (body) }))
+			(card)
 		}
 	}
 }

@@ -13,17 +13,17 @@ use axum::Router;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::field::{Input, InputKind, SelectField};
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::chrome::dot;
-use super::{AppPath, app_url, switch_row, toast_ok};
-use crate::components::{
-	INPUT, LABEL, SELECT, Size, Status as Shape, Variant, button_class, card, card_content,
-	card_section, save_bar, save_bar_saved,
-};
+use super::{AppPath, app_url, switch_row, titled, toast_ok};
+use crate::components::{BannerKind, Status as Shape, banner, save_bar, save_bar_saved};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::sse::{self, js_string};
@@ -33,8 +33,6 @@ use podkit_core::auto_update::service::{self, SettingsInput, View};
 use podkit_core::state::AppState;
 
 const APP: &str = "/teams/{team_id}/projects/{project_id}/apps/{app_id}/auto-update";
-const HELP: &str = "cn-help";
-
 /// The signals of the settings form; the save bar watches all of them.
 pub(super) const FIELDS: &[&str] = &[
 	"au_enabled",
@@ -93,35 +91,39 @@ fn signals(view: &View) -> Value {
 	})
 }
 
+fn time_field(label: &str, signal: &str) -> Markup {
+	Input::new(Label(label), signal)
+		.kind(InputKind::Time)
+		.attr("data-bind", signal)
+		.render()
+}
+
 fn fields() -> Markup {
+	let intervals = Interval::ALL.iter().fold(
+		SelectField::new(Label("Check"), "au_interval").flag("data-bind:au_interval"),
+		|select, i| select.option(i.as_str(), i.label()),
+	);
+	let offsets: Vec<(String, String)> = (-24..=28)
+		.map(|h| (h * 30).to_string())
+		.zip((-24..=28).map(|h| fmt::utc_offset(h * 30)))
+		.collect();
+	let clock = offsets.iter().fold(
+		SelectField::new(Label("Clock"), "au_offset")
+			.help("A fixed offset from UTC: it does not follow daylight saving. 22:00 until 04:00 wraps over midnight.")
+			.flag("data-bind:au_offset"),
+		|select, (value, text)| select.option(value, text),
+	);
 	html! {
 		(switch_row("au-enabled", "au_enabled", "Keep this image up to date", Some("podkit checks the tag and redeploys when it names a new image."), false))
 		div class="flex flex-col gap-4" "data-show"="$au_enabled" {
-			label class=(LABEL) {
-				"Check"
-				select class=(SELECT) "data-bind:au_interval" {
-					@for i in Interval::ALL { option value=(i.as_str()) { (i.label()) } }
-				}
-			}
+			(intervals)
 			(switch_row("au-window", "au_window", "Only in a maintenance window", Some("Scheduled checks, and the deploys they start, happen only inside the window. Check now does not wait for it."), false))
 			div class="flex flex-col gap-4" "data-show"="$au_window" {
 				div class="ui-pair" {
-					label class=(LABEL) {
-						"From"
-						input class=(INPUT) type="time" "data-bind:au_start";
-					}
-					label class=(LABEL) {
-						"Until"
-						input class=(INPUT) type="time" "data-bind:au_end";
-					}
+					(time_field("From", "au_start"))
+					(time_field("Until", "au_end"))
 				}
-				label class=(LABEL) {
-					"Clock"
-					select class=(SELECT) "data-bind:au_offset" {
-						@for m in (-24..=28).map(|h| h * 30) { option value=(m) { (fmt::utc_offset(m)) } }
-					}
-					span class=(HELP) { "A fixed offset from UTC: it does not follow daylight saving. 22:00 until 04:00 wraps over midnight." }
-				}
+				(clock)
 			}
 		}
 	}
@@ -146,10 +148,7 @@ fn status(base: &str, view: &View, can_deploy: bool) -> Markup {
 	html! {
 		div id="auto-update-status" class="flex flex-col gap-4" {
 			@if view.frozen_now && enabled {
-				div class="cn-notice cn-notice-warning" role="status" {
-					(crate::components::icon("triangle-alert"))
-					div class="cn-notice-text" { "A freeze is open now. A new image waits until it ends." }
-				}
+				(banner(BannerKind::Warning, None, "A freeze is open now. A new image waits until it ends.", None))
 			}
 			dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2" {
 				(fact("Last check", &html! {
@@ -183,8 +182,11 @@ fn status(base: &str, view: &View, can_deploy: bool) -> Markup {
 			}
 			@if can_deploy && enabled {
 				div {
-					button type="button" class=(button_class(Variant::Outline, Size::Sm))
-						"data-on:click"=(check) "data-indicator:_au_checking" "data-attr:disabled"="$_au_checking" { "Check now" }
+					(Button::new("Check now")
+						.size(Size::Small)
+						.attr("data-on:click", &check)
+						.flag("data-indicator:_au_checking")
+						.attr("data-attr:disabled", "$_au_checking"))
 				}
 			}
 		}
@@ -202,27 +204,19 @@ pub(super) fn section(base: &str, view: &View, can_edit: bool, can_deploy: bool)
 	let settings = view.settings();
 	html! {
 		@if let Some(why) = view.unavailable {
-			(card(&html! {
-				(card_section("Auto-update", Some(lead), None))
-				(card_content(&html! { p class="text-sm text-muted-foreground" { (why) } }))
-			}))
+			(titled("Auto-update", Some(lead), html! { p class="text-sm text-muted-foreground" { (why) } }))
 		} @else if can_edit {
 			form class="flex flex-col gap-6" "data-signals"=(signals(view).to_string()) "data-on:submit"=(save) {
-				(card(&html! {
-					(card_section("Auto-update", Some(lead), None))
-					(card_content(&html! {
+				(titled("Auto-update", Some(lead), html! {
 						div class="flex flex-col gap-6" {
 							div class="flex flex-col gap-4" { (fields()) }
 							div class="border-t border-border pt-4" { (status(base, view, can_deploy)) }
 						}
-					}))
 				}))
 				(save_bar(FIELDS))
 			}
 		} @else {
-			(card(&html! {
-				(card_section("Auto-update", Some(lead), None))
-				(card_content(&html! {
+			(titled("Auto-update", Some(lead), html! {
 					div class="flex flex-col gap-4" {
 						p class="text-sm" {
 							@if settings.enabled {
@@ -235,7 +229,6 @@ pub(super) fn section(base: &str, view: &View, can_edit: bool, can_deploy: bool)
 						}
 						(status(base, view, can_deploy))
 					}
-				}))
 			}))
 		}
 	}

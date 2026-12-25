@@ -4,13 +4,13 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Access</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;acc_allow&quot;:&quot;10.0.0.0/8&quot;,&quot;acc_deny&quot;:&quot;&quot;,&quot;acc_internal&quot;:&quot;off&quot;,&quot;acc_pass&quot;:&quot;&quot;,&quot;acc_user&quot;:&quot;&quot;}">
 <div id="saved">
 </div>
 <form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/access')" aria-label="Access rules">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Who can reach it</h2>
@@ -21,14 +21,18 @@
 <fieldset class="ui-choice-grid ui-choice-fit">
 <legend class="sr-only">Public access</legend>
 <label class="ui-choice">
-<input type="radio" name="acc_internal" value="off" data-bind="acc_internal" checked>
-<span class="font-medium">Public</span>
-<span class="cn-help">On the ingress: answers on its default address and its domains.</span>
+<input type="radio" name="acc_internal" value="off" checked data-bind="acc_internal">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Public</span>
+<span class="text-xs text-muted-foreground">On the ingress: answers on its default address and its domains.</span>
+</span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="acc_internal" value="on" data-bind="acc_internal">
-<span class="font-medium">Internal only</span>
-<span class="cn-help">No public route. Only resources on its networks reach it.</span>
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Internal only</span>
+<span class="text-xs text-muted-foreground">No public route. Only resources on its networks reach it.</span>
+</span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="acc_members" disabled>
@@ -50,21 +54,26 @@
 <span class="cn-sr">Warning: </span>This server runs rootless Podman, where the proxy cannot see the caller's address: allowlists match nobody and rate limits are shared by all callers. Use rootful Podman, or Podman 6 with the setting the server's page names.</div>
 </div>
 </div>
-<div class="flex flex-col gap-1">
-<label class="cn-field cn-label" for="acc_allow">Allow only these addresses</label>
-<textarea id="acc_allow" class="cn-input cn-textarea font-mono text-sm" rows="3" placeholder="203.0.113.7
-10.0.0.0/8" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-allow-help" data-bind="acc_allow">
+<div data-ui="textarea" class="cn-field">
+<label for="acc_allow" class="cn-label">Allow only these addresses</label>
+<textarea id="acc_allow" name="acc_allow" rows="3" aria-describedby="acc_allow-help" class="cn-input cn-textarea font-mono text-sm" placeholder="203.0.113.7
+10.0.0.0/8" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_allow">
 </textarea>
-<span id="acc-allow-help" class="cn-help">One address or range (10.0.0.0/8) per line. Leave empty to allow any address.</span>
+<p id="acc_allow-help" class="cn-help">One address or range (10.0.0.0/8) per line. Leave empty to allow any address.</p>
 </div>
-<details class="ui-disclosure">
-<summary>Refuse some addresses</summary>
-<div class="pt-4">
-<div class="flex flex-col gap-1">
-<label class="cn-field cn-label" for="acc_deny">Refuse these addresses</label>
-<textarea id="acc_deny" class="cn-input cn-textarea font-mono text-sm" rows="3" placeholder="198.51.100.0/24" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-deny-help" data-bind="acc_deny">
+<details data-ui="disclosure" class="cn-disclosure">
+<summary class="cn-disclosure-line">
+<span>Refuse some addresses</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
+<div data-ui="textarea" class="cn-field">
+<label for="acc_deny" class="cn-label">Refuse these addresses</label>
+<textarea id="acc_deny" name="acc_deny" rows="3" aria-describedby="acc_deny-help" class="cn-input cn-textarea font-mono text-sm" placeholder="198.51.100.0/24" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_deny">
 </textarea>
-<span id="acc-deny-help" class="cn-help">Cut out of the allowed addresses. Traefik has no deny list, so podkit works out the ranges that are left.</span>
+<p id="acc_deny-help" class="cn-help">Cut out of the allowed addresses. Traefik has no deny list, so podkit works out the ranges that are left.</p>
 </div>
 </div>
 </details>
@@ -99,39 +108,60 @@
 </div>
 </form>
 <div id="access-users">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Basic auth</h2>
 <p class="cn-card-text">Visitors must sign in with one of these users. Passwords are hashed with bcrypt and never shown again.</p>
 </div>
 </div>
-<div class="ui-card-list">
+<div class="cn-card-body">
 <ul class="ui-card-rows" aria-label="Basic auth users">
 <li class="ui-card-row">
 <span class="font-mono text-sm break-all">qa</span>
-<button type="button" class="cn-button cn-button-ghost cn-button-square" aria-label="Remove qa" data-on:click="@post('/teams/1/projects/1/apps/1/access/users/qa/delete')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Remove qa" class="cn-button cn-button-square cn-button-ghost" data-on:click="@post('/teams/1/projects/1/apps/1/access/users/qa/delete')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>
 </button>
 </li>
 </ul>
-</div>
-<div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/access/users')" aria-labelledby="access-user-title">
+<form class="ui-card-form flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/access/users')" aria-labelledby="access-user-title">
 <h3 id="access-user-title" class="m-0 text-sm font-medium">Add a user, or set a new password</h3>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">Username<input class="cn-input font-mono" type="text" required maxlength="64" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:acc_user>
-</label>
-<label class="cn-field cn-label">Password<input class="cn-input" type="password" required minlength="8" maxlength="72" autocomplete="new-password" data-bind:acc_pass>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="acc_user" class="cn-label">Username</label>
+<input id="acc_user" name="acc_user" type="text" autocomplete="off" required class="cn-input font-mono" maxlength="64" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:acc_user>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="acc_pass" class="cn-label">Password</label>
+<div class="cn-password">
+<input id="acc_pass" name="acc_pass" type="password" autocomplete="new-password" required class="cn-input" minlength="8" maxlength="72" data-bind:acc_pass>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+</div>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">Save user</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Save user</span>
+</button>
 </div>
 </form>
 </div>
@@ -155,13 +185,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -197,13 +227,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -238,18 +268,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -286,15 +320,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -328,21 +364,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type storefront to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">
@@ -371,13 +411,13 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Access</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;acc_allow&quot;:&quot;10.0.0.0/8&quot;,&quot;acc_deny&quot;:&quot;&quot;,&quot;acc_internal&quot;:&quot;off&quot;,&quot;acc_pass&quot;:&quot;&quot;,&quot;acc_user&quot;:&quot;&quot;}">
 <div id="saved">
 </div>
 <form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/access')" aria-label="Access rules">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Who can reach it</h2>
@@ -389,14 +429,18 @@
 <fieldset class="ui-choice-grid ui-choice-fit" disabled>
 <legend class="sr-only">Public access</legend>
 <label class="ui-choice">
-<input type="radio" name="acc_internal" value="off" data-bind="acc_internal" checked>
-<span class="font-medium">Public</span>
-<span class="cn-help">On the ingress: answers on its default address and its domains.</span>
+<input type="radio" name="acc_internal" value="off" checked data-bind="acc_internal">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Public</span>
+<span class="text-xs text-muted-foreground">On the ingress: answers on its default address and its domains.</span>
+</span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="acc_internal" value="on" data-bind="acc_internal">
-<span class="font-medium">Internal only</span>
-<span class="cn-help">No public route. Only resources on its networks reach it.</span>
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Internal only</span>
+<span class="text-xs text-muted-foreground">No public route. Only resources on its networks reach it.</span>
+</span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="acc_members" disabled>
@@ -418,21 +462,26 @@
 <span class="cn-sr">Warning: </span>This server runs rootless Podman, where the proxy cannot see the caller's address: allowlists match nobody and rate limits are shared by all callers. Use rootful Podman, or Podman 6 with the setting the server's page names.</div>
 </div>
 </div>
-<div class="flex flex-col gap-1">
-<label class="cn-field cn-label" for="acc_allow">Allow only these addresses</label>
-<textarea id="acc_allow" class="cn-input cn-textarea font-mono text-sm" rows="3" placeholder="203.0.113.7
-10.0.0.0/8" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-allow-help" data-bind="acc_allow">
+<div data-ui="textarea" class="cn-field">
+<label for="acc_allow" class="cn-label">Allow only these addresses</label>
+<textarea id="acc_allow" name="acc_allow" rows="3" aria-describedby="acc_allow-help" class="cn-input cn-textarea font-mono text-sm" placeholder="203.0.113.7
+10.0.0.0/8" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_allow">
 </textarea>
-<span id="acc-allow-help" class="cn-help">One address or range (10.0.0.0/8) per line. Leave empty to allow any address.</span>
+<p id="acc_allow-help" class="cn-help">One address or range (10.0.0.0/8) per line. Leave empty to allow any address.</p>
 </div>
-<details class="ui-disclosure">
-<summary>Refuse some addresses</summary>
-<div class="pt-4">
-<div class="flex flex-col gap-1">
-<label class="cn-field cn-label" for="acc_deny">Refuse these addresses</label>
-<textarea id="acc_deny" class="cn-input cn-textarea font-mono text-sm" rows="3" placeholder="198.51.100.0/24" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-deny-help" data-bind="acc_deny">
+<details data-ui="disclosure" class="cn-disclosure">
+<summary class="cn-disclosure-line">
+<span>Refuse some addresses</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
+<div data-ui="textarea" class="cn-field">
+<label for="acc_deny" class="cn-label">Refuse these addresses</label>
+<textarea id="acc_deny" name="acc_deny" rows="3" aria-describedby="acc_deny-help" class="cn-input cn-textarea font-mono text-sm" placeholder="198.51.100.0/24" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_deny">
 </textarea>
-<span id="acc-deny-help" class="cn-help">Cut out of the allowed addresses. Traefik has no deny list, so podkit works out the ranges that are left.</span>
+<p id="acc_deny-help" class="cn-help">Cut out of the allowed addresses. Traefik has no deny list, so podkit works out the ranges that are left.</p>
 </div>
 </div>
 </details>
@@ -442,14 +491,14 @@
 </div>
 </form>
 <div id="access-users">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Basic auth</h2>
 <p class="cn-card-text">Visitors must sign in with one of these users. Passwords are hashed with bcrypt and never shown again.</p>
 </div>
 </div>
-<div class="ui-card-list">
+<div class="cn-card-body">
 <ul class="ui-card-rows" aria-label="Basic auth users">
 <li class="ui-card-row">
 <span class="font-mono text-sm break-all">qa</span>
@@ -469,13 +518,13 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Access</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;acc_allow&quot;:&quot;&quot;,&quot;acc_deny&quot;:&quot;&quot;,&quot;acc_internal&quot;:&quot;off&quot;,&quot;acc_pass&quot;:&quot;&quot;,&quot;acc_user&quot;:&quot;&quot;}">
 <div id="saved">
 </div>
 <form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/access')" aria-label="Access rules">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Who can reach it</h2>
@@ -486,14 +535,18 @@
 <fieldset class="ui-choice-grid ui-choice-fit">
 <legend class="sr-only">Public access</legend>
 <label class="ui-choice">
-<input type="radio" name="acc_internal" value="off" data-bind="acc_internal" checked>
-<span class="font-medium">Public</span>
-<span class="cn-help">On the ingress: answers on its default address and its domains.</span>
+<input type="radio" name="acc_internal" value="off" checked data-bind="acc_internal">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Public</span>
+<span class="text-xs text-muted-foreground">On the ingress: answers on its default address and its domains.</span>
+</span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="acc_internal" value="on" data-bind="acc_internal">
-<span class="font-medium">Internal only</span>
-<span class="cn-help">No public route. Only resources on its networks reach it.</span>
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Internal only</span>
+<span class="text-xs text-muted-foreground">No public route. Only resources on its networks reach it.</span>
+</span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="acc_members" disabled>
@@ -515,21 +568,26 @@
 <span class="cn-sr">Warning: </span>This server runs rootless Podman, where the proxy cannot see the caller's address: allowlists match nobody and rate limits are shared by all callers. Use rootful Podman, or Podman 6 with the setting the server's page names.</div>
 </div>
 </div>
-<div class="flex flex-col gap-1">
-<label class="cn-field cn-label" for="acc_allow">Allow only these addresses</label>
-<textarea id="acc_allow" class="cn-input cn-textarea font-mono text-sm" rows="3" placeholder="203.0.113.7
-10.0.0.0/8" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-allow-help" data-bind="acc_allow">
+<div data-ui="textarea" class="cn-field">
+<label for="acc_allow" class="cn-label">Allow only these addresses</label>
+<textarea id="acc_allow" name="acc_allow" rows="3" aria-describedby="acc_allow-help" class="cn-input cn-textarea font-mono text-sm" placeholder="203.0.113.7
+10.0.0.0/8" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_allow">
 </textarea>
-<span id="acc-allow-help" class="cn-help">One address or range (10.0.0.0/8) per line. Leave empty to allow any address.</span>
+<p id="acc_allow-help" class="cn-help">One address or range (10.0.0.0/8) per line. Leave empty to allow any address.</p>
 </div>
-<details class="ui-disclosure">
-<summary>Refuse some addresses</summary>
-<div class="pt-4">
-<div class="flex flex-col gap-1">
-<label class="cn-field cn-label" for="acc_deny">Refuse these addresses</label>
-<textarea id="acc_deny" class="cn-input cn-textarea font-mono text-sm" rows="3" placeholder="198.51.100.0/24" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-deny-help" data-bind="acc_deny">
+<details data-ui="disclosure" class="cn-disclosure">
+<summary class="cn-disclosure-line">
+<span>Refuse some addresses</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
+<div data-ui="textarea" class="cn-field">
+<label for="acc_deny" class="cn-label">Refuse these addresses</label>
+<textarea id="acc_deny" name="acc_deny" rows="3" aria-describedby="acc_deny-help" class="cn-input cn-textarea font-mono text-sm" placeholder="198.51.100.0/24" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_deny">
 </textarea>
-<span id="acc-deny-help" class="cn-help">Cut out of the allowed addresses. Traefik has no deny list, so podkit works out the ranges that are left.</span>
+<p id="acc_deny-help" class="cn-help">Cut out of the allowed addresses. Traefik has no deny list, so podkit works out the ranges that are left.</p>
 </div>
 </div>
 </details>
@@ -564,14 +622,14 @@
 </div>
 </form>
 <div id="access-users">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Basic auth</h2>
 <p class="cn-card-text">Visitors must sign in with one of these users. Passwords are hashed with bcrypt and never shown again.</p>
 </div>
 </div>
-<div class="ui-card-list">
+<div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="lock">
@@ -582,20 +640,38 @@
 <h2>No login is asked for.</h2>
 <p>Add a user to put a username and password in front of the application.</p>
 </div>
-</div>
-<div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/access/users')" aria-labelledby="access-user-title">
+<form class="ui-card-form flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/access/users')" aria-labelledby="access-user-title">
 <h3 id="access-user-title" class="m-0 text-sm font-medium">Add a user, or set a new password</h3>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">Username<input class="cn-input font-mono" type="text" required maxlength="64" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:acc_user>
-</label>
-<label class="cn-field cn-label">Password<input class="cn-input" type="password" required minlength="8" maxlength="72" autocomplete="new-password" data-bind:acc_pass>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="acc_user" class="cn-label">Username</label>
+<input id="acc_user" name="acc_user" type="text" autocomplete="off" required class="cn-input font-mono" maxlength="64" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:acc_user>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="acc_pass" class="cn-label">Password</label>
+<div class="cn-password">
+<input id="acc_pass" name="acc_pass" type="password" autocomplete="new-password" required class="cn-input" minlength="8" maxlength="72" data-bind:acc_pass>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+</div>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">Save user</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Save user</span>
+</button>
 </div>
 </form>
 </div>
@@ -619,13 +695,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -661,13 +737,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -702,18 +778,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -750,15 +830,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -792,21 +874,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type worker to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">
@@ -835,13 +921,13 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Access</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;acc_allow&quot;:&quot;&quot;,&quot;acc_deny&quot;:&quot;&quot;,&quot;acc_internal&quot;:&quot;off&quot;,&quot;acc_pass&quot;:&quot;&quot;,&quot;acc_user&quot;:&quot;&quot;}">
 <div id="saved">
 </div>
 <form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/access')" aria-label="Access rules">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Who can reach it</h2>
@@ -852,14 +938,18 @@
 <fieldset class="ui-choice-grid ui-choice-fit">
 <legend class="sr-only">Public access</legend>
 <label class="ui-choice">
-<input type="radio" name="acc_internal" value="off" data-bind="acc_internal" checked>
-<span class="font-medium">Public</span>
-<span class="cn-help">On the ingress: answers on its default address and its domains.</span>
+<input type="radio" name="acc_internal" value="off" checked data-bind="acc_internal">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Public</span>
+<span class="text-xs text-muted-foreground">On the ingress: answers on its default address and its domains.</span>
+</span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="acc_internal" value="on" data-bind="acc_internal">
-<span class="font-medium">Internal only</span>
-<span class="cn-help">No public route. Only resources on its networks reach it.</span>
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Internal only</span>
+<span class="text-xs text-muted-foreground">No public route. Only resources on its networks reach it.</span>
+</span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="acc_members" disabled>
@@ -870,21 +960,26 @@
 </fieldset>
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="sr-only">Addresses</legend>
-<div class="flex flex-col gap-1">
-<label class="cn-field cn-label" for="acc_allow">Allow only these addresses</label>
-<textarea id="acc_allow" class="cn-input cn-textarea font-mono text-sm" rows="3" placeholder="203.0.113.7
-10.0.0.0/8" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-allow-help" data-bind="acc_allow">
+<div data-ui="textarea" class="cn-field">
+<label for="acc_allow" class="cn-label">Allow only these addresses</label>
+<textarea id="acc_allow" name="acc_allow" rows="3" aria-describedby="acc_allow-help" class="cn-input cn-textarea font-mono text-sm" placeholder="203.0.113.7
+10.0.0.0/8" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_allow">
 </textarea>
-<span id="acc-allow-help" class="cn-help">One address or range (10.0.0.0/8) per line. Leave empty to allow any address.</span>
+<p id="acc_allow-help" class="cn-help">One address or range (10.0.0.0/8) per line. Leave empty to allow any address.</p>
 </div>
-<details class="ui-disclosure">
-<summary>Refuse some addresses</summary>
-<div class="pt-4">
-<div class="flex flex-col gap-1">
-<label class="cn-field cn-label" for="acc_deny">Refuse these addresses</label>
-<textarea id="acc_deny" class="cn-input cn-textarea font-mono text-sm" rows="3" placeholder="198.51.100.0/24" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-deny-help" data-bind="acc_deny">
+<details data-ui="disclosure" class="cn-disclosure">
+<summary class="cn-disclosure-line">
+<span>Refuse some addresses</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
+<div data-ui="textarea" class="cn-field">
+<label for="acc_deny" class="cn-label">Refuse these addresses</label>
+<textarea id="acc_deny" name="acc_deny" rows="3" aria-describedby="acc_deny-help" class="cn-input cn-textarea font-mono text-sm" placeholder="198.51.100.0/24" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_deny">
 </textarea>
-<span id="acc-deny-help" class="cn-help">Cut out of the allowed addresses. Traefik has no deny list, so podkit works out the ranges that are left.</span>
+<p id="acc_deny-help" class="cn-help">Cut out of the allowed addresses. Traefik has no deny list, so podkit works out the ranges that are left.</p>
 </div>
 </div>
 </details>
@@ -919,14 +1014,14 @@
 </div>
 </form>
 <div id="access-users">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Basic auth</h2>
 <p class="cn-card-text">Visitors must sign in with one of these users. Passwords are hashed with bcrypt and never shown again.</p>
 </div>
 </div>
-<div class="ui-card-list">
+<div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="lock">
@@ -937,20 +1032,38 @@
 <h2>No login is asked for.</h2>
 <p>Add a user to put a username and password in front of the application.</p>
 </div>
-</div>
-<div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/access/users')" aria-labelledby="access-user-title">
+<form class="ui-card-form flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/access/users')" aria-labelledby="access-user-title">
 <h3 id="access-user-title" class="m-0 text-sm font-medium">Add a user, or set a new password</h3>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">Username<input class="cn-input font-mono" type="text" required maxlength="64" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:acc_user>
-</label>
-<label class="cn-field cn-label">Password<input class="cn-input" type="password" required minlength="8" maxlength="72" autocomplete="new-password" data-bind:acc_pass>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="acc_user" class="cn-label">Username</label>
+<input id="acc_user" name="acc_user" type="text" autocomplete="off" required class="cn-input font-mono" maxlength="64" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:acc_user>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="acc_pass" class="cn-label">Password</label>
+<div class="cn-password">
+<input id="acc_pass" name="acc_pass" type="password" autocomplete="new-password" required class="cn-input" minlength="8" maxlength="72" data-bind:acc_pass>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+</div>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">Save user</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Save user</span>
+</button>
 </div>
 </form>
 </div>
@@ -974,13 +1087,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -1016,13 +1129,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -1057,18 +1170,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -1105,15 +1222,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -1147,21 +1266,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type preview to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">

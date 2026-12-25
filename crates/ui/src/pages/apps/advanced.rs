@@ -12,20 +12,23 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::Input;
+use chadcn_components::icon as glyph;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::create::copy_row;
-use super::form::{AppSignals, HELP, prefilled_signals};
+use super::form::{AppSignals, HELP, limit_input, prefilled_signals};
 use super::{
-	AppPath, Tab, app_url, forbid_unless_allowed, health, load, page, saved_slot, toast_ok,
+	AppPath, Tab, app_url, field_card, forbid_unless_allowed, health, load, page, saved_slot,
+	titled, toast_ok,
 };
-use crate::components::{
-	INPUT, LABEL, Size, Variant, button_class, card, card_content, card_section,
-	dialog_open_button, icon, later_controls, later_table, save_bar, save_bar_saved, soon_tag,
-};
+use crate::components::{glyph, later_controls, later_table, save_bar, save_bar_saved, soon_tag};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -64,31 +67,19 @@ fn runtime_form(base: &str, limits: &(String, String), config: Option<&HealthCon
 	let watched: Vec<&str> = LIMITS.iter().chain(health::FIELDS).copied().collect();
 	html! {
 		form class="flex flex-col gap-6" data-signals=(Value::Object(signals).to_string()) "data-on:submit"=(save) {
-			(card(&html! {
-				(card_section("Runtime", Some("Applies from the next deploy."), None))
-				(card_content(&html! {
-					div class="flex flex-col gap-4" {
-						div class="ui-limits" {
-							label class=(LABEL) {
-								"Memory limit (MB)"
-								input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]+" placeholder="No limit" autocomplete="off" "data-bind:memory_limit_mb";
-							}
-							label class=(LABEL) {
-								"CPU limit (cores)"
-								input class=(INPUT) type="text" inputmode="decimal" pattern="[0-9]*\\.?[0-9]+" placeholder="No limit" autocomplete="off" "data-bind:cpu_limit";
-							}
-							(later_controls("stop-timeout", &html! {
-								label class=(LABEL) {
-									span class="ui-label-soon" { "Stop timeout" (soon_tag()) }
-									input class=(INPUT) type="text" placeholder="30 s";
-								}
-							}))
-						}
-						p class="text-sm font-medium" { "Health check" }
-						p class=(HELP) { "Deploys wait for the new container to be healthy before it takes over." }
-						(health::fields())
-					}
-				}))
+			(field_card("Runtime", Some("Applies from the next deploy."), &html! {
+				div class="ui-limits" {
+					(limit_input("Memory limit (MB)", "memory_limit_mb", "numeric", "[0-9]+"))
+					(limit_input("CPU limit (cores)", "cpu_limit", "decimal", "[0-9]*\\.?[0-9]+"))
+					(later_controls("stop-timeout", &html! {
+						(Input::new(Label("Stop timeout"), "stop_timeout")
+							.placeholder("30 s")
+							.help(soon_tag()))
+					}))
+				}
+				p class="text-sm font-medium" { "Health check" }
+				p class=(HELP) { "Deploys wait for the new container to be healthy before it takes over." }
+				(health::fields())
 			}))
 			(save_bar(&watched))
 		}
@@ -97,19 +88,22 @@ fn runtime_form(base: &str, limits: &(String, String), config: Option<&HealthCon
 
 /// Files podkit would write into the container: designed, with nothing behind it yet.
 fn file_overrides() -> Markup {
-	card(&html! {
-		(card_section(
-			"File overrides",
-			Some("Files podkit writes into the container at start, over what the image has. Use a volume for anything bigger."),
-			Some(&soon_tag()),
-		))
-		(card_content(&later_controls("file-overrides", &html! {
+	let body = later_controls(
+		"file-overrides",
+		&html! {
 			div class="flex flex-col gap-4" {
-				div { button type="button" class=(button_class(Variant::Outline, Size::Sm)) { (icon("plus")) "Add file" } }
+				div { (Button::new("Add file").size(Size::Small).icon(glyph::PLUS)) }
 				(later_table("File overrides", &["Path", "Size"], "No files."))
 			}
-		})))
-	})
+		},
+	);
+	Card::new()
+		.flush()
+		.title("File overrides")
+		.description("Files podkit writes into the container at start, over what the image has. Use a volume for anything bigger.")
+		.action(soon_tag())
+		.body(body)
+		.render()
 }
 
 async fn save_runtime(
@@ -191,37 +185,30 @@ async fn advanced_page(
 		div class="flex flex-col gap-6" {
 			(saved_slot(&ctx, &base, false))
 			@if let Some(runtime) = &runtime { (runtime) (file_overrides()) }
-			(card(&html! {
-				(card_section("Identifiers", Some("What the JSON API and the webhook address this application by."), None))
-				(card_content(&html! {
-					div class="flex flex-col gap-4" {
-						(copy_row("Application ID", &app.id.to_string()))
-						(copy_row("Slug", &app.slug))
-					}
-				}))
+			(field_card("Identifiers", Some("What the JSON API and the webhook address this application by."), &html! {
+				(copy_row("Application ID", &app.id.to_string()))
+				(copy_row("Slug", &app.slug))
 			}))
 			@if can_delete || can_move {
 				div class="ui-danger-zone" {
-					(card(&html! {
-						(card_section("Danger zone", None, None))
-						(card_content(&html! {
+					(titled("Danger zone", None, html! {
 							@if can_move {
 								div class="ui-danger-row" {
 									div class="flex max-w-prose flex-col gap-1" {
 										p class="flex items-center gap-2 text-sm font-medium" { "Move to another project" (soon_tag()) }
 										p class="text-sm text-muted-foreground" { "Keeps its data, domains and history." }
 									}
-									button type="button" class=(button_class(Variant::Outline, Size::Md)) disabled { "Move" }
+									(Button::new("Move").disabled(true))
 								}
 								div class="ui-danger-row" {
 									div class="flex max-w-prose flex-col gap-1" {
 										p class="text-sm font-medium" { "Move to another server" }
 										p class="text-sm text-muted-foreground" { "Its settings, variables, domains and history come with it." }
 									}
-									button type="button" class=(button_class(Variant::Outline, Size::Md)) command="show-modal" commandfor=(super::move_app::DIALOG)
-										"data-on:click"=(super::move_app::open_action(&base)) {
-										(icon("server")) "Move"
-									}
+									(Button::new("Move")
+										.icon(glyph("server"))
+										.opens(Id::new(super::move_app::DIALOG))
+										.attr("data-on:click", super::move_app::open_action(&base)))
 								}
 							}
 							@if can_delete {
@@ -233,14 +220,12 @@ async fn advanced_page(
 											strong class="font-mono" { (app.slug) } " to confirm."
 										}
 									}
-									(dialog_open_button(
-										"delete-dialog",
-										&button_class(Variant::Destructive, Size::Md),
-										&html! { (icon("trash-2")) "Delete application" },
-									))
+									(Button::new("Delete application")
+										.variant(Variant::DangerSolid)
+										.icon(glyph::TRASH)
+										.opens(Id::new("delete-dialog")))
 								}
 							}
-						}))
 					}))
 				}
 			}

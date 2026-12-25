@@ -8,6 +8,13 @@
 //! [`AccessView`]. Basic-auth passwords are write-only; the page lists user names only.
 
 use crate::extract::text_or_number;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, IconButton, Size, Variant};
+use chadcn_components::choice::Switch;
+use chadcn_components::disclosure::Disclosure;
+use chadcn_components::field::{Input, PasswordField, TextArea};
+use chadcn_components::icon as glyph;
+use maud::Render;
 use std::net::IpAddr;
 
 use axum::Router;
@@ -21,12 +28,12 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::{
-	AppPath, Tab, app_url, choice_card, forbid_unless_allowed, load, page, saved_slot, switch_row,
+	AppPath, Tab, app_url, bleed_card, forbid_unless_allowed, load, page, saved_slot, switch_row,
+	titled,
 };
 use crate::components::{
-	BannerKind, INPUT, LABEL, Size, TEXTAREA, Tone, Variant, badge, banner, button_class, card,
-	card_content, card_section, empty_state, icon, later_controls, save_bar, save_bar_in,
-	save_bar_saved, soon_tag, table,
+	BannerKind, Tone, badge, banner, empty_state, icon, later_controls, radio_card, save_bar,
+	save_bar_in, save_bar_saved, soon_tag, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -124,25 +131,29 @@ fn client_ip(parts: &Parts) -> Option<IpAddr> {
 	)
 }
 
-fn lines_field(label: &str, signal: &str, help_id: &str, help: &str, placeholder: &str) -> Markup {
-	html! {
-		div class="flex flex-col gap-1" {
-			label class=(LABEL) for=(signal) { (label) }
-			textarea id=(signal) class=(TEXTAREA) rows="3" placeholder=(placeholder) autocomplete="off" autocapitalize="none"
-				autocorrect="off" spellcheck="false" aria-describedby=(help_id) "data-bind"=(signal) {}
-			span id=(help_id) class=(HINT) { (help) }
-		}
-	}
+fn lines_field(label: &str, signal: &str, help: &str, placeholder: &str) -> Markup {
+	TextArea::new(Label(label), signal)
+		.rows(3)
+		.help(help)
+		.class("font-mono text-sm")
+		.attr("placeholder", placeholder)
+		.attr("autocomplete", "off")
+		.attr("autocapitalize", "none")
+		.attr("autocorrect", "off")
+		.attr("spellcheck", "false")
+		.attr("data-bind", signal)
+		.render()
 }
 
 fn number_field(label: &str, signal: &str, placeholder: &str) -> Markup {
-	html! {
-		label class=(LABEL) {
-			(label)
-			input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off"
-				placeholder=(placeholder) enterkeyhint="next" "data-bind"=(signal);
-		}
-	}
+	Input::new(Label(label), signal)
+		.autocomplete("off")
+		.placeholder(placeholder)
+		.attr("inputmode", "numeric")
+		.attr("pattern", "[0-9]{1,6}")
+		.attr("enterkeyhint", "next")
+		.attr("data-bind", signal)
+		.render()
 }
 
 const ROOTLESS_WARNING: &str = "This server runs rootless Podman, where the proxy cannot see the caller's address: allowlists match nobody and rate limits are shared by all callers. Use rootful Podman, or Podman 6 with the setting the server's page names.";
@@ -163,16 +174,14 @@ fn access_form(base: &str, view: &AccessView, my_ip: Option<IpAddr>, can_update:
 	let internal = view.rules.internal_only;
 	html! {
 		form class="flex flex-col gap-6" "data-on:submit"=(save) aria-label="Access rules" {
-			(card(&html! {
-				(card_section("Who can reach it", Some("Applies from the next deploy, to the default address and every domain."), None))
-				(card_content(&html! {
+			(titled("Who can reach it", Some("Applies from the next deploy, to the default address and every domain."), html! {
 					@if !can_update {
 						p class="text-sm text-muted-foreground" { "You can read these rules but not change them." }
 					}
 					fieldset class="ui-choice-grid ui-choice-fit" disabled[!can_update] {
 						legend class="sr-only" { "Public access" }
-						(choice_card("acc_internal", "off", !internal, "Public", "On the ingress: answers on its default address and its domains."))
-						(choice_card("acc_internal", "on", internal, "Internal only", "No public route. Only resources on its networks reach it."))
+						(radio_card("acc_internal", "off", "Public", Some("On the ingress: answers on its default address and its domains."), !internal, Some("acc_internal")))
+						(radio_card("acc_internal", "on", "Internal only", Some("No public route. Only resources on its networks reach it."), internal, Some("acc_internal")))
 						// Not bound to the signal: it cannot be picked, so it never reaches a save.
 						label class="ui-choice" {
 							input type="radio" name="acc_members" disabled;
@@ -187,25 +196,20 @@ fn access_form(base: &str, view: &AccessView, my_ip: Option<IpAddr>, can_update:
 								(banner(BannerKind::Warning, None, ROOTLESS_WARNING, None))
 							}
 						}
-						(lines_field("Allow only these addresses", "acc_allow", "acc-allow-help",
-							"One address or range (10.0.0.0/8) per line. Leave empty to allow any address.", "203.0.113.7\n10.0.0.0/8"))
+						(lines_field("Allow only these addresses", "acc_allow", "One address or range (10.0.0.0/8) per line. Leave empty to allow any address.", "203.0.113.7\n10.0.0.0/8"))
 						@if let Some((ip, expr)) = &add_ip {
 							div {
-								button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(expr) {
-									"Add my IP (" (ip) ")"
-								}
+								(Button::new(&format!("Add my IP ({ip})")).size(Size::Small).attr("data-on:click", expr))
 							}
 						}
-						details class="ui-disclosure" open[!view.rules.deny_cidrs.is_empty()] {
-							summary { "Refuse some addresses" }
-							div class="pt-4" {
-								(lines_field("Refuse these addresses", "acc_deny", "acc-deny-help",
-									"Cut out of the allowed addresses. Traefik has no deny list, so podkit works out the ranges that are left.", "198.51.100.0/24"))
-							}
-						}
+						(Disclosure::new(
+							Label("Refuse some addresses"),
+							lines_field("Refuse these addresses", "acc_deny",
+								"Cut out of the allowed addresses. Traefik has no deny list, so podkit works out the ranges that are left.", "198.51.100.0/24"),
+						)
+						.open(!view.rules.deny_cidrs.is_empty()))
 						p class=(HINT) { "Addresses are matched against the connection Traefik sees. Behind another proxy or a NAT that is the proxy's address, not the visitor's." }
 					}
-				}))
 			}))
 			@if can_update { (save_bar(ACCESS_FIELDS)) }
 		}
@@ -221,9 +225,7 @@ fn proxy_form(base: &str, view: &AccessView, can_update: bool) -> Markup {
 	);
 	html! {
 		form class="flex flex-col gap-6" "data-on:submit"=(save) aria-label="Proxy rules" {
-			(card(&html! {
-				(card_section("Proxy", Some("What the proxy does in front of this application. Applies from the next deploy."), None))
-				(card_content(&html! {
+			(titled("Proxy", Some("What the proxy does in front of this application. Applies from the next deploy."), html! {
 					@if !can_update {
 						p class="text-sm text-muted-foreground" { "You can read these rules but not change them." }
 					}
@@ -233,11 +235,8 @@ fn proxy_form(base: &str, view: &AccessView, can_update: bool) -> Markup {
 							Some("HSTS for a year, no framing, no content sniffing, a strict referrer policy. On for new applications; turn it off if the app embeds itself or sets its own."), !can_update))
 						(later_controls("proxy-protocol", &html! {
 							div class="flex flex-col gap-4" {
-								@for title in ["Compress responses", "HTTP/3"] {
-									label class="ui-switch-line" {
-										span class="flex items-center gap-2" { (title) (soon_tag()) }
-										input type="checkbox" switch role="switch" class="cn-switch";
-									}
+								@for (name, title) in [("compress", "Compress responses"), ("http3", "HTTP/3")] {
+									(Switch::new(Label(title), name).help(soon_tag()))
 								}
 							}
 						}))
@@ -252,18 +251,13 @@ fn proxy_form(base: &str, view: &AccessView, can_update: bool) -> Markup {
 							(number_field("Largest request body (MB)", "acc_body", "No limit"))
 						}
 						span class=(HINT) { "The rate is per client address. A burst is how many requests above it are let through at once; it needs a rate." }
-						(lines_field("Request headers", "acc_req_headers", "acc-req-headers-help",
-							"One per line: Name: value. Added to every request on its way to the application. A name with no value removes the header.",
+						(lines_field("Request headers", "acc_req_headers", "One per line: Name: value. Added to every request on its way to the application. A name with no value removes the header.",
 							"X-Forwarded-Team: blue"))
-						(lines_field("Extra response headers", "acc_resp_headers", "acc-resp-headers-help",
-							"One per line: Name: value. Added to every response. A name with no value removes the header, so Server: removes the Server header.",
+						(lines_field("Extra response headers", "acc_resp_headers", "One per line: Name: value. Added to every response. A name with no value removes the header, so Server: removes the Server header.",
 							"X-Robots-Tag: noindex"))
 					}
-				}))
 			}))
-			(card(&html! {
-				(card_section("Redirects", None, None))
-				(card_content(&html! {
+			(titled("Redirects", None, html! {
 					fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
 						legend class="sr-only" { "Redirects" }
 						(redirect_table(&view.rules))
@@ -273,11 +267,9 @@ fn proxy_form(base: &str, view: &AccessView, can_update: bool) -> Markup {
 							Some("The other spelling of each custom domain (www. added or removed) goes to the domain. Each needs its own DNS record: a certificate is ordered for it."), !can_update))
 						(switch_row("acc-redirect-permanent", "acc_redirect_permanent", "Permanent redirects",
 							Some("301 instead of 302, for the redirects here. Browsers remember a 301."), !can_update))
-						(lines_field("Redirect by expression", "acc_redirects", "acc-redirects-help",
-							"One per line: expression => target. The expression matches the whole URL (https://host/path?query) in Go syntax; ${1} is the first group. They run first, on the default address and every domain.",
+						(lines_field("Redirect by expression", "acc_redirects", "One per line: expression => target. The expression matches the whole URL (https://host/path?query) in Go syntax; ${1} is the first group. They run first, on the default address and every domain.",
 							"^https://example.com/old/(.*) => https://example.com/new/${1}"))
 					}
-				}))
 			}))
 			@if can_update { (save_bar(EDGE_FIELDS)) }
 		}
@@ -319,16 +311,13 @@ fn raw_card(base: &str) -> Markup {
 	html! {
 		div id="access-raw" {
 			form "data-on:submit"=(save) aria-label="Raw Traefik labels" {
-				(card(&html! {
-					(card_section("Raw Traefik labels", Some("For what the settings above do not cover. Only an administrator can set them; each save is in the audit log."), None))
-					(card_content(&html! {
-						div class="flex flex-col gap-4" {
-							(lines_field("Labels", "acc_raw", "acc-raw-help",
-								"One key=value per line. Only a middleware named app-<id>-raw-<name>, the middlewares of this application's routers and the options of its load balancer (not its servers) are accepted. The rule, entrypoints, TLS and servers are managed by podkit. Not applied on a podgate server.",
-								"traefik.http.middlewares.app-1-raw-cors.headers.accesscontrolalloworiginlist=https://example.com"))
-							(save_bar_in("raw", &["acc_raw"]))
-						}
-					}))
+				(titled("Raw Traefik labels", Some("For what the settings above do not cover. Only an administrator can set them; each save is in the audit log."), html! {
+					div class="flex flex-col gap-4" {
+						(lines_field("Labels", "acc_raw",
+							"One key=value per line. Only a middleware named app-<id>-raw-<name>, the middlewares of this application's routers and the options of its load balancer (not its servers) are accepted. The rule, entrypoints, TLS and servers are managed by podkit. Not applied on a podgate server.",
+							"traefik.http.middlewares.app-1-raw-cors.headers.accesscontrolalloworiginlist=https://example.com"))
+						(save_bar_in("raw", &["acc_raw"]))
+					}
 				}))
 			}
 		}
@@ -340,53 +329,52 @@ fn users_card(base: &str, users: &[String], can_update: bool) -> Markup {
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/access/users"))
 	);
-	html! {
-		div id="access-users" {
-			(card(&html! {
-				(card_section("Basic auth", Some("Visitors must sign in with one of these users. Passwords are hashed with bcrypt and never shown again."), None))
-				div class="ui-card-list" {
-					@if users.is_empty() {
-						(empty_state("lock", "No login is asked for.", Some("Add a user to put a username and password in front of the application."), None))
-					} @else {
-						ul class="ui-card-rows" aria-label="Basic auth users" {
-							@for name in users {
-								li class="ui-card-row" {
-									span class="font-mono text-sm break-all" { (name) }
-									@if can_update {
-										button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Remove " (name) }
-											"data-on:click"={ "@post(" (js_string(&format!("{base}/access/users/{name}/delete"))) ")" } {
-											(icon("trash-2"))
-										}
-									}
-								}
-							}
+	let body = html! {
+		@if users.is_empty() {
+			(empty_state("lock", "No login is asked for.", Some("Add a user to put a username and password in front of the application."), None))
+		} @else {
+			ul class="ui-card-rows" aria-label="Basic auth users" {
+				@for name in users {
+					li class="ui-card-row" {
+						span class="font-mono text-sm break-all" { (name) }
+						@if can_update {
+							(IconButton::new(Label(&format!("Remove {name}")), glyph::TRASH)
+								.variant(Variant::Ghost)
+								.attr("data-on:click", format!("@post({})", js_string(&format!("{base}/access/users/{name}/delete")))))
 						}
 					}
 				}
-				@if can_update {
-					(card_content(&html! {
-						form class="flex flex-col gap-4" "data-on:submit"=(add) aria-labelledby="access-user-title" {
-							h3 id="access-user-title" class="m-0 text-sm font-medium" { "Add a user, or set a new password" }
-							div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-								label class=(LABEL) {
-									"Username"
-									input class={ (INPUT) " font-mono" } type="text" required maxlength="64" autocomplete="off" autocapitalize="none"
-										autocorrect="off" spellcheck="false" "data-bind:acc_user";
-								}
-								label class=(LABEL) {
-									"Password"
-									input class=(INPUT) type="password" required minlength="8" maxlength="72" autocomplete="new-password"
-										"data-bind:acc_pass";
-								}
-							}
-							(form_error())
-							div {
-								button type="submit" class=(button_class(Variant::Outline, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save user" }
-							}
-						}
-					}))
+			}
+		}
+		@if can_update {
+			form class="ui-card-form flex flex-col gap-4" "data-on:submit"=(add) aria-labelledby="access-user-title" {
+				h3 id="access-user-title" class="m-0 text-sm font-medium" { "Add a user, or set a new password" }
+				div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+					(Input::new(Label("Username"), "acc_user")
+						.required()
+						.autocomplete("off")
+						.class("font-mono")
+						.attr("maxlength", 64)
+						.attr("autocapitalize", "none")
+						.attr("autocorrect", "off")
+						.attr("spellcheck", "false")
+						.flag("data-bind:acc_user"))
+					(PasswordField::new(Label("Password"), "acc_pass")
+						.new_password()
+						.required()
+						.attr("minlength", 8)
+						.attr("maxlength", 72)
+						.flag("data-bind:acc_pass"))
 				}
-			}))
+				(form_error())
+				div { (Button::new("Save user").submit().flag("data-indicator:_busy").attr("data-attr:disabled", "$_busy")) }
+			}
+		}
+	};
+	html! {
+		div id="access-users" {
+			(bleed_card("Basic auth", body)
+				.description("Visitors must sign in with one of these users. Passwords are hashed with bcrypt and never shown again."))
 		}
 	}
 }
@@ -444,30 +432,29 @@ pub(super) fn security_card(base: &str, view: &AccessView) -> Markup {
 			}
 		}
 	};
-	html! {
-		(card(&html! {
-			(card_section("Access", Some("What Traefik does to requests before they reach this application."), None))
-			(card_content(&html! {
-				@if r.internal_only {
-					(banner(BannerKind::Info, Some("Internal only."), "It has no public route; only the resources on its networks reach it.", None))
-				}
-				ul class="m-0 flex list-none flex-col gap-2 p-0 text-sm" {
-					(line(!r.allow_cidrs.is_empty() || !r.deny_cidrs.is_empty(), "IP allow and deny lists"))
-					(line(r.rate_average.is_some(), "Rate limit"))
-					(line(!view.users.is_empty(), "Basic auth"))
-					(line(r.max_body_mb.is_some(), "Request size limit"))
-					(line(r.security_headers, "Security headers"))
-					(line(r.redirect_https || r.redirect_www || !r.redirect_rules.is_empty(), "Redirects"))
-					(line(!r.request_headers.is_empty() || !r.response_headers.is_empty(), "Custom headers"))
-				}
-				p class="m-0 text-sm" {
-					a class="ui-link" href={ (base) "/access" } { "Change access" }
-					" or "
-					a class="ui-link" href={ (base) "/edge" } { "change limits, headers and redirects" }
-				}
-			}))
-		}))
-	}
+	titled(
+		"Access",
+		Some("What Traefik does to requests before they reach this application."),
+		html! {
+					@if r.internal_only {
+						(banner(BannerKind::Info, Some("Internal only."), "It has no public route; only the resources on its networks reach it.", None))
+					}
+					ul class="m-0 flex list-none flex-col gap-2 p-0 text-sm" {
+						(line(!r.allow_cidrs.is_empty() || !r.deny_cidrs.is_empty(), "IP allow and deny lists"))
+						(line(r.rate_average.is_some(), "Rate limit"))
+						(line(!view.users.is_empty(), "Basic auth"))
+						(line(r.max_body_mb.is_some(), "Request size limit"))
+						(line(r.security_headers, "Security headers"))
+						(line(r.redirect_https || r.redirect_www || !r.redirect_rules.is_empty(), "Redirects"))
+						(line(!r.request_headers.is_empty() || !r.response_headers.is_empty(), "Custom headers"))
+					}
+					p class="m-0 text-sm" {
+						a class="ui-link" href={ (base) "/access" } { "Change access" }
+						" or "
+						a class="ui-link" href={ (base) "/edge" } { "change limits, headers and redirects" }
+					}
+		},
+	)
 }
 
 // --- actions -------------------------------------------------------------------------------

@@ -11,13 +11,16 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::field::SelectField;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 
 use super::app_url;
 use super::header::fail;
-use crate::components::{SELECT, Size, Tone, Variant, badge, button_class, dialog, icon};
+use crate::components::{Tone, badge, dialog, glyph, signal_error};
 use crate::extract::TeamCtx;
 use crate::sse;
 use crate::sse::js_string;
@@ -73,10 +76,10 @@ pub fn dialog_for(ctx: &TeamCtx) -> Markup {
 			div id=(BODY) class="flex flex-col gap-3" data-signals="{move_backup: ''}" {
 				p class="text-sm text-muted-foreground" { "Loading\u{2026}" }
 			}
-			p class="text-sm text-destructive" role="alert" "data-show"="$_action_error" "data-text"="$_action_error" style="display: none" {}
+			(signal_error("_action_error"))
 		},
 		&html! {
-			form method="dialog" { button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Close" } }
+			(Button::new("Close").closes(Id::new(DIALOG)).flag("autofocus"))
 		},
 	)
 }
@@ -117,12 +120,44 @@ fn move_button(base: &str, plan: &Plan, c: &Candidate) -> Markup {
 	} else {
 		"$_acting"
 	};
-	html! {
-		button type="button" class=(button_class(Variant::Default, Size::Sm)) "data-on:click"=(post)
-			"data-indicator:_acting" "data-attr:disabled"=(disabled) {
-			(icon("arrow-right")) "Move to " (c.server.name)
-		}
+	Button::new(&format!("Move to {}", c.server.name))
+		.variant(Variant::Primary)
+		.size(Size::Small)
+		.icon(glyph("arrow-right"))
+		.attr("data-on:click", post)
+		.flag("data-indicator:_acting")
+		.attr("data-attr:disabled", disabled)
+		.render()
+}
+
+/// Where the volume data is copied through on the way, or why there is nowhere.
+fn destination_field(plan: &Plan) -> Markup {
+	let label = "Copy the volume data through";
+	if plan.destinations.is_empty() {
+		return html! {
+			div class="flex flex-col gap-2 text-sm" {
+				(label)
+				span class="text-xs text-destructive" {
+					"No backup destination you can use. Add an S3 destination in Settings, Backups first."
+				}
+			}
+		};
 	}
+	let ids: Vec<String> = plan
+		.destinations
+		.iter()
+		.map(|d| d.id.0.to_string())
+		.collect();
+	plan.destinations
+		.iter()
+		.zip(&ids)
+		.fold(
+			SelectField::new(Label(label), "move_backup").option("", "Pick a destination"),
+			|select, (d, id)| select.option(id, &d.name),
+		)
+		.help("The application is stopped, each volume archived there and restored on the new server, and it is started there.")
+		.flag("data-bind:move_backup")
+		.render()
 }
 
 /// One server the application could go to.
@@ -179,23 +214,7 @@ fn body_markup(ctx: &TeamCtx, plan: &Plan) -> Markup {
 				(poll(&format!("{base}/move"), true))
 			}
 			@if plan.volumes > 0 && active.is_none() {
-				label class="flex flex-col gap-2 text-sm" {
-					"Copy the volume data through"
-					@if plan.destinations.is_empty() {
-						span class="text-xs text-destructive" {
-							"No backup destination you can use. Add an S3 destination in Settings, Backups first."
-						}
-					} @else {
-						select class=(SELECT) "data-bind:move_backup" {
-							button { selectedcontent {} }
-							option value="" { "Pick a destination" }
-							@for d in &plan.destinations {
-								option value=(d.id.0) { (d.name) }
-							}
-						}
-						span class="cn-help" { "The application is stopped, each volume archived there and restored on the new server, and it is started there." }
-					}
-				}
+				(destination_field(plan))
 			}
 			@if active.is_some() {
 				// Nothing else can start until it ends.

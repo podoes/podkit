@@ -4,10 +4,10 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Build</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <form class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;b_cache&quot;:true,&quot;b_dockerfile&quot;:&quot;Dockerfile&quot;,&quot;b_predeploy&quot;:&quot;&quot;,&quot;b_predeploy_timeout&quot;:&quot;600&quot;,&quot;b_server&quot;:&quot;&quot;,&quot;b_static_command&quot;:&quot;npm ci &amp;&amp; npm run build&quot;,&quot;b_static_image&quot;:&quot;docker.io/library/node:lts-alpine&quot;,&quot;b_static_output&quot;:&quot;dist&quot;,&quot;b_static_spa&quot;:false,&quot;b_strategy&quot;:&quot;dockerfile&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/build')">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Source</h2>
@@ -20,22 +20,22 @@
 <label class="ui-choice">
 <input type="radio" name="source" value="git" checked>
 <span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold break-words">Git repository</span>
-<span class="cn-help break-words">shop/storefront, built from source.</span>
+<span class="text-sm font-semibold">Git repository</span>
+<span class="text-xs text-muted-foreground">shop/storefront, built from source.</span>
 </span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="source" value="image">
 <span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold break-words">Container image</span>
-<span class="cn-help break-words">Pull a tag from a registry.</span>
+<span class="text-sm font-semibold">Container image</span>
+<span class="text-xs text-muted-foreground">Pull a tag from a registry.</span>
 </span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="source" value="upload">
 <span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold break-words">Upload with podkit up</span>
-<span class="cn-help break-words">Push a folder from your terminal. The last upload is what runs.</span>
+<span class="text-sm font-semibold">Upload with podkit up</span>
+<span class="text-xs text-muted-foreground">Push a folder from your terminal. The last upload is what runs.</span>
 </span>
 </label>
 </fieldset>
@@ -43,7 +43,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Build</h2>
@@ -55,83 +55,110 @@
 <fieldset class="ui-choice-grid ui-choice-fit">
 <legend class="sr-only">Build strategy</legend>
 <label class="ui-choice">
-<input type="radio" name="b_strategy" value="dockerfile" data-bind="b_strategy" checked>
-<span class="font-medium">Dockerfile</span>
-<span class="cn-help">The repository's own build file</span>
+<input type="radio" name="b_strategy" value="dockerfile" checked data-bind="b_strategy">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Dockerfile</span>
+<span class="text-xs text-muted-foreground">The repository's own build file</span>
+</span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="b_strategy" value="nixpacks" data-bind="b_strategy">
-<span class="font-medium">Nixpacks</span>
-<span class="cn-help">Detects the language</span>
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Nixpacks</span>
+<span class="text-xs text-muted-foreground">Detects the language</span>
+</span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="b_strategy" value="railpack" data-bind="b_strategy">
-<span class="font-medium">Railpack</span>
-<span class="cn-help">Detects the language, built by BuildKit</span>
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Railpack</span>
+<span class="text-xs text-muted-foreground">Detects the language, built by BuildKit</span>
+</span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="b_strategy" value="static" data-bind="b_strategy">
-<span class="font-medium">Static site</span>
-<span class="cn-help">Serves a folder</span>
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Static site</span>
+<span class="text-xs text-muted-foreground">Serves a folder</span>
+</span>
 </label>
 </fieldset>
 <div class="flex flex-col gap-4" data-show="$b_strategy === 'railpack'">
 <span class="text-xs font-normal text-muted-foreground">Railpack plans the build from the repository and BuildKit runs it. BuildKit runs in a privileged container on the server, which a Dockerfile or Nixpacks build does not need.</span>
 </div>
 <div class="flex flex-col gap-4" data-show="$b_strategy === 'static'">
-<label class="cn-field cn-label">Build image<input class="cn-input font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-bind:b_static_image>
-<span class="text-xs font-normal text-muted-foreground">The image the build command runs in, for example docker.io/library/node:lts-alpine.</span>
-</label>
-<label class="cn-field cn-label">Build command<textarea class="cn-input cn-textarea font-mono text-sm" rows="2" autocomplete="off" spellcheck="false" autocapitalize="none" data-bind:b_static_command>
+<div data-ui="input" class="cn-field">
+<label for="b_static_image" class="cn-label">Build image</label>
+<input id="b_static_image" name="b_static_image" type="text" autocomplete="off" aria-describedby="b_static_image-help" class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind="b_static_image">
+<p id="b_static_image-help" class="cn-help">The image the build command runs in, for example docker.io/library/node:lts-alpine.</p>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="b_static_command" class="cn-label">Build command</label>
+<textarea id="b_static_command" name="b_static_command" rows="2" aria-describedby="b_static_command-help" class="cn-input cn-textarea font-mono text-sm" autocomplete="off" autocapitalize="none" spellcheck="false" data-bind:b_static_command>
 </textarea>
-<span class="text-xs font-normal text-muted-foreground">Run with sh in the repository root. Leave it empty when the repository already holds the files.</span>
-</label>
-<label class="cn-field cn-label">Output directory<input class="cn-input font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-bind:b_static_output>
-<span class="text-xs font-normal text-muted-foreground">Relative to the repository root; the whole directory is served. Use . to serve the repository itself. The container listens on port 8080 (or on PORT), so set the application's port to match.</span>
-</label>
-<label class="flex items-start gap-3 text-sm font-normal">
-<input type="checkbox" class="cn-checkbox" data-bind:b_static_spa>
-<span class="flex flex-col gap-1">
-<span class="font-medium">Single-page app</span>
-<span class="text-xs font-normal text-muted-foreground">An unknown path answers with /index.html, so the app's own router takes it. Off: an unknown path is a 404.</span>
-</span>
-</label>
+<p id="b_static_command-help" class="cn-help">Run with sh in the repository root. Leave it empty when the repository already holds the files.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="b_static_output" class="cn-label">Output directory</label>
+<input id="b_static_output" name="b_static_output" type="text" autocomplete="off" aria-describedby="b_static_output-help" class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind="b_static_output">
+<p id="b_static_output-help" class="cn-help">Relative to the repository root; the whole directory is served. Use . to serve the repository itself. The container listens on port 8080 (or on PORT), so set the application's port to match.</p>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="b_static_spa" name="b_static_spa" type="checkbox" aria-describedby="b_static_spa-help" class="cn-checkbox" data-bind:b_static_spa>
+<div class="cn-toggle-text">
+<label for="b_static_spa" class="cn-label">Single-page app</label>
+<p id="b_static_spa-help" class="cn-help">An unknown path answers with /index.html, so the app's own router takes it. Off: an unknown path is a 404.</p>
+</div>
+</div>
+</div>
 </div>
 <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label" data-show="$b_strategy === 'dockerfile'">Dockerfile path<input class="cn-input font-mono" type="text" placeholder="Dockerfile" autocomplete="off" autocapitalize="none" spellcheck="false" data-bind:b_dockerfile>
-<span class="text-xs font-normal text-muted-foreground">Relative to the repository root.</span>
-</label>
-<label class="cn-field cn-label">Build on<select class="cn-input" data-bind:b_server>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-show="$b_strategy === 'dockerfile'">
+<div data-ui="input" class="cn-field">
+<label for="b_dockerfile" class="cn-label">Dockerfile path</label>
+<input id="b_dockerfile" name="b_dockerfile" type="text" placeholder="Dockerfile" autocomplete="off" aria-describedby="b_dockerfile-help" class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind="b_dockerfile">
+<p id="b_dockerfile-help" class="cn-help">Relative to the repository root.</p>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="b_server" class="cn-label">Build on</label>
+<div class="cn-select">
+<select id="b_server" name="b_server" aria-describedby="b_server-help" class="cn-input" data-bind:b_server>
 <option value="">The team's setting (local)</option>
 <option value="1">local</option>
 </select>
-<span class="text-xs font-normal text-muted-foreground">A build on another server is sent to local when it is done, so it does not slow that server down.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<div class="ui-check-row">
-<input id="b-cache" type="checkbox" switch role="switch" class="cn-switch" data-bind="b_cache">
-<div class="min-w-0">
-<label for="b-cache" class="ui-check-title">Reuse layers from earlier builds</label>
-<small>A build then repeats only the steps whose inputs changed. Turn it off to build every step again, for example after a base image changed under a tag.</small>
+<p id="b_server-help" class="cn-help">A build on another server is sent to local when it is done, so it does not slow that server down.</p>
+</div>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="b-cache" name="b-cache" type="checkbox" role="switch" aria-describedby="b-cache-help" class="cn-switch" data-bind="b_cache">
+<div class="cn-toggle-text">
+<label for="b-cache" class="cn-label">Reuse layers from earlier builds</label>
+<p id="b-cache-help" class="cn-help">A build then repeats only the steps whose inputs changed. Turn it off to build every step again, for example after a base image changed under a tag.</p>
+</div>
 </div>
 </div>
 <fieldset class="ui-later-set" id="build-args" disabled aria-describedby="build-args-why">
 <p id="build-args-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<label class="cn-field cn-label">
-<span class="flex items-center gap-2">Build arguments<span class="ui-later-tag">Soon</span>
-</span>
-<textarea class="cn-input cn-textarea font-mono text-sm font-mono" rows="3" placeholder="SQLX_OFFLINE=true">
+<div data-ui="textarea" class="cn-field">
+<label for="build_args" class="cn-label">Build arguments</label>
+<textarea id="build_args" name="build_args" rows="3" aria-describedby="build_args-help" class="cn-input cn-textarea font-mono text-sm" placeholder="SQLX_OFFLINE=true">
 </textarea>
-</label>
+<p id="build_args-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
 </fieldset>
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Pre-deploy</h2>
@@ -140,22 +167,27 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<label class="cn-field cn-label">Pre-deploy command<textarea class="cn-input cn-textarea font-mono text-sm font-mono" rows="2" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="sqlx migrate run" data-bind:b_predeploy>
+<div data-ui="textarea" class="cn-field">
+<label for="b_predeploy" class="cn-label">Pre-deploy command</label>
+<textarea id="b_predeploy" name="b_predeploy" rows="2" aria-describedby="b_predeploy-help" class="cn-input cn-textarea font-mono text-sm" placeholder="sqlx migrate run" autocomplete="off" autocapitalize="none" spellcheck="false" data-bind:b_predeploy>
 </textarea>
-<span class="text-xs font-normal text-muted-foreground">Runs with sh once per deploy, in a one-off container of the new image with the same variables and networks, before any replica starts. It mounts no volumes. For a pooled database, use the direct URL. A deploy may run it again, so it must be safe to repeat. If it fails the deploy stops and the live version keeps serving. Leave empty to skip.</span>
-</label>
-<label class="cn-field cn-label">Timeout<select class="cn-input" data-bind:b_predeploy_timeout>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<p id="b_predeploy-help" class="cn-help">Runs with sh once per deploy, in a one-off container of the new image with the same variables and networks, before any replica starts. It mounts no volumes. For a pooled database, use the direct URL. A deploy may run it again, so it must be safe to repeat. If it fails the deploy stops and the live version keeps serving. Leave empty to skip.</p>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="b_predeploy_timeout" class="cn-label">Timeout</label>
+<div class="cn-select">
+<select id="b_predeploy_timeout" name="b_predeploy_timeout" class="cn-input" data-bind:b_predeploy_timeout>
 <option value="60">1 minute</option>
 <option value="300">5 minutes</option>
 <option value="600" selected>10 minutes</option>
 <option value="1800">30 minutes</option>
 <option value="3600">1 hour</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -202,13 +234,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -244,13 +276,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -285,18 +317,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -333,15 +369,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -375,21 +413,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type storefront to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">
@@ -418,9 +460,9 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Build</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Source</h2>
@@ -433,22 +475,22 @@
 <label class="ui-choice">
 <input type="radio" name="source" value="git" checked>
 <span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold break-words">Git repository</span>
-<span class="cn-help break-words">shop/storefront, built from source.</span>
+<span class="text-sm font-semibold">Git repository</span>
+<span class="text-xs text-muted-foreground">shop/storefront, built from source.</span>
 </span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="source" value="image">
 <span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold break-words">Container image</span>
-<span class="cn-help break-words">Pull a tag from a registry.</span>
+<span class="text-sm font-semibold">Container image</span>
+<span class="text-xs text-muted-foreground">Pull a tag from a registry.</span>
 </span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="source" value="upload">
 <span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold break-words">Upload with podkit up</span>
-<span class="cn-help break-words">Push a folder from your terminal. The last upload is what runs.</span>
+<span class="text-sm font-semibold">Upload with podkit up</span>
+<span class="text-xs text-muted-foreground">Push a folder from your terminal. The last upload is what runs.</span>
 </span>
 </label>
 </fieldset>
@@ -456,7 +498,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Build</h2>
@@ -479,7 +521,7 @@
 </dl>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Pre-deploy</h2>
@@ -509,10 +551,10 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Build</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <form class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;b_predeploy&quot;:&quot;&quot;,&quot;b_predeploy_timeout&quot;:&quot;600&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/build/predeploy')">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Source</h2>
@@ -525,22 +567,22 @@
 <label class="ui-choice">
 <input type="radio" name="source" value="git">
 <span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold break-words">Git repository</span>
-<span class="cn-help break-words">Build from a repository.</span>
+<span class="text-sm font-semibold">Git repository</span>
+<span class="text-xs text-muted-foreground">Build from a repository.</span>
 </span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="source" value="image" checked>
 <span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold break-words">Container image</span>
-<span class="cn-help break-words">ghcr.io/shop/worker:1.2</span>
+<span class="text-sm font-semibold">Container image</span>
+<span class="text-xs text-muted-foreground">ghcr.io/shop/worker:1.2</span>
 </span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="source" value="upload">
 <span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold break-words">Upload with podkit up</span>
-<span class="cn-help break-words">Push a folder from your terminal. The last upload is what runs.</span>
+<span class="text-sm font-semibold">Upload with podkit up</span>
+<span class="text-xs text-muted-foreground">Push a folder from your terminal. The last upload is what runs.</span>
 </span>
 </label>
 </fieldset>
@@ -548,7 +590,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Pre-deploy</h2>
@@ -557,22 +599,27 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<label class="cn-field cn-label">Pre-deploy command<textarea class="cn-input cn-textarea font-mono text-sm font-mono" rows="2" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="sqlx migrate run" data-bind:b_predeploy>
+<div data-ui="textarea" class="cn-field">
+<label for="b_predeploy" class="cn-label">Pre-deploy command</label>
+<textarea id="b_predeploy" name="b_predeploy" rows="2" aria-describedby="b_predeploy-help" class="cn-input cn-textarea font-mono text-sm" placeholder="sqlx migrate run" autocomplete="off" autocapitalize="none" spellcheck="false" data-bind:b_predeploy>
 </textarea>
-<span class="text-xs font-normal text-muted-foreground">Runs with sh once per deploy, in a one-off container of the new image with the same variables and networks, before any replica starts. It mounts no volumes. For a pooled database, use the direct URL. A deploy may run it again, so it must be safe to repeat. If it fails the deploy stops and the live version keeps serving. Leave empty to skip.</span>
-</label>
-<label class="cn-field cn-label">Timeout<select class="cn-input" data-bind:b_predeploy_timeout>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<p id="b_predeploy-help" class="cn-help">Runs with sh once per deploy, in a one-off container of the new image with the same variables and networks, before any replica starts. It mounts no volumes. For a pooled database, use the direct URL. A deploy may run it again, so it must be safe to repeat. If it fails the deploy stops and the live version keeps serving. Leave empty to skip.</p>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="b_predeploy_timeout" class="cn-label">Timeout</label>
+<div class="cn-select">
+<select id="b_predeploy_timeout" name="b_predeploy_timeout" class="cn-input" data-bind:b_predeploy_timeout>
 <option value="60">1 minute</option>
 <option value="300">5 minutes</option>
 <option value="600" selected>10 minutes</option>
 <option value="1800">30 minutes</option>
 <option value="3600">1 hour</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -619,13 +666,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -661,13 +708,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -702,18 +749,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -750,15 +801,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -792,21 +845,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type worker to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">
@@ -835,10 +892,10 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Build</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <form class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;b_cache&quot;:true,&quot;b_dockerfile&quot;:&quot;Dockerfile&quot;,&quot;b_predeploy&quot;:&quot;&quot;,&quot;b_predeploy_timeout&quot;:&quot;600&quot;,&quot;b_server&quot;:&quot;&quot;,&quot;b_static_command&quot;:&quot;npm ci &amp;&amp; npm run build&quot;,&quot;b_static_image&quot;:&quot;docker.io/library/node:lts-alpine&quot;,&quot;b_static_output&quot;:&quot;dist&quot;,&quot;b_static_spa&quot;:false,&quot;b_strategy&quot;:&quot;dockerfile&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/build')">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Source</h2>
@@ -851,22 +908,22 @@
 <label class="ui-choice">
 <input type="radio" name="source" value="git" checked>
 <span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold break-words">Git repository</span>
-<span class="cn-help break-words">traefik/whoami, built from source.</span>
+<span class="text-sm font-semibold">Git repository</span>
+<span class="text-xs text-muted-foreground">traefik/whoami, built from source.</span>
 </span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="source" value="image">
 <span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold break-words">Container image</span>
-<span class="cn-help break-words">Pull a tag from a registry.</span>
+<span class="text-sm font-semibold">Container image</span>
+<span class="text-xs text-muted-foreground">Pull a tag from a registry.</span>
 </span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="source" value="upload">
 <span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold break-words">Upload with podkit up</span>
-<span class="cn-help break-words">Push a folder from your terminal. The last upload is what runs.</span>
+<span class="text-sm font-semibold">Upload with podkit up</span>
+<span class="text-xs text-muted-foreground">Push a folder from your terminal. The last upload is what runs.</span>
 </span>
 </label>
 </fieldset>
@@ -874,7 +931,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Build</h2>
@@ -886,83 +943,110 @@
 <fieldset class="ui-choice-grid ui-choice-fit">
 <legend class="sr-only">Build strategy</legend>
 <label class="ui-choice">
-<input type="radio" name="b_strategy" value="dockerfile" data-bind="b_strategy" checked>
-<span class="font-medium">Dockerfile</span>
-<span class="cn-help">The repository's own build file</span>
+<input type="radio" name="b_strategy" value="dockerfile" checked data-bind="b_strategy">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Dockerfile</span>
+<span class="text-xs text-muted-foreground">The repository's own build file</span>
+</span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="b_strategy" value="nixpacks" data-bind="b_strategy">
-<span class="font-medium">Nixpacks</span>
-<span class="cn-help">Detects the language</span>
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Nixpacks</span>
+<span class="text-xs text-muted-foreground">Detects the language</span>
+</span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="b_strategy" value="railpack" data-bind="b_strategy">
-<span class="font-medium">Railpack</span>
-<span class="cn-help">Detects the language, built by BuildKit</span>
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Railpack</span>
+<span class="text-xs text-muted-foreground">Detects the language, built by BuildKit</span>
+</span>
 </label>
 <label class="ui-choice">
 <input type="radio" name="b_strategy" value="static" data-bind="b_strategy">
-<span class="font-medium">Static site</span>
-<span class="cn-help">Serves a folder</span>
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Static site</span>
+<span class="text-xs text-muted-foreground">Serves a folder</span>
+</span>
 </label>
 </fieldset>
 <div class="flex flex-col gap-4" data-show="$b_strategy === 'railpack'">
 <span class="text-xs font-normal text-muted-foreground">Railpack plans the build from the repository and BuildKit runs it. BuildKit runs in a privileged container on the server, which a Dockerfile or Nixpacks build does not need.</span>
 </div>
 <div class="flex flex-col gap-4" data-show="$b_strategy === 'static'">
-<label class="cn-field cn-label">Build image<input class="cn-input font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-bind:b_static_image>
-<span class="text-xs font-normal text-muted-foreground">The image the build command runs in, for example docker.io/library/node:lts-alpine.</span>
-</label>
-<label class="cn-field cn-label">Build command<textarea class="cn-input cn-textarea font-mono text-sm" rows="2" autocomplete="off" spellcheck="false" autocapitalize="none" data-bind:b_static_command>
+<div data-ui="input" class="cn-field">
+<label for="b_static_image" class="cn-label">Build image</label>
+<input id="b_static_image" name="b_static_image" type="text" autocomplete="off" aria-describedby="b_static_image-help" class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind="b_static_image">
+<p id="b_static_image-help" class="cn-help">The image the build command runs in, for example docker.io/library/node:lts-alpine.</p>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="b_static_command" class="cn-label">Build command</label>
+<textarea id="b_static_command" name="b_static_command" rows="2" aria-describedby="b_static_command-help" class="cn-input cn-textarea font-mono text-sm" autocomplete="off" autocapitalize="none" spellcheck="false" data-bind:b_static_command>
 </textarea>
-<span class="text-xs font-normal text-muted-foreground">Run with sh in the repository root. Leave it empty when the repository already holds the files.</span>
-</label>
-<label class="cn-field cn-label">Output directory<input class="cn-input font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-bind:b_static_output>
-<span class="text-xs font-normal text-muted-foreground">Relative to the repository root; the whole directory is served. Use . to serve the repository itself. The container listens on port 8080 (or on PORT), so set the application's port to match.</span>
-</label>
-<label class="flex items-start gap-3 text-sm font-normal">
-<input type="checkbox" class="cn-checkbox" data-bind:b_static_spa>
-<span class="flex flex-col gap-1">
-<span class="font-medium">Single-page app</span>
-<span class="text-xs font-normal text-muted-foreground">An unknown path answers with /index.html, so the app's own router takes it. Off: an unknown path is a 404.</span>
-</span>
-</label>
+<p id="b_static_command-help" class="cn-help">Run with sh in the repository root. Leave it empty when the repository already holds the files.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="b_static_output" class="cn-label">Output directory</label>
+<input id="b_static_output" name="b_static_output" type="text" autocomplete="off" aria-describedby="b_static_output-help" class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind="b_static_output">
+<p id="b_static_output-help" class="cn-help">Relative to the repository root; the whole directory is served. Use . to serve the repository itself. The container listens on port 8080 (or on PORT), so set the application's port to match.</p>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="b_static_spa" name="b_static_spa" type="checkbox" aria-describedby="b_static_spa-help" class="cn-checkbox" data-bind:b_static_spa>
+<div class="cn-toggle-text">
+<label for="b_static_spa" class="cn-label">Single-page app</label>
+<p id="b_static_spa-help" class="cn-help">An unknown path answers with /index.html, so the app's own router takes it. Off: an unknown path is a 404.</p>
+</div>
+</div>
+</div>
 </div>
 <div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label" data-show="$b_strategy === 'dockerfile'">Dockerfile path<input class="cn-input font-mono" type="text" placeholder="Dockerfile" autocomplete="off" autocapitalize="none" spellcheck="false" data-bind:b_dockerfile>
-<span class="text-xs font-normal text-muted-foreground">Relative to the repository root.</span>
-</label>
-<label class="cn-field cn-label">Build on<select class="cn-input" data-bind:b_server>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-show="$b_strategy === 'dockerfile'">
+<div data-ui="input" class="cn-field">
+<label for="b_dockerfile" class="cn-label">Dockerfile path</label>
+<input id="b_dockerfile" name="b_dockerfile" type="text" placeholder="Dockerfile" autocomplete="off" aria-describedby="b_dockerfile-help" class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind="b_dockerfile">
+<p id="b_dockerfile-help" class="cn-help">Relative to the repository root.</p>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="b_server" class="cn-label">Build on</label>
+<div class="cn-select">
+<select id="b_server" name="b_server" aria-describedby="b_server-help" class="cn-input" data-bind:b_server>
 <option value="">The team's setting (edge-fra)</option>
 <option value="1">local</option>
 </select>
-<span class="text-xs font-normal text-muted-foreground">A build on another server is sent to edge-fra when it is done, so it does not slow that server down.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<div class="ui-check-row">
-<input id="b-cache" type="checkbox" switch role="switch" class="cn-switch" data-bind="b_cache">
-<div class="min-w-0">
-<label for="b-cache" class="ui-check-title">Reuse layers from earlier builds</label>
-<small>A build then repeats only the steps whose inputs changed. Turn it off to build every step again, for example after a base image changed under a tag.</small>
+<p id="b_server-help" class="cn-help">A build on another server is sent to edge-fra when it is done, so it does not slow that server down.</p>
+</div>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="b-cache" name="b-cache" type="checkbox" role="switch" aria-describedby="b-cache-help" class="cn-switch" data-bind="b_cache">
+<div class="cn-toggle-text">
+<label for="b-cache" class="cn-label">Reuse layers from earlier builds</label>
+<p id="b-cache-help" class="cn-help">A build then repeats only the steps whose inputs changed. Turn it off to build every step again, for example after a base image changed under a tag.</p>
+</div>
 </div>
 </div>
 <fieldset class="ui-later-set" id="build-args" disabled aria-describedby="build-args-why">
 <p id="build-args-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<label class="cn-field cn-label">
-<span class="flex items-center gap-2">Build arguments<span class="ui-later-tag">Soon</span>
-</span>
-<textarea class="cn-input cn-textarea font-mono text-sm font-mono" rows="3" placeholder="SQLX_OFFLINE=true">
+<div data-ui="textarea" class="cn-field">
+<label for="build_args" class="cn-label">Build arguments</label>
+<textarea id="build_args" name="build_args" rows="3" aria-describedby="build_args-help" class="cn-input cn-textarea font-mono text-sm" placeholder="SQLX_OFFLINE=true">
 </textarea>
-</label>
+<p id="build_args-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
 </fieldset>
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Pre-deploy</h2>
@@ -971,22 +1055,27 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<label class="cn-field cn-label">Pre-deploy command<textarea class="cn-input cn-textarea font-mono text-sm font-mono" rows="2" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="sqlx migrate run" data-bind:b_predeploy>
+<div data-ui="textarea" class="cn-field">
+<label for="b_predeploy" class="cn-label">Pre-deploy command</label>
+<textarea id="b_predeploy" name="b_predeploy" rows="2" aria-describedby="b_predeploy-help" class="cn-input cn-textarea font-mono text-sm" placeholder="sqlx migrate run" autocomplete="off" autocapitalize="none" spellcheck="false" data-bind:b_predeploy>
 </textarea>
-<span class="text-xs font-normal text-muted-foreground">Runs with sh once per deploy, in a one-off container of the new image with the same variables and networks, before any replica starts. It mounts no volumes. For a pooled database, use the direct URL. A deploy may run it again, so it must be safe to repeat. If it fails the deploy stops and the live version keeps serving. Leave empty to skip.</span>
-</label>
-<label class="cn-field cn-label">Timeout<select class="cn-input" data-bind:b_predeploy_timeout>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<p id="b_predeploy-help" class="cn-help">Runs with sh once per deploy, in a one-off container of the new image with the same variables and networks, before any replica starts. It mounts no volumes. For a pooled database, use the direct URL. A deploy may run it again, so it must be safe to repeat. If it fails the deploy stops and the live version keeps serving. Leave empty to skip.</p>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="b_predeploy_timeout" class="cn-label">Timeout</label>
+<div class="cn-select">
+<select id="b_predeploy_timeout" name="b_predeploy_timeout" class="cn-input" data-bind:b_predeploy_timeout>
 <option value="60">1 minute</option>
 <option value="300">5 minutes</option>
 <option value="600" selected>10 minutes</option>
 <option value="1800">30 minutes</option>
 <option value="3600">1 hour</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -1033,13 +1122,13 @@
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
 <header class="cn-dialog-head">
@@ -1075,13 +1164,13 @@
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
 <header class="cn-dialog-head">
@@ -1116,18 +1205,22 @@
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
 <header class="cn-dialog-head">
@@ -1164,15 +1257,17 @@
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
 <header class="cn-dialog-head">
@@ -1206,21 +1301,25 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">
-<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type preview to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
 <header class="cn-dialog-head">

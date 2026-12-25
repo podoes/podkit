@@ -6,13 +6,16 @@
 //! stored, never what it is.
 
 use crate::extract::optional_number;
+use chadcn::{Attributes, Label};
+use chadcn_components::disclosure::Disclosure;
+use chadcn_components::field::{Input, PasswordField, SelectField, TextArea};
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::components::{INPUT, LABEL, SELECT, TEXTAREA, copy_field};
+use crate::components::copy_field;
 use crate::extract::TeamCtx;
-use crate::pages::server_pick::Picks;
+use crate::pages::server_pick::{Picks, with_servers};
 use podkit_core::applications::service::{AppInput, ApplicationView};
 use podkit_core::applications::{BuildStrategy, SourceKind};
 use podkit_core::auth::permission::{Action, Resource};
@@ -307,44 +310,59 @@ pub(super) fn registry_hint(app: Option<&ApplicationView>) -> Markup {
 /// Name and slug; with `servers` also where to run (a created application cannot move).
 /// With `derive_slug` the slug follows the name until someone edits it.
 pub(super) fn identity_fields(picks: Option<&Picks>, derive_slug: bool) -> Markup {
+	let choices = picks.map(Picks::choices).unwrap_or_default();
 	let derive = "if (!$_slugEdited) $slug = $name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)";
+	let mut name = Input::new(Label("Name"), "name")
+		.required()
+		.autocomplete("off")
+		.attr("maxlength", 60)
+		.flag("data-bind:name");
+	let mut slug = Input::new(Label("Slug"), "slug")
+		.required()
+		.autocomplete("off")
+		.placeholder("my-app")
+		.help(
+			"Part of the public hostname. Lowercase letters, digits and hyphens; unique per server.",
+		)
+		.class("font-mono")
+		.attr("maxlength", 60)
+		.attr("spellcheck", "false")
+		.attr("pattern", "[a-z0-9]+(-[a-z0-9]+)*")
+		.flag("data-bind:slug");
+	if derive_slug {
+		name = name
+			.placeholder("My app")
+			.flag("autofocus")
+			.attr("data-on:input", derive);
+		slug = slug.attr("data-on:input", "$_slugEdited = true");
+	}
 	html! {
 		div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-			label class=(LABEL) {
-				"Name"
-				@if derive_slug {
-					input class=(INPUT) type="text" required maxlength="60" autocomplete="off" autofocus
-						placeholder="My app" "data-bind:name" "data-on:input"=(derive);
-				} @else {
-					input class=(INPUT) type="text" required maxlength="60" autocomplete="off" "data-bind:name";
-				}
-			}
-			label class=(LABEL) {
-				"Slug"
-				@if derive_slug {
-					input class={ (INPUT) " font-mono" } type="text" required maxlength="60" autocomplete="off" spellcheck="false"
-						pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-app" "data-bind:slug"
-						"data-on:input"="$_slugEdited = true";
-				} @else {
-					input class={ (INPUT) " font-mono" } type="text" required maxlength="60" autocomplete="off" spellcheck="false"
-						pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-app" "data-bind:slug";
-				}
-				span class=(HELP) { "Part of the public hostname. Lowercase letters, digits and hyphens; unique per server." }
-			}
+			(name)
+			(slug)
 		}
 		@if let Some(picks) = picks {
-			label class=(LABEL) {
-				"Server"
-				select class=(SELECT) required "data-bind:server_id" {
-					button { selectedcontent {} }
-					(picks.options())
-				}
+			div class="flex flex-col gap-1" {
+				(with_servers(
+					SelectField::new(Label("Server"), "server_id")
+						.required()
+						.flag("data-bind:server_id"),
+					&choices,
+				))
 				@if !picks.any_active() {
 					span class="text-xs font-normal text-destructive" { "No server is active, so nothing can be deployed yet. Check the Servers page." }
 				}
 			}
 		}
 	}
+}
+
+/// A field for a name, path or address: monospaced, and left as typed.
+fn literal<'a>(label: &'a str, name: &'a str) -> Input<'a> {
+	Input::new(Label(label), name)
+		.autocomplete("off")
+		.class("font-mono")
+		.attr("spellcheck", "false")
 }
 
 /// Where a Git application comes from: repository, ref and the credential its URL needs. An
@@ -356,19 +374,17 @@ pub(super) fn git_source_fields(
 	can_create_key: bool,
 ) -> Markup {
 	html! {
-		label class=(LABEL) {
-			"Repository URL"
-			input class={ (INPUT) " font-mono" } type="text" required autocomplete="off" spellcheck="false"
-				placeholder="https://github.com/you/app.git or git@github.com:you/app.git" "data-bind:repo_url";
-		}
-		label class=(LABEL) {
-			"Branch, tag or ref"
-			input class={ (INPUT) " font-mono" } type="text" placeholder="main" autocomplete="off" spellcheck="false" "data-bind:git_ref";
-		}
+		(literal("Repository URL", "repo_url")
+			.required()
+			.placeholder("https://github.com/you/app.git or git@github.com:you/app.git")
+			.flag("data-bind:repo_url"))
+		(literal("Branch, tag or ref", "git_ref").placeholder("main").flag("data-bind:git_ref"))
 		(deploy_key_field(app, keys, can_create_key))
-		label class=(LABEL) "data-show"="$repo_url.startsWith('https://')" style="display: none" {
-			"Access token"
-			input class=(INPUT) type="password" autocomplete="off" placeholder="Only for private repositories" "data-bind:git_token";
+		div class="flex flex-col gap-1" "data-show"="$repo_url.startsWith('https://')" style="display: none" {
+			(PasswordField::new(Label("Access token"), "git_token")
+				.new_password()
+				.attr("placeholder", "Only for private repositories")
+				.flag("data-bind:git_token"))
 			(git_token_hint(app))
 		}
 	}
@@ -386,30 +402,46 @@ pub(super) fn deploy_key_field(
 		.and_then(|a| a.deploy_key_id)
 		.and_then(|id| keys.iter().find(|k| k.id == id));
 	let keep = app.is_some_and(|a| a.has_deploy_key);
+	let options: Vec<(String, String)> = keys
+		.iter()
+		.map(|key| {
+			(
+				key.id.0.to_string(),
+				format!("{} \u{b7} {}", key.name, key.algorithm_label()),
+			)
+		})
+		.collect();
+	let chosen = current.map(|key| key.id.0.to_string());
+	let mut picker =
+		SelectField::new(Label("Deploy key"), "deploy_key_id").flag("data-bind:deploy_key_id");
+	if !keep {
+		picker = picker.option("", "No deploy key (public repository)");
+	}
+	picker = options
+		.iter()
+		.fold(picker, |picker, (id, text)| picker.option(id, text));
+	if let Some(chosen) = &chosen {
+		picker = picker.selected(chosen);
+	}
+	if can_create_key {
+		picker = picker
+			.option("import", "Import a key\u{2026}")
+			.option("new", "Generate a new key");
+	}
 	html! {
 		div id="deploy-key-field" class="flex flex-col gap-4"
 			"data-show"="$repo_url !== '' && !$repo_url.startsWith('https://')" style="display: none" {
-			label class=(LABEL) {
-				"Deploy key"
-				select class=(SELECT) "data-bind:deploy_key_id" {
-					button { selectedcontent {} }
-					@if !keep { option value="" { "No deploy key (public repository)" } }
-					@for key in keys {
-						option value=(key.id.0) selected[current.is_some_and(|c| c.id == key.id)] {
-							(key.name) " \u{b7} " (key.algorithm_label())
-						}
-					}
-					@if can_create_key {
-						option value="import" { "Import a key\u{2026}" }
-						option value="new" { "Generate a new key" }
-					}
-				}
-			}
-			label class=(LABEL) "data-show"="$deploy_key_id === 'import'" style="display: none" {
-				"Private key"
-				textarea class=(TEXTAREA) rows="5" autocomplete="off" spellcheck="false" autocapitalize="off"
-					placeholder="Paste an OpenSSH or PEM private key" "data-bind:deploy_key" {}
-				span class=(HELP) { "Imported into the vault under this application's name. A key with a passphrase is refused." }
+			(picker)
+			div "data-show"="$deploy_key_id === 'import'" style="display: none" {
+				(TextArea::new(Label("Private key"), "deploy_key")
+					.rows(5)
+					.help("Imported into the vault under this application's name. A key with a passphrase is refused.")
+					.class("font-mono text-sm")
+					.attr("autocomplete", "off")
+					.attr("spellcheck", "false")
+					.attr("autocapitalize", "off")
+					.attr("placeholder", "Paste an OpenSSH or PEM private key")
+					.flag("data-bind:deploy_key"))
 			}
 			p class=(HELP) "data-show"="$deploy_key_id === 'new'" style="display: none" {
 				"podkit makes an Ed25519 key when you save. Its public key is shown then, to add as a deploy key at your git provider."
@@ -426,23 +458,19 @@ pub(super) fn image_source_fields(
 	registries: &[Registry],
 	team: TeamId,
 ) -> Markup {
-	html! {
-		label class=(LABEL) {
-			"Image"
-			input class={ (INPUT) " font-mono" } type="text" required autocomplete="off" spellcheck="false" autocapitalize="off"
-				placeholder="ghcr.io/you/app:1.2 or traefik/whoami" "data-bind:image";
-			span class=(HELP) { "A registry reference. Without a tag podkit pulls " code class="font-mono" { "latest" } "." }
-		}
-		label class=(LABEL) {
-			"Registry"
-			select class=(SELECT) "data-bind:registry_id" {
-				button { selectedcontent {} }
-				option value="" { "None (public image)" }
-				@for registry in registries {
-					option value=(registry.id.0) { (registry.name) " \u{b7} " (registry.url) }
-				}
-			}
-			span class=(HELP) {
+	let options: Vec<(String, String)> = registries
+		.iter()
+		.map(|registry| {
+			(
+				registry.id.0.to_string(),
+				format!("{} \u{b7} {}", registry.name, registry.url),
+			)
+		})
+		.collect();
+	let picker = options.iter().fold(
+		SelectField::new(Label("Registry"), "registry_id")
+			.option("", "None (public image)")
+			.help(html! {
 				@if registries.is_empty() {
 					"No saved registries yet. "
 				} @else {
@@ -450,21 +478,33 @@ pub(super) fn image_source_fields(
 				}
 				a class="underline underline-offset-2" href={ "/teams/" (team) "/registries" } { "Manage registries" }
 				"."
-			}
+			})
+			.flag("data-bind:registry_id"),
+		|picker, (id, text)| picker.option(id, text),
+	);
+	let own_login = html! {
+		div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+			(Input::new(Label("Registry username"), "registry_username")
+				.autocomplete("off")
+				.placeholder("Optional")
+				.attr("spellcheck", "false")
+				.attr("autocapitalize", "off")
+				.flag("data-bind:registry_username"))
+			(PasswordField::new(Label("Registry password or token"), "registry_password")
+				.new_password()
+				.attr("placeholder", "Optional")
+				.flag("data-bind:registry_password"))
 		}
-		details class="ui-disclosure" {
-			summary { "Use a login for this application only" }
-			div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-				label class=(LABEL) {
-					"Registry username"
-					input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Optional" "data-bind:registry_username";
-				}
-				label class=(LABEL) {
-					"Registry password or token"
-					input class=(INPUT) type="password" autocomplete="off" placeholder="Optional" "data-bind:registry_password";
-				}
-			}
-		}
+	};
+	html! {
+		(literal("Image", "image")
+			.required()
+			.placeholder("ghcr.io/you/app:1.2 or traefik/whoami")
+			.help(html! { "A registry reference. Without a tag podkit pulls " code class="font-mono" { "latest" } "." })
+			.attr("autocapitalize", "off")
+			.flag("data-bind:image"))
+		(picker)
+		(Disclosure::new(Label("Use a login for this application only"), own_login))
 		(registry_hint(app))
 	}
 }
@@ -472,42 +512,55 @@ pub(super) fn image_source_fields(
 /// How a Git application is built.
 pub(super) fn build_fields() -> Markup {
 	html! {
-		label class=(LABEL) {
-			"Build strategy"
-			select class=(SELECT) "data-bind:build_strategy" {
-				button { selectedcontent {} }
-				option value=(BuildStrategy::Dockerfile.as_str()) { "Dockerfile" }
-				option value=(BuildStrategy::Nixpacks.as_str()) { "Nixpacks (detect automatically)" }
-				option value=(BuildStrategy::Railpack.as_str()) { "Railpack (detect automatically)" }
-				option value=(BuildStrategy::Static.as_str()) { "Static site (set it up on the Build page)" }
-			}
-		}
-		label class=(LABEL) "data-show"="$build_strategy === 'dockerfile'" {
-			"Dockerfile path"
-			input class={ (INPUT) " font-mono" } type="text" placeholder="Dockerfile" autocomplete="off" spellcheck="false" "data-bind:dockerfile_path";
-			span class=(HELP) { "Relative to the repository root." }
+		(SelectField::new(Label("Build strategy"), "build_strategy")
+			.option(BuildStrategy::Dockerfile.as_str(), "Dockerfile")
+			.option(BuildStrategy::Nixpacks.as_str(), "Nixpacks (detect automatically)")
+			.option(BuildStrategy::Railpack.as_str(), "Railpack (detect automatically)")
+			.option(BuildStrategy::Static.as_str(), "Static site (set it up on the Build page)")
+			.flag("data-bind:build_strategy"))
+		div "data-show"="$build_strategy === 'dockerfile'" {
+			(literal("Dockerfile path", "dockerfile_path")
+				.placeholder("Dockerfile")
+				.help("Relative to the repository root.")
+				.flag("data-bind:dockerfile_path"))
 		}
 	}
+}
+
+/// The port the application listens on inside its container.
+pub(super) fn port_input<'a>() -> Input<'a> {
+	Input::new(Label("Container port"), "container_port")
+		.required()
+		.placeholder("3000")
+		.autocomplete("off")
+		.help("The port the application listens on inside its container.")
+		.attr("inputmode", "numeric")
+		.attr("pattern", "[0-9]{1,5}")
+		.flag("data-bind:container_port")
+}
+
+/// A resource limit, where nothing typed means none.
+pub(super) fn limit_input<'a>(
+	label: &'a str,
+	name: &'a str,
+	inputmode: &str,
+	pattern: &str,
+) -> Input<'a> {
+	Input::new(Label(label), name)
+		.placeholder("No limit")
+		.autocomplete("off")
+		.attr("inputmode", inputmode)
+		.attr("pattern", pattern)
+		.attr("data-bind", name)
 }
 
 /// The port the application listens on and its resource limits.
 pub(super) fn runtime_fields() -> Markup {
 	html! {
-		label class=(LABEL) {
-			"Container port"
-			input class=(INPUT) type="text" inputmode="numeric" required pattern="[0-9]{1,5}" placeholder="3000"
-				autocomplete="off" "data-bind:container_port";
-			span class=(HELP) { "The port the application listens on inside its container." }
-		}
+		(port_input())
 		div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-			label class=(LABEL) {
-				"Memory limit (MB)"
-				input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]+" placeholder="No limit" autocomplete="off" "data-bind:memory_limit_mb";
-			}
-			label class=(LABEL) {
-				"CPU limit (cores)"
-				input class=(INPUT) type="text" inputmode="decimal" pattern="[0-9]*\\.?[0-9]+" placeholder="No limit" autocomplete="off" "data-bind:cpu_limit";
-			}
+			(limit_input("Memory limit (MB)", "memory_limit_mb", "numeric", "[0-9]+"))
+			(limit_input("CPU limit (cores)", "cpu_limit", "decimal", "[0-9]*\\.?[0-9]+"))
 		}
 	}
 }

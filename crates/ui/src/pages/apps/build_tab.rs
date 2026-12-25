@@ -9,17 +9,18 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, SelectField, TextArea};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::form::HELP;
-use super::{AppPath, Tab, app_url, choice_card, header, load, page, switch_row, toast_ok};
-use crate::components::{
-	CHECKBOX, INPUT, LABEL, SELECT, TEXTAREA, card, card_content, card_section, later_controls,
-	save_bar, save_bar_saved, soon_tag,
-};
+use super::{AppPath, Tab, app_url, header, load, page, switch_row, titled, toast_ok};
+use crate::components::{later_controls, radio_card, save_bar, save_bar_saved, soon_tag};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -133,34 +134,29 @@ fn source_card(app: &ApplicationView) -> Markup {
 	} else {
 		"Push a folder from your terminal. The last upload is what runs.".to_owned()
 	};
-	card(&html! {
-		(card_section("Source", None, None))
-		(card_content(&html! {
-			div class="flex flex-col gap-4" {
-				fieldset class="ui-choice-grid" disabled {
-					legend class="sr-only" { "Source" }
-					@for (value, title, hint, checked) in [
-						("git", "Git repository", git_hint.as_str(), kind == SourceKind::Git),
-						("image", "Container image", image_hint.as_str(), kind == SourceKind::Image),
-						("upload", "Upload with podkit up", upload_hint.as_str(), kind == SourceKind::Upload),
-					] {
-						label class="ui-choice" {
-							input type="radio" name="source" value=(value) checked[checked];
-							span class="flex min-w-0 flex-col gap-0.5" {
-								span class="text-sm font-semibold break-words" { (title) }
-								span class="cn-help break-words" { (hint) }
-							}
+	titled(
+		"Source",
+		None,
+		html! {
+				div class="flex flex-col gap-4" {
+					fieldset class="ui-choice-grid" disabled {
+						legend class="sr-only" { "Source" }
+						@for (value, title, hint, checked) in [
+							("git", "Git repository", git_hint.as_str(), kind == SourceKind::Git),
+							("image", "Container image", image_hint.as_str(), kind == SourceKind::Image),
+							("upload", "Upload with podkit up", upload_hint.as_str(), kind == SourceKind::Upload),
+						] {
+							(radio_card("source", value, title, Some(hint), checked, None))
 						}
 					}
+					p class="cn-help" {
+						"The source is chosen when an application is created and can't be changed."
+						@if kind == SourceKind::Upload { " `podkit up` deploys this one: it has no webhook, auto-deploy or previews." }
+						@if kind == SourceKind::Image { " This application runs a registry image, so there is nothing to build: pulling it is part of the deploy." }
+					}
 				}
-				p class="cn-help" {
-					"The source is chosen when an application is created and can't be changed."
-					@if kind == SourceKind::Upload { " `podkit up` deploys this one: it has no webhook, auto-deploy or previews." }
-					@if kind == SourceKind::Image { " This application runs a registry image, so there is nothing to build: pulling it is part of the deploy." }
-				}
-			}
-		}))
-	})
+		},
+	)
 }
 
 /// The timeouts the form offers, in seconds.
@@ -178,48 +174,55 @@ fn pre_deploy_card(setting: &predeploy::Settings, editable: bool) -> Markup {
 	// A value the API or a file set, which saving the form must keep.
 	let other = (!TIMEOUTS.iter().any(|(secs, _)| *secs == stored))
 		.then(|| (stored, format!("{stored} seconds")));
-	card(&html! {
-		(card_section("Pre-deploy", Some("For migrations and other one-time steps."), None))
-		(card_content(&html! {
-			@if editable {
-				div class="flex flex-col gap-4" {
-					label class=(LABEL) {
-						"Pre-deploy command"
-						textarea class={ (TEXTAREA) " font-mono" } rows="2" autocomplete="off" spellcheck="false"
-							autocapitalize="none" placeholder="sqlx migrate run" "data-bind:b_predeploy" {}
-						span class=(HELP) {
-							"Runs with sh once per deploy, in a one-off container of the new image with the same variables and networks, "
-							"before any replica starts. It mounts no volumes. For a pooled database, use the direct URL. A deploy may run it again, so it must be safe to repeat. "
-							"If it fails the deploy stops and the live version keeps serving. Leave empty to skip."
-						}
+	let chosen = stored.to_string();
+	let options: Vec<(String, &str)> = TIMEOUTS
+		.iter()
+		.map(|(secs, title)| (secs.to_string(), *title))
+		.chain(
+			other
+				.as_ref()
+				.map(|(secs, title)| (secs.to_string(), title.as_str())),
+		)
+		.collect();
+	let timeout = options.iter().fold(
+		SelectField::new(Label("Timeout"), "b_predeploy_timeout")
+			.selected(&chosen)
+			.flag("data-bind:b_predeploy_timeout"),
+		|select, (value, title)| select.option(value, title),
+	);
+	titled(
+		"Pre-deploy",
+		Some("For migrations and other one-time steps."),
+		html! {
+				@if editable {
+					div class="flex flex-col gap-4" {
+						(TextArea::new(Label("Pre-deploy command"), "b_predeploy")
+							.rows(2)
+							.help("Runs with sh once per deploy, in a one-off container of the new image with the same variables and networks, before any replica starts. It mounts no volumes. For a pooled database, use the direct URL. A deploy may run it again, so it must be safe to repeat. If it fails the deploy stops and the live version keeps serving. Leave empty to skip.")
+							.class("font-mono text-sm")
+							.attr("placeholder", "sqlx migrate run")
+							.attr("autocomplete", "off")
+							.attr("autocapitalize", "none")
+							.attr("spellcheck", "false")
+							.flag("data-bind:b_predeploy"))
+						(timeout)
 					}
-					label class=(LABEL) {
-						"Timeout"
-						select class=(SELECT) "data-bind:b_predeploy_timeout" {
-							button { selectedcontent {} }
-							@for (secs, title) in TIMEOUTS.iter().map(|(s, t)| (*s, *t))
-								.chain(other.as_ref().map(|(s, t)| (*s, t.as_str()))) {
-								option value=(secs) selected[secs == stored] { (title) }
+				} @else {
+					dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3" {
+						div class="flex flex-col gap-1 sm:col-span-2" {
+							dt class="text-muted-foreground" { "Pre-deploy command" }
+							dd class="m-0 font-medium font-mono break-all" {
+								@if setting.command.is_empty() { "None" } @else { (setting.command) }
 							}
 						}
-					}
-				}
-			} @else {
-				dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3" {
-					div class="flex flex-col gap-1 sm:col-span-2" {
-						dt class="text-muted-foreground" { "Pre-deploy command" }
-						dd class="m-0 font-medium font-mono break-all" {
-							@if setting.command.is_empty() { "None" } @else { (setting.command) }
+						div class="flex flex-col gap-1" {
+							dt class="text-muted-foreground" { "Timeout" }
+							dd class="m-0 font-medium" { (stored) " seconds" }
 						}
 					}
-					div class="flex flex-col gap-1" {
-						dt class="text-muted-foreground" { "Timeout" }
-						dd class="m-0 font-medium" { (stored) " seconds" }
-					}
 				}
-			}
-		}))
-	})
+		},
+	)
 }
 
 /// The whole form of an application that runs a registry image: it has nothing to build.
@@ -244,9 +247,7 @@ fn image_form(base: &str, app: &ApplicationView, setting: &predeploy::Settings) 
 
 fn summary(view: &AppView, app: &ApplicationView) -> Markup {
 	html! {
-		(card(&html! {
-			(card_section("Build", None, None))
-			(card_content(&html! {
+		(titled("Build", None, html! {
 				dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3" {
 					div class="flex flex-col gap-1" {
 						dt class="text-muted-foreground" { "Strategy" }
@@ -261,7 +262,6 @@ fn summary(view: &AppView, app: &ApplicationView) -> Markup {
 						dd class="m-0 font-medium break-words" { (builder_name(view, app)) }
 					}
 				}
-			}))
 		}))
 	}
 }
@@ -270,38 +270,58 @@ fn summary(view: &AppView, app: &ApplicationView) -> Markup {
 fn static_fields() -> Markup {
 	html! {
 		div class="flex flex-col gap-4" "data-show"="$b_strategy === 'static'" {
-			label class=(LABEL) {
-				"Build image"
-				input class={ (INPUT) " font-mono" } type="text" autocomplete="off" autocapitalize="none"
-					spellcheck="false" "data-bind:b_static_image";
-				span class=(HELP) { "The image the build command runs in, for example docker.io/library/node:lts-alpine." }
-			}
-			label class=(LABEL) {
-				"Build command"
-				textarea class=(TEXTAREA) rows="2" autocomplete="off" spellcheck="false" autocapitalize="none"
-					"data-bind:b_static_command" {}
-				span class=(HELP) {
-					"Run with sh in the repository root. Leave it empty when the repository already holds the files."
-				}
-			}
-			label class=(LABEL) {
-				"Output directory"
-				input class={ (INPUT) " font-mono" } type="text" autocomplete="off" autocapitalize="none"
-					spellcheck="false" "data-bind:b_static_output";
-				span class=(HELP) {
-					"Relative to the repository root; the whole directory is served. Use . to serve the repository itself. "
-					"The container listens on port 8080 (or on PORT), so set the application's port to match."
-				}
-			}
-			label class="flex items-start gap-3 text-sm font-normal" {
-				input type="checkbox" class=(CHECKBOX) "data-bind:b_static_spa";
-				span class="flex flex-col gap-1" {
-					span class="font-medium" { "Single-page app" }
-					span class=(HELP) { "An unknown path answers with /index.html, so the app's own router takes it. Off: an unknown path is a 404." }
-				}
-			}
+			(literal("Build image", "b_static_image")
+				.help("The image the build command runs in, for example docker.io/library/node:lts-alpine."))
+			(TextArea::new(Label("Build command"), "b_static_command")
+				.rows(2)
+				.help("Run with sh in the repository root. Leave it empty when the repository already holds the files.")
+				.class("font-mono text-sm")
+				.attr("autocomplete", "off")
+				.attr("autocapitalize", "none")
+				.attr("spellcheck", "false")
+				.flag("data-bind:b_static_command"))
+			(literal("Output directory", "b_static_output")
+				.help("Relative to the repository root; the whole directory is served. Use . to serve the repository itself. The container listens on port 8080 (or on PORT), so set the application's port to match."))
+			(Checkbox::new(Label("Single-page app"), "b_static_spa")
+				.help("An unknown path answers with /index.html, so the app's own router takes it. Off: an unknown path is a 404.")
+				.flag("data-bind:b_static_spa"))
 		}
 	}
+}
+
+/// A field for a path or an image name: monospaced, and left as typed.
+fn literal<'a>(label: &'a str, signal: &'a str) -> Input<'a> {
+	Input::new(Label(label), signal)
+		.autocomplete("off")
+		.class("font-mono")
+		.attr("autocapitalize", "none")
+		.attr("spellcheck", "false")
+		.attr("data-bind", signal)
+}
+
+/// Which server builds; the team's own setting unless one is picked.
+fn build_on(view: &AppView, app: &ApplicationView) -> Markup {
+	let team = format!("The team's setting ({})", team_default(view, app));
+	let servers: Vec<(String, &str)> = view
+		.servers
+		.iter()
+		.filter(|s| s.status == ServerStatus::Active)
+		.map(|s| (s.id.to_string(), s.name.as_str()))
+		.collect();
+	let help = format!(
+		"A build on another server is sent to {} when it is done, so it does not slow that server down.",
+		app.server_name
+	);
+	servers
+		.iter()
+		.fold(
+			SelectField::new(Label("Build on"), "b_server")
+				.option("", &team)
+				.help(help.as_str())
+				.flag("data-bind:b_server"),
+			|select, (id, name)| select.option(id, name),
+		)
+		.render()
 }
 
 fn form(
@@ -330,9 +350,7 @@ fn form(
 	html! {
 		form class="flex flex-col gap-6" data-signals=(signals.to_string()) "data-on:submit"=(save) {
 			(source_card(app))
-			(card(&html! {
-				(card_section("Build", Some("Applies from the next deploy."), None))
-				(card_content(&html! {
+			(titled("Build", Some("Applies from the next deploy."), html! {
 					div class="flex flex-col gap-4" {
 						fieldset class="ui-choice-grid ui-choice-fit" {
 							legend class="sr-only" { "Build strategy" }
@@ -342,7 +360,7 @@ fn form(
 								(BuildStrategy::Railpack, "Railpack", "Detects the language, built by BuildKit"),
 								(BuildStrategy::Static, "Static site", "Serves a folder"),
 							] {
-								(choice_card("b_strategy", strategy.as_str(), strategy == view.strategy, title, help))
+								(radio_card("b_strategy", strategy.as_str(), title, Some(help), strategy == view.strategy, Some("b_strategy")))
 							}
 						}
 						div class="flex flex-col gap-4" "data-show"="$b_strategy === 'railpack'" {
@@ -353,36 +371,23 @@ fn form(
 						}
 						(static_fields())
 						div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2" {
-							label class=(LABEL) "data-show"="$b_strategy === 'dockerfile'" {
-								"Dockerfile path"
-								input class={ (INPUT) " font-mono" } type="text" placeholder="Dockerfile" autocomplete="off"
-									autocapitalize="none" spellcheck="false" "data-bind:b_dockerfile";
-								span class=(HELP) { "Relative to the repository root." }
+							div "data-show"="$b_strategy === 'dockerfile'" {
+								(literal("Dockerfile path", "b_dockerfile")
+									.placeholder("Dockerfile")
+									.help("Relative to the repository root."))
 							}
-							label class=(LABEL) {
-								"Build on"
-								select class=(SELECT) "data-bind:b_server" {
-									button { selectedcontent {} }
-									option value="" { "The team's setting (" (team_default(view, app)) ")" }
-									@for server in view.servers.iter().filter(|s| s.status == ServerStatus::Active) {
-										option value=(server.id) { (server.name) }
-									}
-								}
-								span class=(HELP) {
-									"A build on another server is sent to " (app.server_name) " when it is done, so it does not slow that server down."
-								}
-							}
+							(build_on(view, app))
 						}
 						(switch_row("b-cache", "b_cache", "Reuse layers from earlier builds",
 							Some("A build then repeats only the steps whose inputs changed. Turn it off to build every step again, for example after a base image changed under a tag."), false))
 						(later_controls("build-args", &html! {
-							label class=(LABEL) {
-								span class="flex items-center gap-2" { "Build arguments" (soon_tag()) }
-								textarea class={ (TEXTAREA) " font-mono" } rows="3" placeholder="SQLX_OFFLINE=true" {}
-							}
+							(TextArea::new(Label("Build arguments"), "build_args")
+								.rows(3)
+								.help(soon_tag())
+								.class("font-mono text-sm")
+								.attr("placeholder", "SQLX_OFFLINE=true"))
 						}))
 					}
-				}))
 			}))
 			(pre_deploy_card(setting, true))
 			(save_bar(FIELDS))

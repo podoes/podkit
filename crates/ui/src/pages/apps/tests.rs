@@ -234,14 +234,17 @@ fn merge(form: &mut Value, extra: Value) {
 	}
 }
 
-/// The value of the input that follows `label` in a create response.
+/// The value of the copy field that follows `label` in a create response.
 fn shown_value(body: &str, label: &str) -> String {
 	let after = body
 		.split(label)
 		.nth(1)
 		.unwrap_or_else(|| panic!("no {label}: {body}"));
-	let value = after.split("value=\"").nth(1).unwrap();
-	value.split('"').next().unwrap().to_owned()
+	let value = after.split("<textarea").nth(1).unwrap();
+	let value = value.split_once('>').unwrap().1;
+	// The patch carries one line of the element per data line.
+	let value = value.split("</textarea>").next().unwrap();
+	value.replace("data: elements ", "").trim().to_owned()
 }
 
 // --- create ------------------------------------------------------------------------------------
@@ -318,7 +321,7 @@ async fn creating_shows_the_webhook_secret_once_and_never_again(db: PgPool) {
 	assert_contains(&body, "Copy");
 	assert_contains(&body, "only this once");
 	// The secret is not a signal: nothing persisted client-side.
-	assert_not_contains(&body.replace(&format!("value=\"{secret}\""), ""), &secret);
+	assert_not_contains(&body.replacen(&secret, "", 1), &secret);
 	assert_eq!(stored_secrets(&db, "web").await, (false, false, true));
 
 	let app_uri = format!("{}/{id}", f.base());
@@ -1532,7 +1535,7 @@ async fn the_overview_shows_the_deploy_in_flight_and_names_versions_by_their_com
 		.unwrap();
 	f.seed(102, "building", None, None).await;
 	let (_, page) = f.get(&overview).await;
-	assert_contains(&page, "id=\"deploying-title\"");
+	assert_contains(&page, "aria-label=\"Deploying ");
 	assert_contains(&page, "The old version is still serving.");
 	// Its readings are still the live ones.
 	assert_contains(&page, "<b>96 MB</b>");
@@ -1548,7 +1551,7 @@ async fn the_overview_shows_the_deploy_in_flight_and_names_versions_by_their_com
 	let carol = f.member("carol").await;
 	let (s, _, page) = get_html(&f.app, &overview, Some(&carol)).await;
 	assert_eq!(s, StatusCode::OK);
-	assert_contains(&page, "id=\"deploying-title\"");
+	assert_contains(&page, "aria-label=\"Deploying ");
 	assert_not_contains(&page, "/cancel'");
 }
 
@@ -3110,7 +3113,7 @@ async fn a_release_that_was_taken_over_reads_replaced_and_missing_uptime_says_so
 	assert_contains(&page, "No uptime check watches this application");
 	assert_not_contains(&page, "ui-uptime");
 	// The audit log is still there, behind a disclosure.
-	assert_contains(&page, "class=\"ui-app-activity\"");
+	assert_contains(&page, "ui-app-activity");
 
 	let list = f.page("deployments").await;
 	assert_contains(&list, ">Replaced</span>");
