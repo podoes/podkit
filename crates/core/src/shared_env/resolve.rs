@@ -487,29 +487,12 @@ pub async fn app_env(
 
 	let databases = referenced_databases(s, environment, &own).await?;
 	let externals = external_resources::referenced(s, environment, &own).await?;
-	let bucket_names: BTreeSet<&str> = own
-		.iter()
-		.flat_map(|(_, value)| refs(value))
-		.filter(|r| r.scope == RefScope::Bucket)
-		.map(|r| r.name)
-		.collect();
-	let buckets =
-		crate::buckets::referenced(s, environment, bucket_names.into_iter().collect()).await?;
+	let buckets = referenced_buckets(s, environment, &own).await?;
 
 	let session = session::current();
 	let secrets = match &session {
 		Some(session) => {
-			// What a job runs may print the connection string it was given.
-			for (field, value) in buckets.values().flatten() {
-				if crate::buckets::is_secret(field) {
-					session.redactor().add(value);
-				}
-			}
-			for (_, fields) in &databases {
-				for (_, password) in fields.iter().filter(|(field, _)| *field == "password") {
-					session.redactor().add(password);
-				}
-			}
+			mask_given(session, &buckets, &databases);
 			let mut wanted = Vec::new();
 			for r in &inherited {
 				wanted.extend(secret_refs(&format!("shared variable {}", r.key), &r.value));
@@ -595,6 +578,38 @@ pub async fn app_env(
 		out.push((key.clone(), resolved));
 	}
 	Ok(out)
+}
+
+async fn referenced_buckets(
+	s: &AppState,
+	environment: EnvironmentId,
+	own: &[(String, String)],
+) -> Result<HashMap<String, Vec<(&'static str, String)>>, ResolveError> {
+	let names: BTreeSet<&str> = own
+		.iter()
+		.flat_map(|(_, value)| refs(value))
+		.filter(|r| r.scope == RefScope::Bucket)
+		.map(|r| r.name)
+		.collect();
+	crate::buckets::referenced(s, environment, names.into_iter().collect()).await
+}
+
+/// What a job runs may print the keys and the connection string it was given.
+fn mask_given(
+	session: &session::Session,
+	buckets: &HashMap<String, Vec<(&'static str, String)>>,
+	databases: &[(String, Vec<(&'static str, String)>)],
+) {
+	for (field, value) in buckets.values().flatten() {
+		if crate::buckets::is_secret(field) {
+			session.redactor().add(value);
+		}
+	}
+	for (_, fields) in databases {
+		for (_, password) in fields.iter().filter(|(field, _)| *field == "password") {
+			session.redactor().add(password);
+		}
+	}
 }
 
 fn bucket_of(
@@ -716,6 +731,37 @@ pub async fn stack_inputs(
 	Ok(out.into_iter().collect())
 }
 
+/// Whether what `references` (variables of `app` that hold references) resolve to now differs
+/// from what its last successful deploy got. One never deployed is not.
+pub(crate) async fn outdated(
+	s: &AppState,
+	project: ProjectId,
+	environment: EnvironmentId,
+	app: crate::ids::ApplicationId,
+	references: Vec<(String, String)>,
+) -> Result<bool, sqlx::Error> {
+	let deployed: Option<sqlx::types::Json<crate::deployments::diff::Fingerprint>> =
+		sqlx::query_scalar(
+			"SELECT deployed_config FROM deployments
+			WHERE application_id = $1 AND deployed_config IS NOT NULL ORDER BY id DESC LIMIT 1",
+		)
+		.bind(app)
+		.fetch_optional(&s.db)
+		.await?;
+	let Some(deployed) = deployed else {
+		return Ok(false);
+	};
+	let keys: Vec<String> = references.iter().map(|(k, _)| k.clone()).collect();
+	// A reference that no longer resolves is out of date too: the deploy says why.
+	Ok(app_env(s, project, environment, references)
+		.await
+		.map_or(true, |env| {
+			env.iter().filter(|(k, _)| keys.contains(k)).any(|(k, v)| {
+				deployed.0.env.get(k) != Some(&crate::deployments::diff::env_tag(&s.secrets, v))
+			})
+		}))
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -814,35 +860,4 @@ mod tests {
 			"${{shared.B}}${{db.y.url}}"
 		);
 	}
-}
-
-/// Whether what `references` (variables of `app` that hold references) resolve to now differs
-/// from what its last successful deploy got. One never deployed is not.
-pub(crate) async fn outdated(
-	s: &AppState,
-	project: ProjectId,
-	environment: EnvironmentId,
-	app: crate::ids::ApplicationId,
-	references: Vec<(String, String)>,
-) -> Result<bool, sqlx::Error> {
-	let deployed: Option<sqlx::types::Json<crate::deployments::diff::Fingerprint>> =
-		sqlx::query_scalar(
-			"SELECT deployed_config FROM deployments
-			WHERE application_id = $1 AND deployed_config IS NOT NULL ORDER BY id DESC LIMIT 1",
-		)
-		.bind(app)
-		.fetch_optional(&s.db)
-		.await?;
-	let Some(deployed) = deployed else {
-		return Ok(false);
-	};
-	let keys: Vec<String> = references.iter().map(|(k, _)| k.clone()).collect();
-	// A reference that no longer resolves is out of date too: the deploy says why.
-	Ok(app_env(s, project, environment, references)
-		.await
-		.map_or(true, |env| {
-			env.iter().filter(|(k, _)| keys.contains(k)).any(|(k, v)| {
-				deployed.0.env.get(k) != Some(&crate::deployments::diff::env_tag(&s.secrets, v))
-			})
-		}))
 }

@@ -158,6 +158,38 @@ pub struct Session {
 	started: OffsetDateTime,
 }
 
+/// A token reaches a shell only in its own team and projects: an application's, a database's
+/// or a stack's with `exec` (which `root` carries), anything else with `root`.
+fn check_token(
+	caller: &Caller,
+	team: TeamId,
+	project: Option<ProjectId>,
+	subject: &Subject,
+) -> AppResult<()> {
+	let Some(grant) = &caller.grant else {
+		return Ok(());
+	};
+	if grant.team != team {
+		return Err(ServerError::NotFound);
+	}
+	let need = match subject {
+		Subject::App(_) | Subject::Database(_) | Subject::Stack(..) => Scope::Exec,
+		Subject::Sandbox(_) | Subject::Host(..) => Scope::Root,
+	};
+	if !grant.allows(need) {
+		return Err(ServerError::MissingScope(need.as_str()));
+	}
+	if !project.map_or(!grant.is_limited(), |p| grant.sees(p)) {
+		return Err(ServerError::ProjectNotFound);
+	}
+	// These are in no project, so naming one the token sees does not reach them.
+	if grant.is_limited() && matches!(subject, Subject::Host(..) | Subject::Sandbox(_)) {
+		return Err(ServerError::NotFound);
+	}
+	audit::note_token(grant.token);
+	Ok(())
+}
+
 /// Runs every check and finds the container. The refusals come in the order of the module
 /// docs; nothing is connected yet, so a refusal is still an ordinary HTTP answer.
 ///
@@ -170,28 +202,7 @@ pub async fn prepare(
 	project: Option<ProjectId>,
 	subject: &Subject,
 ) -> AppResult<Prepared> {
-	// A token reaches a shell only in its own team and projects: an application's, a database's
-	// or a stack's with `exec` (which `root` carries), anything else with `root`.
-	if let Some(grant) = &caller.grant {
-		if grant.team != team {
-			return Err(ServerError::NotFound);
-		}
-		let need = match subject {
-			Subject::App(_) | Subject::Database(_) | Subject::Stack(..) => Scope::Exec,
-			Subject::Sandbox(_) | Subject::Host(..) => Scope::Root,
-		};
-		if !grant.allows(need) {
-			return Err(ServerError::MissingScope(need.as_str()));
-		}
-		if !project.map_or(!grant.is_limited(), |p| grant.sees(p)) {
-			return Err(ServerError::ProjectNotFound);
-		}
-		// These are in no project, so naming one the token sees does not reach them.
-		if grant.is_limited() && matches!(subject, Subject::Host(..) | Subject::Sandbox(_)) {
-			return Err(ServerError::NotFound);
-		}
-		audit::note_token(grant.token);
-	}
+	check_token(caller, team, project, subject)?;
 	if !permission::granted(&s.db, caller.user, team)
 		.await?
 		.is_member()
