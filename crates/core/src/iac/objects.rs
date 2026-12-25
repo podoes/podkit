@@ -24,7 +24,9 @@ use crate::cron::limits::{DEFAULT_BACKOFF_S, DEFAULT_TIMEOUT_S};
 /// The kinds of object a file describes, in the order they are applied: what the others
 /// need comes first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "openapi", schemars(rename = "IacObjectsKind"))]
 pub enum Kind {
 	Environment,
 	Network,

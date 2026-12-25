@@ -10,15 +10,17 @@ use super::{Team, list_for_user, service};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::TeamId;
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{team_id}", delete(remove))
+		.route("/", post(api!(create)).get(api!(list)))
+		.route("/{team_id}", delete(api!(remove => .status(204))))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CreateTeamRequest {
 	name: String,
 	slug: String,
@@ -27,6 +29,8 @@ struct CreateTeamRequest {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "TeamsTeamResponse"))]
 struct TeamResponse {
 	id: TeamId,
 	name: String,
@@ -82,12 +86,15 @@ async fn list(State(s): State<AppState>, user: AuthUser) -> AppResult<Json<Vec<T
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DeleteTeamRequest {
 	/// The team's slug, typed as the dashboard asks for it.
 	confirm: String,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "TeamsDeleteQuery"))]
 struct DeleteQuery {
 	confirm: Option<String>,
 }
@@ -100,6 +107,16 @@ const MAX_BODY: usize = 16 * 1024;
 /// that is there is read as [`Json`] reads it, so a malformed one is refused and a
 /// body with another content type is 415.
 struct OptionalBody(Option<DeleteTeamRequest>);
+
+#[cfg(feature = "openapi")]
+impl crate::openapi::describe::Input for OptionalBody {
+	fn describe(
+		op: &mut crate::openapi::describe::Operation,
+		g: &mut crate::openapi::describe::Gens,
+	) {
+		<Option<Json<DeleteTeamRequest>> as crate::openapi::describe::Input>::describe(op, g);
+	}
+}
 
 impl<S: Send + Sync> FromRequest<S> for OptionalBody {
 	type Rejection = Response;

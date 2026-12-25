@@ -46,6 +46,7 @@ pub struct ContainerEvent {
 /// How serious a stored log line says it is. Lines that say nothing count as [`Self::Info`]
 /// when a search filters by level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum LogLevel {
 	/// Trace and debug.

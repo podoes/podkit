@@ -7,21 +7,24 @@ use super::{Project, service};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{project_id}", delete(remove))
+		.route("/", post(api!(create)).get(api!(list)))
+		.route("/{project_id}", delete(api!(remove)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CreateProjectRequest {
 	name: String,
 	slug: String,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ProjectResponse {
 	id: ProjectId,
 	team_id: TeamId,
@@ -41,6 +44,7 @@ impl From<&Project> for ProjectResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DeleteProjectResponse {
 	id: ProjectId,
 }

@@ -8,18 +8,21 @@ use super::service::{self, Filter, SettingsInput, client_ip_word};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{ApplicationId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// Nested at an application.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(search))
-		.route("/settings", get(get_settings).put(put_settings))
+		.route("/", get(api!(search)))
+		.route("/settings", get(api!(get_settings)).put(api!(put_settings)))
 }
 
 type AppPath = Path<(TeamId, ProjectId, ApplicationId)>;
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "RequestLogSettingsResponse"))]
 struct SettingsResponse {
 	enabled: bool,
 	retention_hours: i32,
@@ -66,6 +69,8 @@ async fn put_settings(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "RequestLogSearchResponse"))]
 struct SearchResponse {
 	/// Oldest first.
 	requests: Vec<RequestEntry>,

@@ -25,6 +25,7 @@ pub struct Egress {
 /// What a limited container may not do. Destinations in the subnets of the server's own Podman
 /// networks stay reachable, whatever the ranges say.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct EgressRules {
 	/// Destination ports, TCP and UDP, refused.
 	#[serde(default)]

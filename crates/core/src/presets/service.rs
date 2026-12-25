@@ -19,6 +19,7 @@ fn bad(e: impl std::fmt::Display) -> ServerError {
 
 /// Where a preset goes.
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Target {
 	/// A project made for it.
@@ -37,6 +38,8 @@ pub enum Target {
 
 /// A preset with the answers to what it asks.
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "PresetsRequest"))]
 pub struct Request {
 	/// The preset: a project file with one project.
 	pub preset: String,
@@ -52,6 +55,7 @@ pub struct Request {
 
 /// What a preset asks, with what the team has to answer it.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Asked {
 	/// The slug and name the preset gives its project.
 	pub slug: String,
@@ -64,6 +68,7 @@ pub struct Asked {
 
 /// The team's servers, SSH keys and registries, by name.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Available {
 	pub servers: Vec<String>,
 	pub ssh_keys: Vec<String>,
@@ -225,7 +230,9 @@ fn one<T>(mut list: Vec<T>) -> AppResult<T> {
 
 /// What applying a preset came to.
 #[derive(Debug, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "openapi", schemars(rename = "PresetsApplied"))]
 pub enum Applied {
 	/// The plan had issues; nothing changed.
 	Refused(Box<Plan>),
@@ -300,6 +307,7 @@ use crate::ids::PresetId;
 
 /// A preset to keep.
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct NewPreset {
 	pub name: String,
 	/// The preset's own project slug when unset.

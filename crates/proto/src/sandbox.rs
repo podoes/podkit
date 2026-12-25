@@ -28,6 +28,7 @@ pub const SANDBOX_MAX_CMD: usize = 64 << 10;
 
 /// What a sandbox may reach.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum SandboxNetwork {
 	/// Loopback only.
@@ -104,6 +105,7 @@ pub struct SandboxProxy {
 
 /// `PUT /v1/sandboxes/{name}/network` body.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct SandboxAllow {
 	/// The whole new allow list.
 	pub allow: Vec<String>,
@@ -111,6 +113,7 @@ pub struct SandboxAllow {
 
 /// One connection the proxy refused. The host is what the sandbox asked for: hostile text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct SandboxBlocked {
 	/// Cut at 100 characters, printable ASCII only.
 	pub host: String,
@@ -207,6 +210,7 @@ pub struct SandboxStreamEnd {
 
 /// What a command did.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct SandboxExecResult {
 	/// Standard output, invalid UTF-8 replaced.
 	pub stdout: String,
@@ -222,6 +226,7 @@ pub struct SandboxExecResult {
 
 /// One entry of a directory in a sandbox.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct SandboxFile {
 	/// The name, without the directory.
 	pub name: String,
@@ -233,6 +238,7 @@ pub struct SandboxFile {
 
 /// `GET /v1/sandboxes/{name}/files` answer.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct SandboxFiles {
 	/// At most [`SANDBOX_MAX_LIST`] entries, by name.
 	pub entries: Vec<SandboxFile>,

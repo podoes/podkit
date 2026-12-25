@@ -9,17 +9,19 @@ use super::{CloneStatus, EnvironmentClone, Options, Secrets, Step};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{BackupTargetId, CloneId, EnvironmentId, JobId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// Mounted next to the environment routes, under `/projects/{p}/environments`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/{environment_id}/clone", post(start))
-		.route("/{environment_id}/clone/preview", post(preview))
-		.route("/clones/{clone_id}", get(show))
+		.route("/{environment_id}/clone", post(api!(start)))
+		.route("/{environment_id}/clone/preview", post(api!(preview)))
+		.route("/clones/{clone_id}", get(api!(show)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CloneRequest {
 	name: String,
 	slug: String,
@@ -49,6 +51,7 @@ impl From<CloneRequest> for Input {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CloneResponse {
 	id: CloneId,
 	status: CloneStatus,

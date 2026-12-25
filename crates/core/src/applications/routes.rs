@@ -23,19 +23,37 @@ use crate::error::{AppResult, ServerError};
 use crate::ids::{
 	ApplicationId, DeploymentId, EnvironmentId, ProjectId, RegistryId, ServerId, TeamId,
 };
+use crate::openapi::api;
 use crate::state::AppState;
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+/// A forced delete whose server did not answer: what was left there.
+pub struct LeftBehind {
+	pub id: i64,
+	pub note: String,
+}
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{application_id}", delete(remove).patch(update))
-		.route("/{application_id}/stop", post(stop))
-		.route("/{application_id}/restart", post(restart))
+		.route("/", post(api!(create)).get(api!(list)))
+		.route(
+			"/{application_id}",
+			delete(api!(remove)).patch(api!(update)),
+		)
+		.route("/{application_id}/stop", post(api!(stop)))
+		.route(
+			"/{application_id}/restart",
+			post(api!(restart => .status(202))),
+		)
 		.route(
 			"/{application_id}/promote",
-			get(promotion_plan).post(promote),
+			get(api!(promotion_plan)).post(api!(promote => .status(202))),
 		)
-		.route("/{application_id}/logs", get(logs))
+		.route(
+			"/{application_id}/logs",
+			get(api!(opaque logs => .sse::<ContainerLogLine>())),
+		)
 }
 
 fn default_git_ref() -> String {
@@ -51,6 +69,7 @@ fn default_build_strategy() -> String {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct CreateApplicationRequest {
 	pub name: String,
 	pub slug: String,
@@ -120,6 +139,7 @@ pub struct CreateApplicationRequest {
 /// operation, not a config edit). This lets a settings form reuse the
 /// create form's fields verbatim, pre-filled from `GET .../applications`.
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct UpdateApplicationRequest {
 	pub name: String,
 	pub slug: String,
@@ -166,6 +186,7 @@ pub struct UpdateApplicationRequest {
 
 /// Never carries `deploy_key`, `git_token` or registry credentials.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct ApplicationResponse {
 	pub id: ApplicationId,
 	pub project_id: ProjectId,
@@ -204,6 +225,7 @@ pub struct ApplicationResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DeleteApplicationResponse {
 	pub id: ApplicationId,
 	/// For a forced delete: where the containers and volumes were left.
@@ -215,6 +237,8 @@ pub struct DeleteApplicationResponse {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ApplicationsDeleteQuery"))]
 pub struct DeleteQuery {
 	/// Delete although the server does not answer, leaving its containers where they are.
 	#[serde(default)]
@@ -394,7 +418,18 @@ pub async fn stop(
 	Ok(Json(DeploymentResponse::from(&stopped)))
 }
 
+/// The `data` of a `log` event; an `end` event closes the stream.
+#[cfg(feature = "openapi")]
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct ContainerLogLine {
+	/// `stdout` or `stderr`.
+	pub stream: String,
+	pub line: String,
+}
+
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ApplicationsLogsParams"))]
 pub struct LogsParams {
 	#[serde(default = "default_tail")]
 	tail: u32,
@@ -530,6 +565,7 @@ pub async fn restart(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct EnvironmentRef {
 	pub id: EnvironmentId,
 	pub name: String,
@@ -548,6 +584,7 @@ impl From<&crate::environments::Environment> for EnvironmentRef {
 
 /// The image a promotion would deploy.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct PromotionSource {
 	pub deployment_id: DeploymentId,
 	pub commit_sha: Option<String>,
@@ -556,6 +593,7 @@ pub struct PromotionSource {
 
 /// The application of another environment a promotion would deploy.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct PromotionTarget {
 	pub id: ApplicationId,
 	pub name: String,
@@ -568,6 +606,7 @@ pub struct PromotionTarget {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct PromotionDestination {
 	pub environment: EnvironmentRef,
 	/// `None` when nothing matches; `refusal` says why.
@@ -580,6 +619,7 @@ pub struct PromotionDestination {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct PromotionPlanResponse {
 	pub application_id: ApplicationId,
 	pub environment: EnvironmentRef,
@@ -642,6 +682,7 @@ async fn promotion_plan(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct PromoteRequest {
 	environment_id: EnvironmentId,
 	/// The source deployment the caller reviewed; refused with 409 if it no longer runs.

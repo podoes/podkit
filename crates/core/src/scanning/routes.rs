@@ -19,21 +19,155 @@ use crate::error::{AppResult, ServerError};
 use crate::ids::{
 	ApplicationId, DatabaseId, ModelId, ProjectId, ScanId, ScanIgnoreId, ServerId, StackId, TeamId,
 };
+use crate::openapi::api;
 use crate::state::AppState;
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct BadgeView {
+	/// `none`, `scanning`, `failed`, `clean` or the worst severity found.
+	state: String,
+	counts: super::Counts,
+	act_now: bool,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct ScanSummary {
+	id: ScanId,
+	server_id: ServerId,
+	image_ref: String,
+	image_digest: String,
+	status: super::ScanStatus,
+	error: Option<String>,
+	/// RFC 3339, as are the other times.
+	started_at: Option<String>,
+	finished_at: Option<String>,
+	rescanned_at: Option<String>,
+	db_built: Option<String>,
+	tools: Option<String>,
+	has_sbom: bool,
+	counts: super::Counts,
+	badge: BadgeView,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct FindingView {
+	vuln_id: String,
+	package: String,
+	version: String,
+	fixed_version: Option<String>,
+	severity: String,
+	cvss: Option<f64>,
+	epss: Option<f64>,
+	kev: bool,
+	act_now: bool,
+	url: Option<String>,
+	ignored: bool,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct ScanFindings {
+	scan: ScanSummary,
+	findings: Vec<FindingView>,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct OverviewRow {
+	kind: String,
+	id: i64,
+	name: String,
+	project_id: ProjectId,
+	project_name: String,
+	badge: BadgeView,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct IgnoreView {
+	id: ScanIgnoreId,
+	vuln_id: String,
+	package: Option<String>,
+	reason: String,
+	expires_at: String,
+	active: bool,
+	created_by: Option<String>,
+	created_at: String,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[cfg_attr(feature = "openapi", schemars(rename = "ScanningIgnored"))]
+struct Ignored {
+	id: ScanIgnoreId,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct SubjectEntry {
+	service: Option<String>,
+	scan: Option<ScanSummary>,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct SubjectView {
+	scanning_on: bool,
+	badge: BadgeView,
+	entries: Vec<SubjectEntry>,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct Queued {
+	queued: usize,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct ScanSettingsView {
+	enabled: bool,
+	cpus: f64,
+	memory_mb: i32,
+	retention_days: i32,
+}
 
 /// Mounted at `/teams/{team_id}/security`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(overview))
-		.route("/scans/{scan_id}", get(scan))
-		.route("/scans/{scan_id}/sbom", get(sbom))
-		.route("/ignores", get(ignores).post(add_ignore))
-		.route("/ignores/{ignore_id}", delete(remove_ignore))
-		.route("/servers/{server_id}", get(get_settings).put(put_settings))
-		.route("/projects/{project_id}/{kind}/{id}", get(subject))
+		.route("/", get(api!(overview => .json::<Vec<OverviewRow>>())))
+		.route(
+			"/scans/{scan_id}",
+			get(api!(scan => .json::<ScanFindings>())),
+		)
+		.route(
+			"/scans/{scan_id}/sbom",
+			get(api!(opaque sbom => .download("application/vnd.cyclonedx+json"))),
+		)
+		.route(
+			"/ignores",
+			get(api!(ignores => .json::<Vec<IgnoreView>>()))
+				.post(api!(add_ignore => .json::<Ignored>().status(201))),
+		)
+		.route(
+			"/ignores/{ignore_id}",
+			delete(api!(remove_ignore => .status(204))),
+		)
+		.route(
+			"/servers/{server_id}",
+			get(api!(get_settings => .json::<ScanSettingsView>()))
+				.put(api!(put_settings => .status(204))),
+		)
+		.route(
+			"/projects/{project_id}/{kind}/{id}",
+			get(api!(subject => .json::<SubjectView>())),
+		)
 		.route(
 			"/projects/{project_id}/{kind}/{id}/scan",
-			axum::routing::post(scan_again),
+			axum::routing::post(api!(scan_again => .json::<Queued>().status(202))),
 		)
 }
 
@@ -128,6 +262,7 @@ async fn overview(
 }
 
 #[derive(Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct FindingQuery {
 	severity: Option<String>,
 	#[serde(default)]
@@ -206,6 +341,7 @@ async fn ignores(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct IgnoreBody {
 	vuln_id: String,
 	#[serde(default)]
@@ -259,6 +395,8 @@ async fn get_settings(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ScanningSettingsBody"))]
 struct SettingsBody {
 	enabled: bool,
 	cpus: f64,

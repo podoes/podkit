@@ -59,7 +59,9 @@ pub const MAX_LOGO_BYTES: usize = 64 * 1024;
 
 /// Whether a template is known to work.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "openapi", schemars(rename = "TemplatesStatus"))]
 pub enum Status {
 	/// Nothing is known to be wrong.
 	#[default]

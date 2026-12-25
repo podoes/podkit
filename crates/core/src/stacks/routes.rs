@@ -24,26 +24,35 @@ use crate::error::{AppResult, ServerError};
 use crate::ids::{
 	EnvironmentId, JobId, ProjectId, RegistryId, ServerId, StackId, StackServiceId, TeamId,
 };
+use crate::openapi::api;
 use crate::state::AppState;
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct Restarted {
+	service: ServiceResponse,
+	job_id: Option<JobId>,
+}
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{stack_id}", get(get_one).patch(update).delete(remove))
-		.route("/{stack_id}/deploy", post(deploy))
-		.route("/{stack_id}/stop", post(stop))
-		.route("/{stack_id}/services/{service}/logs", get(logs))
+		.route("/", post(api!(create => .status(201).also::<StackResponse>(202))).get(api!(list)))
+		.route("/{stack_id}", get(api!(get_one)).patch(api!(update)).delete(api!(opaque remove => .json::<StackResponse>().status(202).also::<crate::applications::routes::LeftBehind>(200))))
+		.route("/{stack_id}/deploy", post(api!(deploy => .status(202))))
+		.route("/{stack_id}/stop", post(api!(stop => .status(202))))
+		.route("/{stack_id}/services/{service}/logs", get(api!(opaque logs => .sse::<crate::applications::routes::ContainerLogLine>())))
 		.route(
 			"/{stack_id}/services/{service}/restart",
-			post(restart_service),
+			post(api!(opaque restart_service => .json::<Restarted>().status(202))),
 		)
 		.route(
 			"/{stack_id}/services/{service}/domain",
-			put(set_domain).delete(clear_domain),
+			put(api!(set_domain)).delete(api!(clear_domain)),
 		)
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CreateStackRequest {
 	name: String,
 	compose_yaml: String,
@@ -68,6 +77,7 @@ struct CreateStackRequest {
 
 /// Every field is optional; omitted ones stay as they are.
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct UpdateStackRequest {
 	#[serde(default)]
 	name: Option<String>,
@@ -85,6 +95,8 @@ struct UpdateStackRequest {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "StacksRemoveParams"))]
 struct RemoveParams {
 	#[serde(default)]
 	purge_volumes: bool,
@@ -97,6 +109,8 @@ struct RemoveParams {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "StacksLogsParams"))]
 struct LogsParams {
 	#[serde(default = "default_tail")]
 	tail: u32,
@@ -113,6 +127,7 @@ fn default_follow() -> bool {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DomainRequest {
 	hostname: String,
 	/// Container port behind the domain; optional when the service exposes one.
@@ -122,6 +137,7 @@ struct DomainRequest {
 
 /// Never carries variable values; `GET` adds the names and the services.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct StackResponse {
 	id: StackId,
 	project_id: ProjectId,
@@ -144,6 +160,7 @@ struct StackResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DetailResponse {
 	services: Vec<ServiceResponse>,
 	/// Names of the variables set on the stack; values are never returned.
@@ -156,6 +173,7 @@ struct DetailResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ServiceResponse {
 	id: StackServiceId,
 	name: String,

@@ -9,6 +9,7 @@ use super::{ApiToken, Ceiling, Scope};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApiTokenId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// Longest a token may live: ten years.
@@ -16,11 +17,12 @@ const MAX_DAYS: u32 = 3650;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{token_id}", delete(revoke))
+		.route("/", post(api!(create)).get(api!(list)))
+		.route("/{token_id}", delete(api!(revoke)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CreateTokenRequest {
 	name: String,
 	/// `read`, `read:sensitive`, `write`, `deploy`, `delete`, `exec`, `root`.
@@ -38,6 +40,7 @@ struct CreateTokenRequest {
 
 /// Never carries the secret or its hash; `CreatedResponse` adds the secret once.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub(crate) struct TokenResponse {
 	id: ApiTokenId,
 	name: String,
@@ -68,6 +71,7 @@ impl From<&ApiToken> for TokenResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CreatedResponse {
 	#[serde(flatten)]
 	token: TokenResponse,
@@ -76,6 +80,8 @@ struct CreatedResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "AuthTokensRevokedResponse"))]
 struct RevokedResponse {
 	id: ApiTokenId,
 }

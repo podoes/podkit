@@ -2,6 +2,7 @@ use super::{Deserialize, ResourceRef, Serialize};
 
 /// `GET /v1/hardware` response: a snapshot of what the host offers.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Hardware {
 	/// Processor.
 	pub cpu: Cpu,
@@ -17,6 +18,7 @@ pub struct Hardware {
 
 /// Processor.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Cpu {
 	/// Model name as the kernel reports it.
 	pub model: String,
@@ -26,6 +28,7 @@ pub struct Cpu {
 
 /// RAM.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Memory {
 	/// Total, in MB.
 	pub total_mb: u64,
@@ -35,6 +38,7 @@ pub struct Memory {
 
 /// Space on the filesystem holding `path`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Disk {
 	/// Directory the figures are for.
 	pub path: String,
@@ -46,6 +50,7 @@ pub struct Disk {
 
 /// One GPU.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Gpu {
 	/// `nvidia` or `amd`.
 	pub vendor: String,
@@ -59,6 +64,7 @@ pub struct Gpu {
 
 /// Container Device Interface specs found on the host.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Cdi {
 	/// True when `/etc/cdi` or `/var/run/cdi` hold at least one spec file.
 	pub available: bool,

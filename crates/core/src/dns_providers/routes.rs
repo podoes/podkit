@@ -11,17 +11,20 @@ use super::{DnsProvider, PushFailure};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{DnsProviderId, ServerId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/resend", post(resend))
-		.route("/{id}", put(update).delete(remove))
-		.route("/{id}/test", post(test))
+		.route("/", post(api!(create)).get(api!(list)))
+		.route("/resend", post(api!(resend)))
+		.route("/{id}", put(api!(update)).delete(api!(remove)))
+		.route("/{id}/test", post(api!(test)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "DnsProvidersBody"))]
 struct Body {
 	name: String,
 	zones: Vec<String>,
@@ -44,6 +47,8 @@ impl From<Body> for Input {
 
 /// No secret: it goes in once and does not come back out.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "DnsProvidersView"))]
 struct View {
 	id: DnsProviderId,
 	name: String,
@@ -71,6 +76,8 @@ impl From<&DnsProvider> for View {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "DnsProvidersFailure"))]
 struct Failure {
 	server: String,
 	error: String,
@@ -88,6 +95,7 @@ fn failures(failed: &[PushFailure]) -> Vec<Failure> {
 
 /// The provider, and the servers that did not take it.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct SavedView {
 	provider: View,
 	failed: Vec<Failure>,
@@ -103,6 +111,7 @@ impl From<&Saved> for SavedView {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct Pushed {
 	failed: Vec<Failure>,
 }
@@ -148,7 +157,9 @@ async fn remove(
 }
 
 #[derive(Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(default)]
+#[cfg_attr(feature = "openapi", schemars(rename = "DnsProvidersTestBody"))]
 struct TestBody {
 	/// Where to run it; default a server that uses the provider.
 	server_id: Option<ServerId>,
@@ -159,6 +170,7 @@ struct TestBody {
 /// What a test found. Every step that ran says how it went; `ok` is false when one failed or the
 /// record may be left behind.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct Tested {
 	server: String,
 	zone: String,

@@ -165,6 +165,7 @@ pub async fn resources(
 
 /// The optional `?environment_id=` of a resource list endpoint.
 #[derive(Debug, Default, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct EnvironmentFilter {
 	#[serde(default)]
 	pub environment_id: Option<EnvironmentId>,

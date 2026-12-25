@@ -10,20 +10,23 @@ use super::{Exposure, Settings};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{ApplicationId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// `/teams/{team_id}/tailscale`: the team's settings.
 pub fn router() -> Router<AppState> {
-	Router::new().route("/", get(get_settings).put(put_settings))
+	Router::new().route("/", get(api!(get_settings)).put(api!(put_settings)))
 }
 
 /// `…/applications/{app_id}/tailscale`: the application's exposure.
 pub fn application_router() -> Router<AppState> {
-	Router::new().route("/", get(show).put(enable).delete(disable))
+	Router::new().route("/", get(api!(show)).put(api!(enable)).delete(api!(disable)))
 }
 
 /// The settings as the API shows them: the auth key is never in them.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "TailscaleSettingsResponse"))]
 struct SettingsResponse {
 	auth_key_set: bool,
 	login_server: Option<String>,
@@ -41,7 +44,9 @@ impl From<Settings> for SettingsResponse {
 }
 
 #[derive(Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(default)]
+#[cfg_attr(feature = "openapi", schemars(rename = "TailscaleSettingsRequest"))]
 struct SettingsRequest {
 	/// Write-only. Absent or empty keeps the stored key.
 	auth_key: String,
@@ -85,6 +90,7 @@ async fn put_settings(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ExposureResponse {
 	hostname: String,
 	status: &'static str,
@@ -105,12 +111,14 @@ impl From<&Exposure> for ExposureResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ShowResponse {
 	/// `null` while the application is not on the tailnet.
 	exposure: Option<ExposureResponse>,
 }
 
 #[derive(Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(default)]
 struct EnableRequest {
 	/// The node's name; the application's slug when empty.

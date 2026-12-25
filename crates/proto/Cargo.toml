@@ -6,7 +6,12 @@ authors.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+# The schemas podkit-core's API description takes from these types.
+openapi = ["dep:schemars"]
+
 [dependencies]
+schemars = { workspace = true, optional = true }
 serde.workspace = true
 verified.workspace = true
 

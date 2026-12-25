@@ -48,6 +48,7 @@ pub const HIDDEN_NAME: &str = "podkit container";
 
 /// The resource a podkit container runs, with its names.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Owner {
 	/// `application`, `database`, `model` or `stack`.
 	pub kind: String,
@@ -60,6 +61,7 @@ pub struct Owner {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct ContainerView {
 	pub id: String,
 	/// [`HIDDEN_NAME`] for another team's.
@@ -78,6 +80,8 @@ pub struct ContainerView {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ServersHostListing"))]
 pub struct Listing {
 	/// Whose Podman the agent reads.
 	pub user: Option<String>,

@@ -26,6 +26,7 @@ pub use routes::{DeploymentResponse, diff_router, router};
 
 /// Lifecycle state of a single deployment attempt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum DeploymentStatus {

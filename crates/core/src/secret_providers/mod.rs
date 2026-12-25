@@ -33,8 +33,10 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_BODY: usize = 256 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 #[sqlx(type_name = "text", rename_all = "lowercase")]
+#[cfg_attr(feature = "openapi", schemars(rename = "SecretProvidersKind"))]
 pub enum Kind {
 	Vault,
 	/// The same API as Vault.
@@ -64,6 +66,7 @@ impl Kind {
 
 /// What is sealed in `secret_providers.config`. Not `Debug`: it holds the credential.
 #[derive(Clone, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Config {
 	pub url: String,
@@ -105,6 +108,7 @@ pub(crate) use columns;
 
 /// A project, or one environment of it, that a provider may be used in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Assignment {
 	pub project_id: ProjectId,
 	#[serde(default)]

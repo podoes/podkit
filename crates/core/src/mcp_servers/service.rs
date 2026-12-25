@@ -574,6 +574,7 @@ pub async fn usage(
 /// One tool of a server. Everything here is the server's own text: it must be escaped
 /// by whoever renders it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Tool {
 	pub name: String,
 	pub description: Option<String>,
@@ -583,6 +584,7 @@ pub struct Tool {
 
 /// What `tools/list` returned.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Tools {
 	/// The server's own name and version, as `initialize` reported them.
 	pub server: Option<String>,

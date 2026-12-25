@@ -19,32 +19,34 @@ use crate::auth::permission::{Action, Resource};
 use crate::environments::EnvironmentFilter;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{BackupTargetId, DatabaseId, EnvironmentId, ProjectId, ServerId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{database_id}", get(get_one).delete(remove))
-		.route("/{database_id}/settings", put(update_settings))
+		.route("/", post(api!(create => .status(202))).get(api!(list)))
+		.route("/{database_id}", get(api!(get_one)).delete(api!(opaque remove => .json::<DatabaseResponse>().status(202).also::<crate::applications::routes::LeftBehind>(200))))
+		.route("/{database_id}/settings", put(api!(update_settings => .status(202).also::<DatabaseResponse>(200))))
 		.route(
 			"/{database_id}/pooler",
-			put(configure_pooler).delete(disable_pooler),
+			put(api!(configure_pooler => .status(202))).delete(api!(disable_pooler => .status(202))),
 		)
 		.route(
 			"/{database_id}/upgrade",
-			get(upgrade_status).post(start_upgrade),
+			get(api!(upgrade_status)).post(api!(start_upgrade => .status(202))),
 		)
-		.route("/{database_id}/upgrade/preflight", post(preflight))
-		.route("/{database_id}/upgrade/rollback", post(roll_back))
-		.route("/{database_id}/upgrade/kept-copy", delete(delete_kept))
-		.route("/{database_id}/start", post(start))
-		.route("/{database_id}/stop", post(stop))
-		.route("/{database_id}/restart", post(restart))
-		.route("/{database_id}/logs", get(logs))
+		.route("/{database_id}/upgrade/preflight", post(api!(preflight)))
+		.route("/{database_id}/upgrade/rollback", post(api!(roll_back => .status(202))))
+		.route("/{database_id}/upgrade/kept-copy", delete(api!(delete_kept => .status(202))))
+		.route("/{database_id}/start", post(api!(start => .status(202))))
+		.route("/{database_id}/stop", post(api!(stop => .status(202))))
+		.route("/{database_id}/restart", post(api!(restart => .status(202))))
+		.route("/{database_id}/logs", get(api!(opaque logs => .sse::<crate::applications::routes::ContainerLogLine>())))
 		.merge(super::data::router())
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CreateDatabaseRequest {
 	name: String,
 	engine: EngineKind,
@@ -65,6 +67,8 @@ struct CreateDatabaseRequest {
 /// Replaces every editable setting; omitted fields become null (`backup_keep`
 /// falls back to its default).
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "DatabasesSettingsRequest"))]
 struct SettingsRequest {
 	public_port: Option<i32>,
 	memory_limit_mb: Option<i32>,
@@ -81,6 +85,8 @@ struct SettingsRequest {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "DatabasesRemoveParams"))]
 struct RemoveParams {
 	#[serde(default)]
 	purge_data: bool,
@@ -93,6 +99,8 @@ struct RemoveParams {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "DatabasesLogsParams"))]
 struct LogsParams {
 	#[serde(default = "default_tail")]
 	tail: u32,
@@ -111,6 +119,7 @@ fn default_follow() -> bool {
 /// Never carries the stored credentials; `connection` is added by `get_one`
 /// for callers allowed to see them.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DatabaseResponse {
 	id: DatabaseId,
 	project_id: ProjectId,
@@ -294,11 +303,13 @@ async fn disable_pooler(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct VersionRequest {
 	version: String,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct UpgradeRequest {
 	version: String,
 	/// Needed when the preflight has warnings.
@@ -307,12 +318,14 @@ struct UpgradeRequest {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RollBackRequest {
 	/// The database's name: everything written since the upgrade is lost.
 	confirm: String,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct UpgradeView {
 	phase: Phase,
 	from_version: String,
@@ -347,6 +360,7 @@ impl From<Upgrade> for UpgradeView {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct UpgradeStatus {
 	/// The majors the database can be upgraded to.
 	versions: Vec<&'static str>,

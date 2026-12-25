@@ -32,6 +32,7 @@ const GENERATE: &str = "${generate:";
 
 /// Something of the team that an object of the preset needs named.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Slot {
 	/// `<environment>/<kind>/<name>`, or `network/<name>`: the key to answer under.
 	pub at: String,
@@ -41,6 +42,7 @@ pub struct Slot {
 
 /// What applying a preset asks of the person.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Needs {
 	/// A server for each application, database, stack, model, network, and each scheduled
 	/// task that runs in a container of its own.
@@ -57,6 +59,7 @@ pub struct Needs {
 
 /// The person's answers to [`Needs`].
 #[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(default, deny_unknown_fields)]
 pub struct Bindings {
 	/// Server name by [`Slot::at`].

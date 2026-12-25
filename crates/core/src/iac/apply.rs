@@ -39,6 +39,7 @@ pub struct Options {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Done {
 	pub action: Action,
 	pub kind: Kind,
@@ -58,6 +59,8 @@ impl Done {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "IacApplyFailure"))]
 pub struct Failure {
 	pub kind: Kind,
 	pub environment: Option<String>,
@@ -78,6 +81,8 @@ impl Failure {
 
 /// What an apply did.
 #[derive(Debug, Clone, Default, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "IacApplyReport"))]
 pub struct Report {
 	/// Done, in order.
 	pub applied: Vec<Done>,

@@ -42,6 +42,7 @@ use crate::state::AppState;
 
 /// What to do with variables that may hold secrets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum Secrets {
 	/// Copy every value as it is.
@@ -53,6 +54,7 @@ pub enum Secrets {
 
 /// What a clone is asked to do beyond copying configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Options {
 	#[serde(default)]
 	pub secrets: Secrets,
@@ -80,6 +82,7 @@ impl Default for Options {
 
 /// How far a clone is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum CloneStatus {
@@ -111,6 +114,7 @@ impl CloneStatus {
 
 /// State of one step of a clone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum StepStatus {
 	Pending,
@@ -122,6 +126,7 @@ pub enum StepStatus {
 
 /// One line of a clone's report.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Step {
 	pub label: String,
 	pub status: StepStatus,
@@ -149,7 +154,9 @@ pub struct Pair {
 
 /// The kinds of resource a clone copies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "openapi", schemars(rename = "EnvironmentsCloneKind"))]
 pub enum Kind {
 	Application,
 	Database,

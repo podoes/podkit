@@ -14,6 +14,9 @@ cloud = ["dep:podkit-cloud"]
 # The helpers of `tests` (a test `AppState`, the router over it, SQL fixtures) for the tests
 # of the layers above; nothing but a test build turns it on.
 testing = ["outbound/test-util", "dep:agent"]
+# The derives that describe the API (`src/openapi`). Tests and the generator only: the server
+# serves the committed file.
+openapi = ["testing", "dep:schemars", "proto/openapi"]
 
 [dependencies]
 axum.workspace = true
@@ -51,6 +54,7 @@ tokio-util = { workspace = true, features = ["io", "io-util"] }
 age.workspace = true
 bytes.workspace = true
 serde_json.workspace = true
+schemars = { workspace = true, optional = true }
 toml.workspace = true
 reqwest = { workspace = true, features = ["json"] }
 lettre.workspace = true
@@ -77,6 +81,9 @@ webauthn-rs = { version = "=0.6.3", features = ["danger-allow-state-serialisatio
 qrcode = { version = "0.15.0", default-features = false }
 sha1 = "0.11.0"
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
+
+[build-dependencies]
+flate2.workspace = true
 
 [lints]
 workspace = true

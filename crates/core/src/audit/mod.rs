@@ -33,6 +33,7 @@ pub const MASK: &str = "•••";
 
 /// How the actor reached podkit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum ActorKind {
 	/// A person with a session.

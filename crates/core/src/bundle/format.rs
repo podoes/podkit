@@ -113,7 +113,9 @@ pub struct Data {
 
 /// Something of the source project the bundle does not carry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "openapi", schemars(rename = "BundleFormatNote"))]
 pub struct Note {
 	pub what: String,
 	pub name: String,

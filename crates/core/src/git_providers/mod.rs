@@ -31,7 +31,9 @@ use crate::ids::{ApplicationId, GitProviderId, ProjectId, TeamId, UserId};
 
 /// Which kind of git host a provider is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "openapi", schemars(rename = "GitProvidersKind"))]
 pub enum Kind {
 	/// A GitHub App, made through the app manifest flow.
 	GithubApp,

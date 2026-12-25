@@ -176,6 +176,7 @@ pub const TUNNEL_PORT: u16 = 8081;
 
 /// The reverse proxy a server runs in front of routed containers.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Proxy {
 	/// Traefik.
@@ -356,6 +357,7 @@ impl DnsKind {
 
 /// What a DNS provider needs to answer a challenge, minus its secret.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DnsConfig {
 	/// An RFC 2136 update.
@@ -496,6 +498,7 @@ pub struct DnsTestRequest {
 
 /// The steps of a provider test, in the order they run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum DnsTestStepKind {
 	/// The name server is not on this host (RFC 2136, rootless Podman only).
@@ -517,6 +520,7 @@ pub enum DnsTestStepKind {
 
 /// How a step of a provider test went.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum DnsTestStatus {
 	/// It worked.
@@ -534,6 +538,7 @@ pub enum DnsTestStatus {
 
 /// One step of a provider test.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DnsTestStep {
 	/// Which step.
 	pub step: DnsTestStepKind,
@@ -545,6 +550,7 @@ pub struct DnsTestStep {
 
 /// The answer of a provider test.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DnsTestReport {
 	/// The record's name.
 	pub record: String,

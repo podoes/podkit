@@ -9,27 +9,37 @@ use super::{Member, Network, ResourceKind, migrate};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{NetworkId, ServerId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// Mounted at `/teams/{team_id}/servers/{server_id}/networks`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(list).post(create))
-		.route("/scan", get(scan))
-		.route("/import", post(import))
-		.route("/migrate", post(migrate_server))
+		.route("/", get(api!(list)).post(api!(create => .status(201))))
+		.route("/scan", get(api!(scan)))
+		.route("/import", post(api!(import => .status(201))))
+		.route("/migrate", post(api!(migrate_server)))
 }
 
 /// Mounted at `/teams/{team_id}/networks`.
 pub fn network_router() -> Router<AppState> {
 	Router::new()
-		.route("/{network_id}", get(show).patch(rename).delete(remove))
-		.route("/{network_id}/members", post(attach))
-		.route("/{network_id}/members/{kind}/{resource_id}", delete(detach))
-		.route("/of/{kind}/{resource_id}", get(of_resource))
+		.route(
+			"/{network_id}",
+			get(api!(show))
+				.patch(api!(rename))
+				.delete(api!(remove => .status(204))),
+		)
+		.route("/{network_id}/members", post(api!(attach => .status(204))))
+		.route(
+			"/{network_id}/members/{kind}/{resource_id}",
+			delete(api!(detach => .status(204))),
+		)
+		.route("/of/{kind}/{resource_id}", get(api!(of_resource)))
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct NetworkResponse {
 	id: NetworkId,
 	server_id: ServerId,
@@ -61,6 +71,8 @@ impl From<&Network> for NetworkResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "NetworksMemberResponse"))]
 struct MemberResponse {
 	kind: String,
 	id: i64,
@@ -82,6 +94,7 @@ impl From<&Member> for MemberResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ViewResponse {
 	#[serde(flatten)]
 	network: NetworkResponse,
@@ -98,6 +111,8 @@ impl From<&NetworkView> for ViewResponse {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "NetworksCreateRequest"))]
 struct CreateRequest {
 	name: String,
 	#[serde(default)]
@@ -105,6 +120,8 @@ struct CreateRequest {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "NetworksImportRequest"))]
 struct ImportRequest {
 	podman_name: String,
 	#[serde(default)]
@@ -112,11 +129,14 @@ struct ImportRequest {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RenameRequest {
 	name: String,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "NetworksAttachRequest"))]
 struct AttachRequest {
 	kind: String,
 	id: i64,
@@ -148,6 +168,7 @@ async fn create(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct Importable {
 	name: String,
 	internal: bool,
@@ -191,6 +212,7 @@ async fn import(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct MigrateResponse {
 	moved: Vec<String>,
 	redeploy: Vec<String>,
@@ -265,6 +287,7 @@ async fn detach(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct JoinedResponse {
 	#[serde(flatten)]
 	network: NetworkResponse,
@@ -272,6 +295,7 @@ struct JoinedResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct OfResponse {
 	joined: Vec<JoinedResponse>,
 	available: Vec<NetworkResponse>,

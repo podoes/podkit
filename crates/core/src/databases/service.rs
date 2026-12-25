@@ -62,6 +62,7 @@ pub struct SettingsInput {
 /// How to reach a database, password included. Only for callers who may
 /// update it.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Connection {
 	pub internal_url: String,
 	#[serde(skip_serializing_if = "Option::is_none")]

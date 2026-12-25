@@ -407,6 +407,7 @@ pub struct GpuRequest {
 
 /// GPU vendor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum GpuVendor {
 	/// NVIDIA, through CDI (`nvidia.com/gpu=...`).

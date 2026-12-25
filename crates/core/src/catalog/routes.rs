@@ -11,21 +11,23 @@ use super::{Fit, Model, Recipe, SizeClass, Tag, Tier, service, suggest};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::ServerId;
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// `/api/v1/catalog`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(list))
-		.route("/{model_id}", get(show))
+		.route("/", get(api!(list)))
+		.route("/{model_id}", get(api!(show)))
 }
 
 /// `/api/v1/huggingface`.
 pub fn hf_router() -> Router<AppState> {
-	Router::new().route("/search", get(hf_search))
+	Router::new().route("/search", get(api!(hf_search)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ServerQuery {
 	/// Rate the recipes against this server's hardware.
 	server_id: Option<ServerId>,
@@ -35,12 +37,14 @@ struct ServerQuery {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct Best {
 	recipe_id: String,
 	fit: Fit,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ListEntry<'a> {
 	#[serde(flatten)]
 	model: &'a Model,
@@ -74,6 +78,7 @@ async fn list(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct Suggestion {
 	#[serde(flatten)]
 	recipe: Recipe,
@@ -81,6 +86,8 @@ struct Suggestion {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "CatalogDetail"))]
 struct Detail<'a> {
 	#[serde(flatten)]
 	model: &'a Model,
@@ -107,6 +114,7 @@ async fn show(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct SearchQuery {
 	q: String,
 	limit: Option<usize>,
@@ -114,6 +122,8 @@ struct SearchQuery {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "CatalogSearchResponse"))]
 struct SearchResponse {
 	hits: Vec<Hit>,
 }

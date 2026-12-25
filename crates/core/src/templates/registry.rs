@@ -338,6 +338,7 @@ impl Registry {
 /// A preset of the catalog: a project file any team can apply ([`crate::presets`]), with
 /// what the catalog says about it.
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct CatalogPreset {
 	pub id: String,
 	pub name: String,

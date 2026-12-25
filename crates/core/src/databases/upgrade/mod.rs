@@ -32,8 +32,10 @@ const PROBE_TIMEOUT: Duration = Duration::from_mins(10);
 
 /// Where an upgrade stands. Written before the step it names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "openapi", schemars(rename = "DatabasesUpgradePhase"))]
 pub enum Phase {
 	/// Asked for; the old version serves.
 	Queued,
@@ -168,6 +170,8 @@ pub fn targets(database: &Database) -> Vec<&'static str> {
 
 /// What a preflight found.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "DatabasesUpgradeReport"))]
 pub struct Report {
 	pub from_version: String,
 	pub to_version: String,
