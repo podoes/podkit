@@ -312,10 +312,10 @@ const boot = (signal) => {
 	});
 
 	/* one shared menu: node actions and link actions. Built with the DOM, never with markup. */
-	const item = (icon, text, act, danger) => { const b = d.createElement('button'); b.type = 'button'; b.className = 'ui-menu-item' + (danger ? ' ui-menu-item-danger' : ''); b.dataset.act = act; b.innerHTML = svg(icon); const s = d.createElement('span'); s.textContent = text; b.append(s); return b; };
-	const link = (text, href) => { const a = d.createElement('a'); a.className = 'ui-menu-item'; a.href = href; a.innerHTML = svg('arrow'); const s = d.createElement('span'); s.textContent = text; a.append(s); return a; };
+	const item = (icon, text, act, danger) => { const b = d.createElement('button'); b.type = 'button'; b.className = 'cn-menu-item' + (danger ? ' cn-menu-danger' : ''); b.setAttribute('role', 'menuitem'); b.dataset.act = act; b.innerHTML = svg(icon); const s = d.createElement('span'); s.textContent = text; b.append(s); return b; };
+	const link = (text, href) => { const a = d.createElement('a'); a.className = 'cn-menu-item'; a.setAttribute('role', 'menuitem'); a.href = href; a.innerHTML = svg('arrow'); const s = d.createElement('span'); s.textContent = text; a.append(s); return a; };
 	const showMenu = (label, items, at, owner) => {
-		const g = d.createElement('div'); g.dataset.menu = ''; g.setAttribute('focusgroup', 'menu nomemory'); g.setAttribute('aria-label', label); g.append(...items);
+		const g = d.createElement('div'); g.setAttribute('role', 'menu'); g.setAttribute('focusgroup', 'menu nomemory'); g.setAttribute('aria-label', label); g.append(...items);
 		menu.replaceChildren(g); menu._o = owner; menu.showPopover();
 		const r = at.getBoundingClientRect();
 		menu.style.cssText += `;position:fixed;position-area:none;inset:auto;margin:0;top:${r.bottom + 6}px;left:${clamp(r.right - menu.offsetWidth, 8, innerWidth - menu.offsetWidth - 8)}px`;
@@ -348,7 +348,7 @@ const boot = (signal) => {
 	});
 	on(menu, 'keydown', (e) => {
 		if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-		const i = $$('.ui-menu-item', menu), j = i.indexOf(d.activeElement); e.preventDefault(); i[(j + (e.key === 'ArrowDown' ? 1 : -1) + i.length) % i.length].focus();
+		const i = $$('.cn-menu-item', menu), j = i.indexOf(d.activeElement); e.preventDefault(); i[(j + (e.key === 'ArrowDown' ? 1 : -1) + i.length) % i.length].focus();
 	});
 
 	/* a phone starts with the list; a choice already made here is kept */

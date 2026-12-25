@@ -8,31 +8,42 @@
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{name: 'alice', confirm: '', _error: '', _busy: false, data_write: false, data_timeout: '10', _data_error: ''}">
 <form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/settings')">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Team</h2>
 </div>
 </div>
 <div class="cn-card-body">
-<label class="cn-field cn-label">Team name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" data-bind:name>
-<span class="cn-help">Shown in the sidebar and the team switcher.</span>
-</label>
-<div class="cn-field">
-<label class="cn-field cn-label" for="team-slug">Slug</label>
-<input id="team-slug" class="cn-input font-mono" type="text" readonly value="alice" aria-describedby="team-slug-why">
-<p id="team-slug-why" class="cn-help">The short name the team was created with. It does not change.</p>
+<div class="flex flex-col gap-4">
+<div data-ui="input" class="cn-field">
+<label for="team-name" class="cn-label">Team name</label>
+<input id="team-name" name="name" type="text" autocomplete="off" aria-describedby="team-name-help" required class="cn-input" maxlength="60" data-bind:name>
+<p id="team-name-help" class="cn-help">Shown in the sidebar and the team switcher.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="team-slug" class="cn-label">Slug</label>
+<input id="team-slug" name="slug" type="text" value="alice" aria-describedby="team-slug-help" class="cn-input font-mono" readonly>
+<p id="team-slug-help" class="cn-help">The short name the team was created with. It does not change.</p>
 </div>
 <fieldset class="ui-later-set" id="default-server" disabled aria-describedby="default-server-why">
 <p id="default-server-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<label class="cn-field cn-label">
-<span>Default server for new apps <span class="ui-later-tag">Soon</span>
-</span>
-<select class="cn-input">
-<option>Chosen for each app</option>
+<div data-ui="select" class="cn-field">
+<label for="default-server-pick" class="cn-label">Default server for new apps</label>
+<div class="cn-select">
+<select id="default-server-pick" name="default-server-pick" aria-describedby="default-server-pick-help" class="cn-input">
+<option value="">Chosen for each app</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="default-server-pick-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
 </fieldset>
+</div>
 </div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$name]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
@@ -62,7 +73,7 @@
 </div>
 </form>
 <form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/database-data')">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Database data view</h2>
@@ -70,10 +81,20 @@
 </div>
 </div>
 <div class="cn-card-body">
-<label class="ui-check">
-<input type="checkbox" data-bind="data_write">Write mode: edit, add and delete single rows</label>
-<label class="cn-field cn-label">Statement timeout in seconds<input class="cn-input" type="number" min="1" max="60" required inputmode="numeric" data-bind="data_timeout" value="10">
-</label>
+<div class="flex flex-col gap-4">
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="data_write" name="data_write" type="checkbox" class="cn-checkbox" data-bind="data_write">
+<div class="cn-toggle-text">
+<label for="data_write" class="cn-label">Write mode: edit, add and delete single rows</label>
+</div>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="data_timeout" class="cn-label">Statement timeout in seconds</label>
+<input id="data_timeout" name="data_timeout" type="number" value="10" required class="cn-input" min="1" max="60" inputmode="numeric" data-bind="data_timeout">
+</div>
+</div>
 </div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$data_write, $data_timeout]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
@@ -102,7 +123,7 @@
 </div>
 </div>
 </form>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Email (SMTP)</h2>
@@ -110,47 +131,52 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <div class="ui-pair">
-<div class="cn-field">
-<label class="cn-field cn-label" for="smtp-host">SMTP host</label>
-<input id="smtp-host" class="cn-input font-mono" type="text" readonly value="smtp.example.com">
+<div data-ui="input" class="cn-field">
+<label for="smtp-host" class="cn-label">SMTP host</label>
+<input id="smtp-host" name="smtp-host" type="text" value="smtp.example.com" class="cn-input font-mono" readonly>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="smtp-port">Port</label>
-<input id="smtp-port" class="cn-input font-mono" type="text" readonly value="587">
+<div data-ui="input" class="cn-field">
+<label for="smtp-port" class="cn-label">Port</label>
+<input id="smtp-port" name="smtp-port" type="text" value="587" class="cn-input font-mono" readonly>
 </div>
 </div>
 <div class="ui-pair">
-<div class="cn-field">
-<label class="cn-field cn-label" for="smtp-user">Username</label>
-<input id="smtp-user" class="cn-input font-mono" type="text" readonly value="None">
+<div data-ui="input" class="cn-field">
+<label for="smtp-user" class="cn-label">Username</label>
+<input id="smtp-user" name="smtp-user" type="text" value="None" class="cn-input font-mono" readonly>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="smtp-password">Password</label>
-<input id="smtp-password" class="cn-input font-mono" type="text" readonly value="None">
+<div data-ui="input" class="cn-field">
+<label for="smtp-password" class="cn-label">Password</label>
+<input id="smtp-password" name="smtp-password" type="text" value="None" class="cn-input font-mono" readonly>
 </div>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="smtp-from">Send as</label>
-<input id="smtp-from" class="cn-input font-mono" type="text" readonly value="podkit@example.com">
+<div data-ui="input" class="cn-field">
+<label for="smtp-from" class="cn-label">Send as</label>
+<input id="smtp-from" name="smtp-from" type="text" value="podkit@example.com" class="cn-input font-mono" readonly>
 </div>
 <p class="cn-help">Set with the SMTP_* variables where podkit runs; restart to change it.</p>
 <fieldset class="ui-later-set" id="smtp-test" disabled aria-describedby="smtp-test-why">
 <p id="smtp-test-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div>
-<button type="button" class="cn-button cn-button-secondary">Send a test email <span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<span>Send a test email</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Integrations</h2>
 <p class="cn-card-text">Keys podkit uses on your behalf.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <ul class="ui-sec-list" aria-label="Integrations">
 <li class="ui-sec-item">
 <div class="ui-sec-main">
@@ -158,7 +184,9 @@
 <small class="cn-help">Puts applications on your tailnet.</small>
 </div>
 <div class="ui-actions">
-<a class="cn-button cn-button-secondary" href="/teams/1/settings/tailscale">Manage<span class="ui-visually-hidden"> Tailscale auth key</span>
+<a data-ui="button" href="/teams/1/settings/tailscale" class="cn-button cn-button-secondary">
+<span>Manage</span>
+<span class="ui-visually-hidden"> Tailscale auth key</span>
 </a>
 </div>
 </li>
@@ -168,13 +196,16 @@
 <small class="cn-help">For gated models and higher download limits.</small>
 </div>
 <div class="ui-actions">
-<a class="cn-button cn-button-secondary" href="/teams/1/models/settings">Manage<span class="ui-visually-hidden"> Hugging Face token</span>
+<a data-ui="button" href="/teams/1/models/settings" class="cn-button cn-button-secondary">
+<span>Manage</span>
+<span class="ui-visually-hidden"> Hugging Face token</span>
 </a>
 </div>
 </li>
 </ul>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Team picture</h2>
@@ -182,6 +213,7 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <form class="ui-avatar-field" method="post" action="/teams/1/settings/avatar" enctype="multipart/form-data" data-signals="{_preview: '', _big: false}">
 <div class="ui-avatar-field-pic">
 <span class="ui-team-mark ui-team-mark-lg " aria-hidden="true">A</span>
@@ -198,6 +230,7 @@
 </div>
 </div>
 </form>
+</div>
 </div>
 </div>
 <div class="cn-card cn-card-flush" data-ui="card">
@@ -222,23 +255,30 @@
 </div>
 </div>
 <div class="ui-danger-zone">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Danger zone</h2>
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <div class="flex flex-wrap items-center justify-between gap-4">
 <div class="flex max-w-prose flex-col gap-1">
 <p class="text-sm font-medium">Delete team</p>
 <p class="text-sm text-muted-foreground">Removes the team's members, roles, invites, API tokens, settings and audit log. Applications, databases, models, stacks and servers must be deleted first. A suspended team can only be deleted by the instance administrator.</p>
 </div>
-<button type="button" class="cn-button cn-button-danger-solid" command="show-modal" commandfor="delete-team" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-team').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete team</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="delete-team" aria-haspopup="dialog" class="cn-button cn-button-danger-solid">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+</svg>
+<span>Delete team</span>
+</button>
+</div>
 </div>
 </div>
 </div>
@@ -300,26 +340,28 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{name: 'alice', confirm: '', _error: '', _busy: false, data_write: false, data_timeout: '10', _data_error: ''}">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Team</h2>
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <div class="cn-field">
 <span class="cn-help">Team name</span>
 <p class="text-sm">alice</p>
 <p class="cn-help">Only people who can update the team may rename it.</p>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="team-slug">Slug</label>
-<input id="team-slug" class="cn-input font-mono" type="text" readonly value="alice" aria-describedby="team-slug-why">
-<p id="team-slug-why" class="cn-help">The short name the team was created with. It does not change.</p>
+<div data-ui="input" class="cn-field">
+<label for="team-slug" class="cn-label">Slug</label>
+<input id="team-slug" name="slug" type="text" value="alice" aria-describedby="team-slug-help" class="cn-input font-mono" readonly>
+<p id="team-slug-help" class="cn-help">The short name the team was created with. It does not change.</p>
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Database data view</h2>
@@ -327,11 +369,13 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="text-sm">Write mode is off. A statement runs for at most 10 s.</p>
 <p class="cn-help">Only people who can update the team may change this.</p>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Email (SMTP)</h2>
@@ -339,23 +383,28 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="text-sm">Email is set up on this podkit. Its administrator manages it.</p>
 <fieldset class="ui-later-set" id="smtp-test" disabled aria-describedby="smtp-test-why">
 <p id="smtp-test-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div>
-<button type="button" class="cn-button cn-button-secondary">Send a test email <span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<span>Send a test email</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Integrations</h2>
 <p class="cn-card-text">Keys podkit uses on your behalf.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <ul class="ui-sec-list" aria-label="Integrations">
 <li class="ui-sec-item">
 <div class="ui-sec-main">
@@ -363,7 +412,9 @@
 <small class="cn-help">Puts applications on your tailnet.</small>
 </div>
 <div class="ui-actions">
-<a class="cn-button cn-button-secondary" href="/teams/1/settings/tailscale">Manage<span class="ui-visually-hidden"> Tailscale auth key</span>
+<a data-ui="button" href="/teams/1/settings/tailscale" class="cn-button cn-button-secondary">
+<span>Manage</span>
+<span class="ui-visually-hidden"> Tailscale auth key</span>
 </a>
 </div>
 </li>
@@ -373,13 +424,16 @@
 <small class="cn-help">For gated models and higher download limits.</small>
 </div>
 <div class="ui-actions">
-<a class="cn-button cn-button-secondary" href="/teams/1/models/settings">Manage<span class="ui-visually-hidden"> Hugging Face token</span>
+<a data-ui="button" href="/teams/1/models/settings" class="cn-button cn-button-secondary">
+<span>Manage</span>
+<span class="ui-visually-hidden"> Hugging Face token</span>
 </a>
 </div>
 </li>
 </ul>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Team picture</h2>
@@ -387,11 +441,13 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <div class="ui-avatar-field">
 <div class="ui-avatar-field-pic">
 <span class="ui-team-mark ui-team-mark-lg " aria-hidden="true">A</span>
 </div>
 <p class="text-sm text-muted-foreground">Only people who can update the team may change its picture.</p>
+</div>
 </div>
 </div>
 </div>
@@ -429,31 +485,42 @@
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{name: 'empty', confirm: '', _error: '', _busy: false, data_write: false, data_timeout: '10', _data_error: ''}">
 <form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/4/settings')">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Team</h2>
 </div>
 </div>
 <div class="cn-card-body">
-<label class="cn-field cn-label">Team name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" data-bind:name>
-<span class="cn-help">Shown in the sidebar and the team switcher.</span>
-</label>
-<div class="cn-field">
-<label class="cn-field cn-label" for="team-slug">Slug</label>
-<input id="team-slug" class="cn-input font-mono" type="text" readonly value="empty" aria-describedby="team-slug-why">
-<p id="team-slug-why" class="cn-help">The short name the team was created with. It does not change.</p>
+<div class="flex flex-col gap-4">
+<div data-ui="input" class="cn-field">
+<label for="team-name" class="cn-label">Team name</label>
+<input id="team-name" name="name" type="text" autocomplete="off" aria-describedby="team-name-help" required class="cn-input" maxlength="60" data-bind:name>
+<p id="team-name-help" class="cn-help">Shown in the sidebar and the team switcher.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="team-slug" class="cn-label">Slug</label>
+<input id="team-slug" name="slug" type="text" value="empty" aria-describedby="team-slug-help" class="cn-input font-mono" readonly>
+<p id="team-slug-help" class="cn-help">The short name the team was created with. It does not change.</p>
 </div>
 <fieldset class="ui-later-set" id="default-server" disabled aria-describedby="default-server-why">
 <p id="default-server-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<label class="cn-field cn-label">
-<span>Default server for new apps <span class="ui-later-tag">Soon</span>
-</span>
-<select class="cn-input">
-<option>Chosen for each app</option>
+<div data-ui="select" class="cn-field">
+<label for="default-server-pick" class="cn-label">Default server for new apps</label>
+<div class="cn-select">
+<select id="default-server-pick" name="default-server-pick" aria-describedby="default-server-pick-help" class="cn-input">
+<option value="">Chosen for each app</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="default-server-pick-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
 </fieldset>
+</div>
 </div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$name]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
@@ -483,7 +550,7 @@
 </div>
 </form>
 <form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/database-data')">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Database data view</h2>
@@ -491,10 +558,20 @@
 </div>
 </div>
 <div class="cn-card-body">
-<label class="ui-check">
-<input type="checkbox" data-bind="data_write">Write mode: edit, add and delete single rows</label>
-<label class="cn-field cn-label">Statement timeout in seconds<input class="cn-input" type="number" min="1" max="60" required inputmode="numeric" data-bind="data_timeout" value="10">
-</label>
+<div class="flex flex-col gap-4">
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="data_write" name="data_write" type="checkbox" class="cn-checkbox" data-bind="data_write">
+<div class="cn-toggle-text">
+<label for="data_write" class="cn-label">Write mode: edit, add and delete single rows</label>
+</div>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="data_timeout" class="cn-label">Statement timeout in seconds</label>
+<input id="data_timeout" name="data_timeout" type="number" value="10" required class="cn-input" min="1" max="60" inputmode="numeric" data-bind="data_timeout">
+</div>
+</div>
 </div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$data_write, $data_timeout]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
@@ -523,7 +600,7 @@
 </div>
 </div>
 </form>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Email (SMTP)</h2>
@@ -531,47 +608,52 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <div class="ui-pair">
-<div class="cn-field">
-<label class="cn-field cn-label" for="smtp-host">SMTP host</label>
-<input id="smtp-host" class="cn-input font-mono" type="text" readonly value="smtp.example.com">
+<div data-ui="input" class="cn-field">
+<label for="smtp-host" class="cn-label">SMTP host</label>
+<input id="smtp-host" name="smtp-host" type="text" value="smtp.example.com" class="cn-input font-mono" readonly>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="smtp-port">Port</label>
-<input id="smtp-port" class="cn-input font-mono" type="text" readonly value="587">
+<div data-ui="input" class="cn-field">
+<label for="smtp-port" class="cn-label">Port</label>
+<input id="smtp-port" name="smtp-port" type="text" value="587" class="cn-input font-mono" readonly>
 </div>
 </div>
 <div class="ui-pair">
-<div class="cn-field">
-<label class="cn-field cn-label" for="smtp-user">Username</label>
-<input id="smtp-user" class="cn-input font-mono" type="text" readonly value="None">
+<div data-ui="input" class="cn-field">
+<label for="smtp-user" class="cn-label">Username</label>
+<input id="smtp-user" name="smtp-user" type="text" value="None" class="cn-input font-mono" readonly>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="smtp-password">Password</label>
-<input id="smtp-password" class="cn-input font-mono" type="text" readonly value="None">
+<div data-ui="input" class="cn-field">
+<label for="smtp-password" class="cn-label">Password</label>
+<input id="smtp-password" name="smtp-password" type="text" value="None" class="cn-input font-mono" readonly>
 </div>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="smtp-from">Send as</label>
-<input id="smtp-from" class="cn-input font-mono" type="text" readonly value="podkit@example.com">
+<div data-ui="input" class="cn-field">
+<label for="smtp-from" class="cn-label">Send as</label>
+<input id="smtp-from" name="smtp-from" type="text" value="podkit@example.com" class="cn-input font-mono" readonly>
 </div>
 <p class="cn-help">Set with the SMTP_* variables where podkit runs; restart to change it.</p>
 <fieldset class="ui-later-set" id="smtp-test" disabled aria-describedby="smtp-test-why">
 <p id="smtp-test-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div>
-<button type="button" class="cn-button cn-button-secondary">Send a test email <span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<span>Send a test email</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Integrations</h2>
 <p class="cn-card-text">Keys podkit uses on your behalf.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <ul class="ui-sec-list" aria-label="Integrations">
 <li class="ui-sec-item">
 <div class="ui-sec-main">
@@ -579,7 +661,9 @@
 <small class="cn-help">Puts applications on your tailnet.</small>
 </div>
 <div class="ui-actions">
-<a class="cn-button cn-button-secondary" href="/teams/4/settings/tailscale">Manage<span class="ui-visually-hidden"> Tailscale auth key</span>
+<a data-ui="button" href="/teams/4/settings/tailscale" class="cn-button cn-button-secondary">
+<span>Manage</span>
+<span class="ui-visually-hidden"> Tailscale auth key</span>
 </a>
 </div>
 </li>
@@ -589,13 +673,16 @@
 <small class="cn-help">For gated models and higher download limits.</small>
 </div>
 <div class="ui-actions">
-<a class="cn-button cn-button-secondary" href="/teams/4/models/settings">Manage<span class="ui-visually-hidden"> Hugging Face token</span>
+<a data-ui="button" href="/teams/4/models/settings" class="cn-button cn-button-secondary">
+<span>Manage</span>
+<span class="ui-visually-hidden"> Hugging Face token</span>
 </a>
 </div>
 </li>
 </ul>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Team picture</h2>
@@ -603,6 +690,7 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <form class="ui-avatar-field" method="post" action="/teams/4/settings/avatar" enctype="multipart/form-data" data-signals="{_preview: '', _big: false}">
 <div class="ui-avatar-field-pic">
 <span class="ui-team-mark ui-team-mark-lg " aria-hidden="true">E</span>
@@ -619,6 +707,7 @@
 </div>
 </div>
 </form>
+</div>
 </div>
 </div>
 <div class="cn-card cn-card-flush" data-ui="card">
@@ -643,23 +732,30 @@
 </div>
 </div>
 <div class="ui-danger-zone">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Danger zone</h2>
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <div class="flex flex-wrap items-center justify-between gap-4">
 <div class="flex max-w-prose flex-col gap-1">
 <p class="text-sm font-medium">Delete team</p>
 <p class="text-sm text-muted-foreground">Removes the team's members, roles, invites, API tokens, settings and audit log. Applications, databases, models, stacks and servers must be deleted first. A suspended team can only be deleted by the instance administrator.</p>
 </div>
-<button type="button" class="cn-button cn-button-danger-solid" command="show-modal" commandfor="delete-team" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-team').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete team</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="delete-team" aria-haspopup="dialog" class="cn-button cn-button-danger-solid">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+</svg>
+<span>Delete team</span>
+</button>
+</div>
 </div>
 </div>
 </div>

@@ -5,8 +5,14 @@ use axum::Router;
 use axum::extract::{DefaultBodyLimit, Multipart, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, InputKind, SelectField};
+use chadcn_components::icon;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use time::macros::format_description;
 use tower_cookies::Cookies;
@@ -14,9 +20,8 @@ use tower_cookies::Cookies;
 use super::administration::confirm_dialog;
 use super::frame::{settings_body_with, settings_crumbs};
 use crate::components::{
-	AvatarField, INPUT, LABEL, MarkSize, SELECT, Size, Tone, Variant, avatar_field, button_class,
-	card, card_content, card_heading, card_section, dialog_open_button, icon, later_controls,
-	save_bar, save_bar_in, save_bar_saved, soon_tag, team_mark,
+	AvatarField, MarkSize, Tone, avatar_field, later_controls, save_bar, save_bar_in,
+	save_bar_saved, soon_tag, team_mark,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
@@ -68,54 +73,47 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 		div class="flex flex-col gap-6" data-signals=(signals) {
 			@if can_rename {
 				form class="flex flex-col gap-6" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url)) ")" } {
-					(card(&html! {
-						(card_heading("Team", None))
-						(card_content(&html! {
-							label class=(LABEL) {
-								"Team name"
-								input class=(INPUT) type="text" required maxlength="60" autocomplete="off" "data-bind:name";
-								span class="cn-help" { "Shown in the sidebar and the team switcher." }
-							}
-							(slug(&ctx))
-							(default_server())
-						}))
+					(card("Team", None, &html! {
+						(Input::new(Label("Team name"), "name")
+							.id("team-name")
+							.required()
+							.autocomplete("off")
+							.help("Shown in the sidebar and the team switcher.")
+							.attr("maxlength", 60)
+							.flag("data-bind:name"))
+						(slug(&ctx))
+						(default_server())
 					}))
 					(save_bar(&["name"]))
 				}
 			} @else {
-				(card(&html! {
-					(card_heading("Team", None))
-					(card_content(&html! {
-						div class="cn-field" {
-							span class="cn-help" { "Team name" }
-							p class="text-sm" { (ctx.team.name) }
-							p class="cn-help" { "Only people who can update the team may rename it." }
-						}
-						(slug(&ctx))
-					}))
+				(card("Team", None, &html! {
+					div class="cn-field" {
+						span class="cn-help" { "Team name" }
+						p class="text-sm" { (ctx.team.name) }
+						p class="cn-help" { "Only people who can update the team may rename it." }
+					}
+					(slug(&ctx))
 				}))
 			}
 			(data_view_card(&url, can_rename, data_view))
 			(smtp_card(&s, &ctx))
 			(integrations_card(&ctx))
-			(card(&html! {
-				(card_heading("Team picture", Some("Shown beside the team's name in the sidebar and the team switcher.")))
-				(card_content(&html! {
-					@if can_rename {
-						(avatar_field(&AvatarField {
-							id: "team-picture",
-							subject: "team",
-							current: &team_mark(&ctx.team, MarkSize::Large),
-							action: &format!("{url}/avatar"),
-							remove_action: ctx.team.avatar.is_some().then_some(remove.as_str()),
-						}))
-					} @else {
-						div class="ui-avatar-field" {
-							div class="ui-avatar-field-pic" { (team_mark(&ctx.team, MarkSize::Large)) }
-							p class="text-sm text-muted-foreground" { "Only people who can update the team may change its picture." }
-						}
+			(card("Team picture", Some("Shown beside the team's name in the sidebar and the team switcher."), &html! {
+				@if can_rename {
+					(avatar_field(&AvatarField {
+						id: "team-picture",
+						subject: "team",
+						current: &team_mark(&ctx.team, MarkSize::Large),
+						action: &format!("{url}/avatar"),
+						remove_action: ctx.team.avatar.is_some().then_some(remove.as_str()),
+					}))
+				} @else {
+					div class="ui-avatar-field" {
+						div class="ui-avatar-field-pic" { (team_mark(&ctx.team, MarkSize::Large)) }
+						p class="text-sm text-muted-foreground" { "Only people who can update the team may change its picture." }
 					}
-				}))
+				}
 			}))
 			@if let Some(eject) = crate::pages::quadlet::team_card(&ctx) {
 				(eject)
@@ -140,27 +138,34 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	))
 }
 
+/// A card of the page: its title and, under it, `content` stacked.
+fn card(title: &str, description: Option<&str>, content: &Markup) -> Markup {
+	let mut card = Card::new()
+		.title(title)
+		.body(html! { div class="flex flex-col gap-4" { (content) } });
+	if let Some(description) = description {
+		card = card.description(description);
+	}
+	card.render()
+}
+
 /// Deleting the team, behind a dialog that asks for the slug.
 fn danger_zone(ctx: &TeamCtx, url: &str) -> Markup {
 	html! {
 		div class="ui-danger-zone" {
-			(card(&html! {
-				(card_section("Danger zone", None, None))
-				(card_content(&html! {
-					div class="flex flex-wrap items-center justify-between gap-4" {
-						div class="flex max-w-prose flex-col gap-1" {
-							p class="text-sm font-medium" { "Delete team" }
-							p class="text-sm text-muted-foreground" {
-								"Removes the team's members, roles, invites, API tokens, settings and audit log. Applications, databases, models, stacks and servers must be deleted first. A suspended team can only be deleted by the instance administrator."
-							}
+			(card("Danger zone", None, &html! {
+				div class="flex flex-wrap items-center justify-between gap-4" {
+					div class="flex max-w-prose flex-col gap-1" {
+						p class="text-sm font-medium" { "Delete team" }
+						p class="text-sm text-muted-foreground" {
+							"Removes the team's members, roles, invites, API tokens, settings and audit log. Applications, databases, models, stacks and servers must be deleted first. A suspended team can only be deleted by the instance administrator."
 						}
-						(dialog_open_button(
-							"delete-team",
-							&button_class(Variant::Destructive, Size::Md),
-							&html! { (icon("trash-2")) "Delete team" },
-						))
 					}
-				}))
+					(Button::new("Delete team")
+						.variant(Variant::DangerSolid)
+						.icon(icon::TRASH)
+						.opens(Id::new("delete-team")))
+				}
 			}))
 		}
 		(confirm_dialog(
@@ -176,25 +181,23 @@ fn danger_zone(ctx: &TeamCtx, url: &str) -> Markup {
 }
 
 fn slug(ctx: &TeamCtx) -> Markup {
-	html! {
-		div class="cn-field" {
-			label class=(LABEL) for="team-slug" { "Slug" }
-			input id="team-slug" class={ (INPUT) " font-mono" } type="text" readonly value=(ctx.team.slug) aria-describedby="team-slug-why";
-			p id="team-slug-why" class="cn-help" { "The short name the team was created with. It does not change." }
-		}
-	}
+	Input::new(Label("Slug"), "slug")
+		.id("team-slug")
+		.value(&ctx.team.slug)
+		.help("The short name the team was created with. It does not change.")
+		.class("font-mono")
+		.flag("readonly")
+		.render()
 }
 
 /// Designed, not built: every application picks its server when it is made.
 fn default_server() -> Markup {
 	later_controls(
 		"default-server",
-		&html! {
-			label class=(LABEL) {
-				span { "Default server for new apps " (soon_tag()) }
-				select class=(SELECT) { option { "Chosen for each app" } }
-			}
-		},
+		&SelectField::new(Label("Default server for new apps"), "default-server-pick")
+			.option("", "Chosen for each app")
+			.help(soon_tag())
+			.render(),
 	)
 }
 
@@ -204,16 +207,19 @@ fn default_server() -> Markup {
 fn smtp_card(s: &AppState, ctx: &TeamCtx) -> Markup {
 	let relay = s.config.smtp.as_ref();
 	let field = |id: &str, label: &str, value: &str| {
-		html! {
-			div class="cn-field" {
-				label class=(LABEL) for=(id) { (label) }
-				input id=(id) class={ (INPUT) " font-mono" } type="text" readonly value=(value);
-			}
-		}
+		Input::new(Label(label), id)
+			.kind(InputKind::Text)
+			.value(value)
+			.class("font-mono")
+			.flag("readonly")
+			.render()
 	};
-	card(&html! {
-		(card_heading("Email (SMTP)", Some("Sends password resets and invitations. Alert emails have their own channel under Notifications.")))
-		(card_content(&html! {
+	card(
+		"Email (SMTP)",
+		Some(
+			"Sends password resets and invitations. Alert emails have their own channel under Notifications.",
+		),
+		&html! {
 			@match relay {
 				Some(relay) if ctx.instance_admin => {
 					div class="ui-pair" {
@@ -234,46 +240,46 @@ fn smtp_card(s: &AppState, ctx: &TeamCtx) -> Markup {
 				}
 			}
 			(later_controls("smtp-test", &html! {
-				div { button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Send a test email " (soon_tag()) } }
+				div { (Button::new("Send a test email").trailing(soon_tag())) }
 			}))
-		}))
-	})
+		},
+	)
 }
 
 /// Whether the data view of the team's databases may edit rows, and how long a statement runs.
 fn data_view_card(url: &str, can_update: bool, current: data::Settings) -> Markup {
-	let heading = card_heading(
-		"Database data view",
-		Some("The Data tab of Postgres and MySQL databases. Reads are always read only."),
-	);
+	let title = "Database data view";
+	let about = Some("The Data tab of Postgres and MySQL databases. Reads are always read only.");
 	if !can_update {
 		let write = if current.write_mode { "on" } else { "off" };
-		return card(&html! {
-			(heading)
-			(card_content(&html! {
+		return card(
+			title,
+			about,
+			&html! {
 				p class="text-sm" { "Write mode is " (write) ". A statement runs for at most " (current.timeout_s) " s." }
 				p class="cn-help" { "Only people who can update the team may change this." }
-			}))
-		});
+			},
+		);
 	}
 	let save = format!(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{url}/database-data"))
 	);
+	let timeout = current.timeout_s.to_string();
 	html! {
 		form class="flex flex-col gap-6" "data-on:submit"=(save) {
-			(card(&html! {
-				(heading)
-				(card_content(&html! {
-					label class="ui-check" {
-						input type="checkbox" data-bind="data_write" checked[current.write_mode];
-						"Write mode: edit, add and delete single rows"
-					}
-					label class=(LABEL) {
-						"Statement timeout in seconds"
-						input class=(INPUT) type="number" min="1" max="60" required inputmode="numeric" data-bind="data_timeout" value=(current.timeout_s);
-					}
-				}))
+			(card(title, about, &html! {
+				(Checkbox::new(Label("Write mode: edit, add and delete single rows"), "data_write")
+					.checked(current.write_mode)
+					.attr("data-bind", "data_write"))
+				(Input::new(Label("Statement timeout in seconds"), "data_timeout")
+					.kind(InputKind::Number)
+					.value(&timeout)
+					.required()
+					.attr("min", 1)
+					.attr("max", 60)
+					.attr("inputmode", "numeric")
+					.attr("data-bind", "data_timeout"))
 			}))
 			(save_bar_in("data", &["data_write", "data_timeout"]))
 		}
@@ -321,22 +327,24 @@ fn integrations_card(ctx: &TeamCtx) -> Markup {
 			li class="ui-sec-item" {
 				div class="ui-sec-main" { b { (title) } small class="cn-help" { (text) } }
 				div class="ui-actions" {
-					a class=(button_class(Variant::Outline, Size::Md)) href=(href) {
-						"Manage" span class="ui-visually-hidden" { " " (title) }
-					}
+					(Button::link("Manage", &href)
+						.trailing(html! { span class="ui-visually-hidden" { " " (title) } }))
 				}
 			}
 		}
 	};
-	card(&html! {
-		(card_heading("Integrations", Some("Keys podkit uses on your behalf.")))
-		ul class="ui-sec-list" aria-label="Integrations" {
-			(row("Tailscale auth key", "Puts applications on your tailnet.", format!("{base}/settings/tailscale")))
-			@if ctx.perms.can(Action::Read, Resource::Model) {
-				(row("Hugging Face token", "For gated models and higher download limits.", format!("{base}/models/settings")))
+	Card::new()
+		.title("Integrations")
+		.description("Keys podkit uses on your behalf.")
+		.body(html! {
+			ul class="ui-sec-list" aria-label="Integrations" {
+				(row("Tailscale auth key", "Puts applications on your tailnet.", format!("{base}/settings/tailscale")))
+				@if ctx.perms.can(Action::Read, Resource::Model) {
+					(row("Hugging Face token", "For gated models and higher download limits.", format!("{base}/models/settings")))
+				}
 			}
-		}
-	})
+		})
+		.render()
 }
 
 #[derive(Deserialize)]

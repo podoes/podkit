@@ -6,6 +6,11 @@ use axum::Router;
 use axum::extract::Form;
 use axum::response::Redirect;
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::Button;
+use chadcn_components::card::Card;
+use chadcn_components::choice::Switch;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use tower_cookies::cookie::SameSite;
@@ -13,7 +18,6 @@ use tower_cookies::cookie::time::Duration;
 use tower_cookies::{Cookie, Cookies};
 
 use super::frame::settings_page;
-use crate::components::{Size, Variant, button_class, card, card_content, card_heading};
 use crate::extract::TeamCtx;
 use crate::shell::{self, MOTION};
 use crate::theme::{self, Theme};
@@ -39,36 +43,34 @@ pub(crate) fn appearance_card(ctx: &TeamCtx, back: Back) -> Markup {
 	};
 	let switch = |name: &str, on: bool, title: &str, hint: &str| {
 		let id = format!("pref-{name}");
-		let hint_id = format!("{id}-hint");
-		html! {
-			div class="ui-check-row" {
-				input id=(id) name=(name) value="on" type="checkbox" switch role="switch" class="cn-switch"
-					checked[on] aria-describedby=(hint_id) "data-on:change"="el.form.submit()";
-				div {
-					label for=(id) class="ui-check-title" { (title) }
-					small id=(hint_id) { (hint) }
-				}
+		Switch::new(Label(title), name)
+			.id(&id)
+			.value("on")
+			.checked(on)
+			.help(hint)
+			.attr("data-on:change", "el.form.submit()")
+			.render()
+	};
+	let body = html! {
+		div class="ui-pref-list" {
+			form method="post" action="/theme" class="ui-theme-opts" aria-label="Color theme" {
+				(option(Theme::System, "System", "Follow the device."))
+				(option(Theme::Dark, "Dark", "Warm dark."))
+				(option(Theme::Light, "Light", "Warm paper."))
+			}
+			form method="post" action={ "/teams/" (ctx.team.id) "/account/preferences" } class="ui-pref-list" {
+				input type="hidden" name="back" value=(back.as_str());
+				(switch("motion", shell::reduce_motion(), "Reduce motion", "On top of your system setting."))
+				(switch("folded", shell::sidebar_collapsed(), "Start with the sidebar folded", "The sidebar's own button changes it too."))
+				noscript { (Button::new("Save").submit()) }
 			}
 		}
 	};
-	card(&html! {
-		(card_heading("Appearance", Some("Follows your system by default. The choices are kept in this browser.")))
-		(card_content(&html! {
-			div class="ui-pref-list" {
-				form method="post" action="/theme" class="ui-theme-opts" aria-label="Color theme" {
-					(option(Theme::System, "System", "Follow the device."))
-					(option(Theme::Dark, "Dark", "Warm dark."))
-					(option(Theme::Light, "Light", "Warm paper."))
-				}
-				form method="post" action={ "/teams/" (ctx.team.id) "/account/preferences" } class="ui-pref-list" {
-					input type="hidden" name="back" value=(back.as_str());
-					(switch("motion", shell::reduce_motion(), "Reduce motion", "On top of your system setting."))
-					(switch("folded", shell::sidebar_collapsed(), "Start with the sidebar folded", "The sidebar's own button changes it too."))
-					noscript { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Save" } }
-				}
-			}
-		}))
-	})
+	Card::new()
+		.title("Appearance")
+		.description("Follows your system by default. The choices are kept in this browser.")
+		.body(body)
+		.render()
 }
 
 /// The two pages that carry the switches, so the form cannot name any other place.

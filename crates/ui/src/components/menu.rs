@@ -1,10 +1,5 @@
-//! Dropdown menu: a popover opened by an invoker button (`command="toggle-popover"
-//! commandfor=<id>`). The browser opens and closes it, dismisses it on Esc and on a click
-//! outside, and anchors it to the button (CSS anchor positioning with flip fallbacks). The
-//! items are a `focusgroup="menu nomemory"`: the browser moves focus with the arrow keys and
-//! Home/End and infers the `menu` and `menuitem` roles. Where it cannot, `page.js` does all
-//! of that, places the menu by hand when anchor positioning is missing, keeps `aria-expanded`
-//! and closes the menu after a command.
+//! Dropdown menu: chadcn's `menu`, a popover its button opens. Its script gives the arrow
+//! keys, the roles and `aria-expanded`.
 //!
 //! Items are links (`menu_link`) or commands. A command carries Datastar attributes, so
 //! the page writes it with the class constants:

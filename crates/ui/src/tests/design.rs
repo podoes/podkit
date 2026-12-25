@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-/// The page folders that build their controls and cards with chadcn. A folder added here
-/// stays that way; the list grows until it names all of `pages`.
-const CONVERTED: &[&str] = &["registries"];
+/// The page folders and files that build their controls and cards with chadcn. One added
+/// here stays that way; the list grows until it names all of `pages`.
+const CONVERTED: &[&str] = &["registries", "settings/appearance.rs", "settings/team.rs"];
 
 /// What a converted folder has no use for: class constants, the helpers that only dress an
 /// element up, and component classes written by hand.
@@ -35,21 +35,31 @@ const BY_HAND: &[&str] = &[
 	"cn-card",
 ];
 
-fn sources(dir: &Path, out: &mut Vec<(String, String)>) {
-	for entry in std::fs::read_dir(dir).unwrap() {
-		let path = entry.unwrap().path();
-		if path.is_dir() {
-			sources(&path, out);
-		} else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("tests.rs") {
-			let text = std::fs::read_to_string(&path).unwrap();
-			out.push((path.display().to_string(), text));
+fn sources(path: &Path, out: &mut Vec<(String, String)>) {
+	if path.is_dir() {
+		for entry in std::fs::read_dir(path).unwrap() {
+			sources(&entry.unwrap().path(), out);
 		}
+	} else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("tests.rs") {
+		let text = std::fs::read_to_string(path).unwrap();
+		// A file's own tests read the page they made.
+		let code = text.split("#[cfg(test)]").next().unwrap_or(&text);
+		out.push((path.display().to_string(), code.to_owned()));
 	}
 }
 
 /// The words of a source line, with `-` part of a word so class names stay whole.
 fn words(line: &str) -> impl Iterator<Item = &str> {
 	line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+}
+
+/// Whether podkit's `card` helper is imported; a page's own function may have the name.
+fn imports_card(source: &str) -> bool {
+	source
+		.split("use crate::components::")
+		.skip(1)
+		.filter_map(|rest| rest.split(';').next())
+		.any(|list| words(list).any(|word| word == "card"))
 }
 
 fn by_hand(source: &str) -> Vec<&'static str> {
@@ -61,7 +71,7 @@ fn by_hand(source: &str) -> Vec<&'static str> {
 				.lines()
 				.filter(|line| !line.trim_start().starts_with("//"))
 				.any(|line| words(line).any(|word| word == *wanted))
-				|| (*wanted == "card" && source.contains("(card("))
+				|| (*wanted == "card" && imports_card(source))
 		})
 		.collect()
 }

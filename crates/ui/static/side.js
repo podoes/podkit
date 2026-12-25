@@ -62,8 +62,8 @@
 
 	/* The row is moved, never the page, which scrollIntoView could do. */
 	const reveal = () => {
-		for (const on of d.querySelectorAll(".ui-placenav ul [aria-current], .ui-tabs > [aria-current]")) {
-			const row = on.closest("ul, .ui-tabs");
+		for (const on of d.querySelectorAll(".ui-placenav ul [aria-current], .cn-tabs > [aria-current]")) {
+			const row = on.closest("ul, .cn-tabs");
 			if (row.scrollWidth <= row.clientWidth) continue;
 			const a = on.getBoundingClientRect(), b = row.getBoundingClientRect();
 			if (a.left < b.left || a.right > b.right) row.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
