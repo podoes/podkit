@@ -69,123 +69,158 @@ data: elements <section id="side-favs" class="ui-favs" aria-label="Favourites" d
 </section>
 
 event: datastar-patch-elements
-data: elements <nav id="side-places" class="ui-nav" aria-label="Primary">
-<ul class="ui-nav-list">
+data: elements <div data-ui="nav-group" class="cn-nav-group" id="side-places">
+<ul class="cn-nav-list">
 <li>
-<a href="/teams/1/projects" class="ui-nav-link" interestfor="nav-tip-0">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/projects" class="cn-nav-link" interestfor="nav-tip-0">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layout-grid">
 <use href="/static/icons.svg?v=HASH#layout-grid">
 </use>
 </svg>
-<span class="ui-nav-label">Projects</span>
+<span class="cn-nav-text">Projects</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-0" popover="hint" class="ui-tip ui-tip-side">Projects</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/1/servers" class="ui-nav-link" interestfor="nav-tip-1">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/servers" class="cn-nav-link" interestfor="nav-tip-1">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
 <use href="/static/icons.svg?v=HASH#server">
 </use>
 </svg>
-<span class="ui-nav-label">Servers</span>
+<span class="cn-nav-text">Servers</span>
 <span class="ui-side-badge">2<span class="ui-visually-hidden"> need attention</span>
 </span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-1" popover="hint" class="ui-tip ui-tip-side">Servers</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/1/models" class="ui-nav-link" interestfor="nav-tip-2">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/models" class="cn-nav-link" interestfor="nav-tip-2">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="brain">
 <use href="/static/icons.svg?v=HASH#brain">
 </use>
 </svg>
-<span class="ui-nav-label">Models</span>
+<span class="cn-nav-text">Models</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-2" popover="hint" class="ui-tip ui-tip-side">Models</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/1/templates" class="ui-nav-link" interestfor="nav-tip-3">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/templates" class="cn-nav-link" interestfor="nav-tip-3">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
 <use href="/static/icons.svg?v=HASH#package">
 </use>
 </svg>
-<span class="ui-nav-label">Templates</span>
+<span class="cn-nav-text">Templates</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-3" popover="hint" class="ui-tip ui-tip-side">Templates</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/1/sandboxes" class="ui-nav-link" interestfor="nav-tip-4">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/sandboxes" class="cn-nav-link" interestfor="nav-tip-4">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
 </svg>
-<span class="ui-nav-label">Sandboxes</span>
+<span class="cn-nav-text">Sandboxes</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-4" popover="hint" class="ui-tip ui-tip-side">Sandboxes</div>
-</li>
-<li>
-<a class="ui-nav-link ui-rail-only" href="/teams/1/logs" interestfor="nav-tip-5">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
-<use href="/static/icons.svg?v=HASH#activity">
-</use>
-</svg>
-<span class="ui-visually-hidden">Monitoring</span>
-</a>
-<div id="nav-tip-5" popover="hint" class="ui-tip ui-tip-side">Monitoring</div>
-<details class="ui-place-group" data-preserve-attr="open">
-<summary class="ui-nav-link">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
-<use href="/static/icons.svg?v=HASH#activity">
-</use>
-</svg>
-<span class="ui-nav-label">Monitoring</span>
-<span class="ui-place-chev">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-right">
-<use href="/static/icons.svg?v=HASH#chevron-right">
-</use>
-</svg>
 </span>
+</div>
+</li>
+<li>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/logs" class="cn-nav-link ui-rail-only" interestfor="nav-tip-5">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="cn-nav-text">Monitoring</span>
+</a>
+<span class="cn-nav-actions">
+<div id="nav-tip-5" popover="hint" class="ui-tip ui-tip-side">Monitoring</div>
+</span>
+</div>
+</li>
+<li>
+<div data-ui="nav-folder">
+<details id="Monitoring" data-cn-open="false" class="cn-nav-folder ui-place-group" data-preserve-attr="open">
+<summary class="cn-nav-link">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="cn-nav-text">Monitoring</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
 </summary>
-<ul class="ui-nav-sub">
+<ul class="cn-nav-list cn-nav-sub">
 <li>
-<a href="/teams/1/logs" class="ui-nav-link">
-<span class="ui-nav-label">Logs</span>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/logs" class="cn-nav-link">
+<span class="cn-nav-text">Logs</span>
 </a>
+</div>
 </li>
 <li>
-<a href="/teams/1/uptime" class="ui-nav-link">
-<span class="ui-nav-label">Uptime</span>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/uptime" class="cn-nav-link">
+<span class="cn-nav-text">Uptime</span>
 </a>
+</div>
 </li>
 <li>
-<a href="/teams/1/cron" class="ui-nav-link">
-<span class="ui-nav-label">Scheduled jobs</span>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/cron" class="cn-nav-link">
+<span class="cn-nav-text">Scheduled jobs</span>
 </a>
+</div>
 </li>
 </ul>
 </details>
+</div>
 </li>
 </ul>
-</nav>
+</div>
 
 event: datastar-patch-elements
 data: elements <div id="side-project" class="ui-side-projectbox">
-<section aria-label="Recent">
-<div class="ui-recent-head">
-<h2>Recent</h2>
-<button type="button" data-on:click="@post('/teams/1/side/recents/clear?at=')" aria-label="Clear recent">Clear</button>
+<div data-ui="nav-group" class="cn-nav-group" role="group" aria-label="Recent">
+<div class="cn-nav-head">
+<h2 class="cn-nav-title">Recent</h2>
+<span class="cn-nav-actions">
+<button type="button" class="ui-recent-clear" data-on:click="@post('/teams/1/side/recents/clear?at=')" aria-label="Clear recent">Clear</button>
+</span>
 </div>
-<ul class="ui-nav-list">
-<li id="side-row-recent-stack-2" class="ui-side-item" data-side-item>
-<a href="/teams/1/projects/1/stacks/2" class="ui-nav-link ui-side-res" draggable="true">
+<ul class="cn-nav-list">
+<li>
+<div data-ui="nav-item" class="cn-nav-row" id="side-row-recent-stack-2" data-side-item>
+<a href="/teams/1/projects/1/stacks/2" class="cn-nav-link ui-side-res" draggable="true">
 <span class="ui-tile" data-k="stack" aria-hidden="true">B</span>
-<span class="ui-nav-label">broken</span>
+<span class="cn-nav-text">broken</span>
 <span class="ui-side-state ui-side-failed">
 <span class="ui-dot ui-dot-danger" aria-hidden="true">
 </span>
 <span class="ui-side-word">Failed</span>
 </span>
 </a>
+<span class="cn-nav-actions">
 <div data-ui="menu" class="cn-menu-root">
 <button type="button" id="side-menu-recent-stack-2-trigger" popovertarget="side-menu-recent-stack-2" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for broken" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
@@ -206,12 +241,16 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 </svg>Add to favourites</button>
 </div>
 </div>
+</span>
+</div>
 </li>
-<li id="side-row-recent-stack-1" class="ui-side-item" data-side-item>
-<a href="/teams/1/projects/1/stacks/1" class="ui-nav-link ui-side-res" draggable="true">
+<li>
+<div data-ui="nav-item" class="cn-nav-row" id="side-row-recent-stack-1" data-side-item>
+<a href="/teams/1/projects/1/stacks/1" class="cn-nav-link ui-side-res" draggable="true">
 <span class="ui-tile" data-k="stack" aria-hidden="true">O</span>
-<span class="ui-nav-label">observability</span>
+<span class="cn-nav-text">observability</span>
 </a>
+<span class="cn-nav-actions">
 <div data-ui="menu" class="cn-menu-root">
 <button type="button" id="side-menu-recent-stack-1-trigger" popovertarget="side-menu-recent-stack-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for observability" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
@@ -232,17 +271,21 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 </svg>Add to favourites</button>
 </div>
 </div>
+</span>
+</div>
 </li>
-<li id="side-row-recent-model-2" class="ui-side-item" data-side-item>
-<a href="/teams/1/projects/1/models/2" class="ui-nav-link ui-side-res" draggable="true">
+<li>
+<div data-ui="nav-item" class="cn-nav-row" id="side-row-recent-model-2" data-side-item>
+<a href="/teams/1/projects/1/models/2" class="cn-nav-link ui-side-res" draggable="true">
 <span class="ui-tile" data-k="model" aria-hidden="true">Co</span>
-<span class="ui-nav-label">coder</span>
+<span class="cn-nav-text">coder</span>
 <span class="ui-side-state ui-side-failed">
 <span class="ui-dot ui-dot-danger" aria-hidden="true">
 </span>
 <span class="ui-side-word">Failed</span>
 </span>
 </a>
+<span class="cn-nav-actions">
 <div data-ui="menu" class="cn-menu-root">
 <button type="button" id="side-menu-recent-model-2-trigger" popovertarget="side-menu-recent-model-2" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for coder" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
@@ -258,12 +301,16 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 </svg>Add to favourites</button>
 </div>
 </div>
+</span>
+</div>
 </li>
-<li id="side-row-recent-model-1" class="ui-side-item" data-side-item>
-<a href="/teams/1/projects/1/models/1" class="ui-nav-link ui-side-res" draggable="true">
+<li>
+<div data-ui="nav-item" class="cn-nav-row" id="side-row-recent-model-1" data-side-item>
+<a href="/teams/1/projects/1/models/1" class="cn-nav-link ui-side-res" draggable="true">
 <span class="ui-tile" data-k="model" aria-hidden="true">As</span>
-<span class="ui-nav-label">assistant</span>
+<span class="cn-nav-text">assistant</span>
 </a>
+<span class="cn-nav-actions">
 <div data-ui="menu" class="cn-menu-root">
 <button type="button" id="side-menu-recent-model-1-trigger" popovertarget="side-menu-recent-model-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for assistant" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
@@ -279,12 +326,16 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 </svg>Add to favourites</button>
 </div>
 </div>
+</span>
+</div>
 </li>
-<li id="side-row-recent-application-4" class="ui-side-item" data-side-item>
-<a href="/teams/1/projects/1/apps/4" class="ui-nav-link ui-side-res" draggable="true">
+<li>
+<div data-ui="nav-item" class="cn-nav-row" id="side-row-recent-application-4" data-side-item>
+<a href="/teams/1/projects/1/apps/4" class="cn-nav-link ui-side-res" draggable="true">
 <span class="ui-tile" data-k="application" aria-hidden="true">T</span>
-<span class="ui-nav-label">tools</span>
+<span class="cn-nav-text">tools</span>
 </a>
+<span class="cn-nav-actions">
 <div data-ui="menu" class="cn-menu-root">
 <button type="button" id="side-menu-recent-application-4-trigger" popovertarget="side-menu-recent-application-4" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for tools" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
@@ -310,9 +361,11 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 </svg>Add to favourites</button>
 </div>
 </div>
+</span>
+</div>
 </li>
 </ul>
-</section>
+</div>
 </div>
 
 event: datastar-patch-elements
@@ -373,118 +426,153 @@ data: elements <section id="side-favs" class="ui-favs" aria-label="Favourites" d
 </section>
 
 event: datastar-patch-elements
-data: elements <nav id="side-places" class="ui-nav" aria-label="Primary">
-<ul class="ui-nav-list">
+data: elements <div data-ui="nav-group" class="cn-nav-group" id="side-places">
+<ul class="cn-nav-list">
 <li>
-<a href="/teams/1/projects" class="ui-nav-link" interestfor="nav-tip-0">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/projects" class="cn-nav-link" interestfor="nav-tip-0">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layout-grid">
 <use href="/static/icons.svg?v=HASH#layout-grid">
 </use>
 </svg>
-<span class="ui-nav-label">Projects</span>
+<span class="cn-nav-text">Projects</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-0" popover="hint" class="ui-tip ui-tip-side">Projects</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/1/servers" class="ui-nav-link" interestfor="nav-tip-1">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/servers" class="cn-nav-link" interestfor="nav-tip-1">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
 <use href="/static/icons.svg?v=HASH#server">
 </use>
 </svg>
-<span class="ui-nav-label">Servers</span>
+<span class="cn-nav-text">Servers</span>
 <span class="ui-side-badge">2<span class="ui-visually-hidden"> need attention</span>
 </span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-1" popover="hint" class="ui-tip ui-tip-side">Servers</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/1/models" class="ui-nav-link" interestfor="nav-tip-2">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/models" class="cn-nav-link" interestfor="nav-tip-2">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="brain">
 <use href="/static/icons.svg?v=HASH#brain">
 </use>
 </svg>
-<span class="ui-nav-label">Models</span>
+<span class="cn-nav-text">Models</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-2" popover="hint" class="ui-tip ui-tip-side">Models</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/1/templates" class="ui-nav-link" interestfor="nav-tip-3">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/templates" class="cn-nav-link" interestfor="nav-tip-3">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
 <use href="/static/icons.svg?v=HASH#package">
 </use>
 </svg>
-<span class="ui-nav-label">Templates</span>
+<span class="cn-nav-text">Templates</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-3" popover="hint" class="ui-tip ui-tip-side">Templates</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/1/sandboxes" class="ui-nav-link" interestfor="nav-tip-4">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/sandboxes" class="cn-nav-link" interestfor="nav-tip-4">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
 </svg>
-<span class="ui-nav-label">Sandboxes</span>
+<span class="cn-nav-text">Sandboxes</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-4" popover="hint" class="ui-tip ui-tip-side">Sandboxes</div>
-</li>
-<li>
-<a class="ui-nav-link ui-rail-only" href="/teams/1/logs" interestfor="nav-tip-5">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
-<use href="/static/icons.svg?v=HASH#activity">
-</use>
-</svg>
-<span class="ui-visually-hidden">Monitoring</span>
-</a>
-<div id="nav-tip-5" popover="hint" class="ui-tip ui-tip-side">Monitoring</div>
-<details class="ui-place-group" data-preserve-attr="open">
-<summary class="ui-nav-link">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
-<use href="/static/icons.svg?v=HASH#activity">
-</use>
-</svg>
-<span class="ui-nav-label">Monitoring</span>
-<span class="ui-place-chev">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-right">
-<use href="/static/icons.svg?v=HASH#chevron-right">
-</use>
-</svg>
 </span>
+</div>
+</li>
+<li>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/logs" class="cn-nav-link ui-rail-only" interestfor="nav-tip-5">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="cn-nav-text">Monitoring</span>
+</a>
+<span class="cn-nav-actions">
+<div id="nav-tip-5" popover="hint" class="ui-tip ui-tip-side">Monitoring</div>
+</span>
+</div>
+</li>
+<li>
+<div data-ui="nav-folder">
+<details id="Monitoring" data-cn-open="false" class="cn-nav-folder ui-place-group" data-preserve-attr="open">
+<summary class="cn-nav-link">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="cn-nav-text">Monitoring</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
 </summary>
-<ul class="ui-nav-sub">
+<ul class="cn-nav-list cn-nav-sub">
 <li>
-<a href="/teams/1/logs" class="ui-nav-link">
-<span class="ui-nav-label">Logs</span>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/logs" class="cn-nav-link">
+<span class="cn-nav-text">Logs</span>
 </a>
+</div>
 </li>
 <li>
-<a href="/teams/1/uptime" class="ui-nav-link">
-<span class="ui-nav-label">Uptime</span>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/uptime" class="cn-nav-link">
+<span class="cn-nav-text">Uptime</span>
 </a>
+</div>
 </li>
 <li>
-<a href="/teams/1/cron" class="ui-nav-link">
-<span class="ui-nav-label">Scheduled jobs</span>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/cron" class="cn-nav-link">
+<span class="cn-nav-text">Scheduled jobs</span>
 </a>
+</div>
 </li>
 </ul>
 </details>
+</div>
 </li>
 </ul>
-</nav>
+</div>
 
 event: datastar-patch-elements
 data: elements <div id="side-project" class="ui-side-projectbox">
-<section aria-label="Recent">
-<div class="ui-recent-head">
-<h2>Recent</h2>
-<button type="button" data-on:click="@post('/teams/1/side/recents/clear?at=')" aria-label="Clear recent">Clear</button>
+<div data-ui="nav-group" class="cn-nav-group" role="group" aria-label="Recent">
+<div class="cn-nav-head">
+<h2 class="cn-nav-title">Recent</h2>
+<span class="cn-nav-actions">
+<button type="button" class="ui-recent-clear" data-on:click="@post('/teams/1/side/recents/clear?at=')" aria-label="Clear recent">Clear</button>
+</span>
 </div>
-<ul class="ui-nav-list">
-<li id="side-row-recent-stack-1" class="ui-side-item" data-side-item>
-<a href="/teams/1/projects/1/stacks/1" class="ui-nav-link ui-side-res" draggable="true">
+<ul class="cn-nav-list">
+<li>
+<div data-ui="nav-item" class="cn-nav-row" id="side-row-recent-stack-1" data-side-item>
+<a href="/teams/1/projects/1/stacks/1" class="cn-nav-link ui-side-res" draggable="true">
 <span class="ui-tile" data-k="stack" aria-hidden="true">O</span>
-<span class="ui-nav-label">observability</span>
+<span class="cn-nav-text">observability</span>
 </a>
+<span class="cn-nav-actions">
 <div data-ui="menu" class="cn-menu-root">
 <button type="button" id="side-menu-recent-stack-1-trigger" popovertarget="side-menu-recent-stack-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for observability" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
@@ -505,12 +593,16 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 </svg>Add to favourites</button>
 </div>
 </div>
+</span>
+</div>
 </li>
-<li id="side-row-recent-model-1" class="ui-side-item" data-side-item>
-<a href="/teams/1/projects/1/models/1" class="ui-nav-link ui-side-res" draggable="true">
+<li>
+<div data-ui="nav-item" class="cn-nav-row" id="side-row-recent-model-1" data-side-item>
+<a href="/teams/1/projects/1/models/1" class="cn-nav-link ui-side-res" draggable="true">
 <span class="ui-tile" data-k="model" aria-hidden="true">As</span>
-<span class="ui-nav-label">assistant</span>
+<span class="cn-nav-text">assistant</span>
 </a>
+<span class="cn-nav-actions">
 <div data-ui="menu" class="cn-menu-root">
 <button type="button" id="side-menu-recent-model-1-trigger" popovertarget="side-menu-recent-model-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for assistant" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
@@ -526,12 +618,16 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 </svg>Add to favourites</button>
 </div>
 </div>
+</span>
+</div>
 </li>
-<li id="side-row-recent-application-4" class="ui-side-item" data-side-item>
-<a href="/teams/1/projects/1/apps/4" class="ui-nav-link ui-side-res" draggable="true">
+<li>
+<div data-ui="nav-item" class="cn-nav-row" id="side-row-recent-application-4" data-side-item>
+<a href="/teams/1/projects/1/apps/4" class="cn-nav-link ui-side-res" draggable="true">
 <span class="ui-tile" data-k="application" aria-hidden="true">T</span>
-<span class="ui-nav-label">tools</span>
+<span class="cn-nav-text">tools</span>
 </a>
+<span class="cn-nav-actions">
 <div data-ui="menu" class="cn-menu-root">
 <button type="button" id="side-menu-recent-application-4-trigger" popovertarget="side-menu-recent-application-4" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for tools" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
@@ -552,12 +648,16 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 </svg>Add to favourites</button>
 </div>
 </div>
+</span>
+</div>
 </li>
-<li id="side-row-recent-database-1" class="ui-side-item" data-side-item>
-<a href="/teams/1/projects/1/databases/1" class="ui-nav-link ui-side-res" draggable="true">
+<li>
+<div data-ui="nav-item" class="cn-nav-row" id="side-row-recent-database-1" data-side-item>
+<a href="/teams/1/projects/1/databases/1" class="cn-nav-link ui-side-res" draggable="true">
 <span class="ui-tile" data-k="postgres" aria-hidden="true">Pg</span>
-<span class="ui-nav-label">orders</span>
+<span class="cn-nav-text">orders</span>
 </a>
+<span class="cn-nav-actions">
 <div data-ui="menu" class="cn-menu-root">
 <button type="button" id="side-menu-recent-database-1-trigger" popovertarget="side-menu-recent-database-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for orders" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
@@ -578,17 +678,21 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 </svg>Add to favourites</button>
 </div>
 </div>
+</span>
+</div>
 </li>
-<li id="side-row-recent-application-1" class="ui-side-item" data-side-item>
-<a href="/teams/1/projects/1/apps/1" class="ui-nav-link ui-side-res" draggable="true">
+<li>
+<div data-ui="nav-item" class="cn-nav-row" id="side-row-recent-application-1" data-side-item>
+<a href="/teams/1/projects/1/apps/1" class="cn-nav-link ui-side-res" draggable="true">
 <span class="ui-tile" data-k="application" aria-hidden="true">S</span>
-<span class="ui-nav-label">storefront</span>
+<span class="cn-nav-text">storefront</span>
 <span class="ui-side-state ui-side-failed">
 <span class="ui-dot ui-dot-danger" aria-hidden="true">
 </span>
 <span class="ui-side-word">Failed</span>
 </span>
 </a>
+<span class="cn-nav-actions">
 <div data-ui="menu" class="cn-menu-root">
 <button type="button" id="side-menu-recent-application-1-trigger" popovertarget="side-menu-recent-application-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for storefront" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
@@ -609,9 +713,11 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 </svg>Add to favourites</button>
 </div>
 </div>
+</span>
+</div>
 </li>
 </ul>
-</section>
+</div>
 </div>
 
 event: datastar-patch-elements
@@ -653,102 +759,133 @@ data: elements <section id="side-favs" class="ui-favs" aria-label="Favourites" d
 </section>
 
 event: datastar-patch-elements
-data: elements <nav id="side-places" class="ui-nav" aria-label="Primary">
-<ul class="ui-nav-list">
+data: elements <div data-ui="nav-group" class="cn-nav-group" id="side-places">
+<ul class="cn-nav-list">
 <li>
-<a href="/teams/4/projects" class="ui-nav-link" interestfor="nav-tip-0">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/4/projects" class="cn-nav-link" interestfor="nav-tip-0">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layout-grid">
 <use href="/static/icons.svg?v=HASH#layout-grid">
 </use>
 </svg>
-<span class="ui-nav-label">Projects</span>
+<span class="cn-nav-text">Projects</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-0" popover="hint" class="ui-tip ui-tip-side">Projects</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/4/servers" class="ui-nav-link" interestfor="nav-tip-1">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/4/servers" class="cn-nav-link" interestfor="nav-tip-1">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
 <use href="/static/icons.svg?v=HASH#server">
 </use>
 </svg>
-<span class="ui-nav-label">Servers</span>
+<span class="cn-nav-text">Servers</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-1" popover="hint" class="ui-tip ui-tip-side">Servers</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/4/models" class="ui-nav-link" interestfor="nav-tip-2">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/4/models" class="cn-nav-link" interestfor="nav-tip-2">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="brain">
 <use href="/static/icons.svg?v=HASH#brain">
 </use>
 </svg>
-<span class="ui-nav-label">Models</span>
+<span class="cn-nav-text">Models</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-2" popover="hint" class="ui-tip ui-tip-side">Models</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/4/templates" class="ui-nav-link" interestfor="nav-tip-3">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/4/templates" class="cn-nav-link" interestfor="nav-tip-3">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
 <use href="/static/icons.svg?v=HASH#package">
 </use>
 </svg>
-<span class="ui-nav-label">Templates</span>
+<span class="cn-nav-text">Templates</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-3" popover="hint" class="ui-tip ui-tip-side">Templates</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/4/sandboxes" class="ui-nav-link" interestfor="nav-tip-4">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/4/sandboxes" class="cn-nav-link" interestfor="nav-tip-4">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
 </svg>
-<span class="ui-nav-label">Sandboxes</span>
+<span class="cn-nav-text">Sandboxes</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-4" popover="hint" class="ui-tip ui-tip-side">Sandboxes</div>
-</li>
-<li>
-<a class="ui-nav-link ui-rail-only" href="/teams/4/logs" interestfor="nav-tip-5">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
-<use href="/static/icons.svg?v=HASH#activity">
-</use>
-</svg>
-<span class="ui-visually-hidden">Monitoring</span>
-</a>
-<div id="nav-tip-5" popover="hint" class="ui-tip ui-tip-side">Monitoring</div>
-<details class="ui-place-group" data-preserve-attr="open">
-<summary class="ui-nav-link">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
-<use href="/static/icons.svg?v=HASH#activity">
-</use>
-</svg>
-<span class="ui-nav-label">Monitoring</span>
-<span class="ui-place-chev">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-right">
-<use href="/static/icons.svg?v=HASH#chevron-right">
-</use>
-</svg>
 </span>
+</div>
+</li>
+<li>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/4/logs" class="cn-nav-link ui-rail-only" interestfor="nav-tip-5">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="cn-nav-text">Monitoring</span>
+</a>
+<span class="cn-nav-actions">
+<div id="nav-tip-5" popover="hint" class="ui-tip ui-tip-side">Monitoring</div>
+</span>
+</div>
+</li>
+<li>
+<div data-ui="nav-folder">
+<details id="Monitoring" data-cn-open="false" class="cn-nav-folder ui-place-group" data-preserve-attr="open">
+<summary class="cn-nav-link">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="cn-nav-text">Monitoring</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
 </summary>
-<ul class="ui-nav-sub">
+<ul class="cn-nav-list cn-nav-sub">
 <li>
-<a href="/teams/4/logs" class="ui-nav-link">
-<span class="ui-nav-label">Logs</span>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/4/logs" class="cn-nav-link">
+<span class="cn-nav-text">Logs</span>
 </a>
+</div>
 </li>
 <li>
-<a href="/teams/4/uptime" class="ui-nav-link">
-<span class="ui-nav-label">Uptime</span>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/4/uptime" class="cn-nav-link">
+<span class="cn-nav-text">Uptime</span>
 </a>
+</div>
 </li>
 <li>
-<a href="/teams/4/cron" class="ui-nav-link">
-<span class="ui-nav-label">Scheduled jobs</span>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/4/cron" class="cn-nav-link">
+<span class="cn-nav-text">Scheduled jobs</span>
 </a>
+</div>
 </li>
 </ul>
 </details>
+</div>
 </li>
 </ul>
-</nav>
+</div>
 
 event: datastar-patch-elements
 data: elements <div id="side-project" class="ui-side-projectbox">

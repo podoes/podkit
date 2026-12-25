@@ -30,10 +30,18 @@
 </script>
 </head>
 <body class="min-h-screen font-sans">
-<div class="ui-shell" data-signals="{_side: false}" data-class:ui-shell-collapsed="$_side" data-effect="document.cookie = 'sidebar=' + ($_side ? 'collapsed' : 'open') + '; path=/; max-age=31536000; samesite=lax'" data-on:keydown__window="evt.key === '[' &amp;&amp; !evt.ctrlKey &amp;&amp; !evt.metaKey &amp;&amp; !evt.altKey &amp;&amp; !evt.target.closest('input,textarea,select,[contenteditable]') &amp;&amp; !document.querySelector('dialog[open]') &amp;&amp; ($_side = !$_side)">
-<a href="#main" class="ui-skip">Skip to content</a>
-<aside id="side" popover class="ui-sidebar ui-vt-chrome" aria-label="Application">
-<div class="ui-side-top">
+<div data-ui="app-shell" id="shell" class="cn-shell ui-shell" data-signals="{_side: false}" data-class:cn-shell-rail="$_side" data-effect="document.cookie = 'sidebar=' + ($_side ? 'collapsed' : 'open') + '; path=/; max-age=31536000; samesite=lax'" data-on:keydown__window="evt.key === '[' &amp;&amp; !evt.ctrlKey &amp;&amp; !evt.metaKey &amp;&amp; !evt.altKey &amp;&amp; !evt.target.closest('input,textarea,select,[contenteditable]') &amp;&amp; !document.querySelector('dialog[open]') &amp;&amp; ($_side = !$_side)">
+<a href="#main" class="cn-shell-skip">Skip to content</a>
+<div class="cn-shell-grid">
+<div id="side" popover="auto" role="complementary" aria-label="Application" class="cn-shell-side">
+<button data-ui="icon-button" type="button" aria-label="Close menu" class="cn-button cn-button-square cn-button-ghost cn-shell-close" popovertarget="side" popovertargetaction="hide">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+<nav data-ui="sidebar" aria-label="Primary" class="cn-sidebar ui-sidebar ui-vt-chrome">
+<div class="cn-sidebar-head">
 <a class="ui-brand" href="/teams/1/projects" data-on:mouseenter="el.classList.add('ui-brand-play')" data-on:animationend="el.classList.remove('ui-brand-play')">
 <svg class="ui-brand-mark" viewBox="0 9 200 200" aria-hidden="true" focusable="false">
 <g class="ui-brand-eyes">
@@ -69,14 +77,8 @@
 <span class="ui-when-open">Collapse sidebar</span>
 <span class="ui-when-collapsed">Expand sidebar</span> <kbd class="ui-kbd">[</kbd>
 </div>
-<button type="button" class="ui-side-close" aria-label="Close menu" command="toggle-popover" commandfor="side">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
-</button>
 </div>
-<div class="ui-side-scroll">
+<div class="cn-sidebar-body">
 <section id="side-favs" class="ui-favs" aria-label="Favourites" data-side-target="favourite">
 <ul class="ui-favs-grid">
 <li id="side-fav-application-1" class="ui-side-item ui-fav-item" data-side-item>
@@ -115,116 +117,149 @@
 </li>
 </ul>
 </section>
-<nav id="side-places" class="ui-nav" aria-label="Primary">
-<ul class="ui-nav-list">
+<div data-ui="nav-group" class="cn-nav-group" id="side-places">
+<ul class="cn-nav-list">
 <li>
-<a href="/teams/1/projects" class="ui-nav-link" aria-current="page" interestfor="nav-tip-0">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/projects" aria-current="page" class="cn-nav-link" interestfor="nav-tip-0">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layout-grid">
 <use href="/static/icons.svg?v=HASH#layout-grid">
 </use>
 </svg>
-<span class="ui-nav-label">Projects</span>
+<span class="cn-nav-text">Projects</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-0" popover="hint" class="ui-tip ui-tip-side">Projects</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/1/servers" class="ui-nav-link" interestfor="nav-tip-1">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/servers" class="cn-nav-link" interestfor="nav-tip-1">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
 <use href="/static/icons.svg?v=HASH#server">
 </use>
 </svg>
-<span class="ui-nav-label">Servers</span>
+<span class="cn-nav-text">Servers</span>
 <span class="ui-side-badge">2<span class="ui-visually-hidden"> need attention</span>
 </span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-1" popover="hint" class="ui-tip ui-tip-side">Servers</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/1/models" class="ui-nav-link" interestfor="nav-tip-2">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/models" class="cn-nav-link" interestfor="nav-tip-2">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="brain">
 <use href="/static/icons.svg?v=HASH#brain">
 </use>
 </svg>
-<span class="ui-nav-label">Models</span>
+<span class="cn-nav-text">Models</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-2" popover="hint" class="ui-tip ui-tip-side">Models</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/1/templates" class="ui-nav-link" interestfor="nav-tip-3">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/templates" class="cn-nav-link" interestfor="nav-tip-3">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
 <use href="/static/icons.svg?v=HASH#package">
 </use>
 </svg>
-<span class="ui-nav-label">Templates</span>
+<span class="cn-nav-text">Templates</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-3" popover="hint" class="ui-tip ui-tip-side">Templates</div>
+</span>
+</div>
 </li>
 <li>
-<a href="/teams/1/sandboxes" class="ui-nav-link" interestfor="nav-tip-4">
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/sandboxes" class="cn-nav-link" interestfor="nav-tip-4">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
 </svg>
-<span class="ui-nav-label">Sandboxes</span>
+<span class="cn-nav-text">Sandboxes</span>
 </a>
+<span class="cn-nav-actions">
 <div id="nav-tip-4" popover="hint" class="ui-tip ui-tip-side">Sandboxes</div>
-</li>
-<li>
-<a class="ui-nav-link ui-rail-only" href="/teams/1/logs" interestfor="nav-tip-5">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
-<use href="/static/icons.svg?v=HASH#activity">
-</use>
-</svg>
-<span class="ui-visually-hidden">Monitoring</span>
-</a>
-<div id="nav-tip-5" popover="hint" class="ui-tip ui-tip-side">Monitoring</div>
-<details class="ui-place-group" data-preserve-attr="open">
-<summary class="ui-nav-link">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
-<use href="/static/icons.svg?v=HASH#activity">
-</use>
-</svg>
-<span class="ui-nav-label">Monitoring</span>
-<span class="ui-place-chev">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-right">
-<use href="/static/icons.svg?v=HASH#chevron-right">
-</use>
-</svg>
 </span>
+</div>
+</li>
+<li>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/logs" class="cn-nav-link ui-rail-only" interestfor="nav-tip-5">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="cn-nav-text">Monitoring</span>
+</a>
+<span class="cn-nav-actions">
+<div id="nav-tip-5" popover="hint" class="ui-tip ui-tip-side">Monitoring</div>
+</span>
+</div>
+</li>
+<li>
+<div data-ui="nav-folder">
+<details id="Monitoring" data-cn-open="false" class="cn-nav-folder ui-place-group" data-preserve-attr="open">
+<summary class="cn-nav-link">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="cn-nav-text">Monitoring</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
 </summary>
-<ul class="ui-nav-sub">
+<ul class="cn-nav-list cn-nav-sub">
 <li>
-<a href="/teams/1/logs" class="ui-nav-link">
-<span class="ui-nav-label">Logs</span>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/logs" class="cn-nav-link">
+<span class="cn-nav-text">Logs</span>
 </a>
+</div>
 </li>
 <li>
-<a href="/teams/1/uptime" class="ui-nav-link">
-<span class="ui-nav-label">Uptime</span>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/uptime" class="cn-nav-link">
+<span class="cn-nav-text">Uptime</span>
 </a>
+</div>
 </li>
 <li>
-<a href="/teams/1/cron" class="ui-nav-link">
-<span class="ui-nav-label">Scheduled jobs</span>
+<div data-ui="nav-item" class="cn-nav-row">
+<a href="/teams/1/cron" class="cn-nav-link">
+<span class="cn-nav-text">Scheduled jobs</span>
 </a>
+</div>
 </li>
 </ul>
 </details>
+</div>
 </li>
 </ul>
-</nav>
+</div>
 <div id="side-project" class="ui-side-projectbox">
-<nav class="ui-side-project" aria-label="Project Blog">
-<div class="ui-side-project-row" data-side-target="loose">
-<a href="/teams/1/projects/2" class="ui-nav-link ui-side-project-name">
-<span class="ui-nav-label">Blog</span>
+<div class="ui-side-project" role="group" aria-label="Project Blog">
+<div data-ui="nav-item" class="cn-nav-row" data-side-target="loose">
+<a href="/teams/1/projects/2" class="cn-nav-link ui-side-project-name">
+<span class="cn-nav-text">Blog</span>
 </a>
+<span class="cn-nav-actions">
 <button type="button" class="ui-side-more" aria-label="New folder" title="New folder" command="toggle-popover" commandfor="side-folder-new">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="folder-plus">
 <use href="/static/icons.svg?v=HASH#folder-plus">
 </use>
 </svg>
 </button>
+</span>
 </div>
 <div id="side-folder-new" popover class="ui-side-form">
 <form data-on:submit="evt.preventDefault(); @post('/teams/1/side/folder?project=2&amp;at=%2Fteams%2F1%2Fprojects&amp;p=2', {contentType: 'form'}); el.closest('[popover]').hidePopover()">
@@ -233,25 +268,31 @@
 <button type="submit" class="cn-button cn-button-secondary cn-button-sm">Save</button>
 </form>
 </div>
-<ul class="ui-nav-list" aria-label="Resources in Blog">
+<div data-ui="nav-group" class="cn-nav-group" role="group" aria-label="Resources in Blog">
+<ul class="cn-nav-list">
 </ul>
-</nav>
-<section aria-label="Recent">
-<div class="ui-recent-head">
-<h2>Recent</h2>
-<button type="button" data-on:click="@post('/teams/1/side/recents/clear?at=%2Fteams%2F1%2Fprojects&amp;p=2')" aria-label="Clear recent">Clear</button>
 </div>
-<ul class="ui-nav-list">
-<li id="side-row-recent-application-1" class="ui-side-item" data-side-item>
-<a href="/teams/1/projects/1/apps/1" class="ui-nav-link ui-side-res" draggable="true">
+</div>
+<div data-ui="nav-group" class="cn-nav-group" role="group" aria-label="Recent">
+<div class="cn-nav-head">
+<h2 class="cn-nav-title">Recent</h2>
+<span class="cn-nav-actions">
+<button type="button" class="ui-recent-clear" data-on:click="@post('/teams/1/side/recents/clear?at=%2Fteams%2F1%2Fprojects&amp;p=2')" aria-label="Clear recent">Clear</button>
+</span>
+</div>
+<ul class="cn-nav-list">
+<li>
+<div data-ui="nav-item" class="cn-nav-row" id="side-row-recent-application-1" data-side-item>
+<a href="/teams/1/projects/1/apps/1" class="cn-nav-link ui-side-res" draggable="true">
 <span class="ui-tile" data-k="application" aria-hidden="true">S</span>
-<span class="ui-nav-label">storefront</span>
+<span class="cn-nav-text">storefront</span>
 <span class="ui-side-state ui-side-failed">
 <span class="ui-dot ui-dot-danger" aria-hidden="true">
 </span>
 <span class="ui-side-word">Failed</span>
 </span>
 </a>
+<span class="cn-nav-actions">
 <div data-ui="menu" class="cn-menu-root">
 <button type="button" id="side-menu-recent-application-1-trigger" popovertarget="side-menu-recent-application-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for storefront" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
@@ -277,11 +318,14 @@
 </svg>Remove from favourites</button>
 </div>
 </div>
+</span>
+</div>
 </li>
 </ul>
-</section>
 </div>
 </div>
+</div>
+<div class="cn-sidebar-foot">
 <div class="ui-chrome-foot">
 <div id="side-card" class="ui-side-card">
 <div class="ui-deploy" role="status">
@@ -409,9 +453,12 @@
 </a>
 </div>
 </div>
-</aside>
-<div class="ui-shell-main">
-<header class="ui-bar ui-vt-header">
+</div>
+</nav>
+</div>
+<div class="cn-shell-main">
+<header class="cn-shell-top">
+<div class="ui-bar">
 <a class="ui-bar-back" href="/teams/1/projects" aria-label="alice projects">
 <span class="ui-team-mark " aria-hidden="true">A</span>
 </a>
@@ -937,6 +984,7 @@
 </div>
 </div>
 <div class="cn-top-end">
+<div class="ui-bar-actions">
 <a href="/teams/1/notifications" class="ui-icon-btn ui-bell" aria-label="Notifications, 1 unread">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="bell">
 <use href="/static/icons.svg?v=HASH#bell">
@@ -945,14 +993,17 @@
 <span class="ui-bell-dot" aria-hidden="true">
 </span>
 </a>
-<button type="button" class="ui-icon-btn ui-bar-menu" aria-label="Menu" command="toggle-popover" commandfor="side">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="menu">
-<use href="/static/icons.svg?v=HASH#menu">
-</use>
+</div>
+</div>
+</div>
+</div>
+<button data-ui="icon-button" type="button" aria-label="Menu" class="cn-button cn-button-square cn-button-secondary cn-shell-open" popovertarget="side">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M4 6h16"/>
+<path d="M4 12h16"/>
+<path d="M4 18h16"/>
 </svg>
 </button>
-</div>
-</div>
 </header>
 <div id="side-phone" class="ui-side-phone">
 <nav class="ui-phone-places" aria-label="Places">
@@ -987,7 +1038,8 @@
 <p class="ui-deploy-text">Waiting to start, step 1 of 4</p>
 </div>
 </div>
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-wide ui-proj-page" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;name&quot;:&quot;&quot;,&quot;q&quot;:&quot;&quot;,&quot;slug&quot;:&quot;&quot;,&quot;sort&quot;:&quot;recent&quot;,&quot;target&quot;:&quot;&quot;,&quot;targetName&quot;:&quot;&quot;,&quot;targetSlug&quot;:&quot;&quot;}">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -1319,7 +1371,9 @@
 </dialog>
 </dialog>
 </div>
+</div>
 </main>
+</div>
 </div>
 <div id="side-poll" hidden>
 <span id="side-poll-fast" data-on-interval__duration.3s="document.hidden || document.documentElement.dataset.sideDrag || document.querySelector('#side :popover-open') || @get('/teams/1/side?at=%2Fteams%2F1%2Fprojects&amp;p=2')" data-on:visibilitychange__window="document.hidden || document.documentElement.dataset.sideDrag || document.querySelector('#side :popover-open') || @get('/teams/1/side?at=%2Fteams%2F1%2Fprojects&amp;p=2')">

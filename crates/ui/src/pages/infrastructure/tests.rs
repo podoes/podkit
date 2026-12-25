@@ -244,7 +244,7 @@ async fn the_sidebar_section_lists_only_what_the_role_reads(db: PgPool) {
 	revoke_permission(&db, role, "read", "ssh_key").await;
 	revoke_permission(&db, role, "read", "registry").await;
 	let listed = |body: &str, name: &str| {
-		body.contains(&format!("<span class=\"ui-nav-label\">{name}</span>"))
+		body.contains(&format!("<span class=\"cn-nav-text\">{name}</span>"))
 	};
 	// The server pages are tabs of Servers; the accounts they use are in the settings.
 	let (_, _, servers) = get_html(&app, &format!("/teams/{team}/servers"), Some(&cookie)).await;

@@ -122,8 +122,8 @@ code { font-size: 0.92em; }
 
 /* Number fields draw no spinner: the arrow keys still step them. */
 /* Scroll areas inside the page get a thinner bar than the page's own. */
-:is(textarea.cn-input, .ui-log, .ui-side-scroll, .xterm-viewport)::-webkit-scrollbar { width: 8px; height: 8px; }
-:is(textarea.cn-input, .ui-log, .ui-side-scroll, .xterm-viewport)::-webkit-scrollbar-thumb { border-width: 2px; }
+:is(textarea.cn-input, .ui-log, .cn-sidebar-body, .xterm-viewport)::-webkit-scrollbar { width: 8px; height: 8px; }
+:is(textarea.cn-input, .ui-log, .cn-sidebar-body, .xterm-viewport)::-webkit-scrollbar-thumb { border-width: 2px; }
 
 /* Invalid once the user touched it (`:user-invalid`), or when the server says so with
    aria-invalid. Never on page load. */
@@ -495,31 +495,22 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 
 /* ---- App shell ----------------------------------------------------------------------- */
 
-/* The frame: a floating sidebar, and beside it the header over the page. The sidebar is part of
-   every page, so it carries `.ui-vt-chrome` and stays put through a page transition. Below
-   760px it gives way to a floating header and tab bar. */
-.ui-shell {
-	display: grid;
-	grid-template-columns: calc(var(--nav-w) + 14px) minmax(0, 1fr);
-	min-height: 100dvh;
+/* chadcn draws the frame: the sidebar, the drawer a phone opens and the rail. Here the header
+   is the card, so the menu button sits inside it. Below 760px there is also a tab bar. */
+.ui-shell .cn-shell-main { display: flex; flex-direction: column; min-height: 100dvh; }
+.ui-shell .cn-shell-top {
+	position: sticky; inset-block-start: 0; z-index: 5; gap: var(--s-2);
+	width: 100%; max-width: var(--page-max); min-height: var(--bar-h); margin-inline: auto; padding: 14px var(--page-pad) 0; background-color: var(--background);
 }
-
-.ui-shell-main { display: flex; min-width: 0; flex-direction: column; }
-.ui-shell-main > .ui-page { flex: 1; }
-
-.ui-vt-header { view-transition-name: ui-header; }
-
-.ui-sidebar {
-	position: sticky; inset: auto; inset-block-start: 14px; width: auto; overflow: visible; color: inherit; display: flex; flex-direction: column; gap: var(--s-4); align-self: start;
-	height: calc(100dvh - 28px); margin: 14px 0 14px 14px; padding: 14px 12px 10px;
-	border: var(--bw) solid var(--border); border-radius: var(--r-xl); background-color: var(--sidebar); box-shadow: var(--sh-2), var(--sh-1);
+@supports (backdrop-filter: blur(1px)) {
+	.ui-shell .cn-shell-top { background-color: color-mix(in oklab, var(--background) 88%, transparent); backdrop-filter: blur(8px); }
 }
-.ui-side-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
-/* Padded and pulled back by the same amount, so a focus ring at the edge is not clipped. */
-.ui-side-scroll { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: var(--s-3); margin: -3px; padding: 3px; overflow: hidden auto; }
+.ui-shell .cn-shell-top > .ui-bar { position: static; flex: 1; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; background: none; backdrop-filter: none; }
+.ui-shell .cn-shell-content { display: flex; flex: 1; flex-direction: column; padding: 0; }
+.ui-shell .cn-shell-content > .ui-page { flex: 1; }
+.ui-sidebar .cn-sidebar-body { gap: var(--s-3); }
+.ui-sidebar .cn-nav-actions:has(> .ui-tip:only-child) { display: contents; }
 
-/* The brand: the podoes peeker (two eyes lifting the lid of a container), then the name in
-   the display face. The box and lid are always the brand orange. */
 .ui-brand {
 	display: flex; align-items: center; gap: 10px; padding: 0 6px; border-radius: var(--r-sm);
 	color: var(--foreground); font-family: var(--font-display); font-size: 19px; font-weight: var(--fw-bold); letter-spacing: -0.01em; text-decoration: none;
@@ -599,8 +590,8 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .cn-menu-item[aria-current="true"] { font-weight: var(--fw-medium); }
 
 /* The places. Current: the orange fill, "where you are". */
-.ui-nav, .ui-side-project { display: flex; flex-direction: column; gap: 2px; }
-.ui-nav-list, .ui-nav-sub { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ui-side-project { display: flex; flex-direction: column; gap: 2px; }
+.ui-nav-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .ui-nav-link {
 	position: relative; display: flex; align-items: center; gap: var(--s-3); min-height: 35px; padding-inline: 12px; border-radius: var(--r-sm);
 	color: var(--ink-soft); font-size: var(--fs-md); font-weight: var(--fw-medium); text-decoration: none;
@@ -614,12 +605,10 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-nav-link[aria-current="page"] { background-color: var(--accent); color: var(--ink-strong); font-weight: var(--fw-bold); }
 .ui-nav-link[aria-current="page"]::before { content: ""; position: absolute; inset-block: 9px; inset-inline-start: 3px; width: 3px; border-radius: 2px; background-color: var(--primary); }
 /* Indented under its parent, with a guide line. */
-.ui-nav-sub { margin-block-start: 2px; margin-inline-start: 19px; padding-inline-start: 9px; border-inline-start: var(--bw) solid var(--border); }
 
 .ui-side-projectbox { display: flex; flex-direction: column; gap: var(--s-3); }
 .ui-side-project { padding-block-start: var(--s-3); border-block-start: var(--bw) solid var(--border); }
-.ui-side-project-row { display: flex; align-items: center; gap: var(--s-1); border-radius: var(--r-sm); }
-.ui-side-project-name { min-width: 0; flex: 1; color: var(--foreground); font-family: var(--font-display); font-size: var(--fs-lg); font-weight: var(--fw-bold); }
+.ui-sidebar .ui-side-project-name { min-width: 0; flex: 1; color: var(--foreground); font-family: var(--font-display); font-size: var(--fs-lg); font-weight: var(--fw-bold); }
 
 /* A count of what wants attention, and the tag of a page that is coming later. */
 .ui-side-badge { display: inline-grid; place-items: center; flex: none; min-width: 20px; height: 20px; margin-inline-start: auto; padding-inline: 6px; border-radius: var(--r-pill); background-color: color-mix(in oklab, var(--warning) 20%, transparent); color: var(--warning); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
@@ -639,8 +628,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 
 /* A row with its menu: the dots show on hover and focus, and always where there is no hover. */
 .ui-side-item { position: relative; display: flex; align-items: center; border-radius: var(--r-sm); }
-.ui-side-item > .ui-nav-link { min-width: 0; flex: 1; }
-.ui-side-res { min-height: 34px; padding-inline: 8px; color: var(--foreground); }
+.ui-sidebar .ui-side-res { min-height: 34px; padding-inline: 8px; color: var(--foreground); }
 .ui-side-more {
 	display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-xs);
 	background: none; color: var(--muted-foreground); cursor: pointer;
@@ -648,27 +636,18 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-side-more:hover, .ui-side-more[aria-expanded="true"] { background-color: var(--accent); color: var(--foreground); }
 .ui-side-more:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 @media (hover: hover) {
-	.ui-side-item > .ui-side-more { position: absolute; inset-inline-end: 4px; opacity: 0; }
-	.ui-side-item:hover > .ui-side-more, .ui-side-item:focus-within > .ui-side-more, .ui-side-item > .ui-side-more[aria-expanded="true"] { opacity: 1; background-color: var(--accent); }
-	.ui-side-item:hover > .ui-nav-link .ui-side-state, .ui-side-item:focus-within > .ui-nav-link .ui-side-state,
-	.ui-side-item:hover > .ui-nav-link .ui-side-count, .ui-side-item:focus-within > .ui-nav-link .ui-side-count { visibility: hidden; }
-	.ui-side-item:hover > .ui-nav-link, .ui-side-item:focus-within > .ui-nav-link { padding-inline-end: 34px; }
+	.ui-sidebar .cn-nav-actions > .ui-side-more { opacity: 0; }
+	.ui-sidebar .cn-nav-row:hover > .cn-nav-actions > .ui-side-more, .ui-sidebar .cn-nav-row:focus-within > .cn-nav-actions > .ui-side-more,
+	.ui-sidebar .cn-nav-actions > .ui-side-more[aria-expanded="true"] { opacity: 1; }
 }
 @media (pointer: coarse) {
 	.ui-side-more { width: 44px; height: 44px; }
-	.ui-side-res, .ui-side-folder-name, .ui-recent-head > button { min-height: 44px; }
+	.ui-sidebar .ui-side-res, .ui-sidebar .cn-nav-folder > summary, .ui-recent-clear { min-height: 44px; }
 }
 
-.ui-side-folder-name { width: 100%; min-height: 34px; padding-inline: 8px; border: 0; background: none; font: inherit; font-size: var(--fs-md); font-weight: var(--fw-medium); color: var(--foreground); text-align: start; cursor: pointer; }
-.ui-side-folder-name[aria-expanded="true"] .ui-icon { color: var(--brand); }
-.ui-side-count { margin-inline-start: auto; color: var(--muted-foreground); font-size: var(--fs-xs); white-space: nowrap; }
-.ui-side-folder-list { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 2px 16px; padding: 0 0 0 8px; border-inline-start: var(--bw) solid var(--border); list-style: none; }
 
-.ui-recent-head { display: flex; align-items: center; gap: var(--s-3); padding-inline: 8px; }
-.ui-recent-head > h2 { display: flex; flex: 1; align-items: center; gap: var(--s-3); margin: 0; color: var(--muted-foreground); font-size: var(--fs-xs); font-weight: var(--fw-medium); }
-.ui-recent-head > h2::after { content: ""; flex: 1; border-block-start: var(--bw) solid var(--border); }
-.ui-recent-head > button { padding: 4px 6px; border: 0; border-radius: var(--r-xs); background: none; color: var(--muted-foreground); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
-.ui-recent-head > button:hover { color: var(--foreground); background-color: var(--accent); }
+.ui-recent-clear { padding: 4px 6px; border: 0; border-radius: var(--r-xs); background: none; color: var(--muted-foreground); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+.ui-recent-clear:hover { color: var(--foreground); background-color: var(--accent); }
 
 /* One field over the page: a new folder's name, or a new name. */
 .ui-side-form { position: fixed; inset: 0; width: min(20rem, calc(100vw - 2rem)); height: fit-content; margin: auto; padding: var(--s-5); border: var(--bw) solid var(--border-emphasis); border-radius: var(--r-md); background-color: var(--popover); color: var(--popover-foreground); box-shadow: var(--sh-2); }
@@ -683,7 +662,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 [data-side-drag] .ui-favs[data-empty] { display: block; }
 .ui-favs-drop { margin: 0; padding: var(--s-4); color: var(--muted-foreground); font-size: var(--fs-xs); text-align: center; }
 .ui-favs.ui-drop { outline: 1.5px dashed var(--brand); }
-.ui-side-project-row.ui-drop, .ui-side-folder.ui-drop > .ui-side-item { background-color: var(--accent); }
+.cn-nav-row.ui-drop, .ui-drop > .cn-nav-folder > summary { background-color: var(--accent); }
 .ui-favs-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .ui-fav-item { display: block; min-width: 0; }
 .ui-fav {
@@ -708,17 +687,11 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-side-where { margin-inline-start: 6px; color: var(--muted-foreground); font-size: var(--fs-xs); font-weight: var(--fw-regular); }
 
 /* A place of its own: the way back, what it is, its pages. */
-.ui-side-back { min-height: 30px; color: var(--muted-foreground); font-size: var(--fs-sm); }
+.ui-sidebar .ui-side-back { min-height: 30px; color: var(--muted-foreground); font-size: var(--fs-sm); }
 .ui-side-head .ui-team-trigger { border-color: transparent; background-color: var(--secondary); }
 .ui-side-head .ui-team-sub .cn-badge { padding: 0; border: 0; background: none; }
 .ui-side-title { margin: 0; padding-inline: 12px; font-family: var(--font-display); font-size: var(--fs-lg); font-weight: var(--fw-bold); }
-.ui-place-groups { margin-block-start: var(--s-2); padding-block-start: var(--s-2); border-block-start: var(--bw) solid var(--border); }
-.ui-place-group > summary { list-style: none; cursor: pointer; }
-.ui-place-group > summary::-webkit-details-marker { display: none; }
-.ui-side-badge + .ui-place-chev { margin-inline-start: 0; }
-.ui-place-chev { display: inline-flex; margin-inline-start: auto; color: var(--subtle-foreground); transition: rotate var(--dur-2) var(--ease); }
-.ui-place-group[open] .ui-place-chev { rotate: 90deg; }
-.ui-rail-only { display: none; }
+.ui-sidebar .ui-rail-only { display: none; }
 
 /* The deployment card: five steps, the running one striped. */
 .ui-deploy { margin-block-start: var(--s-3); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); padding: var(--s-4); border: var(--bw) solid var(--primary); border-radius: var(--r-md); background-color: var(--secondary); }
@@ -765,7 +738,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 
 /* The tab bar, the phone's back button, title, menu, drawer and strips are for small screens
    only. The sidebar is a popover so a phone can open it; above, it is simply shown. */
-.ui-tabbar, .ui-bar-back, .ui-bar-title, .ui-bar-menu, .ui-side-close, .ui-placenav, .ui-side-phone { display: none; }
+.ui-tabbar, .ui-bar-back, .ui-bar-title, .ui-placenav, .ui-side-phone { display: none; }
 
 /* ---- Header and breadcrumbs ---------------------------------------------------------- */
 
@@ -846,16 +819,13 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 @media (max-width: 760px) {
 	/* The tab bar and its margin. */
 	:root { --tab-h: 78px; }
-	.ui-shell, .ui-shell-main { display: block; }
-	#side-toggle-tip, .ui-side-toggle { display: none; }
-	/* The drawer: the same sidebar, opened by the header's menu button. */
-	.ui-sidebar:not(:popover-open) { display: none; }
-	.ui-sidebar:popover-open {
-		position: fixed; inset: 8px auto 8px 8px; z-index: 40; width: min(20rem, calc(100vw - 16px)); height: auto; margin: 0; overflow: hidden;
+	.ui-shell .cn-shell-top {
+		position: static; width: auto; min-height: 0; margin: 10px 10px 0; padding: 8px;
+		border: var(--bw) solid var(--border); border-radius: var(--r-xl); backdrop-filter: none; background-color: var(--sidebar);
 	}
-	.ui-sidebar::backdrop { background-color: color-mix(in oklab, var(--background) 70%, transparent); }
-	.ui-side-close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted-foreground); cursor: pointer; }
-	.ui-sidebar .ui-nav-link, .ui-sidebar .ui-side-letter { min-height: 44px; }
+	.cn-shell .cn-shell-top > .cn-shell-open { width: 44px; height: 44px; }
+	#side-toggle-tip, .ui-side-toggle { display: none; }
+	.ui-sidebar .cn-nav-link, .ui-sidebar .ui-side-letter { min-height: 44px; }
 	.ui-side-letters { flex: 1; }
 	.ui-side-letters > li { flex: 1 1 0; min-width: 0; }
 	.ui-sidebar .ui-side-letter { width: 100%; }
@@ -2172,48 +2142,44 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .cn-card .cn-empty { border: 0; border-radius: 0; padding: var(--s-7) var(--card-pad); }
 
 /* == sidebar rail ==
-   The sidebar hides to a narrow rail of icons (`.ui-shell-collapsed`, set by the `sidebar`
+   The sidebar hides to a narrow rail of icons (`.cn-shell-rail`, set by the `sidebar`
    cookie on the server and by `[` or the toggle). Labels give way by max-width and opacity, so
    they stay in the accessibility tree and the change can animate. A group of a place is one
    icon that opens its first page. */
 .ui-when-collapsed { display: none; }
-.ui-shell-collapsed .ui-when-open { display: none; }
-.ui-shell-collapsed .ui-when-collapsed { display: inline; }
+.cn-shell-rail .ui-when-open { display: none; }
+.cn-shell-rail .ui-when-collapsed { display: inline; }
 .ui-tip .ui-kbd { margin-inline-start: var(--s-2); }
 @supports (position-area: block-end) {
 	.ui-tip-side { position-area: inline-end; margin-top: 0; margin-inline-start: var(--s-3); position-try-fallbacks: flip-inline; }
 }
-.ui-shell:not(.ui-shell-collapsed) [id^="nav-tip-"], .ui-shell:not(.ui-shell-collapsed) .ui-fav-item > .ui-tip { display: none !important; }
+.ui-shell:not(.cn-shell-rail) [id^="nav-tip-"], .ui-shell:not(.cn-shell-rail) .ui-fav-item > .ui-tip { display: none !important; }
 @media (min-width: 761px) {
-	.ui-shell-collapsed { --nav-w: 64px; }
-	.ui-shell-collapsed .ui-sidebar { padding-inline: 8px; }
-	.ui-shell-collapsed .ui-side-top, .ui-shell-collapsed .ui-side-foot { flex-direction: column; }
-	.ui-shell-collapsed .ui-side-settings { margin: 0; }
-	.ui-shell-collapsed .ui-side-letters, .ui-shell-collapsed .ui-place-group, .ui-shell-collapsed .ui-side-head .ui-team-name,
-	.ui-shell-collapsed .ui-side-head .ui-team-chev, .ui-shell-collapsed .ui-team-chev, .ui-shell-collapsed .ui-side-card,
-	.ui-shell-collapsed .ui-side-projectbox, .ui-shell-collapsed .ui-nav-link > .ui-later-tag, .ui-shell-collapsed .ui-fav-name,
-	.ui-shell-collapsed .ui-fav-item > .ui-side-more { display: none; }
+	.cn-shell-rail .cn-sidebar-head, .cn-shell-rail .ui-side-foot { flex-direction: column; }
+	.cn-shell-rail .ui-side-settings { margin: 0; }
+	.cn-shell-rail .ui-side-letters, .cn-shell-rail .ui-place-group, .cn-shell-rail .ui-side-head .ui-team-name,
+	.cn-shell-rail .ui-side-head .ui-team-chev, .cn-shell-rail .ui-team-chev, .cn-shell-rail .ui-side-card,
+	.cn-shell-rail .ui-side-projectbox, .cn-shell-rail .ui-place-group ~ .cn-nav-kept, .cn-shell-rail .cn-nav-link .ui-later-tag, .cn-shell-rail .ui-fav-name,
+	.cn-shell-rail .ui-fav-item > .ui-side-more { display: none; }
 	/* The places first, then the favourites as bare tiles with their marks. */
-	.ui-shell-collapsed .ui-side-scroll > .ui-favs { order: 1; padding-block-start: var(--s-3); border-block-start: var(--bw) solid var(--border); }
-	.ui-shell-collapsed .ui-favs[data-empty] { display: none; }
-	.ui-shell-collapsed .ui-favs-grid { grid-template-columns: minmax(0, 1fr); justify-items: center; }
-	.ui-shell-collapsed .ui-fav { padding: 0; border: 0; background: none; }
-	.ui-shell-collapsed .ui-fav .ui-tile { width: 38px; height: 38px; border-radius: 11px; }
-	.ui-shell-collapsed .ui-fav[aria-current="page"] .ui-tile { outline: 2px solid var(--primary); outline-offset: 1px; }
-	.ui-shell-collapsed .ui-side-badge { position: absolute; inset-block-start: 0; inset-inline-end: 2px; min-width: 15px; height: 15px; padding-inline: 3px; font-size: 10px; }
-	.ui-shell-collapsed .ui-rail-only { display: flex; }
-	.ui-shell-collapsed .ui-rail-only[aria-current="true"] { background-color: var(--accent); color: var(--foreground); }
-	.ui-shell-collapsed .ui-place-groups { border: 0; margin: 0; padding: 0; }
-	.ui-shell-collapsed .ui-nav-sub { margin-inline-start: 0; padding-inline-start: 0; border: 0; }
-	.ui-shell-collapsed .ui-brand, .ui-shell-collapsed .ui-nav-link, .ui-shell-collapsed .ui-team-trigger { justify-content: center; gap: 0; padding-inline: 0; }
-	.ui-shell-collapsed .ui-team-trigger { min-height: 40px; }
-	.ui-shell-collapsed .ui-nav-label, .ui-shell-collapsed .ui-brand-name, .ui-shell-collapsed .ui-side-title, .ui-shell-collapsed .ui-side-word, .ui-shell-collapsed .ui-team-name {
+	.cn-shell-rail .cn-sidebar-body > .ui-favs { order: 1; padding-block-start: var(--s-3); border-block-start: var(--bw) solid var(--border); }
+	.cn-shell-rail .ui-favs[data-empty] { display: none; }
+	.cn-shell-rail .ui-favs-grid { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+	.cn-shell-rail .ui-fav { padding: 0; border: 0; background: none; }
+	.cn-shell-rail .ui-fav .ui-tile { width: 38px; height: 38px; border-radius: 11px; }
+	.cn-shell-rail .ui-fav[aria-current="page"] .ui-tile { outline: 2px solid var(--primary); outline-offset: 1px; }
+	.cn-shell-rail .ui-side-badge { position: absolute; inset-block-start: 0; inset-inline-end: 2px; min-width: 15px; height: 15px; padding-inline: 3px; font-size: 10px; }
+	.cn-shell-rail .ui-sidebar .ui-rail-only { display: flex; }
+	.cn-shell-rail .ui-sidebar .ui-rail-only[aria-current="true"] { background-color: var(--accent); color: var(--foreground); }
+	.cn-shell-rail .ui-brand, .cn-shell-rail .ui-team-trigger { justify-content: center; gap: 0; padding-inline: 0; }
+	.cn-shell-rail .ui-team-trigger { min-height: 40px; }
+	.cn-shell-rail .ui-brand-name, .cn-shell-rail .ui-side-title, .cn-shell-rail .ui-side-word, .cn-shell-rail .ui-team-name {
 		max-width: 0; flex: none; margin: 0; padding: 0; overflow: hidden; opacity: 0;
 	}
-	.ui-shell-collapsed .ui-side-state { position: absolute; inset-block-start: 2px; inset-inline-end: 4px; gap: 0; }
+	.cn-shell-rail .ui-side-state { position: absolute; inset-block-start: 2px; inset-inline-end: 4px; gap: 0; }
 }
 @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
-	.ui-shell { transition: grid-template-columns var(--dur-3) var(--ease); }
+	.ui-shell .cn-shell-grid { transition: grid-template-columns var(--dur-3) var(--ease); }
 }
 
 /* == server card ==

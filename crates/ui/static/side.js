@@ -16,7 +16,7 @@
 
 	d.addEventListener("contextmenu", (e) => {
 		const item = at(e, "[data-side-item]");
-		const button = item?.querySelector(':scope > [aria-haspopup="menu"]');
+		const button = item?.querySelector('[aria-haspopup="menu"]');
 		if (!button) return;
 		e.preventDefault();
 		button.click();

@@ -125,7 +125,7 @@ pub fn bar(ctx: &TeamCtx, crumbs: &[Crumb<'_>]) -> Markup {
 		.last()
 		.map_or(ctx.team.name.as_str(), |(label, _)| label);
 	html! {
-		header class="ui-bar ui-vt-header" {
+		div class="ui-bar" {
 			@if let Some((label, href)) = up {
 				a class="ui-icon-btn ui-bar-back" href=(href) aria-label={ "Back to " (label) } { (icon("chevron-left")) }
 			} @else {
@@ -136,12 +136,7 @@ pub fn bar(ctx: &TeamCtx, crumbs: &[Crumb<'_>]) -> Markup {
 			p class="ui-bar-title" aria-hidden="true" { (title) }
 			(TopBar::new()
 				.start(palette::menu(ctx))
-				.end(html! {
-					(bell(ctx.team.id.0, ctx.unread))
-					button type="button" class="ui-icon-btn ui-bar-menu" aria-label="Menu" command="toggle-popover" commandfor="side" {
-						(icon("menu"))
-					}
-				}))
+				.end(html! { div class="ui-bar-actions" { (bell(ctx.team.id.0, ctx.unread)) } }))
 		}
 	}
 }
