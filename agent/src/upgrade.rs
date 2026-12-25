@@ -600,7 +600,7 @@ async fn stop_database(ctx: &Ctx, database: i64) -> Result<(), String> {
 }
 
 /// Waits until the server in `name` answers over TCP, which the image's first start does not.
-async fn wait_ready(podman: &Podman, name: &str, port: &str) -> Result<(), String> {
+async fn wait_ready(podman: &Podman, name: &str, port: &str, user: &str) -> Result<(), String> {
 	let deadline = Instant::now() + READY_TIMEOUT;
 	loop {
 		let state = podman
@@ -615,8 +615,8 @@ async fn wait_ready(podman: &Podman, name: &str, port: &str) -> Result<(), Strin
 		let ready = exec(
 			podman.docker(),
 			name,
-			r#"exec pg_isready -q -h 127.0.0.1 -p "$PORT""#,
-			&[("PORT", port)],
+			r#"exec pg_isready -q -h 127.0.0.1 -p "$PORT" -U "$DB_USER""#,
+			&[("PORT", port), ("DB_USER", user)],
 			None,
 		)
 		.await;
@@ -768,7 +768,7 @@ async fn start_source(podman: &Podman, req: &UpgradeRunRequest, name: &str) -> R
 		.start(name)
 		.await
 		.map_err(|e| format!("cannot start the old server: {e}"))?;
-	wait_ready(podman, name, "5432").await
+	wait_ready(podman, name, "5432", &req.user).await
 }
 
 /// The new server on its empty volume, in the old one's network.
@@ -805,7 +805,7 @@ async fn start_target(
 		.start(name)
 		.await
 		.map_err(|e| format!("cannot start the new server: {e}"))?;
-	wait_ready(podman, name, "5433").await
+	wait_ready(podman, name, "5433", &req.user).await
 }
 
 /// Copies the database into its new volume.

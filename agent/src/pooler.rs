@@ -10,7 +10,8 @@ use crate::backup::{exec_sh, exit_code};
 
 /// Waits for the server to listen on TCP (the image's first start listens on the socket only),
 /// then reads SQL from stdin.
-const PSQL: &str = "for i in $(seq 1 60); do pg_isready -q -h 127.0.0.1 && break; sleep 1; done; \
+const PSQL: &str = "for i in $(seq 1 60); do pg_isready -q -h 127.0.0.1 -U \"$POSTGRES_USER\" \
+	&& break; sleep 1; done; \
 	exec psql -X -q -A -t -v ON_ERROR_STOP=1 -U \"$POSTGRES_USER\" -d postgres";
 
 fn parse(output: &str) -> Option<(u32, bool)> {
