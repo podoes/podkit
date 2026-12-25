@@ -84,7 +84,7 @@ pub fn section(
 					legend class="ui-visually-hidden" { "Reverse proxy" }
 					(SelectField::new(Label("Proxy"), "ingress_proxy")
 						.option("", &instance)
-						.option("traefik", &proxy_label)
+						.option("traefik", proxy_label)
 						.option("podgate", &podgate)
 						.flag("data-bind:ingress_proxy"))
 				}

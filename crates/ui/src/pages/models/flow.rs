@@ -13,7 +13,7 @@ use chadcn_components::disclosure::Disclosure;
 use chadcn_components::field::{Input, InputKind, SelectField};
 use chadcn_components::icon as chad;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 
 use super::index::progress_bar;
@@ -293,25 +293,14 @@ fn region_url(team: TeamId, file: ModelFileId, defaults: &Defaults) -> String {
 	format!("{}/progress{}", download_url(team, file), defaults.query())
 }
 
-/// The part of the page that changes while the download runs and when it
-/// ends; polling replaces it as a whole.
-async fn region(
-	s: &AppState,
-	ctx: &TeamCtx,
-	file: &ModelFile,
-	defaults: &Defaults,
-) -> Result<Markup, ServerError> {
+/// How far the weights are, and what can be done about them.
+fn download_card(ctx: &TeamCtx, file: &ModelFile, defaults: &Defaults) -> Markup {
 	let base = download_url(ctx.team.id, file.id);
 	let can_update = ctx.perms.can(Action::Update, Resource::ModelFile);
 	let can_delete = ctx.perms.can(Action::Delete, Resource::ModelFile);
-	let ready = file.status == ModelFileStatus::Ready;
-	let form = if ready && ctx.perms.can(Action::Create, Resource::Model) {
-		Some(start_form(s, ctx, file, defaults).await?)
-	} else {
-		None
-	};
 	let retry = format!("{base}/retry{}", defaults.query());
-	let download = Card::new().flush()
+	Card::new()
+		.flush()
 		.title("Download")
 		.description("Weights are fetched from Hugging Face onto the server. An interrupted download resumes.")
 		.body(html! {
@@ -345,7 +334,25 @@ async fn region(
 					}
 				}
 			}
-		});
+		})
+		.render()
+}
+
+/// The part of the page that changes while the download runs and when it
+/// ends; polling replaces it as a whole.
+async fn region(
+	s: &AppState,
+	ctx: &TeamCtx,
+	file: &ModelFile,
+	defaults: &Defaults,
+) -> Result<Markup, ServerError> {
+	let ready = file.status == ModelFileStatus::Ready;
+	let form = if ready && ctx.perms.can(Action::Create, Resource::Model) {
+		Some(start_form(s, ctx, file, defaults).await?)
+	} else {
+		None
+	};
+	let download = download_card(ctx, file, defaults);
 	Ok(html! {
 		div id="download" class="flex flex-col gap-6" {
 			(stepper("Create a model", &flow_steps(), &Current::At(if ready { 6 } else { 5 })))
@@ -356,6 +363,7 @@ async fn region(
 	})
 }
 
+#[allow(clippy::too_many_lines, reason = "one form, written top to bottom")]
 async fn start_form(
 	s: &AppState,
 	ctx: &TeamCtx,

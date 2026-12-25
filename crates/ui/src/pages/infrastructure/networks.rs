@@ -83,26 +83,23 @@ fn table_of(ctx: &TeamCtx, per_server: &[(Server, Vec<NetworkView>)]) -> Markup 
 /// A network is made on one server, so the page's button asks which when there are several.
 fn new_network(ctx: &TeamCtx, per_server: &[(Server, Vec<NetworkView>)]) -> Markup {
 	let url = |server: &Server| format!("{}/networks", detail_url(ctx.team.id, server.id));
-	match per_server {
-		[(only, _)] => Button::link("New network", &url(only))
+	if let [(only, _)] = per_server {
+		return Button::link("New network", &url(only))
 			.variant(Variant::Primary)
 			.icon(icon::PLUS)
-			.render(),
-		_ => {
-			let choices: Vec<(String, String)> = per_server
-				.iter()
-				.map(|(server, _)| (format!("On {}", server.name), url(server)))
-				.collect();
-			choices
-				.iter()
-				.fold(
-					Menu::new(Id::new("team-new-network"), Label("New network"))
-						.class("cn-button-primary"),
-					|menu, (text, href)| menu.item(Item::link(text, href)),
-				)
-				.render()
-		}
+			.render();
 	}
+	let choices: Vec<(String, String)> = per_server
+		.iter()
+		.map(|(server, _)| (format!("On {}", server.name), url(server)))
+		.collect();
+	choices
+		.iter()
+		.fold(
+			Menu::new(Id::new("team-new-network"), Label("New network")).class("cn-button-primary"),
+			|menu, (text, href)| menu.item(Item::link(text, href)),
+		)
+		.render()
 }
 
 /// The private network between servers, designed and not built.
