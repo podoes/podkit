@@ -4,7 +4,7 @@
 //! The volume survives failures and cancellation, and `hf download
 //! --local-dir` keeps partial files in `/models/.cache`, so running the same
 //! request again resumes. Cancellation is dropping the future (the route does
-//! that when the client disconnects); [`Cleanup`] then removes the container.
+//! that when the client disconnects); [`OneOff`] then removes the container.
 //! When the download ends by itself the container is removed before the
 //! terminal event is sent, so the volume is free the moment the job reports it.
 //!
@@ -26,7 +26,8 @@ use tokio::sync::mpsc;
 use tracing::warn;
 
 use crate::Ctx;
-use crate::podman::{ContainerSpec, Podman};
+use crate::oneoff::OneOff;
+use crate::podman::{ContainerSpec, Podman, PodmanError};
 
 /// Base image of the downloader; `hf` is installed into it at start.
 pub const IMAGE: &str = "docker.io/library/python:3.13-slim";
@@ -56,34 +57,8 @@ pub async fn run(ctx: Arc<Ctx>, req: ModelDownloadRequest, tx: mpsc::Sender<Even
 	let _ = tx.send(terminal).await;
 }
 
-/// Removes the container when the download is cancelled (the future is dropped).
-struct Cleanup {
-	podman: Podman,
-	name: String,
-}
-
-impl Cleanup {
-	/// Removes the container now and waits for it, so that its volume mount is gone when this
-	/// returns. Dropping afterwards does nothing.
-	async fn finish(mut self) {
-		remove(&self.podman, &std::mem::take(&mut self.name)).await;
-	}
-}
-
-impl Drop for Cleanup {
-	fn drop(&mut self) {
-		if self.name.is_empty() {
-			return;
-		}
-		let (podman, name) = (self.podman.clone(), std::mem::take(&mut self.name));
-		tokio::spawn(async move { remove(&podman, &name).await });
-	}
-}
-
-async fn remove(podman: &Podman, name: &str) {
-	if let Err(e) = podman.remove(name).await {
-		warn!(container = %name, error = %e, "removing downloader container failed");
-	}
+fn removal_failed(name: &str, e: &PodmanError) {
+	warn!(container = %name, error = %e, "removing downloader container failed");
 }
 
 /// What can go in a Podman volume or container name, an HF repo id or a
@@ -299,10 +274,9 @@ async fn execute(
 		.create_container(container_spec(req, &name))
 		.await
 		.map_err(|e| format!("downloader create failed: {e}"))?;
-	let cleanup = Cleanup {
-		podman: podman.clone(),
-		name: name.clone(),
-	};
+	// Removed when the download is cancelled (the future is dropped).
+	let mut cleanup = OneOff::new(podman.clone(), removal_failed);
+	cleanup.arm(name.clone());
 	let result = download(ctx, req, tx, &podman, &name).await;
 	cleanup.finish().await;
 	result

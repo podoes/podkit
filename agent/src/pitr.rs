@@ -34,8 +34,9 @@ use crate::backup::{
 	next_restore_seq,
 };
 use crate::model_download::{ensure_image, valid_ref};
+use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman, summary_name};
-use crate::volume_backup::Helper;
+use crate::volume_backup::helper_guard;
 
 /// Where Postgres archives its WAL, inside the container.
 pub const SPOOL: &str = "/wal-spool";
@@ -468,7 +469,7 @@ async fn start_helper(
 	data_volume: &str,
 	wal_volume: Option<&str>,
 	data_path: &str,
-) -> Result<(String, Helper), String> {
+) -> Result<(String, OneOff), String> {
 	let name = names::Helper::Pitr(next_restore_seq()).name();
 	// A helper left by a crashed agent would hold the name.
 	podman
@@ -489,10 +490,7 @@ async fn start_helper(
 		})
 		.await
 		.map_err(|e| format!("helper create failed: {e}"))?;
-	let guard = Helper {
-		podman: podman.clone(),
-		name: name.clone(),
-	};
+	let guard = helper_guard(podman.clone(), &name);
 	podman
 		.start(&name)
 		.await

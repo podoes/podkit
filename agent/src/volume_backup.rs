@@ -39,6 +39,7 @@ use crate::backup::{
 	exit_code, exit_failure, hex, http_error, inflate,
 };
 use crate::model_download::{ensure_image, valid_ref};
+use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman};
 
 /// Small and ships `sleep` and `find`.
@@ -167,21 +168,13 @@ fn parse_size(field: &[u8]) -> u64 {
 
 // --- helper container ---
 
-/// Force-removes the helper container when the call ends or is cancelled.
-pub(crate) struct Helper {
-	pub(crate) podman: Podman,
-	pub(crate) name: String,
-}
-
-impl Drop for Helper {
-	fn drop(&mut self) {
-		let (podman, name) = (self.podman.clone(), std::mem::take(&mut self.name));
-		tokio::spawn(async move {
-			if let Err(e) = podman.remove(&name).await {
-				tracing::warn!(container = %name, error = %e, "removing volume helper failed");
-			}
-		});
-	}
+/// Force-removes the helper container `name` when the call ends or is cancelled.
+pub(crate) fn helper_guard(podman: Podman, name: &str) -> OneOff {
+	let mut guard = OneOff::new(podman, |name, e| {
+		tracing::warn!(container = %name, error = %e, "removing volume helper failed");
+	});
+	guard.arm(name.to_owned());
+	guard
 }
 
 /// A client for the long archive calls: the shared one gives up after 15 minutes.
@@ -200,7 +193,7 @@ async fn start_helper(
 	volume: &str,
 	read_only: bool,
 	tx: &mpsc::Sender<Event>,
-) -> Result<Helper, String> {
+) -> Result<OneOff, String> {
 	let podman = ctx.podman();
 	ensure_image(&podman, IMAGE, tx).await?;
 	// A helper left by a crashed agent would hold the name.
@@ -221,10 +214,7 @@ async fn start_helper(
 		})
 		.await
 		.map_err(|e| format!("helper create failed: {e}"))?;
-	let guard = Helper {
-		podman: podman.clone(),
-		name: name.to_owned(),
-	};
+	let guard = helper_guard(podman.clone(), name);
 	podman
 		.start(name)
 		.await

@@ -20,6 +20,7 @@ use proto::{ScanFinding, ScanRequest, ScanResult};
 use serde::Deserialize;
 use tokio::io::AsyncWriteExt;
 
+use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman, PodmanError};
 
 /// Pinned: a scanner upgrade is a code change, measured first.
@@ -129,14 +130,14 @@ pub async fn run(
 	let work = tempfile::Builder::new()
 		.prefix("scan-")
 		.tempdir_in(config.work_root())?;
-	let mut guard = ContainerGuard::new(podman.clone());
+	let mut guard = OneOff::new(podman.clone(), |_, _| {});
 
 	let mut image_id = String::new();
 	let sbom = if let Some(image) = &req.image {
 		image_id = resolve(podman, image).await?;
 		export_image(podman, image, &work.path().join("img.tar")).await?;
 		ensure_tool_image(podman, &config.syft_image).await?;
-		let name = guard.name("syft");
+		let name = next_container(&mut guard, "syft");
 		run_tool(
 			podman,
 			ContainerSpec {
@@ -168,7 +169,7 @@ pub async fn run(
 	ensure_tool_image(podman, &config.grype_image).await?;
 	podman.ensure_volume(&config.db_volume).await?;
 	if db_stale(config) {
-		let name = guard.name("db");
+		let name = next_container(&mut guard, "db");
 		let update = run_tool(
 			podman,
 			grype_spec(config, req, name, &work, &["db", "update"]),
@@ -185,7 +186,7 @@ pub async fn run(
 			}
 		}
 	}
-	let name = guard.name("grype");
+	let name = next_container(&mut guard, "grype");
 	run_tool(
 		podman,
 		grype_spec(
@@ -416,53 +417,17 @@ async fn log_tail(podman: &Podman, name: &str) -> String {
 	text[start..].to_owned()
 }
 
-/// Removes the scanner containers of a request that was abandoned half way
-/// (the control plane went away, so the handler future was dropped).
-struct ContainerGuard {
-	podman: Podman,
-	names: Vec<String>,
-	armed: bool,
-}
-
-impl ContainerGuard {
-	fn new(podman: Podman) -> Self {
-		Self {
-			podman,
-			names: Vec::new(),
-			armed: true,
-		}
-	}
-
-	fn name(&mut self, role: &str) -> String {
-		let name = format!(
-			"{}{role}-{}-{}",
-			names::SCAN_PREFIX,
-			std::process::id(),
-			COUNTER.fetch_add(1, Ordering::Relaxed)
-		);
-		self.names.push(name.clone());
-		name
-	}
-
-	fn disarm(&mut self) {
-		self.armed = false;
-	}
-}
-
-impl Drop for ContainerGuard {
-	fn drop(&mut self) {
-		if !self.armed {
-			return;
-		}
-		let (podman, names) = (self.podman.clone(), std::mem::take(&mut self.names));
-		if let Ok(handle) = tokio::runtime::Handle::try_current() {
-			handle.spawn(async move {
-				for name in names {
-					let _ = podman.remove(&name).await;
-				}
-			});
-		}
-	}
+/// Names the next container of a request and arms `guard` with it: a request that is abandoned
+/// half way (the control plane went away, so the handler future was dropped) leaves none.
+fn next_container(guard: &mut OneOff, role: &str) -> String {
+	let name = format!(
+		"{}{role}-{}-{}",
+		names::SCAN_PREFIX,
+		std::process::id(),
+		COUNTER.fetch_add(1, Ordering::Relaxed)
+	);
+	guard.arm(name.clone());
+	name
 }
 
 /// Removes scanner containers and work directories an earlier agent process

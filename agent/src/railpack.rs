@@ -20,6 +20,7 @@ use tokio::sync::mpsc;
 use tokio_util::io::ReaderStream;
 
 use crate::deploy::log;
+use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman, PodmanError};
 
 /// Pinned: an upgrade is a code change, built against a real app first. The planner and the
@@ -266,23 +267,6 @@ struct Step {
 	tail: String,
 }
 
-/// Removes a step's container when the build is cancelled half way.
-struct Guard {
-	podman: Podman,
-	name: String,
-}
-
-impl Drop for Guard {
-	fn drop(&mut self) {
-		let (podman, name) = (self.podman.clone(), std::mem::take(&mut self.name));
-		if let Ok(handle) = tokio::runtime::Handle::try_current() {
-			handle.spawn(async move {
-				let _ = podman.remove(&name).await;
-			});
-		}
-	}
-}
-
 /// Runs one container to its end, sending what it prints to the deployment log.
 async fn run_step(
 	podman: &Podman,
@@ -290,10 +274,9 @@ async fn run_step(
 	tx: &mpsc::Sender<Event>,
 ) -> Result<Step, String> {
 	let name = spec.name.clone();
-	let _guard = Guard {
-		podman: podman.clone(),
-		name: name.clone(),
-	};
+	// Removed when the build is cancelled half way.
+	let mut guard = OneOff::new(podman.clone(), |_, _| {});
+	guard.arm(name.clone());
 	let run = async {
 		podman
 			.create_container(spec)

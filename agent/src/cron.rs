@@ -23,6 +23,7 @@ use proto::{CronRunRequest, CronTarget, Event, NetworkAttach, RegistryAuth, Stre
 use tokio::sync::mpsc;
 
 use crate::Ctx;
+use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman};
 
 /// Longest line sent on; the server clips again.
@@ -317,24 +318,6 @@ pub(crate) struct Container {
 	pub(crate) egress: Option<Box<proto::Egress>>,
 }
 
-/// Removes the container however the run ends.
-struct ContainerGuard {
-	podman: Podman,
-	name: String,
-}
-
-impl Drop for ContainerGuard {
-	fn drop(&mut self) {
-		let podman = self.podman.clone();
-		let name = std::mem::take(&mut self.name);
-		tokio::spawn(async move {
-			if let Err(e) = podman.remove(&name).await {
-				tracing::warn!(container = %name, error = %e, "removing a one-off container failed");
-			}
-		});
-	}
-}
-
 fn validate(task: &Container) -> Result<(), String> {
 	if task.image.is_empty()
 		|| task.image.starts_with('-')
@@ -438,10 +421,10 @@ pub(crate) async fn run_container(
 		egress: task.egress.as_deref().cloned(),
 		..Default::default()
 	};
-	let _guard = ContainerGuard {
-		podman: podman.clone(),
-		name: name.clone(),
-	};
+	let mut guard = OneOff::new(podman.clone(), |name, e| {
+		tracing::warn!(container = %name, error = %e, "removing a one-off container failed");
+	});
+	guard.arm(name.clone());
 	crate::sources::create(podman, spec, &task.volumes).await?;
 	podman
 		.start(&name)

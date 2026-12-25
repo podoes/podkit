@@ -32,6 +32,7 @@ pub mod mcp_bridge;
 pub mod model_download;
 pub mod networks;
 pub mod nixpacks;
+mod oneoff;
 pub mod pitr;
 pub mod podgate;
 pub mod podgate_events;

@@ -11,11 +11,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use proto::{Event, GATEWAY_HOST, GATEWAY_PORT, GatewayChatRequest, Stream};
+use proto::{Event, GATEWAY_HOST, GATEWAY_PORT, GatewayChatRequest};
 use tokio::sync::mpsc;
 
+use super::follow;
 use crate::ingress::NETWORK;
 use crate::model_download::IMAGE;
+use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman};
 
 const MEMORY_BYTES: i64 = 128 << 20;
@@ -104,23 +106,6 @@ fn container_spec(req: &GatewayChatRequest, name: &str) -> ContainerSpec {
 	}
 }
 
-/// Removes the container when the stream ends or the client goes away.
-struct Cleanup {
-	podman: Podman,
-	name: String,
-}
-
-impl Drop for Cleanup {
-	fn drop(&mut self) {
-		let (podman, name) = (self.podman.clone(), std::mem::take(&mut self.name));
-		tokio::spawn(async move {
-			if let Err(e) = podman.remove(&name).await {
-				tracing::warn!(container = %name, error = %e, "removing chat container failed");
-			}
-		});
-	}
-}
-
 /// Runs the chat, sending each printed line on `tx` and one terminal event
 /// unless the client went away.
 pub async fn run(podman: Podman, req: GatewayChatRequest, tx: mpsc::Sender<Event>) {
@@ -155,54 +140,17 @@ async fn execute(
 		seq: COUNTER.fetch_add(1, Ordering::Relaxed),
 	}
 	.name();
-	let _cleanup = Cleanup {
-		podman: podman.clone(),
-		name: name.clone(),
-	};
+	// Removed when the stream ends or the client goes away.
+	let mut cleanup = OneOff::new(podman.clone(), |name, e| {
+		tracing::warn!(container = %name, error = %e, "removing chat container failed");
+	});
+	cleanup.arm(name.clone());
 	tokio::time::timeout(
 		Duration::from_secs(u64::from(req.timeout_s)) + SLACK,
-		forward(podman, req, &name, tx),
+		follow(podman, container_spec(req, &name), "chat", tx),
 	)
 	.await
 	.unwrap_or_else(|_| Err("the chat container did not finish".to_owned()))
-}
-
-async fn forward(
-	podman: &Podman,
-	req: &GatewayChatRequest,
-	name: &str,
-	tx: &mpsc::Sender<Event>,
-) -> Result<(), String> {
-	podman
-		.create_container(container_spec(req, name))
-		.await
-		.map_err(|e| format!("chat create failed: {e}"))?;
-	podman
-		.start(name)
-		.await
-		.map_err(|e| format!("chat start failed: {e}"))?;
-	let mut pending = String::new();
-	let mut logs = std::pin::pin!(podman.logs(name, None, true));
-	while let Some(item) = logs.next().await {
-		let chunk = item.map_err(|e| format!("reading chat output failed: {e}"))?;
-		pending.push_str(&String::from_utf8_lossy(chunk.as_ref()));
-		while let Some(end) = pending.find('\n') {
-			let line: String = pending.drain(..=end).collect();
-			let line = line.trim_end().to_owned();
-			if !line.is_empty()
-				&& tx
-					.send(Event::Log {
-						stream: Stream::Stdout,
-						line,
-					})
-					.await
-					.is_err()
-			{
-				return Ok(());
-			}
-		}
-	}
-	Ok(())
 }
 
 #[cfg(test)]
