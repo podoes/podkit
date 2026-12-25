@@ -63,13 +63,19 @@ async fn sh(podman: &Podman, name: &str, script: &str) -> (i64, String) {
 #[ignore = "needs a rootless Podman"]
 async fn runtimes_live_probe_lists_what_starts_and_leaves_nothing() {
 	let podman = connect();
-	runtimes::probe(&podman, Path::new(env!("CARGO_BIN_EXE_podkit-agent"))).await;
+	// The probe image is empty, so an agent linked to the host's glibc cannot run in it.
+	let agent = std::env::var("PODKIT_LIVE_STATIC_AGENT")
+		.unwrap_or_else(|_| env!("CARGO_BIN_EXE_podkit-agent").to_owned());
+	runtimes::probe(&podman, Path::new(&agent)).await;
 
 	let started = runtimes::started();
 	println!("started classes: {started:?}");
 	assert!(started.contains(&"crun".to_owned()), "{started:?}");
 	for class in &started {
 		assert!(["crun", "runc", "runsc"].contains(&class.as_str()));
+		let installed = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+			.any(|dir| dir.join(class).exists());
+		assert!(installed || class != "runsc", "{class} is not on this host");
 	}
 	for class in ["crun", "runc", "runsc"] {
 		let name = format!("podkit-runtime-probe-{class}");
@@ -274,7 +280,8 @@ async fn runtimes_live_no_health_check_of_the_image_runs() {
 	for name in [&classed, &plain] {
 		podman.start(name).await.unwrap();
 	}
-	tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+	// Shorter than the 5 seconds after which an idle, socket-activated Podman API closes.
+	tokio::time::sleep(std::time::Duration::from_secs(3)).await;
 	let mut ran = Vec::new();
 	for name in [&classed, &plain] {
 		let log = podman

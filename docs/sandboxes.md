@@ -212,6 +212,8 @@ A starting or running sandbox counts against the team's `Sandboxes` limit and it
 | `runc` | The server's, shared | The same | No |
 | `runsc` (gVisor) | A kernel in user space between the sandbox and the server's | Meant to stop it. **podkit has not proved this class**, so treat it as `crun` | No |
 
+Podman before 6.0 cannot choose a class: it ignores the choice and uses its default. podkit checks the class of every container it makes and refuses one that got another, so on Podman 5 a server offers only its default class.
+
 `krun` is not offered: it has no `exec`, so nothing could be run in the sandbox.
 
 **What is not protected:**

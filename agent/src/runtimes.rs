@@ -293,13 +293,24 @@ fn spec_body(spec: ClassSpec, image: &str) -> Result<Value, String> {
 	Ok(body)
 }
 
+/// Why the created container `made` is not run by `class`, if it is not.
+fn other_class(class: &str, made: &Value) -> Option<String> {
+	let used = made["OCIRuntime"].as_str().unwrap_or("an unknown runtime");
+	(used != class).then(|| {
+		format!(
+			"the runtime {class} cannot be used: this server's Podman picked {used} instead \
+			(choosing a runtime needs Podman 6)"
+		)
+	})
+}
+
 impl Podman {
 	/// Creates a container run by `spec.runtime`, without starting it, and returns its id.
 	/// Limits, labels and egress admission are those of [`Podman::create_container`].
 	///
 	/// # Errors
-	/// The host does not have the runtime (the message names it), the spec has a setting this
-	/// create does not carry, or Podman rejects it.
+	/// The host does not have the runtime or its Podman cannot choose one (the message names the
+	/// runtime), the spec has a setting this create does not carry, or Podman rejects it.
 	pub async fn create_in_class(&self, spec: ClassSpec) -> Result<String, PodmanError> {
 		crate::aardvark::clear_stale(self).await;
 		let container = &spec.container;
@@ -307,11 +318,25 @@ impl Podman {
 		podman::check_limits(container.memory_bytes, container.cpu_cores)
 			.map_err(PodmanError::Invalid)?;
 		let (name, egress) = (container.name.clone(), container.egress.clone());
+		let class = spec.runtime.clone();
 		let body = spec_body(spec, &image).map_err(PodmanError::Invalid)?;
 		let _admitted = crate::egress::admit(egress.as_ref(), &name)
 			.await
 			.map_err(PodmanError::Build)?;
-		self.libpod_create(&body).await
+		let id = self.libpod_create(&body).await?;
+		// Podman before 6.0 ignores `oci_runtime` and uses its default without an error.
+		let refused = match self
+			.libpod(Method::GET, &format!("containers/{id}/json"), None)
+			.await
+		{
+			Ok(made) => match other_class(&class, &made) {
+				None => return Ok(id),
+				Some(why) => PodmanError::Invalid(why),
+			},
+			Err(e) => e,
+		};
+		self.remove(&id).await?;
+		Err(refused)
 	}
 
 	/// Sets a created container up, its network included, without running anything in it.
@@ -510,6 +535,17 @@ mod tests {
 			spec_body(unnamed, "img").unwrap_err(),
 			"a runtime class must be named"
 		);
+	}
+
+	#[test]
+	fn a_container_in_another_class_than_the_asked_one_is_refused() {
+		assert_eq!(
+			other_class("runsc", &json!({ "OCIRuntime": "runsc" })),
+			None
+		);
+		let why = other_class("runsc", &json!({ "OCIRuntime": "crun" })).unwrap();
+		assert!(why.contains("runsc") && why.contains("crun"), "{why}");
+		assert!(other_class("runsc", &json!({})).is_some());
 	}
 
 	#[test]
