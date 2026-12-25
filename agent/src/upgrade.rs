@@ -20,9 +20,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use bollard::Docker;
-use bollard::container::LogOutput;
-use bollard::exec::{CreateExecOptions, StartExecResults};
-use futures_util::StreamExt;
+use bollard::exec::CreateExecOptions;
 use proto::{Event, Stream, UpgradeDatabase, UpgradeProbe, UpgradeProbeRequest, UpgradeRunRequest};
 use serde::Deserialize;
 use tokio::io::AsyncWriteExt;
@@ -30,7 +28,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::Ctx;
-use crate::backup::{exit_code, next_restore_seq};
+use crate::backup::{exec_start, finish_exec, next_restore_seq};
 use crate::drill::valid_image;
 use crate::model_download::{ensure_image, valid_ref};
 use crate::podman::{ContainerSpec, Podman, summary_name};
@@ -215,49 +213,28 @@ async fn exec(
 	env: &[(&str, &str)],
 	stdin: Option<&str>,
 ) -> Result<(i64, String, String), String> {
-	let created = docker
-		.create_exec(
-			container,
-			CreateExecOptions::<String> {
-				attach_stdin: Some(stdin.is_some()),
-				attach_stdout: Some(true),
-				attach_stderr: Some(true),
-				env: Some(env.iter().map(|(k, v)| format!("{k}={v}")).collect()),
-				cmd: Some(vec!["sh".to_owned(), "-c".to_owned(), script.to_owned()]),
-				..Default::default()
-			},
-		)
-		.await
-		.map_err(|e| format!("create exec in {container}: {e}"))?;
-	let StartExecResults::Attached {
-		mut output,
-		mut input,
-	} = docker
-		.start_exec(&created.id, None)
-		.await
-		.map_err(|e| format!("start exec in {container}: {e}"))?
-	else {
-		return Err("exec started detached".to_owned());
+	let options = CreateExecOptions {
+		attach_stdin: Some(stdin.is_some()),
+		attach_stdout: Some(true),
+		attach_stderr: Some(true),
+		env: Some(env.iter().map(|(k, v)| format!("{k}={v}")).collect()),
+		cmd: Some(vec!["sh".to_owned(), "-c".to_owned(), script.to_owned()]),
+		..Default::default()
 	};
+	let mut exec = exec_start(docker, container, options).await?;
 	if let Some(stdin) = stdin {
-		input
+		exec.input
 			.write_all(stdin.as_bytes())
 			.await
 			.map_err(|e| format!("cannot write to {container}: {e}"))?;
-		input
+		exec.input
 			.shutdown()
 			.await
 			.map_err(|e| format!("cannot write to {container}: {e}"))?;
 	}
-	let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
-	while let Some(item) = output.next().await {
-		match item.map_err(|e| format!("exec stream: {e}"))? {
-			LogOutput::StdErr { message } => stderr.extend_from_slice(&message),
-			other => stdout.extend_from_slice(&other.into_bytes()),
-		}
-	}
+	let (code, stdout, stderr) = finish_exec(docker, &exec.id, exec.output).await?;
 	Ok((
-		exit_code(docker, &created.id).await?,
+		code,
 		String::from_utf8_lossy(&stdout).into_owned(),
 		String::from_utf8_lossy(&stderr).into_owned(),
 	))

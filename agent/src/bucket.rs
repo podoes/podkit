@@ -13,7 +13,7 @@ use std::time::Duration;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use bollard::Docker;
-use bollard::exec::{CreateExecOptions, StartExecResults};
+use bollard::exec::CreateExecOptions;
 use futures_util::StreamExt;
 use proto::bucket::{
 	BucketRequest, BucketResponse, BucketSetup, BucketState, MAX_OBJECT_BYTES, S3_PORT,
@@ -21,7 +21,7 @@ use proto::bucket::{
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt;
 
-use crate::backup::exit_code;
+use crate::backup::{exec_start, finish_exec};
 use crate::model_download::IMAGE;
 use crate::podman::{ContainerSpec, Podman};
 
@@ -58,49 +58,28 @@ async fn admin(
 	endpoint: &str,
 	payload: &Value,
 ) -> Result<Value, String> {
-	let created = docker
-		.create_exec(
-			container,
-			CreateExecOptions::<String> {
-				attach_stdin: Some(true),
-				attach_stdout: Some(true),
-				attach_stderr: Some(true),
-				cmd: Some(
-					["/garage", "json-api", endpoint, "-"]
-						.map(str::to_owned)
-						.to_vec(),
-				),
-				..Default::default()
-			},
-		)
-		.await
-		.map_err(|e| format!("create exec in {container}: {e}"))?;
-	let StartExecResults::Attached {
-		mut output,
-		mut input,
-	} = docker
-		.start_exec(&created.id, None)
-		.await
-		.map_err(|e| format!("start exec in {container}: {e}"))?
-	else {
-		return Err("exec started detached".to_owned());
+	let options = CreateExecOptions {
+		attach_stdin: Some(true),
+		attach_stdout: Some(true),
+		attach_stderr: Some(true),
+		cmd: Some(
+			["/garage", "json-api", endpoint, "-"]
+				.map(str::to_owned)
+				.to_vec(),
+		),
+		..Default::default()
 	};
-	input
+	let mut exec = exec_start(docker, container, options).await?;
+	exec.input
 		.write_all(payload.to_string().as_bytes())
 		.await
 		.map_err(|e| format!("cannot write to garage: {e}"))?;
-	input
+	exec.input
 		.shutdown()
 		.await
 		.map_err(|e| format!("cannot write to garage: {e}"))?;
-	let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
-	while let Some(item) = output.next().await {
-		match item.map_err(|e| format!("exec stream: {e}"))? {
-			bollard::container::LogOutput::StdErr { message } => stderr.extend_from_slice(&message),
-			other => stdout.extend_from_slice(&other.into_bytes()),
-		}
-	}
-	if exit_code(docker, &created.id).await? != 0 {
+	let (code, stdout, stderr) = finish_exec(docker, &exec.id, exec.output).await?;
+	if code != 0 {
 		let stderr = String::from_utf8_lossy(&stderr);
 		let reason = stderr
 			.lines()

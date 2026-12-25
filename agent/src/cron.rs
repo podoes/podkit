@@ -23,6 +23,7 @@ use proto::{CronRunRequest, CronTarget, Event, NetworkAttach, RegistryAuth, Stre
 use tokio::sync::mpsc;
 
 use crate::Ctx;
+use crate::backup::exit_code_within;
 use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman};
 
@@ -265,7 +266,7 @@ async fn run_exec(
 	}
 	send(tx, lines.finish()).await?;
 
-	let code = exit_code(docker, &created.id).await;
+	let code = exit_code_within(docker, &created.id, EXIT_WAIT).await;
 	// Done: nothing left to kill. Only the pid file is.
 	guard.armed = false;
 	let _ = quiet_exec(
@@ -279,26 +280,6 @@ async fn run_exec(
 	)
 	.await;
 	code
-}
-
-/// Podman can report `running` for a moment after the output closes.
-async fn exit_code(docker: &Docker, exec_id: &str) -> Result<i64, String> {
-	let deadline = tokio::time::Instant::now() + EXIT_WAIT;
-	loop {
-		let info = docker
-			.inspect_exec(exec_id)
-			.await
-			.map_err(|e| format!("inspect exec: {e}"))?;
-		if info.running != Some(true) {
-			return info
-				.exit_code
-				.ok_or_else(|| "exec exit code unavailable".to_owned());
-		}
-		if tokio::time::Instant::now() >= deadline {
-			return Err("exec still running after its output closed".to_owned());
-		}
-		tokio::time::sleep(Duration::from_millis(100)).await;
-	}
 }
 
 // ----- container ------------------------------------------------------------------------
