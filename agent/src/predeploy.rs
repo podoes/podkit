@@ -2,6 +2,7 @@
 //! the service starts. The container gets the service's variables, networks, limits and egress
 //! policy, and nothing else: no ports, routing labels, volumes or health check.
 
+use proto::names;
 use std::collections::VecDeque;
 use std::time::Duration;
 
@@ -22,7 +23,7 @@ pub const MAX_TIMEOUT_SECS: u32 = 3600;
 /// One name per service, so a run never starts beside one left over from an earlier deploy:
 /// the leftover is removed first.
 fn container_name(service: &str) -> String {
-	format!("podkit-predeploy-{service}")
+	names::Helper::Predeploy(service).name()
 }
 
 pub(crate) fn validate(predeploy: &PreDeploy) -> Result<(), String> {

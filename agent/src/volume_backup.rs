@@ -12,6 +12,7 @@
 //! future when the client disconnects, so the helper container and every temp
 //! file are owned by guards.
 
+use proto::names;
 use std::fs::File;
 use std::io::{self, BufReader, Write};
 use std::path::{Component, PathBuf};
@@ -26,18 +27,20 @@ use bytes::Bytes;
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use futures_util::{StreamExt, stream};
-use proto::{Event, Stream, UploadPartsRequest, VolumeDumpRequest, VolumeRestoreRequest};
+use proto::{Event, UploadPartsRequest, VolumeDumpRequest, VolumeRestoreRequest};
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 use tokio::sync::mpsc;
 use tokio_util::io::ReaderStream;
 
 use crate::Ctx;
+use crate::backup::system_log;
 use crate::backup::{
 	StderrLines, TempFile, backups_dir, body_prefix, create_private_file, drain_output, exec_sh,
 	exit_code, exit_failure, hex, http_error, inflate,
 };
 use crate::model_download::{ensure_image, valid_ref};
+use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman};
 
 /// Small and ships `sleep` and `find`.
@@ -166,21 +169,13 @@ fn parse_size(field: &[u8]) -> u64 {
 
 // --- helper container ---
 
-/// Force-removes the helper container when the call ends or is cancelled.
-pub(crate) struct Helper {
-	pub(crate) podman: Podman,
-	pub(crate) name: String,
-}
-
-impl Drop for Helper {
-	fn drop(&mut self) {
-		let (podman, name) = (self.podman.clone(), std::mem::take(&mut self.name));
-		tokio::spawn(async move {
-			if let Err(e) = podman.remove(&name).await {
-				tracing::warn!(container = %name, error = %e, "removing volume helper failed");
-			}
-		});
-	}
+/// Force-removes the helper container `name` when the call ends or is cancelled.
+pub(crate) fn helper_guard(podman: Podman, name: &str) -> OneOff {
+	let mut guard = OneOff::new(podman, |name, e| {
+		tracing::warn!(container = %name, error = %e, "removing volume helper failed");
+	});
+	guard.arm(name.to_owned());
+	guard
 }
 
 /// A client for the long archive calls: the shared one gives up after 15 minutes.
@@ -199,7 +194,7 @@ async fn start_helper(
 	volume: &str,
 	read_only: bool,
 	tx: &mpsc::Sender<Event>,
-) -> Result<Helper, String> {
+) -> Result<OneOff, String> {
 	let podman = ctx.podman();
 	ensure_image(&podman, IMAGE, tx).await?;
 	// A helper left by a crashed agent would hold the name.
@@ -220,24 +215,12 @@ async fn start_helper(
 		})
 		.await
 		.map_err(|e| format!("helper create failed: {e}"))?;
-	let guard = Helper {
-		podman: podman.clone(),
-		name: name.to_owned(),
-	};
+	let guard = helper_guard(podman.clone(), name);
 	podman
 		.start(name)
 		.await
 		.map_err(|e| format!("helper start failed: {e}"))?;
 	Ok(guard)
-}
-
-async fn log(tx: &mpsc::Sender<Event>, line: String) -> Result<(), String> {
-	tx.send(Event::Log {
-		stream: Stream::System,
-		line,
-	})
-	.await
-	.map_err(|_| "client disconnected".to_owned())
 }
 
 fn check_volume(volume: &str) -> Result<(), String> {
@@ -331,9 +314,9 @@ async fn dump_inner(
 	// Opened here, not in the blocking task, so dropping this future always leaves nothing to delete late.
 	let file = create_private_file(&guard.path).await?.into_std().await;
 
-	let name = format!("podkit-volbk-{}", req.backup_id);
+	let name = names::Helper::VolumeBackup(req.backup_id).name();
 	let _helper = start_helper(ctx, &name, &req.volume, true, tx).await?;
-	log(tx, format!("archiving {} read-only", req.volume)).await?;
+	system_log(tx, format!("archiving {} read-only", req.volume)).await?;
 
 	let options = DownloadFromContainerOptionsBuilder::default()
 		.path(&format!("{MOUNT}/."))
@@ -480,7 +463,7 @@ async fn upload_parts_inner(
 			match put_part(ctx, &path, url, *offset, *n).await {
 				Ok(etag) => break etag,
 				Err(e) if attempt < PART_ATTEMPTS => {
-					log(
+					system_log(
 						tx,
 						format!(
 							"part {} failed ({e}); retrying ({attempt}/{PART_ATTEMPTS})",
@@ -495,7 +478,7 @@ async fn upload_parts_inner(
 			}
 		};
 		etags.push(etag);
-		log(tx, format!("uploaded part {}/{}", i + 1, ranges.len())).await?;
+		system_log(tx, format!("uploaded part {}/{}", i + 1, ranges.len())).await?;
 	}
 	Ok(etags)
 }
@@ -543,7 +526,7 @@ async fn restore_inner(
 	let seq = crate::backup::next_restore_seq();
 	let guard = TempFile::new(dir.join(format!("{seq}.volume-restore")));
 
-	log(tx, "downloading the archive".to_owned()).await?;
+	system_log(tx, "downloading the archive".to_owned()).await?;
 	let sha256 = download_to(ctx, &req.url, &guard.path).await?;
 	// Nothing in the volume is touched before the archive is known to be whole.
 	if !sha256.eq_ignore_ascii_case(&req.sha256) {
@@ -570,11 +553,11 @@ pub(crate) async fn extract(
 		.await
 		.map_err(|e| format!("volume {volume} setup failed: {e}"))?;
 	let docker = long_docker(ctx)?;
-	let name = format!("podkit-volrs-{seq}");
+	let name = names::Helper::VolumeRestore(seq).name();
 	let _helper = start_helper(ctx, &name, volume, false, tx).await?;
 
 	if wipe {
-		log(tx, format!("emptying {volume}")).await?;
+		system_log(tx, format!("emptying {volume}")).await?;
 		let script = format!("find {MOUNT} -mindepth 1 -delete");
 		let exec = exec_sh(&docker, &name, script, false).await?;
 		let mut stderr = StderrLines::default();
@@ -585,7 +568,7 @@ pub(crate) async fn extract(
 		}
 	}
 
-	log(tx, format!("extracting into {volume}")).await?;
+	system_log(tx, format!("extracting into {volume}")).await?;
 	let (chunks, decoder) = inflate_file(path)?;
 	let body = stream::unfold(chunks, |mut rx| async move {
 		rx.recv().await.map(|item| (item, rx))

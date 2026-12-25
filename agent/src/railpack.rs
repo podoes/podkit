@@ -8,6 +8,7 @@
 //! a Dockerfile build puts it. Its layers and the package caches of Railpack's steps live in
 //! the volume [`CACHE_VOLUME`], which a build with the cache off ignores.
 
+use proto::names;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -19,6 +20,7 @@ use tokio::sync::mpsc;
 use tokio_util::io::ReaderStream;
 
 use crate::deploy::log;
+use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman, PodmanError};
 
 /// Pinned: an upgrade is a code change, built against a real app first. The planner and the
@@ -28,8 +30,6 @@ pub const RAILPACK_IMAGE: &str = "ghcr.io/railwayapp/railpack-frontend:v0.45.0";
 pub const BUILDKIT_IMAGE: &str = "docker.io/moby/buildkit:v0.35.1";
 /// Holds `BuildKit`'s layers and caches between builds.
 pub const CACHE_VOLUME: &str = "podkit-railpack-cache";
-/// Name prefix of the containers a build starts; [`sweep`] removes what a crash left.
-pub const NAME_PREFIX: &str = "podkit-build-";
 /// How long one step may run.
 const STEP_TIMEOUT: Duration = Duration::from_mins(30);
 /// `railpack prepare` exits with this when the failure says nothing about the app (a download
@@ -137,7 +137,8 @@ pub async fn build(
 
 fn container_name(role: &str) -> String {
 	format!(
-		"{NAME_PREFIX}{role}-{}-{}",
+		"{}{role}-{}-{}",
+		names::BUILD_PREFIX,
 		std::process::id(),
 		COUNTER.fetch_add(1, Ordering::Relaxed)
 	)
@@ -266,23 +267,6 @@ struct Step {
 	tail: String,
 }
 
-/// Removes a step's container when the build is cancelled half way.
-struct Guard {
-	podman: Podman,
-	name: String,
-}
-
-impl Drop for Guard {
-	fn drop(&mut self) {
-		let (podman, name) = (self.podman.clone(), std::mem::take(&mut self.name));
-		if let Ok(handle) = tokio::runtime::Handle::try_current() {
-			handle.spawn(async move {
-				let _ = podman.remove(&name).await;
-			});
-		}
-	}
-}
-
 /// Runs one container to its end, sending what it prints to the deployment log.
 async fn run_step(
 	podman: &Podman,
@@ -290,10 +274,9 @@ async fn run_step(
 	tx: &mpsc::Sender<Event>,
 ) -> Result<Step, String> {
 	let name = spec.name.clone();
-	let _guard = Guard {
-		podman: podman.clone(),
-		name: name.clone(),
-	};
+	// Removed when the build is cancelled half way.
+	let mut guard = OneOff::new(podman.clone(), |_, _| {});
+	guard.arm(name.clone());
 	let run = async {
 		podman
 			.create_container(spec)
@@ -384,7 +367,7 @@ async fn emit_line(
 
 /// Removes the containers a build left behind when the agent stopped. Run once at start-up.
 pub async fn sweep(podman: &Podman) {
-	match podman.list(NAME_PREFIX).await {
+	match podman.list(names::BUILD_PREFIX).await {
 		Ok(containers) => {
 			for c in containers {
 				if let Some(name) = crate::podman::summary_name(&c) {

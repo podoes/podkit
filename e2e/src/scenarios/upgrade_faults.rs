@@ -12,9 +12,10 @@ use super::pitr::{
 	ACCESS_KEY, BUCKET, SECRET_KEY, archived, base_stored, create, database_ids, db_path, psql,
 	remove, restore, rfc3339_now, running,
 };
-use super::proxy::AGENT;
+
 use super::upgrade::{ended, version};
 use crate::ctx::{Ctx, until};
+use crate::remote::{AS_PODKIT, IN_PODKIT_SESSION, line};
 
 /// Enough rows that the copy lasts some seconds on the lab's two cores.
 const ROWS: &str = "2000000";
@@ -103,9 +104,9 @@ async fn kill_agent_mid_copy(ctx: &Ctx, id: &str) -> Result<()> {
 	ctx.nodes
 		.ssh(
 			"server",
-			&format!(
-				"cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait --expand-environment=no \
-				 /run/current-system/sw/bin/sh -c '{script}'"
+			&line(
+				IN_PODKIT_SESSION,
+				&["/run/current-system/sw/bin/sh", "-c", &script],
 			),
 		)
 		.await
@@ -120,7 +121,7 @@ async fn kill_server_swapped(ctx: &Ctx, id: &str) -> Result<()> {
 		.ssh(
 			"server",
 			&format!(
-				"{AGENT} kill --signal=SIGKILL podkit-server.service && psql -h 127.0.0.1 -U podkit -d podkit -tAc \
+				"{AS_PODKIT} systemctl --user kill --signal=SIGKILL podkit-server.service && psql -h 127.0.0.1 -U podkit -d podkit -tAc \
 				 \"SELECT phase FROM database_upgrades WHERE database_id = {id} ORDER BY id DESC LIMIT 1\""
 			),
 		)

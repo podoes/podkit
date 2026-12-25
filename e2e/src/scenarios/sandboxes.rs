@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 
 use super::common::{SHELL_IMAGE, local_server};
 use super::containers::podman;
-use super::proxy::AGENT;
 use crate::ctx::{Ctx, until};
+use crate::remote::AS_PODKIT;
 
 const NODE: &str = "server";
 const LIFETIME_S: u64 = 60;
@@ -103,7 +103,9 @@ async fn lifetime(ctx: &Ctx, server: &Value, made: &mut Vec<String>) -> Result<(
 	ctx.nodes
 		.ssh(
 			NODE,
-			&format!("{AGENT} stop podkit-server.service podkit-agent.service"),
+			&format!(
+				"{AS_PODKIT} systemctl --user stop podkit-server.service podkit-agent.service"
+			),
 		)
 		.await?;
 	let ended = until(
@@ -119,7 +121,9 @@ async fn lifetime(ctx: &Ctx, server: &Value, made: &mut Vec<String>) -> Result<(
 		.nodes
 		.ssh(
 			NODE,
-			&format!("{AGENT} start podkit-agent.service podkit-server.service"),
+			&format!(
+				"{AS_PODKIT} systemctl --user start podkit-agent.service podkit-server.service"
+			),
 		)
 		.await;
 	ended?;

@@ -5,6 +5,7 @@
 //! `garage json-api`, and a request is made from a throwaway container on the bucket's network,
 //! as a probe is.
 
+use proto::names;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -12,7 +13,7 @@ use std::time::Duration;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use bollard::Docker;
-use bollard::exec::{CreateExecOptions, StartExecResults};
+use bollard::exec::CreateExecOptions;
 use futures_util::StreamExt;
 use proto::bucket::{
 	BucketRequest, BucketResponse, BucketSetup, BucketState, MAX_OBJECT_BYTES, S3_PORT,
@@ -20,7 +21,7 @@ use proto::bucket::{
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt;
 
-use crate::backup::exit_code;
+use crate::backup::{exec_start, finish_exec};
 use crate::model_download::IMAGE;
 use crate::podman::{ContainerSpec, Podman};
 
@@ -57,49 +58,28 @@ async fn admin(
 	endpoint: &str,
 	payload: &Value,
 ) -> Result<Value, String> {
-	let created = docker
-		.create_exec(
-			container,
-			CreateExecOptions::<String> {
-				attach_stdin: Some(true),
-				attach_stdout: Some(true),
-				attach_stderr: Some(true),
-				cmd: Some(
-					["/garage", "json-api", endpoint, "-"]
-						.map(str::to_owned)
-						.to_vec(),
-				),
-				..Default::default()
-			},
-		)
-		.await
-		.map_err(|e| format!("create exec in {container}: {e}"))?;
-	let StartExecResults::Attached {
-		mut output,
-		mut input,
-	} = docker
-		.start_exec(&created.id, None)
-		.await
-		.map_err(|e| format!("start exec in {container}: {e}"))?
-	else {
-		return Err("exec started detached".to_owned());
+	let options = CreateExecOptions {
+		attach_stdin: Some(true),
+		attach_stdout: Some(true),
+		attach_stderr: Some(true),
+		cmd: Some(
+			["/garage", "json-api", endpoint, "-"]
+				.map(str::to_owned)
+				.to_vec(),
+		),
+		..Default::default()
 	};
-	input
+	let mut exec = exec_start(docker, container, options).await?;
+	exec.input
 		.write_all(payload.to_string().as_bytes())
 		.await
 		.map_err(|e| format!("cannot write to garage: {e}"))?;
-	input
+	exec.input
 		.shutdown()
 		.await
 		.map_err(|e| format!("cannot write to garage: {e}"))?;
-	let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
-	while let Some(item) = output.next().await {
-		match item.map_err(|e| format!("exec stream: {e}"))? {
-			bollard::container::LogOutput::StdErr { message } => stderr.extend_from_slice(&message),
-			other => stdout.extend_from_slice(&other.into_bytes()),
-		}
-	}
-	if exit_code(docker, &created.id).await? != 0 {
+	let (code, stdout, stderr) = finish_exec(docker, &exec.id, exec.output).await?;
+	if code != 0 {
 		let stderr = String::from_utf8_lossy(&stderr);
 		let reason = stderr
 			.lines()
@@ -316,22 +296,12 @@ pub async fn request(
 	network: &str,
 	request: &BucketRequest,
 ) -> Result<BucketResponse, String> {
-	if podman
-		.inspect_image(IMAGE)
-		.await
-		.map_err(|e| format!("image check failed: {e}"))?
-		.is_none()
-	{
-		let mut pull = std::pin::pin!(podman.pull_image(IMAGE));
-		while let Some(item) = pull.next().await {
-			item.map_err(|e| format!("image pull failed: {e}"))?;
-		}
+	podman.pull_if_missing(IMAGE).await?;
+	let name = names::Helper::BucketIo {
+		pid: std::process::id(),
+		seq: COUNTER.fetch_add(1, Ordering::Relaxed),
 	}
-	let name = format!(
-		"podkit-bucket-io-{}-{}",
-		std::process::id(),
-		COUNTER.fetch_add(1, Ordering::Relaxed)
-	);
+	.name();
 	let io: PathBuf = dir.join("bucket-io").join(&name);
 	let result = tokio::time::timeout(REQUEST_TIMEOUT, run(podman, &io, &name, network, request))
 		.await
@@ -506,3 +476,6 @@ mod tests {
 		assert!(!ok("POST", "http://podkit-bucket-7:3900/media"));
 	}
 }
+
+#[cfg(test)]
+mod exec_tests;

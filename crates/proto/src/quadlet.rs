@@ -86,7 +86,7 @@ pub struct Options<'a> {
 /// The unit name (without suffix) of a podkit service: `app-1` becomes `podkit-app-1`.
 #[must_use]
 pub fn unit_base(service: &str) -> String {
-	format!("podkit-{service}")
+	crate::names::service(service)
 }
 
 /// The container unit of replica `index` (0 is the first) of `service`.

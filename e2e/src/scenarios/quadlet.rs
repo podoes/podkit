@@ -13,20 +13,19 @@ use super::common::{create_app, expect_page, server_active};
 use super::containers::podman;
 use super::servers::enroll;
 use crate::ctx::Ctx;
+use crate::remote::{AS_PODKIT, line};
 
 const NODE: &str = "rootless";
 const PORT: u16 = 8081;
 
-/// Runs `script` (no single quotes in it) as the `podkit` user with its systemd bus in reach.
+/// Runs `script` as the `podkit` user with its systemd bus in reach.
 async fn as_podkit(ctx: &Ctx, script: &str) -> Result<String> {
-	ctx.nodes
-		.ssh(
-			NODE,
-			&format!(
-				"cd /tmp && runuser -u podkit -- env HOME=/home/podkit XDG_RUNTIME_DIR=/run/user/1000 sh -c 'set -e; {script}'"
-			),
-		)
-		.await
+	let script = format!("set -e; {script}");
+	let cmd = line(
+		AS_PODKIT,
+		&["env", "HOME=/home/podkit", "sh", "-c", &script],
+	);
+	ctx.nodes.ssh(NODE, &cmd).await
 }
 
 pub async fn export_live(ctx: &Ctx) -> Result<()> {

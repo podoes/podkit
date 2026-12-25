@@ -130,8 +130,7 @@ async fn prove(ctx: &Ctx, project: &str, server: &Value, target: &Value) -> Resu
 			"CREATE TEMP TABLE out (line text); COPY out FROM PROGRAM \
 			 'psql postgres://podkit:rotated-e2e-password@{host}:6432/podkit -Atc \"SELECT 7\"'; \
 			 SELECT line FROM out"
-		)
-		.replace('"', "\\\""),
+		),
 	)
 	.await?;
 	ensure!(

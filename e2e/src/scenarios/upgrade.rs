@@ -87,7 +87,7 @@ async fn prove(ctx: &Ctx, project: &str, server: &Value) -> Result<()> {
 		"CREATE TABLE zz_lookup (v int PRIMARY KEY)",
 		"INSERT INTO zz_lookup VALUES (1)",
 		"CREATE FUNCTION known(x int) RETURNS boolean LANGUAGE sql \
-		 AS \\$\\$ SELECT EXISTS (SELECT 1 FROM public.zz_lookup WHERE v = x) \\$\\$",
+		 AS $$ SELECT EXISTS (SELECT 1 FROM public.zz_lookup WHERE v = x) $$",
 		"CREATE TABLE aa_items (x int CHECK (public.known(x)))",
 		"INSERT INTO aa_items VALUES (1)",
 	] {

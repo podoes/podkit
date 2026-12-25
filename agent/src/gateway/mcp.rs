@@ -14,6 +14,7 @@
 //! UI can show what a server offers (the host cannot reach containers on
 //! rootless Podman).
 
+use proto::names;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -22,14 +23,15 @@ use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use futures_util::StreamExt;
-use proto::{Event, GATEWAY_HOST, GATEWAY_PORT, GatewayMcpToolsRequest, Stream};
+use proto::{Event, GATEWAY_HOST, GATEWAY_PORT, GatewayMcpToolsRequest};
 use tokio::sync::mpsc;
 
+use super::follow;
 use super::meter::Tokens;
 use super::{Failure, Gateway, MAX_REQUEST_BYTES, NOT_FORWARDED, api_key, hash_key};
 use crate::ingress::NETWORK;
 use crate::model_download::IMAGE;
+use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman};
 
 /// `ANY /mcp/<name>[/rest]`.
@@ -255,23 +257,6 @@ fn container_spec(req: &GatewayMcpToolsRequest, name: &str) -> ContainerSpec {
 	}
 }
 
-/// Removes the container when the stream ends or the client goes away.
-struct Cleanup {
-	podman: Podman,
-	name: String,
-}
-
-impl Drop for Cleanup {
-	fn drop(&mut self) {
-		let (podman, name) = (self.podman.clone(), std::mem::take(&mut self.name));
-		tokio::spawn(async move {
-			if let Err(e) = podman.remove(&name).await {
-				tracing::warn!(container = %name, error = %e, "removing MCP tools container failed");
-			}
-		});
-	}
-}
-
 /// Runs the walk, sending the line the container printed on `tx` and one
 /// terminal event.
 pub async fn tools(podman: Podman, req: GatewayMcpToolsRequest, tx: mpsc::Sender<Event>) {
@@ -290,71 +275,24 @@ async fn execute(
 	tx: &mpsc::Sender<Event>,
 ) -> Result<(), String> {
 	validate(req)?;
-	if podman
-		.inspect_image(IMAGE)
-		.await
-		.map_err(|e| format!("image check failed: {e}"))?
-		.is_none()
-	{
-		let mut pull = std::pin::pin!(podman.pull_image(IMAGE));
-		while let Some(item) = pull.next().await {
-			item.map_err(|e| format!("image pull failed: {e}"))?;
-		}
+	podman.pull_if_missing(IMAGE).await?;
+	let name = names::Helper::Mcp {
+		pid: std::process::id(),
+		seq: COUNTER.fetch_add(1, Ordering::Relaxed),
 	}
-	let name = format!(
-		"podkit-mcp-{}-{}",
-		std::process::id(),
-		COUNTER.fetch_add(1, Ordering::Relaxed)
-	);
-	let _cleanup = Cleanup {
-		podman: podman.clone(),
-		name: name.clone(),
-	};
+	.name();
+	// Removed when the stream ends or the client goes away.
+	let mut cleanup = OneOff::new(podman.clone(), |name, e| {
+		tracing::warn!(container = %name, error = %e, "removing MCP tools container failed");
+	});
+	cleanup.arm(name.clone());
 	// Up to 11 requests of `timeout_s` each is the script's worst case.
 	tokio::time::timeout(
 		Duration::from_secs(u64::from(req.timeout_s) * 3) + SLACK,
-		run_container(podman, req, &name, tx),
+		follow(podman, container_spec(req, &name), "MCP", tx),
 	)
 	.await
 	.unwrap_or_else(|_| Err("the MCP container did not finish".to_owned()))
-}
-
-async fn run_container(
-	podman: &Podman,
-	req: &GatewayMcpToolsRequest,
-	name: &str,
-	tx: &mpsc::Sender<Event>,
-) -> Result<(), String> {
-	podman
-		.create_container(container_spec(req, name))
-		.await
-		.map_err(|e| format!("MCP create failed: {e}"))?;
-	podman
-		.start(name)
-		.await
-		.map_err(|e| format!("MCP start failed: {e}"))?;
-	let mut pending = String::new();
-	let mut logs = std::pin::pin!(podman.logs(name, None, true));
-	while let Some(item) = logs.next().await {
-		let chunk = item.map_err(|e| format!("reading MCP output failed: {e}"))?;
-		pending.push_str(&String::from_utf8_lossy(chunk.as_ref()));
-		while let Some(end) = pending.find('\n') {
-			let line: String = pending.drain(..=end).collect();
-			let line = line.trim_end().to_owned();
-			if !line.is_empty()
-				&& tx
-					.send(Event::Log {
-						stream: Stream::Stdout,
-						line,
-					})
-					.await
-					.is_err()
-			{
-				return Ok(());
-			}
-		}
-	}
-	Ok(())
 }
 
 #[cfg(test)]

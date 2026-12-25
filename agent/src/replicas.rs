@@ -6,16 +6,7 @@
 /// Most replicas of one service.
 pub const MAX_REPLICAS: u32 = 10;
 
-/// The container name of replica `index` (0-based). The first keeps the name a single
-/// container always had, so a service scaled down to one is not renamed.
-#[must_use]
-pub fn name(service: &str, instance_id: i64, index: usize) -> String {
-	if index == 0 {
-		format!("podkit-{service}-{instance_id}")
-	} else {
-		format!("podkit-{service}-{instance_id}-r{}", index + 1)
-	}
-}
+pub use proto::names::replica as name;
 
 /// Whether `rest` (a container name after `podkit-{service}-`) is an instance of the
 /// service: the instance id, then `-r{n}` for a replica after the first.

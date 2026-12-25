@@ -5,6 +5,7 @@
 
 mod bootstrap;
 mod ctx;
+mod remote;
 mod scenarios;
 
 use std::process::ExitCode;

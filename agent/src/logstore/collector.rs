@@ -11,6 +11,7 @@
 //! lost; one stored but not saved in the cursor file is skipped by the timestamp check, so
 //! a restart never stores a line twice.
 
+use proto::names;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -85,7 +86,7 @@ pub async fn scan(podman: &Podman, store: &Arc<LogStore>, active: &Ids, drained:
 		let Some(svc) = summary
 			.labels
 			.as_ref()
-			.and_then(|l| l.get("podkit.service"))
+			.and_then(|l| l.get(names::SERVICE_LABEL))
 			.filter(|s| valid_service(s) && resource_of(s).is_some())
 		else {
 			continue;

@@ -11,6 +11,7 @@
 //!
 //! [`wait`] follows both until one decides, and [`decide`] is the whole decision.
 
+use proto::names;
 use std::io;
 use std::path::Path;
 use std::time::Duration;
@@ -34,8 +35,6 @@ const EVENT_WITHIN: Duration = Duration::from_secs(5);
 /// The label that makes a revision a canary; a container that carries it outside a deploy is
 /// left over.
 pub const LABEL: &str = "podgate.canary";
-/// The label every container podkit runs carries; the sweep only touches those.
-const SERVICE_LABEL: &str = "podkit.service";
 
 /// The canary revision of a deployment: the revision of its final containers with a `c`.
 #[must_use]
@@ -47,17 +46,13 @@ pub fn revision(instance_id: i64) -> String {
 /// ([`crate::replicas::is_instance`]): the canary is not what a later deploy replaces.
 #[must_use]
 pub fn name(service: &str, instance_id: i64, index: usize) -> String {
-	if index == 0 {
-		format!("podkit-{service}-canary-{instance_id}")
-	} else {
-		format!("podkit-{service}-canary-{instance_id}-r{}", index + 1)
-	}
+	names::canary(service, instance_id, index)
 }
 
 /// podgate's app id of `service`.
 #[must_use]
 pub fn app_id(service: &str) -> String {
-	format!("podkit-{service}")
+	names::service(service)
 }
 
 /// The value of `podgate.canary`: every field is required and none may be added.
@@ -354,7 +349,7 @@ pub async fn wait(
 /// with the agent, and podgate would keep ramping a revision nobody judges.
 pub async fn sweep(podman: &Podman, supervisor: &Supervisor) {
 	let left = match podman
-		.containers_with_labels(&[LABEL.to_owned(), SERVICE_LABEL.to_owned()])
+		.containers_with_labels(&[LABEL.to_owned(), names::SERVICE_LABEL.to_owned()])
 		.await
 	{
 		Ok(left) => left,

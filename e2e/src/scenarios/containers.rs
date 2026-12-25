@@ -3,6 +3,7 @@
 use anyhow::Result;
 
 use crate::ctx::{Ctx, until};
+use crate::remote::{AS_PODKIT, IN_PODKIT_SESSION, line};
 
 pub const TRAEFIK: &str = "podkit-traefik";
 pub const PODGATE: &str = "podkit-podgate";
@@ -13,26 +14,20 @@ pub async fn podman(ctx: &Ctx, node: &str, args: &str) -> Result<String> {
 	let cmd = if node == "rootful" {
 		format!("podman {args}")
 	} else {
-		format!(
-			"cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) podman {args}"
-		)
+		format!("{AS_PODKIT} podman {args}")
 	};
 	ctx.nodes.ssh(node, &cmd).await
 }
 
 /// Runs `script` with `sh -c` inside `container` on `node` and returns its stdout. The rootless
-/// agent's containers live in the `podkit` user's systemd session, which `podman exec` must be
-/// part of to join the container's cgroup. systemd would put its own values in place of `${…}`.
+/// agent's containers live in the `podkit` user's systemd session.
 pub async fn exec(ctx: &Ctx, node: &str, container: &str, script: &str) -> Result<String> {
-	let quoted = format!("'{}'", script.replace('\'', r"'\''"));
-	let cmd = if node == "rootful" {
-		format!("podman exec {container} sh -c {quoted}")
+	let (prefix, podman) = if node == "rootful" {
+		("", "podman")
 	} else {
-		format!(
-			"cd /tmp && systemd-run --user --machine=podkit@ --quiet --pipe --wait --expand-environment=no \
-			 /run/current-system/sw/bin/podman exec {container} sh -c {quoted}"
-		)
+		(IN_PODKIT_SESSION, "/run/current-system/sw/bin/podman")
 	};
+	let cmd = line(prefix, &[podman, "exec", container, "sh", "-c", script]);
 	ctx.nodes.ssh(node, &cmd).await
 }
 
