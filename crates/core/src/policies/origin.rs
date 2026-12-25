@@ -166,11 +166,17 @@ pub async fn record_facts(
 }
 
 /// What the deployment `deployment` goes back to ran with: the last one of the application
-/// that ran the same image.
+/// that ran the same image. One marked as run before there were records (`*`) keeps everything
+/// only until the application has a real record; then it keeps `origin`, its image or
+/// repository and builder image.
 ///
 /// # Errors
 /// Database failures only.
-pub async fn ran_before(db: &PgPool, deployment: &Deployment) -> Result<Vec<String>, sqlx::Error> {
+pub async fn ran_before(
+	db: &PgPool,
+	deployment: &Deployment,
+	origin: &[String],
+) -> Result<Vec<String>, sqlx::Error> {
 	let Some(tag) = &deployment.image_tag else {
 		return Ok(Vec::new());
 	};
@@ -184,5 +190,16 @@ pub async fn ran_before(db: &PgPool, deployment: &Deployment) -> Result<Vec<Stri
 	.bind(deployment.id.0)
 	.fetch_optional(db)
 	.await?;
-	Ok(facts.unwrap_or_default())
+	let facts = facts.unwrap_or_default();
+	if !facts.iter().any(|f| f == super::EVERYTHING) {
+		return Ok(facts);
+	}
+	let recorded: bool = sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM policy_ran WHERE service = $1 AND NOT $2 = ANY(facts))",
+	)
+	.bind(format!("app-{}", deployment.application_id))
+	.bind(super::EVERYTHING)
+	.fetch_one(db)
+	.await?;
+	Ok(if recorded { origin.to_vec() } else { facts })
 }

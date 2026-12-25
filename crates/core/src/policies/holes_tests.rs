@@ -1118,3 +1118,144 @@ async fn what_ran_before_records_is_kept_once_and_recorded(db: PgPool) {
 			.unwrap();
 	assert!(!recorded.contains(&"*".to_owned()), "{recorded:?}");
 }
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_release_from_before_records_keeps_only_its_image_once_there_are_some(db: PgPool) {
+	let f = Fx::new(db).await;
+	serve_agent(&f.state);
+	let app = f.app("shop", "nginx:1").await;
+	let (old, result) = f.deploy(app).await;
+	result.unwrap();
+	f.run_sql("DELETE FROM policy_ran", &[]).await;
+	f.run_sql(
+		"UPDATE deployments SET policy_facts = NULL, policy_origin = NULL, deployed_config = NULL",
+		&[],
+	)
+	.await;
+	upgrade(&f).await;
+	f.run_sql(
+		"UPDATE applications SET image = 'nginx:2' WHERE id = $1",
+		&[app],
+	)
+	.await;
+	f.deploy(app).await.1.unwrap();
+	// Saved while there was no rule, and never deployed.
+	let volume = f.host_volume().await;
+	crate::volumes::service::attach(
+		&f.db,
+		f.user,
+		f.team(),
+		f.project(),
+		ApplicationId(app),
+		crate::ids::VolumeId(volume),
+		"/media",
+		false,
+	)
+	.await
+	.unwrap();
+	f.rule(Rule::NoPrivilegedContainerOptions, &[]).await;
+
+	let old = deployments::find_by_id(&f.db, old.id)
+		.await
+		.unwrap()
+		.unwrap();
+	blocked(
+		&f.again(app, &old).await.unwrap_err(),
+		Rule::NoPrivilegedContainerOptions,
+	);
+	f.run_sql(
+		"DELETE FROM volume_mounts WHERE application_id = $1",
+		&[app],
+	)
+	.await;
+	f.again(app, &old).await.expect("rollback");
+}
+
+async fn usernames(f: &Fx, app: ApplicationId) -> Vec<String> {
+	crate::access_rules::usernames(&f.db, app).await.unwrap()
+}
+
+/// A git application with an allow list and the user `ada`.
+async fn protected_site(f: &Fx) -> i64 {
+	let app = f
+		.created(
+			"applications",
+			json!({ "name": "site", "slug": "site", "server_id": f.server,
+				"container_port": 80, "repo_url": "https://git.example.test/site.git" }),
+		)
+		.await;
+	f.save_access(app, "10.0.0.0/8", "").await.unwrap();
+	crate::access_rules::service::set_password(
+		&f.db,
+		f.user,
+		f.team(),
+		f.project(),
+		ApplicationId(app),
+		"ada",
+		"long enough password",
+	)
+	.await
+	.unwrap();
+	app
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_refused_deploy_leaves_a_previews_protection(db: PgPool) {
+	let f = Fx::new(db).await;
+	let seen = serve_agent(&f.state);
+	let app = protected_site(&f).await;
+	let (_, copy) = preview_of(&f, app, 601, 1, false).await;
+	// The source opens to everyone, and a rule refuses an open preview.
+	crate::access_rules::service::remove_user(
+		&f.db,
+		f.user,
+		f.team(),
+		f.project(),
+		ApplicationId(app),
+		"ada",
+	)
+	.await
+	.unwrap();
+	f.save_access(app, "", "").await.unwrap();
+	f.rule(Rule::RequireAccessRulesOnPublicApps, &[]).await;
+
+	let refused = f.deploy(copy.0).await.1.unwrap_err();
+	blocked(&refused, Rule::RequireAccessRulesOnPublicApps);
+	assert_eq!(sent(&seen), 0);
+	assert_eq!(usernames(&f, copy).await, ["ada"]);
+	let rules = crate::access_rules::rules(&f.db, copy).await.unwrap();
+	assert_eq!(rules.unwrap().allow_cidrs, ["10.0.0.0/8"]);
+
+	// An admitted one takes the source's rules.
+	f.run_sql("DELETE FROM policy_rules", &[]).await;
+	f.deploy(copy.0).await.1.unwrap();
+	assert_eq!(usernames(&f, copy).await, Vec::<String>::new());
+	assert_eq!(sent(&seen), 1);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_preview_that_is_no_longer_a_forks_offers_no_login(db: PgPool) {
+	let f = Fx::new(db).await;
+	let app = protected_site(&f).await;
+	let (id, copy) = preview_of(&f, app, 601, 1, true).await;
+	let offered = async || {
+		crate::previews::find_by_id(&f.db, id)
+			.await
+			.unwrap()
+			.unwrap()
+			.has_password
+	};
+	assert!(offered().await);
+	f.run_sql(
+		"UPDATE previews SET from_fork = FALSE WHERE id = $1",
+		&[id.0],
+	)
+	.await;
+
+	crate::previews::protect_again(&f.state, copy)
+		.await
+		.unwrap();
+
+	assert!(!offered().await, "a login that opens nothing is offered");
+	assert_eq!(usernames(&f, copy).await, ["ada"]);
+}

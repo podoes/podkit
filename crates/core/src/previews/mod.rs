@@ -229,7 +229,7 @@ pub async fn pin_for_application(
 	.map(|p| p.pin()))
 }
 
-pub use protect::{PREVIEW_USER, protect, protect_again};
+pub use protect::{PREVIEW_USER, access_of, protect, protect_again};
 
 const COLUMNS: &str = "id, team_id, project_id, application_id, number, title, head_sha, head_ref,
 	head_repo, from_fork, approved, approved_sha, state, detail, environment_id, preview_application_id, url,

@@ -103,6 +103,8 @@ The kinds are `application`, `database`, `stack`, `bucket`, `model`, `cron_task`
 
 ## Limits
 
+- The first re-run of something that ran before the upgrade to 0.3.0 uses the settings saved
+  before it, and is not judged.
 - A `FROM` line in a Dockerfile, the images Nixpacks and Railpack choose, and git submodules are
   not checked.
 - `upload` applications (`podkit up`) have no git host. Their builder image is checked.

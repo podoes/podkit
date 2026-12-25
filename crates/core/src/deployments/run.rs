@@ -123,7 +123,7 @@ pub async fn run(
 	// What a re-run goes back to is read before this deployment names an image of its own.
 	let keep = if rerun {
 		Some(
-			policies::origin::ran_before(&state.db, &deployment)
+			policies::origin::ran_before(&state.db, &deployment, &origin.facts)
 				.await
 				.map_err(|e| db_failure(&e))?,
 		)
@@ -175,9 +175,6 @@ pub async fn run(
 	// on another server, the image is moved here first, the way a remote build's is.
 	bring_promoted_image(state, team, &deployment, &server, cancel, log).await?;
 
-	previews::protect_again(state, application.id)
-		.await
-		.map_err(|e| failed(e.to_string()))?;
 	let (mut spec, notes) = build_spec(state, &application, &deployment, &server).await?;
 	let configured = predeploy::settings(&state.db, application.id)
 		.await
@@ -218,6 +215,11 @@ pub async fn run(
 	let admitted =
 		crate::quotas::guard::app(&state.db, team, &spec, &origin.facts, keep.as_deref()).await;
 	let admitted = admitted.map_err(|e| failed(e.to_string()))?;
+	// Only an admitted deploy changes who may reach a preview: a refused one leaves it as it
+	// was. The spec already carries the rules that are written here.
+	previews::protect_again(state, application.id)
+		.await
+		.map_err(|e| failed(e.to_string()))?;
 	let mut events = client.deploy(admitted).await.map_err(|e| {
 		warn!(server = %server.id, "failed to start deploy stream: {e}");
 		match e {

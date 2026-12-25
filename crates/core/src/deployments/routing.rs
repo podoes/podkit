@@ -127,7 +127,7 @@ pub(crate) async fn custom_routing(
 		(Vec::new(), Vec::new(), Vec::new())
 	};
 	// Internal-only takes the application off the ingress, the way an MCP server is.
-	let access = crate::access_rules::for_deploy(&state.db, application.id)
+	let access = crate::previews::access_of(state, application.id)
 		.await
 		.map_err(|e| {
 			tracing::error!("failed to load access rules: {e}");

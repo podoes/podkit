@@ -4,6 +4,7 @@
 
 use sqlx::PgConnection;
 
+use crate::access_rules::{self, ForDeploy, Rules};
 use crate::environments::clone::copy::copy_protection;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, PreviewId};
@@ -32,12 +33,17 @@ pub async fn protect(
 		.execute(&mut *conn)
 		.await?;
 	copy_protection(&mut *conn, source, copy, !fork).await?;
-	if !fork || crate::access_rules::user_count(&mut *conn, source).await? == 0 {
+	if !fork || access_rules::user_count(&mut *conn, source).await? == 0 {
+		// No login of its own: none is offered.
+		sqlx::query("UPDATE previews SET password = NULL WHERE id = $1")
+			.bind(preview)
+			.execute(conn)
+			.await?;
 		return Ok(());
 	}
 	let password = password(s, conn, preview).await?;
-	let hash = crate::access_rules::service::hash_password(&password).await?;
-	crate::access_rules::upsert_user(&mut *conn, copy, PREVIEW_USER, &hash).await?;
+	let hash = access_rules::service::hash_password(&password).await?;
+	access_rules::upsert_user(&mut *conn, copy, PREVIEW_USER, &hash).await?;
 	Ok(())
 }
 
@@ -70,19 +76,67 @@ async fn password(s: &AppState, conn: &mut PgConnection, id: PreviewId) -> AppRe
 	Ok(password)
 }
 
-/// [`protect`] before a deploy of `app`, when it is a preview's: a user removed from the
+/// The access rules a deploy of `app` is sent with: its own, or for a preview the ones
+/// [`protect`] would write, read from the source and written nowhere until the deploy is
+/// admitted.
+///
+/// # Errors
+/// As [`protect`].
+pub async fn access_of(s: &AppState, app: ApplicationId) -> AppResult<ForDeploy> {
+	let Some((id, source, fork)) = preview_of(s, app).await? else {
+		return Ok(access_rules::for_deploy(&s.db, app).await?);
+	};
+	// The columns `copy_protection` copies; redirects and headers name the source's hosts.
+	let from = access_rules::rules(&s.db, source)
+		.await?
+		.unwrap_or_default();
+	let rules = Rules {
+		allow_cidrs: from.allow_cidrs,
+		deny_cidrs: from.deny_cidrs,
+		rate_average: from.rate_average,
+		rate_burst: from.rate_burst,
+		max_body_mb: from.max_body_mb,
+		security_headers: from.security_headers,
+		internal_only: from.internal_only,
+		redirect_https: from.redirect_https,
+		..Rules::default()
+	};
+	let users = if !fork {
+		access_rules::user_entries(&s.db, source).await?
+	} else if access_rules::user_count(&s.db, source).await? == 0 {
+		Vec::new()
+	} else {
+		let password = password(s, &mut *s.db.acquire().await?, id).await?;
+		let hash = access_rules::service::hash_password(&password).await?;
+		vec![format!("{PREVIEW_USER}:{hash}")]
+	};
+	let raw = access_rules::raw_labels(&s.db, app).await?;
+	Ok(ForDeploy {
+		internal_only: rules.internal_only,
+		rules: rules.to_wire(users, raw),
+	})
+}
+
+/// The preview `app` is the application of: its id, its source and whether it is a fork's.
+async fn preview_of(
+	s: &AppState,
+	app: ApplicationId,
+) -> AppResult<Option<(PreviewId, ApplicationId, bool)>> {
+	Ok(sqlx::query_as(
+		"SELECT id, application_id, from_fork FROM previews WHERE preview_application_id = $1",
+	)
+	.bind(app)
+	.fetch_optional(&s.db)
+	.await?)
+}
+
+/// [`protect`] for an admitted deploy of `app`, when it is a preview's: a user removed from the
 /// source is removed from the preview too.
 ///
 /// # Errors
 /// As [`protect`].
 pub async fn protect_again(s: &AppState, app: ApplicationId) -> AppResult<()> {
-	let preview: Option<(PreviewId, ApplicationId, bool)> = sqlx::query_as(
-		"SELECT id, application_id, from_fork FROM previews WHERE preview_application_id = $1",
-	)
-	.bind(app)
-	.fetch_optional(&s.db)
-	.await?;
-	let Some((id, source, fork)) = preview else {
+	let Some((id, source, fork)) = preview_of(s, app).await? else {
 		return Ok(());
 	};
 	let mut tx = s.db.begin().await?;
