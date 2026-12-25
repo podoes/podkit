@@ -5,7 +5,7 @@ section_shell() {
 	FOLLOW=-L expect_page / "New project"
 	expect_page "/teams/$TEAM/projects" "New project"
 	expect_page "/teams/$TEAM/projects" "S3 destinations"
-	expect_page "/teams/$TEAM/projects" 'class="ui-sidebar'
+	expect_page "/teams/$TEAM/projects" 'data-ui="sidebar"'
 	expect_page "/teams/$TEAM/projects" 'id="palette"'
 	expect_page "/teams/0/projects" "Not found" 404
 

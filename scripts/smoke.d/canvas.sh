@@ -16,7 +16,7 @@ section_canvas() {
 	expect_body "id=\"cv-world\"" "the canvas world"
 	expect_body "/static/canvas.js" "the canvas script"
 	expect_body "href=\"/teams/$TEAM/projects/$project/canvas\" aria-current=\"true\"" "the List | Canvas switch"
-	expect_body "Link labels: " "the link labels toggle"
+	expect_body "Link labels:" "the link labels toggle"
 	# A project that does not exist is a 404.
 	expect_page "/teams/$TEAM/projects/0/canvas" "Not found" 404
 	echo "ok   canvas page"
