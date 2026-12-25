@@ -23,7 +23,7 @@ use crate::components::{
 	later_controls, signal_error, soon_tag, table,
 };
 use crate::extract::TeamCtx;
-use crate::layout::{app_page, form_error};
+use crate::layout::{Page, form_error};
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{RegistryId, TeamId};
@@ -242,23 +242,9 @@ async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 			registry_row(ctx.team.id, registry, *used_by, can_edit, can_delete)
 		})
 		.collect();
-	// Closing the add dialog forgets the typed password.
-	let on_close = "$password = ''; $_test = ''; $_error = ''";
+	let add = can_create
+		.then(|| dialog_open_button(ADD_DIALOG, BUTTON, &html! { (icon("plus")) "Add registry" }));
 	let body = html! {
-		div class="ui-page-body" "data-signals"=(signals) "data-on:close__capture"=(on_close) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Registries" }
-					p class="ui-lede" {
-						"Where podkit pulls private images from. Save a login once and pick it on an image application, a stack or a template."
-					}
-				}
-				@if can_create {
-					div class="ui-page-actions" {
-						(dialog_open_button(ADD_DIALOG, BUTTON, &html! { (icon("plus")) "Add registry" }))
-					}
-				}
-			}
 			section class="ui-card" aria-labelledby="registries-title" {
 				div class="ui-card-h" { h2 id="registries-title" class="ui-card-title" { "Registries" } }
 				@if rows.is_empty() {
@@ -278,9 +264,15 @@ async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 			@if can_create { (add_dialog(ctx.team.id)) }
 			@if can_delete { (delete_dialog(ctx.team.id)) }
 			@if can_edit { (edit_dialog(ctx.team.id)) }
-		}
 	};
-	Ok(app_page(&ctx, "Registries", &[("Registries", None)], &body))
+	Ok(Page::new("Registries")
+		.description("Where podkit pulls private images from. Save a login once and pick it on an image application, a stack or a template.")
+		.actions(add)
+		.signals(signals)
+		// Closing the add dialog forgets the typed password.
+		.on_close("$password = ''; $_test = ''; $_error = ''")
+		.body(body)
+		.render(&ctx))
 }
 
 /// Designed, not built: limiting deploys to registries the team lists is one of the policies.

@@ -2,7 +2,6 @@
 //! the run history and the log of the selected run.
 
 use crate::act;
-use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
@@ -20,7 +19,7 @@ use crate::components::{
 	save_bar_saved,
 };
 use crate::extract::TeamCtx;
-use crate::layout::{Crumb, app_page};
+use crate::layout::{Page, crumbs};
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::cron::service::{self, TaskView};
@@ -73,8 +72,8 @@ fn delete_dialog(ctx: &TeamCtx, project: ProjectId, view: &TaskView) -> Markup {
 	.render()
 }
 
-/// The page body for a task; `selected` is the run whose log is shown.
-async fn body(
+/// The page of a task; `selected` is the run whose log is shown.
+async fn task_page(
 	s: &AppState,
 	ctx: &TeamCtx,
 	project: &projects::Project,
@@ -122,32 +121,39 @@ async fn body(
 			(card_content(&form::hint(&runs_preview, &task.timezone)))
 		})
 	};
-	Ok(html! {
-		div class="ui-wide ui-page-body" "data-signals"=(signals) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					p class="ui-eyebrow" { (project.name) " \u{b7} " (kind.label()) }
-					h1 { (task.name) }
-					p class="ui-lede" { code { (task.command) } }
-				}
-				div class="ui-page-actions" {
-					@if can_update {
-						button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(toggle) {
-							@if task.enabled { (icon("pause")) "Pause" } @else { (icon("play")) "Resume" }
-						}
-					}
-					@if can_delete {
-						button type="button" class=(button_class(Variant::Outline, Size::Md)) command="show-modal"
-							commandfor="delete-cron-dialog" aria-haspopup="dialog" { (icon("trash-2")) "Delete" }
-					}
-				}
+	let actions = html! {
+		@if can_update {
+			button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(toggle) {
+				@if task.enabled { (icon("pause")) "Pause" } @else { (icon("play")) "Resume" }
 			}
+		}
+		@if can_delete {
+			button type="button" class=(button_class(Variant::Outline, Size::Md)) command="show-modal"
+				commandfor="delete-cron-dialog" aria-haspopup="dialog" { (icon("trash-2")) "Delete" }
+		}
+	};
+	let content = html! {
 			(runs::section(ctx, project.id, task, &history, chosen.map(|r| r.id)))
 			@if let Some(run) = chosen { (runs::log_card(ctx, project.id, task, run)) }
 			(settings)
 			@if can_delete { (delete_dialog(ctx, project.id, view)) }
-		}
-	})
+	};
+	Ok(Page::new(&task.name)
+		.eyebrow(html! { (project.name) " \u{b7} " (kind.label()) })
+		.description(html! { code { (task.command) } })
+		.actions(actions)
+		.crumbs(crumbs(
+			ctx,
+			project,
+			[
+				("Scheduled tasks", Some(cron_url(ctx.team.id, project.id))),
+				(task.name.as_str(), None),
+			],
+		))
+		.class("ui-wide ui-page-body")
+		.signals(signals)
+		.body(content)
+		.render(ctx))
 }
 
 async fn page(
@@ -164,19 +170,9 @@ async fn page(
 		.await
 		.map_err(fail)?;
 	let selected = q.run.filter(|r| *r > 0).map(CronRunId);
-	let content = body(&s, &ctx, &project, &view, selected)
+	task_page(&s, &ctx, &project, &view, selected)
 		.await
-		.map_err(fail)?;
-	let crumbs: Vec<Crumb<'_>> = vec![
-		("Projects", Some(format!("/teams/{}/projects", ctx.team.id))),
-		(
-			project.name.as_str(),
-			Some(project_url(ctx.team.id, project.id)),
-		),
-		("Scheduled tasks", Some(cron_url(ctx.team.id, project.id))),
-		(view.task.name.as_str(), None),
-	];
-	Ok(app_page(&ctx, &view.task.name, &crumbs, &content))
+		.map_err(fail)
 }
 
 async fn save(

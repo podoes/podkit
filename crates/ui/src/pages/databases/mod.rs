@@ -11,6 +11,7 @@
 //! The password is write-only in spirit: no page and no signal carries it. It exists in the
 //! response to the **Reveal** action and nowhere else, and that response may not be stored.
 
+use crate::layout::crumbs;
 use crate::pages::project_url;
 use axum::Router;
 use maud::{Markup, html};
@@ -19,7 +20,7 @@ use serde_json::json;
 
 use crate::components::{TabItem, copy_field, tabs};
 use crate::extract::TeamCtx;
-use crate::layout::{Crumb, app_page};
+use crate::layout::app_page;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::databases::service::DatabaseDetail;
@@ -76,17 +77,6 @@ fn databases_url(team: TeamId, project: ProjectId) -> String {
 
 pub fn database_url(team: TeamId, project: ProjectId, database: DatabaseId) -> String {
 	format!("{}/{database}", databases_url(team, project))
-}
-
-fn crumbs<'a>(ctx: &TeamCtx, project: &'a Project, last: &'a str) -> Vec<Crumb<'a>> {
-	vec![
-		("Projects", Some(format!("/teams/{}/projects", ctx.team.id))),
-		(
-			project.name.as_str(),
-			Some(project_url(ctx.team.id, project.id)),
-		),
-		(last, None),
-	]
 }
 
 pub fn engine_label(engine: EngineKind) -> &'static str {
@@ -417,5 +407,10 @@ pub(crate) async fn page(
 		Tab::General => database.name.clone(),
 		tab => format!("{} · {}", tab.label(), database.name),
 	};
-	app_page(&ctx, &title, &crumbs(&ctx, project, &database.name), &body)
+	app_page(
+		&ctx,
+		&title,
+		&crumbs(&ctx, project, [(database.name.as_str(), None)]),
+		&body,
+	)
 }

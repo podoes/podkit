@@ -20,7 +20,7 @@ use crate::components::{
 	icon, later_empty, later_notice, table, tabs_with_soon,
 };
 use crate::extract::TeamCtx;
-use crate::layout::{app_page, form_error};
+use crate::layout::{app_page, crumbs, form_error};
 use crate::pages::apps::redeploy;
 use crate::pages::databases::resource_head;
 use crate::pages::volume_backups::{self as vb, Kind, Listing};
@@ -183,19 +183,7 @@ fn page(ctx: &TeamCtx, project: &Project, detail: &Detail, tab: Tab, content: &M
 		Tab::Overview => name.to_owned(),
 		tab => format!("{} · {name}", tab.label()),
 	};
-	app_page(
-		ctx,
-		&title,
-		&[
-			("Projects", Some(format!("/teams/{}/projects", ctx.team.id))),
-			(
-				project.name.as_str(),
-				Some(project_url(ctx.team.id, project.id)),
-			),
-			(name, None),
-		],
-		&body,
-	)
+	app_page(ctx, &title, &crumbs(ctx, project, [(name, None)]), &body)
 }
 
 fn delete_dialog(base: &str, detail: &Detail) -> Markup {

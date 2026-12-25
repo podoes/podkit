@@ -1,6 +1,5 @@
 //! The project's scheduled tasks, and what the Cron page of an application shows.
 
-use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
@@ -14,7 +13,7 @@ use crate::components::{
 };
 use crate::error;
 use crate::extract::TeamCtx;
-use crate::layout::{Crumb, app_page};
+use crate::layout::{Page, crumbs};
 use podkit_core::applications::service::ApplicationView;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::cron::Kind;
@@ -34,17 +33,6 @@ pub fn router() -> Router<AppState> {
 #[derive(Deserialize)]
 struct ListQuery {
 	environment: Option<EnvironmentId>,
-}
-
-fn crumbs<'a>(ctx: &TeamCtx, project: &'a projects::Project, last: &'a str) -> Vec<Crumb<'a>> {
-	vec![
-		("Projects", Some(format!("/teams/{}/projects", ctx.team.id))),
-		(
-			project.name.as_str(),
-			Some(project_url(ctx.team.id, project.id)),
-		),
-		(last, None),
-	]
 }
 
 /// The tasks of an application: what its Cron page lists, with its one primary action.
@@ -122,15 +110,6 @@ async fn list_page(
 		}
 	};
 	let body = html! {
-		div class="ui-wide ui-page-body" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					p class="ui-eyebrow" { (project.name) }
-					h1 { "Scheduled tasks" }
-					p class="ui-lede" { "Commands that run on a cron schedule, in an app or in a one-shot container." }
-				}
-				div class="ui-page-actions" { (actions) }
-			}
 			@if tasks.is_empty() {
 				(empty_state(
 					"clock",
@@ -141,12 +120,13 @@ async fn list_page(
 			} @else {
 				(card(&card_content(&task_table(&ctx, "cron-table", "Scheduled tasks of this project", tasks.iter().map(|t| (t, None))))))
 			}
-		}
 	};
-	Ok(app_page(
-		&ctx,
-		"Scheduled tasks",
-		&crumbs(&ctx, &project, "Scheduled tasks"),
-		&body,
-	))
+	Ok(Page::new("Scheduled tasks")
+		.eyebrow(&project.name)
+		.description("Commands that run on a cron schedule, in an app or in a one-shot container.")
+		.actions(actions)
+		.crumbs(crumbs(&ctx, &project, [("Scheduled tasks", None)]))
+		.class("ui-wide ui-page-body")
+		.body(body)
+		.render(&ctx))
 }

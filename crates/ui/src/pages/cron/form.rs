@@ -7,7 +7,6 @@
 
 use crate::act;
 use crate::extract::text_or_number;
-use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
@@ -25,7 +24,7 @@ use crate::components::{
 };
 use crate::error;
 use crate::extract::TeamCtx;
-use crate::layout::{Crumb, app_page, form_error};
+use crate::layout::{Page, crumbs, form_error};
 use crate::pages::apps::app_url;
 use crate::{pages::cron::cron_url, sse};
 use podkit_core::applications::service::{self as applications, ApplicationView};
@@ -511,14 +510,6 @@ async fn new_page(
 		}
 	};
 	let body = html! {
-		div class="ui-wide ui-page-body" "data-signals"=(signals) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					p class="ui-eyebrow" { (project.name) " / " (env.name) }
-					h1 { (title) }
-					p class="ui-lede" { (lede) }
-				}
-			}
 			form id="cron-form" "data-on:submit"=(post) aria-label="New scheduled task" {
 				(card(&html! {
 					(card_section("Task", Some("Everything can be changed later except what it runs in."), None))
@@ -532,18 +523,19 @@ async fn new_page(
 					}))
 				}))
 			}
-		}
 	};
-	let crumbs: Vec<Crumb<'_>> = vec![
-		("Projects", Some(format!("/teams/{}/projects", ctx.team.id))),
-		(
-			project.name.as_str(),
-			Some(project_url(ctx.team.id, project.id)),
-		),
+	let trail = [
 		("Scheduled tasks", Some(cron_url(ctx.team.id, project.id))),
 		(title, None),
 	];
-	Ok(app_page(&ctx, title, &crumbs, &body))
+	Ok(Page::new(title)
+		.eyebrow(html! { (project.name) " / " (env.name) })
+		.description(lede)
+		.crumbs(crumbs(&ctx, &project, trail))
+		.class("ui-wide ui-page-body")
+		.signals(signals)
+		.body(body)
+		.render(&ctx))
 }
 
 async fn create(

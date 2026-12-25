@@ -21,13 +21,13 @@ use super::form::{
 	AppSignals, blank_signals, build_fields, clear_credentials, git_source_fields, identity_fields,
 	image_source_fields, load_keys, runtime_fields,
 };
-use super::{app_url, crumbs, origin};
+use super::{app_url, origin};
 use crate::components::{
 	BUTTON_OUTLINE, INPUT, Size, TabItem, Variant, button_class, card, card_content, card_footer,
 	card_section, copy_field, icon, link_button, tabs,
 };
 use crate::extract::TeamCtx;
-use crate::layout::{app_page, form_error};
+use crate::layout::{app_page, crumbs, form_error};
 use crate::pages::git_providers::picker::provider_source_fields;
 use crate::pages::server_pick::{Picks, parse};
 use crate::{error, sse};
@@ -189,7 +189,7 @@ async fn new_page(
 	Ok(app_page(
 		&ctx,
 		"New application",
-		&crumbs(&ctx, &project, "New application"),
+		&crumbs(&ctx, &project, [("New application", None)]),
 		&body,
 	))
 }

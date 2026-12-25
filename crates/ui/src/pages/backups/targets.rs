@@ -25,7 +25,7 @@ use crate::components::{
 	logo, soon_tag, table, unchecked_mark,
 };
 use crate::extract::TeamCtx;
-use crate::layout::{app_page, form_error};
+use crate::layout::{Page, form_error};
 use crate::pages::apps::chrome;
 use crate::pages::databases::database_url;
 use crate::pages::stacks::stack_url;
@@ -498,17 +498,14 @@ async fn targets_page(
 		None => None,
 	};
 
+	let add = can_create.then(|| {
+		dialog_open_button(
+			"add-destination-dialog",
+			BUTTON,
+			&html! { (icon("plus")) "Add destination" },
+		)
+	});
 	let body = html! {
-		div class="flex flex-col gap-6" "data-signals"=(signals) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "S3 destinations and backups" }
-					p class="ui-lede" { "Where podkit sends database and volume backups." }
-				}
-				@if can_create {
-					(dialog_open_button("add-destination-dialog", BUTTON, &html! { (icon("plus")) "Add destination" }))
-				}
-			}
 			(card(&html! {
 				(card_section("Destinations", None, None))
 				@if rows.is_empty() {
@@ -533,14 +530,15 @@ async fn targets_page(
 			@if let Some(restore) = &restore { (restore) }
 			@if can_create { (add_dialog(ctx.team.id)) }
 			@if can_delete { (delete_dialog(ctx.team.id)) }
-		}
 	};
-	Ok(app_page(
-		&ctx,
-		"S3 destinations",
-		&[("S3 destinations", None)],
-		&body,
-	))
+	Ok(Page::new("S3 destinations")
+		.heading("S3 destinations and backups")
+		.description("Where podkit sends database and volume backups.")
+		.lone_action(add)
+		.class("flex flex-col gap-6")
+		.signals(signals)
+		.body(body)
+		.render(&ctx))
 }
 
 // --- actions ------------------------------------------------------------------------------

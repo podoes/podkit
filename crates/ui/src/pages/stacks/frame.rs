@@ -3,7 +3,7 @@
 
 use crate::act;
 use crate::fmt;
-use crate::pages::project_url;
+use crate::layout::crumbs;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use maud::{Markup, html};
@@ -17,7 +17,7 @@ use crate::components::{
 };
 use crate::error;
 use crate::extract::TeamCtx;
-use crate::layout::{Crumb, app_page};
+use crate::layout::app_page;
 use crate::pages::apps::chrome;
 use crate::pages::databases::resource_head;
 use crate::pages::security;
@@ -206,17 +206,6 @@ fn source_line(stack: &Stack, origin: Option<&Origin>) -> Markup {
 	}
 }
 
-pub(super) fn crumbs<'a>(ctx: &TeamCtx, project: &'a Project, last: &'a str) -> Vec<Crumb<'a>> {
-	vec![
-		("Projects", Some(format!("/teams/{}/projects", ctx.team.id))),
-		(
-			project.name.as_str(),
-			Some(project_url(ctx.team.id, project.id)),
-		),
-		(last, None),
-	]
-}
-
 #[allow(
 	clippy::too_many_lines,
 	reason = "one markup block: the header is read top to bottom like the page it draws"
@@ -371,7 +360,12 @@ pub(super) fn page(ctx: &TeamCtx, l: &Loaded, tab: Tab, content: &Markup) -> Mar
 	} else {
 		format!("{} · {}", tab.label(), stack.name)
 	};
-	app_page(ctx, &title, &crumbs(ctx, &l.project, &stack.name), &body)
+	app_page(
+		ctx,
+		&title,
+		&crumbs(ctx, &l.project, [(stack.name.as_str(), None)]),
+		&body,
+	)
 }
 
 /// A header patch for the status poll.

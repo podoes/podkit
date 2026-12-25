@@ -10,7 +10,7 @@ use super::task_table;
 use crate::components::{card, card_content, card_section, empty_state};
 use crate::error;
 use crate::extract::TeamCtx;
-use crate::layout::app_page;
+use crate::layout::Page;
 use crate::pages::logs::{Monitoring, monitoring_tabs};
 use podkit_core::cron::service;
 use podkit_core::state::AppState;
@@ -24,13 +24,6 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
 	let body = html! {
-		div class="ui-page-body" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Scheduled jobs" }
-					p class="ui-lede" { "Every cron job across the team's apps." }
-				}
-			}
 			(monitoring_tabs(&ctx, Monitoring::Jobs))
 			@if tasks.is_empty() {
 				(empty_state(
@@ -45,12 +38,9 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					(card_content(&task_table(&ctx, "team-cron-table", "Scheduled jobs of this team", tasks.iter().map(|t| (&t.view, Some(t.project.as_str()))))))
 				}))
 			}
-		}
 	};
-	Ok(app_page(
-		&ctx,
-		"Scheduled jobs",
-		&[("Scheduled jobs", None)],
-		&body,
-	))
+	Ok(Page::new("Scheduled jobs")
+		.description("Every cron job across the team's apps.")
+		.body(body)
+		.render(&ctx))
 }

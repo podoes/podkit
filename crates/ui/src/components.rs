@@ -83,8 +83,8 @@ pub use icon::{icon, icon_with};
 pub use image_logo::{Priority, image_logo};
 pub use kbd::{kbd, kbd_combo};
 pub use layout_kit::{
-	Stat, code_block, facts, filter_bar, grid_2, grid_3, grid_main, page_head, radio_card,
-	radio_cards, row_menu, search_field, stat_strip,
+	Stat, code_block, facts, filter_bar, grid_2, grid_3, grid_main, page_head, page_head_parts,
+	radio_card, radio_cards, row_menu, search_field, stat_strip,
 };
 pub use log_viewer::{log_viewer, log_viewer_titled};
 pub use logo::{LogoSize, logo};

@@ -17,15 +17,13 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{
-	ENGINES, crumbs, database_url, databases_url, engine_label, engine_value, id, parse_engine,
-};
+use super::{ENGINES, database_url, databases_url, engine_label, engine_value, id, parse_engine};
 use crate::components::{
 	INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class, card, card_content, card_section,
 	link_button, logo,
 };
 use crate::extract::TeamCtx;
-use crate::layout::{app_page, form_error};
+use crate::layout::{app_page, crumbs, form_error};
 use crate::pages::server_pick::{Picks, parse};
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -261,7 +259,7 @@ async fn new_page(
 	Ok(app_page(
 		&ctx,
 		"New database",
-		&crumbs(&ctx, &project, "New database"),
+		&crumbs(&ctx, &project, [("New database", None)]),
 		&body,
 	))
 }

@@ -9,6 +9,7 @@
 //! password, environment variable value or the webhook secret (after the create response)
 //! into HTML or a signal.
 
+use crate::layout::crumbs;
 use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, State};
@@ -21,7 +22,6 @@ use crate::components::{
 };
 use crate::error;
 use crate::extract::TeamCtx;
-use crate::layout::Crumb;
 use crate::shell::nav::{self, NavItem, PlaceGroup};
 use crate::shell::{Place, place_page, state_mark};
 use crate::sse;
@@ -144,17 +144,6 @@ fn origin(headers: &HeaderMap) -> String {
 		.or_else(|| first(http_header::HOST.as_str()))
 		.unwrap_or("localhost");
 	format!("{proto}://{host}")
-}
-
-fn crumbs<'a>(ctx: &TeamCtx, project: &'a Project, last: &'a str) -> Vec<Crumb<'a>> {
-	vec![
-		("Projects", Some(format!("/teams/{}/projects", ctx.team.id))),
-		(
-			project.name.as_str(),
-			Some(project_url(ctx.team.id, project.id)),
-		),
-		(last, None),
-	]
 }
 
 // --- the tabs ---------------------------------------------------------------------------
@@ -567,7 +556,7 @@ async fn page(
 	place_page(
 		ctx,
 		&title,
-		&crumbs(ctx, project, &app.name),
+		&crumbs(ctx, project, [(app.name.as_str(), None)]),
 		&place(ctx, project, app, active, phone_head(s, app, &rows).await),
 		&body,
 	)

@@ -15,7 +15,6 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::frame::crumbs;
 use super::issues::{IssueRow, issues_of, placeholder, problems, valid};
 use super::stack_url;
 use crate::components::{
@@ -24,7 +23,7 @@ use crate::components::{
 };
 use crate::error;
 use crate::extract::TeamCtx;
-use crate::layout::{app_page, form_error};
+use crate::layout::{app_page, crumbs, form_error};
 use crate::pages::server_pick::{Picks, parse};
 use crate::sse;
 use podkit_core::auth::permission::{Action, Resource};
@@ -144,7 +143,7 @@ pub(super) async fn new_page(
 	Ok(app_page(
 		&ctx,
 		"New compose stack",
-		&crumbs(&ctx, &project, "New compose stack"),
+		&crumbs(&ctx, &project, [("New compose stack", None)]),
 		&body,
 	))
 }
