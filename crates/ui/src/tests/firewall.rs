@@ -515,3 +515,85 @@ async fn firewall_another_teams_server_is_not_found(db: PgPool) {
 	assert_ne!(status, StatusCode::OK);
 	assert_eq!(count(&s.db, "server_firewall_rules").await, 0);
 }
+
+/// Every team has its own `local` row, and they are all one machine with one firewall.
+#[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
+async fn firewall_teams_on_one_host_have_one_rule_set_the_administrators(db: PgPool) {
+	let s = Setup::new(db).await;
+	let host = serve(&s.state, false, false);
+	s.add(&input("tcp", "5432", "", "")).await.unwrap();
+	let (bob_cookie, bob_team) = ui_session(&s.app, "bob").await;
+	let bob = UserId(user_id(&s.db, "bob").await);
+	let (team, server) = (
+		TeamId(bob_team),
+		ServerId(local_server_id(&s.db, bob_team).await),
+	);
+
+	// Bob reads the machine's rules, and is told why he changes nothing.
+	let view = service::get(&s.state, bob, team, server).await.unwrap();
+	assert_eq!(view.rules.len(), 1);
+	assert!(view.read_only.is_some());
+	for refused in [
+		service::add(&s.state, bob, team, server, &input("tcp", "6379", "", ""))
+			.await
+			.map(drop),
+		service::apply(&s.state, bob, team, server).await.map(drop),
+		service::disable(&s.state, bob, team, server).await,
+	] {
+		assert!(
+			matches!(&refused, Err(ServerError::Conflict(why)) if why.contains("administrator")),
+			"{refused:?}"
+		);
+	}
+	assert!(applied(&host.host).is_empty());
+	let url = format!("/teams/{bob_team}/servers/{}/firewall", server.0);
+	let (status, _, page) = get_html(&s.app, &url, Some(&bob_cookie)).await;
+	assert_eq!(status, StatusCode::OK);
+	assert!(page.contains("You can only read this firewall."), "{page}");
+	assert!(!page.contains("Add an allow"), "{page}");
+}
+
+/// Rules saved on another row of the host before there was one set are what is in force,
+/// and they stay with the machine when that row's team goes.
+#[sqlx::test(migrator = "podkit_core::db::MIGRATOR")]
+async fn firewall_the_set_in_force_stays_with_the_host_when_its_row_leaves(db: PgPool) {
+	let s = Setup::new(db).await;
+	serve(&s.state, false, false);
+	let (_, bob_team) = ui_session(&s.app, "bob").await;
+	let bobs = local_server_id(&s.db, bob_team).await;
+	sqlx::query("INSERT INTO server_firewalls (server_id, enabled) VALUES ($1, TRUE)")
+		.bind(bobs)
+		.execute(&s.db)
+		.await
+		.unwrap();
+	sqlx::query(
+		"INSERT INTO server_firewall_rules (id, server_id, proto, port) VALUES (1, $1, 'tcp', 5432)",
+	)
+	.bind(bobs)
+	.execute(&s.db)
+	.await
+	.unwrap();
+	s.add(&input("tcp", "9999", "", "")).await.unwrap();
+
+	let (u, t, id) = s.ids();
+	let view = service::get(&s.state, u, t, id).await.unwrap();
+	let ports: Vec<i32> = view.rules.iter().map(|r| r.port).collect();
+	assert_eq!(ports, [5432, 9999], "one set, never a second one beside it");
+
+	let mut tx = s.db.begin().await.unwrap();
+	podkit_core::firewall::hand_over(&mut tx, &[ServerId(s.server)])
+		.await
+		.unwrap();
+	sqlx::query("DELETE FROM servers WHERE id = $1")
+		.bind(s.server)
+		.execute(&mut *tx)
+		.await
+		.unwrap();
+	tx.commit().await.unwrap();
+	let rows: Vec<(i64, i32)> =
+		sqlx::query_as("SELECT server_id, port FROM server_firewall_rules ORDER BY port")
+			.fetch_all(&s.db)
+			.await
+			.unwrap();
+	assert_eq!(rows, [(bobs, 5432), (bobs, 9999)]);
+}
