@@ -18,7 +18,7 @@ INSERT INTO team_members (id, team_id, user_id, role_id, joined_at) VALUES
   (4, 4, 1, 1, now() - interval '5 days');
 INSERT INTO servers (id, team_id, name, hostname, podman_socket_path, is_local, status, created_at)
 VALUES (1, 1, 'local', 'localhost', '/run/podman.sock', TRUE, 'active', now() - interval '60 days');
-UPDATE servers SET agent_version = '0.3.0', arch = 'x86_64', podman_version = '5.4.0', podman_rootless = TRUE, last_seen_at = now() WHERE team_id = 1;
+UPDATE servers SET agent_version = '0.99.0', arch = 'x86_64', podman_version = '5.4.0', podman_rootless = TRUE, last_seen_at = now() WHERE team_id = 1;
 
 INSERT INTO ssh_keys (id, team_id, name, algorithm, public_key, fingerprint, private_key, created_by, created_at)
 VALUES (1, 1, 'deploy', 'ed25519', 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPublic', 'SHA256:abcdef', 'seal:private', 1, now() - interval '30 days');
