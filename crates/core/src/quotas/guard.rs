@@ -543,7 +543,7 @@ impl Stamped for SandboxSpec {
 }
 
 /// Checks a sandbox. Its CPU and memory were counted when its record was made; a team with
-/// outbound limits has them on an open sandbox too.
+/// outbound limits has them on every sandbox with a network too.
 ///
 /// # Errors
 /// [`ServerError::QuotaExceeded`] saying which invariant the request breaks, or the team is
@@ -559,10 +559,11 @@ pub async fn sandbox<'a>(
 		Some(spec.memory_bytes),
 		Some(spec.cpu_cores),
 	)?;
-	let egress = if spec.network == SandboxNetwork::Open {
-		crate::egress::stamp(db, team, Team::of(db, team).await?.is_some()).await?
-	} else {
+	// An allow list leads out too: the agent puts the limits on its proxy.
+	let egress = if spec.network == SandboxNetwork::None {
 		None
+	} else {
+		crate::egress::stamp(db, team, Team::of(db, team).await?.is_some()).await?
 	};
 	Ok(admit(spec, egress))
 }

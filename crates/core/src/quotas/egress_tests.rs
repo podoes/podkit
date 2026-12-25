@@ -90,6 +90,28 @@ async fn egress_a_limited_teams_deploy_carries_the_default_policy_and_nothing_el
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
+async fn egress_every_sandbox_with_a_network_of_a_limited_team_is_stamped(db: PgPool) {
+	let f = fx(db).await;
+	let (b, _) = limited(&f).await;
+	for (network, stamp) in [
+		("none", None),
+		("allowlist", Some(defaults())),
+		("open", Some(defaults())),
+	] {
+		let sandbox: proto::sandbox::SandboxSpec = serde_json::from_value(json!({
+			"name": "podkit-sbx-1", "image": "alpine:3", "runtime": "crun",
+			"memory_bytes": 64 * MB, "cpu_cores": 0.5, "pids_limit": 64, "lifetime_s": 60,
+			"network": network,
+		}))
+		.unwrap();
+		let admitted = guard::sandbox(&f.db, crate::ids::TeamId(b.team), &sandbox)
+			.await
+			.unwrap();
+		assert_eq!(admitted.get().egress, stamp, "{network}");
+	}
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
 async fn egress_a_forged_stamp_is_replaced_by_the_guard(db: PgPool) {
 	let f = fx(db).await;
 	let (b, service) = limited(&f).await;
