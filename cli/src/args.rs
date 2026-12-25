@@ -42,6 +42,9 @@ pub enum Command {
 	Mcp,
 	/// Handed to `import::parse` as it is.
 	Import(Vec<String>),
+	/// `export`, `plan`, `apply` or `project`, with what follows: handed to
+	/// `files::run` as it is.
+	Files(Vec<String>),
 	Login {
 		url: Option<String>,
 		/// From `--token`; otherwise read from stdin.
@@ -188,6 +191,8 @@ Usage: podkit <command> [options]
   templates deploy <id>  deploy a template into a project
   templates import <dir> deploy a template from its files, marked unofficial
   import <platform>      bring projects over from Coolify, Dokploy or CapRover
+  export, plan, apply    a project as podkit.toml: write it, compare it, apply it
+  project export|import  move a project and its data as one sealed bundle
   mcp                    serve podkit's MCP tools over stdio
   completion <shell>     print a completion script for bash, zsh or fish
 
@@ -604,7 +609,11 @@ pub fn parse(args: Vec<String>) -> Result<Command, String> {
 	if ["run", "exec", "shell"].contains(&command.as_str()) {
 		return command_line(&command, rest);
 	}
-	if command != "import" && rest.iter().any(|a| a == "--help" || a == "-h") {
+	if !matches!(
+		command.as_str(),
+		"import" | "export" | "plan" | "apply" | "project"
+	) && rest.iter().any(|a| a == "--help" || a == "-h")
+	{
 		return Ok(Command::Help(Some(command)));
 	}
 	let usage = |c: &str| help(c).unwrap_or(USAGE);
@@ -619,6 +628,9 @@ pub fn parse(args: Vec<String>) -> Result<Command, String> {
 			}
 		}
 		"import" => Ok(Command::Import(rest)),
+		"export" | "plan" | "apply" | "project" => Ok(Command::Files(
+			std::iter::once(command).chain(rest).collect(),
+		)),
 		"login" => {
 			let o = split(rest, &[], &with_place(&["--url", "--token"]))?;
 			if !o.positional.is_empty() {

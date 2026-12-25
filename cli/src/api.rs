@@ -66,6 +66,14 @@ impl Api {
 		&self.base
 	}
 
+	/// A request to `/api/v1{path}` with the token, for a body or an answer that is
+	/// streamed.
+	pub fn request(&self, method: Method, path: &str) -> reqwest::RequestBuilder {
+		self.client
+			.request(method, self.url(path))
+			.bearer_auth(&self.token)
+	}
+
 	fn url(&self, path: &str) -> String {
 		format!("{}/api/v1{path}", self.base)
 	}

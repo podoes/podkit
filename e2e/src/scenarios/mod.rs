@@ -2,6 +2,7 @@
 
 mod apps;
 mod builds;
+mod bundle;
 mod canary;
 mod canvas;
 mod cli_daily;
@@ -105,6 +106,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 		scenario!(templates::paths_podgate),
 	),
 	("iac.podgate", scenario!(iac::podgate)),
+	("bundle.roundtrip", scenario!(bundle::roundtrip)),
 	(
 		"trusted.proxies.rootless",
 		scenario!(trusted_proxies::rootless_client_address),

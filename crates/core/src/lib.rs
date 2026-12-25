@@ -28,6 +28,7 @@ pub mod avatars;
 pub mod backups;
 pub mod billing;
 pub mod builds;
+pub mod bundle;
 pub mod canary;
 pub mod catalog;
 pub mod change;

@@ -837,12 +837,14 @@ name = "cli"
 version = "0.2.1"
 dependencies = [
  "axum",
+ "base64 0.23.1",
  "futures-util",
  "reqwest",
  "rustls",
  "serde_json",
  "tokio",
  "tokio-tungstenite 0.30.0",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]

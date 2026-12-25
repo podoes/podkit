@@ -16,6 +16,7 @@ pub mod commands;
 pub mod completion;
 pub mod config;
 pub mod dotenv;
+pub mod files;
 pub mod import;
 pub mod sandbox;
 pub mod session;

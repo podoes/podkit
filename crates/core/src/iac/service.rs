@@ -43,7 +43,7 @@ fn bad(e: impl std::fmt::Display) -> ServerError {
 }
 
 /// Authorizes reading everything a file describes.
-async fn authorize_reads(state: &AppState, user: UserId, team: TeamId) -> AppResult<()> {
+pub(crate) async fn authorize_reads(state: &AppState, user: UserId, team: TeamId) -> AppResult<()> {
 	for resource in [
 		Resource::Project,
 		Resource::Application,

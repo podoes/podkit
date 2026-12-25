@@ -233,17 +233,14 @@ impl AgentClient {
 		Ok((id, body))
 	}
 
-	/// Loads the archive `body` on this server as `reference` and returns the content id of
-	/// the image it now has. There is no overall timeout: a big image takes as long as the
-	/// wire does, and dropping the future closes the connection, which stops the load.
-	///
-	/// # Errors
-	/// See [`AgentClient::health`]; the source stream failing is an error too.
-	pub async fn import_image(
+	/// Sends `body` as the request body, unbuffered and with no overall timeout.
+	async fn upload(
 		&self,
-		reference: &str,
+		method: Method,
+		uri: String,
+		content_type: &str,
 		body: BoxStream<'static, Result<Bytes, ServerError>>,
-	) -> Result<proto::ImageImported, ServerError> {
+	) -> Result<Response<Incoming>, ServerError> {
 		use http_body_util::StreamBody;
 		let body = StreamBody::new(body.map(|chunk| {
 			chunk
@@ -252,13 +249,10 @@ impl AgentClient {
 		}))
 		.boxed_unsync();
 		let request = Request::builder()
-			.method(Method::POST)
-			.uri(format!(
-				"/v1/images/import?reference={}",
-				urlencode(reference)
-			))
+			.method(method)
+			.uri(uri)
 			.header(HOST, "agent")
-			.header(CONTENT_TYPE, "application/x-tar")
+			.header(CONTENT_TYPE, content_type)
 			.body(body)
 			.map_err(|e| {
 				tracing::error!(error = %e, "invalid agent request");
@@ -282,7 +276,125 @@ impl AgentClient {
 			.send_request(request)
 			.await
 			.map_err(unavailable("agent request"))?;
-		let resp = ok_or_error(resp).await?;
+		ok_or_error(resp).await
+	}
+
+	/// Refuses to start a bundle transfer with an agent that has no route for it.
+	///
+	/// # Errors
+	/// It is too old, named by its version, or does not answer.
+	pub async fn require_bundle(&self, server: &str) -> Result<(), ServerError> {
+		let health = self.health().await?;
+		if health
+			.features
+			.iter()
+			.any(|f| f == proto::bundle::FEATURE_BUNDLE)
+		{
+			return Ok(());
+		}
+		Err(ServerError::Conflict(format!(
+			"the agent of {server} (version {}) is too old to export or import data: update podkit-agent",
+			health.version
+		)))
+	}
+
+	/// The staged file at `path`, streamed.
+	///
+	/// # Errors
+	/// As [`AgentClient::export_image`].
+	pub async fn bundle_read(
+		&self,
+		path: &str,
+	) -> Result<BoxStream<'static, Result<Bytes, ServerError>>, ServerError> {
+		let uri = format!("/v1/bundle/file?path={}", urlencode(path));
+		let resp = ok_or_error(self.request(Method::GET, &uri, None)?.await?).await?;
+		let tunnel = self.tunnel.clone();
+		Ok(http_body_util::BodyStream::new(resp.into_body())
+			.filter_map(move |frame| {
+				let _keep = &tunnel;
+				std::future::ready(match frame {
+					Ok(frame) => frame.into_data().ok().map(Ok),
+					Err(e) => Some(Err(unavailable("read a bundle file")(e))),
+				})
+			})
+			.boxed())
+	}
+
+	/// Stages `body` on this server, which refuses it past `size` bytes or `raw_bytes`
+	/// inflated.
+	///
+	/// # Errors
+	/// As [`AgentClient::import_image`].
+	pub async fn bundle_write(
+		&self,
+		name: &str,
+		size: u64,
+		raw_bytes: u64,
+		body: BoxStream<'static, Result<Bytes, ServerError>>,
+	) -> Result<proto::bundle::StagedFile, ServerError> {
+		let uri = format!(
+			"/v1/bundle/file?name={}&size={size}&raw_bytes={raw_bytes}",
+			urlencode(name)
+		);
+		let resp = self
+			.upload(Method::PUT, uri, "application/gzip", body)
+			.await?;
+		let bytes = resp
+			.into_body()
+			.collect()
+			.await
+			.map_err(unavailable("read agent response"))?
+			.to_bytes();
+		serde_json::from_slice(&bytes).map_err(|e| {
+			tracing::warn!("agent answered a staged file badly: {e}");
+			ServerError::AgentUnavailable
+		})
+	}
+
+	/// Size and checksums of a file the agent made.
+	///
+	/// # Errors
+	/// See [`AgentClient::health`].
+	pub async fn bundle_measure(
+		&self,
+		path: &str,
+	) -> Result<proto::bundle::StagedFile, ServerError> {
+		// Reading the whole file back takes as long as the file is big.
+		self.json_within(
+			Duration::from_secs(3600),
+			Method::POST,
+			"/v1/bundle/measure",
+			Some(&proto::bundle::StagedPath {
+				path: path.to_owned(),
+			}),
+		)
+		.await
+	}
+
+	/// Removes a staged file.
+	///
+	/// # Errors
+	/// See [`AgentClient::health`].
+	pub async fn bundle_delete(&self, path: &str) -> Result<(), ServerError> {
+		let uri = format!("/v1/bundle/file?path={}", urlencode(path));
+		self.send(Method::DELETE, &uri).await
+	}
+
+	/// Loads the archive `body` on this server as `reference` and returns the content id of
+	/// the image it now has. There is no overall timeout: a big image takes as long as the
+	/// wire does, and dropping the future closes the connection, which stops the load.
+	///
+	/// # Errors
+	/// See [`AgentClient::health`]; the source stream failing is an error too.
+	pub async fn import_image(
+		&self,
+		reference: &str,
+		body: BoxStream<'static, Result<Bytes, ServerError>>,
+	) -> Result<proto::ImageImported, ServerError> {
+		let uri = format!("/v1/images/import?reference={}", urlencode(reference));
+		let resp = self
+			.upload(Method::POST, uri, "application/x-tar", body)
+			.await?;
 		let bytes = resp
 			.into_body()
 			.collect()
