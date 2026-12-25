@@ -426,6 +426,7 @@ fn two_factor_card(
 	rp_sync: &Markup,
 ) -> Markup {
 	let body = html! {
+		div class="flex flex-col gap-4" {
 		(factor_rows(ctx, status, pending))
 		div data-passkey-scope {
 			div data-passkey-register-form {
@@ -445,6 +446,7 @@ fn two_factor_card(
 			p class="cn-help" data-passkey-note hidden { "Passkeys need a secure connection (HTTPS, or localhost) and a browser that supports them." }
 		}
 		(rp_sync)
+		}
 	};
 	Card::new()
 		.title("Two-factor and passkeys")
@@ -460,6 +462,7 @@ fn sessions_card(ctx: &TeamCtx, sessions: &[auth::session::Entry]) -> Markup {
 		js_string(&format!("{base}/sessions/revoke-others"))
 	);
 	let body = html! {
+		div class="flex flex-col gap-4" {
 		(session_table(&base, "sessions-open", "Your open sessions", sessions.iter().take(SESSIONS_SHOWN)))
 		@if sessions.len() > SESSIONS_SHOWN {
 			(Disclosure::new(
@@ -471,6 +474,7 @@ fn sessions_card(ctx: &TeamCtx, sessions: &[auth::session::Entry]) -> Markup {
 			div {
 				(Button::new("Sign out all other sessions").attr("data-on:click", &revoke_others))
 			}
+		}
 		}
 	};
 	Card::new()

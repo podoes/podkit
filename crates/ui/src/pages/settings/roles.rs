@@ -224,14 +224,15 @@ fn role_list(ctx: &TeamCtx, roles: &[RoleDetail]) -> Markup {
 		})
 		.collect();
 	html! {
-		div id="role-list" {
-			(Card::new()
-				.title("Roles")
-				.description("Built-in roles are the same in every team and can't be changed. The team's own roles are yours to shape.")
-				.action(html! { span class="ui-count" { (roles.len()) } })
-				.body(table("role-table", "Roles", &["Role", "Kind", "Members", "Permissions", ""], &rows)))
+			div id="role-list" {
+				(Card::new()
+					.title("Roles")
+	.class("ui-counted")
+					.description("Built-in roles are the same in every team and can't be changed. The team's own roles are yours to shape.")
+					.action(html! { span class="ui-count" { (roles.len()) } })
+					.body(table("role-table", "Roles", &["Role", "Kind", "Members", "Permissions", ""], &rows)))
+			}
 		}
-	}
 }
 
 fn delete_dialog(team: TeamId) -> Markup {

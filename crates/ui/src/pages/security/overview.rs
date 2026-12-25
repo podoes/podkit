@@ -169,11 +169,13 @@ fn audit_card(ctx: &TeamCtx, events: &[Event]) -> Markup {
 	let log = format!("/teams/{}/settings/audit", ctx.team.id);
 	let export = format!("{log}/export");
 	let body = html! {
+		div class="flex flex-col gap-4" {
 		@if events.is_empty() {
 			p class="text-sm text-muted-foreground" { "Nothing yet." }
 		} @else {
 			(audit_table("security-audit", "Latest audit events", ctx.team.id, events))
 			p class="cn-help" { a href=(log) class="ui-link" { "See the whole audit log" } }
+		}
 		}
 	};
 	Card::new()

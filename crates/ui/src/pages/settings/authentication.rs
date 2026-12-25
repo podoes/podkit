@@ -171,6 +171,7 @@ fn provider_list(
 		"Add a team provider"
 	};
 	let body = html! {
+		div class="flex flex-col gap-4" {
 		@if list.is_empty() {
 			p class="cn-help" { "No providers yet." }
 		} @else {
@@ -191,6 +192,7 @@ fn provider_list(
 		}
 		// Open when there is nothing to show yet, so the form is what the page offers.
 		(Disclosure::new(Label(adding), add.clone()).open(list.is_empty()))
+		}
 	};
 	Card::new()
 		.title(title)
@@ -215,6 +217,7 @@ fn coming(ctx: &TeamCtx) -> Markup {
 		.render(),
 	);
 	let scim = html! {
+		div class="flex flex-col gap-4" {
 		(later_table("SCIM tokens", &["Token", "Created", "Last sync"], "No SCIM tokens: this is not available yet."))
 		(later_controls("scim", &html! {
 			div {
@@ -224,6 +227,7 @@ fn coming(ctx: &TeamCtx) -> Markup {
 					.trailing(soon_tag()))
 			}
 		}))
+		}
 	};
 	html! {
 		(Card::new().title("Require single sign-on").body(require))

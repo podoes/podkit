@@ -383,6 +383,7 @@ fn access_card(ctx: &TeamCtx, data: &Data, m: &MemberDetail) -> Markup {
 	let title = format!("{}'s access", first_name(&m.display_name));
 	let can_read = ctx.perms.can(Action::Read, Resource::ApiToken);
 	let body = html! {
+		div class="flex flex-col gap-4" {
 		div class="ui-who" {
 			(user_avatar(&m.display_name, m.user_id, m.avatar.as_deref()))
 			div {
@@ -404,6 +405,7 @@ fn access_card(ctx: &TeamCtx, data: &Data, m: &MemberDetail) -> Markup {
 				(token_table(ctx, data, &tokens, false))
 				@if can_revoke { div { (revoke_all_button(m, tokens.len())) } }
 			}
+		}
 		}
 	};
 	Card::new()
@@ -441,24 +443,25 @@ fn token_card(ctx: &TeamCtx, data: &Data, selected: Option<UserId>) -> Markup {
 	let member = selected.and_then(|id| data.members.iter().find(|m| m.user_id == id));
 	let all: Vec<&MemberToken> = data.tokens.iter().collect();
 	html! {
-		div id="member-tokens" {
-			@if let Some(m) = member {
-				(access_card(ctx, data, m))
-			} @else if ctx.perms.can(Action::Read, Resource::ApiToken) {
-				(Card::new()
-					.title("Members' API tokens")
-					.description("What each member made in this team, without the secrets. A token acts as its member and stops working when you revoke it or remove the member.")
-					.action(html! { span class="ui-count" { (data.tokens.len()) } })
-					.body(html! {
-						@if data.tokens.is_empty() {
-							p class="cn-help" { "No member has an API token in this team." }
-						} @else {
-							(token_table(ctx, data, &all, true))
-						}
-					}))
+			div id="member-tokens" {
+				@if let Some(m) = member {
+					(access_card(ctx, data, m))
+				} @else if ctx.perms.can(Action::Read, Resource::ApiToken) {
+					(Card::new()
+						.title("Members' API tokens")
+	.class("ui-counted")
+						.description("What each member made in this team, without the secrets. A token acts as its member and stops working when you revoke it or remove the member.")
+						.action(html! { span class="ui-count" { (data.tokens.len()) } })
+						.body(html! {
+							@if data.tokens.is_empty() {
+								p class="cn-help" { "No member has an API token in this team." }
+							} @else {
+								(token_table(ctx, data, &all, true))
+							}
+						}))
+				}
 			}
 		}
-	}
 }
 
 fn token_table(ctx: &TeamCtx, data: &Data, tokens: &[&MemberToken], with_member: bool) -> Markup {
@@ -709,16 +712,17 @@ fn invite_list(ctx: &TeamCtx, data: &Data) -> Markup {
 		"Sent and not accepted yet."
 	};
 	html! {
-		div id="invite-list" {
-			@if !data.invites.is_empty() {
-				(Card::new()
-					.title("Pending invites")
-					.description(description)
-					.action(html! { span class="ui-count" { (data.invites.len()) } })
-					.body(table("invite-table", "Pending invites", &["Email", "Role", "Expires", ""], &rows)))
+			div id="invite-list" {
+				@if !data.invites.is_empty() {
+					(Card::new()
+						.title("Pending invites")
+	.class("ui-counted")
+						.description(description)
+						.action(html! { span class="ui-count" { (data.invites.len()) } })
+						.body(table("invite-table", "Pending invites", &["Email", "Role", "Expires", ""], &rows)))
+				}
 			}
 		}
-	}
 }
 
 /// The role a new member starts with: `Member` when there is one.
@@ -767,6 +771,7 @@ async fn page(
 	let count = data.members.len();
 	let title = format!("{count} member{}", if count == 1 { "" } else { "s" });
 	let members = html! {
+		div class="flex flex-col gap-4" {
 		p class="text-sm text-muted-foreground" {
 			"Everyone who can work in this team."
 			@if ctx.perms.can(Action::Read, Resource::Role) {
@@ -777,6 +782,7 @@ async fn page(
 		}
 		(member_list(&ctx, &data))
 		(form_error())
+		}
 	};
 	let body = html! {
 		div class="ui-settings-members" data-signals=(signals) "data-on:close__capture"="$_error = ''" {

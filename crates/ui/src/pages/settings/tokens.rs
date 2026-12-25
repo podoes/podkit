@@ -128,20 +128,21 @@ fn expired(token: &ApiToken) -> bool {
 /// revoke, so the count follows.
 fn token_list(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Markup {
 	html! {
-		div id="token-list" {
-			(Card::new()
-				.title("Your tokens")
-				.action(html! { span class="ui-count" { (tokens.len()) } })
-				.body(html! {
-					p class="text-sm text-muted-foreground" {
-						"Yours. Send one as "
-						code class="ui-mono" { "Authorization: Bearer pk_…" }
-						". See docs/api.md."
-					}
-					(token_rows(tokens, project_names))
-				}))
+			div id="token-list" {
+				(Card::new()
+					.title("Your tokens")
+	.class("ui-counted")
+					.action(html! { span class="ui-count" { (tokens.len()) } })
+					.body(html! { div class="flex flex-col gap-4" {
+						p class="text-sm text-muted-foreground" {
+							"Yours. Send one as "
+							code class="ui-mono" { "Authorization: Bearer pk_…" }
+							". See docs/api.md."
+						}
+						(token_rows(tokens, project_names))
+					} }))
+			}
 		}
-	}
 }
 
 fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Markup {
