@@ -13,27 +13,31 @@ use axum::Router;
 use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::{Checkbox, Segmented};
+use chadcn_components::field::{Input, InputKind, PasswordField};
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use self::history::{Panel, Params};
+use crate::act;
 use crate::components::{
-	BannerKind, CHECKBOX, INPUT, LABEL, Size, TabItem, Tone, Variant, button_class, card,
-	card_content, card_section, empty_state, icon, later_controls, later_notice, notice, save_bar,
+	BannerKind, TabItem, Tone, empty_state, glyph, later_controls, later_notice, notice, save_bar,
 	save_bar_saved, soon_tag, tabs,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
-use crate::sse::{self, js_string};
+use crate::sse;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::TeamId;
 use podkit_core::log_search::service::{self, SettingsInput};
 use podkit_core::log_search::{MAX_RETENTION_DAYS, MIN_MAX_MB, Settings, sync};
 use podkit_core::state::AppState;
 
-const HELP: &str = "text-xs font-normal text-muted-foreground";
 use crate::{error, shell};
 
 pub fn router() -> Router<AppState> {
@@ -123,13 +127,11 @@ async fn page(
 					div class="ui-page-actions" {
 						// Alerts on log lines are designed and have no backend.
 						(later_controls("log-alert", &html! {
-							button type="button" class=(button_class(Variant::Outline, Size::Md)) { (icon("bell")) "Create alert" (soon_tag()) }
+							(Button::new("Create alert")
+								.icon(glyph("bell"))
+								.trailing(soon_tag()))
 						}))
-						a href=(params.tail_toggled(&url(ctx.team.id)))
-							class=(button_class(if tails { Variant::Outline } else { Variant::Default }, Size::Md)) {
-							(icon(if tails { "square" } else { "play" }))
-							(if tails { "Stop live tail" } else { "Live tail" })
-						}
+						(tail_link(&params.tail_toggled(&url(ctx.team.id)), tails))
 					}
 				}
 			}
@@ -162,12 +164,18 @@ const FIELDS: [&str; 8] = [
 	"clear_authorization",
 ];
 
-fn kind_choice(value: &str, label: &str) -> Markup {
-	html! {
-		label class="flex items-center gap-2 text-sm font-normal" {
-			input type="radio" name="export_kind" value=(value) "data-bind:export_kind";
-			(label)
-		}
+/// The head's switch of the live tail: a link, so it works without script.
+fn tail_link(href: &str, tails: bool) -> Markup {
+	let (label, mark) = if tails {
+		("Stop live tail", "square")
+	} else {
+		("Live tail", "play")
+	};
+	let link = Button::link(label, href).icon(glyph(mark));
+	if tails {
+		link.render()
+	} else {
+		link.variant(Variant::Primary).render()
 	}
 }
 
@@ -185,12 +193,80 @@ fn withheld_notice(servers: &[String]) -> Markup {
 	)
 }
 
+fn number_field<'a>(label: &'a str, name: &'static str) -> Input<'a> {
+	Input::new(Label(label), name)
+		.kind(InputKind::Number)
+		.required()
+		.attr("inputmode", "numeric")
+		.attr("data-bind", name)
+}
+
+/// Text a machine reads: nothing corrected, capitalised or suggested.
+fn typed<'a>(label: &'a str, name: &'static str) -> Input<'a> {
+	Input::new(Label(label), name)
+		.autocomplete("off")
+		.attr("autocapitalize", "none")
+		.attr("autocorrect", "off")
+		.attr("spellcheck", "false")
+		.attr("data-bind", name)
+}
+
+/// Where every line is also sent, if anywhere.
+fn forward_fields(settings: &Settings, withheld: &[String]) -> Markup {
+	let export = settings.export.as_ref();
+	let has_header = export.is_some_and(|e| e.has_authorization);
+	let kind = export.map_or("", |e| e.kind.as_str());
+	let header_hint = if has_header {
+		"Saved. Type a new value to replace it."
+	} else {
+		"Bearer …  or  Basic …"
+	};
+	html! {
+		(Segmented::new(Label("Forward every line to"), "export_kind")
+			.option("", "Nowhere")
+			.option("loki", "Loki")
+			.option("otlp", "OpenTelemetry (OTLP/HTTP)")
+			.selected(kind)
+			.help("Best effort: when the backend is slow or down, lines are dropped from the queue, never held back. They stay stored and searchable here.")
+			.flag("data-bind:export_kind"))
+		(withheld_notice(withheld))
+		div class="flex flex-col gap-4" "data-show"="$export_kind !== ''" {
+			(typed("Address", "export_url")
+				.kind(InputKind::Url)
+				.placeholder("https://loki.example.com/loki/api/v1/push")
+				.help("Loki: the push endpoint, /loki/api/v1/push. OTLP: the collector, /v1/logs.")
+				.class("font-mono")
+				.attr("maxlength", 500))
+			div "data-show"="$export_kind === 'loki'" {
+				(typed("Tenant (X-Scope-OrgID)", "export_tenant")
+					.help("Leave empty for a Loki without multi-tenancy.")
+					.attr("maxlength", 200))
+			}
+			(PasswordField::new(Label("Authorization header"), "export_authorization")
+				.new_password()
+				.help("Sent as the Authorization header. Write-only: it is never shown again.")
+				.class("font-mono")
+				.attr("maxlength", 2000)
+				.attr("autocapitalize", "none")
+				.attr("autocorrect", "off")
+				.attr("spellcheck", "false")
+				.attr("placeholder", header_hint)
+				.flag("data-bind:export_authorization"))
+			@if has_header {
+				(Checkbox::new(Label("Forget the saved header"), "clear_authorization")
+					.id("logs-clear-auth")
+					.flag("data-bind:clear_authorization"))
+			}
+		}
+	}
+}
+
 fn settings_card(team: TeamId, settings: &Settings, can_edit: bool, withheld: &[String]) -> Markup {
 	let export = settings.export.as_ref();
+	let card = Card::new().flush().title("Retention and forwarding");
 	if !can_edit {
-		return card(&html! {
-			(card_section("Retention and forwarding", None, None))
-			(card_content(&html! {
+		return card
+			.body(html! {
 				p class="text-sm" {
 					"Lines are kept for " (settings.retention_days) " days or " (settings.max_mb) " MB per server, whichever comes first."
 				}
@@ -199,8 +275,8 @@ fn settings_card(team: TeamId, settings: &Settings, can_edit: bool, withheld: &[
 				}
 				(withheld_notice(withheld))
 				p class="mt-2 text-sm text-muted-foreground" { "Only people who can update logs may change this." }
-			}))
-		});
+			})
+			.render();
 	}
 	// Never the header itself: whether one is saved, and nothing else.
 	let signals = json!({
@@ -214,76 +290,28 @@ fn settings_card(team: TeamId, settings: &Settings, can_edit: bool, withheld: &[
 		"clear_authorization": false,
 		"_error": "",
 	});
-	let has_header = export.is_some_and(|e| e.has_authorization);
-	let post = format!("evt.preventDefault(); @post({})", js_string(&url(team)));
-	card(&html! {
-		(card_section("Retention and forwarding", Some("Applies to every server of the team. Whichever limit is reached first deletes the oldest lines."), None))
-		(card_content(&html! {
-			form class="flex flex-col gap-4" data-signals=(signals.to_string()) "data-on:submit"=(post) {
-				div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-					label class=(LABEL) {
-						"Keep lines for (days)"
-						input class=(INPUT) type="number" inputmode="numeric" required min="1" max=(MAX_RETENTION_DAYS)
-							"data-bind:retention_days";
-					}
-					label class=(LABEL) {
-						"Size cap per server (MB)"
-						input class=(INPUT) type="number" inputmode="numeric" required min=(MIN_MAX_MB) "data-bind:max_mb";
-						span class=(HELP) { "1024 MB is 1 GB." }
-					}
-					label class=(LABEL) {
-						"Request log cap per server (MB)"
-						input class=(INPUT) type="number" inputmode="numeric" required min=(MIN_MAX_MB) "data-bind:request_max_mb";
-						span class=(HELP) { "For applications that record requests." }
-					}
-				}
-				fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" {
-					legend class="mb-2 text-sm font-medium" { "Forward every line to" }
-					div class="flex flex-wrap gap-x-6 gap-y-2" {
-						(kind_choice("", "Nowhere"))
-						(kind_choice("loki", "Loki"))
-						(kind_choice("otlp", "OpenTelemetry (OTLP/HTTP)"))
-					}
-					(withheld_notice(withheld))
-					span class=(HELP) {
-						"Best effort: when the backend is slow or down, lines are dropped from the queue, never held back. They stay stored and searchable here."
-					}
-				}
-				div class="flex flex-col gap-4" "data-show"="$export_kind !== ''" {
-					label class=(LABEL) {
-						"Address"
-						input class={ (INPUT) " font-mono" } type="url" maxlength="500" autocomplete="off" autocapitalize="none"
-							autocorrect="off" spellcheck="false" placeholder="https://loki.example.com/loki/api/v1/push"
-							"data-bind:export_url";
-						span class=(HELP) {
-							"Loki: the push endpoint, /loki/api/v1/push. OTLP: the collector, /v1/logs."
-						}
-					}
-					label class=(LABEL) "data-show"="$export_kind === 'loki'" {
-						"Tenant (X-Scope-OrgID)"
-						input class=(INPUT) type="text" maxlength="200" autocomplete="off" autocapitalize="none"
-							autocorrect="off" spellcheck="false" "data-bind:export_tenant";
-						span class=(HELP) { "Leave empty for a Loki without multi-tenancy." }
-					}
-					label class=(LABEL) {
-						"Authorization header"
-						input class={ (INPUT) " font-mono" } type="password" maxlength="2000" autocomplete="off"
-							autocapitalize="none" autocorrect="off" spellcheck="false"
-							placeholder=(if has_header { "Saved. Type a new value to replace it." } else { "Bearer …  or  Basic …" })
-							"data-bind:export_authorization";
-						span class=(HELP) { "Sent as the Authorization header. Write-only: it is never shown again." }
-					}
-					@if has_header {
-						div class="ui-check" {
-							input id="logs-clear-auth" type="checkbox" class=(CHECKBOX) "data-bind:clear_authorization";
-							label for="logs-clear-auth" class="cursor-pointer" { "Forget the saved header" }
-						}
-					}
-				}
-				(save_bar(&FIELDS))
+	let form = html! {
+		form class="flex flex-col gap-4" data-signals=(signals.to_string()) "data-on:submit"=(act::submit(&url(team))) {
+			div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+				(number_field("Keep lines for (days)", "retention_days")
+					.attr("min", 1)
+					.attr("max", MAX_RETENTION_DAYS))
+				(number_field("Size cap per server (MB)", "max_mb")
+					.help("1024 MB is 1 GB.")
+					.attr("min", MIN_MAX_MB))
+				(number_field("Request log cap per server (MB)", "request_max_mb")
+					.help("For applications that record requests.")
+					.attr("min", MIN_MAX_MB))
 			}
-		}))
-	})
+			(forward_fields(settings, withheld))
+			(save_bar(&FIELDS))
+		}
+	};
+	card.description(
+		"Applies to every server of the team. Whichever limit is reached first deletes the oldest lines.",
+	)
+	.body(form)
+	.render()
 }
 
 /// What the form sends.
