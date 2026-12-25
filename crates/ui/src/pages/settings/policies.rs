@@ -72,7 +72,7 @@ fn on(setting: Option<&Setting>) -> bool {
 }
 
 fn rules_card(team: TeamId, view: &View) -> Markup {
-	let can_edit = view.can_edit || view.instance_admin;
+	let can_edit = view.can_edit || view.is_instance_admin;
 	card(&html! {
 		(card_heading("Rules", None))
 		div class="ui-table-wrap" {
@@ -173,7 +173,7 @@ fn edit_card(team: TeamId, view: &View, row: &RuleView) -> Markup {
 					}
 					(edit_form(team, row, Layer::Team))
 				}
-				@if view.instance_admin { (edit_form(team, row, Layer::Instance)) }
+				@if view.is_instance_admin { (edit_form(team, row, Layer::Instance)) }
 				(form_error())
 			}
 		}))
@@ -223,7 +223,7 @@ fn violations_card(team: TeamId, view: &View) -> Markup {
 							},
 							open.as_ref(),
 						))
-						@if view.instance_admin {
+						@if view.is_instance_admin {
 							(grant_form(team, n, broken))
 						}
 					}
@@ -315,13 +315,13 @@ async fn page(
 		.edit
 		.as_deref()
 		.and_then(Rule::parse)
-		.filter(|_| view.can_edit || view.instance_admin)
+		.filter(|_| view.can_edit || view.is_instance_admin)
 		.and_then(|rule| view.rules.iter().find(|r| r.rule == rule));
 	let content = html! {
 		(rules_card(team, &view))
 		@if let Some(row) = editing { (edit_card(team, &view, row)) }
 		(violations_card(team, &view))
-		(exceptions_card(team, view.instance_admin, &view.exceptions))
+		(exceptions_card(team, view.is_instance_admin, &view.exceptions))
 	};
 	let (title, lede) = head(&ctx);
 	Ok(app_page(

@@ -73,7 +73,7 @@ pub struct View {
 	/// Whether the caller may set the team's rules.
 	pub can_edit: bool,
 	/// Whether the caller may set instance rules and grant exceptions.
-	pub instance_admin: bool,
+	pub is_instance_admin: bool,
 }
 
 /// The rules of `team`, what breaks them and what is excepted; needs `read team`, or to be
@@ -82,8 +82,8 @@ pub struct View {
 /// # Errors
 /// `NotFound` outside the team.
 pub async fn view(s: &AppState, user: UserId, team: TeamId) -> AppResult<View> {
-	let instance_admin = is_instance_admin(&s.db, user).await?;
-	if !instance_admin {
+	let admin = is_instance_admin(&s.db, user).await?;
+	if !admin {
 		authorize(&s.db, user, team, Action::Read, Permitted::Team).await?;
 	}
 	let can_edit = authorize(&s.db, user, team, Action::Update, Permitted::Team)
@@ -100,7 +100,7 @@ pub async fn view(s: &AppState, user: UserId, team: TeamId) -> AppResult<View> {
 		.fetch_all(&s.db)
 		.await?,
 		can_edit,
-		instance_admin,
+		is_instance_admin: admin,
 	})
 }
 
