@@ -12,102 +12,220 @@ use crate::state::AppState;
 
 pub use lock::LockKey;
 
-/// What a job does; `target_id` points at the row of the matching table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
-#[sqlx(type_name = "varchar", rename_all = "snake_case")]
-#[serde(rename_all = "snake_case")]
-pub enum JobKind {
-	/// `target_id` is a deployment id.
-	Deploy,
-	/// `target_id` is a server id.
-	ServerBootstrap,
-	/// `target_id` is a database id.
-	DatabaseProvision,
-	/// `target_id` is a database id.
-	DatabaseStart,
-	/// `target_id` is a database id.
-	DatabaseStop,
-	/// `target_id` is a database id.
-	DatabaseRemove,
-	/// `target_id` is a database id.
-	DatabasePurge,
-	/// `target_id` is a database id. Makes its connection pooler match its settings.
-	DatabasePooler,
-	/// `target_id` is a bucket id. Deploys its engine and sets it up.
-	BucketDeploy,
-	/// `target_id` is a bucket id. Brings a running engine in line with the row.
-	BucketConfigure,
-	/// `target_id` is a bucket id.
-	BucketStop,
-	/// `target_id` is a bucket id. Removes the bucket and keeps its data volume.
-	BucketRemove,
-	/// `target_id` is a bucket id. Like [`JobKind::BucketRemove`], and deletes the volume.
-	BucketPurge,
-	/// `target_id` is a database id. Takes its open version upgrade or roll back one phase
-	/// further, and removes copies whose retention ended.
-	DatabaseUpgrade,
-	/// `target_id` is a backup id.
-	Backup,
-	/// `target_id` is a backup id, not a database id.
-	Restore,
-	/// `target_id` is a restore drill id. Restores the drill's backup into a throwaway copy
-	/// of the database and counts its tables; the real database is never touched.
-	RestoreDrill,
-	/// `target_id` is a `pitr_base_backups` id. Runs `pg_basebackup` in the database's container
-	/// and uploads it to the backup target.
-	PitrBase,
-	/// `target_id` is the id of a new database that is being built from a base backup and WAL
-	/// of another, to the time it was asked for.
-	PitrRestore,
-	/// `target_id` is a control plane backup id. Dumps podkit's own Postgres on one server's
-	/// agent, encrypted to the instance's age recipient, and uploads it.
-	ControlPlaneBackup,
-	/// `target_id` is a model file id.
-	ModelDownload,
-	/// `target_id` is a model id. Deploys the engine container and waits until it answers.
-	ModelStart,
-	/// `target_id` is a model id.
-	ModelStop,
-	/// `target_id` is a model id.
-	ModelRemove,
-	/// `target_id` is a stack id. Translates the compose file and deploys what changed.
-	StackDeploy,
-	/// `target_id` is a stack id.
-	StackStop,
-	/// `target_id` is a stack id. Removes containers and network, keeps volumes.
-	StackRemove,
-	/// `target_id` is a stack id. Like [`JobKind::StackRemove`], and deletes the volumes.
-	StackPurge,
-	/// `target_id` is a stack service id.
-	StackRestartService,
-	/// `target_id` is an image scan id. Resolves the image, scans it and stores the findings.
-	ImageScan,
-	/// `target_id` is a server id. Runs Grype over the stored SBOMs of its running images.
-	ImageRescan,
-	/// `target_id` is a cron run id. Runs a scheduled task's command once.
-	CronRun,
-	/// `target_id` is a volume backup id.
-	VolumeBackup,
-	/// `target_id` is a volume restore id.
-	VolumeRestore,
-	/// `target_id` is an environment clone id. Provisions the cloned databases, copies their
-	/// data and the volumes when asked, and deploys; the report says what each step did.
-	EnvironmentClone,
-	/// `target_id` is a preview id. Brings the pull request's preview up (or redeploys it) and
-	/// runs its post-deploy command, or takes it down when the preview is `removing`.
-	Preview,
-	/// `target_id` is an application id. Starts the Tailscale sidecar and waits for its node.
-	TailscaleStart,
-	/// `target_id` is an application id. Logs the node out and removes the sidecar.
-	TailscaleRemove,
-	/// `target_id` is an application move id. Copies the application to another server and
-	/// switches it over; waits for the backup, restore and deploy jobs it queues.
-	ApplicationMove,
-	/// `target_id` is a server drain id. Moves the server's applications one at a time.
-	ServerDrain,
-	/// `target_id` is the id of the rows of `bundle_stopped` a bundle export wrote. Starts
-	/// what it stopped on this server, when the export could not.
-	BundleRestart,
+/// Declares the enum together with `ALL`, so no kind can be missing from it.
+macro_rules! job_kinds {
+	($(#[$meta:meta])* pub enum $name:ident { $($(#[$doc:meta])* $kind:ident,)+ }) => {
+		$(#[$meta])*
+		pub enum $name {
+			$($(#[$doc])* $kind,)+
+		}
+
+		impl $name {
+			pub const ALL: &[Self] = &[$(Self::$kind),+];
+		}
+	};
+}
+
+job_kinds! {
+	/// What a job does; `target_id` points at the row of the matching table.
+	#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+	#[sqlx(type_name = "varchar", rename_all = "snake_case")]
+	#[serde(rename_all = "snake_case")]
+	pub enum JobKind {
+		/// `target_id` is a deployment id.
+		Deploy,
+		/// `target_id` is a server id.
+		ServerBootstrap,
+		/// `target_id` is a database id.
+		DatabaseProvision,
+		/// `target_id` is a database id.
+		DatabaseStart,
+		/// `target_id` is a database id.
+		DatabaseStop,
+		/// `target_id` is a database id.
+		DatabaseRemove,
+		/// `target_id` is a database id.
+		DatabasePurge,
+		/// `target_id` is a database id. Makes its connection pooler match its settings.
+		DatabasePooler,
+		/// `target_id` is a bucket id. Deploys its engine and sets it up.
+		BucketDeploy,
+		/// `target_id` is a bucket id. Brings a running engine in line with the row.
+		BucketConfigure,
+		/// `target_id` is a bucket id.
+		BucketStop,
+		/// `target_id` is a bucket id. Removes the bucket and keeps its data volume.
+		BucketRemove,
+		/// `target_id` is a bucket id. Like [`JobKind::BucketRemove`], and deletes the volume.
+		BucketPurge,
+		/// `target_id` is a database id. Takes its open version upgrade or roll back one phase
+		/// further, and removes copies whose retention ended.
+		DatabaseUpgrade,
+		/// `target_id` is a backup id.
+		Backup,
+		/// `target_id` is a backup id, not a database id.
+		Restore,
+		/// `target_id` is a restore drill id. Restores the drill's backup into a throwaway copy
+		/// of the database and counts its tables; the real database is never touched.
+		RestoreDrill,
+		/// `target_id` is a `pitr_base_backups` id. Runs `pg_basebackup` in the database's container
+		/// and uploads it to the backup target.
+		PitrBase,
+		/// `target_id` is the id of a new database that is being built from a base backup and WAL
+		/// of another, to the time it was asked for.
+		PitrRestore,
+		/// `target_id` is a control plane backup id. Dumps podkit's own Postgres on one server's
+		/// agent, encrypted to the instance's age recipient, and uploads it.
+		ControlPlaneBackup,
+		/// `target_id` is a model file id.
+		ModelDownload,
+		/// `target_id` is a model id. Deploys the engine container and waits until it answers.
+		ModelStart,
+		/// `target_id` is a model id.
+		ModelStop,
+		/// `target_id` is a model id.
+		ModelRemove,
+		/// `target_id` is a stack id. Translates the compose file and deploys what changed.
+		StackDeploy,
+		/// `target_id` is a stack id.
+		StackStop,
+		/// `target_id` is a stack id. Removes containers and network, keeps volumes.
+		StackRemove,
+		/// `target_id` is a stack id. Like [`JobKind::StackRemove`], and deletes the volumes.
+		StackPurge,
+		/// `target_id` is a stack service id.
+		StackRestartService,
+		/// `target_id` is an image scan id. Resolves the image, scans it and stores the findings.
+		ImageScan,
+		/// `target_id` is a server id. Runs Grype over the stored SBOMs of its running images.
+		ImageRescan,
+		/// `target_id` is a cron run id. Runs a scheduled task's command once.
+		CronRun,
+		/// `target_id` is a volume backup id.
+		VolumeBackup,
+		/// `target_id` is a volume restore id.
+		VolumeRestore,
+		/// `target_id` is an environment clone id. Provisions the cloned databases, copies their
+		/// data and the volumes when asked, and deploys; the report says what each step did.
+		EnvironmentClone,
+		/// `target_id` is a preview id. Brings the pull request's preview up (or redeploys it) and
+		/// runs its post-deploy command, or takes it down when the preview is `removing`.
+		Preview,
+		/// `target_id` is an application id. Starts the Tailscale sidecar and waits for its node.
+		TailscaleStart,
+		/// `target_id` is an application id. Logs the node out and removes the sidecar.
+		TailscaleRemove,
+		/// `target_id` is an application move id. Copies the application to another server and
+		/// switches it over; waits for the backup, restore and deploy jobs it queues.
+		ApplicationMove,
+		/// `target_id` is a server drain id. Moves the server's applications one at a time.
+		ServerDrain,
+		/// `target_id` is the id of the rows of `bundle_stopped` a bundle export wrote. Starts
+		/// what it stopped on this server, when the export could not.
+		BundleRestart,
+	}
+}
+
+impl JobKind {
+	/// Whether a job of this kind counts against the running jobs of its server. Scans and cron
+	/// runs do not: scans have a lane of their own (one at a time per server, by lock key), and
+	/// a run of a scheduled task is policed by its task's concurrency policy, so a deploy never
+	/// waits for either and neither waits for a deploy. Nor does an environment clone, a
+	/// preview, an application move or a server drain: each mostly waits for the jobs it
+	/// queues, which need the slots. A bundle restart is inserted already running.
+	pub const fn takes_slot(self) -> bool {
+		match self {
+			Self::ImageScan
+			| Self::ImageRescan
+			| Self::CronRun
+			| Self::EnvironmentClone
+			| Self::Preview
+			| Self::ApplicationMove
+			| Self::ServerDrain
+			| Self::BundleRestart => false,
+			Self::Deploy
+			| Self::ServerBootstrap
+			| Self::DatabaseProvision
+			| Self::DatabaseStart
+			| Self::DatabaseStop
+			| Self::DatabaseRemove
+			| Self::DatabasePurge
+			| Self::DatabasePooler
+			| Self::BucketDeploy
+			| Self::BucketConfigure
+			| Self::BucketStop
+			| Self::BucketRemove
+			| Self::BucketPurge
+			| Self::DatabaseUpgrade
+			| Self::Backup
+			| Self::Restore
+			| Self::RestoreDrill
+			| Self::PitrBase
+			| Self::PitrRestore
+			| Self::ControlPlaneBackup
+			| Self::ModelDownload
+			| Self::ModelStart
+			| Self::ModelStop
+			| Self::ModelRemove
+			| Self::StackDeploy
+			| Self::StackStop
+			| Self::StackRemove
+			| Self::StackPurge
+			| Self::StackRestartService
+			| Self::VolumeBackup
+			| Self::VolumeRestore
+			| Self::TailscaleStart
+			| Self::TailscaleRemove => true,
+		}
+	}
+
+	/// Whether the job is one a database's page shows as what was last done to it. Its
+	/// `target_id` is then the database.
+	pub const fn changes_database(self) -> bool {
+		match self {
+			Self::DatabaseProvision
+			| Self::DatabaseStart
+			| Self::DatabaseStop
+			| Self::DatabaseRemove
+			| Self::DatabasePurge
+			| Self::PitrRestore
+			| Self::DatabaseUpgrade => true,
+			Self::Deploy
+			| Self::ServerBootstrap
+			| Self::DatabasePooler
+			| Self::BucketDeploy
+			| Self::BucketConfigure
+			| Self::BucketStop
+			| Self::BucketRemove
+			| Self::BucketPurge
+			| Self::Backup
+			| Self::Restore
+			| Self::RestoreDrill
+			| Self::PitrBase
+			| Self::ControlPlaneBackup
+			| Self::ModelDownload
+			| Self::ModelStart
+			| Self::ModelStop
+			| Self::ModelRemove
+			| Self::StackDeploy
+			| Self::StackStop
+			| Self::StackRemove
+			| Self::StackPurge
+			| Self::StackRestartService
+			| Self::ImageScan
+			| Self::ImageRescan
+			| Self::CronRun
+			| Self::VolumeBackup
+			| Self::VolumeRestore
+			| Self::EnvironmentClone
+			| Self::Preview
+			| Self::TailscaleStart
+			| Self::TailscaleRemove
+			| Self::ApplicationMove
+			| Self::ServerDrain
+			| Self::BundleRestart => false,
+		}
+	}
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
@@ -202,13 +320,18 @@ pub async fn latest_for_database(
 	db: impl PgExecutor<'_>,
 	database: i64,
 ) -> Result<Option<Job>, sqlx::Error> {
+	let kinds: Vec<JobKind> = JobKind::ALL
+		.iter()
+		.copied()
+		.filter(|k| k.changes_database())
+		.collect();
 	sqlx::query_as::<_, Job>(
 		"SELECT id, kind, server_id, target_id, lock_key, status, error FROM jobs
-		WHERE kind IN ('database_provision', 'database_start', 'database_stop',
-			'database_remove', 'database_purge', 'pitr_restore', 'database_upgrade') AND target_id = $1
+		WHERE kind = ANY($2) AND target_id = $1
 		ORDER BY id DESC LIMIT 1",
 	)
 	.bind(database)
+	.bind(kinds)
 	.fetch_optional(db)
 	.await
 }
