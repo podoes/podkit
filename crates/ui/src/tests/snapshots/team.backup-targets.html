@@ -8,15 +8,17 @@
 <p class="cn-page-text">Where podkit sends database and volume backups.</p>
 </div>
 <div class="cn-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="add-destination-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-destination-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add destination</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="add-destination-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14" />
+<path d="M12 5v14" />
+</svg>
+<span>Add destination</span>
+</button>
 </div>
 </div>
 </header>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Destinations</h2>
@@ -69,10 +71,13 @@
 <span data-ui="badge" class="cn-badge" data-status="unchecked">Not checked</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-ghost cn-button-square" aria-label="Delete offsite" command="show-modal" commandfor="delete-target-dialog" aria-haspopup="dialog" data-on:click="$_del_id = '1'; $_del_name = 'offsite'; $_del_affects = 'Stops\u0020backing\u0020up:\u0020orders,\u0020storefront\u0020(/app/uploads).'; $_delete_error = ''; el.commandForElement || document.getElementById('delete-target-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Delete offsite" command="show-modal" commandfor="delete-target-dialog" class="cn-button cn-button-square cn-button-ghost" data-on:click="$_del_id = '1'; $_del_name = 'offsite'; $_del_affects = 'Stops\u0020backing\u0020up:\u0020orders,\u0020storefront\u0020(/app/uploads).'; $_delete_error = ''; el.commandForElement || document.getElementById('delete-target-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>
 </button>
 </td>
@@ -82,7 +87,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Schedules</h2>
@@ -121,7 +126,9 @@
 <span class="text-muted-foreground">Never</span>
 </td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/projects/1/volumes/4" aria-label="Add a schedule for bucket-data">Add schedule</a>
+<a data-ui="button" href="/teams/1/projects/1/volumes/4" class="cn-button cn-button-secondary cn-button-sm" aria-label="Add a schedule for bucket-data">
+<span>Add schedule</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -141,7 +148,9 @@
 <span class="text-muted-foreground">Never</span>
 </td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/projects/1/databases/3/backups" aria-label="Add a schedule for legacy">Add schedule</a>
+<a data-ui="button" href="/teams/1/projects/1/databases/3/backups" class="cn-button cn-button-secondary cn-button-sm" aria-label="Add a schedule for legacy">
+<span>Add schedule</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -162,7 +171,9 @@
 <small>Dec 23</small>
 </td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/backup-targets?restore=1#restore" aria-label="Restore orders">Restore</a>
+<a data-ui="button" href="/teams/1/backup-targets?restore=1#restore" class="cn-button cn-button-secondary cn-button-sm" aria-label="Restore orders">
+<span>Restore</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -184,7 +195,9 @@
 <small>2.0 KB · Dec 24</small>
 </td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/projects/1/volumes/1/backups" aria-label="Restore storefront">Restore</a>
+<a data-ui="button" href="/teams/1/projects/1/volumes/1/backups" class="cn-button cn-button-secondary cn-button-sm" aria-label="Restore storefront">
+<span>Restore</span>
+</a>
 </td>
 </tr>
 </tbody>
@@ -258,27 +271,61 @@
 </label>
 </fieldset>
 <div class="ui-pair">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" placeholder="offsite" autocomplete="off" data-bind:name>
-</label>
-<label class="cn-field cn-label">Bucket<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" data-bind:bucket>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="target-name" class="cn-label">Name</label>
+<input id="target-name" name="name" type="text" placeholder="offsite" autocomplete="off" required class="cn-input" maxlength="60" data-bind:name>
 </div>
-<label class="cn-field cn-label">Endpoint<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" inputmode="url" data-bind:endpoint data-attr:placeholder="({aws: 'https://s3.eu-west-1.amazonaws.com', r2: 'https://&lt;account&gt;.r2.cloudflarestorage.com', garage: 'https://s3.garage.example.com', other: 'https://s3.example.com'})[$_provider]">
-<span class="cn-help">Use https, and an address podkit can reach: localhost and 127.0.0.1 are refused.</span>
-</label>
-<div class="ui-pair">
-<label class="cn-field cn-label">Region<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" data-bind:region>
-</label>
-<label class="cn-field cn-label">Prefix (optional)<input class="cn-input" type="text" autocomplete="off" spellcheck="false" placeholder="podkit" data-bind:prefix>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="bucket" class="cn-label">Bucket</label>
+<input id="bucket" name="bucket" type="text" autocomplete="off" required class="cn-input" spellcheck="false" data-bind="bucket">
 </div>
-<label class="ui-check">
-<input type="checkbox" class="cn-checkbox" data-bind:path_style>Path-style addressing (S3-compatible servers such as Garage)</label>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="endpoint" class="cn-label">Endpoint</label>
+<input id="endpoint" name="endpoint" type="text" autocomplete="off" aria-describedby="endpoint-help" required class="cn-input" spellcheck="false" data-bind="endpoint" inputmode="url" data-attr:placeholder="({aws: 'https://s3.eu-west-1.amazonaws.com', r2: 'https://&lt;account&gt;.r2.cloudflarestorage.com', garage: 'https://s3.garage.example.com', other: 'https://s3.example.com'})[$_provider]">
+<p id="endpoint-help" class="cn-help">Use https, and an address podkit can reach: localhost and 127.0.0.1 are refused.</p>
+</div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Access key ID<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" data-bind:access_key_id>
-</label>
-<label class="cn-field cn-label">Secret access key<input class="cn-input" type="password" required autocomplete="new-password" spellcheck="false" data-bind:secret_access_key>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="region" class="cn-label">Region</label>
+<input id="region" name="region" type="text" autocomplete="off" required class="cn-input" spellcheck="false" data-bind="region">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="prefix" class="cn-label">Prefix (optional)</label>
+<input id="prefix" name="prefix" type="text" placeholder="podkit" autocomplete="off" class="cn-input" spellcheck="false" data-bind:prefix>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="path_style" name="path_style" type="checkbox" class="cn-checkbox" data-bind:path_style>
+<div class="cn-toggle-text">
+<label for="path_style" class="cn-label">Path-style addressing (S3-compatible servers such as Garage)</label>
+</div>
+</div>
+</div>
+<div class="ui-pair">
+<div data-ui="input" class="cn-field">
+<label for="access_key_id" class="cn-label">Access key ID</label>
+<input id="access_key_id" name="access_key_id" type="text" autocomplete="off" required class="cn-input" spellcheck="false" data-bind="access_key_id">
+</div>
+<div data-ui="password" class="cn-field">
+<label for="secret_access_key" class="cn-label">Secret access key</label>
+<div class="cn-password">
+<input id="secret_access_key" name="secret_access_key" type="password" autocomplete="new-password" required class="cn-input" spellcheck="false" data-bind:secret_access_key>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+</div>
 </div>
 <p role="status" class="text-sm" data-show="$_test" data-text="$_test" style="display: none" data-class:text-success="$_test_ok" data-class:text-destructive="!$_test_ok">
 </p>
@@ -287,12 +334,15 @@
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/backup-targets/test')" data-indicator:_testing data-attr:disabled="$_testing">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="zap">
-<use href="/static/icons.svg?v=HASH#zap">
-</use>
-</svg>Test connection</button>
-<button type="submit" form="add-destination" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Add destination</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/backup-targets/test')" data-indicator:_testing data-attr:disabled="$_testing">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z" />
+</svg>
+<span>Test connection</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="add-destination" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Add destination</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="add-destination-dialog-discard">
 <header class="cn-dialog-head">
@@ -372,7 +422,7 @@
 </div>
 </div>
 </header>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Destinations</h2>
@@ -432,7 +482,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Schedules</h2>
@@ -552,20 +602,23 @@
 <p class="cn-page-text">Where podkit sends database and volume backups.</p>
 </div>
 <div class="cn-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="add-destination-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-destination-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add destination</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="add-destination-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14" />
+<path d="M12 5v14" />
+</svg>
+<span>Add destination</span>
+</button>
 </div>
 </div>
 </header>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Destinations</h2>
 </div>
 </div>
+<div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
@@ -577,12 +630,14 @@
 <p>Add any S3-compatible bucket (Garage, Cloudflare R2, Amazon S3), test it, and pick it on a database's or a volume's backup settings.</p>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Schedules</h2>
 </div>
 </div>
+<div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
@@ -592,6 +647,7 @@
 </span>
 <h2>Nothing to back up yet.</h2>
 <p>Databases and volumes show up here once they exist.</p>
+</div>
 </div>
 </div>
 <dialog data-ui="dialog" id="add-destination-dialog" closedby="any" aria-labelledby="add-destination-dialog-title" aria-describedby="add-destination-dialog-description" class="cn-dialog">
@@ -660,27 +716,61 @@
 </label>
 </fieldset>
 <div class="ui-pair">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" placeholder="offsite" autocomplete="off" data-bind:name>
-</label>
-<label class="cn-field cn-label">Bucket<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" data-bind:bucket>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="target-name" class="cn-label">Name</label>
+<input id="target-name" name="name" type="text" placeholder="offsite" autocomplete="off" required class="cn-input" maxlength="60" data-bind:name>
 </div>
-<label class="cn-field cn-label">Endpoint<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" inputmode="url" data-bind:endpoint data-attr:placeholder="({aws: 'https://s3.eu-west-1.amazonaws.com', r2: 'https://&lt;account&gt;.r2.cloudflarestorage.com', garage: 'https://s3.garage.example.com', other: 'https://s3.example.com'})[$_provider]">
-<span class="cn-help">Use https, and an address podkit can reach: localhost and 127.0.0.1 are refused.</span>
-</label>
-<div class="ui-pair">
-<label class="cn-field cn-label">Region<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" data-bind:region>
-</label>
-<label class="cn-field cn-label">Prefix (optional)<input class="cn-input" type="text" autocomplete="off" spellcheck="false" placeholder="podkit" data-bind:prefix>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="bucket" class="cn-label">Bucket</label>
+<input id="bucket" name="bucket" type="text" autocomplete="off" required class="cn-input" spellcheck="false" data-bind="bucket">
 </div>
-<label class="ui-check">
-<input type="checkbox" class="cn-checkbox" data-bind:path_style>Path-style addressing (S3-compatible servers such as Garage)</label>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="endpoint" class="cn-label">Endpoint</label>
+<input id="endpoint" name="endpoint" type="text" autocomplete="off" aria-describedby="endpoint-help" required class="cn-input" spellcheck="false" data-bind="endpoint" inputmode="url" data-attr:placeholder="({aws: 'https://s3.eu-west-1.amazonaws.com', r2: 'https://&lt;account&gt;.r2.cloudflarestorage.com', garage: 'https://s3.garage.example.com', other: 'https://s3.example.com'})[$_provider]">
+<p id="endpoint-help" class="cn-help">Use https, and an address podkit can reach: localhost and 127.0.0.1 are refused.</p>
+</div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Access key ID<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" data-bind:access_key_id>
-</label>
-<label class="cn-field cn-label">Secret access key<input class="cn-input" type="password" required autocomplete="new-password" spellcheck="false" data-bind:secret_access_key>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="region" class="cn-label">Region</label>
+<input id="region" name="region" type="text" autocomplete="off" required class="cn-input" spellcheck="false" data-bind="region">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="prefix" class="cn-label">Prefix (optional)</label>
+<input id="prefix" name="prefix" type="text" placeholder="podkit" autocomplete="off" class="cn-input" spellcheck="false" data-bind:prefix>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="path_style" name="path_style" type="checkbox" class="cn-checkbox" data-bind:path_style>
+<div class="cn-toggle-text">
+<label for="path_style" class="cn-label">Path-style addressing (S3-compatible servers such as Garage)</label>
+</div>
+</div>
+</div>
+<div class="ui-pair">
+<div data-ui="input" class="cn-field">
+<label for="access_key_id" class="cn-label">Access key ID</label>
+<input id="access_key_id" name="access_key_id" type="text" autocomplete="off" required class="cn-input" spellcheck="false" data-bind="access_key_id">
+</div>
+<div data-ui="password" class="cn-field">
+<label for="secret_access_key" class="cn-label">Secret access key</label>
+<div class="cn-password">
+<input id="secret_access_key" name="secret_access_key" type="password" autocomplete="new-password" required class="cn-input" spellcheck="false" data-bind:secret_access_key>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+</div>
 </div>
 <p role="status" class="text-sm" data-show="$_test" data-text="$_test" style="display: none" data-class:text-success="$_test_ok" data-class:text-destructive="!$_test_ok">
 </p>
@@ -689,12 +779,15 @@
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/4/backup-targets/test')" data-indicator:_testing data-attr:disabled="$_testing">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="zap">
-<use href="/static/icons.svg?v=HASH#zap">
-</use>
-</svg>Test connection</button>
-<button type="submit" form="add-destination" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Add destination</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/4/backup-targets/test')" data-indicator:_testing data-attr:disabled="$_testing">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z" />
+</svg>
+<span>Test connection</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="add-destination" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Add destination</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="add-destination-dialog-discard">
 <header class="cn-dialog-head">

@@ -1,22 +1,22 @@
 event: datastar-patch-elements
 data: elements <div id="drill-section">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Restore drills</h2>
 <p class="cn-card-text">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
 </div>
-<div class="ui-card-action">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups/drills')" data-indicator:_drilling data-attr:disabled="$_drilling || false">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
-<use href="/static/icons.svg?v=HASH#rotate-ccw">
-</use>
-</svg>Run drill now</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups/drills')" data-indicator:_drilling data-attr:disabled="$_drilling || false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+<path d="M3 3v5h5" />
+</svg>
+<span>Run drill now</span>
+</button>
 </div>
-</div>
+<div class="cn-card-body">
 <p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
-<div class="cn-card-body">
 <dl class="ui-facts ui-facts-col" id="drill-last">
 <div>
 <dt>Last drill</dt>
@@ -86,18 +86,16 @@ data: elements <div id="drill-section">
 <!-- viewer: 200 -->
 event: datastar-patch-elements
 data: elements <div id="drill-section">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Restore drills</h2>
 <p class="cn-card-text">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
 </div>
-<div class="ui-card-action">
 </div>
-</div>
+<div class="cn-card-body">
 <p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
-<div class="cn-card-body">
 <dl class="ui-facts ui-facts-col" id="drill-last">
 <div>
 <dt>Last drill</dt>
@@ -167,19 +165,17 @@ data: elements <div id="drill-section">
 <!-- database_id 2: 200 -->
 event: datastar-patch-elements
 data: elements <div id="drill-section">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Restore drills</h2>
 <p class="cn-card-text">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
 </div>
-<div class="ui-card-action">
 <p class="cn-help ui-card-why">redis databases have no backups to drill.</p>
 </div>
-</div>
+<div class="cn-card-body">
 <p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
-<div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
@@ -198,19 +194,17 @@ data: elements <div id="drill-section">
 <!-- database_id 3: 200 -->
 event: datastar-patch-elements
 data: elements <div id="drill-section">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Restore drills</h2>
 <p class="cn-card-text">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
 </div>
-<div class="ui-card-action">
 <p class="cn-help ui-card-why">There is no succeeded backup to drill yet.</p>
 </div>
-</div>
+<div class="cn-card-body">
 <p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
-<div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">

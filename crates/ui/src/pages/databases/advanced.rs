@@ -8,12 +8,13 @@
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::routing::get;
+use chadcn::{Attributes, Id};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
 use maud::{Markup, html};
 
 use super::{Tab, copy_row, forbid_unless_allowed, load, page};
-use crate::components::{
-	Size, Variant, button_class, card, card_content, card_section, dialog_open_button, icon,
-};
+use crate::components::glyph;
 use crate::extract::TeamCtx;
 use axum::response::Response;
 use podkit_core::auth::permission::{Action, Resource};
@@ -37,40 +38,30 @@ async fn advanced_page(
 	let database = &d.database;
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Database);
 	let open = "$confirm = ''; $purge = false; $_delete_error = ''";
+	let danger = html! {
+		div class="flex flex-wrap items-center justify-between gap-4" {
+			div class="flex max-w-prose flex-col gap-1" {
+				p class="text-sm font-medium" { "Delete this database" }
+				p class="text-sm text-muted-foreground" {
+					"Stops and removes its container. The data volume stays on the server unless you also choose to delete it. You will be asked to type "
+					strong class="font-mono break-all" { (database.name) } " to confirm."
+				}
+			}
+			(Button::new("Delete database")
+				.variant(Variant::DangerSolid)
+				.icon(glyph("trash-2"))
+				.opens(Id::new("delete-dialog"))
+				.attr("data-on:click", open))
+		}
+	};
 	let content = html! {
 		div class="flex flex-col gap-6" {
-			(card(&html! {
-				(card_section("Identifiers", Some("What the JSON API addresses this database by."), None))
-				(card_content(&html! {
-					div class="flex flex-col gap-4" {
-						(copy_row("Database ID", &database.id.to_string()))
-					}
-				}))
-			}))
+			(Card::new()
+				.title("Identifiers")
+				.description("What the JSON API addresses this database by.")
+				.body(copy_row("Database ID", &database.id.to_string())))
 			@if can_delete {
-				div class="ui-danger-zone" {
-					(card(&html! {
-						(card_section("Danger zone", None, None))
-						(card_content(&html! {
-							div class="flex flex-wrap items-center justify-between gap-4" {
-								div class="flex max-w-prose flex-col gap-1" {
-									p class="text-sm font-medium" { "Delete this database" }
-									p class="text-sm text-muted-foreground" {
-										"Stops and removes its container. The data volume stays on the server unless you also choose to delete it. You will be asked to type "
-										strong class="font-mono break-all" { (database.name) } " to confirm."
-									}
-								}
-								span "data-on:click"=(open) {
-									(dialog_open_button(
-										"delete-dialog",
-										&button_class(Variant::Destructive, Size::Md),
-										&html! { (icon("trash-2")) "Delete database" },
-									))
-								}
-							}
-						}))
-					}))
-				}
+				div class="ui-danger-zone" { (Card::new().title("Danger zone").body(danger)) }
 			}
 		}
 	};

@@ -286,24 +286,27 @@
 <p class="cn-error" role="alert" data-show="$_vb_note" data-text="$_vb_note" style="display: none">
 </p>
 <div id="vb-1">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Backups · /app/uploads</h2>
 </div>
-<div class="ui-card-action">
 <div class="flex flex-wrap items-center gap-2">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/apps/1/volumes/1/backups')" data-indicator:_vb_starting data-attr:disabled="$_vb_starting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
-<use href="/static/icons.svg?v=HASH#archive">
-</use>
-</svg>Back up now</button>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="vb-settings-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/apps/1/volumes/1/backups'; $vb_target = '1'; $vb_schedule = '0\u00204\u0020*\u0020*\u0020*'; $vb_keep = '5'; $vb_consistency = 'live'; $_vb_error = ''; @post('/teams/1/projects/1/apps/1/volumes/1/backups/schedule'); el.commandForElement || document.getElementById('vb-settings-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="settings">
-<use href="/static/icons.svg?v=HASH#settings">
-</use>
-</svg>Settings</button>
-</div>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/apps/1/volumes/1/backups')" data-indicator:_vb_starting data-attr:disabled="$_vb_starting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="20" height="5" x="2" y="3" rx="1" />
+<path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+<path d="M10 12h4" />
+</svg>
+<span>Back up now</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="vb-settings-dialog" aria-haspopup="dialog" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$vb_url = '/teams/1/projects/1/apps/1/volumes/1/backups'; $vb_target = '1'; $vb_schedule = '0\u00204\u0020*\u0020*\u0020*'; $vb_keep = '5'; $vb_consistency = 'live'; $_vb_error = ''; @post('/teams/1/projects/1/apps/1/volumes/1/backups/schedule'); el.commandForElement || document.getElementById('vb-settings-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
+<circle cx="12" cy="12" r="3" />
+</svg>
+<span>Settings</span>
+</button>
 </div>
 </div>
 <div class="cn-card-body">
@@ -326,8 +329,6 @@
 <dd>Live: it keeps running</dd>
 </div>
 </dl>
-</div>
-<div class="cn-card-body">
 <div data-ui="table" id="vb-table-1" role="region" aria-label="Backups of /app/uploads" tabindex="0" class="cn-table cn-table-stacked">
 <table>
 <caption class="cn-sr">Backups of /app/uploads</caption>
@@ -360,21 +361,25 @@
 <td class="cn-table-act">
 <div data-ui="menu" class="cn-menu-root">
 <button type="button" id="vb-menu-1-trigger" popovertarget="vb-menu-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1" />
+<circle cx="19" cy="12" r="1" />
+<circle cx="5" cy="12" r="1" />
 </svg>
 </button>
 <div id="vb-menu-1" role="menu" aria-labelledby="vb-menu-1-trigger" popover="auto" class="cn-menu">
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="vb-restore-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/apps/1/volumes/1/backups'; $vb_backup = '1'; $vb_label = '/app/uploads'; $vb_when = 'DATE\u0020TIME UTC'; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; el.commandForElement || document.getElementById('vb-restore-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
-<use href="/static/icons.svg?v=HASH#rotate-ccw">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="vb-restore-dialog" class="cn-menu-item" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/apps/1/volumes/1/backups'; $vb_backup = '1'; $vb_label = '/app/uploads'; $vb_when = 'DATE\u0020TIME UTC'; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; el.commandForElement || document.getElementById('vb-restore-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+<path d="M3 3v5h5" />
 </svg>Restore</button>
-<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="vb-delete-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/apps/1/volumes/1/backups'; $vb_backup = '1'; $vb_label = '/app/uploads'; $vb_when = 'DATE\u0020TIME UTC'; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; el.commandForElement || document.getElementById('vb-delete-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="vb-delete-dialog" class="cn-menu-item cn-menu-danger" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/apps/1/volumes/1/backups'; $vb_backup = '1'; $vb_label = '/app/uploads'; $vb_when = 'DATE\u0020TIME UTC'; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; el.commandForElement || document.getElementById('vb-delete-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>Delete</button>
 </div>
 </div>
@@ -403,51 +408,72 @@
 <span hidden data-effect="if ($_vb_close === 'vb-settings-dialog') { el.closest('dialog').close(); $_vb_close = '' }">
 </span>
 <form id="vb-settings-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post($vb_url + '/settings')">
-<label class="cn-field cn-label">Destination<select class="cn-input" autofocus data-bind:vb_target>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="vb_target" class="cn-label">Destination</label>
+<div class="cn-select">
+<select id="vb_target" name="vb_target" aria-describedby="vb_target-help" class="cn-input" autofocus data-bind:vb_target>
 <option value="">None</option>
 <option value="1">offsite</option>
 </select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="vb_target-help" class="cn-help">
 <a class="ui-link" href="/teams/1/backup-targets">Add an S3 destination</a>
-</label>
-<label class="cn-field cn-label">Schedule (cron, UTC)<input class="cn-input font-mono" type="text" autocomplete="off" spellcheck="false" placeholder="0 3 * * *" data-bind:vb_schedule data-on:input__debounce.400ms="@post($vb_url + '/schedule')">
+</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="vb_schedule" class="cn-label">Schedule (cron, UTC)</label>
+<input id="vb_schedule" name="vb_schedule" type="text" placeholder="0 3 * * *" autocomplete="off" class="cn-input font-mono" spellcheck="false" data-bind:vb_schedule data-on:input__debounce.400ms="@post($vb_url + '/schedule')">
+</div>
 <div id="schedule-hint" class="text-sm font-normal" role="status">
 <p class="text-muted-foreground">No schedule: backups run only when you start them.</p>
 </div>
-</label>
 <div class="ui-chips" role="group" aria-label="Schedule presets">
-<button type="button" class="ui-chip" data-on:click="$vb_schedule = '0\u0020*\u0020*\u0020*\u0020*'; @post($vb_url + '/schedule')">Every hour</button>
-<button type="button" class="ui-chip" data-on:click="$vb_schedule = '0\u00203\u0020*\u0020*\u0020*'; @post($vb_url + '/schedule')">Daily at 03:00</button>
-<button type="button" class="ui-chip" data-on:click="$vb_schedule = '0\u00203\u0020*\u0020*\u00200'; @post($vb_url + '/schedule')">Weekly, Sunday 03:00</button>
-</div>
-<label class="cn-field cn-label">Backups to keep<input class="cn-input" type="text" inputmode="numeric" placeholder="7" autocomplete="off" data-bind:vb_keep>
-</label>
-<label class="cn-field cn-label">While backing up<select class="cn-input" data-bind:vb_consistency>
-<button>
-<selectedcontent>
-</selectedcontent>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$vb_schedule = '0\u0020*\u0020*\u0020*\u0020*'; @post($vb_url + '/schedule')">
+<span>Every hour</span>
 </button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$vb_schedule = '0\u00203\u0020*\u0020*\u0020*'; @post($vb_url + '/schedule')">
+<span>Daily at 03:00</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$vb_schedule = '0\u00203\u0020*\u0020*\u00200'; @post($vb_url + '/schedule')">
+<span>Weekly, Sunday 03:00</span>
+</button>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="vb_keep" class="cn-label">Backups to keep</label>
+<input id="vb_keep" name="vb_keep" type="text" placeholder="7" autocomplete="off" class="cn-input" inputmode="numeric" data-bind:vb_keep>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="vb_consistency" class="cn-label">While backing up</label>
+<div class="cn-select">
+<select id="vb_consistency" name="vb_consistency" aria-describedby="vb_consistency-help" class="cn-input" data-bind:vb_consistency>
 <option value="live">Live: keep it running (default)</option>
 <option value="stop">Stop it during the backup</option>
 </select>
-<span class="text-xs font-normal text-muted-foreground">Live reads the files as they are, so something that writes while it is read can end up inconsistent in the copy; the backup says when that may have happened. Stopping takes a short downtime for a consistent copy.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="vb_consistency-help" class="cn-help">Live reads the files as they are, so something that writes while it is read can end up inconsistent in the copy; the backup says when that may have happened. Stopping takes a short downtime for a consistent copy.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_vb_error" data-text="$_vb_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="vb-settings-form" class="cn-button cn-button-primary" data-indicator:_vb_saving data-attr:disabled="$_vb_saving">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="save">
-<use href="/static/icons.svg?v=HASH#save">
-</use>
-</svg>Save</button>
+<button data-ui="button" type="button" command="close" commandfor="vb-settings-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="vb-settings-form" data-indicator:_vb_saving data-attr:disabled="$_vb_saving">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+<path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" />
+<path d="M7 3v4a1 1 0 0 0 1 1h7" />
+</svg>
+<span>Save</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="vb-settings-dialog-discard">
 <header class="cn-dialog-head">
@@ -484,21 +510,33 @@
 <div class="flex flex-col gap-3">
 <p>Restoring the backup from <strong data-text="$vb_when">
 </strong> writes its files back.</p>
-<label class="cn-field cn-label">Restore<select class="cn-input" data-bind:vb_mode>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="vb_mode" class="cn-label">Restore</label>
+<div class="cn-select">
+<select id="vb_mode" name="vb_mode" class="cn-input" data-bind:vb_mode>
 <option value="same">Into this volume, replacing its files</option>
 <option value="new">Into a new volume, leaving this one alone</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <p class="font-medium text-destructive" data-show="$vb_mode === 'same'">Everything in this volume now is deleted first. The application is stopped while the files are written and started again after.</p>
-<label class="cn-field cn-label" data-show="$vb_mode === 'new'" style="display: none">Mount path of the new volume<input class="cn-input font-mono" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="/restored" data-bind:vb_new>
-</label>
+<div data-show="$vb_mode === 'new'" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="vb_new" class="cn-label">Mount path of the new volume</label>
+<input id="vb_new" name="vb_new" type="text" placeholder="/restored" autocomplete="off" class="cn-input font-mono" spellcheck="false" autocapitalize="off" data-bind:vb_new>
+</div>
+</div>
 <p>Type <strong class="break-all" data-text="$vb_label">
 </strong> to confirm.</p>
-<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Volume name" data-bind:vb_confirm>
+<div class="ui-bare">
+<div data-ui="input" class="cn-field">
+<label for="vb_confirm" class="cn-label">Volume name</label>
+<input id="vb_confirm" name="vb_confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" data-bind:vb_confirm>
+</div>
+</div>
 <p class="cn-error" role="alert" data-show="$_vb_error" data-text="$_vb_error" style="display: none">
 </p>
 </div>
@@ -948,14 +986,12 @@
 <p class="cn-error" role="alert" data-show="$_vb_note" data-text="$_vb_note" style="display: none">
 </p>
 <div id="vb-1">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Backups · /app/uploads</h2>
 </div>
-<div class="ui-card-action">
 <div class="flex flex-wrap items-center gap-2">
-</div>
 </div>
 </div>
 <div class="cn-card-body">
@@ -978,8 +1014,6 @@
 <dd>Live: it keeps running</dd>
 </div>
 </dl>
-</div>
-<div class="cn-card-body">
 <div data-ui="table" id="vb-table-1" role="region" aria-label="Backups of /app/uploads" tabindex="0" class="cn-table cn-table-stacked">
 <table>
 <caption class="cn-sr">Backups of /app/uploads</caption>

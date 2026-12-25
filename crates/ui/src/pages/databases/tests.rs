@@ -446,10 +446,7 @@ async fn the_header_offers_the_actions_that_can_work(db: PgPool) {
 	assert_contains(&page, &format!("{}/restart", f.url(id)));
 	// The delete dialog asks for the name and offers the purge as its own choice.
 	assert_contains(&page, "id=\"delete-dialog\"");
-	assert_contains(
-		&page,
-		"Type <strong class=\"font-mono break-all\">orders</strong>",
-	);
+	assert_contains(&page, "Type orders to confirm");
 	assert_contains(&page, "Also delete the data");
 
 	// Stopped: Start is the one action, and neither Stop nor Restart is offered.

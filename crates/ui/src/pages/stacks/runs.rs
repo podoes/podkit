@@ -6,14 +6,15 @@ use axum::extract::{Path, Query, State};
 
 use axum::response::Response;
 
-use maud::{Markup, html};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::Button;
+use chadcn_components::card::Card;
+use chadcn_components::field::SelectField;
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 
 use super::frame::{self, Loaded, Tab};
-use crate::components::{
-	BUTTON_OUTLINE, SELECT, Status as Shape, card, card_content, card_heading, empty_state,
-	log_viewer_titled,
-};
+use crate::components::{Status as Shape, empty_state, log_viewer_titled};
 use crate::extract::TeamCtx;
 use crate::live::{container_log, job_log};
 use crate::pages::apps::chrome;
@@ -162,39 +163,36 @@ pub(super) async fn logs(
 		.find(|n| *n == params.service)
 		.or_else(|| running.first().copied());
 	let (tail, follow) = (params.tail(), params.follow());
-	let content = card(&html! {
-		(card_heading("Logs", Some("Output of one service's container.")))
-		(card_content(&html! {
+	let tails: Vec<(String, String)> = TAILS
+		.iter()
+		.map(|t| (t.to_string(), format!("Last {t}")))
+		.collect();
+	let chosen_tail = tail.to_string();
+	let submit = "el.form.requestSubmit()";
+	let body = html! {
 			@if let Some(service) = chosen {
 				div class="flex flex-col gap-4" {
 					form class="flex flex-wrap items-end gap-3" method="get" action={ (base) "/logs" } {
-						label class="flex min-w-40 flex-col gap-1 text-sm font-medium" {
-							"Service"
-							select class=(SELECT) name="service" "data-on:change"="el.form.requestSubmit()" {
-								button { selectedcontent {} }
-								@for name in &running {
-									option value=(name) selected[*name == service] { (name) }
-								}
-							}
-						}
-						label class="flex flex-col gap-1 text-sm font-medium" {
-							"Lines"
-							select class=(SELECT) name="tail" "data-on:change"="el.form.requestSubmit()" {
-								button { selectedcontent {} }
-								@for t in TAILS {
-									option value=(t) selected[t == tail] { "Last " (t) }
-								}
-							}
-						}
-						label class="flex flex-col gap-1 text-sm font-medium" {
-							"Follow"
-							select class=(SELECT) name="follow" "data-on:change"="el.form.requestSubmit()" {
-								button { selectedcontent {} }
-								option value="1" selected[follow] { "Stream new lines" }
-								option value="0" selected[!follow] { "Snapshot only" }
-							}
-						}
-						noscript { button type="submit" class=(BUTTON_OUTLINE) { "Apply" } }
+						(running
+							.iter()
+							.fold(SelectField::new(Label("Service"), "service"), |select, name| {
+								select.option(name, name)
+							})
+							.selected(service)
+							.attr("data-on:change", submit))
+						(tails
+							.iter()
+							.fold(SelectField::new(Label("Lines"), "tail"), |select, (value, text)| {
+								select.option(value, text)
+							})
+							.selected(&chosen_tail)
+							.attr("data-on:change", submit))
+						(SelectField::new(Label("Follow"), "follow")
+							.option("1", "Stream new lines")
+							.option("0", "Snapshot only")
+							.selected(if follow { "1" } else { "0" })
+							.attr("data-on:change", submit))
+						noscript { (Button::new("Apply").submit()) }
 					}
 					(log_viewer_titled(
 						"stack-log",
@@ -208,13 +206,14 @@ pub(super) async fn logs(
 					))
 				}
 			} @else {
-				div class="flex flex-col gap-2 py-6 text-center" {
-					p class="font-medium" { "No service is running." }
-					p class="text-sm text-muted-foreground" { "Deploy the stack and each service's output shows up here." }
-				}
+				(empty_state("scroll-text", "No service is running.", Some("Deploy the stack and each service's output shows up here."), None))
 			}
-		}))
-	});
+	};
+	let content = Card::new()
+		.title("Logs")
+		.description("Output of one service's container.")
+		.body(body)
+		.render();
 	Ok(frame::page(&ctx, &l, Tab::Logs, &content))
 }
 

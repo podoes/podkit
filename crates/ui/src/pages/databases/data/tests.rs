@@ -196,7 +196,7 @@ async fn the_tab_lists_tables_and_draws_values_as_text(db: PgPool) {
 	assert_contains(&page, ">NULL</span>");
 	assert_contains(&page, ">empty</span>");
 	assert_contains(&page, "10 s timeout");
-	assert_contains(&page, "aria-label=\"SQL query\"");
+	assert_contains(&page, "data-bind=\"sql\"");
 	assert_not_contains(&page, "Coming later");
 	// Write mode is off: there is nothing to edit with, not even by address.
 	assert_not_contains(&page, "Add row");
@@ -212,7 +212,7 @@ async fn a_read_only_member_browses_without_the_sql_box_or_the_editor(db: PgPool
 	let bob = f.reader().await;
 	let page = f.page(&bob, &format!("{TABLE}&edit=0")).await;
 	assert_contains(&page, "public.t");
-	assert_not_contains(&page, "aria-label=\"SQL query\"");
+	assert_not_contains(&page, "data-bind=\"sql\"");
 	assert_not_contains(&page, "row-editor");
 	assert_not_contains(&page, "Add row");
 }
@@ -278,4 +278,13 @@ async fn the_team_page_holds_the_data_view_settings(db: PgPool) {
 		.post_team(&json!({ "data_write": true, "data_timeout": "90" }))
 		.await;
 	assert_contains(&body, "between 1 and 60 seconds");
+}
+
+#[test]
+fn a_result_without_columns_draws_no_table() {
+	// `select;` answers one row of no cells.
+	assert_eq!(
+		super::grid("Query result", &[], &[Vec::new()], None).into_string(),
+		""
+	);
 }

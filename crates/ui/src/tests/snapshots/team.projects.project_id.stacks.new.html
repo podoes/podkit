@@ -1,26 +1,33 @@
 <main id="main" tabindex="-1" class="cn-shell-content">
 <div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;compose&quot;:&quot;&quot;,&quot;deploy&quot;:true,&quot;envText&quot;:&quot;&quot;,&quot;environment&quot;:&quot;&quot;,&quot;name&quot;:&quot;&quot;,&quot;registry_id&quot;:&quot;&quot;,&quot;server&quot;:&quot;1&quot;}">
-<div class="cn-card cn-card-flush" data-ui="card">
-<div class="cn-card-head">
-<div>
-<h1 class="cn-card-title">New compose stack</h1>
-<p class="cn-card-text">Paste a docker-compose.yml. podkit runs every service on one private network of the server you pick.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">New compose stack</h1>
+<p class="cn-page-text">Paste a docker-compose.yml. podkit runs every service on one private network of the server you pick.</p>
 </div>
 </div>
+</header>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-body">
 <form class="flex flex-col gap-5" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks')">
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus data-bind:name>
-</label>
-<label class="cn-field cn-label">Server<select class="cn-input" required data-bind:server>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="input" class="cn-field">
+<label for="stack-name" class="cn-label">Name</label>
+<input id="stack-name" name="name" type="text" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="server" class="cn-label">Server</label>
+<div class="cn-select">
+<select id="server" name="server" required class="cn-input" data-bind:server>
 <option value="1">local</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 <label class="cn-field cn-label">Registry<select class="cn-input" data-bind:registry_id>
 <button>
@@ -32,29 +39,40 @@
 </select>
 <span class="text-xs font-normal text-muted-foreground">The login used to pull private images. <a class="underline underline-offset-2" href="/teams/1/registries">Manage registries</a>.</span>
 </label>
-<label class="cn-field cn-label">docker-compose.yml<textarea class="cn-input cn-textarea font-mono text-sm min-h-80" required spellcheck="false" autocomplete="off" wrap="off" placeholder="services:
+<div data-ui="textarea" class="cn-field">
+<label for="compose" class="cn-label">docker-compose.yml</label>
+<textarea id="compose" name="compose" rows="4" required class="cn-input cn-textarea min-h-80 font-mono text-sm" spellcheck="false" autocomplete="off" wrap="off" placeholder="services:
   web:
     image: nginx:1.27
     ports:
       - &quot;8080:80&quot;" data-bind:compose>
 </textarea>
-</label>
+</div>
 <div id="compose-check">
 </div>
-<label class="cn-field cn-label">
-<span>Variables <span class="font-normal text-muted-foreground">(optional)</span>
-</span>
-<textarea class="cn-input cn-textarea font-mono text-sm" spellcheck="false" autocomplete="off" wrap="off" placeholder="DB_PASSWORD=change-me" data-bind="envText">
+<div data-ui="textarea" class="cn-field">
+<label for="envText" class="cn-label">Variables (optional)</label>
+<textarea id="envText" name="envText" rows="4" aria-describedby="envText-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" autocomplete="off" wrap="off" placeholder="DB_PASSWORD=change-me" data-bind="envText">
 </textarea>
-<span class="text-sm leading-normal font-normal text-muted-foreground">One NAME=value per line, for the <code class="font-mono">${NAME}</code> the file uses. Values are encrypted and never shown again.</span>
-</label>
-<label class="flex cursor-pointer items-center gap-3 text-sm font-medium">
-<input type="checkbox" class="cn-checkbox" data-bind:deploy>Deploy as soon as it is created</label>
+<p id="envText-help" class="cn-help">One NAME=value per line, for the <code class="font-mono">${NAME}</code> the file uses. Values are encrypted and never shown again.</p>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="deploy" name="deploy" type="checkbox" class="cn-checkbox" data-bind:deploy>
+<div class="cn-toggle-text">
+<label for="deploy" class="cn-label">Deploy as soon as it is created</label>
+</div>
+</div>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex flex-wrap items-center gap-2">
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Create stack</button>
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/stacks/validate')" data-indicator:_checking data-attr:disabled="$_checking">Check file</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Create stack</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/stacks/validate')" data-indicator:_checking data-attr:disabled="$_checking">
+<span>Check file</span>
+</button>
 </div>
 </form>
 </div>

@@ -13,13 +13,16 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use maud::{Markup, html};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::Input;
+use chadcn_components::menu::{Item, Menu};
+use maud::{Markup, Render, html};
 
 use super::{Tab, action_error, busy, database_url, engine_label, engine_value, load};
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, BannerKind, CHECKBOX, INPUT, LABEL, LogoSize, MENU_ITEM,
-	MENU_ITEM_DANGER, Size, Status as Shape, Variant, button_class, dialog, dropdown_menu, icon,
-	logo, menu_label, menu_separator, notice,
+	BannerKind, LogoSize, Status as Shape, dialog, glyph, icon, logo, notice, signal_error,
 };
 use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
@@ -39,6 +42,8 @@ use podkit_core::scanning::Subject;
 use podkit_core::state::AppState;
 
 const DB: &str = "/teams/{team_id}/projects/{project_id}/databases/{database_id}";
+
+const DELETE: Id<'static> = Id::new("delete-dialog");
 
 pub fn router() -> Router<AppState> {
 	let at = |path: &str| format!("{DB}{path}");
@@ -82,50 +87,81 @@ fn actions(ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 	let can_start = !busy && matches!(status, DatabaseStatus::Stopped | DatabaseStatus::Failed);
 	let can_stop = !busy && status == DatabaseStatus::Running;
 	let post = |action: &str| format!("@post({})", js_string(&format!("{base}/{action}")));
-	let menu_class = button_class(Variant::Outline, Size::Icon);
-	let open_delete = "$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()";
+	let console_url = format!("{base}/terminal");
+	let menu_label = format!("Actions for {}", database.name);
+	let menu = (can_update || can_delete).then(|| {
+		let mut menu = Menu::new(Id::new("db-menu"), Label(&menu_label))
+			.icon_only(glyph("ellipsis"))
+			.class("ui-menu-trigger")
+			.heading("Database");
+		if console {
+			menu = menu.item(
+				Item::link("Open console", &console_url)
+					.icon(glyph("terminal"))
+					.class("ui-app-collapsed"),
+			);
+		}
+		if can_update && can_stop {
+			menu = menu
+				.item(
+					Item::button("Restart")
+						.icon(glyph("refresh-cw"))
+						.class("ui-app-collapsed")
+						.attr("data-on:click", post("restart")),
+				)
+				.item(
+					Item::button("Stop")
+						.icon(glyph("square"))
+						.danger()
+						.attr("data-on:click", post("stop"))
+						.attr("data-attr:disabled", "$_acting"),
+				);
+		}
+		if can_delete {
+			menu = menu.separator().item(
+				Item::button("Delete")
+					.icon(glyph("trash-2"))
+					.danger()
+					.opens(DELETE)
+					.attr(
+						"data-on:click",
+						"$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()",
+					),
+			);
+		}
+		menu
+	});
+	let restart = Button::new("Restart")
+		.icon(glyph("refresh-cw"))
+		.class("ui-app-secondary");
 	html! {
 		// On a phone Restart and the console live in the menu, so unless Start is showing the menu
 		// is all there is and it stays beside the name.
 		div class=(if can_update && can_start { "ui-app-actions" } else { "ui-app-actions ui-app-compact" }) {
 			@if can_update {
 				@if can_start {
-					button type="button" class=(BUTTON) "data-on:click"=(post("start")) data-busy-label="Starting\u{2026}"
-						"data-indicator:_acting" "data-attr:disabled"="$_acting" { (icon("play")) "Start" }
+					(Button::new("Start")
+						.variant(Variant::Primary)
+						.icon(glyph("play"))
+						.attr("data-on:click", post("start"))
+						.attr("data-busy-label", "Starting\u{2026}")
+						.flag("data-indicator:_acting")
+						.attr("data-attr:disabled", "$_acting"))
 				}
 				@if can_stop {
-					button type="button" class={ (BUTTON_OUTLINE) " ui-app-secondary" } "data-on:click"=(post("restart")) data-busy-label="Restarting\u{2026}"
-						"data-indicator:_acting" "data-attr:disabled"="$_acting" { (icon("refresh-cw")) "Restart" }
+					(restart
+						.attr("data-on:click", post("restart"))
+						.attr("data-busy-label", "Restarting\u{2026}")
+						.flag("data-indicator:_acting")
+						.attr("data-attr:disabled", "$_acting"))
 				} @else if !can_start {
-					button type="button" class={ (BUTTON_OUTLINE) " ui-app-secondary" } disabled { (icon("refresh-cw")) "Restart" }
+					(restart.disabled(true))
 				}
 			}
 			@if console {
-				a class={ (BUTTON_OUTLINE) " ui-app-secondary" } href={ (base) "/terminal" } { (icon("terminal")) "Open console" }
+				(Button::link("Open console", &console_url).icon(glyph("terminal")).class("ui-app-secondary"))
 			}
-			@if can_update || can_delete {
-				(dropdown_menu(
-					"db-menu",
-					&menu_class,
-					&format!("Actions for {}", database.name),
-					&icon("ellipsis"),
-					&html! {
-						(menu_label("Database"))
-						@if console {
-							a class={ (MENU_ITEM) " ui-app-collapsed" } href={ (base) "/terminal" } { (icon("terminal")) "Open console" }
-						}
-						@if can_update && can_stop {
-							button type="button" class={ (MENU_ITEM) " ui-app-collapsed" } "data-on:click"=(post("restart")) { (icon("refresh-cw")) "Restart" }
-							button type="button" class=(MENU_ITEM_DANGER) "data-on:click"=(post("stop")) "data-attr:disabled"="$_acting" { (icon("square")) "Stop" }
-						}
-						@if can_delete {
-							(menu_separator())
-							button type="button" class=(MENU_ITEM_DANGER) command="show-modal" commandfor="delete-dialog"
-								"data-on:click"=(open_delete) { (icon("trash-2")) "Delete" }
-						}
-					},
-				))
-			}
+			@if let Some(menu) = menu { (menu) }
 		}
 	}
 }
@@ -249,7 +285,7 @@ pub async fn header(s: &AppState, ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 				database.status_message.as_deref(),
 				&actions(ctx, d),
 			))
-			p class="text-sm text-destructive" role="alert" "data-show"="$_action_error" "data-text"="$_action_error" style="display: none" {}
+			(signal_error("_action_error"))
 		}
 	}
 }
@@ -260,16 +296,17 @@ pub fn outdated(ctx: &TeamCtx, database: &Database, apps: &[Consumer]) -> Markup
 	let base = database_url(ctx.team.id, database.project_id, database.id);
 	let post = format!("@post({})", js_string(&format!("{base}/redeploy")));
 	let names: Vec<&str> = apps.iter().map(|a| a.name.as_str()).collect();
+	let label = format!("Redeploy {}", applications(apps.len()));
 	let button = ctx
 		.perms
 		.can(Action::Create, Resource::Deployment)
 		.then(|| {
-			html! {
-				button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(post)
-					"data-indicator:_redeploying" "data-attr:disabled"="$_redeploying" {
-					"Redeploy " (applications(apps.len()))
-				}
-			}
+			Button::new(&label)
+				.size(Size::Small)
+				.attr("data-on:click", post)
+				.flag("data-indicator:_redeploying")
+				.attr("data-attr:disabled", "$_redeploying")
+				.render()
 		});
 	html! {
 		div id="db-redeploy" {
@@ -320,7 +357,7 @@ pub fn dialogs(ctx: &TeamCtx, database: &Database, users: &[String]) -> Markup {
 	html! {
 		@if can_delete {
 			(dialog(
-				"delete-dialog",
+				DELETE.as_str(),
 				"Delete this database?",
 				Some("Deleting stops and removes the database's container."),
 				&html! {
@@ -335,31 +372,34 @@ pub fn dialogs(ctx: &TeamCtx, database: &Database, users: &[String]) -> Markup {
 						p class="text-sm text-muted-foreground" {
 							"podkit forgets its backups and restore drills, so they can no longer be restored from here. The files already in the destination stay there."
 						}
-						label class=(LABEL) {
-							span class="leading-normal" { "Type " strong class="font-mono break-all" { (database.name) } " to confirm" }
-							input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
-								aria-label="Database name" "data-bind:confirm";
-						}
-						label class="flex cursor-pointer items-center gap-2 text-sm" {
-							input type="checkbox" class=(CHECKBOX) "data-bind:purge";
-							"Also delete the data"
-						}
+						(Input::new(Label(&format!("Type {} to confirm", database.name)), "confirm")
+							.id("delete-confirm")
+							.autocomplete("off")
+							.attr("spellcheck", "false")
+							.attr("autocapitalize", "off")
+							.attr("aria-label", "Database name")
+							.flag("data-bind:confirm"))
+						(Checkbox::new(Label("Also delete the data"), "purge").flag("data-bind:purge"))
 						p class="text-sm text-destructive" "data-show"="$purge" style="display: none" {
 							"The data volume is deleted too. This can't be undone."
 						}
 						p class="text-sm text-muted-foreground" "data-show"="!$purge" {
 							"Without this, the data volume stays on the server."
 						}
-						p class="text-sm text-destructive" role="alert" "data-show"="$_delete_error" "data-text"="$_delete_error" style="display: none" {}
+						(signal_error("_delete_error"))
 					}
 				},
 				&html! {
-					form method="dialog" {
-						button class=(button_class(Variant::Outline, Size::Md)) autofocus
-							"data-on:click"="$confirm = ''; $purge = false; $_delete_error = ''" { "Cancel" }
-					}
-					button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(delete)
-						"data-indicator:_deleting" "data-attr:disabled"={ "$_deleting || " (differs) } disabled { "Delete database" }
+					(Button::new("Cancel")
+						.closes(DELETE)
+						.flag("autofocus")
+						.attr("data-on:click", "$confirm = ''; $purge = false; $_delete_error = ''"))
+					(Button::new("Delete database")
+						.variant(Variant::DangerSolid)
+						.disabled(true)
+						.attr("data-on:click", delete)
+						.flag("data-indicator:_deleting")
+						.attr("data-attr:disabled", format_args!("$_deleting || {differs}")))
 				},
 			))
 		}

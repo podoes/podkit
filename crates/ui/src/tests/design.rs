@@ -5,10 +5,17 @@ use std::path::Path;
 /// The page folders and files that build their controls and cards with chadcn. One added
 /// here stays that way; the list grows until it names all of `pages`.
 const CONVERTED: &[&str] = &[
+	"backups",
+	"buckets",
+	"databases",
+	"external",
+	"new_volume.rs",
 	"registries",
 	"settings/appearance.rs",
 	"settings/policies.rs",
 	"settings/team.rs",
+	"stacks",
+	"volume_backups.rs",
 ];
 
 /// What a converted folder has no use for: class constants, the helpers that only dress an

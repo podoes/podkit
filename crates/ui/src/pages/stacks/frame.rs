@@ -8,13 +8,15 @@ use crate::layout::crumbs;
 use crate::sse::Events;
 use axum::extract::{Path, State};
 use axum::response::Response;
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::menu::{Item, Menu};
 use maud::{Markup, html};
 
 use super::stack_url;
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, BannerKind, LogoSize, MENU_ITEM, MENU_ITEM_DANGER, Priority, Size,
-	TabItem, Tone, Variant, badge, banner, button_class, dropdown_menu, icon, image_logo,
-	menu_link, menu_separator, signal_error, tabs,
+	BannerKind, LogoSize, Priority, TabItem, Tone, badge, banner, glyph, icon, image_logo,
+	signal_error, tabs,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -234,6 +236,38 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 		.filter(|svc| svc.status != ServiceStatus::Removing)
 		.count();
 	let usage = l.usage.as_ref().filter(|_| status == StackStatus::Running);
+	let compose = format!("{base}/compose");
+	let logs = format!("{base}/logs");
+	let env = format!("{base}/env");
+	let advanced = format!("{base}/advanced");
+	let menu_label = format!("More actions for {}", stack.name);
+	let menu = (can_update || can_delete).then(|| {
+		let mut menu = Menu::new(Id::new("stack-menu"), Label(&menu_label))
+			.icon_only(glyph("ellipsis"))
+			.class("ui-menu-trigger")
+			.item(Item::link("Compose file", &compose).icon(glyph("file-text")))
+			.item(Item::link("Logs", &logs).icon(glyph("terminal")))
+			.item(Item::link("Environment", &env).icon(glyph("key-round")));
+		if can_update {
+			let stop = Item::button("Stop")
+				.icon(glyph("square"))
+				.attr("data-on:click", post("/stop"))
+				.attr("data-attr:disabled", "$_acting");
+			menu = menu.item(if busy || status != StackStatus::Running {
+				stop.flag("disabled")
+			} else {
+				stop
+			});
+		}
+		if can_delete {
+			menu = menu.separator().item(
+				Item::link("Remove stack", &advanced)
+					.icon(glyph("trash-2"))
+					.danger(),
+			);
+		}
+		menu
+	});
 	html! {
 		div id="stack-header" class="flex flex-col gap-5" "data-signals"="{_action_error: '', _acting: false}" {
 			(poll(&poll_url, status.in_flight()))
@@ -261,36 +295,20 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 					div class="ui-app-actions" {
 						@if can_update {
 							@if tab != Tab::Compose {
-								a class={ (BUTTON_OUTLINE) " ui-app-secondary" } href={ (base) "/compose" } { (icon("file-text")) "Edit compose" }
+								(Button::link("Edit compose", &compose)
+									.icon(glyph("file-text"))
+									.class("ui-app-secondary"))
 							}
-							button type="button" class=(BUTTON) disabled[busy]
-								"data-on:click"=(post("/deploy")) data-busy-label="Deploying\u{2026}" "data-indicator:_acting" "data-attr:disabled"="$_acting" {
-								(icon("rocket")) "Deploy"
-							}
+							(Button::new("Deploy")
+								.variant(Variant::Primary)
+								.icon(glyph("rocket"))
+								.disabled(busy)
+								.attr("data-on:click", post("/deploy"))
+								.attr("data-busy-label", "Deploying\u{2026}")
+								.flag("data-indicator:_acting")
+								.attr("data-attr:disabled", "$_acting"))
 						}
-						@if can_update || can_delete {
-							(dropdown_menu(
-								"stack-menu",
-								&button_class(Variant::Outline, Size::Icon),
-								&format!("More actions for {}", stack.name),
-								&icon("ellipsis"),
-								&html! {
-									(menu_link(&format!("{base}/compose"), &html! { (icon("file-text")) "Compose file" }))
-									(menu_link(&format!("{base}/logs"), &html! { (icon("terminal")) "Logs" }))
-									(menu_link(&format!("{base}/env"), &html! { (icon("key-round")) "Environment" }))
-									@if can_update {
-										button type="button" class=(MENU_ITEM) disabled[busy || status != StackStatus::Running]
-											"data-on:click"=(post("/stop")) "data-attr:disabled"="$_acting" {
-											(icon("square")) "Stop"
-										}
-									}
-									@if can_delete {
-										(menu_separator())
-										a href={ (base) "/advanced" } class=(MENU_ITEM_DANGER) { (icon("trash-2")) "Remove stack" }
-									}
-								},
-							))
-						}
+						@if let Some(menu) = menu { (menu) }
 					}
 				},
 			))

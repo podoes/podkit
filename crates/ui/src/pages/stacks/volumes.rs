@@ -5,10 +5,11 @@
 
 use axum::extract::{Path, State};
 use axum::response::Response;
+use chadcn_components::card::Card;
 use maud::{Markup, html};
 
 use super::frame::{self, Tab};
-use crate::components::{card, card_section, empty_state};
+use crate::components::empty_state;
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::pages::volume_backups::{self as backups, Kind, Listing};
@@ -32,15 +33,15 @@ pub(super) async fn page(
 	let base = format!("{}/volumes", l.base(ctx.team.id));
 	let content = html! {
 		@if views.is_empty() {
-			(card(&html! {
-				(card_section("Volumes", Some("The named volumes of the compose file, and their backups."), None))
-				(empty_state(
+			(Card::new()
+				.title("Volumes")
+				.description("The named volumes of the compose file, and their backups.")
+				.body(empty_state(
 					"hard-drive",
 					"No volumes in this stack.",
 					Some("A named volume in the compose file keeps its files across deploys, and shows up here to be backed up."),
 					None,
-				))
-			}))
+				)))
 		} @else {
 			(backups::panel(&ctx, Kind::Stack, &base, &views, &destinations))
 		}
