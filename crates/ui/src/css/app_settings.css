@@ -15,9 +15,8 @@
 .ui-fact-cols code, .ui-fact-cols .ui-mono { font-family: var(--font-mono); font-size: var(--fs-xs); }
 
 /* A switch whose whole line is the setting, with the switch at the far end. */
-.ui-switch-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); min-height: 44px; font-weight: var(--fw-medium); }
 
 /* A label with its "Soon" tag is as tall as one without, so fields in a row line up. */
-.ui-label-soon { display: flex; align-items: center; gap: var(--s-3); height: 1lh; }
+
 /* Beside each other only while each label still fits on its line. */
 .ui-limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-items: start; gap: var(--s-4); }

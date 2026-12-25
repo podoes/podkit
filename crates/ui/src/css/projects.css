@@ -195,7 +195,6 @@ a.ui-cv-conn-n:hover { text-decoration: underline; }
 .ui-gp-grid > li, .ui-import-cards > li { display: grid; }
 
 /* The wide dialog is a bottom sheet on a phone like the others, not a card short of one edge. */
-@media (max-width: 760px) { .cn-dialog.ui-dialog-wide { width: 100%; } }
 
 /* The list sets only the width of the line under its heading; chadcn's table brings no colour. */
 .ui-cv-list section > .cn-table { border-color: var(--border); }
