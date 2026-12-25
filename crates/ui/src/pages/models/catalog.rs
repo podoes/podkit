@@ -6,8 +6,13 @@ use axum::Router;
 use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, IconButton, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::{Input, SelectField};
+use chadcn_components::icon as chad;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use proto::Hardware;
 use serde::Deserialize;
 
@@ -15,12 +20,11 @@ use super::{
 	Target, catalog_url, crumbs, family_logo, fit_badge, human_bytes, models_url, params_text,
 };
 use crate::components::{
-	BUTTON_OUTLINE, INPUT, LABEL, LogoSize, SELECT, Size, TabItem, Tone, Variant, badge,
-	button_class, card, card_content, card_section, chip, chip_group, empty_state, icon, logo,
-	tabs,
+	LogoSize, TabItem, Tone, badge, chip, chip_group, empty_state, glyph, logo, tabs,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
+use crate::pages::servers::kit::while_busy;
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
@@ -247,6 +251,25 @@ fn server_form(ctx: &TeamCtx, view: &View, servers: &[TeamServer]) -> Markup {
 	let hidden = |name: &str, value: Option<String>| {
 		html! { @if let Some(value) = value { input type="hidden" name=(name) value=(value); } }
 	};
+	let options: Vec<(String, String)> = servers
+		.iter()
+		.map(|s| {
+			let note = if s.hardware.is_none() {
+				" (hardware not reported yet)"
+			} else {
+				""
+			};
+			(s.id.0.to_string(), format!("{}{note}", s.name))
+		})
+		.collect();
+	let chosen = view.server.map(|id| id.0.to_string());
+	let mut select = options.iter().fold(
+		SelectField::new(Label("Rate models against"), "server"),
+		|select, (value, text)| select.option(value, text),
+	);
+	if let Some(chosen) = &chosen {
+		select = select.selected(chosen);
+	}
 	html! {
 		form method="get" action=(catalog_url(ctx.team.id)) class="flex flex-wrap items-end gap-3" {
 			(hidden("size", view.size.map(|s| size_key(s).to_owned())))
@@ -255,17 +278,8 @@ fn server_form(ctx: &TeamCtx, view: &View, servers: &[TeamServer]) -> Markup {
 			(hidden("tab", view.hugging_face.then(|| "huggingface".to_owned())))
 			(hidden("project", view.target.project_id().map(|p| p.to_string())))
 			(hidden("environment", view.target.environment_id().map(|e| e.to_string())))
-			label class={ (LABEL) " w-full max-w-sm" } {
-				"Rate models against"
-				select class=(SELECT) name="server" "data-on:change"="el.form.requestSubmit()" {
-					@for s in servers {
-						option value=(s.id.0) selected[view.server == Some(s.id)] {
-							(s.name) @if s.hardware.is_none() { " (hardware not reported yet)" }
-						}
-					}
-				}
-			}
-			noscript { button type="submit" class=(BUTTON_OUTLINE) { "Apply" } }
+			div class="w-full max-w-sm" { (select.attr("data-on:change", "el.form.requestSubmit()")) }
+			noscript { (Button::new("Apply").submit()) }
 		}
 	}
 }
@@ -333,8 +347,8 @@ fn model_card(ctx: &TeamCtx, view: &View, model: &Model, hardware: Option<&Hardw
 	);
 	// The same card as `link_card` (one link stretched over it) with a footer under the
 	// logo row: the fit, what would be downloaded, and the button.
-	html! {
-		article class="cn-card cn-card-flush ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground" {
+	let body = html! {
+		div class="flex h-full flex-col gap-4" {
 			div class="ui-link-card-body" {
 				(family_logo(&model.family, LogoSize::Md))
 				div class="flex min-w-0 flex-1 flex-col gap-1" {
@@ -353,10 +367,14 @@ fn model_card(ctx: &TeamCtx, view: &View, model: &Model, hardware: Option<&Hardw
 				p class="text-xs text-muted-foreground" {
 					(recipe.quant) " · " (engines::spec(engine).label) " · " (human_bytes(recipe.total_bytes))
 				}
-				a class={ (button_class(Variant::Outline, Size::Sm)) " ui-setup" } href=(href) { "Set up" }
+				(Button::link("Set up", &href).size(Size::Small).class("ui-setup"))
 			}
 		}
-	}
+	};
+	Card::new()
+		.class("ui-link-card [&>.cn-card-body]:flex-1")
+		.body(body)
+		.render()
 }
 
 fn tier_sections(ctx: &TeamCtx, view: &View, hardware: Option<&Hardware>) -> Markup {
@@ -372,6 +390,12 @@ fn tier_sections(ctx: &TeamCtx, view: &View, hardware: Option<&Hardware>) -> Mar
 		if (a && evt.button === 0 && !evt.metaKey && !evt.ctrlKey && !evt.shiftKey) { \
 		evt.preventDefault(); const h = a.getAttribute('href'); \
 		@get(h + (h.includes('?') ? '&' : '?') + 'dialog=1') }";
+	let cleared = view.url(ctx.team.id, |v| {
+		v.size = None;
+		v.tag = None;
+		v.tier = None;
+	});
+	let clear = Button::link("Clear the filters", &cleared).render();
 	html! {
 		div class="flex flex-col gap-8" "data-on:click"=(open) {
 			@if shown.is_empty() {
@@ -379,7 +403,7 @@ fn tier_sections(ctx: &TeamCtx, view: &View, hardware: Option<&Hardware>) -> Mar
 					"search",
 					"No model matches these filters",
 					Some("Widen the size, tier or tag."),
-					Some(&html! { a class=(button_class(Variant::Outline, Size::Md)) href=(view.url(ctx.team.id, |v| { v.size = None; v.tag = None; v.tier = None; })) { "Clear the filters" } }),
+					Some(&clear),
 				))
 			}
 			@for tier in TIERS {
@@ -399,15 +423,14 @@ fn tier_sections(ctx: &TeamCtx, view: &View, hardware: Option<&Hardware>) -> Mar
 
 /// The create dialog's frame. Its content arrives with the click that opens it.
 fn setup_dialog() -> Markup {
+	let dialog = Id::new("setup-dialog");
 	html! {
-		dialog id="setup-dialog" class="cn-dialog ui-dialog-wide" closedby="any"
+		dialog id=(dialog.as_str()) class="cn-dialog ui-dialog-wide" closedby="any"
 			aria-label="Set up a model" aria-labelledby="setup-title" {
 			div id="setup-body" class="ui-dlg-panel" {
 				div class="cn-dialog-head" {
 					div { h2 id="setup-title" class="cn-dialog-title" { "Set up a model" } }
-					form method="dialog" {
-						button class="ui-icon-btn" aria-label="Close" { (icon("x")) }
-					}
+					(IconButton::new(Label("Close"), chad::X).variant(Variant::Ghost).closes(dialog))
 				}
 				div class="cn-dialog-body" {
 					p class="cn-help" { "Loading…" }
@@ -429,22 +452,25 @@ fn huggingface_tab(ctx: &TeamCtx, view: &View) -> Markup {
 				.collect::<Vec<_>>()
 		))
 	);
-	card(&html! {
-		(card_section("Search Hugging Face", Some("Any repo with GGUF files. Pick a quantization and podkit rates it against the server like a catalog model."), None))
-		(card_content(&html! {
+	Card::new()
+		.title("Search Hugging Face")
+		.description("Any repo with GGUF files. Pick a quantization and podkit rates it against the server like a catalog model.")
+		.body(html! {
 			form class="flex flex-col gap-4" "data-on:submit"=(search) {
-				label class=(LABEL) {
-					"Search"
-					input class=(INPUT) type="text" required maxlength="100" placeholder="qwen3 4b gguf" autocomplete="off" "data-bind:q";
-				}
+				(Input::new(Label("Search"), "q")
+					.required()
+					.placeholder("qwen3 4b gguf")
+					.autocomplete("off")
+					.attr("maxlength", 100)
+					.flag("data-bind:q"))
 				(form_error())
 				div {
-					button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { (icon("search")) "Search" }
+					(while_busy(Button::new("Search").variant(Variant::Primary).submit().icon(chad::SEARCH)))
 				}
 			}
 			div id="hf-results" class="mt-4" {}
-		}))
-	})
+		})
+		.render()
 }
 
 async fn page(
@@ -464,6 +490,7 @@ async fn page(
 	);
 	let catalog_tab = view.url(ctx.team.id, |v| v.hugging_face = false);
 	let hf_tab = view.url(ctx.team.id, |v| v.hugging_face = true);
+	let your_models = models_url(ctx.team.id);
 	let body = html! {
 		div class="ui-page-body" data-signals=(signals) {
 			header class="ui-page-head" {
@@ -474,7 +501,7 @@ async fn page(
 					}
 				}
 				div class="ui-page-actions" {
-					a class=(button_class(Variant::Outline, Size::Md)) href=(models_url(ctx.team.id)) { "Your models" }
+					(Button::link("Your models", &your_models))
 				}
 			}
 			(tabs("Catalog sections", &[
@@ -515,32 +542,44 @@ fn hit_rows(ctx: &TeamCtx, hits: &[Hit], can_download: bool) -> Markup {
 				p class="text-sm text-muted-foreground" { "No repo with GGUF files matches that." }
 			}
 			@for hit in hits {
-				div class="flex flex-col gap-3 rounded-[length:var(--r-lg)] border border-border bg-card p-4" {
-					div class="flex flex-wrap items-center justify-between gap-2" {
-						div class="flex min-w-0 items-center gap-3" {
-							(logo("huggingface", LogoSize::Sm))
-							strong class="text-sm break-all" { (hit.repo) }
-						}
-						span class="text-xs text-muted-foreground" { (hit.downloads) " downloads · " (hit.likes) " likes" }
-					}
-					@if let Some(err) = &hit.error {
-						p class="text-sm text-muted-foreground" { "Can't list the files: " (err) }
-					}
-					ul class="flex flex-col" {
-						@for v in &hit.variants {
-							li class="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2 text-sm first:border-t-0" {
-								span { (v.quant) " · " (human_bytes(v.total_bytes))
-									@if v.shards > 1 { " · " (v.shards) " files" } }
-								div class="flex items-center gap-2" {
-									@if let Some(fit) = &v.fit { (fit_badge(fit)) }
-									@if can_download {
-										@let selection = serde_json::to_string(&v.selection).unwrap_or_default();
-										@let engine = v.fit.as_ref().and_then(|f| f.engine).map_or(String::new(), |e| serde_json::to_value(e).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default());
-										button type="button" class=(button_class(Variant::Outline, Size::Sm))
-											data-repo=(hit.repo) data-path=(v.model_path) data-selection=(selection) data-engine=(engine)
-											"data-on:click"={ "$hfRepo = el.dataset.repo; $hfPath = el.dataset.path; $hfSelection = el.dataset.selection; $hfEngine = el.dataset.engine; " (download) } { (icon("download")) "Download" }
-									}
-								}
+				(Card::new().body(hit_body(hit, can_download, &download)))
+			}
+		}
+	}
+}
+
+/// One repository of a search: its files, how each fits and the button that downloads it.
+fn hit_body(hit: &Hit, can_download: bool, download: &str) -> Markup {
+	html! {
+		div class="flex flex-col gap-3" {
+			div class="flex flex-wrap items-center justify-between gap-2" {
+				div class="flex min-w-0 items-center gap-3" {
+					(logo("huggingface", LogoSize::Sm))
+					strong class="text-sm break-all" { (hit.repo) }
+				}
+				span class="text-xs text-muted-foreground" { (hit.downloads) " downloads · " (hit.likes) " likes" }
+			}
+			@if let Some(err) = &hit.error {
+				p class="text-sm text-muted-foreground" { "Can't list the files: " (err) }
+			}
+			ul class="flex flex-col" {
+				@for v in &hit.variants {
+					li class="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2 text-sm first:border-t-0" {
+						span { (v.quant) " · " (human_bytes(v.total_bytes))
+							@if v.shards > 1 { " · " (v.shards) " files" } }
+						div class="flex items-center gap-2" {
+							@if let Some(fit) = &v.fit { (fit_badge(fit)) }
+							@if can_download {
+								@let selection = serde_json::to_string(&v.selection).unwrap_or_default();
+								@let engine = v.fit.as_ref().and_then(|f| f.engine).map_or(String::new(), |e| serde_json::to_value(e).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default());
+								(Button::new("Download")
+									.size(Size::Small)
+									.icon(glyph("download"))
+									.attr("data-repo", &hit.repo)
+									.attr("data-path", &v.model_path)
+									.attr("data-selection", &selection)
+									.attr("data-engine", &engine)
+									.attr("data-on:click", format_args!("$hfRepo = el.dataset.repo; $hfPath = el.dataset.path; $hfSelection = el.dataset.selection; $hfEngine = el.dataset.engine; {download}")))
 							}
 						}
 					}
@@ -593,5 +632,43 @@ async fn search(
 				.into_response()
 		}
 		Err(e) => error::action(&e),
+	}
+}
+
+#[cfg(test)]
+mod unit {
+	use podkit_core::catalog::search::{Hit, Variant};
+
+	use super::*;
+
+	#[test]
+	fn a_search_hit_is_escaped_and_its_download_carries_the_variant() {
+		let hit = Hit {
+			repo: "a/<b>".to_owned(),
+			downloads: 3,
+			likes: 1,
+			variants: vec![Variant {
+				quant: "Q4_K_M".to_owned(),
+				model_path: "m.gguf".to_owned(),
+				shards: 2,
+				total_bytes: 1_000_000,
+				selection: podkit_core::model_files::hf::Selection {
+					include: Vec::new(),
+					files: vec!["m.gguf".to_owned()],
+				},
+				est_mb: 1,
+				fit: None,
+			}],
+			error: None,
+		};
+		let html = hit_body(&hit, true, "@post('/d')").into_string();
+		assert!(html.contains("a/&lt;b&gt;"), "{html}");
+		assert!(html.contains("data-path=\"m.gguf\""), "{html}");
+		assert!(html.contains("$hfRepo = el.dataset.repo"), "{html}");
+		assert!(
+			!hit_body(&hit, false, "")
+				.into_string()
+				.contains("Download<")
+		);
 	}
 }

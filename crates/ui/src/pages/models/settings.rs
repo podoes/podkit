@@ -5,15 +5,18 @@ use axum::Router;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::PasswordField;
 use maud::{Markup, html};
 use serde::Deserialize;
 
 use super::models_url;
-use crate::components::{
-	BUTTON_DANGER, BUTTON_OUTLINE, INPUT, LABEL, Tone, card, card_content, card_heading,
-};
+use crate::components::{Tone, badge};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
+use crate::pages::servers::kit::while_busy;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::model_files::token;
@@ -33,29 +36,36 @@ pub fn router() -> Router<AppState> {
 pub(super) fn status_region(ctx: &TeamCtx, configured: bool) -> Markup {
 	let can_update = ctx.perms.can(Action::Update, Resource::ModelFile);
 	let base = format!("{}/settings/token", models_url(ctx.team.id));
+	let label = if configured {
+		"Replace the token"
+	} else {
+		"Token"
+	};
 	html! {
 		div id="hf-token" class="flex flex-col gap-4" {
 			div class="flex items-center gap-3 text-sm" {
 				@if configured {
-					span class=(Tone::Success.badge_class()) { "Configured" }
+					(badge(Tone::Success, "Configured"))
 				} @else {
-					span class=(Tone::Neutral.badge_class()) { "Not set" }
+					(badge(Tone::Neutral, "Not set"))
 					span class="text-muted-foreground" { "Public models download without one." }
 				}
 			}
 			@if can_update {
 				form class="flex flex-col gap-3" "data-on:submit"={ "evt.preventDefault(); @post('" (base) "', {contentType: 'form'})" } {
-					label class=(LABEL) {
-						@if configured { "Replace the token" } @else { "Token" }
-						input class=(INPUT) type="password" name="token" required maxlength="512" autocomplete="off" placeholder="hf_…";
-					}
+					(PasswordField::new(Label(label), "token")
+						.id("hf-token-value")
+						.new_password()
+						.required()
+						.attr("maxlength", 512)
+						.attr("placeholder", "hf_…"))
 					(form_error())
 					div class="flex gap-3" {
-						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-							@if configured { "Replace" } @else { "Save" }
-						}
+						(while_busy(Button::new(if configured { "Replace" } else { "Save" }).submit()))
 						@if configured {
-							button type="button" class=(BUTTON_DANGER) "data-on:click"={ "@post('" (base) "/remove')" } { "Remove" }
+							(Button::new("Remove")
+								.variant(Variant::Danger)
+								.attr("data-on:click", format_args!("@post('{base}/remove')")))
 						}
 					}
 				}
@@ -71,10 +81,10 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Response, Respo
 	let body = html! {
 		div class="contents" data-signals="{_error: ''}" {
 			(crate::pages::settings::settings_body(&ctx, &html! {
-				(card(&html! {
-					(card_heading("Hugging Face token", Some("Needed for gated models and to avoid rate limits. It is stored encrypted, sent only to the downloader, and can't be read back.")))
-					(card_content(&status_region(&ctx, configured)))
-				}))
+				(Card::new()
+					.title("Hugging Face token")
+					.description("Needed for gated models and to avoid rate limits. It is stored encrypted, sent only to the downloader, and can't be read back.")
+					.body(status_region(&ctx, configured)))
 			}))
 		}
 	};
