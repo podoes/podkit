@@ -108,7 +108,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="add-server-form" novalidate class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); $_step == 1 ? ([...document.getElementById('add-step-1').elements].every(e =&gt; e.reportValidity()) &amp;&amp; ($_step = 2)) : $_step == 2 &amp;&amp; [...document.getElementById('add-step-2').elements].every(e =&gt; e.reportValidity()) &amp;&amp; @post('/teams/1/servers')" data-indicator:_busy>
+<form id="add-server-form" novalidate class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); $_step == 1 ? ([...document.getElementById('add-step-1').elements].every(e =&gt; e.reportValidity()) &amp;&amp; ($_step = 2)) : $_step == 2 &amp;&amp; [...document.getElementById('add-step-2').elements].every(e =&gt; e.reportValidity()) &amp;&amp; @post('/teams/1/servers')" data-indicator:_busy>
 <ol class="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Steps">
 <li class="flex items-center gap-2 text-muted-foreground" data-class="{'text-foreground': $_step == 1, 'font-medium': $_step == 1}" data-attr:aria-current="$_step == 1 ? 'step' : null">
 <span class="inline-flex h-5 w-5 items-center justify-center rounded-full border border-border text-xs">1</span>Connection</li>
@@ -357,7 +357,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="add-server-form" novalidate class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); $_step == 1 ? ([...document.getElementById('add-step-1').elements].every(e =&gt; e.reportValidity()) &amp;&amp; ($_step = 2)) : $_step == 2 &amp;&amp; [...document.getElementById('add-step-2').elements].every(e =&gt; e.reportValidity()) &amp;&amp; @post('/teams/4/servers')" data-indicator:_busy>
+<form id="add-server-form" novalidate class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); $_step == 1 ? ([...document.getElementById('add-step-1').elements].every(e =&gt; e.reportValidity()) &amp;&amp; ($_step = 2)) : $_step == 2 &amp;&amp; [...document.getElementById('add-step-2').elements].every(e =&gt; e.reportValidity()) &amp;&amp; @post('/teams/4/servers')" data-indicator:_busy>
 <ol class="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Steps">
 <li class="flex items-center gap-2 text-muted-foreground" data-class="{'text-foreground': $_step == 1, 'font-medium': $_step == 1}" data-attr:aria-current="$_step == 1 ? 'step' : null">
 <span class="inline-flex h-5 w-5 items-center justify-center rounded-full border border-border text-xs">1</span>Connection</li>

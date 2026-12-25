@@ -102,7 +102,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex max-w-xl flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/1/remove')">
+<form class="flex max-w-xl flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/1/remove')">
 <label class="flex cursor-pointer items-start gap-3 text-sm">
 <input type="checkbox" class="cn-checkbox" data-bind:purge>
 <span class="flex flex-col gap-1">
@@ -273,7 +273,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex max-w-xl flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/2/remove')">
+<form class="flex max-w-xl flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/2/remove')">
 <label class="flex cursor-pointer items-start gap-3 text-sm">
 <input type="checkbox" class="cn-checkbox" data-bind:purge>
 <span class="flex flex-col gap-1">

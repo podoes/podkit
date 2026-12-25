@@ -87,7 +87,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="create-token" class="flex flex-col gap-5" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/api-tokens')">
+<form id="create-token" class="flex flex-col gap-5" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/api-tokens')">
 <div class="ui-pair">
 <div data-ui="input" class="cn-field">
 <label for="token-name" class="cn-label">Name</label>
@@ -419,7 +419,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="create-token" class="flex flex-col gap-5" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/api-tokens')">
+<form id="create-token" class="flex flex-col gap-5" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/api-tokens')">
 <div class="ui-pair">
 <div data-ui="input" class="cn-field">
 <label for="token-name" class="cn-label">Name</label>
@@ -751,7 +751,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="create-token" class="flex flex-col gap-5" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/api-tokens')">
+<form id="create-token" class="flex flex-col gap-5" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/api-tokens')">
 <div class="ui-pair">
 <div data-ui="input" class="cn-field">
 <label for="token-name" class="cn-label">Name</label>

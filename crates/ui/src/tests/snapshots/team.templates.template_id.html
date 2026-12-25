@@ -179,7 +179,7 @@
 </ul>
 </div>
 </div>
-<dialog id="tpl-deploy" class="cn-dialog ui-dialog-wide" closedby="any" aria-labelledby="tpl-deploy-title" aria-describedby="tpl-deploy-description" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;environment&quot;:&quot;2&quot;,&quot;name&quot;:&quot;Answer&quot;,&quot;project&quot;:&quot;2&quot;,&quot;registry_id&quot;:&quot;&quot;,&quot;server&quot;:&quot;1&quot;,&quot;v0&quot;:&quot;&quot;}">
+<dialog id="tpl-deploy" class="cn-dialog cn-dialog-wide" closedby="any" aria-labelledby="tpl-deploy-title" aria-describedby="tpl-deploy-description" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;environment&quot;:&quot;2&quot;,&quot;name&quot;:&quot;Answer&quot;,&quot;project&quot;:&quot;2&quot;,&quot;registry_id&quot;:&quot;&quot;,&quot;server&quot;:&quot;1&quot;,&quot;v0&quot;:&quot;&quot;}">
 <div id="tpl-deploy-panel" class="ui-dlg-panel">
 <div class="cn-dialog-head">
 <div>
@@ -193,7 +193,7 @@
 </svg>
 </button>
 </div>
-<form id="tpl-deploy-form" class="cn-dialog-body" data-on:submit="evt.preventDefault(); @post('/teams/1/templates/answer/deploy')">
+<form id="tpl-deploy-form" class="cn-dialog-body" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/templates/answer/deploy')">
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 <div data-ui="select" class="cn-field">
 <label for="tpl-project" class="cn-label">Project</label>

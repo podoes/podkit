@@ -2266,7 +2266,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="new-volume-form" class="flex flex-col gap-4" data-signals="{&quot;vol_content&quot;:&quot;&quot;,&quot;vol_env&quot;:&quot;1&quot;,&quot;vol_kind&quot;:&quot;data&quot;,&quot;vol_name&quot;:&quot;&quot;,&quot;vol_server&quot;:&quot;&quot;,&quot;vol_size&quot;:&quot;64&quot;,&quot;vol_source&quot;:&quot;&quot;,&quot;vol_subpath&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/new?canvas=true')">
+<form id="new-volume-form" class="flex flex-col gap-4" data-signals="{&quot;vol_content&quot;:&quot;&quot;,&quot;vol_env&quot;:&quot;1&quot;,&quot;vol_kind&quot;:&quot;data&quot;,&quot;vol_name&quot;:&quot;&quot;,&quot;vol_server&quot;:&quot;&quot;,&quot;vol_size&quot;:&quot;64&quot;,&quot;vol_source&quot;:&quot;&quot;,&quot;vol_subpath&quot;:&quot;&quot;}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/new?canvas=true')">
 <label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autofocus autocomplete="off" spellcheck="false" data-bind:vol_name>
 </label>
 <label class="cn-field cn-label">Kind<select class="cn-input" data-bind:vol_kind>
@@ -2343,7 +2343,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="domain-add-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/canvas/domains')">
+<form id="domain-add-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/canvas/domains')">
 <span hidden data-effect="if ($_close === 'domain-add') { el.closest('dialog').close(); $_close = '' }">
 </span>
 <div data-ui="select" class="cn-field">
@@ -2360,33 +2360,48 @@
 </svg>
 </div>
 </div>
-<label class="cn-field cn-label">Hostname<input class="cn-input font-mono" type="text" required autofocus placeholder="app.example.com or *.example.com" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:domain_hostname>
-</label>
-<label class="cn-field cn-label">Certificate<select class="cn-input" data-bind:domain_provider>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="input" class="cn-field">
+<label for="domain_hostname" class="cn-label">Hostname</label>
+<input id="domain_hostname" name="domain_hostname" type="text" placeholder="app.example.com or *.example.com" autocomplete="off" required class="cn-input font-mono" spellcheck="false" autocapitalize="off" autofocus data-bind:domain_hostname>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="domain_provider" class="cn-label">Certificate</label>
+<div class="cn-select">
+<select id="domain_provider" name="domain_provider" aria-describedby="domain_provider-help" class="cn-input" data-bind:domain_provider>
 <option value="">HTTP-01 (automatic)</option>
 <option value="1">DNS-01 via hooks (example.com)</option>
 </select>
-<span class="cn-help">A wildcard such as *.example.com is only proven over DNS. <a class="underline" href="/teams/1/dns-providers">DNS providers</a>
-</span>
-</label>
-<label class="cn-field cn-label">Path prefix (optional)<input class="cn-input font-mono" type="text" placeholder="/api" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:domain_path>
-<span class="cn-help">Serve only this path of the host, so applications can share it: example.com/api here, example.com for another. The longest prefix that matches a request answers it.</span>
-</label>
-<label class="flex items-center gap-2 text-sm">
-<input type="checkbox" class="cn-checkbox" data-bind:domain_strip>Strip the prefix before the request reaches the application</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="domain_provider-help" class="cn-help">A wildcard such as *.example.com is only proven over DNS. <a class="underline" href="/teams/1/dns-providers">DNS providers</a>
+</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="domain_path" class="cn-label">Path prefix (optional)</label>
+<input id="domain_path" name="domain_path" type="text" placeholder="/api" autocomplete="off" aria-describedby="domain_path-help" class="cn-input font-mono" spellcheck="false" autocapitalize="off" data-bind:domain_path>
+<p id="domain_path-help" class="cn-help">Serve only this path of the host, so applications can share it: example.com/api here, example.com for another. The longest prefix that matches a request answers it.</p>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="domain_strip" name="domain_strip" type="checkbox" class="cn-checkbox" data-bind:domain_strip>
+<div class="cn-toggle-text">
+<label for="domain_strip" class="cn-label">Strip the prefix before the request reaches the application</label>
+</div>
+</div>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="domain-add-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Add domain</button>
+<button data-ui="button" type="button" command="close" commandfor="domain-add" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="domain-add-form" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Add domain</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="domain-add-discard">
 <header class="cn-dialog-head">

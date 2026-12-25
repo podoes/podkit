@@ -219,7 +219,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/authentication/policy')">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/authentication/policy')">
 <div data-ui="switch" class="cn-field">
 <div class="cn-toggle cn-toggle-end">
 <input id="p-require" name="require" type="checkbox" role="switch" aria-describedby="p-require-help" class="cn-switch" data-bind:require>
@@ -685,7 +685,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/authentication/policy')">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/authentication/policy')">
 <div data-ui="switch" class="cn-field">
 <div class="cn-toggle cn-toggle-end">
 <input id="p-require" name="require" type="checkbox" role="switch" aria-describedby="p-require-help" class="cn-switch" data-bind:require>

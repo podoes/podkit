@@ -11,7 +11,7 @@
 <a href="/teams/1/projects/1/apps/new?source=image" class="cn-tab">Docker image</a>
 </nav>
 <div id="app-form">
-<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps')">
+<form class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps')">
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>

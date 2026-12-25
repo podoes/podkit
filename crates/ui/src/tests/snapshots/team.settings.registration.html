@@ -54,7 +54,7 @@
 <span class="text-sm text-muted-foreground">The default for this instance's sign-up policy.</span>
 </div>
 <p class="text-sm">Notification channels, imports, uptime checks, git providers, identity providers, backup storage and log export send requests to addresses people type. Loopback (127.0.0.1, ::1), link-local and cloud metadata (169.254.169.254) addresses and podkit's own address are never reachable, and a redirect is never followed. Private networks (10.x, 172.16–31.x, 192.168.x, 100.64–127.x and fc00::/7) are reachable only while this is on.</p>
-<form data-on:submit="evt.preventDefault(); @post('/teams/1/settings/registration')" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;outbound&quot;:false}">
+<form method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/registration')" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;outbound&quot;:false}">
 <div data-ui="switch" class="cn-field">
 <div class="cn-toggle cn-toggle-end">
 <input id="outbound-private" name="outbound" type="checkbox" role="switch" aria-describedby="outbound-private-help" class="cn-switch" data-bind:outbound>
@@ -101,7 +101,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/registration/uploads')" data-signals="{&quot;_uploads_error&quot;:&quot;&quot;,&quot;uploadmb&quot;:&quot;200&quot;}">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/registration/uploads')" data-signals="{&quot;_uploads_error&quot;:&quot;&quot;,&quot;uploadmb&quot;:&quot;200&quot;}">
 <div data-ui="input" class="cn-field">
 <label for="uploadmb" class="cn-label">Largest archive (MB)</label>
 <input id="uploadmb" name="uploadmb" type="text" autocomplete="off" class="cn-input" inputmode="numeric" pattern="[0-9]*" data-bind:uploadmb>
@@ -144,7 +144,7 @@
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <p class="text-sm">The dump opens only with <code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs">AGE_SECRET_KEY</code>. Keep that key somewhere other than the bucket: without it the backup restores nothing.</p>
-<form id="cp-backup-settings" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;cp_container&quot;:&quot;&quot;,&quot;cp_database&quot;:&quot;podkit&quot;,&quot;cp_keep&quot;:&quot;7&quot;,&quot;cp_schedule&quot;:&quot;0 3 * * *&quot;,&quot;cp_target&quot;:&quot;&quot;,&quot;cp_user&quot;:&quot;postgres&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/registration/backup')">
+<form id="cp-backup-settings" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;cp_container&quot;:&quot;&quot;,&quot;cp_database&quot;:&quot;podkit&quot;,&quot;cp_keep&quot;:&quot;7&quot;,&quot;cp_schedule&quot;:&quot;0 3 * * *&quot;,&quot;cp_target&quot;:&quot;&quot;,&quot;cp_user&quot;:&quot;postgres&quot;}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/registration/backup')">
 <div class="flex flex-col gap-4">
 <div data-ui="select" class="cn-field">
 <label for="cp_target" class="cn-label">Destination</label>
@@ -342,7 +342,7 @@
 <span class="text-sm text-muted-foreground">The default for this instance's sign-up policy.</span>
 </div>
 <p class="text-sm">Notification channels, imports, uptime checks, git providers, identity providers, backup storage and log export send requests to addresses people type. Loopback (127.0.0.1, ::1), link-local and cloud metadata (169.254.169.254) addresses and podkit's own address are never reachable, and a redirect is never followed. Private networks (10.x, 172.16–31.x, 192.168.x, 100.64–127.x and fc00::/7) are reachable only while this is on.</p>
-<form data-on:submit="evt.preventDefault(); @post('/teams/4/settings/registration')" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;outbound&quot;:false}">
+<form method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/registration')" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;outbound&quot;:false}">
 <div data-ui="switch" class="cn-field">
 <div class="cn-toggle cn-toggle-end">
 <input id="outbound-private" name="outbound" type="checkbox" role="switch" aria-describedby="outbound-private-help" class="cn-switch" data-bind:outbound>
@@ -389,7 +389,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/registration/uploads')" data-signals="{&quot;_uploads_error&quot;:&quot;&quot;,&quot;uploadmb&quot;:&quot;200&quot;}">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/registration/uploads')" data-signals="{&quot;_uploads_error&quot;:&quot;&quot;,&quot;uploadmb&quot;:&quot;200&quot;}">
 <div data-ui="input" class="cn-field">
 <label for="uploadmb" class="cn-label">Largest archive (MB)</label>
 <input id="uploadmb" name="uploadmb" type="text" autocomplete="off" class="cn-input" inputmode="numeric" pattern="[0-9]*" data-bind:uploadmb>

@@ -146,7 +146,7 @@
 <span data-ui="badge" class="cn-badge cn-badge-plain">Not set</span>
 <span class="text-muted-foreground">Public models download without one.</span>
 </div>
-<form class="flex flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/1/models/settings/token', {contentType: 'form'})">
+<form class="flex flex-col gap-3" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/models/settings/token', {contentType: 'form'})">
 <div data-ui="password" class="cn-field">
 <label for="hf-token-value" class="cn-label">Token</label>
 <div class="cn-password">
@@ -420,7 +420,7 @@
 <span data-ui="badge" class="cn-badge cn-badge-plain">Not set</span>
 <span class="text-muted-foreground">Public models download without one.</span>
 </div>
-<form class="flex flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/4/models/settings/token', {contentType: 'form'})">
+<form class="flex flex-col gap-3" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/models/settings/token', {contentType: 'form'})">
 <div data-ui="password" class="cn-field">
 <label for="hf-token-value" class="cn-label">Token</label>
 <div class="cn-password">

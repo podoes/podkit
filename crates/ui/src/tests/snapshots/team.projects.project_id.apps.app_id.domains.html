@@ -143,7 +143,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="domain-add-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/domains')">
+<form id="domain-add-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/domains')">
 <span hidden data-effect="if ($_close === 'domain-add') { el.closest('dialog').close(); $_close = '' }">
 </span>
 <div data-ui="input" class="cn-field">
@@ -693,7 +693,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="domain-add-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/domains')">
+<form id="domain-add-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/domains')">
 <span hidden data-effect="if ($_close === 'domain-add') { el.closest('dialog').close(); $_close = '' }">
 </span>
 <div data-ui="input" class="cn-field">
@@ -1121,7 +1121,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="domain-add-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/domains')">
+<form id="domain-add-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/domains')">
 <span hidden data-effect="if ($_close === 'domain-add') { el.closest('dialog').close(); $_close = '' }">
 </span>
 <div data-ui="input" class="cn-field">

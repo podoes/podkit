@@ -152,7 +152,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form id="firewall-add" class="ui-fw-form" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/allow')">
+<form id="firewall-add" class="ui-fw-form" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/allow')">
 <div data-ui="select" class="cn-field">
 <label for="fw-proto" class="cn-label">Protocol</label>
 <div class="cn-select">
@@ -194,7 +194,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form id="firewall-ssh" class="ui-stack" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/ssh')">
+<form id="firewall-ssh" class="ui-stack" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/ssh')">
 <div data-ui="textarea" class="cn-field">
 <label for="fw-ssh" class="cn-label">Limit SSH to these ranges</label>
 <textarea id="fw-ssh" name="fw_ssh" rows="2" aria-describedby="fw-ssh-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind:fw_ssh>
@@ -434,7 +434,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form id="firewall-ssh" class="ui-stack" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/ssh')">
+<form id="firewall-ssh" class="ui-stack" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/ssh')">
 <div data-ui="textarea" class="cn-field">
 <label for="fw-ssh" class="cn-label">Limit SSH to these ranges</label>
 <textarea id="fw-ssh" name="fw_ssh" rows="2" aria-describedby="fw-ssh-help" disabled class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind:fw_ssh>
@@ -576,7 +576,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form id="firewall-add" class="ui-fw-form" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/firewall/allow')">
+<form id="firewall-add" class="ui-fw-form" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/firewall/allow')">
 <div data-ui="select" class="cn-field">
 <label for="fw-proto" class="cn-label">Protocol</label>
 <div class="cn-select">
@@ -618,7 +618,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form id="firewall-ssh" class="ui-stack" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/firewall/ssh')">
+<form id="firewall-ssh" class="ui-stack" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/firewall/ssh')">
 <div data-ui="textarea" class="cn-field">
 <label for="fw-ssh" class="cn-label">Limit SSH to these ranges</label>
 <textarea id="fw-ssh" name="fw_ssh" rows="2" aria-describedby="fw-ssh-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind:fw_ssh>

@@ -37,15 +37,15 @@
 <h1 id="auth-t">Sign in</h1>
 <p class="ui-lede">Welcome back to your podkit.</p>
 </div>
-<form class="ui-auth-form" data-on:submit="evt.preventDefault(); @post('/login')">
-<div class="cn-field">
-<label class="cn-field cn-label" for="si-email">Email</label>
-<input id="si-email" class="cn-input" type="email" autocomplete="username" required autofocus placeholder="you@example.com" data-bind:email>
+<form class="ui-auth-form" method="post" data-on:submit="evt.preventDefault(); @post('/login')">
+<div data-ui="input" class="cn-field">
+<label for="si-email" class="cn-label">Email</label>
+<input id="si-email" name="email" type="email" placeholder="you@example.com" autocomplete="username" required class="cn-input" autofocus data-bind:email>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="si-pw">Password</label>
-<div class="ui-pw">
-<input id="si-pw" class="cn-input" type="password" autocomplete="current-password" required data-bind:password>
+<div data-ui="password" class="cn-field">
+<label for="si-pw" class="cn-label">Password</label>
+<div class="cn-password">
+<input id="si-pw" name="password" type="password" autocomplete="current-password" required class="cn-input" data-bind:password>
 <button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
@@ -72,7 +72,7 @@
 <a href="/login/forgot">Forgot password?</a>
 </p>
 <p class="ui-auth-foot" data-show="!window.isSecureContext" style="display: none">This connection isn't encrypted, so your password and session travel in plain text. Use HTTPS when podkit is reachable from other machines.</p>
-<button type="submit" class="cn-button cn-button-primary cn-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
+<button data-ui="button" type="submit" class="cn-button cn-button-primary cn-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
 <span>Sign in</span>
 </button>
 </form>
@@ -80,10 +80,10 @@
 <span>or</span>
 </div>
 <div class="ui-auth-alt-actions">
-<button type="button" class="cn-button cn-button-secondary cn-button-lg ui-button-block" data-passkey="login" hidden>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-lg ui-button-block" data-passkey="login" hidden>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 VERSION8.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
 </svg>
 <span>Sign in with a passkey</span>
 </button>

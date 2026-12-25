@@ -16,7 +16,7 @@ use axum::routing::{get, post};
 use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::{Button, Variant};
 use chadcn_components::card::Card;
-use chadcn_components::choice::Checkbox;
+use chadcn_components::choice::{Checkbox, RadioCards};
 use chadcn_components::dialog::Dialog;
 use chadcn_components::field::{Input, InputKind, PasswordField, SelectField};
 use chadcn_components::icon as icons;
@@ -28,7 +28,7 @@ use serde_json::json;
 use super::iac::plan_view;
 use super::settings::{settings_body, settings_crumbs};
 use crate::act;
-use crate::components::{LogoSize, logo, radio_card, radio_cards};
+use crate::components::{LogoSize, logo};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::sse::js_string;
@@ -136,14 +136,14 @@ fn sources(ctx: &TeamCtx, ready: bool) -> Markup {
 
 /// Which platform the form reads, under the cards.
 fn source_picker() -> Markup {
-	radio_cards(
-		"Import from",
-		&html! {
-			@for source in Source::ALL {
-				(radio_card("source", source.as_str(), source.label(), None, false, Some("imp_source")))
-			}
-		},
-	)
+	Source::ALL
+		.into_iter()
+		.fold(
+			RadioCards::new(Label("Import from"), "source").hide_label(),
+			|cards, source| cards.card(source.as_str(), source.label(), ""),
+		)
+		.attr("data-bind", "imp_source")
+		.render()
 }
 
 /// The help under the credential: what to make on each platform, shown for the one picked.

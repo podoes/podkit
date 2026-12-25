@@ -12,6 +12,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::{Button, IconButton, Variant};
+use chadcn_components::choice::{RadioCard, RadioCards};
 use chadcn_components::field::{Input, InputKind, SelectField};
 use chadcn_components::icon as chad;
 use maud::{Markup, Render, html};
@@ -70,28 +71,44 @@ fn hardware_line(hw: Option<&Hardware>) -> String {
 	)
 }
 
-fn recipe_row(recipe: &Recipe, fit: Option<&Fit>, first: bool, stepped: bool) -> Markup {
-	let engine = fit.and_then(|f| f.engine).unwrap_or(recipe.engine);
-	html! {
-		li {
-			label class="ui-option text-sm" {
-				div class="flex flex-wrap items-center justify-between gap-2" {
-					span class="flex items-center gap-2 font-medium" {
-						input type="radio" name="recipe" value=(recipe.id) "data-bind:recipe" autofocus[first && stepped];
-						(recipe.quant) " · " (engines::spec(engine).label)
+/// What to download and how it runs; the fit beside it, the reasons under it.
+fn recipes(rated: &[(Recipe, Option<Fit>)], stepped: bool) -> Markup {
+	let texts: Vec<(String, String)> = rated
+		.iter()
+		.map(|(recipe, fit)| {
+			let engine = fit.as_ref().and_then(|f| f.engine).unwrap_or(recipe.engine);
+			(
+				format!("{} · {}", recipe.quant, engines::spec(engine).label),
+				format!(
+					"Download {} · needs about {}{}",
+					human_bytes(recipe.total_bytes),
+					human_bytes(recipe.est_ram_mb.max(recipe.est_vram_mb) * (1 << 20)),
+					if recipe.verified {
+						" · verified on podkit"
+					} else {
+						""
 					}
-					@if let Some(fit) = fit { (fit_badge(fit)) }
-				}
-				p class="text-muted-foreground" {
-					"Download " (human_bytes(recipe.total_bytes))
-					" · needs about " (human_bytes(recipe.est_ram_mb.max(recipe.est_vram_mb) * (1 << 20)))
-					@if recipe.verified { " · verified on podkit" }
-				}
-				@if let Some(fit) = fit { p class="text-muted-foreground" { (fit.explanation) } }
-				@if let Some(note) = &recipe.note { p class="text-muted-foreground" { (note) } }
-			}
+				),
+			)
+		})
+		.collect();
+	let mut cards = RadioCards::new(Label("Recipe"), "recipe")
+		.hide_label()
+		.stacked()
+		.flag("data-bind:recipe");
+	for (i, ((recipe, fit), (title, size))) in rated.iter().zip(&texts).enumerate() {
+		let mut card = RadioCard::new(&recipe.id, title, size)
+			.autofocus(i == 0 && stepped)
+			.details(html! {
+				@if let Some(fit) = fit { span { (fit.explanation) } }
+				@if let Some(note) = &recipe.note { span { (note) } }
+			});
+		if let Some(fit) = fit {
+			card = card.tag(fit_badge(fit));
 		}
+		cards = cards.item(card);
 	}
+	cards.render()
 }
 
 impl Setup<'_> {
@@ -254,11 +271,7 @@ impl Setup<'_> {
 			"Recipe",
 			&html! {
 				p class="text-sm text-muted-foreground" { "What to download and how to run it, best fit first." }
-				ul class="flex flex-col gap-3" {
-					@for (i, (recipe, fit)) in self.rated.iter().enumerate() {
-						(recipe_row(recipe, fit.as_ref(), i == 0, self.stepped))
-					}
-				}
+				(recipes(&self.rated, self.stepped))
 			},
 			&html! { (Self::back(3)) (self.next(3)) },
 		)

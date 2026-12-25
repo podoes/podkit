@@ -1,6 +1,6 @@
 event: datastar-patch-elements
 data: elements <div id="cv-pop" class="ui-cv-pop" popover role="dialog" aria-labelledby="cv-pop-t" aria-describedby="cv-pop-d">
-<form data-on:submit="evt.preventDefault(); $cvAdd = '\u007b\u0022op\u0022:\u0022wire\u0022,\u0022from\u0022:\u0022a-1\u0022,\u0022to\u0022:\u0022d-1\u0022\u007d'; @post('/teams/1/projects/1/canvas/stage')">
+<form method="post" data-on:submit="evt.preventDefault(); $cvAdd = '\u007b\u0022op\u0022:\u0022wire\u0022,\u0022from\u0022:\u0022a-1\u0022,\u0022to\u0022:\u0022d-1\u0022\u007d'; @post('/teams/1/projects/1/canvas/stage')">
 <div class="cn-dialog-head">
 <span class="ui-dialog-ic">
 <svg class="ui-icon" aria-hidden="true" focusable="false">

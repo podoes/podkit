@@ -9,7 +9,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-5" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks')">
+<form class="flex flex-col gap-5" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks')">
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 <label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus data-bind:name>
 </label>

@@ -54,3 +54,5 @@
 /* A choice of the create page that is not built yet and has no page of its own. */
 .ui-pk-off { border-style: dashed; box-shadow: none; }
 .ui-pk-off:hover { border-color: var(--border); background-color: var(--card); }
+/* A long application name wraps instead of widening the switcher. */
+#side-app-menu .cn-menu-item { white-space: normal; overflow-wrap: anywhere; }

@@ -14,7 +14,7 @@ use axum::routing::{get, post};
 use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::{Button, IconButton, Size, Variant};
 use chadcn_components::card::Card;
-use chadcn_components::choice::Checkbox;
+use chadcn_components::choice::{Checkbox, RadioCards};
 use chadcn_components::field::{Input as TextInput, InputKind, PasswordField, SelectField};
 use chadcn_components::icon as glyph;
 use datastar::axum::ReadSignals;
@@ -24,9 +24,7 @@ use serde_json::{Value, json};
 
 use super::frame::{head, settings_body_with, settings_crumbs};
 use crate::act;
-use crate::components::{
-	Confirm, code_block, empty_state, grid_main, icon, radio_card, radio_cards, table,
-};
+use crate::components::{Confirm, code_block, empty_state, grid_main, icon, table};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::sse::js_string;
@@ -293,11 +291,12 @@ fn form(team: TeamId, places: &Places, edit: Option<&View>) -> Markup {
 				.attr("maxlength", 60)
 				.attr("pattern", "[A-Za-z0-9_-]+")
 				.flag("data-bind:name"))
-			(radio_cards("Kind", &html! {
-				(radio_card("kind", "vault", "Vault", Some("KV v2, AppRole or token."), false, Some("kind")))
-				(radio_card("kind", "openbao", "OpenBao", Some("Same API as Vault."), false, Some("kind")))
-				(radio_card("kind", "infisical", "Infisical", Some("Machine identity."), false, Some("kind")))
-			}))
+			(RadioCards::new(Label("Kind"), "kind")
+				.hide_label()
+				.card("vault", "Vault", "KV v2, AppRole or token.")
+				.card("openbao", "OpenBao", "Same API as Vault.")
+				.card("infisical", "Infisical", "Machine identity.")
+				.attr("data-bind", "kind"))
 			(TextInput::new(Label("Address"), "url")
 				.kind(InputKind::Url)
 				.autocomplete("off")

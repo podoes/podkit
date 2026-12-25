@@ -156,7 +156,7 @@
 <div class="cn-dialog-body">
 <span hidden data-effect="if ($_vb_close === 'vb-settings-dialog') { el.closest('dialog').close(); $_vb_close = '' }">
 </span>
-<form id="vb-settings-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post($vb_url + '/settings')">
+<form id="vb-settings-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post($vb_url + '/settings')">
 <label class="cn-field cn-label">Destination<select class="cn-input" autofocus data-bind:vb_target>
 <button>
 <selectedcontent>

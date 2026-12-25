@@ -8,7 +8,7 @@
 </header>
 <div data-ui="card" class="cn-card">
 <div class="cn-card-body">
-<form class="ui-auth-form" data-on:submit="evt.preventDefault(); @post('/teams/new')">
+<form class="ui-auth-form" method="post" data-on:submit="evt.preventDefault(); @post('/teams/new')">
 <div data-ui="input" class="cn-field">
 <label for="team-name" class="cn-label">Name</label>
 <input id="team-name" name="name" type="text" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:name data-effect="if (!$_slugEdited) $slug = $name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/g, '')">

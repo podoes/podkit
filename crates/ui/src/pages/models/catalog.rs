@@ -425,7 +425,7 @@ fn tier_sections(ctx: &TeamCtx, view: &View, hardware: Option<&Hardware>) -> Mar
 fn setup_dialog() -> Markup {
 	let dialog = Id::new("setup-dialog");
 	html! {
-		dialog id=(dialog.as_str()) class="cn-dialog ui-dialog-wide" closedby="any"
+		dialog id=(dialog.as_str()) class="cn-dialog cn-dialog-wide" closedby="any"
 			aria-label="Set up a model" aria-labelledby="setup-title" {
 			div id="setup-body" class="ui-dlg-panel" {
 				div class="cn-dialog-head" {

@@ -96,7 +96,7 @@ fn new_network(ctx: &TeamCtx, per_server: &[(Server, Vec<NetworkView>)]) -> Mark
 	choices
 		.iter()
 		.fold(
-			Menu::new(Id::new("team-new-network"), Label("New network")).class("cn-button-primary"),
+			Menu::new(Id::new("team-new-network"), Label("New network")).primary(),
 			|menu, (text, href)| menu.item(Item::link(text, href)),
 		)
 		.render()

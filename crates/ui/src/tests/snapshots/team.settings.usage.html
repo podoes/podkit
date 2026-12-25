@@ -142,7 +142,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-6" data-signals="{q_applications: '', q_databases: '', q_models: '', q_stacks: '', q_previews: '', q_sandboxes: '', q_cpu_millis: '', q_memory_mb: '', q_disk_mb: '', q_gpus: '', q_model_tokens: '', q_build_minutes: '', _limits_error: ''}" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/usage')">
+<form class="flex flex-col gap-6" data-signals="{q_applications: '', q_databases: '', q_models: '', q_stacks: '', q_previews: '', q_sandboxes: '', q_cpu_millis: '', q_memory_mb: '', q_disk_mb: '', q_gpus: '', q_model_tokens: '', q_build_minutes: '', _limits_error: ''}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/usage')">
 <div class="ui-usage-group">
 <h3>Resources</h3>
 <div class="ui-quota-grid">
@@ -242,7 +242,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-6" data-signals="{d_applications: '10', d_databases: '3', d_models: '0', d_stacks: '', d_previews: '', d_sandboxes: '', d_cpu_millis: '2', d_memory_mb: '4', d_disk_mb: '20', d_gpus: '0', d_model_tokens: '0', d_build_minutes: '300', d_container_cpu: '0.5', d_container_memory: '0.5', d_build_cpu: '2', d_build_memory: '4', _defaults_error: ''}" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/usage/defaults')">
+<form class="flex flex-col gap-6" data-signals="{d_applications: '10', d_databases: '3', d_models: '0', d_stacks: '', d_previews: '', d_sandboxes: '', d_cpu_millis: '2', d_memory_mb: '4', d_disk_mb: '20', d_gpus: '0', d_model_tokens: '0', d_build_minutes: '300', d_container_cpu: '0.5', d_container_memory: '0.5', d_build_cpu: '2', d_build_memory: '4', _defaults_error: ''}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/usage/defaults')">
 <div class="ui-usage-group">
 <h3>Resources</h3>
 <div class="ui-quota-grid">
@@ -416,7 +416,7 @@
 </table>
 </div>
 </div>
-<form class="flex flex-col gap-4" data-signals="{&quot;_egress_error&quot;:&quot;&quot;,&quot;e_cidrs&quot;:&quot;10.0.0.0/8\n100.64.0.0/10\n169.254.0.0/16\n172.16.0.0/12\n192.168.0.0/16\nfc00::/7\nfe80::/10&quot;,&quot;e_enabled&quot;:true,&quot;e_enforcement&quot;:&quot;required&quot;,&quot;e_max&quot;:&quot;2000&quot;,&quot;e_ports&quot;:&quot;25, 3333, 3334, 14433, 14444, 45700&quot;,&quot;e_rate&quot;:&quot;200&quot;,&quot;e_team&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/usage/egress')">
+<form class="flex flex-col gap-4" data-signals="{&quot;_egress_error&quot;:&quot;&quot;,&quot;e_cidrs&quot;:&quot;10.0.0.0/8\n100.64.0.0/10\n169.254.0.0/16\n172.16.0.0/12\n192.168.0.0/16\nfc00::/7\nfe80::/10&quot;,&quot;e_enabled&quot;:true,&quot;e_enforcement&quot;:&quot;required&quot;,&quot;e_max&quot;:&quot;2000&quot;,&quot;e_ports&quot;:&quot;25, 3333, 3334, 14433, 14444, 45700&quot;,&quot;e_rate&quot;:&quot;200&quot;,&quot;e_team&quot;:&quot;&quot;}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/usage/egress')">
 <div data-ui="switch" class="cn-field">
 <div class="cn-toggle cn-toggle-end">
 <input id="e-enabled" name="e_enabled" type="checkbox" role="switch" aria-describedby="e-enabled-help" class="cn-switch" data-bind:e_enabled>
@@ -790,7 +790,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-6" data-signals="{q_applications: '', q_databases: '', q_models: '', q_stacks: '', q_previews: '', q_sandboxes: '', q_cpu_millis: '', q_memory_mb: '', q_disk_mb: '', q_gpus: '', q_model_tokens: '', q_build_minutes: '', _limits_error: ''}" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/usage')">
+<form class="flex flex-col gap-6" data-signals="{q_applications: '', q_databases: '', q_models: '', q_stacks: '', q_previews: '', q_sandboxes: '', q_cpu_millis: '', q_memory_mb: '', q_disk_mb: '', q_gpus: '', q_model_tokens: '', q_build_minutes: '', _limits_error: ''}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/usage')">
 <div class="ui-usage-group">
 <h3>Resources</h3>
 <div class="ui-quota-grid">
@@ -890,7 +890,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-6" data-signals="{d_applications: '10', d_databases: '3', d_models: '0', d_stacks: '', d_previews: '', d_sandboxes: '', d_cpu_millis: '2', d_memory_mb: '4', d_disk_mb: '20', d_gpus: '0', d_model_tokens: '0', d_build_minutes: '300', d_container_cpu: '0.5', d_container_memory: '0.5', d_build_cpu: '2', d_build_memory: '4', _defaults_error: ''}" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/usage/defaults')">
+<form class="flex flex-col gap-6" data-signals="{d_applications: '10', d_databases: '3', d_models: '0', d_stacks: '', d_previews: '', d_sandboxes: '', d_cpu_millis: '2', d_memory_mb: '4', d_disk_mb: '20', d_gpus: '0', d_model_tokens: '0', d_build_minutes: '300', d_container_cpu: '0.5', d_container_memory: '0.5', d_build_cpu: '2', d_build_memory: '4', _defaults_error: ''}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/usage/defaults')">
 <div class="ui-usage-group">
 <h3>Resources</h3>
 <div class="ui-quota-grid">
@@ -1064,7 +1064,7 @@
 </table>
 </div>
 </div>
-<form class="flex flex-col gap-4" data-signals="{&quot;_egress_error&quot;:&quot;&quot;,&quot;e_cidrs&quot;:&quot;10.0.0.0/8\n100.64.0.0/10\n169.254.0.0/16\n172.16.0.0/12\n192.168.0.0/16\nfc00::/7\nfe80::/10&quot;,&quot;e_enabled&quot;:true,&quot;e_enforcement&quot;:&quot;required&quot;,&quot;e_max&quot;:&quot;2000&quot;,&quot;e_ports&quot;:&quot;25, 3333, 3334, 14433, 14444, 45700&quot;,&quot;e_rate&quot;:&quot;200&quot;,&quot;e_team&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/usage/egress')">
+<form class="flex flex-col gap-4" data-signals="{&quot;_egress_error&quot;:&quot;&quot;,&quot;e_cidrs&quot;:&quot;10.0.0.0/8\n100.64.0.0/10\n169.254.0.0/16\n172.16.0.0/12\n192.168.0.0/16\nfc00::/7\nfe80::/10&quot;,&quot;e_enabled&quot;:true,&quot;e_enforcement&quot;:&quot;required&quot;,&quot;e_max&quot;:&quot;2000&quot;,&quot;e_ports&quot;:&quot;25, 3333, 3334, 14433, 14444, 45700&quot;,&quot;e_rate&quot;:&quot;200&quot;,&quot;e_team&quot;:&quot;&quot;}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/usage/egress')">
 <div data-ui="switch" class="cn-field">
 <div class="cn-toggle cn-toggle-end">
 <input id="e-enabled" name="e_enabled" type="checkbox" role="switch" aria-describedby="e-enabled-help" class="cn-switch" data-bind:e_enabled>

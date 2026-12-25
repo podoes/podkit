@@ -10,7 +10,7 @@
 use crate::extract::text_or_number;
 use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, IconButton, Size, Variant};
-use chadcn_components::choice::Switch;
+use chadcn_components::choice::{RadioCard, RadioCards, Switch};
 use chadcn_components::disclosure::Disclosure;
 use chadcn_components::field::{Input, PasswordField, TextArea};
 use chadcn_components::icon as glyph;
@@ -32,8 +32,8 @@ use super::{
 	titled,
 };
 use crate::components::{
-	BannerKind, Tone, badge, banner, empty_state, icon, later_controls, radio_card, save_bar,
-	save_bar_in, save_bar_saved, soon_tag, table,
+	BannerKind, Tone, badge, banner, empty_state, icon, later_controls, save_bar, save_bar_in,
+	save_bar_saved, soon_tag, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -178,17 +178,16 @@ fn access_form(base: &str, view: &AccessView, my_ip: Option<IpAddr>, can_update:
 					@if !can_update {
 						p class="text-sm text-muted-foreground" { "You can read these rules but not change them." }
 					}
-					fieldset class="ui-choice-grid ui-choice-fit" disabled[!can_update] {
-						legend class="sr-only" { "Public access" }
-						(radio_card("acc_internal", "off", "Public", Some("On the ingress: answers on its default address and its domains."), !internal, Some("acc_internal")))
-						(radio_card("acc_internal", "on", "Internal only", Some("No public route. Only resources on its networks reach it."), internal, Some("acc_internal")))
-						// Not bound to the signal: it cannot be picked, so it never reaches a save.
-						label class="ui-choice" {
-							input type="radio" name="acc_members" disabled;
-							span class="font-medium flex items-center gap-2" { "Team members" (soon_tag()) }
-							span class="cn-help" { "Sign in with podkit first." }
-						}
-					}
+					(RadioCards::new(Label("Public access"), "acc_internal")
+						.hide_label()
+						.card("off", "Public", "On the ingress: answers on its default address and its domains.")
+						.card("on", "Internal only", "No public route. Only resources on its networks reach it.")
+						.item(RadioCard::new("members", "Team members", "Sign in with podkit first.")
+							.tag(soon_tag())
+							.disabled(true))
+						.selected(if internal { "on" } else { "off" })
+						.disabled(!can_update)
+						.attr("data-bind", "acc_internal"))
 					fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
 						legend class="sr-only" { "Addresses" }
 						@if view.rootless {
@@ -692,7 +691,7 @@ mod tests {
 			);
 			assert!(!html.contains("ui-save-bar"), "{html}");
 			assert!(
-				html.contains("<fieldset class=\"ui-choice-grid ui-choice-fit\" disabled")
+				html.contains("<fieldset data-ui=\"radio-cards\" disabled")
 					|| html.contains("border-0 p-0\" disabled"),
 				"{html}"
 			);

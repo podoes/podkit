@@ -179,7 +179,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="generate-form" class="flex flex-col gap-4" data-show="!$_gen_done" data-on:submit="evt.preventDefault(); @post('/teams/1/keys/generate')" data-indicator:_busy>
+<form id="generate-form" class="flex flex-col gap-4" data-show="!$_gen_done" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/keys/generate')" data-indicator:_busy>
 <div data-ui="input" class="cn-field">
 <label for="gen_name" class="cn-label">Name</label>
 <input id="gen_name" name="gen_name" type="text" placeholder="deploy-box" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:gen_name>
@@ -616,7 +616,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="generate-form" class="flex flex-col gap-4" data-show="!$_gen_done" data-on:submit="evt.preventDefault(); @post('/teams/4/keys/generate')" data-indicator:_busy>
+<form id="generate-form" class="flex flex-col gap-4" data-show="!$_gen_done" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/keys/generate')" data-indicator:_busy>
 <div data-ui="input" class="cn-field">
 <label for="gen_name" class="cn-label">Name</label>
 <input id="gen_name" name="gen_name" type="text" placeholder="deploy-box" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:gen_name>

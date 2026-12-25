@@ -10,7 +10,7 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use chadcn::{Attributes, Label};
-use chadcn_components::choice::Checkbox;
+use chadcn_components::choice::{Checkbox, RadioCards};
 use chadcn_components::field::{Input, SelectField, TextArea};
 use datastar::axum::ReadSignals;
 use maud::Render;
@@ -20,7 +20,7 @@ use serde_json::json;
 
 use super::form::HELP;
 use super::{AppPath, Tab, app_url, header, load, page, switch_row, titled, toast_ok};
-use crate::components::{later_controls, radio_card, save_bar, save_bar_saved, soon_tag};
+use crate::components::{later_controls, save_bar, save_bar_saved, soon_tag};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -114,6 +114,31 @@ fn builder_name(view: &AppView, app: &ApplicationView) -> String {
 	}
 }
 
+fn strategies(chosen: BuildStrategy) -> Markup {
+	[
+		(
+			BuildStrategy::Dockerfile,
+			"Dockerfile",
+			"The repository's own build file",
+		),
+		(BuildStrategy::Nixpacks, "Nixpacks", "Detects the language"),
+		(
+			BuildStrategy::Railpack,
+			"Railpack",
+			"Detects the language, built by BuildKit",
+		),
+		(BuildStrategy::Static, "Static site", "Serves a folder"),
+	]
+	.into_iter()
+	.fold(
+		RadioCards::new(Label("Build strategy"), "b_strategy").hide_label(),
+		|cards, (strategy, title, help)| cards.card(strategy.as_str(), title, help),
+	)
+	.selected(chosen.as_str())
+	.attr("data-bind", "b_strategy")
+	.render()
+}
+
 /// Where the application's code comes from. Which one is fixed when it is created, so the other
 /// choices are shown but cannot be picked.
 fn source_card(app: &ApplicationView) -> Markup {
@@ -139,16 +164,17 @@ fn source_card(app: &ApplicationView) -> Markup {
 		None,
 		html! {
 				div class="flex flex-col gap-4" {
-					fieldset class="ui-choice-grid" disabled {
-						legend class="sr-only" { "Source" }
-						@for (value, title, hint, checked) in [
-							("git", "Git repository", git_hint.as_str(), kind == SourceKind::Git),
-							("image", "Container image", image_hint.as_str(), kind == SourceKind::Image),
-							("upload", "Upload with podkit up", upload_hint.as_str(), kind == SourceKind::Upload),
-						] {
-							(radio_card("source", value, title, Some(hint), checked, None))
-						}
-					}
+					(RadioCards::new(Label("Source"), "source")
+						.hide_label()
+						.card("git", "Git repository", &git_hint)
+						.card("image", "Container image", &image_hint)
+						.card("upload", "Upload with podkit up", &upload_hint)
+						.selected(match kind {
+							SourceKind::Git => "git",
+							SourceKind::Image => "image",
+							SourceKind::Upload => "upload",
+						})
+						.disabled(true))
 					p class="cn-help" {
 						"The source is chosen when an application is created and can't be changed."
 						@if kind == SourceKind::Upload { " `podkit up` deploys this one: it has no webhook, auto-deploy or previews." }
@@ -352,17 +378,7 @@ fn form(
 			(source_card(app))
 			(titled("Build", Some("Applies from the next deploy."), html! {
 					div class="flex flex-col gap-4" {
-						fieldset class="ui-choice-grid ui-choice-fit" {
-							legend class="sr-only" { "Build strategy" }
-							@for (strategy, title, help) in [
-								(BuildStrategy::Dockerfile, "Dockerfile", "The repository's own build file"),
-								(BuildStrategy::Nixpacks, "Nixpacks", "Detects the language"),
-								(BuildStrategy::Railpack, "Railpack", "Detects the language, built by BuildKit"),
-								(BuildStrategy::Static, "Static site", "Serves a folder"),
-							] {
-								(radio_card("b_strategy", strategy.as_str(), title, Some(help), strategy == view.strategy, Some("b_strategy")))
-							}
-						}
+						(strategies(view.strategy))
 						div class="flex flex-col gap-4" "data-show"="$b_strategy === 'railpack'" {
 							span class=(HELP) {
 								"Railpack plans the build from the repository and BuildKit runs it. BuildKit runs in a privileged "

@@ -181,7 +181,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="add-member" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/members')">
+<form id="add-member" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/members')">
 <div data-ui="input" class="cn-field">
 <label for="member-email" class="cn-label">Email</label>
 <input id="member-email" name="email" type="email" placeholder="name@example.com" required class="cn-input" data-bind="email">
@@ -244,7 +244,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="invite-member" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/members/invites')">
+<form id="invite-member" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/members/invites')">
 <div data-ui="input" class="cn-field">
 <label for="invite-email" class="cn-label">Email</label>
 <input id="invite-email" name="invemail" type="email" placeholder="name@example.com" required class="cn-input" data-bind="invemail" maxlength="100">
@@ -793,7 +793,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="add-member" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/members')">
+<form id="add-member" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/members')">
 <div data-ui="input" class="cn-field">
 <label for="member-email" class="cn-label">Email</label>
 <input id="member-email" name="email" type="email" placeholder="name@example.com" required class="cn-input" data-bind="email">
@@ -856,7 +856,7 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="invite-member" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/members/invites')">
+<form id="invite-member" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/members/invites')">
 <div data-ui="input" class="cn-field">
 <label for="invite-email" class="cn-label">Email</label>
 <input id="invite-email" name="invemail" type="email" placeholder="name@example.com" required class="cn-input" data-bind="invemail" maxlength="100">

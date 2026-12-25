@@ -76,7 +76,7 @@
 </tbody>
 </table>
 </div>
-<form class="flex flex-col gap-2" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/external/1/variables')">
+<form class="flex flex-col gap-2" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/external/1/variables')">
 <div class="ui-ext-row">
 <input class="cn-input font-mono" type="text" required maxlength="255" autocomplete="off" spellcheck="false" placeholder="KEY" aria-label="Variable name" data-bind="ex_key">
 <select class="cn-input" data-bind="ex_src" aria-label="Source">
@@ -119,7 +119,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/external/1/settings')">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/external/1/settings')">
 <label class="cn-field cn-label">Host<input class="cn-input" type="text" maxlength="255" autocomplete="off" data-bind="ex_detail">
 </label>
 <fieldset class="flex flex-wrap gap-4">

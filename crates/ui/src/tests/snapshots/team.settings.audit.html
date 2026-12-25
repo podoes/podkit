@@ -193,7 +193,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-signals="{days: 365, _error: ''}" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/audit')">
+<form class="flex flex-col gap-4" data-signals="{days: 365, _error: ''}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/audit')">
 <div data-ui="input" class="cn-field">
 <label for="days" class="cn-label">Keep events for (days)</label>
 <input id="days" name="days" type="number" required class="cn-input max-w-xs" inputmode="numeric" min="1" max="3650" data-bind:days>
@@ -406,7 +406,7 @@
 </div>
 </div>
 <div class="cn-card-body">
-<form class="flex flex-col gap-4" data-signals="{days: 365, _error: ''}" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/audit')">
+<form class="flex flex-col gap-4" data-signals="{days: 365, _error: ''}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/audit')">
 <div data-ui="input" class="cn-field">
 <label for="days" class="cn-label">Keep events for (days)</label>
 <input id="days" name="days" type="number" required class="cn-input max-w-xs" inputmode="numeric" min="1" max="3650" data-bind:days>
