@@ -34,7 +34,7 @@
 </span>
 </li>
 </ol>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Download</h2>
@@ -61,17 +61,22 @@
 <span class="text-xs text-muted-foreground tabular-nums">1.0 GB of 1.0 GB · 100%</span>
 </div>
 <div class="flex flex-wrap gap-3">
-<button type="button" class="cn-button cn-button-danger" data-on:click="@post('/teams/1/models/downloads/1/delete')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete files</button>
+<button data-ui="button" type="button" class="cn-button cn-button-danger" data-on:click="@post('/teams/1/models/downloads/1/delete')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+</svg>
+<span>Delete files</span>
+</button>
 </div>
 </div>
 </div>
 </div>
 <div data-signals="{project: '2', environment: '', name: 'acme/small-gguf', engine: '', path: '', ctx: '8192', served: '', _error: ''}">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Start</h2>
@@ -80,14 +85,26 @@
 </div>
 <div class="cn-card-body">
 <form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/models/downloads/1/start')">
-<label class="cn-field cn-label">Project<select class="cn-input" required data-bind:project>
+<div data-ui="select" class="cn-field">
+<label for="start-project" class="cn-label">Project</label>
+<div class="cn-select">
+<select id="start-project" name="project" required class="cn-input" data-bind:project>
 <option value="2">Blog</option>
 <option value="1">Shop</option>
 </select>
-</label>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" data-bind:name>
-</label>
-<label class="cn-field cn-label">Engine<select class="cn-input" required data-bind:engine>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="start-name" class="cn-label">Name</label>
+<input id="start-name" name="name" type="text" required class="cn-input" maxlength="60" data-bind:name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="start-engine" class="cn-label">Engine</label>
+<div class="cn-select">
+<select id="start-engine" name="engine" required class="cn-input" data-bind:engine>
 <option value="llama_cpu">llama.cpp (CPU)</option>
 <option value="llama_cuda">llama.cpp (CUDA)</option>
 <option value="llama_vulkan">llama.cpp (Vulkan)</option>
@@ -95,33 +112,51 @@
 <option value="vllm">vLLM</option>
 <option value="colibri">colibri</option>
 </select>
-</label>
-<details class="ui-disclosure">
-<summary>Overrides</summary>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<details data-ui="disclosure" class="cn-disclosure">
+<summary class="cn-disclosure-line">
+<span>Overrides</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
 <div class="flex flex-col gap-4">
-<label class="cn-field cn-label">File or directory inside the download<input class="cn-input" type="text" maxlength="500" placeholder="found from the files" data-bind:path>
-</label>
-<label class="cn-field cn-label">Context size (tokens)<input class="cn-input" type="number" min="256" max="1048576" data-bind:ctx>
-</label>
-<label class="cn-field cn-label">Name clients send as the model<input class="cn-input" type="text" maxlength="100" placeholder="defaults to the slug" data-bind:served>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="start-path" class="cn-label">File or directory inside the download</label>
+<input id="start-path" name="path" type="text" placeholder="found from the files" class="cn-input" maxlength="500" data-bind:path>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="start-ctx" class="cn-label">Context size (tokens)</label>
+<input id="start-ctx" name="ctx" type="number" class="cn-input" min="256" max="1048576" data-bind:ctx>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="start-served" class="cn-label">Name clients send as the model</label>
+<input id="start-served" name="served" type="text" placeholder="defaults to the slug" class="cn-input" maxlength="100" data-bind:served>
+</div>
+</div>
 </div>
 </details>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
-<use href="/static/icons.svg?v=HASH#play">
-</use>
-</svg>Start the model</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+</svg>
+<span>Start the model</span>
+</button>
 </div>
 </form>
 </div>
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Log</h2>
@@ -182,7 +217,7 @@
 </span>
 </li>
 </ol>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Download</h2>
@@ -214,7 +249,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Log</h2>
@@ -275,7 +310,7 @@
 </span>
 </li>
 </ol>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Download</h2>
@@ -303,22 +338,31 @@
 </div>
 <p class="text-sm text-destructive" role="alert">disk full</p>
 <div class="flex flex-wrap gap-3">
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/models/downloads/2/retry')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
-</svg>Retry</button>
-<button type="button" class="cn-button cn-button-danger" data-on:click="@post('/teams/1/models/downloads/2/delete')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete files</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/models/downloads/2/retry')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
+</svg>
+<span>Retry</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-danger" data-on:click="@post('/teams/1/models/downloads/2/delete')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+</svg>
+<span>Delete files</span>
+</button>
 </div>
 </div>
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Log</h2>

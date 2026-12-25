@@ -21,7 +21,9 @@ use super::detail::Frame;
 use super::kit::while_busy;
 use crate::act;
 use crate::charts::{Unit, format_value};
-use crate::components::{BannerKind, Confirm, TabItem, banner, empty_state, log_viewer, table, tabs};
+use crate::components::{
+	BannerKind, Confirm, TabItem, banner, empty_state, log_viewer, table, tabs,
+};
 use crate::extract::TeamCtx;
 use crate::live::{container_log, log_failure};
 use crate::pages::infrastructure::{kind_label, resource_href};

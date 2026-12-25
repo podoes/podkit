@@ -9,27 +9,30 @@
 <span id="server-badge">
 <span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
 </span>
-<span class="cn-badge cn-badge-plain">Local</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
 </div>
 <div class="ui-page-actions">
 <fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
 <p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<button type="button" class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
-<use href="/static/icons.svg?v=HASH#terminal">
-</use>
-</svg>Terminal<span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 19h8" />
+<path d="m4 17 6-6-6-6" />
+</svg>
+<span>Terminal</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </fieldset>
-<span data-on:click="@get('/teams/1/servers/1/drain/plan')">
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('drain-server').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="log-out">
-<use href="/static/icons.svg?v=HASH#log-out">
-</use>
-</svg>Drain server</button>
-</span>
+<button data-ui="button" type="button" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" class="cn-button cn-button-secondary" data-on:click="@get('/teams/1/servers/1/drain/plan')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m16 17 5-5-5-5" />
+<path d="M21 12H9" />
+<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+</svg>
+<span>Drain server</span>
+</button>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Server sections" class="cn-tabs">
@@ -247,10 +250,12 @@
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/1/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">Drain</button>
+<button data-ui="button" type="button" command="close" commandfor="drain-server" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/1/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">
+<span>Drain</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="drain-server-discard">
 <header class="cn-dialog-head">
@@ -284,18 +289,20 @@
 <span id="server-badge">
 <span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
 </span>
-<span class="cn-badge cn-badge-plain">Local</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
 </div>
 <div class="ui-page-actions">
 <fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
 <p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<button type="button" class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
-<use href="/static/icons.svg?v=HASH#terminal">
-</use>
-</svg>Terminal<span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 19h8" />
+<path d="m4 17 6-6-6-6" />
+</svg>
+<span>Terminal</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </fieldset>
 </div>
@@ -504,20 +511,23 @@
 <div class="ui-page-actions">
 <fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
 <p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<button type="button" class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
-<use href="/static/icons.svg?v=HASH#terminal">
-</use>
-</svg>Terminal<span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 19h8" />
+<path d="m4 17 6-6-6-6" />
+</svg>
+<span>Terminal</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </fieldset>
-<span data-on:click="@get('/teams/1/servers/10/drain/plan')">
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('drain-server').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="log-out">
-<use href="/static/icons.svg?v=HASH#log-out">
-</use>
-</svg>Drain server</button>
-</span>
+<button data-ui="button" type="button" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" class="cn-button cn-button-secondary" data-on:click="@get('/teams/1/servers/10/drain/plan')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m16 17 5-5-5-5" />
+<path d="M21 12H9" />
+<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+</svg>
+<span>Drain server</span>
+</button>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Server sections" class="cn-tabs">
@@ -615,10 +625,12 @@
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/10/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">Drain</button>
+<button data-ui="button" type="button" command="close" commandfor="drain-server" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/10/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">
+<span>Drain</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="drain-server-discard">
 <header class="cn-dialog-head">

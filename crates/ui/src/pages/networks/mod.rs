@@ -29,7 +29,7 @@ use serde_json::json;
 use super::servers::kit::{region_card, while_busy};
 use super::servers::{ServerTab, header as server_header};
 use crate::act;
-use crate::components::{glyph, Confirm, Tone, badge, empty_state, table};
+use crate::components::{Confirm, Tone, badge, empty_state, glyph, table};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::sse;
@@ -176,7 +176,9 @@ fn list(ctx: &TeamCtx, base: &str, views: &[NetworkView], can_update: bool) -> M
 		empty_state(
 			"network",
 			"No networks on this server yet.",
-			Some("A network appears here with the first deploy of an environment, or when you create one."),
+			Some(
+				"A network appears here with the first deploy of an environment, or when you create one.",
+			),
 			None,
 		)
 	} else {
@@ -241,7 +243,9 @@ fn import_dialog(base: &str, suggestions: &[String]) -> Markup {
 		name = name.help("No unmanaged networks were found. Type a name to check one.");
 	}
 	Dialog::new(IMPORT_DIALOG, "Import a network")
-		.description("Use a Podman network that already exists on this server. podkit never removes it.")
+		.description(
+			"Use a Podman network that already exists on this server. podkit never removes it.",
+		)
 		.body(html! {
 			form id="import-network-form" class="flex flex-col gap-4" "data-on:submit"=(import) {
 				(name)

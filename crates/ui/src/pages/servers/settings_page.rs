@@ -13,8 +13,8 @@ use maud::{Markup, html};
 use super::ServerTab;
 use super::detail::{DELETE_DIALOG, Frame, RESET_DIALOG, delete_dialog, reset_dialog};
 use super::kit::while_busy;
-use crate::components::glyph;
 use crate::act;
+use crate::components::glyph;
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::pages::security;
@@ -77,10 +77,7 @@ async fn page(
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
 
-	let bootstrap = act::post(&format!(
-		"{}/bootstrap",
-		super::detail_url(ctx.team.id, id)
-	));
+	let bootstrap = act::post(&format!("{}/bootstrap", super::detail_url(ctx.team.id, id)));
 	let content = html! {
 		div class="ui-srv-set" {
 			(super::proxy::section(&ctx, server, s.config.ingress_proxy, switching.as_ref()))

@@ -233,6 +233,16 @@ async fn firewall_an_apply_that_podkit_survives_is_confirmed_and_kept(db: PgPool
 		}
 		other => panic!("{other:?}"),
 	}
+	// With the helper on, the page offers both dialogs, the preview and each rule's removal.
+	let (_, _, html) = get_html(&s.app, &s.url(""), Some(&s.cookie)).await;
+	for text in [
+		"Turn the firewall off?",
+		"Apply the firewall?",
+		"Preview changes",
+		"aria-label=\"Remove tcp 5432",
+	] {
+		assert_contains(&html, text);
+	}
 	// So the timer finds nothing to revert.
 	assert!(
 		!server

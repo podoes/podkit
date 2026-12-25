@@ -7,8 +7,12 @@
 <p class="ui-lede">Six steps from a bare host to a first deploy. Skip what you do not need; podkit marks a step done when it finds the work.</p>
 </div>
 <div class="ui-page-actions">
-<a class="cn-button cn-button-secondary" href="/teams/1/infrastructure">Back to overview</a>
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/infrastructure/setup/dismiss')">Dismiss</button>
+<a data-ui="button" href="/teams/1/infrastructure" class="cn-button cn-button-secondary">
+<span>Back to overview</span>
+</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/infrastructure/setup/dismiss')">
+<span>Dismiss</span>
+</button>
 </div>
 </header>
 <ol data-ui="steps" aria-label="Setup steps" class="cn-steps">
@@ -37,15 +41,13 @@
 </span>
 </li>
 </ol>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
-<h2 class="cn-card-title">
-<span class="ui-todo-title">Security<span data-ui="badge" class="cn-badge cn-badge-plain">To do</span>
-</span>
-</h2>
+<h2 class="cn-card-title">Security</h2>
 <p class="cn-card-text">Every image is scanned when it deploys and again each day. A finding warns; it never blocks a deploy. The first scan downloads the vulnerability database.</p>
 </div>
+<span data-ui="badge" class="cn-badge cn-badge-plain">To do</span>
 </div>
 <div class="cn-card-body">
 <ul class="ui-todo" aria-label="Security status">
@@ -58,21 +60,27 @@
 </div>
 <div class="ui-todo-act">
 <span class="ui-visually-hidden">To do</span>
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/security">Open security</a>
+<a data-ui="button" href="/teams/1/security" class="cn-button cn-button-secondary cn-button-sm">
+<span>Open security</span>
+</a>
 </div>
 </li>
 </ul>
 </div>
 </div>
 <nav class="ui-setup-nav" aria-label="Setup navigation">
-<a class="cn-button cn-button-secondary" href="/teams/1/infrastructure/setup?step=access">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
-<use href="/static/icons.svg?v=HASH#arrow-left">
-</use>
-</svg>Back</a>
-<a class="cn-button cn-button-primary" href="/teams/1/infrastructure/setup?step=project">Next: First project<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-right">
-<use href="/static/icons.svg?v=HASH#arrow-right">
-</use>
+<a data-ui="button" href="/teams/1/infrastructure/setup?step=access" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m12 19-7-7 7-7" />
+<path d="M19 12H5" />
+</svg>
+<span>Back</span>
+</a>
+<a data-ui="button" href="/teams/1/infrastructure/setup?step=project" class="cn-button cn-button-primary">
+<span>Next: First project</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14" />
+<path d="m12 5 7 7-7 7" />
 </svg>
 </a>
 </nav>
@@ -89,7 +97,9 @@
 <p class="ui-lede">Six steps from a bare host to a first deploy. Skip what you do not need; podkit marks a step done when it finds the work.</p>
 </div>
 <div class="ui-page-actions">
-<a class="cn-button cn-button-secondary" href="/teams/1/infrastructure">Back to overview</a>
+<a data-ui="button" href="/teams/1/infrastructure" class="cn-button cn-button-secondary">
+<span>Back to overview</span>
+</a>
 </div>
 </header>
 <ol data-ui="steps" aria-label="Setup steps" class="cn-steps">
@@ -118,15 +128,13 @@
 </span>
 </li>
 </ol>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
-<h2 class="cn-card-title">
-<span class="ui-todo-title">Security<span data-ui="badge" class="cn-badge cn-badge-plain">To do</span>
-</span>
-</h2>
+<h2 class="cn-card-title">Security</h2>
 <p class="cn-card-text">Every image is scanned when it deploys and again each day. A finding warns; it never blocks a deploy. The first scan downloads the vulnerability database.</p>
 </div>
+<span data-ui="badge" class="cn-badge cn-badge-plain">To do</span>
 </div>
 <div class="cn-card-body">
 <ul class="ui-todo" aria-label="Security status">
@@ -139,21 +147,27 @@
 </div>
 <div class="ui-todo-act">
 <span class="ui-visually-hidden">To do</span>
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/security">Open security</a>
+<a data-ui="button" href="/teams/1/security" class="cn-button cn-button-secondary cn-button-sm">
+<span>Open security</span>
+</a>
 </div>
 </li>
 </ul>
 </div>
 </div>
 <nav class="ui-setup-nav" aria-label="Setup navigation">
-<a class="cn-button cn-button-secondary" href="/teams/1/infrastructure/setup?step=access">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
-<use href="/static/icons.svg?v=HASH#arrow-left">
-</use>
-</svg>Back</a>
-<a class="cn-button cn-button-primary" href="/teams/1/infrastructure/setup?step=project">Next: First project<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-right">
-<use href="/static/icons.svg?v=HASH#arrow-right">
-</use>
+<a data-ui="button" href="/teams/1/infrastructure/setup?step=access" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m12 19-7-7 7-7" />
+<path d="M19 12H5" />
+</svg>
+<span>Back</span>
+</a>
+<a data-ui="button" href="/teams/1/infrastructure/setup?step=project" class="cn-button cn-button-primary">
+<span>Next: First project</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14" />
+<path d="m12 5 7 7-7 7" />
 </svg>
 </a>
 </nav>
@@ -170,8 +184,12 @@
 <p class="ui-lede">Six steps from a bare host to a first deploy. Skip what you do not need; podkit marks a step done when it finds the work.</p>
 </div>
 <div class="ui-page-actions">
-<a class="cn-button cn-button-secondary" href="/teams/4/infrastructure">Back to overview</a>
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/4/infrastructure/setup/dismiss')">Dismiss</button>
+<a data-ui="button" href="/teams/4/infrastructure" class="cn-button cn-button-secondary">
+<span>Back to overview</span>
+</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/4/infrastructure/setup/dismiss')">
+<span>Dismiss</span>
+</button>
 </div>
 </header>
 <ol data-ui="steps" aria-label="Setup steps" class="cn-steps">
@@ -200,15 +218,13 @@
 </span>
 </li>
 </ol>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
-<h2 class="cn-card-title">
-<span class="ui-todo-title">Server<span data-ui="badge" class="cn-badge cn-badge-plain">To do</span>
-</span>
-</h2>
+<h2 class="cn-card-title">Server</h2>
 <p class="cn-card-text">podkit runs containers on servers. The one it runs on is added for you and checked when it starts. Add a remote one with an SSH key from the vault.</p>
 </div>
+<span data-ui="badge" class="cn-badge cn-badge-plain">To do</span>
 </div>
 <div class="cn-card-body">
 <ul class="ui-todo" aria-label="Server status">
@@ -221,7 +237,9 @@
 </div>
 <div class="ui-todo-act">
 <span class="ui-visually-hidden">To do</span>
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/4/servers">Add a server</a>
+<a data-ui="button" href="/teams/4/servers" class="cn-button cn-button-secondary cn-button-sm">
+<span>Add a server</span>
+</a>
 </div>
 </li>
 </ul>
@@ -230,9 +248,11 @@
 <nav class="ui-setup-nav" aria-label="Setup navigation">
 <span>
 </span>
-<a class="cn-button cn-button-primary" href="/teams/4/infrastructure/setup?step=proxy">Next: Proxy<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-right">
-<use href="/static/icons.svg?v=HASH#arrow-right">
-</use>
+<a data-ui="button" href="/teams/4/infrastructure/setup?step=proxy" class="cn-button cn-button-primary">
+<span>Next: Proxy</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14" />
+<path d="m12 5 7 7-7 7" />
 </svg>
 </a>
 </nav>

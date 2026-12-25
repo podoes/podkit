@@ -9,7 +9,7 @@
 </div>
 </div>
 </header>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Sandboxes</h2>
@@ -39,7 +39,7 @@
 </td>
 <td data-label="Started by">alice</td>
 <td data-label="Network">
-<span class="cn-badge cn-badge-plain">None</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">None</span>
 </td>
 <td data-label="Time left">WHEN</td>
 <td data-label="Status">
@@ -55,7 +55,7 @@
 </td>
 <td data-label="Started by">alice</td>
 <td data-label="Network">
-<span class="cn-badge cn-badge-warning cn-badge-plain">Open</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Open</span>
 </td>
 <td data-label="Time left">
 <span class="text-muted-foreground">–</span>
@@ -69,7 +69,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">New sandbox</h2>
@@ -78,11 +78,10 @@
 <div class="cn-card-body">
 <form id="new-sandbox" class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sb_allow&quot;:&quot;pypi.org\nfiles.pythonhosted.org\nregistry.npmjs.org\nindex.crates.io\nstatic.crates.io&quot;,&quot;sb_env&quot;:&quot;&quot;,&quot;sb_image&quot;:&quot;&quot;,&quot;sb_inject&quot;:&quot;&quot;,&quot;sb_lifetime&quot;:&quot;3600&quot;,&quot;sb_name&quot;:&quot;&quot;,&quot;sb_network&quot;:&quot;none&quot;,&quot;sb_runtime&quot;:&quot;&quot;,&quot;sb_server&quot;:&quot;10&quot;,&quot;sb_size&quot;:&quot;0.5/512&quot;,&quot;sb_template&quot;:&quot;python&quot;,&quot;sb_tmpfs&quot;:false}" data-on:submit="evt.preventDefault(); @post('/teams/1/sandboxes')">
 <div class="ui-later-row">
-<label class="cn-field cn-label">Image<select class="cn-input" data-bind="sb_template">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="sb_template" class="cn-label">Image</label>
+<div class="cn-select">
+<select id="sb_template" name="sb_template" class="cn-input" data-bind="sb_template">
 <option value="base">base</option>
 <option value="python">python</option>
 <option value="node">node</option>
@@ -92,107 +91,138 @@
 <option value="alpine">alpine</option>
 <option value="">Another image</option>
 </select>
-</label>
-<label class="cn-field cn-label">Lifetime<select class="cn-input" data-bind="sb_lifetime">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="sb_lifetime" class="cn-label">Lifetime</label>
+<div class="cn-select">
+<select id="sb_lifetime" name="sb_lifetime" class="cn-input" data-bind="sb_lifetime">
 <option value="900">15 minutes</option>
 <option value="3600">1 hour</option>
 <option value="14400">4 hours</option>
 <option value="86400">24 hours</option>
 </select>
-</label>
-<label class="cn-field cn-label">Size<select class="cn-input" data-bind="sb_size">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="sb_size" class="cn-label">Size</label>
+<div class="cn-select">
+<select id="sb_size" name="sb_size" class="cn-input" data-bind="sb_size">
 <option value="0.5/512">0.5 vCPU · 512 MB</option>
 <option value="1/1024">1 vCPU · 1 GB</option>
 <option value="2/4096">2 vCPU · 4 GB</option>
 </select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+</div>
+<div data-show="$sb_template === ''" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="sb_image" class="cn-label">Image reference</label>
+<input id="sb_image" name="sb_image" type="text" placeholder="docker.io/library/ruby:3.4-slim" autocomplete="off" aria-describedby="sb_image-help" class="cn-input font-mono" maxlength="255" data-bind="sb_image">
+<p id="sb_image-help" class="cn-help">Any image with <code>sh</code> and <code>sleep</code>.</p>
+</div>
+</div>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-label">Network</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="network" value="none" checked class="cn-radio" data-bind:sb_network>
+<span class="cn-radio-title">No network</span>
+<span class="cn-radio-text">Can't reach anything.</span>
+</label>
+<label class="cn-radio-card">
+<input type="radio" name="network" value="allowlist" class="cn-radio" data-bind:sb_network>
+<span class="cn-radio-title">Listed hosts only</span>
+<span class="cn-radio-text">Through a proxy, to the names below.</span>
+</label>
+<label class="cn-radio-card">
+<input type="radio" name="network" value="open" class="cn-radio" data-bind:sb_network>
+<span class="cn-radio-title">Open</span>
+<span class="cn-radio-text">The public internet. Never private addresses or this server.</span>
 </label>
 </div>
-<label class="cn-field cn-label" data-show="$sb_template === ''" style="display: none">Image reference<input class="cn-input font-mono" type="text" maxlength="255" placeholder="docker.io/library/ruby:3.4-slim" autocomplete="off" data-bind="sb_image">
-<span class="cn-help">Any image with <code>sh</code> and <code>sleep</code>.</span>
-</label>
-<fieldset class="ui-choice-grid">
-<legend class="ui-visually-hidden">Network</legend>
-<label class="ui-choice">
-<input type="radio" name="network" value="none" checked data-bind="sb_network">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">No network</span>
-<span class="text-xs text-muted-foreground">Can't reach anything.</span>
-</span>
-</label>
-<label class="ui-choice">
-<input type="radio" name="network" value="allowlist" data-bind="sb_network">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Listed hosts only</span>
-<span class="text-xs text-muted-foreground">Through a proxy, to the names below.</span>
-</span>
-</label>
-<label class="ui-choice">
-<input type="radio" name="network" value="open" data-bind="sb_network">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Open</span>
-<span class="text-xs text-muted-foreground">The public internet. Never private addresses or this server.</span>
-</span>
-</label>
 </fieldset>
 <div class="flex flex-col gap-4" data-show="$sb_network === 'allowlist'" style="display: none">
-<label class="cn-field cn-label">Allowed hosts<textarea class="cn-input font-mono" rows="5" spellcheck="false" data-bind="sb_allow">
+<div data-ui="textarea" class="cn-field">
+<label for="sb_allow" class="cn-label">Allowed hosts</label>
+<textarea id="sb_allow" name="sb_allow" rows="5" aria-describedby="sb_allow-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind="sb_allow">
 </textarea>
-<span class="cn-help">One per line: <code>api.example.com</code>, <code>*.example.com</code> for the names below it, and <code>:port</code> for another than 443 and 80.</span>
-</label>
-<label class="cn-field cn-label">Secrets the sandbox uses without reading<textarea class="cn-input font-mono" rows="2" spellcheck="false" placeholder="TOKEN api.github.com Authorization" data-bind="sb_inject">
+<p id="sb_allow-help" class="cn-help">One per line: <code>api.example.com</code>, <code>*.example.com</code> for the names below it, and <code>:port</code> for another than 443 and 80.</p>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="sb_inject" class="cn-label">Secrets the sandbox uses without reading</label>
+<textarea id="sb_inject" name="sb_inject" rows="2" aria-describedby="sb_inject-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind="sb_inject" placeholder="TOKEN api.github.com Authorization">
 </textarea>
-<span class="cn-help">One per line: a variable from below, the host, and the header (Authorization when left out). The variable holds a placeholder; the value is added to requests to that host.</span>
-</label>
+<p id="sb_inject-help" class="cn-help">One per line: a variable from below, the host, and the header (Authorization when left out). The variable holds a placeholder; the value is added to requests to that host.</p>
+</div>
 </div>
 <div class="ui-later-row">
-<label class="cn-field cn-label">Server<select class="cn-input" data-bind="sb_server">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="sb_server" class="cn-label">Server</label>
+<div class="cn-select">
+<select id="sb_server" name="sb_server" class="cn-input" data-bind="sb_server">
 <option value="10">edge-fra</option>
 <option value="1">local</option>
 <option value="11">new-box</option>
 </select>
-</label>
-<label class="cn-field cn-label">Runtime class<select class="cn-input" data-bind="sb_runtime">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="sb_runtime" class="cn-label">Runtime class</label>
+<div class="cn-select">
+<select id="sb_runtime" name="sb_runtime" class="cn-input" data-bind="sb_runtime">
 <option value="">The server's default</option>
 <option value="crun">crun</option>
 <option value="runc">runc</option>
 <option value="runsc">runsc</option>
 </select>
-</label>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" maxlength="60" placeholder="sb-7k2q" autocomplete="off" data-bind="sb_name">
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="sb_name" class="cn-label">Name</label>
+<input id="sb_name" name="sb_name" type="text" placeholder="sb-7k2q" autocomplete="off" class="cn-input" maxlength="60" data-bind="sb_name">
+</div>
 </div>
 <p class="cn-help" data-show="$sb_runtime !== 'runsc'">Namespaces and limits only: the sandbox shares the server's kernel, so a kernel flaw lets code out of it.</p>
 <p class="cn-help" data-show="$sb_runtime === 'runsc'" style="display: none">gVisor: the sandbox's system calls go to a kernel in user space. podkit has not proved this class, so treat the host's kernel as shared.</p>
-<label class="flex items-center gap-2 text-sm">
-<input type="checkbox" data-bind="sb_tmpfs">A 256 MB in-memory workspace at /workspace</label>
-<label class="cn-field cn-label">Variables<textarea class="cn-input font-mono" rows="2" spellcheck="false" placeholder="KEY=value" data-bind="sb_env">
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="sb_tmpfs" name="sb_tmpfs" type="checkbox" class="cn-checkbox" data-bind="sb_tmpfs">
+<div class="cn-toggle-text">
+<label for="sb_tmpfs" class="cn-label">A 256 MB in-memory workspace at /workspace</label>
+</div>
+</div>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="sb_env" class="cn-label">Variables</label>
+<textarea id="sb_env" name="sb_env" rows="2" aria-describedby="sb_env-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind="sb_env" placeholder="KEY=value">
 </textarea>
-<span class="cn-help">One per line. Whatever runs in the sandbox can read them.</span>
-</label>
+<p id="sb_env-help" class="cn-help">One per line. Whatever runs in the sandbox can read them.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end gap-2">
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
-<use href="/static/icons.svg?v=HASH#play">
-</use>
-</svg>Start sandbox</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+</svg>
+<span>Start sandbox</span>
+</button>
 </div>
 <p class="cn-help" data-show="$_busy" style="display: none" role="status">Starting. Pulling an image can take a few minutes.</p>
 </form>
@@ -213,7 +243,7 @@
 </div>
 </div>
 </header>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Sandboxes</h2>
@@ -243,7 +273,7 @@
 </td>
 <td data-label="Started by">alice</td>
 <td data-label="Network">
-<span class="cn-badge cn-badge-plain">None</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">None</span>
 </td>
 <td data-label="Time left">WHEN</td>
 <td data-label="Status">
@@ -259,7 +289,7 @@
 </td>
 <td data-label="Started by">alice</td>
 <td data-label="Network">
-<span class="cn-badge cn-badge-warning cn-badge-plain">Open</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Open</span>
 </td>
 <td data-label="Time left">
 <span class="text-muted-foreground">–</span>
@@ -288,7 +318,7 @@
 </div>
 </div>
 </header>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Sandboxes</h2>
@@ -307,7 +337,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">New sandbox</h2>
@@ -316,11 +346,10 @@
 <div class="cn-card-body">
 <form id="new-sandbox" class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sb_allow&quot;:&quot;pypi.org\nfiles.pythonhosted.org\nregistry.npmjs.org\nindex.crates.io\nstatic.crates.io&quot;,&quot;sb_env&quot;:&quot;&quot;,&quot;sb_image&quot;:&quot;&quot;,&quot;sb_inject&quot;:&quot;&quot;,&quot;sb_lifetime&quot;:&quot;3600&quot;,&quot;sb_name&quot;:&quot;&quot;,&quot;sb_network&quot;:&quot;none&quot;,&quot;sb_runtime&quot;:&quot;&quot;,&quot;sb_server&quot;:&quot;&quot;,&quot;sb_size&quot;:&quot;0.5/512&quot;,&quot;sb_template&quot;:&quot;python&quot;,&quot;sb_tmpfs&quot;:false}" data-on:submit="evt.preventDefault(); @post('/teams/4/sandboxes')">
 <div class="ui-later-row">
-<label class="cn-field cn-label">Image<select class="cn-input" data-bind="sb_template">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="sb_template" class="cn-label">Image</label>
+<div class="cn-select">
+<select id="sb_template" name="sb_template" class="cn-input" data-bind="sb_template">
 <option value="base">base</option>
 <option value="python">python</option>
 <option value="node">node</option>
@@ -330,104 +359,135 @@
 <option value="alpine">alpine</option>
 <option value="">Another image</option>
 </select>
-</label>
-<label class="cn-field cn-label">Lifetime<select class="cn-input" data-bind="sb_lifetime">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="sb_lifetime" class="cn-label">Lifetime</label>
+<div class="cn-select">
+<select id="sb_lifetime" name="sb_lifetime" class="cn-input" data-bind="sb_lifetime">
 <option value="900">15 minutes</option>
 <option value="3600">1 hour</option>
 <option value="14400">4 hours</option>
 <option value="86400">24 hours</option>
 </select>
-</label>
-<label class="cn-field cn-label">Size<select class="cn-input" data-bind="sb_size">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="sb_size" class="cn-label">Size</label>
+<div class="cn-select">
+<select id="sb_size" name="sb_size" class="cn-input" data-bind="sb_size">
 <option value="0.5/512">0.5 vCPU · 512 MB</option>
 <option value="1/1024">1 vCPU · 1 GB</option>
 <option value="2/4096">2 vCPU · 4 GB</option>
 </select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+</div>
+<div data-show="$sb_template === ''" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="sb_image" class="cn-label">Image reference</label>
+<input id="sb_image" name="sb_image" type="text" placeholder="docker.io/library/ruby:3.4-slim" autocomplete="off" aria-describedby="sb_image-help" class="cn-input font-mono" maxlength="255" data-bind="sb_image">
+<p id="sb_image-help" class="cn-help">Any image with <code>sh</code> and <code>sleep</code>.</p>
+</div>
+</div>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-label">Network</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="network" value="none" checked class="cn-radio" data-bind:sb_network>
+<span class="cn-radio-title">No network</span>
+<span class="cn-radio-text">Can't reach anything.</span>
+</label>
+<label class="cn-radio-card">
+<input type="radio" name="network" value="allowlist" class="cn-radio" data-bind:sb_network>
+<span class="cn-radio-title">Listed hosts only</span>
+<span class="cn-radio-text">Through a proxy, to the names below.</span>
+</label>
+<label class="cn-radio-card">
+<input type="radio" name="network" value="open" class="cn-radio" data-bind:sb_network>
+<span class="cn-radio-title">Open</span>
+<span class="cn-radio-text">The public internet. Never private addresses or this server.</span>
 </label>
 </div>
-<label class="cn-field cn-label" data-show="$sb_template === ''" style="display: none">Image reference<input class="cn-input font-mono" type="text" maxlength="255" placeholder="docker.io/library/ruby:3.4-slim" autocomplete="off" data-bind="sb_image">
-<span class="cn-help">Any image with <code>sh</code> and <code>sleep</code>.</span>
-</label>
-<fieldset class="ui-choice-grid">
-<legend class="ui-visually-hidden">Network</legend>
-<label class="ui-choice">
-<input type="radio" name="network" value="none" checked data-bind="sb_network">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">No network</span>
-<span class="text-xs text-muted-foreground">Can't reach anything.</span>
-</span>
-</label>
-<label class="ui-choice">
-<input type="radio" name="network" value="allowlist" data-bind="sb_network">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Listed hosts only</span>
-<span class="text-xs text-muted-foreground">Through a proxy, to the names below.</span>
-</span>
-</label>
-<label class="ui-choice">
-<input type="radio" name="network" value="open" data-bind="sb_network">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Open</span>
-<span class="text-xs text-muted-foreground">The public internet. Never private addresses or this server.</span>
-</span>
-</label>
 </fieldset>
 <div class="flex flex-col gap-4" data-show="$sb_network === 'allowlist'" style="display: none">
-<label class="cn-field cn-label">Allowed hosts<textarea class="cn-input font-mono" rows="5" spellcheck="false" data-bind="sb_allow">
+<div data-ui="textarea" class="cn-field">
+<label for="sb_allow" class="cn-label">Allowed hosts</label>
+<textarea id="sb_allow" name="sb_allow" rows="5" aria-describedby="sb_allow-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind="sb_allow">
 </textarea>
-<span class="cn-help">One per line: <code>api.example.com</code>, <code>*.example.com</code> for the names below it, and <code>:port</code> for another than 443 and 80.</span>
-</label>
-<label class="cn-field cn-label">Secrets the sandbox uses without reading<textarea class="cn-input font-mono" rows="2" spellcheck="false" placeholder="TOKEN api.github.com Authorization" data-bind="sb_inject">
+<p id="sb_allow-help" class="cn-help">One per line: <code>api.example.com</code>, <code>*.example.com</code> for the names below it, and <code>:port</code> for another than 443 and 80.</p>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="sb_inject" class="cn-label">Secrets the sandbox uses without reading</label>
+<textarea id="sb_inject" name="sb_inject" rows="2" aria-describedby="sb_inject-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind="sb_inject" placeholder="TOKEN api.github.com Authorization">
 </textarea>
-<span class="cn-help">One per line: a variable from below, the host, and the header (Authorization when left out). The variable holds a placeholder; the value is added to requests to that host.</span>
-</label>
+<p id="sb_inject-help" class="cn-help">One per line: a variable from below, the host, and the header (Authorization when left out). The variable holds a placeholder; the value is added to requests to that host.</p>
+</div>
 </div>
 <div class="ui-later-row">
-<label class="cn-field cn-label">Server<select class="cn-input" data-bind="sb_server">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="sb_server" class="cn-label">Server</label>
+<div class="cn-select">
+<select id="sb_server" name="sb_server" class="cn-input" data-bind="sb_server">
 </select>
-</label>
-<label class="cn-field cn-label">Runtime class<select class="cn-input" data-bind="sb_runtime">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="sb_runtime" class="cn-label">Runtime class</label>
+<div class="cn-select">
+<select id="sb_runtime" name="sb_runtime" class="cn-input" data-bind="sb_runtime">
 <option value="">The server's default</option>
 <option value="crun">crun</option>
 <option value="runc">runc</option>
 <option value="runsc">runsc</option>
 </select>
-</label>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" maxlength="60" placeholder="sb-7k2q" autocomplete="off" data-bind="sb_name">
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="sb_name" class="cn-label">Name</label>
+<input id="sb_name" name="sb_name" type="text" placeholder="sb-7k2q" autocomplete="off" class="cn-input" maxlength="60" data-bind="sb_name">
+</div>
 </div>
 <p class="cn-help" data-show="$sb_runtime !== 'runsc'">Namespaces and limits only: the sandbox shares the server's kernel, so a kernel flaw lets code out of it.</p>
 <p class="cn-help" data-show="$sb_runtime === 'runsc'" style="display: none">gVisor: the sandbox's system calls go to a kernel in user space. podkit has not proved this class, so treat the host's kernel as shared.</p>
-<label class="flex items-center gap-2 text-sm">
-<input type="checkbox" data-bind="sb_tmpfs">A 256 MB in-memory workspace at /workspace</label>
-<label class="cn-field cn-label">Variables<textarea class="cn-input font-mono" rows="2" spellcheck="false" placeholder="KEY=value" data-bind="sb_env">
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="sb_tmpfs" name="sb_tmpfs" type="checkbox" class="cn-checkbox" data-bind="sb_tmpfs">
+<div class="cn-toggle-text">
+<label for="sb_tmpfs" class="cn-label">A 256 MB in-memory workspace at /workspace</label>
+</div>
+</div>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="sb_env" class="cn-label">Variables</label>
+<textarea id="sb_env" name="sb_env" rows="2" aria-describedby="sb_env-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind="sb_env" placeholder="KEY=value">
 </textarea>
-<span class="cn-help">One per line. Whatever runs in the sandbox can read them.</span>
-</label>
+<p id="sb_env-help" class="cn-help">One per line. Whatever runs in the sandbox can read them.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end gap-2">
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
-<use href="/static/icons.svg?v=HASH#play">
-</use>
-</svg>Start sandbox</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+</svg>
+<span>Start sandbox</span>
+</button>
 </div>
 <p class="cn-help" data-show="$_busy" style="display: none" role="status">Starting. Pulling an image can take a few minutes.</p>
 </form>

@@ -9,7 +9,7 @@
 <span id="server-badge">
 <span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
 </span>
-<span class="cn-badge cn-badge-plain">Local</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
 </div>
@@ -36,9 +36,11 @@
 <span class="cn-sr">Warning: </span>
 <b>podkit cannot talk to the firewall helper.</b> The agent did not answer.</div>
 </div>
-<section id="firewall-rules" class="cn-card cn-card-flush" aria-labelledby="fw-rules-title">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="local rules" id="firewall-rules">
 <div class="cn-card-head">
-<h2 id="fw-rules-title" class="cn-card-title">local rules</h2>
+<div>
+<h2 class="cn-card-title">local rules</h2>
+</div>
 <div class="ui-card-action">
 <span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Helper not answering</span>
 </div>
@@ -114,12 +116,14 @@
 </td>
 <td data-label="Rule from">you</td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-ghost cn-button-square" data-on:click="@post('/teams/1/servers/1/firewall/allow/1/delete')" data-indicator:_busy data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Remove tcp 8080 from 10.0.0.0/8" class="cn-button cn-button-square cn-button-ghost" data-on:click="@post('/teams/1/servers/1/firewall/allow/1/delete')" data-indicator:_busy data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>
-<span class="sr-only">Remove tcp 8080 from 10.0.0.0/8</span>
 </button>
 </td>
 </tr>
@@ -140,51 +144,62 @@
 </table>
 </div>
 </div>
-</section>
-<section class="cn-card cn-card-flush" aria-labelledby="fw-add-title">
+</div>
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Add an allow">
 <div class="cn-card-head">
-<h2 id="fw-add-title" class="cn-card-title">Add an allow</h2>
+<div>
+<h2 class="cn-card-title">Add an allow</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <form id="firewall-add" class="ui-fw-form" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/allow')">
-<div class="cn-field">
-<label for="fw-proto" class="cn-field cn-label">Protocol</label>
-<select id="fw-proto" class="cn-input" data-bind:fw_proto>
+<div data-ui="select" class="cn-field">
+<label for="fw-proto" class="cn-label">Protocol</label>
+<div class="cn-select">
+<select id="fw-proto" name="fw_proto" class="cn-input" data-bind:fw_proto>
 <option value="tcp">TCP</option>
 <option value="udp">UDP</option>
 </select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<div class="cn-field">
-<label for="fw-port" class="cn-field cn-label">Port</label>
-<input id="fw-port" class="cn-input" type="number" inputmode="numeric" min="1" max="65535" data-bind:fw_port>
 </div>
-<div class="cn-field">
-<label for="fw-source" class="cn-field cn-label">From (optional)</label>
-<input id="fw-source" class="cn-input" type="text" autocomplete="off" spellcheck="false" placeholder="Anywhere, or 10.0.0.0/24" data-bind:fw_source>
+<div data-ui="input" class="cn-field">
+<label for="fw-port" class="cn-label">Port</label>
+<input id="fw-port" name="fw_port" type="number" class="cn-input" inputmode="numeric" min="1" max="65535" data-bind:fw_port>
 </div>
-<div class="cn-field">
-<label for="fw-note" class="cn-field cn-label">Note</label>
-<input id="fw-note" class="cn-input" type="text" maxlength="80" autocomplete="off" data-bind:fw_note>
+<div data-ui="input" class="cn-field">
+<label for="fw-source" class="cn-label">From (optional)</label>
+<input id="fw-source" name="fw_source" type="text" placeholder="Anywhere, or 10.0.0.0/24" autocomplete="off" class="cn-input" spellcheck="false" data-bind:fw_source>
 </div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add allow</button>
+<div data-ui="input" class="cn-field">
+<label for="fw-note" class="cn-label">Note</label>
+<input id="fw-note" name="fw_note" type="text" autocomplete="off" class="cn-input" maxlength="80" data-bind:fw_note>
+</div>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add allow</span>
+</button>
 </form>
 </div>
-</section>
-<section class="cn-card cn-card-flush" aria-labelledby="fw-ssh-title">
+</div>
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="SSH sources">
 <div class="cn-card-head">
-<h2 id="fw-ssh-title" class="cn-card-title">SSH sources</h2>
+<div>
+<h2 class="cn-card-title">SSH sources</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <form id="firewall-ssh" class="ui-stack" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/ssh')">
-<div class="cn-field">
-<label for="fw-ssh" class="cn-field cn-label">Limit SSH to these ranges</label>
-<textarea id="fw-ssh" class="cn-input cn-textarea font-mono text-sm" rows="2" spellcheck="false" aria-describedby="fw-ssh-help" data-bind:fw_ssh>
+<div data-ui="textarea" class="cn-field">
+<label for="fw-ssh" class="cn-label">Limit SSH to these ranges</label>
+<textarea id="fw-ssh" name="fw_ssh" rows="2" aria-describedby="fw-ssh-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind:fw_ssh>
 </textarea>
-<small id="fw-ssh-help" class="text-xs text-muted-foreground">One per line or separated by commas. Empty means anywhere. The source of every SSH session open when you apply is allowed too, so a typo cannot lock you out; it stays allowed until the next apply, and the preview lists those sources.</small>
+<p id="fw-ssh-help" class="cn-help">One per line or separated by commas. Empty means anywhere. The source of every SSH session open when you apply is allowed too, so a typo cannot lock you out; it stays allowed until the next apply, and the preview lists those sources.</p>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$fw_ssh]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
 <span class="cn-sr" role="status">
@@ -213,7 +228,7 @@
 </div>
 </form>
 </div>
-</section>
+</div>
 <dialog data-ui="dialog" id="firewall-install" closedby="any" aria-labelledby="firewall-install-title" aria-describedby="firewall-install-description" class="cn-dialog">
 <header class="cn-dialog-head">
 <div>
@@ -236,10 +251,12 @@
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/1/firewall/install')" data-indicator:_busy data-attr:disabled="$_busy">Install</button>
+<button data-ui="button" type="button" command="close" commandfor="firewall-install" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/1/firewall/install')" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Install</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="firewall-install-discard">
 <header class="cn-dialog-head">
@@ -274,7 +291,7 @@
 <span id="server-badge">
 <span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
 </span>
-<span class="cn-badge cn-badge-plain">Local</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
 </div>
@@ -310,9 +327,11 @@
 <span class="cn-sr">Warning: </span>
 <b>podkit cannot talk to the firewall helper.</b> The agent did not answer.</div>
 </div>
-<section id="firewall-rules" class="cn-card cn-card-flush" aria-labelledby="fw-rules-title">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="local rules" id="firewall-rules">
 <div class="cn-card-head">
-<h2 id="fw-rules-title" class="cn-card-title">local rules</h2>
+<div>
+<h2 class="cn-card-title">local rules</h2>
+</div>
 <div class="ui-card-action">
 <span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Helper not answering</span>
 </div>
@@ -407,22 +426,24 @@
 </table>
 </div>
 </div>
-</section>
-<section class="cn-card cn-card-flush" aria-labelledby="fw-ssh-title">
+</div>
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="SSH sources">
 <div class="cn-card-head">
-<h2 id="fw-ssh-title" class="cn-card-title">SSH sources</h2>
+<div>
+<h2 class="cn-card-title">SSH sources</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <form id="firewall-ssh" class="ui-stack" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/ssh')">
-<div class="cn-field">
-<label for="fw-ssh" class="cn-field cn-label">Limit SSH to these ranges</label>
-<textarea id="fw-ssh" class="cn-input cn-textarea font-mono text-sm" rows="2" spellcheck="false" disabled aria-describedby="fw-ssh-help" data-bind:fw_ssh>
+<div data-ui="textarea" class="cn-field">
+<label for="fw-ssh" class="cn-label">Limit SSH to these ranges</label>
+<textarea id="fw-ssh" name="fw_ssh" rows="2" aria-describedby="fw-ssh-help" disabled class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind:fw_ssh>
 </textarea>
-<small id="fw-ssh-help" class="text-xs text-muted-foreground">One per line or separated by commas. Empty means anywhere. The source of every SSH session open when you apply is allowed too, so a typo cannot lock you out; it stays allowed until the next apply, and the preview lists those sources.</small>
+<p id="fw-ssh-help" class="cn-help">One per line or separated by commas. Empty means anywhere. The source of every SSH session open when you apply is allowed too, so a typo cannot lock you out; it stays allowed until the next apply, and the preview lists those sources.</p>
 </div>
 </form>
 </div>
-</section>
+</div>
 </div>
 </div>
 </div>
@@ -465,9 +486,11 @@
 <span class="cn-sr">Warning: </span>
 <b>podkit cannot talk to the firewall helper.</b> Podkit cannot reach the agent of this server.</div>
 </div>
-<section id="firewall-rules" class="cn-card cn-card-flush" aria-labelledby="fw-rules-title">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="edge-fra rules" id="firewall-rules">
 <div class="cn-card-head">
-<h2 id="fw-rules-title" class="cn-card-title">edge-fra rules</h2>
+<div>
+<h2 class="cn-card-title">edge-fra rules</h2>
+</div>
 <div class="ui-card-action">
 <span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Helper not answering</span>
 </div>
@@ -545,51 +568,62 @@
 </table>
 </div>
 </div>
-</section>
-<section class="cn-card cn-card-flush" aria-labelledby="fw-add-title">
+</div>
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Add an allow">
 <div class="cn-card-head">
-<h2 id="fw-add-title" class="cn-card-title">Add an allow</h2>
+<div>
+<h2 class="cn-card-title">Add an allow</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <form id="firewall-add" class="ui-fw-form" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/firewall/allow')">
-<div class="cn-field">
-<label for="fw-proto" class="cn-field cn-label">Protocol</label>
-<select id="fw-proto" class="cn-input" data-bind:fw_proto>
+<div data-ui="select" class="cn-field">
+<label for="fw-proto" class="cn-label">Protocol</label>
+<div class="cn-select">
+<select id="fw-proto" name="fw_proto" class="cn-input" data-bind:fw_proto>
 <option value="tcp">TCP</option>
 <option value="udp">UDP</option>
 </select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<div class="cn-field">
-<label for="fw-port" class="cn-field cn-label">Port</label>
-<input id="fw-port" class="cn-input" type="number" inputmode="numeric" min="1" max="65535" data-bind:fw_port>
 </div>
-<div class="cn-field">
-<label for="fw-source" class="cn-field cn-label">From (optional)</label>
-<input id="fw-source" class="cn-input" type="text" autocomplete="off" spellcheck="false" placeholder="Anywhere, or 10.0.0.0/24" data-bind:fw_source>
+<div data-ui="input" class="cn-field">
+<label for="fw-port" class="cn-label">Port</label>
+<input id="fw-port" name="fw_port" type="number" class="cn-input" inputmode="numeric" min="1" max="65535" data-bind:fw_port>
 </div>
-<div class="cn-field">
-<label for="fw-note" class="cn-field cn-label">Note</label>
-<input id="fw-note" class="cn-input" type="text" maxlength="80" autocomplete="off" data-bind:fw_note>
+<div data-ui="input" class="cn-field">
+<label for="fw-source" class="cn-label">From (optional)</label>
+<input id="fw-source" name="fw_source" type="text" placeholder="Anywhere, or 10.0.0.0/24" autocomplete="off" class="cn-input" spellcheck="false" data-bind:fw_source>
 </div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add allow</button>
+<div data-ui="input" class="cn-field">
+<label for="fw-note" class="cn-label">Note</label>
+<input id="fw-note" name="fw_note" type="text" autocomplete="off" class="cn-input" maxlength="80" data-bind:fw_note>
+</div>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add allow</span>
+</button>
 </form>
 </div>
-</section>
-<section class="cn-card cn-card-flush" aria-labelledby="fw-ssh-title">
+</div>
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="SSH sources">
 <div class="cn-card-head">
-<h2 id="fw-ssh-title" class="cn-card-title">SSH sources</h2>
+<div>
+<h2 class="cn-card-title">SSH sources</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <form id="firewall-ssh" class="ui-stack" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/firewall/ssh')">
-<div class="cn-field">
-<label for="fw-ssh" class="cn-field cn-label">Limit SSH to these ranges</label>
-<textarea id="fw-ssh" class="cn-input cn-textarea font-mono text-sm" rows="2" spellcheck="false" aria-describedby="fw-ssh-help" data-bind:fw_ssh>
+<div data-ui="textarea" class="cn-field">
+<label for="fw-ssh" class="cn-label">Limit SSH to these ranges</label>
+<textarea id="fw-ssh" name="fw_ssh" rows="2" aria-describedby="fw-ssh-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind:fw_ssh>
 </textarea>
-<small id="fw-ssh-help" class="text-xs text-muted-foreground">One per line or separated by commas. Empty means anywhere. The source of every SSH session open when you apply is allowed too, so a typo cannot lock you out; it stays allowed until the next apply, and the preview lists those sources.</small>
+<p id="fw-ssh-help" class="cn-help">One per line or separated by commas. Empty means anywhere. The source of every SSH session open when you apply is allowed too, so a typo cannot lock you out; it stays allowed until the next apply, and the preview lists those sources.</p>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$fw_ssh]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
 <span class="cn-sr" role="status">
@@ -618,7 +652,7 @@
 </div>
 </form>
 </div>
-</section>
+</div>
 <dialog data-ui="dialog" id="firewall-install" closedby="any" aria-labelledby="firewall-install-title" aria-describedby="firewall-install-description" class="cn-dialog">
 <header class="cn-dialog-head">
 <div>
@@ -641,10 +675,12 @@
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/10/firewall/install')" data-indicator:_busy data-attr:disabled="$_busy">Install</button>
+<button data-ui="button" type="button" command="close" commandfor="firewall-install" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/10/firewall/install')" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Install</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="firewall-install-discard">
 <header class="cn-dialog-head">

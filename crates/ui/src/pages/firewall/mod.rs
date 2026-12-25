@@ -26,8 +26,8 @@ use super::infrastructure::{self, Tab};
 use super::servers::kit::{region_card, while_busy};
 use super::servers::{ServerTab, header as server_header};
 use crate::act;
-use crate::components::{glyph, 
-	BannerKind, Confirm, Tone, badge, banner, chip, empty_state, later_notice, save_bar,
+use crate::components::{
+	BannerKind, Confirm, Tone, badge, banner, chip, empty_state, glyph, later_notice, save_bar,
 	save_bar_saved, table,
 };
 use crate::extract::TeamCtx;

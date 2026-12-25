@@ -96,25 +96,23 @@
 <div id="resource-networks" class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_close&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;net_aliases&quot;:&quot;&quot;,&quot;net_id&quot;:&quot;&quot;}">
 <div id="networks-saved">
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Networks</h2>
 <p class="cn-card-text">Containers on the same network reach each other by name. A resource is always on its environment's network; attach others to connect it to resources elsewhere.</p>
 </div>
-<div class="ui-card-action">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="network-attach" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('network-attach').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Join network</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="network-attach" aria-haspopup="dialog" class="cn-button cn-button-secondary cn-button-sm">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Join network</span>
+</button>
 </div>
-</div>
-<div class="ui-card-list">
-<div class="ui-card-slot">
+<div class="cn-card-body">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
-</div>
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
@@ -144,38 +142,35 @@
 <form id="network-attach-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/networks/stack/1/attach')">
 <span hidden data-effect="if ($_close === 'network-attach') { el.closest('dialog').close(); $_close = '' }">
 </span>
-<div class="cn-field">
-<label for="attach-network" class="cn-field cn-label">Network</label>
+<div data-ui="select" class="cn-field">
+<label for="attach-network" class="cn-label">Network</label>
 <div class="cn-select">
-<select id="attach-network" class="cn-input" required autofocus data-bind:net_id>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<select id="attach-network" name="net_id" required class="cn-input" autofocus data-bind:net_id>
 <option value="">Choose a network</option>
 <option value="ID">production (Shop)</option>
 <option value="1">backplane</option>
 </select>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
-<use href="/static/icons.svg?v=HASH#chevron-down">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
 </svg>
 </div>
 </div>
-<div class="cn-field">
-<label for="attach-aliases" class="cn-field cn-label">Names on this network</label>
-<input id="attach-aliases" class="cn-input" type="text" autocomplete="off" spellcheck="false" placeholder="api, backend" data-bind:net_aliases>
-<small class="text-xs text-muted-foreground">Comma separated; lowercase letters, digits, dots, hyphens and underscores.</small>
+<div data-ui="input" class="cn-field">
+<label for="attach-aliases" class="cn-label">Names on this network</label>
+<input id="attach-aliases" name="net_aliases" type="text" placeholder="api, backend" autocomplete="off" aria-describedby="attach-aliases-help" class="cn-input" spellcheck="false" data-bind:net_aliases>
+<p id="attach-aliases-help" class="cn-help">Comma separated; lowercase letters, digits, dots, hyphens and underscores.</p>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="network-attach-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Attach network</button>
+<button data-ui="button" type="button" command="close" commandfor="network-attach" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="network-attach-form" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Attach network</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="network-attach-discard">
 <header class="cn-dialog-head">
@@ -248,18 +243,16 @@
 <div id="resource-networks" class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_close&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;net_aliases&quot;:&quot;&quot;,&quot;net_id&quot;:&quot;&quot;}">
 <div id="networks-saved">
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Networks</h2>
 <p class="cn-card-text">Containers on the same network reach each other by name. A resource is always on its environment's network; attach others to connect it to resources elsewhere.</p>
 </div>
 </div>
-<div class="ui-card-list">
-<div class="ui-card-slot">
+<div class="cn-card-body">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
-</div>
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
@@ -387,25 +380,23 @@
 <div id="resource-networks" class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_close&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;net_aliases&quot;:&quot;&quot;,&quot;net_id&quot;:&quot;&quot;}">
 <div id="networks-saved">
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Networks</h2>
 <p class="cn-card-text">Containers on the same network reach each other by name. A resource is always on its environment's network; attach others to connect it to resources elsewhere.</p>
 </div>
-<div class="ui-card-action">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="network-attach" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('network-attach').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Join network</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="network-attach" aria-haspopup="dialog" class="cn-button cn-button-secondary cn-button-sm">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Join network</span>
+</button>
 </div>
-</div>
-<div class="ui-card-list">
-<div class="ui-card-slot">
+<div class="cn-card-body">
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
-</div>
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
@@ -435,38 +426,35 @@
 <form id="network-attach-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/networks/stack/2/attach')">
 <span hidden data-effect="if ($_close === 'network-attach') { el.closest('dialog').close(); $_close = '' }">
 </span>
-<div class="cn-field">
-<label for="attach-network" class="cn-field cn-label">Network</label>
+<div data-ui="select" class="cn-field">
+<label for="attach-network" class="cn-label">Network</label>
 <div class="cn-select">
-<select id="attach-network" class="cn-input" required autofocus data-bind:net_id>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<select id="attach-network" name="net_id" required class="cn-input" autofocus data-bind:net_id>
 <option value="">Choose a network</option>
 <option value="ID">production (Shop)</option>
 <option value="1">backplane</option>
 </select>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
-<use href="/static/icons.svg?v=HASH#chevron-down">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
 </svg>
 </div>
 </div>
-<div class="cn-field">
-<label for="attach-aliases" class="cn-field cn-label">Names on this network</label>
-<input id="attach-aliases" class="cn-input" type="text" autocomplete="off" spellcheck="false" placeholder="api, backend" data-bind:net_aliases>
-<small class="text-xs text-muted-foreground">Comma separated; lowercase letters, digits, dots, hyphens and underscores.</small>
+<div data-ui="input" class="cn-field">
+<label for="attach-aliases" class="cn-label">Names on this network</label>
+<input id="attach-aliases" name="net_aliases" type="text" placeholder="api, backend" autocomplete="off" aria-describedby="attach-aliases-help" class="cn-input" spellcheck="false" data-bind:net_aliases>
+<p id="attach-aliases-help" class="cn-help">Comma separated; lowercase letters, digits, dots, hyphens and underscores.</p>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="network-attach-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Attach network</button>
+<button data-ui="button" type="button" command="close" commandfor="network-attach" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="network-attach-form" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Attach network</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="network-attach-discard">
 <header class="cn-dialog-head">

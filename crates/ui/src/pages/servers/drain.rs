@@ -20,7 +20,7 @@ use time::OffsetDateTime;
 
 use super::detail_url;
 use super::kit::while_busy;
-use crate::components::{glyph, Tone, badge, dialog};
+use crate::components::{Tone, badge, dialog, glyph};
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::sse::js_string;

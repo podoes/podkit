@@ -188,7 +188,12 @@ fn joined_table(
 	} else {
 		&["Network", "Kind", "Answers to", ""]
 	};
-	table("networks-table", "Networks this resource is on", headers, &rows)
+	table(
+		"networks-table",
+		"Networks this resource is on",
+		headers,
+		&rows,
+	)
 }
 
 fn attach_dialog(base: &str, view: &ResourceNetworks) -> Markup {

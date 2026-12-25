@@ -20,9 +20,7 @@ use super::{
 	server_tabs,
 };
 use crate::act;
-use crate::components::{glyph, 
-	BannerKind, Confirm, banner, icon, later_controls, soon_tag,
-};
+use crate::components::{BannerKind, Confirm, banner, glyph, icon, later_controls, soon_tag};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::live::{job_log, log_view};

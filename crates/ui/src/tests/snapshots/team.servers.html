@@ -7,11 +7,13 @@
 <p class="ui-lede">The podman hosts this team deploys to.</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="add-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-server').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add a server</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="add-server" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add a server</span>
+</button>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">
@@ -54,7 +56,7 @@
 </span>
 <div class="ui-row-main">
 <h2 class="ui-row-name ui-srv-name">
-<a href="/teams/1/servers/1" class="ui-row-link">local</a> <span class="cn-badge cn-badge-plain">Local</span>
+<a href="/teams/1/servers/1" class="ui-row-link">local</a> <span data-ui="badge" class="cn-badge cn-badge-plain">Local</span>
 </h2>
 <p class="ui-row-sub">Linux · x86_64 · this host · Agent 0.3.0</p>
 <p class="ui-row-sub">Hardware not reported yet.</p>
@@ -117,42 +119,59 @@
 </ol>
 <fieldset id="add-step-1" class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" data-show="$_step == 1">
 <legend class="ui-visually-hidden">Connection</legend>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" placeholder="build-box" autofocus data-bind:name>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="server-name" class="cn-label">Name</label>
+<input id="server-name" name="name" type="text" placeholder="build-box" required class="cn-input" maxlength="60" autofocus data-bind:name>
+</div>
 <div class="grid gap-4 sm:grid-cols-3">
 <div class="sm:col-span-2">
-<label class="cn-field cn-label">Hostname or IP<input class="cn-input" type="text" required placeholder="203.0.113.10" autocomplete="off" data-bind:hostname>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="server-hostname" class="cn-label">Hostname or IP</label>
+<input id="server-hostname" name="hostname" type="text" placeholder="203.0.113.10" autocomplete="off" required class="cn-input" data-bind:hostname>
 </div>
-<label class="cn-field cn-label">SSH port<input class="cn-input" type="number" required min="1" max="65535" data-bind:ssh_port>
-</label>
 </div>
-<label class="cn-field cn-label">SSH user<input class="cn-input" type="text" required placeholder="root" autocomplete="off" data-bind:ssh_user>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="server-ssh-port" class="cn-label">SSH port</label>
+<input id="server-ssh-port" name="ssh_port" type="number" required class="cn-input" min="1" max="65535" data-bind:ssh_port>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="server-ssh-user" class="cn-label">SSH user</label>
+<input id="server-ssh-user" name="ssh_user" type="text" placeholder="root" autocomplete="off" required class="cn-input" data-bind:ssh_user>
+</div>
 </fieldset>
 <fieldset id="add-step-2" class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" data-show="$_step == 2" style="display: none">
 <legend class="ui-visually-hidden">SSH key</legend>
 <div id="add-key-picker" class="flex flex-col gap-4">
-<label class="cn-field cn-label">SSH key<select class="cn-input" required data-bind:ssh_key_id data-on:change="el.value === 'generate' &amp;&amp; @post('/teams/1/servers/key')">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="add-key" class="cn-label">SSH key</label>
+<div class="cn-select">
+<select id="add-key" name="ssh_key_id" aria-describedby="add-key-help" required class="cn-input" data-bind:ssh_key_id data-on:change="el.value === 'generate' &amp;&amp; @post('/teams/1/servers/key')">
 <option value="">Choose a key</option>
 <option value="1">deploy · Ed25519</option>
 <option value="import">Import a key…</option>
 <option value="generate">Generate a new key…</option>
 </select>
-<span class="cn-help">podkit logs in to the server with this key. Keys live on the Keys page; one key can serve many servers.</span>
-</label>
-<label class="cn-field cn-label" data-show="$ssh_key_id === 'import'" style="display: none">Private key<textarea class="cn-input cn-textarea font-mono text-sm" rows="6" spellcheck="false" autocomplete="off" autocapitalize="off" data-attr:required="$ssh_key_id === 'import'" placeholder="Paste an OpenSSH or PEM private key" data-bind:ssh_private_key>
-</textarea>
-<span class="text-xs font-normal text-muted-foreground">Stored encrypted in the vault, under this server's name. It is never shown again, here or in the API. A key with a passphrase is refused.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<label class="cn-field cn-label">Podman socket path<input class="cn-input" type="text" required autocomplete="off" data-bind:podman_socket_path>
-<span class="text-xs font-normal text-muted-foreground">Where podman listens on that host. <code>%t</code> is systemd's runtime directory: <code>/run</code> for root, <code>/run/user/&lt;uid&gt;</code> for a normal user. The default works for both.</span>
-</label>
+<p id="add-key-help" class="cn-help">podkit logs in to the server with this key. Keys live on the Keys page; one key can serve many servers.</p>
+</div>
+<div data-show="$ssh_key_id === 'import'" style="display: none">
+<div data-ui="textarea" class="cn-field">
+<label for="add-private-key" class="cn-label">Private key</label>
+<textarea id="add-private-key" name="ssh_private_key" rows="6" aria-describedby="add-private-key-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" autocomplete="off" autocapitalize="off" data-attr:required="$ssh_key_id === 'import'" placeholder="Paste an OpenSSH or PEM private key" data-bind:ssh_private_key>
+</textarea>
+<p id="add-private-key-help" class="cn-help">Stored encrypted in the vault, under this server's name. It is never shown again, here or in the API. A key with a passphrase is refused.</p>
+</div>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="server-podman-socket" class="cn-label">Podman socket path</label>
+<input id="server-podman-socket" name="podman_socket_path" type="text" autocomplete="off" aria-describedby="server-podman-socket-help" required class="cn-input" data-bind:podman_socket_path>
+<p id="server-podman-socket-help" class="cn-help">Where podman listens on that host. <code>%t</code> is systemd's runtime directory: <code>/run</code> for root, <code>/run/user/&lt;uid&gt;</code> for a normal user. The default works for both.</p>
+</div>
 </fieldset>
 <div id="add-server-result" class="flex flex-col gap-3" data-show="$_step == 3" style="display: none">
 </div>
@@ -162,19 +181,25 @@
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_step == 1">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="add-server-form" class="cn-button cn-button-primary">Next</button>
+<button data-ui="button" type="button" command="close" commandfor="add-server" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="add-server-form">
+<span>Next</span>
+</button>
 </div>
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_step == 2" style="display: none">
-<button type="button" class="cn-button cn-button-secondary" data-on:click="$_step = 1">Back</button>
-<button type="submit" form="add-server-form" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Add server and bootstrap</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="$_step = 1">
+<span>Back</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="add-server-form" data-attr:disabled="$_busy">
+<span>Add server and bootstrap</span>
+</button>
 </div>
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_step == 3" style="display: none">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="add-server" class="cn-button cn-button-secondary">
+<span>Close</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="add-server-discard">
@@ -247,7 +272,7 @@
 </span>
 <div class="ui-row-main">
 <h2 class="ui-row-name ui-srv-name">
-<a href="/teams/1/servers/1" class="ui-row-link">local</a> <span class="cn-badge cn-badge-plain">Local</span>
+<a href="/teams/1/servers/1" class="ui-row-link">local</a> <span data-ui="badge" class="cn-badge cn-badge-plain">Local</span>
 </h2>
 <p class="ui-row-sub">Linux · x86_64 · this host · Agent 0.3.0</p>
 <p class="ui-row-sub">Hardware not reported yet.</p>
@@ -298,11 +323,13 @@
 <p class="ui-lede">The podman hosts this team deploys to.</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="add-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-server').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add a server</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="add-server" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add a server</span>
+</button>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">
@@ -341,41 +368,58 @@
 </ol>
 <fieldset id="add-step-1" class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" data-show="$_step == 1">
 <legend class="ui-visually-hidden">Connection</legend>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" placeholder="build-box" autofocus data-bind:name>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="server-name" class="cn-label">Name</label>
+<input id="server-name" name="name" type="text" placeholder="build-box" required class="cn-input" maxlength="60" autofocus data-bind:name>
+</div>
 <div class="grid gap-4 sm:grid-cols-3">
 <div class="sm:col-span-2">
-<label class="cn-field cn-label">Hostname or IP<input class="cn-input" type="text" required placeholder="203.0.113.10" autocomplete="off" data-bind:hostname>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="server-hostname" class="cn-label">Hostname or IP</label>
+<input id="server-hostname" name="hostname" type="text" placeholder="203.0.113.10" autocomplete="off" required class="cn-input" data-bind:hostname>
 </div>
-<label class="cn-field cn-label">SSH port<input class="cn-input" type="number" required min="1" max="65535" data-bind:ssh_port>
-</label>
 </div>
-<label class="cn-field cn-label">SSH user<input class="cn-input" type="text" required placeholder="root" autocomplete="off" data-bind:ssh_user>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="server-ssh-port" class="cn-label">SSH port</label>
+<input id="server-ssh-port" name="ssh_port" type="number" required class="cn-input" min="1" max="65535" data-bind:ssh_port>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="server-ssh-user" class="cn-label">SSH user</label>
+<input id="server-ssh-user" name="ssh_user" type="text" placeholder="root" autocomplete="off" required class="cn-input" data-bind:ssh_user>
+</div>
 </fieldset>
 <fieldset id="add-step-2" class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" data-show="$_step == 2" style="display: none">
 <legend class="ui-visually-hidden">SSH key</legend>
 <div id="add-key-picker" class="flex flex-col gap-4">
-<label class="cn-field cn-label">SSH key<select class="cn-input" required data-bind:ssh_key_id data-on:change="el.value === 'generate' &amp;&amp; @post('/teams/4/servers/key')">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="add-key" class="cn-label">SSH key</label>
+<div class="cn-select">
+<select id="add-key" name="ssh_key_id" aria-describedby="add-key-help" required class="cn-input" data-bind:ssh_key_id data-on:change="el.value === 'generate' &amp;&amp; @post('/teams/4/servers/key')">
 <option value="">Choose a key</option>
 <option value="import">Import a key…</option>
 <option value="generate">Generate a new key…</option>
 </select>
-<span class="cn-help">podkit logs in to the server with this key. Keys live on the Keys page; one key can serve many servers.</span>
-</label>
-<label class="cn-field cn-label" data-show="$ssh_key_id === 'import'" style="display: none">Private key<textarea class="cn-input cn-textarea font-mono text-sm" rows="6" spellcheck="false" autocomplete="off" autocapitalize="off" data-attr:required="$ssh_key_id === 'import'" placeholder="Paste an OpenSSH or PEM private key" data-bind:ssh_private_key>
-</textarea>
-<span class="text-xs font-normal text-muted-foreground">Stored encrypted in the vault, under this server's name. It is never shown again, here or in the API. A key with a passphrase is refused.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<label class="cn-field cn-label">Podman socket path<input class="cn-input" type="text" required autocomplete="off" data-bind:podman_socket_path>
-<span class="text-xs font-normal text-muted-foreground">Where podman listens on that host. <code>%t</code> is systemd's runtime directory: <code>/run</code> for root, <code>/run/user/&lt;uid&gt;</code> for a normal user. The default works for both.</span>
-</label>
+<p id="add-key-help" class="cn-help">podkit logs in to the server with this key. Keys live on the Keys page; one key can serve many servers.</p>
+</div>
+<div data-show="$ssh_key_id === 'import'" style="display: none">
+<div data-ui="textarea" class="cn-field">
+<label for="add-private-key" class="cn-label">Private key</label>
+<textarea id="add-private-key" name="ssh_private_key" rows="6" aria-describedby="add-private-key-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" autocomplete="off" autocapitalize="off" data-attr:required="$ssh_key_id === 'import'" placeholder="Paste an OpenSSH or PEM private key" data-bind:ssh_private_key>
+</textarea>
+<p id="add-private-key-help" class="cn-help">Stored encrypted in the vault, under this server's name. It is never shown again, here or in the API. A key with a passphrase is refused.</p>
+</div>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="server-podman-socket" class="cn-label">Podman socket path</label>
+<input id="server-podman-socket" name="podman_socket_path" type="text" autocomplete="off" aria-describedby="server-podman-socket-help" required class="cn-input" data-bind:podman_socket_path>
+<p id="server-podman-socket-help" class="cn-help">Where podman listens on that host. <code>%t</code> is systemd's runtime directory: <code>/run</code> for root, <code>/run/user/&lt;uid&gt;</code> for a normal user. The default works for both.</p>
+</div>
 </fieldset>
 <div id="add-server-result" class="flex flex-col gap-3" data-show="$_step == 3" style="display: none">
 </div>
@@ -385,19 +429,25 @@
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_step == 1">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="add-server-form" class="cn-button cn-button-primary">Next</button>
+<button data-ui="button" type="button" command="close" commandfor="add-server" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="add-server-form">
+<span>Next</span>
+</button>
 </div>
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_step == 2" style="display: none">
-<button type="button" class="cn-button cn-button-secondary" data-on:click="$_step = 1">Back</button>
-<button type="submit" form="add-server-form" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Add server and bootstrap</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="$_step = 1">
+<span>Back</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="add-server-form" data-attr:disabled="$_busy">
+<span>Add server and bootstrap</span>
+</button>
 </div>
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_step == 3" style="display: none">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="add-server" class="cn-button cn-button-secondary">
+<span>Close</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="add-server-discard">

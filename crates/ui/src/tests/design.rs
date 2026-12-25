@@ -5,7 +5,17 @@ use std::path::Path;
 /// The page folders and files that build their controls and cards with chadcn. One added
 /// here stays that way; the list grows until it names all of `pages`.
 const CONVERTED: &[&str] = &[
+	"cloudflare",
+	"dns_providers",
+	"firewall",
+	"infrastructure",
+	"mcp",
+	"models",
+	"networks",
 	"registries",
+	"sandboxes",
+	"server_pick.rs",
+	"servers",
 	"settings/appearance.rs",
 	"settings/policies.rs",
 	"settings/team.rs",

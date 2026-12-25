@@ -23,23 +23,29 @@ data: elements <div id="model-status" class="ui-stack">
 </div>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/models/1/stop')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="power">
-<use href="/static/icons.svg?v=HASH#power">
-</use>
-</svg>Stop</button>
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/models/1/restart')" data-busy-label="Restarting…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
-</svg>Restart</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/models/1/stop')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 2v10" />
+<path d="M18.4 6.6a9 9 0 1 1-12.77.04" />
+</svg>
+<span>Stop</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/models/1/restart')" data-busy-label="Restarting…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
+</svg>
+<span>Restart</span>
+</button>
 </div>
 </div>
 </div>
 
 event: datastar-patch-elements
 data: elements <div id="model-log-card">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Log</h2>
@@ -94,7 +100,7 @@ data: elements <div id="model-status" class="ui-stack">
 
 event: datastar-patch-elements
 data: elements <div id="model-log-card">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Log</h2>
@@ -145,16 +151,21 @@ data: elements <div id="model-status" class="ui-stack">
 </div>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/models/2/start')" data-busy-label="Starting…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
-<use href="/static/icons.svg?v=HASH#play">
-</use>
-</svg>Start</button>
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/models/2/restart')" data-busy-label="Restarting…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
-</svg>Restart</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/models/2/start')" data-busy-label="Starting…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+</svg>
+<span>Start</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/models/2/restart')" data-busy-label="Restarting…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
+</svg>
+<span>Restart</span>
+</button>
 </div>
 </div>
 <pre class="ui-errbox" role="alert">out of memory</pre>

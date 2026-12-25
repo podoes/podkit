@@ -13,8 +13,8 @@ use maud::{Markup, Render, html};
 use serde::Deserialize;
 
 use super::{crumbs, overview_url, setup_url};
-use crate::components::{glyph, 
-	BannerKind, Current, Tone, badge, banner, empty_state, icon, stepper,
+use crate::components::{
+	BannerKind, Current, Tone, badge, banner, empty_state, glyph, icon, stepper,
 };
 use crate::error;
 use crate::extract::TeamCtx;

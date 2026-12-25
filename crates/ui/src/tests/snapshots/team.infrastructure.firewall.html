@@ -7,11 +7,13 @@
 <p class="ui-lede">What reaches each server from outside. podkit writes nftables rules on the server.</p>
 </div>
 <div class="ui-page-actions">
-<a href="/teams/1/servers/10/firewall#firewall-add" class="cn-button cn-button-primary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add rule</a>
+<a data-ui="button" href="/teams/1/servers/10/firewall#firewall-add" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add rule</span>
+</a>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">
@@ -30,9 +32,11 @@
 <span class="cn-sr">Warning: </span>
 <b>podkit cannot talk to the firewall helper.</b> Podkit cannot reach the agent of this server.</div>
 </div>
-<section id="firewall-rules" class="cn-card cn-card-flush" aria-labelledby="fw-rules-title">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="edge-fra rules" id="firewall-rules">
 <div class="cn-card-head">
-<h2 id="fw-rules-title" class="cn-card-title">edge-fra rules</h2>
+<div>
+<h2 class="cn-card-title">edge-fra rules</h2>
+</div>
 <div class="ui-card-action">
 <span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Helper not answering</span>
 <nav class="ui-srv-pick" aria-label="Server">
@@ -115,7 +119,7 @@
 </table>
 </div>
 </div>
-</section>
+</div>
 <div class="ui-later" role="note">
 <span class="ui-later-tag">Coming later</span>
 <div class="ui-later-body">
@@ -154,9 +158,11 @@
 <span class="cn-sr">Warning: </span>
 <b>podkit cannot talk to the firewall helper.</b> Podkit cannot reach the agent of this server.</div>
 </div>
-<section id="firewall-rules" class="cn-card cn-card-flush" aria-labelledby="fw-rules-title">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="edge-fra rules" id="firewall-rules">
 <div class="cn-card-head">
-<h2 id="fw-rules-title" class="cn-card-title">edge-fra rules</h2>
+<div>
+<h2 class="cn-card-title">edge-fra rules</h2>
+</div>
 <div class="ui-card-action">
 <span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Helper not answering</span>
 <nav class="ui-srv-pick" aria-label="Server">
@@ -239,7 +245,7 @@
 </table>
 </div>
 </div>
-</section>
+</div>
 <div class="ui-later" role="note">
 <span class="ui-later-tag">Coming later</span>
 <div class="ui-later-body">

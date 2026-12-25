@@ -6,7 +6,7 @@
 <p class="text-sm text-muted-foreground">A server that gives agents tools. Run an image or a repository here, then link it to an agent application; it is never exposed to the internet. Or <a class="underline" href="/teams/1/projects/1/templates?q=mcp">start from a template</a>.</p>
 </div>
 <form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/mcp/new', {contentType: 'form'})">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Server</h2>
@@ -35,7 +35,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Source</h2>
@@ -57,7 +57,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">How it is reached</h2>
@@ -106,8 +106,12 @@
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex flex-wrap items-center justify-end gap-2">
-<a href="/teams/1/projects/1" class="cn-button cn-button-secondary">Cancel</a>
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Create MCP server</button>
+<a data-ui="button" href="/teams/1/projects/1" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</a>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Create MCP server</span>
+</button>
 </div>
 </form>
 </div>
