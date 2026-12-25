@@ -123,7 +123,25 @@ impl Setup {
 	/// [`Setup::on`] over a router somebody else built on `state`: `podkit-ui` passes the
 	/// one with the pages.
 	pub async fn over(db: PgPool, state: AppState, agent: Arc<FakeAgent>, app: Router) -> Self {
-		let (token, team) = user_with_team(&app, "alice").await;
+		Self::of(db, state, agent, app, "alice").await
+	}
+
+	/// Another team, with its own row of the same `local` host.
+	pub async fn other_team(&self, name: &str) -> Self {
+		let (db, state, agent) = (self.db.clone(), self.state.clone(), self.agent.clone());
+		Self::of(db, state, agent, self.app.clone(), name).await
+	}
+
+	async fn of(
+		db: PgPool,
+		state: AppState,
+		agent: Arc<FakeAgent>,
+		app: Router,
+		user: &str,
+	) -> Self {
+		let (token, team) = user_with_team(&app, user).await;
+		// Only the administrator's teams get a `local` row by themselves.
+		crate::tests::local_server_id(&db, team).await;
 		let (project, server) = Self::project_and_server(&app, &token, team).await;
 		let (status, consumer) = call(
 			&app,

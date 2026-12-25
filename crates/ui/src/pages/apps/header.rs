@@ -170,6 +170,24 @@ fn actions(ctx: &TeamCtx, app: &ApplicationView, rollback_to: Option<&Deployment
 	}
 }
 
+/// The archive `podkit up` sent last: `1.2 MB, uploaded 2026-11-17 20:03 UTC by Ada`.
+pub(super) fn upload_line(app: &ApplicationView) -> String {
+	app.upload.as_ref().map_or_else(
+		|| "Nothing uploaded yet: run `podkit up` in its directory".to_owned(),
+		|u| {
+			format!(
+				"{}, uploaded {}{}",
+				chrome::bytes(u.size_bytes),
+				crate::components::when(u.created_at),
+				u.uploaded_by
+					.as_deref()
+					.map(|name| format!(" by {name}"))
+					.unwrap_or_default()
+			)
+		},
+	)
+}
+
 /// Where the source lives: `owner/repo` and the branch of a Git application, or the image.
 pub(super) fn source_ref(app: &ApplicationView) -> (String, Option<&str>) {
 	match app.source_kind {
@@ -186,6 +204,7 @@ pub(super) fn source_ref(app: &ApplicationView) -> (String, Option<&str>) {
 			(repo, Some(&app.git_ref))
 		}
 		SourceKind::Image => (app.image.clone().unwrap_or_default(), None),
+		SourceKind::Upload => ("Uploaded with podkit up".to_owned(), None),
 	}
 }
 

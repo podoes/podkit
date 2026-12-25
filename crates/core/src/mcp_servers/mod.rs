@@ -160,6 +160,14 @@ pub fn alias(slug: &str) -> String {
 	format!("mcp-{slug}")
 }
 
+/// A second DNS name of the server, unique on any host. Slugs are unique per server row only,
+/// so where two rows of one host share a slug the gateway, which sits on both networks, needs
+/// this name to reach the right one. Slugs have no dot, so no slug's alias can equal it.
+#[must_use]
+pub fn unique_alias(id: ApplicationId) -> String {
+	format!("mcp-id.{id}")
+}
+
 /// `http://llm.podkit.internal:8088/mcp/<slug>`: what an application calls.
 #[must_use]
 pub fn gateway_url(slug: &str) -> String {
@@ -482,6 +490,8 @@ struct KeyedServer {
 	slug: String,
 	container_port: i32,
 	path: String,
+	/// Another MCP server on the host has this slug.
+	shared: bool,
 }
 
 impl KeyedServer {
@@ -490,7 +500,11 @@ impl KeyedServer {
 			key_hash: self.key_hash,
 			mcp: GatewayMcp {
 				server_id: self.server_id.0,
-				host: alias(&self.slug),
+				host: if self.shared {
+					unique_alias(self.server_id)
+				} else {
+					alias(&self.slug)
+				},
 				name: self.slug,
 				port: u16::try_from(self.container_port).unwrap_or(0),
 				path: self.path,
@@ -499,7 +513,7 @@ impl KeyedServer {
 	}
 }
 
-/// What the gateway of `server` needs for MCP: the keys of the links of applications on
+/// What the gateway of a host needs for MCP: the keys of the links of applications on
 /// it, the UI's own keys, the names of every MCP server on it, and the environments whose
 /// networks it must be on.
 pub struct GatewayParts {
@@ -508,44 +522,51 @@ pub struct GatewayParts {
 	pub environments: Vec<i64>,
 }
 
+/// `hosts` are the server rows of one host ([`crate::servers::host_ids`]).
+///
 /// # Errors
 /// The database fails.
-pub async fn gateway_parts(db: &PgPool, server: ServerId) -> Result<GatewayParts, sqlx::Error> {
+pub async fn gateway_parts(db: &PgPool, hosts: &[i64]) -> Result<GatewayParts, sqlx::Error> {
 	let rows: Vec<KeyedServer> = sqlx::query_as(
-		"SELECT k.key_hash, m.application_id AS server_id, ms.slug, ms.container_port, m.path
+		"WITH here AS (
+			SELECT m.application_id, m.path, m.probe_key_hash, ms.server_id, ms.slug,
+				ms.container_port, COUNT(*) OVER (PARTITION BY ms.slug) > 1 AS shared
+			FROM mcp_servers m JOIN applications ms ON ms.id = m.application_id
+			WHERE ms.server_id = ANY($1)
+		)
+		SELECT k.key_hash, h.application_id AS server_id, h.slug, h.container_port, h.path,
+			h.shared
 		FROM application_mcp_links k
 		JOIN applications a ON a.id = k.application_id
-		JOIN mcp_servers m ON m.application_id = k.mcp_application_id
-		JOIN applications ms ON ms.id = m.application_id
-		WHERE a.server_id = $1 AND ms.server_id = $1
+		JOIN here h ON h.application_id = k.mcp_application_id AND h.server_id = a.server_id
 		UNION ALL
-		SELECT m.probe_key_hash, m.application_id, ms.slug, ms.container_port, m.path
-		FROM mcp_servers m JOIN applications ms ON ms.id = m.application_id
-		WHERE ms.server_id = $1 AND m.probe_key_hash IS NOT NULL
+		SELECT probe_key_hash, application_id, slug, container_port, path, shared
+		FROM here WHERE probe_key_hash IS NOT NULL
 		ORDER BY 1",
 	)
-	.bind(server)
+	.bind(hosts)
 	.fetch_all(db)
 	.await?;
 	let names = sqlx::query_scalar(
-		"SELECT ms.slug FROM mcp_servers m JOIN applications ms ON ms.id = m.application_id
-		WHERE ms.server_id = $1 ORDER BY ms.slug",
+		"SELECT DISTINCT ms.slug FROM mcp_servers m
+		JOIN applications ms ON ms.id = m.application_id
+		WHERE ms.server_id = ANY($1) ORDER BY ms.slug",
 	)
-	.bind(server)
+	.bind(hosts)
 	.fetch_all(db)
 	.await?;
 	let environments = sqlx::query_scalar(
 		"SELECT a.environment_id FROM application_mcp_links k
 			JOIN applications a ON a.id = k.application_id
 			JOIN applications ms ON ms.id = k.mcp_application_id
-			WHERE a.server_id = $1 AND ms.server_id = $1
+			WHERE a.server_id = ANY($1) AND ms.server_id = a.server_id
 		UNION
 		SELECT ms.environment_id FROM mcp_servers m JOIN applications ms ON ms.id = m.application_id
-			WHERE ms.server_id = $1 AND (m.probe_key_hash IS NOT NULL OR EXISTS (
+			WHERE ms.server_id = ANY($1) AND (m.probe_key_hash IS NOT NULL OR EXISTS (
 				SELECT 1 FROM application_mcp_links k WHERE k.mcp_application_id = m.application_id))
 		ORDER BY 1",
 	)
-	.bind(server)
+	.bind(hosts)
 	.fetch_all(db)
 	.await?;
 	Ok(GatewayParts {
@@ -555,15 +576,15 @@ pub async fn gateway_parts(db: &PgPool, server: ServerId) -> Result<GatewayParts
 	})
 }
 
-/// Whether `server` has any MCP key at all: when it has none, the gateway needs no sync.
-pub async fn has_keys(db: impl PgExecutor<'_>, server: ServerId) -> Result<bool, sqlx::Error> {
+/// Whether the host has any MCP key at all: when it has none, the gateway needs no sync.
+pub async fn has_keys(db: impl PgExecutor<'_>, hosts: &[i64]) -> Result<bool, sqlx::Error> {
 	sqlx::query_scalar(
 		"SELECT EXISTS (SELECT 1 FROM application_mcp_links k
-			JOIN applications a ON a.id = k.application_id WHERE a.server_id = $1)
+			JOIN applications a ON a.id = k.application_id WHERE a.server_id = ANY($1))
 		OR EXISTS (SELECT 1 FROM mcp_servers m JOIN applications ms ON ms.id = m.application_id
-			WHERE ms.server_id = $1 AND m.probe_key_hash IS NOT NULL)",
+			WHERE ms.server_id = ANY($1) AND m.probe_key_hash IS NOT NULL)",
 	)
-	.bind(server)
+	.bind(hosts)
 	.fetch_one(db)
 	.await
 }

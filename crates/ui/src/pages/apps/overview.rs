@@ -17,7 +17,7 @@ use super::deployments_tab::{
 	gated, history_rows, message_of, rollback_button, short_sha, stages, state_in, stream_failure,
 	trigger_label,
 };
-use super::header::{deployment_url, fail};
+use super::header::{self, deployment_url, fail};
 use super::{AppPath, Tab, app_url, load, page};
 use crate::charts::{Unit, format_value, trend, usual_step};
 use crate::components::{Status as Shape, Variant, empty_state, percent_text, uptime_strip};
@@ -105,7 +105,7 @@ fn deploying(
 						"data-on:click"={ "@post(" (sse::js_string(&format!("{url}/cancel"))) ")" } { "Cancel deploy" }
 				}
 			}
-			(stages(d, app.source_kind == SourceKind::Git, gated))
+			(stages(d, app.source_kind != SourceKind::Image, gated))
 			// Its own id per deployment: patches leave the streamed lines alone, and the next
 			// deployment gets a new box.
 			div id={ "tail-box-" (d.id) } class="ui-tail" data-ignore-morph role="group" aria-label="Build log, newest lines" {
@@ -312,6 +312,13 @@ async fn setup(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 			}
 		}
 		SourceKind::Image => rows.push(("Image", app.image.clone().unwrap_or_default())),
+		SourceKind::Upload => {
+			rows.push(("Source", header::upload_line(app)));
+			rows.push((
+				"Deploys",
+				"by `podkit up`; no webhook, auto-deploy or previews".to_owned(),
+			));
+		}
 	}
 	rows.push(("Port", app.container_port.to_string()));
 	if let Ok(copies) =

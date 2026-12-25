@@ -12,6 +12,7 @@ pub mod run;
 pub mod service;
 pub mod stages;
 
+use crate::uploads::store::Archive;
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
 
@@ -255,7 +256,7 @@ pub async fn queue(
 	reuse: Option<&Deployment>,
 ) -> Result<Deployment, ServerError> {
 	crate::moves::ensure_not_moving(&state.db, app).await?;
-	queue_from(state, app, triggered_by, reuse, None, "push").await
+	queue_from(state, app, triggered_by, reuse, None, "push", None).await
 }
 
 /// [`queue`], naming what started a deploy nobody asked for (`push`, `auto-update`) in its
@@ -271,7 +272,30 @@ pub async fn queue_as(
 	trigger: &str,
 ) -> Result<Deployment, ServerError> {
 	crate::moves::ensure_not_moving(&state.db, app).await?;
-	queue_from(state, app, triggered_by, reuse, None, trigger).await
+	queue_from(state, app, triggered_by, reuse, None, trigger, None).await
+}
+
+/// [`queue`] for the archive `upload` that `podkit up` just sent.
+///
+/// # Errors
+/// See [`queue`].
+pub async fn queue_upload(
+	state: &AppState,
+	app: &Application,
+	triggered_by: UserId,
+	upload: i64,
+) -> Result<Deployment, ServerError> {
+	crate::moves::ensure_not_moving(&state.db, app).await?;
+	queue_from(
+		state,
+		app,
+		Some(triggered_by),
+		None,
+		None,
+		"upload",
+		Some(upload),
+	)
+	.await
 }
 
 /// [`queue`] for a promotion: `source` is a deployment of the matching application in
@@ -299,6 +323,7 @@ pub async fn queue_promotion(
 		Some(source),
 		Some(origin),
 		"promote",
+		None,
 	)
 	.await
 }
@@ -322,6 +347,10 @@ pub async fn queue_for_move(
 		})?),
 		None => None,
 	};
+	let live = latest_running(&state.db, app.id).await?;
+	let archive = reuse
+		.or(live.as_ref())
+		.map_or(Archive::Newest, |d| Archive::Of(d.id));
 	insert_and_enqueue(
 		state,
 		app,
@@ -330,6 +359,7 @@ pub async fn queue_for_move(
 		image_tag,
 		None,
 		Predeploy::Skip,
+		archive,
 	)
 	.await
 }
@@ -353,6 +383,7 @@ pub async fn queue_for_failover(
 		None,
 		None,
 		Predeploy::Skip,
+		live.as_ref().map_or(Archive::Newest, |d| Archive::Of(d.id)),
 	)
 	.await
 }
@@ -361,6 +392,10 @@ pub async fn queue_for_failover(
 /// holds the application row against a delete until the job is there, so the delete (which
 /// takes that row first, `mark_deleting`) either sees the job and cancels it or finds the
 /// application marked and refuses this one: no job is left for a deployment the delete took.
+#[allow(
+	clippy::too_many_arguments,
+	reason = "the columns of the new row and what its job may do"
+)]
 async fn insert_and_enqueue(
 	state: &AppState,
 	app: &Application,
@@ -369,6 +404,7 @@ async fn insert_and_enqueue(
 	image_tag: Option<&str>,
 	origin: Option<Origin<'_>>,
 	predeploy: Predeploy,
+	archive: Archive,
 ) -> Result<Deployment, ServerError> {
 	let mut tx = state.db.begin().await?;
 	let deployment = insert_from(
@@ -383,6 +419,10 @@ async fn insert_and_enqueue(
 	.ok_or_else(being_deleted)?;
 	if predeploy == Predeploy::Skip {
 		crate::predeploy::set_state(&mut *tx, deployment.id, crate::predeploy::State::Skip).await?;
+	}
+	if app.source_kind == crate::applications::SourceKind::Upload {
+		let builds = image_tag.is_none();
+		crate::uploads::store::attach(&mut tx, app.id, deployment.id, archive, builds).await?;
 	}
 	jobs::insert(
 		&mut *tx,
@@ -404,6 +444,7 @@ async fn queue_from(
 	reuse: Option<&Deployment>,
 	origin: Option<Origin<'_>>,
 	trigger: &str,
+	uploaded: Option<i64>,
 ) -> Result<Deployment, ServerError> {
 	let image_tag = reuse
 		.map(|t| {
@@ -415,7 +456,7 @@ async fn queue_from(
 		})
 		.transpose()?;
 	let commit_sha = reuse.and_then(|t| t.commit_sha.as_deref());
-	let builds = reuse.is_none() && app.source_kind == crate::applications::SourceKind::Git;
+	let builds = reuse.is_none() && app.source_kind != crate::applications::SourceKind::Image;
 	crate::quotas::service::check_deploy_app(state, app, "application", builds).await?;
 	if builds {
 		crate::quotas::service::check_builds(state, app).await?;
@@ -429,6 +470,11 @@ async fn queue_from(
 		image_tag,
 		origin,
 		Predeploy::AsConfigured,
+		match (uploaded, reuse) {
+			(Some(id), _) => Archive::Uploaded(id),
+			(None, Some(d)) => Archive::Of(d.id),
+			(None, None) => Archive::Newest,
+		},
 	)
 	.await?;
 	if triggered_by.is_none()

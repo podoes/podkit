@@ -239,7 +239,7 @@ fn created_card(ctx: &TeamCtx, origin: &str, created: &Created, key: Option<&Key
 						}
 						@if by_hand {
 						(copy_row("Webhook URL", &webhook))
-						(copy_row("Webhook secret", &created.webhook_secret))
+						(copy_row("Webhook secret", created.webhook_secret.as_deref().unwrap_or_default()))
 						@if let Some(key) = key {
 							(copy_field("deploy-key-public", &format!("Deploy key: public key of {}", key.name), &key.public_key))
 							p class="text-sm text-muted-foreground" { "Add it as a deploy key at your git provider before the first deploy. Read access is enough." }

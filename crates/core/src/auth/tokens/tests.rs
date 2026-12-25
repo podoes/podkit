@@ -795,3 +795,20 @@ async fn api_tokens_a_stranger_to_the_team_is_told_not_found_by_create_list_and_
 		token_id
 	);
 }
+
+#[test]
+fn api_tokens_uploading_a_directory_is_a_deploy() {
+	let path = [
+		"teams",
+		"1",
+		"projects",
+		"2",
+		"applications",
+		"3",
+		"uploads",
+	];
+	assert_eq!(
+		super::gate::required_scope(&axum::http::Method::POST, &path),
+		Scope::Deploy
+	);
+}

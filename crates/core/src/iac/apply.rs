@@ -861,6 +861,7 @@ impl Cx<'_> {
 			memory_limit_mb: app.memory_mb,
 			cpu_limit: app.cpu,
 			environment_id: env,
+			upload: app.upload,
 		})
 	}
 
@@ -1092,6 +1093,10 @@ impl Cx<'_> {
 		let id = self.id_of(change)?;
 		match change.kind {
 			Kind::App => {
+				// A new upload application has nothing to deploy until `podkit up`.
+				if crate::uploads::store::awaits_upload(&self.state.db, ApplicationId(id)).await? {
+					return Ok(false);
+				}
 				deployments::service::deploy(
 					self.state,
 					self.user,

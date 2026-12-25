@@ -144,7 +144,7 @@ pub(super) async fn finish(
 /// Files staged on agents, removed when this is dropped: after the download or the import,
 /// and when either fails or its caller goes away.
 #[derive(Default)]
-pub(super) struct Staged(pub Vec<(AgentClient, String)>);
+pub(crate) struct Staged(pub Vec<(AgentClient, String)>);
 
 impl Drop for Staged {
 	fn drop(&mut self) {

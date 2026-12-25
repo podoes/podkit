@@ -96,6 +96,12 @@ async fn run(command: Command) -> Result<(), Fail> {
 		Command::EnvUnset { app, place, key } => {
 			commands::env_unset(&ctx(&place)?, &place, &app, &key).await?;
 		}
+		Command::Up {
+			up,
+			place,
+			wait,
+			json,
+		} => cli::up::up(&ctx(&place)?, &place, &up, wait, json).await?,
 		Command::Import(args) => return run_import(args).await,
 		Command::Files(args) => return run_files(args).await,
 		Command::Login { url, token, place } => {

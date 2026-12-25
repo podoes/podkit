@@ -145,6 +145,8 @@ pub async fn apply(
 			},
 		)
 		.await?;
+		// The clone builds the same archive as the original.
+		crate::uploads::store::copy_latest(&mut *conn, old.id, new.id).await?;
 		sqlx::query(
 			"INSERT INTO app_static_site (application_id, builder_image, build_command, output_dir, spa) \
 			 SELECT $1, builder_image, build_command, output_dir, spa \

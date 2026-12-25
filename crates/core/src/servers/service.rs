@@ -625,6 +625,7 @@ pub async fn remove(s: &AppState, user: UserId, team: TeamId, id: ServerId) -> A
 		.bind(server.id)
 		.fetch_optional(&mut *tx)
 		.await?;
+	crate::firewall::hand_over(&mut tx, &[server.id]).await?;
 	let named = attached(&mut tx, server.id).await?;
 	if !named.is_empty() {
 		return Err(ServerError::Conflict(format!(

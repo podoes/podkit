@@ -512,3 +512,41 @@ async fn an_edge_host_with_two_rows_routes_the_applications_of_both(db: PgPool) 
 	let routed: Vec<String> = table.routes.iter().map(|r| r.service.clone()).collect();
 	assert_eq!(routed, [format!("app-{app}")]);
 }
+
+/// Two teams' rows of one host share its proxy: a push from either sets up the same private
+/// listener, or each team's would take the other's away.
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn edge_two_teams_on_one_host_keep_its_private_entrypoint(db: PgPool) {
+	let w = World::new(db).await;
+	let app = w.create_app("shop", w.backend).await;
+	w.give_address(w.backend, "10.0.0.7").await;
+	w.agent_that_keeps_tables(w.edge);
+	assert_eq!(w.set_edge(app, Some(w.edge)).await.0, StatusCode::OK);
+	let (_, bobs) = user_with_team(&w.app, "bob").await;
+	let key = seed_key(&w.state.db, bobs, "bob key").await;
+	let other = crypto::generate_id();
+	sqlx::query(
+		"INSERT INTO servers (id, team_id, name, hostname, ssh_user, ssh_key_id,
+			podman_socket_path, is_local, status)
+		VALUES ($1, $2, 'shared', '203.0.113.7', 'root', $3, '/run/podman.sock', FALSE, 'active')",
+	)
+	.bind(other)
+	.bind(bobs)
+	.bind(key)
+	.execute(&w.state.db)
+	.await
+	.unwrap();
+
+	let entry = async |id| {
+		let server = crate::servers::find(&w.state.db, ServerId(id))
+			.await
+			.unwrap()
+			.unwrap();
+		crate::edge::private_entry(&w.state.db, &server)
+			.await
+			.unwrap()
+	};
+	let hers = entry(w.backend).await;
+	assert!(hers.is_some());
+	assert_eq!(entry(other).await, hers);
+}

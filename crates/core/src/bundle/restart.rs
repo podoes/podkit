@@ -28,8 +28,16 @@ pub(super) async fn record(
 	running: &[(ServerId, String)],
 ) -> AppResult<i64> {
 	let restart = JobId::generate().0;
+	let mut servers: Vec<ServerId> = running.iter().map(|(server, _)| *server).collect();
+	servers.sort_unstable_by_key(|s| s.0);
+	servers.dedup();
 	let mut tx = state.db.begin().await?;
-	let mut servers = Vec::new();
+	// Team, project, server: the order every delete of one of them goes by.
+	crate::teams::hold(&mut tx, team).await?;
+	crate::projects::hold(&mut tx, team, project).await?;
+	for server in &servers {
+		crate::servers::hold(&mut tx, *server).await?;
+	}
 	for (seq, (server, container)) in (0_i32..).zip(running) {
 		sqlx::query(
 			"INSERT INTO bundle_stopped
@@ -45,9 +53,6 @@ pub(super) async fn record(
 		.bind(user)
 		.execute(&mut *tx)
 		.await?;
-		if !servers.contains(server) {
-			servers.push(*server);
-		}
 	}
 	for server in servers {
 		sqlx::query(

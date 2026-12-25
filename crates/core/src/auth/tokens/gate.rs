@@ -13,7 +13,8 @@ use crate::ids::ProjectId;
 use crate::state::AppState;
 
 /// Segments after which a `POST` is a deploy rather than a write.
-const DEPLOY_VERBS: [&str; 9] = [
+const DEPLOY_VERBS: [&str; 10] = [
+	"uploads",
 	"deploy",
 	"deployments",
 	"stop",

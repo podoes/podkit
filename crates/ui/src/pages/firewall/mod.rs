@@ -97,6 +97,20 @@ fn sentence(why: &str) -> String {
 	out
 }
 
+/// Whether this viewer may change the machine's firewall: their role, and whose machine it is.
+fn may_change(ctx: &TeamCtx, view: &View) -> bool {
+	view.read_only.is_none() && ctx.perms.can(Action::Update, Resource::Server)
+}
+
+fn banners(view: &View, can_update: bool) -> Markup {
+	html! {
+		@if let Some(why) = view.read_only {
+			(banner(BannerKind::Info, Some("You can only read this firewall."), why, None))
+		}
+		(helper_banner(view, can_update))
+	}
+}
+
 fn helper_banner(view: &View, can_update: bool) -> Markup {
 	match &view.helper {
 		Helper::Ready(_) => html! {},
@@ -263,7 +277,6 @@ async fn team_page(
 		),
 		None => None,
 	};
-	let can_update = ctx.perms.can(Action::Update, Resource::Server);
 	let here = format!("{}/firewall", infrastructure::overview_url(ctx.team.id));
 	let pick = view.as_ref().filter(|_| list.len() > 1).map(|view| {
 		html! {
@@ -282,7 +295,7 @@ async fn team_page(
 					h1 { "Firewall" }
 					p class="ui-lede" { "What reaches each server from outside. podkit writes nftables rules on the server." }
 				}
-				@if let Some(view) = view.as_ref().filter(|_| can_update) {
+				@if let Some(view) = view.as_ref().filter(|v| may_change(&ctx, v)) {
 					div class="ui-page-actions" {
 						(link_button(
 							Variant::Default,
@@ -295,7 +308,7 @@ async fn team_page(
 			}
 			(infrastructure::tabs(ctx.team.id, Tab::Firewall))
 			@if let Some(view) = &view {
-				(helper_banner(view, false))
+				(banners(view, false))
 				(rules_section(&base_url(ctx.team.id, view.server.id), view, false, pick.as_ref()))
 				(later_notice("Team policies that add rules to every server, such as no public database ports.", None))
 				p {
@@ -476,12 +489,12 @@ fn actions(view: &View, can_update: bool) -> Markup {
 /// Everything the page and its actions redraw.
 fn body(ctx: &TeamCtx, view: &View) -> Markup {
 	let base = base_url(ctx.team.id, view.server.id);
-	let can_update = ctx.perms.can(Action::Update, Resource::Server);
+	let can_update = may_change(ctx, view);
 	let ready = matches!(view.helper, Helper::Ready(_));
 	let pending = matches!(&view.helper, Helper::Ready(s) if s.pending.is_some());
 	html! {
 		div id=(BODY_ID) class="ui-stack" {
-			(helper_banner(view, can_update))
+			(banners(view, can_update))
 			(rules_section(&base, view, can_update, None))
 			@if can_update {
 				section class="ui-card" aria-labelledby="fw-add-title" {
@@ -530,7 +543,7 @@ async fn page(
 	let view = load(&s, &ctx, id)
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
-	let can_update = ctx.perms.can(Action::Update, Resource::Server);
+	let can_update = may_change(&ctx, &view);
 	let mut crumbs = server_pages::crumbs(&ctx);
 	crumbs.push((
 		view.server.name.as_str(),

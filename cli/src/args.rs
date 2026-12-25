@@ -40,6 +40,13 @@ pub enum Command {
 	Help(Option<String>),
 	Version,
 	Mcp,
+	/// Send a directory and deploy it.
+	Up {
+		up: crate::up::Up,
+		place: Place,
+		wait: Wait,
+		json: bool,
+	},
 	/// Handed to `import::parse` as it is.
 	Import(Vec<String>),
 	/// `export`, `plan`, `apply` or `project`, with what follows: handed to
@@ -172,6 +179,7 @@ Usage: podkit <command> [options]
   logout                 forget them
   whoami                 who the token acts as, and what it may do
   apps                   list applications
+  up [app]               send this directory, build it and deploy it
   deploy <app>           deploy an application (--wait follows the build)
   deployments <app>      list an application's deployments
   rollback <app>         put the previous good deployment back
@@ -248,6 +256,27 @@ Lists the applications of a project, or of every project you can see.
 		}
 		"deployments" => {
 			"Usage: podkit deployments <app> [--limit <n>] [--json]\n\nLists the newest deployments (default 10), with the health gate's verdict.\n"
+		}
+		"up" => {
+			"Usage: podkit up [app] [--project <p>] [--dir <path>] [--server <s>] [--port <n>]
+                 [--build <strategy>] [--include-env] [--include-git]
+                 [--wait] [--settle <time>] [--timeout <time>] [--json]
+
+Packs the directory, sends it and deploys it, with no git repository. The first time it
+creates the application (named after the directory unless you give a name); later calls
+send the directory again to the same one.
+
+.gitignore files (nested, with !negations) and .dockerignore are honoured. .git and .env
+files are not sent unless you ask.
+  --dir <path>      the directory (default: the current one)
+  --server <s>      for a new application, the server by name or id (default: the only one)
+  --port <n>        for a new application, the port it listens on (default 3000)
+  --build <b>       for a new application: dockerfile, nixpacks, railpack or static
+                    (default: dockerfile when there is a Dockerfile, else nixpacks)
+  --include-env     send .env files too
+  --include-git     send .git too
+  --wait, --settle, --timeout and --json work as for deploy.
+"
 		}
 		"deploy" => {
 			"Usage: podkit deploy <app> [--wait] [--settle <time>] [--timeout <time>] [--json]
@@ -511,6 +540,49 @@ fn with_place(extra: &[&'static str]) -> Vec<&'static str> {
 	PLACE.iter().chain(extra).copied().collect()
 }
 
+/// `up [app]` and its options.
+fn up(rest: Vec<String>, usage: &str) -> Result<Command, String> {
+	let o = split(
+		rest,
+		&["--wait", "--json", "--include-env", "--include-git"],
+		&with_place(&[
+			"--settle",
+			"--timeout",
+			"--server",
+			"--port",
+			"--build",
+			"--dir",
+		]),
+	)?;
+	let app = match o.positional.as_slice() {
+		[] => None,
+		[app] if !app.trim().is_empty() => Some(app.clone()),
+		_ => return Err(format!("too many arguments\n\n{usage}")),
+	};
+	let port = o
+		.value("--port")
+		.map(|v| {
+			v.trim()
+				.parse()
+				.map_err(|_| format!("--port wants a number, not {v:?}"))
+		})
+		.transpose()?;
+	Ok(Command::Up {
+		up: crate::up::Up {
+			app,
+			dir: o.value("--dir"),
+			server: o.value("--server"),
+			port,
+			build: o.value("--build"),
+			include_env: o.has("--include-env"),
+			include_git: o.has("--include-git"),
+		},
+		place: o.place(),
+		wait: wait(&o)?,
+		json: o.has("--json"),
+	})
+}
+
 /// The one application a command acts on.
 fn app(o: &Opts, usage: &str) -> Result<String, String> {
 	match o.positional.as_slice() {
@@ -693,6 +765,7 @@ pub fn parse(args: Vec<String>) -> Result<Command, String> {
 				json: o.has("--json"),
 			})
 		}
+		"up" => up(rest, usage("up")),
 		"deploy" => {
 			let o = split(
 				rest,

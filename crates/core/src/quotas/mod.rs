@@ -17,7 +17,8 @@
 //!   on its applications, databases and models, and one GPU per model that asks for one. A
 //!   resource without a limit would reserve nothing, so a team that has a CPU or memory limit
 //!   gets the instance's default container limit on what it makes without one ([`required`]).
-//! - **Disk** is what the agents last measured on the team's volumes. Images are shared by all
+//! - **Disk** is what the agents last measured on the team's volumes, and the archives `podkit up`
+//!   keeps. Images are shared by all
 //!   teams on a server and are not counted.
 //! - **Model tokens** and **build minutes** are used up each calendar month (UTC) and start
 //!   again from zero on the 1st.

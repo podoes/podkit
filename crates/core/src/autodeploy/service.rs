@@ -252,6 +252,12 @@ pub async fn save(
 ) -> AppResult<Settings> {
 	authorize(&s.db, user, team, Action::Update, Resource::Application).await?;
 	let app = scope::application(&s.db, team, project, app).await?;
+	if app.source_kind == crate::applications::SourceKind::Upload {
+		return Err(crate::error::ServerError::Validation(
+			"An application deployed with `podkit up` has no auto-deploy: nothing pushes to it."
+				.to_owned(),
+		));
+	}
 	let settings = input.parse()?;
 	let before = super::settings(&s.db, app.id)
 		.await?

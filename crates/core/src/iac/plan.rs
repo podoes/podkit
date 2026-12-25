@@ -523,9 +523,12 @@ pub fn validate_doc(project: &ProjectDoc, refs: &Refs) -> Vec<Issue> {
 		}
 		for (name, app) in &env.apps {
 			let at = format!("{at}.apps.{name}");
-			match (&app.repo, &app.image) {
-				(Some(_), None) | (None, Some(_)) => {}
-				_ => issues.push(Issue::new(&at, "set exactly one of repo and image")),
+			match (&app.repo, &app.image, app.upload) {
+				(Some(_), None, false) | (None, Some(_), false) | (None, None, true) => {}
+				_ => issues.push(Issue::new(
+					&at,
+					"set exactly one of repo, image and upload = true",
+				)),
 			}
 			if !named(&refs.servers, &app.server) {
 				issues.push(Issue::new(

@@ -88,7 +88,20 @@ pub async fn private_entry(
 	if !has_remote_apps {
 		return Ok(None);
 	}
-	let Some(ip) = private_address(db, server.id).await? else {
+	// One proxy has one private listener, whichever row's push sets it up: the address is that
+	// of a row whose applications edges serve.
+	let ip = sqlx::query_scalar::<_, String>(
+		"SELECT s.private_address FROM servers s
+		WHERE s.id = ANY($1) AND s.private_address IS NOT NULL
+		ORDER BY EXISTS (SELECT 1 FROM applications a WHERE a.server_id = s.id
+			AND a.edge_server_id IS NOT NULL AND a.edge_server_id <> a.server_id) DESC, s.id
+		LIMIT 1",
+	)
+	.bind(&host)
+	.fetch_optional(db)
+	.await?
+	.and_then(|a| a.parse::<IpAddr>().ok());
+	let Some(ip) = ip else {
 		return Ok(None);
 	};
 	Ok(Some(PrivateEntry {

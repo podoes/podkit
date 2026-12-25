@@ -630,6 +630,15 @@ fn image_keys(out: &mut String, spec: &DeploySpec) {
 			key(out, "Image", &tag);
 			key(out, "Pull", "never");
 		}
+		Source::Upload { .. } => {
+			let tag = format!("localhost/{}:latest", unit_base(&spec.service));
+			let _ = writeln!(
+				out,
+				"# podkit builds this image from the directory uploaded with `podkit up`. Build it yourself and tag it {tag}."
+			);
+			key(out, "Image", &tag);
+			key(out, "Pull", "never");
+		}
 	}
 }
 

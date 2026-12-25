@@ -24,9 +24,11 @@ use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::applications::SourceKind;
-use podkit_core::applications::service;
+use podkit_core::applications::service::{self, ApplicationView};
 use podkit_core::auth::permission::{Action, Resource};
+use podkit_core::error::ServerError;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
+use podkit_core::projects::Project;
 use podkit_core::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -76,6 +78,20 @@ fn secret_slot(secret: Option<&str>) -> Markup {
 	}
 }
 
+/// The application, unless it has no webhook: `podkit up` deploys it.
+async fn hooked(
+	s: &AppState,
+	ctx: &TeamCtx,
+	project: ProjectId,
+	app: ApplicationId,
+) -> Result<(Project, ApplicationView), Response> {
+	let (project, app) = load(s, ctx, project, app).await?;
+	if app.source_kind == SourceKind::Upload {
+		return Err(error::page(ctx, &ServerError::NotFound));
+	}
+	Ok((project, app))
+}
+
 async fn webhooks_page(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
@@ -83,7 +99,7 @@ async fn webhooks_page(
 	Path((_, project, app)): Path<(TeamId, ProjectId, ApplicationId)>,
 ) -> Result<Markup, Response> {
 	forbid_unless_allowed(&ctx, Tab::Webhooks)?;
-	let (project, app) = load(&s, &ctx, project, app).await?;
+	let (project, app) = hooked(&s, &ctx, project, app).await?;
 	let base = app_url(ctx.team.id, project.id, app.id);
 	let url = format!("{}/webhooks/deploy/{}", origin(&headers), app.id);
 	let rotate = format!("@post({})", js_string(&format!("{base}/webhooks/rotate")));

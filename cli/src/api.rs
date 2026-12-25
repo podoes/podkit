@@ -119,6 +119,26 @@ impl Api {
 		Ok(bytes.into())
 	}
 
+	/// `POST /api/v1{path}` with the `tar.gz` in `file`, `size` bytes long; the JSON answer.
+	///
+	/// # Errors
+	/// When podkit cannot be reached or refuses.
+	pub async fn upload(&self, path: &str, file: tokio::fs::File, size: u64) -> Result<Value> {
+		let req = self
+			.request(Method::POST, path)
+			.header("content-type", "application/gzip")
+			.header("content-length", size)
+			.body(file);
+		let text = self
+			.checked(req)
+			.await?
+			.text()
+			.await
+			.map_err(|e| Fail::new(format!("podkit's answer was cut off: {e}")))?;
+		serde_json::from_str(&text)
+			.map_err(|e| Fail::new(format!("podkit answered something that is not JSON: {e}")))
+	}
+
 	/// `PUT /api/v1{path}` with `content` as the body.
 	///
 	/// # Errors
