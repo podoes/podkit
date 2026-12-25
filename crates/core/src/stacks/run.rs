@@ -20,7 +20,7 @@ use super::{
 use crate::agents::AgentClient;
 use crate::error::ServerError;
 use crate::ids::{StackId, StackServiceId};
-use crate::jobs::{Job, JobFailure, JobKind};
+use crate::jobs::{Job, JobFailure, JobKind, define_agent_failure, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::networks;
 use crate::registries;
@@ -42,25 +42,9 @@ const HEALTH_POLL: Duration = if cfg!(test) {
 	Duration::from_secs(1)
 };
 
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
+define_db_failure!(db_failure, "stack job database error");
 
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("stack job database error: {e}");
-	failed("database error")
-}
-
-/// Keeps the agent's own client-facing messages and hides the rest.
-fn agent_failure(e: ServerError) -> JobFailure {
-	match e {
-		ServerError::Conflict(m) | ServerError::Validation(m) => failed(m),
-		e => {
-			warn!("agent request failed: {e}");
-			failed("server agent unavailable")
-		}
-	}
-}
+define_agent_failure!();
 
 /// Runs one Stack* job.
 ///

@@ -4,6 +4,7 @@
 
 #[cfg(test)]
 mod fail_tests;
+mod failure;
 mod lock;
 pub mod worker;
 
@@ -12,6 +13,8 @@ use sqlx::PgExecutor;
 use crate::ids::{BucketId, DatabaseId, JobId, ServerId, StackId};
 use crate::state::AppState;
 
+pub use failure::JobFailure;
+pub(crate) use failure::{define_agent_failure, define_db_failure, failed};
 pub use lock::LockKey;
 
 /// Declares the enum together with `ALL`, so no kind can be missing from it.
@@ -255,24 +258,6 @@ pub struct Job {
 	pub lock_key: String,
 	pub status: JobStatus,
 	pub error: Option<String>,
-}
-
-/// Why a job did not succeed.
-#[derive(Debug, Clone)]
-pub enum JobFailure {
-	Cancelled,
-	Failed(String),
-}
-
-impl JobFailure {
-	/// What to record: the failure's own words, or `cancelled` for a job the user cancelled.
-	#[must_use]
-	pub fn message<'a>(&'a self, cancelled: &'a str) -> &'a str {
-		match self {
-			Self::Cancelled => cancelled,
-			Self::Failed(message) => message,
-		}
-	}
 }
 
 /// Inserts a queued job and wakes the dispatcher. Jobs sharing a `lock`

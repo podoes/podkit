@@ -27,7 +27,7 @@ use crate::agents::AgentClient;
 use crate::databases::{self, Database};
 use crate::error::ServerError;
 use crate::ids::{BackupId, BackupTargetId, DatabaseId, ProjectId, ServerId, TeamId, UserId};
-use crate::jobs::{self, Job, JobFailure, JobKind, LockKey};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::scope;
 use crate::state::AppState;
@@ -423,14 +423,7 @@ pub async fn purge(state: &AppState, backup: &Backup) -> Result<(), ServerError>
 	Ok(())
 }
 
-pub(crate) fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
-
-pub(crate) fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("backup job database error: {e}");
-	failed("database error")
-}
+define_db_failure!(pub(crate) db_failure, "backup job database error");
 
 /// Everything a Backup or Restore job needs, resolved up front so a missing
 /// piece fails the job before it touches the agent.

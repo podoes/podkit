@@ -28,7 +28,7 @@ use crate::backups::BackupStatus;
 use crate::deployments::{self, Deployment, DeploymentStatus};
 use crate::error::ServerError;
 use crate::ids::{ApplicationId, DrainId, MoveId, TeamId, UserId, VolumeBackupId};
-use crate::jobs::{self, Job, JobFailure, JobKind, LockKey};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::servers::{Server, ServerStatus};
 use crate::state::AppState;
@@ -40,14 +40,7 @@ use crate::{builds, db, scope, volumes};
 const STEP_LIMIT: Duration = Duration::from_hours(1);
 const POLL: Duration = Duration::from_secs(2);
 
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
-
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("move job database error: {e}");
-	failed("database error")
-}
+define_db_failure!(db_failure, "move job database error");
 
 /// Polls `check` until it gives a value, fails, the limit passes or `cancel` fires.
 async fn wait<T, F, Fut>(cancel: &CancellationToken, mut check: F) -> Result<T, JobFailure>

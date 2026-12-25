@@ -19,7 +19,7 @@ use super::{Model, ModelStatus};
 use crate::agents::AgentClient;
 use crate::error::ServerError;
 use crate::ids::ModelId;
-use crate::jobs::{Job, JobFailure, JobKind};
+use crate::jobs::{Job, JobFailure, JobKind, define_agent_failure, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::model_files::ModelFile;
 use crate::servers::{self, Server};
@@ -33,25 +33,9 @@ const MAX_ERROR_CHARS: usize = 4000;
 /// Seconds one readiness request may take.
 const PROBE_TIMEOUT_S: u32 = 5;
 
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
+define_db_failure!(db_failure, "model job database error");
 
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("model job database error: {e}");
-	failed("database error")
-}
-
-/// Keeps the agent's own client-facing messages and hides the rest.
-fn agent_failure(e: ServerError) -> JobFailure {
-	match e {
-		ServerError::Conflict(m) | ServerError::Validation(m) => failed(m),
-		e => {
-			warn!("agent request failed: {e}");
-			failed("server agent unavailable")
-		}
-	}
-}
+define_agent_failure!();
 
 /// Runs one Model* job.
 ///

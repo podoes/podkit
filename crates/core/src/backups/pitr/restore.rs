@@ -20,11 +20,11 @@ use super::{
 };
 use crate::agents::AgentClient;
 use crate::backups::drills::{self, Drill};
-use crate::backups::{call, db_failure, failed, s3};
+use crate::backups::{call, db_failure, s3};
 use crate::databases::run::{data_volume, provision, wal_restore_volume};
 use crate::databases::{self, Database, engines};
 use crate::ids::{DatabaseId, RestoreDrillId};
-use crate::jobs::{Job, JobFailure};
+use crate::jobs::{Job, JobFailure, failed};
 use crate::logs::JobLog;
 use crate::state::AppState;
 

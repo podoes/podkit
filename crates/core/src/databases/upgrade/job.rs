@@ -17,19 +17,12 @@ use crate::backups::{self, drills};
 use crate::databases::run::{data_volume, provision, wal_volume};
 use crate::databases::{self, Database, engines};
 use crate::error::ServerError;
-use crate::jobs::{self, Job, JobFailure, JobKind, LockKey};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::notifications::event::EventKind;
 use crate::state::AppState;
 
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
-
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("upgrade job database error: {e}");
-	failed("database error")
-}
+define_db_failure!(db_failure, "upgrade job database error");
 
 fn agent_failure(e: &ServerError) -> JobFailure {
 	warn!("agent request failed: {e}");

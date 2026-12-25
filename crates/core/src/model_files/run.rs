@@ -11,21 +11,14 @@ use tracing::warn;
 use super::{ModelFile, ModelFileStatus, redact, token};
 use crate::error::ServerError;
 use crate::ids::ModelFileId;
-use crate::jobs::{Job, JobFailure};
+use crate::jobs::{Job, JobFailure, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::servers;
 use crate::state::AppState;
 
 const LOST_CONNECTION: &str = "lost connection to server agent";
 
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
-
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("model download database error: {e}");
-	failed("database error")
-}
+define_db_failure!(db_failure, "model download database error");
 
 /// Runs one download. Running it again for the same model file resumes it.
 ///

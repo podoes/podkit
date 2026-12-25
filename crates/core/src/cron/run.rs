@@ -14,7 +14,7 @@ use super::{CronRun, CronTask, Kind, RunStatus, Trigger, store};
 use crate::applications::{self, Application, SourceKind};
 use crate::error::ServerError;
 use crate::ids::{CronRunId, TeamId};
-use crate::jobs::{Job, JobFailure};
+use crate::jobs::{Job, JobFailure, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::networks::attach::{Home, for_resource};
 use crate::networks::{self, ResourceKind};
@@ -29,14 +29,7 @@ const MAX_LOG_BYTES: usize = 1 << 20;
 const MAX_RETRY_DELAY: Duration = Duration::from_hours(6);
 const LOST_CONNECTION: &str = "lost connection to server agent";
 
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
-
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("cron job database error: {e}");
-	failed("database error")
-}
+define_db_failure!(db_failure, "cron job database error");
 
 /// How the agent's stream ended.
 #[derive(Debug, PartialEq, Eq)]

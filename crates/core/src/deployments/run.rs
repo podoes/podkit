@@ -17,7 +17,7 @@ use crate::dns_providers;
 use crate::error::ServerError;
 use crate::health_gate::machine::{Machine, Signal};
 use crate::ids::{DeploymentId, TeamId};
-use crate::jobs::{Job, JobFailure};
+use crate::jobs::{Job, JobFailure, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::previews::{self, Pin};
 use crate::servers::Server;
@@ -29,14 +29,7 @@ use crate::{
 
 const LOST_CONNECTION: &str = "lost connection to server agent";
 
-pub(super) fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
-
-pub(super) fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("deploy job database error: {e}");
-	failed("database error")
-}
+define_db_failure!(pub(super) db_failure, "deploy job database error");
 
 /// Runs one Deploy job. Every `Err` is mapped onto the deployment row by
 /// the worker (`jobs::fail_target`), so this only moves the row through

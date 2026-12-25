@@ -8,19 +8,12 @@ use tokio_util::sync::CancellationToken;
 use super::{compress, decompress, store};
 use crate::error::ServerError;
 use crate::ids::{ScanId, ServerId};
-use crate::jobs::{Job, JobFailure, JobKind};
+use crate::jobs::{Job, JobFailure, JobKind, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::scope;
 use crate::state::AppState;
 
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
-
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("scan job database error: {e}");
-	failed("database error")
-}
+define_db_failure!(db_failure, "scan job database error");
 
 /// What the person who deployed the image reads when a scan fails.
 fn agent_failure(e: &ServerError) -> JobFailure {

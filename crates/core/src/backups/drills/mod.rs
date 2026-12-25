@@ -22,11 +22,11 @@ use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
-use super::{BackupStatus, call, db_failure, failed, s3};
+use super::{BackupStatus, call, db_failure, s3};
 use crate::databases::{self, Database, DatabaseStatus, engines};
 use crate::error::ServerError;
 use crate::ids::{BackupId, DatabaseId, RestoreDrillId, UserId};
-use crate::jobs::{self, Job, JobFailure, JobKind, LockKey};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey, failed};
 use crate::logs::JobLog;
 use crate::state::AppState;
 

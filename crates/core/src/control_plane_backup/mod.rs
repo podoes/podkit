@@ -17,12 +17,10 @@ use tracing::warn;
 
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
-use crate::backups::{
-	self, BackupStatus, BackupTarget, call, decrypt_secret, failed, find_target, s3,
-};
+use crate::backups::{self, BackupStatus, BackupTarget, call, decrypt_secret, find_target, s3};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{BackupTargetId, ControlPlaneBackupId, ServerId, UserId};
-use crate::jobs::{self, Job, JobFailure, JobKind, LockKey};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey, failed};
 use crate::logs::JobLog;
 use crate::quotas::service::is_instance_admin;
 use crate::servers;
