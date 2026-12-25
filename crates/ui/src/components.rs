@@ -81,7 +81,7 @@ pub use field::{
 	error_text, help_text, invalid_text, password_field, reveal_button, select_field, signal_error,
 	switch_field, text_field, textarea_field,
 };
-pub use icon::{icon, icon_with};
+pub use icon::{glyph, icon, icon_with};
 pub use image_logo::{Priority, image_logo};
 pub use kbd::{kbd, kbd_combo};
 pub use layout_kit::{
