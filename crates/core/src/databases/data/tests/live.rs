@@ -412,7 +412,8 @@ SQL");
 			"MYSQL_PASSWORD=secret",
 			"MYSQL_DATABASE=podkit",
 		],
-		"MYSQL_PWD=secret mysql -h127.0.0.1 -uroot -e 'SELECT 1'",
+		// The port is only the real server's, and its socket opens a moment later.
+		"export MYSQL_PWD=secret; mysql -h127.0.0.1 -uroot -e 'SELECT 1' && mysql -uroot -e 'SELECT 1'",
 	)
 	.await;
 	let (ok, out) = mysql.sh(r#"MYSQL_PWD=secret mysql -upodkit podkit <<'SQL'
