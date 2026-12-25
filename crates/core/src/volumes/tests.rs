@@ -9,6 +9,8 @@ use axum::routing::delete;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
+use crate::ids::{ApplicationId, VolumeId};
+use crate::jobs::LockKey;
 use crate::state::AppState;
 use crate::tests::{call, db_test, join_by_invite, server_id, state, user_with_team};
 
@@ -432,9 +434,6 @@ async fn a_job_on_a_volume_and_a_deploy_of_any_mounter_never_run_together(db: Pg
 	for app in [web, worker] {
 		assert_eq!(fx.attach(app, data, "/d", false).await.0, StatusCode::OK);
 	}
-	use crate::ids::{ApplicationId, VolumeId};
-	use crate::jobs::LockKey;
-
 	let server = crate::ids::ServerId(fx.server);
 	for (kind, lock) in [
 		(

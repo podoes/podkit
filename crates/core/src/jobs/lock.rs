@@ -37,6 +37,7 @@ pub enum LockKey {
 		restart: i64,
 		server: ServerId,
 	},
+	/// One for all of them, so two backups never write at once.
 	ControlPlaneBackup,
 }
 

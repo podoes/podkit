@@ -28,8 +28,6 @@ use crate::state::AppState;
 
 pub use routes::router;
 
-/// Jobs sharing this key never run together, so two backups never write at once.
-
 /// The one settings row.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Settings {

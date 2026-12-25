@@ -82,6 +82,7 @@ struct Case {
 	cancelled: (&'static str, Option<&'static str>),
 }
 
+#[allow(clippy::too_many_lines, reason = "one arm per job kind")]
 fn case(kind: JobKind) -> Case {
 	let case = |target, read, failed: (_, _), cancelled: (_, _)| Case {
 		target,
