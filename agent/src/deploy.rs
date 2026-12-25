@@ -283,6 +283,10 @@ async fn execute(
 		.map(str::to_owned)
 		.collect();
 	crate::sources::preflight(&podman, &spec.volumes, &replaced).await?;
+	// Before anything is retired or started: a volume that serves unrecorded could be deleted.
+	crate::upgrade::mark_served(&ctx.data_dir, &spec.volumes)
+		.await
+		.map_err(|e| format!("cannot record the data volume: {e}"))?;
 	for name in existing.iter().filter_map(crate::podman::summary_name) {
 		if names.iter().any(|n| retires_first(spec.strategy, name, n)) {
 			retire(&podman, &ctx.supervisor, name, true).await;

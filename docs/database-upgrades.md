@@ -42,6 +42,15 @@ The old volume is not written again after the switch and is kept for 7 days. It 
 
 The API: `GET …/databases/{id}/upgrade`, `POST …/upgrade/preflight` and `POST …/upgrade` with `{"version": "18"}` (and `"acknowledge_warnings": true`), `POST …/upgrade/rollback` with `{"confirm": "<name>"}`, `DELETE …/upgrade/kept-copy`. The permissions are `database_upgrade`: create to upgrade, read to look, update to roll back, delete to remove the kept copy.
 
+## After restoring podkit's own database
+
+The restored records can be older than the server. The server records which data volume each database last ran from, and podkit does not delete a volume clients have written to on the word of those records.
+
+- **Backup taken during an upgrade.** The database runs the version the server ran last. The upgrade page shows *Upgraded* or *Rolled back*, and the other copy is kept for 7 days.
+- **Backup from before a roll back.** **Roll back** on the upgrade page returns to the data you had rolled back to.
+- **Kept copy the server ran last.** It is not deleted, and the upgrade page says so.
+- **Backup from before the upgrade.** podkit knows nothing of the upgrade and runs the old version on the old volume. What was written since is in `podkit-db-{id}-data-g{n}` on the server (`podman volume ls`), which podkit never deletes. To read it, run `podman run -d --name rescue -v podkit-db-{id}-data-g{n}:/var/lib/postgresql docker.io/library/postgres:18-alpine`, then `podman exec rescue pg_dumpall -U <user> > rescue.sql`. If the old volume was removed after its 7 days, the old version starts empty: load that dump into it.
+
 ## Point-in-time recovery
 
 A new cluster starts a new WAL archive, under `pitr/db-{id}/g{n}/` in the backup target, with a base backup taken right after the upgrade. A restore to a time uses the archive of the version that runs, so it cannot go back before the upgrade.

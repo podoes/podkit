@@ -303,6 +303,20 @@ pub struct UpgradeProbe {
 pub const UPGRADE_TARGET_EXISTS: &str =
 	"the volume of the new version exists already and may hold newer data: it was left as it is";
 
+/// The agent's answer to `DELETE /v1/volumes/{name}?unless=..` when the database has served
+/// from the volume in the way `unless` names. It deleted nothing.
+pub const VOLUME_KEPT: &str = "the database has served from this volume: it was left on the server";
+
+/// `GET /v1/database-upgrades/{database}?volume=..` response: what the server itself knows of a
+/// database's data volumes, which a restored control plane cannot.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct DatabaseVolumes {
+	/// The data volumes a server of the database was started on for clients, the latest last.
+	pub served: Vec<String>,
+	/// Whether the volume asked about is there.
+	pub exists: bool,
+}
+
 /// `POST /v1/database-upgrades` body: copy `old_volume` into the new, empty `new_volume` of the
 /// new major. The database's containers are stopped and removed first; the old volume is left
 /// as it is. The answer is a stream ending in [`Event::Done`] once every row count and sequence

@@ -9,8 +9,12 @@
 //! A run that fails removes its two containers. One that is cut off (the agent or the control
 //! plane dies) leaves them; [`clear`] removes them, and nothing else may start a server on
 //! either volume before it has.
+//!
+//! [`mark_served`] records on this server which volumes a database has served clients from,
+//! so a control plane restored from a backup cannot have one deleted as if it had not.
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -43,6 +47,102 @@ fn source_name(database: i64) -> String {
 
 fn target_name(database: i64) -> String {
 	format!("{NAME_PREFIX}dst-{database}")
+}
+
+// --- volumes that served ---
+
+/// The database of a data volume, `podkit-db-{id}-data[-g{n}]`.
+fn database_of(volume: &str) -> Option<i64> {
+	let (id, rest) = volume.strip_prefix("podkit-db-")?.split_once('-')?;
+	rest.starts_with("data").then(|| id.parse().ok())?
+}
+
+fn served_file(data_dir: &Path, database: i64) -> PathBuf {
+	data_dir
+		.join("served-volumes")
+		.join(format!("db-{database}"))
+}
+
+/// The data volumes the database has served from, the latest last.
+///
+/// # Errors
+/// The record cannot be read.
+pub async fn served(data_dir: &Path, database: i64) -> std::io::Result<Vec<String>> {
+	match tokio::fs::read_to_string(served_file(data_dir, database)).await {
+		Ok(text) => Ok(text.lines().map(str::to_owned).collect()),
+		Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+		Err(e) => Err(e),
+	}
+}
+
+async fn write_served(data_dir: &Path, database: i64, volumes: &[String]) -> std::io::Result<()> {
+	let path = served_file(data_dir, database);
+	if let Some(dir) = path.parent() {
+		tokio::fs::create_dir_all(dir).await?;
+	}
+	crate::supervisor::write_atomic(&path, volumes.join("\n").as_bytes()).await
+}
+
+/// Records the data volumes among `volumes` as served from. Called before a database's own
+/// container starts; the two temporary servers of an upgrade serve nobody.
+///
+/// # Errors
+/// The record cannot be read or written.
+pub async fn mark_served(data_dir: &Path, volumes: &[proto::VolumeMount]) -> std::io::Result<()> {
+	for volume in volumes {
+		let Some(database) = database_of(&volume.name) else {
+			continue;
+		};
+		let mut record = served(data_dir, database).await?;
+		if record.last() != Some(&volume.name) {
+			record.retain(|v| *v != volume.name);
+			record.push(volume.name.clone());
+			write_served(data_dir, database, &record).await?;
+		}
+	}
+	Ok(())
+}
+
+/// Which earlier use of a volume stops its deletion.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Unless {
+	/// The database has ever served from it.
+	Served,
+	/// It is the one the database served from last.
+	Serving,
+}
+
+/// Whether `volume` may not be deleted.
+///
+/// # Errors
+/// The record cannot be read.
+pub async fn keeps(data_dir: &Path, volume: &str, unless: Unless) -> std::io::Result<bool> {
+	let Some(database) = database_of(volume) else {
+		return Ok(false);
+	};
+	let record = served(data_dir, database).await?;
+	Ok(match unless {
+		Unless::Served => record.iter().any(|v| v == volume),
+		Unless::Serving => record.last().is_some_and(|v| v == volume),
+	})
+}
+
+/// Drops a deleted volume from the record.
+///
+/// # Errors
+/// The record cannot be read or written.
+pub async fn forget_served(data_dir: &Path, volume: &str) -> std::io::Result<()> {
+	let Some(database) = database_of(volume) else {
+		return Ok(());
+	};
+	let mut record = served(data_dir, database).await?;
+	let before = record.len();
+	record.retain(|v| v != volume);
+	if record.len() < before {
+		write_served(data_dir, database, &record).await?;
+	}
+	Ok(())
 }
 
 /// The runs in progress, by database.
@@ -985,6 +1085,63 @@ SQL",
 			"psql -At -U podkit -d podkit -c 'SELECT count(*) FROM t'",
 		);
 		assert_eq!(out.trim(), "2");
+	}
+
+	#[tokio::test]
+	async fn a_volume_that_served_is_not_deleted_and_the_record_survives() {
+		use axum::extract::{Path as UrlPath, Query, State};
+		let dir = tempfile::tempdir().unwrap();
+		let mount = |name: &str| proto::VolumeMount {
+			name: name.to_owned(),
+			path: "/data".to_owned(),
+			read_only: false,
+			source: proto::VolumeSource::default(),
+		};
+		let (old, new) = ("podkit-db-7-data", "podkit-db-7-data-g3");
+		mark_served(dir.path(), &[mount(old), mount("podkit-db-7-wal")])
+			.await
+			.unwrap();
+		assert!(!keeps(dir.path(), new, Unless::Served).await.unwrap());
+		mark_served(dir.path(), &[mount(new)]).await.unwrap();
+		assert_eq!(served(dir.path(), 7).await.unwrap(), [old, new]);
+		assert!(!keeps(dir.path(), old, Unless::Serving).await.unwrap());
+		mark_served(dir.path(), &[mount(old)]).await.unwrap();
+
+		// An agent started again on the same data directory. The socket is no Podman: a
+		// refusal comes before anything is asked of it.
+		let socket = dir.path().join("podman.sock");
+		let _listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+		let socket = socket.display().to_string();
+		outbound::install_ring_provider();
+		let docker = Docker::connect_with_unix(&socket, 1, bollard::API_DEFAULT_VERSION).unwrap();
+		let supervisor =
+			crate::supervisor::Supervisor::start(Podman::new(docker.clone()), dir.path()).await;
+		let ctx = Arc::new(Ctx {
+			docker,
+			data_dir: dir.path().to_path_buf(),
+			podman_socket: socket,
+			supervisor,
+			http: reqwest::Client::new(),
+		});
+		for (volume, unless) in [(new, Unless::Served), (old, Unless::Serving)] {
+			let refused = crate::routes::delete_volume(
+				State(ctx.clone()),
+				UrlPath(volume.to_owned()),
+				Query(crate::routes::DeleteVolumeQuery {
+					unless: Some(unless),
+				}),
+			)
+			.await
+			.unwrap_err();
+			assert_eq!(
+				(refused.status.as_u16(), refused.message.as_str()),
+				(409, proto::VOLUME_KEPT),
+				"{volume}"
+			);
+		}
+		assert!(!keeps(dir.path(), new, Unless::Serving).await.unwrap());
+		forget_served(dir.path(), new).await.unwrap();
+		assert!(!keeps(dir.path(), new, Unless::Served).await.unwrap());
 	}
 
 	#[test]
