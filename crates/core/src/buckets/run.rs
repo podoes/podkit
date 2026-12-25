@@ -6,7 +6,7 @@ use std::time::Duration;
 use axum::http::Method;
 use futures_util::StreamExt;
 use proto::bucket::{BucketSetup, BucketState, FEATURE_BUCKETS};
-use proto::{Event, Stream};
+use proto::{ContainerInfo, ContainerState, Event, Stream};
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
@@ -81,6 +81,36 @@ pub(crate) async fn client(s: &AppState, bucket: &Bucket) -> AppResult<AgentClie
 	Ok(client)
 }
 
+/// The bucket's container when its engine writes to the data volume. A bucket that is not
+/// `running` can still have one, left by a failed restart.
+pub(crate) async fn writer(client: &AgentClient, bucket: &Bucket) -> AppResult<Option<String>> {
+	let Some(container) = bucket.container_id.as_deref() else {
+		return Ok(None);
+	};
+	let writes = match bucket.status {
+		BucketStatus::Running => true,
+		BucketStatus::Stopped | BucketStatus::Deleting => false,
+		// Asked, so that one that is gone is not "started again" afterwards.
+		BucketStatus::Pending | BucketStatus::Failed => {
+			let listed: Vec<ContainerInfo> = client
+				.json(
+					Method::GET,
+					&format!("/v1/containers?prefix=podkit-bucket-{}-", bucket.id),
+					None::<&()>,
+				)
+				.await?;
+			listed.iter().any(|c| {
+				c.id == container
+					&& matches!(
+						c.state,
+						ContainerState::Running | ContainerState::Restarting
+					)
+			})
+		}
+	};
+	Ok(writes.then(|| container.to_owned()))
+}
+
 /// Makes the running engine match the row, and records what it holds.
 pub(crate) async fn configure(
 	s: &AppState,
@@ -120,6 +150,9 @@ async fn set_status(
 		.map(|_| ())
 }
 
+/// What the row says of a change that did not reach the engine.
+const NOT_APPLIED: &str = "The engine was not updated, so earlier keys and settings may still work";
+
 /// Records on the row why a job of it did not succeed.
 pub(crate) async fn fail(
 	s: &AppState,
@@ -130,6 +163,11 @@ pub(crate) async fn fail(
 	let message = match failure {
 		JobFailure::Cancelled => "cancelled",
 		JobFailure::Failed(m) => m.as_str(),
+	};
+	let message = if kind == JobKind::BucketConfigure {
+		format!("{NOT_APPLIED}: {message}")
+	} else {
+		message.to_owned()
 	};
 	// A change that did not reach a running engine leaves it running as it was.
 	let status = (kind != JobKind::BucketConfigure).then_some(BucketStatus::Failed);
@@ -169,14 +207,22 @@ pub(crate) async fn run(
 	let client = s.agents.client(s, &server).await.map_err(agent_failure)?;
 	match job.kind {
 		JobKind::BucketDeploy => {
-			check_agent(&client, &server).await.map_err(agent_failure)?;
-			deploy(s, job, cancel, log, &bucket, &client).await
+			let deployed = match check_agent(&client, &server).await {
+				Ok(()) => deploy(s, job, cancel, log, &bucket, &client).await,
+				Err(e) => Err(agent_failure(e)),
+			};
+			match deployed {
+				Err(failure) => Err(close_access(s, &client, id, failure).await),
+				Ok(()) => Ok(()),
+			}
 		}
 		JobKind::BucketConfigure => {
+			// Not only a `running` row: a restart that failed before it replaced the
+			// container leaves the old engine serving.
 			let Some(container) = bucket
 				.container_id
 				.as_deref()
-				.filter(|_| bucket.status == BucketStatus::Running)
+				.filter(|_| bucket.status != BucketStatus::Stopped)
 			else {
 				// Its next start sets the engine up from the row.
 				return Ok(());
@@ -185,9 +231,16 @@ pub(crate) async fn run(
 			configure(s, &client, &bucket, container)
 				.await
 				.map_err(agent_failure)?;
-			set_status(s, id, BucketStatus::Running, None)
-				.await
-				.map_err(|e| db_failure(&e))
+			sqlx::query(
+				"UPDATE buckets SET status_message = NULL
+				WHERE id = $1 AND (status = 'running' OR starts_with(status_message, $2))",
+			)
+			.bind(id)
+			.bind(NOT_APPLIED)
+			.execute(&s.db)
+			.await
+			.map_err(|e| db_failure(&e))?;
+			Ok(())
 		}
 		JobKind::BucketStop => {
 			if let Some(container) = bucket.container_id.as_deref() {
@@ -196,6 +249,11 @@ pub(crate) async fn run(
 					.await
 					.map_err(agent_failure)?;
 			}
+			sqlx::query("UPDATE buckets SET former_domain = NULL WHERE id = $1")
+				.bind(id)
+				.execute(&s.db)
+				.await
+				.map_err(|e| db_failure(&e))?;
 			set_status(s, id, BucketStatus::Stopped, None)
 				.await
 				.map_err(|e| db_failure(&e))
@@ -259,16 +317,71 @@ async fn deploy(
 	log.push(Stream::System, "setting up the bucket and its keys")
 		.await;
 	// Read again: the keys may have changed while the image was pulled.
-	let bucket = super::find(&s.db, bucket.id)
+	let current = super::find(&s.db, bucket.id)
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("storage bucket not found"))?;
-	configure(s, client, &bucket, &container)
+	configure(s, client, &current, &container)
 		.await
 		.map_err(agent_failure)?;
+	// The routes are those of the row the spec was built from: a change since then has a
+	// deploy of its own queued.
+	sqlx::query(
+		"UPDATE buckets SET former_domain = NULL
+		WHERE id = $1 AND public = $2 AND domain IS NOT DISTINCT FROM $3 AND public_prefix = $4",
+	)
+	.bind(bucket.id)
+	.bind(bucket.public)
+	.bind(&bucket.domain)
+	.bind(&bucket.public_prefix)
+	.execute(&s.db)
+	.await
+	.map_err(|e| db_failure(&e))?;
 	set_status(s, bucket.id, BucketStatus::Running, None)
 		.await
 		.map_err(|e| db_failure(&e))
+}
+
+/// After a deploy that failed while public access was being moved or closed: removes the
+/// engine that may still serve the old routes.
+async fn close_access(
+	s: &AppState,
+	client: &AgentClient,
+	id: BucketId,
+	failure: JobFailure,
+) -> JobFailure {
+	match super::find(&s.db, id).await {
+		Ok(Some(bucket)) if bucket.former_domain.is_some() => {}
+		_ => return failure,
+	}
+	let removed = client
+		.send(
+			Method::DELETE,
+			&format!("/v1/services/{}", super::service_name(id)),
+		)
+		.await;
+	let outcome = match removed {
+		Ok(()) => {
+			if let Err(e) = sqlx::query(
+				"UPDATE buckets SET former_domain = NULL, container_id = NULL WHERE id = $1",
+			)
+			.bind(id)
+			.execute(&s.db)
+			.await
+			{
+				return db_failure(&e);
+			}
+			"The bucket's engine was removed, so that the old public access is closed: restart it to bring it back"
+		}
+		Err(e) => {
+			warn!(bucket = id.0, "removing the engine failed: {e}");
+			"The old public access is still open: stop the bucket once its server answers"
+		}
+	};
+	match failure {
+		JobFailure::Cancelled => JobFailure::Cancelled,
+		JobFailure::Failed(m) => failed(format!("{m}. {outcome}")),
+	}
 }
 
 /// Removes the container and the row. With `purge` the data volume goes too; without it the

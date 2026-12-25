@@ -16,7 +16,7 @@ use crate::ids::{
 	BackupTargetId, BucketId, EnvironmentId, ProjectId, ServerId, TeamId, UserId, VolumeId,
 	VolumeSourceId,
 };
-use crate::jobs::JobKind;
+use crate::jobs::{self, JobKind, JobStatus};
 use crate::projects::overview::ResourceKind;
 use crate::quotas::QuotaKind;
 use crate::quotas::service::Need;
@@ -336,14 +336,18 @@ async fn free_volume(
 	if volume.kind != VolumeKind::Data || claimed {
 		return Err(validation("pick a data volume that is not being deleted"));
 	}
-	let mounted: bool =
-		sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM volume_mounts WHERE volume_id = $1)")
-			.bind(id)
-			.fetch_one(conn)
-			.await?;
+	let mounted: bool = sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM volume_mounts WHERE volume_id = $1)
+			OR EXISTS (SELECT 1 FROM sandboxes
+				WHERE NOT removed AND workspace->>'kind' = 'volume'
+					AND workspace->>'volume_id' = $1::TEXT)",
+	)
+	.bind(id)
+	.fetch_one(conn)
+	.await?;
 	if mounted {
 		return Err(conflict(format!(
-			"{} is mounted by an application: a bucket needs a volume of its own",
+			"{} is mounted by an application or a sandbox: a bucket needs a volume of its own",
 			volume.label
 		)));
 	}
@@ -365,6 +369,10 @@ pub async fn create(
 ) -> AppResult<Bucket> {
 	let db = &s.db;
 	authorize(db, user, team, Action::Create, Resource::Bucket).await?;
+	// Its objects become readable with the new bucket's keys.
+	if new.volume_id.is_some() {
+		authorize(db, user, team, Action::Read, Resource::Volume).await?;
+	}
 	let project = scope::project(db, team, project).await?.id;
 	let environment = environments::service::resolve(db, team, project, new.environment_id).await?;
 	let name = new.name.trim().to_owned();
@@ -393,52 +401,15 @@ pub async fn create(
 			"a storage bucket with that name already exists in this environment",
 		));
 	}
-	let server = match (new.volume_id, new.source_id) {
-		(Some(volume), _) => volumes::service::scoped(db, team, project, volume)
-			.await?
-			.server_id
-			.ok_or_else(|| validation("a bucket keeps its data on a data volume"))?,
-		(None, Some(source)) => {
-			sqlx::query_scalar("SELECT server_id FROM volume_sources WHERE id = $1")
-				.bind(source)
-				.fetch_optional(db)
-				.await?
-				.ok_or(ServerError::NotFound)?
-		}
-		(None, None) => new
-			.server_id
-			.ok_or_else(|| validation("choose the server the bucket runs on"))?,
-	};
-	// Asked now, so that an old agent is said before anything is made.
-	let server = scope::placeable_server(db, team, server).await?;
-	run::check_agent(&s.agents.client(s, &server).await?, &server).await?;
-
+	let server = data_server(s, team, project, &new).await?;
 	let made = match new.volume_id {
 		Some(_) => None,
-		None => Some(
-			volumes::service::create_volume(
-				s,
-				user,
-				team,
-				project,
-				volumes::service::NewStandalone {
-					environment_id: Some(environment),
-					name: format!("{name}-data"),
-					kind: VolumeKind::Data,
-					server_id: Some(server.id),
-					content: None,
-					source_id: new.source_id,
-					subpath: new.subpath.clone(),
-					size_mb: None,
-				},
-			)
-			.await?
-			.id,
-		),
+		None => {
+			Some(make_volume(s, user, team, project, environment, &name, server.id, &new).await?)
+		}
 	};
-	let volume = match made.or(new.volume_id) {
-		Some(id) => id,
-		None => return Err(ServerError::Internal),
+	let Some(volume) = made.or(new.volume_id) else {
+		return Err(ServerError::Internal);
 	};
 	let row = insert(
 		s,
@@ -480,6 +451,84 @@ pub async fn create(
 	)
 	.await;
 	Ok(bucket)
+}
+
+/// The server the bucket's data is, or will be, on, once its agent can run buckets. Asked before
+/// anything is made, so that an old agent is said first.
+async fn data_server(
+	s: &AppState,
+	team: TeamId,
+	project: ProjectId,
+	new: &NewBucket,
+) -> AppResult<servers::Server> {
+	let db = &s.db;
+	let server = match (new.volume_id, new.source_id) {
+		(Some(volume), _) => volumes::service::scoped(db, team, project, volume)
+			.await?
+			.server_id
+			.ok_or_else(|| validation("a bucket keeps its data on a data volume"))?,
+		(None, Some(source)) => {
+			sqlx::query_scalar("SELECT server_id FROM volume_sources WHERE id = $1")
+				.bind(source)
+				.fetch_optional(db)
+				.await?
+				.ok_or(ServerError::NotFound)?
+		}
+		(None, None) => new
+			.server_id
+			.ok_or_else(|| validation("choose the server the bucket runs on"))?,
+	};
+	let server = scope::placeable_server(db, team, server).await?;
+	run::check_agent(&s.agents.client(s, &server).await?, &server).await?;
+	Ok(server)
+}
+
+/// The new data volume of bucket `name`.
+#[allow(clippy::too_many_arguments, reason = "what `create` already resolved")]
+async fn make_volume(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	environment: EnvironmentId,
+	name: &str,
+	server: ServerId,
+	new: &NewBucket,
+) -> AppResult<VolumeId> {
+	// A volume name has 60 characters, and a deleted bucket leaves its volume under its own.
+	let mut label = format!("{}-data", &name[..name.len().min(55)]);
+	let held: bool = sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM volumes WHERE environment_id = $1 AND label = $2)",
+	)
+	.bind(environment)
+	.bind(&label)
+	.fetch_one(&s.db)
+	.await?;
+	if held {
+		label = format!(
+			"{}-data-{}",
+			&name[..name.len().min(46)],
+			crypto::token::generate_token(4)
+		);
+	}
+	let volume = volumes::service::create_volume(
+		s,
+		user,
+		team,
+		project,
+		volumes::service::NewStandalone {
+			environment_id: Some(environment),
+			name: label,
+			kind: VolumeKind::Data,
+			server_id: Some(server),
+			content: None,
+			source_id: new.source_id,
+			subpath: new.subpath.clone(),
+			size_mb: None,
+		},
+	)
+	.await?;
+	Ok(volume.id)
 }
 
 async fn insert(
@@ -592,8 +641,8 @@ pub async fn power(
 }
 
 /// Makes a new key pair; needs `update bucket`. The old pair stops working as soon as the
-/// engine is told, which is at once for a running bucket; applications that refer to the keys
-/// get the new ones at their next deploy.
+/// engine is told, which is at once for an engine that runs; a failure to tell it is shown on
+/// the bucket. Applications that refer to the keys get the new ones at their next deploy.
 ///
 /// # Errors
 /// `Forbidden`, `NotFound`, or the database fails.
@@ -655,8 +704,8 @@ fn check_prefix(prefix: &str) -> AppResult<String> {
 	Ok(format!("{}/", &prefix[1..]))
 }
 
-/// The hostname, once it may serve this bucket.
-async fn check_domain(s: &AppState, bucket: &Bucket, team: TeamId, domain: &str) -> AppResult<()> {
+/// What a public domain must be before it is claimed.
+async fn check_domain(s: &AppState, bucket: &Bucket, domain: &str) -> AppResult<()> {
 	if !validate::hostname(domain) {
 		return Err(validation("invalid hostname"));
 	}
@@ -671,19 +720,6 @@ async fn check_domain(s: &AppState, bucket: &Bucket, team: TeamId, domain: &str)
 			"that is the dashboard's own address: uploaded files must not share its origin",
 		));
 	}
-	let used: bool = sqlx::query_scalar(
-		"SELECT EXISTS (SELECT 1 FROM custom_domains WHERE hostname = $1)
-			OR EXISTS (SELECT 1 FROM stack_services WHERE domain = $1)
-			OR EXISTS (SELECT 1 FROM buckets WHERE domain = $1 AND id <> $2)",
-	)
-	.bind(domain)
-	.bind(bucket.id)
-	.fetch_one(&s.db)
-	.await?;
-	if used {
-		return Err(ServerError::DomainTaken);
-	}
-	crate::domains::check_other_teams_wildcards(&s.db, team, bucket.server_id, domain).await?;
 	let ingress = servers::ingress_of(s, bucket.server_id).await?;
 	if ingress.acme_email.is_none() {
 		return Err(validation(
@@ -718,7 +754,7 @@ pub async fn expose(
 				Public::Read => check_prefix(&exposure.prefix)?,
 				_ => String::new(),
 			};
-			check_domain(s, &bucket, team, &domain).await?;
+			check_domain(s, &bucket, &domain).await?;
 			(Some(domain), prefix)
 		}
 	};
@@ -730,20 +766,42 @@ pub async fn expose(
 			names.join(", ")
 		)));
 	}
-	sqlx::query("UPDATE buckets SET public = $2, domain = $3, public_prefix = $4 WHERE id = $1")
-		.bind(id)
-		.bind(exposure.public)
-		.bind(&domain)
-		.bind(&prefix)
-		.execute(&s.db)
-		.await
-		.map_err(|e| {
-			if is_unique_violation(&e, DOMAIN_CONSTRAINT) {
-				ServerError::DomainTaken
-			} else {
-				e.into()
-			}
-		})?;
+	let mut tx = s.db.begin().await?;
+	if let Some(domain) = &domain {
+		crate::domains::claim_host(
+			&s.db,
+			&mut tx,
+			team,
+			bucket.server_id,
+			domain,
+			crate::domains::Claimant::Bucket(id),
+		)
+		.await?;
+	}
+	// The engine keeps its routes until the deploy below has replaced it.
+	sqlx::query(
+		"UPDATE buckets SET public = $2, domain = $3, public_prefix = $4,
+			former_domain = CASE
+				WHEN status <> 'stopped' AND public <> 'off'
+					AND (public, domain, public_prefix) IS DISTINCT FROM ($2, $3, $4)
+				THEN COALESCE(former_domain, domain)
+				ELSE former_domain END
+		WHERE id = $1",
+	)
+	.bind(id)
+	.bind(exposure.public)
+	.bind(&domain)
+	.bind(&prefix)
+	.execute(&mut *tx)
+	.await
+	.map_err(|e| {
+		if is_unique_violation(&e, DOMAIN_CONSTRAINT) {
+			ServerError::DomainTaken
+		} else {
+			e.into()
+		}
+	})?;
+	tx.commit().await?;
 	if bucket.status != BucketStatus::Stopped {
 		queue(s, JobKind::BucketDeploy, &bucket).await?;
 	}
@@ -790,14 +848,9 @@ pub async fn backup_target(
 			"backups reach the bucket at a domain: turn on public access to the whole S3 API first",
 		));
 	};
-	let Some(container) = bucket
-		.container_id
-		.as_deref()
-		.filter(|_| bucket.status == BucketStatus::Running)
-	else {
+	if bucket.status != BucketStatus::Running {
 		return Err(conflict("the bucket is not running"));
-	};
-	let client = run::client(s, &bucket).await?;
+	}
 	let port = servers::ingress_of(s, bucket.server_id).await?.https_port;
 	let endpoint = match port {
 		443 => format!("https://{domain}"),
@@ -841,7 +894,7 @@ pub async fn backup_target(
 		}
 	})?;
 	let usable = async {
-		run::configure(s, &client, &bucket, container).await?;
+		configured_by_job(s, &bucket).await?;
 		s3::probe(&s.outbound, &target, &secret).await.map_err(|e| {
 			tracing::warn!(bucket = bucket.id.0, "backup target test failed: {e}");
 			conflict(format!(
@@ -876,6 +929,38 @@ pub async fn backup_target(
 	)
 	.await;
 	Ok(target)
+}
+
+/// Has the engine set up from the row by a job, which alone holds the volume's lock, and waits
+/// for it.
+async fn configured_by_job(s: &AppState, bucket: &Bucket) -> AppResult<()> {
+	const POLL: std::time::Duration = std::time::Duration::from_millis(200);
+	run::enqueue(s, JobKind::BucketConfigure, bucket).await?;
+	// Ours, or one queued since: it reads the same rows.
+	let job = jobs::latest_for(&s.db, JobKind::BucketConfigure, bucket.id.0)
+		.await?
+		.ok_or(ServerError::Internal)?
+		.id;
+	// Three minutes: a backup of the data may hold the lock.
+	for _ in 0..900 {
+		let (status, error): (JobStatus, Option<String>) =
+			sqlx::query_as("SELECT status, error FROM jobs WHERE id = $1")
+				.bind(job)
+				.fetch_one(&s.db)
+				.await?;
+		match status {
+			JobStatus::Succeeded => return Ok(()),
+			JobStatus::Failed | JobStatus::Cancelled => {
+				return Err(conflict(
+					error.unwrap_or_else(|| "the bucket could not be set up".to_owned()),
+				));
+			}
+			JobStatus::Queued | JobStatus::Running => tokio::time::sleep(POLL).await,
+		}
+	}
+	Err(conflict(
+		"the bucket is busy, for example with a backup of its data: try again later",
+	))
 }
 
 /// What deleting a bucket takes with it.

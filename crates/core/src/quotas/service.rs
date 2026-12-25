@@ -229,7 +229,7 @@ pub async fn used(
 		QuotaKind::DiskMb => {
 			// The latest volume size of each resource, if it was measured in the last day, what
 			// request logs take, the second copy an upgraded database keeps, and the size limit
-			// of each storage bucket.
+			// of each storage bucket, or what it holds when that is more.
 			"WITH res AS (
 				SELECT 'application'::text AS kind, a.id AS rid FROM applications a JOIN projects p ON p.id = a.project_id WHERE p.team_id = $1
 				UNION ALL SELECT 'database', d.id FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
@@ -244,7 +244,7 @@ pub async fn used(
 				UNION ALL
 				SELECT q.bytes FROM request_logs q JOIN res r ON r.kind = 'application' AND r.rid = q.application_id
 				UNION ALL
-				SELECT b.size_limit_mb::bigint * 1048576 FROM buckets b
+				SELECT GREATEST(b.size_limit_mb::bigint * 1048576, b.used_bytes) FROM buckets b
 				JOIN environments e ON e.id = b.environment_id
 				JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1
 				UNION ALL

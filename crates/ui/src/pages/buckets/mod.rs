@@ -325,11 +325,11 @@ fn status_region(ctx: &TeamCtx, project: ProjectId, detail: &Detail) -> Markup {
 	let in_flight = matches!(
 		bucket.status,
 		BucketStatus::Pending | BucketStatus::Deleting
-	);
+	) || (bucket.former_domain.is_some() && bucket.status != BucketStatus::Failed);
 	let actions = html! {
 		@if ctx.perms.can(Action::Update, Resource::Bucket) && bucket.status != BucketStatus::Deleting {
 			(action_button("Restart", "refresh-cw", &format!("{base}/restart"), None))
-			@if bucket.status == BucketStatus::Running {
+			@if bucket.status != BucketStatus::Stopped {
 				(action_button("Stop", "square", &format!("{base}/stop"), Some("Stop the bucket? Applications cannot reach it until it is restarted.")))
 			}
 		}
@@ -350,7 +350,9 @@ fn status_region(ctx: &TeamCtx, project: ProjectId, detail: &Detail) -> Markup {
 				&status_badge(ResourceStatus::Bucket(bucket.status), false),
 				&html! {
 					span {
-						@if bucket.public == Public::Off { "Private, environment network only" } @else { "Public at " (bucket.domain.as_deref().unwrap_or_default()) }
+						@if let Some(former) = &bucket.former_domain { "Still public at " (former) ": the change is not applied yet" }
+						@else if bucket.public == Public::Off { "Private, environment network only" }
+						@else { "Public at " (bucket.domain.as_deref().unwrap_or_default()) }
 					}
 					span {
 						"data on volume "
@@ -941,7 +943,13 @@ async fn rotate(
 	Path((_, project, id)): OnePath,
 ) -> Response {
 	let result = buckets::rotate(&s, ctx.user.id, ctx.team.id, project, id).await;
-	done(&ctx, project, id, "Keys rotated", result)
+	done(
+		&ctx,
+		project,
+		id,
+		"New keys made, telling the bucket",
+		result,
+	)
 }
 
 async fn restart(
