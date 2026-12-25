@@ -8,6 +8,7 @@ mod administration;
 mod api_tokens;
 mod avatars;
 mod cross_origin;
+mod design;
 mod edge;
 mod egress;
 mod failover;

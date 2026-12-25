@@ -13,17 +13,20 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::Response;
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, IconButton, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Switch;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, InputKind, PasswordField, TextArea};
+use chadcn_components::icon;
 use datastar::axum::ReadSignals;
 use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::components::{
-	BUTTON, BUTTON_OUTLINE, Confirm, INPUT, LABEL, Size, TEXTAREA, Variant, button_class, card,
-	card_content, card_heading, dialog, dialog_cancel, dialog_open_button, empty_state, icon,
-	later_controls, signal_error, soon_tag, table,
-};
+use crate::components::{Confirm, empty_state, later_controls, signal_error, soon_tag, table};
 use crate::extract::TeamCtx;
 use crate::layout::{Page, form_error};
 use crate::{error, sse};
@@ -53,6 +56,10 @@ pub fn router() -> Router<AppState> {
 			post(remove),
 		)
 }
+
+const ADD_DIALOG: Id<'static> = Id::new("add-registry-dialog");
+const EDIT_DIALOG: Id<'static> = Id::new("edit-registry-dialog");
+const DELETE_DIALOG: Id<'static> = Id::new("delete-registry-dialog");
 
 fn registries_url(team: TeamId) -> String {
 	format!("/teams/{team}/registries")
@@ -92,13 +99,13 @@ fn registry_row(
 	let open_delete = act::set("_del_id", &id.to_string())
 		.set("_del_name", &registry.name)
 		.set("_delete_error", "")
-		.open("delete-registry-dialog");
+		.open(DELETE_DIALOG.as_str());
 	let open_edit = act::set("_ed_id", &id.to_string())
 		.set("ed_name", &registry.name)
 		.set("ed_username", &registry.username)
 		.set("ed_password", "")
 		.set("_edit_error", "")
-		.open("edit-registry-dialog");
+		.open(EDIT_DIALOG.as_str());
 	let test = act::post(&format!("{}/{id}/test", registries_url(team)));
 	vec![
 		html! { (registry.name) },
@@ -114,16 +121,22 @@ fn registry_row(
 		html! {
 			div class="ui-row-actions" {
 				@if can_edit {
-					button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(test)
-						"data-indicator:_testing" "data-attr:disabled"="$_testing" { "Test login" }
-					button type="button" class=(button_class(Variant::Ghost, Size::Sm)) command="show-modal" commandfor="edit-registry-dialog"
-						aria-haspopup="dialog" "data-on:click"=(open_edit) { "Edit" }
+					(Button::new("Test login")
+						.size(Size::Small)
+						.attr("data-on:click", test)
+						.flag("data-indicator:_testing")
+						.attr("data-attr:disabled", "$_testing"))
+					(Button::new("Edit")
+						.variant(Variant::Ghost)
+						.size(Size::Small)
+						.opens(EDIT_DIALOG)
+						.attr("data-on:click", open_edit))
 				}
 				@if can_delete {
-					button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Delete " (registry.name) }
-						command="show-modal" commandfor="delete-registry-dialog" aria-haspopup="dialog" "data-on:click"=(open_delete) {
-						(icon("trash-2"))
-					}
+					(IconButton::new(Label(&format!("Delete {}", registry.name)), icon::TRASH)
+						.variant(Variant::Ghost)
+						.opens(DELETE_DIALOG)
+						.attr("data-on:click", open_delete))
 				}
 			}
 		},
@@ -133,7 +146,7 @@ fn registry_row(
 fn delete_dialog(team: TeamId) -> Markup {
 	let action = act::post_row(&registries_url(team), "_del_id", "delete");
 	Confirm::new(
-		"delete-registry-dialog",
+		DELETE_DIALOG.as_str(),
 		"Delete this registry?",
 		"Delete registry",
 		action,
@@ -147,80 +160,98 @@ fn delete_dialog(team: TeamId) -> Markup {
 	.render()
 }
 
-fn edit_dialog(team: TeamId) -> Markup {
-	let action = act::on_submit(&act::post_row(&registries_url(team), "_ed_id", "edit"));
-	dialog(
-		"edit-registry-dialog",
-		"Edit registry",
-		Some("The address cannot change: applications pull from it by name."),
-		&html! {
-			form id="edit-registry" class="flex flex-col gap-4" "data-on:submit"=(action) {
-				label class=(LABEL) {
-					"Name"
-					input class=(INPUT) type="text" required maxlength="60" autocomplete="off" autofocus "data-bind:ed_name";
-				}
-				label class=(LABEL) {
-					"Username"
-					input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:ed_username";
-				}
-				label class=(LABEL) {
-					"New password or token"
-					input class=(INPUT) type="password" autocomplete="new-password" placeholder="Leave empty to keep the stored one" "data-bind:ed_password";
-					span class="cn-help" { "Stored encrypted and never shown again." }
-				}
-				(signal_error("_edit_error"))
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) { "Cancel" }
-			}
-			button type="submit" form="edit-registry" class=(BUTTON) "data-indicator:_editing" "data-attr:disabled"="$_editing" { "Save" }
-		},
-	)
+/// A text field bound to `signal`, with what every login field needs: nothing corrected,
+/// nothing capitalised, nothing suggested.
+fn typed<'a>(label: &'a str, id: &'a str) -> Input<'a> {
+	Input::new(Label(label), id)
+		.required()
+		.autocomplete("off")
+		.attr("spellcheck", "false")
+		.attr("autocapitalize", "off")
 }
 
-const ADD_DIALOG: &str = "add-registry-dialog";
+fn edit_dialog(team: TeamId) -> Markup {
+	let action = act::on_submit(&act::post_row(&registries_url(team), "_ed_id", "edit"));
+	Dialog::new(EDIT_DIALOG, "Edit registry")
+		.description("The address cannot change: applications pull from it by name.")
+		.body(html! {
+			form id="edit-registry" class="flex flex-col gap-4" "data-on:submit"=(action) {
+				(Input::new(Label("Name"), "ed_name")
+					.required()
+					.autocomplete("off")
+					.attr("maxlength", 60)
+					.flag("autofocus")
+					.flag("data-bind:ed_name"))
+				(typed("Username", "ed_username").flag("data-bind:ed_username"))
+				(PasswordField::new(Label("New password or token"), "ed_password")
+					.new_password()
+					.help("Stored encrypted and never shown again.")
+					.attr("placeholder", "Leave empty to keep the stored one")
+					.flag("data-bind:ed_password"))
+				(signal_error("_edit_error"))
+			}
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(EDIT_DIALOG))
+			(Button::new("Save")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "edit-registry")
+				.flag("data-indicator:_editing")
+				.attr("data-attr:disabled", "$_editing"))
+		})
+		.render()
+}
 
 fn add_dialog(team: TeamId) -> Markup {
 	let post = act::submit(&registries_url(team));
 	let test = act::post(&format!("{}/test", registries_url(team)));
-	dialog(
-		ADD_DIALOG,
-		"Add a registry",
-		Some("The password is stored encrypted and never shown again."),
-		&html! {
+	Dialog::new(ADD_DIALOG, "Add a registry")
+		.description("The password is stored encrypted and never shown again.")
+		.body(html! {
 			form id="add-registry" class="flex flex-col gap-4" "data-on:submit"=(post) {
-				label class=(LABEL) {
-					"Name"
-					input class=(INPUT) type="text" required maxlength="60" placeholder="GitHub packages" autocomplete="off" autofocus "data-bind:name";
-				}
-				label class=(LABEL) {
-					"Registry"
-					input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url"
-						placeholder="ghcr.io" "data-bind:url";
-					span class="cn-help" { "The host images are pulled from, such as ghcr.io or registry.example.com:5000." }
-				}
-				label class=(LABEL) {
-					"Username"
-					input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:username";
-				}
-				label class=(LABEL) {
-					"Password or token"
-					input class=(INPUT) type="password" required autocomplete="new-password" spellcheck="false" "data-bind:password";
-				}
+				(Input::new(Label("Name"), "name")
+					.id("add-name")
+					.required()
+					.autocomplete("off")
+					.placeholder("GitHub packages")
+					.attr("maxlength", 60)
+					.flag("autofocus")
+					.flag("data-bind:name"))
+				(typed("Registry", "url")
+					.kind(InputKind::Text)
+					.id("add-url")
+					.placeholder("ghcr.io")
+					.help("The host images are pulled from, such as ghcr.io or registry.example.com:5000.")
+					.attr("inputmode", "url")
+					.flag("data-bind:url"))
+				(typed("Username", "username").id("add-username").flag("data-bind:username"))
+				(PasswordField::new(Label("Password or token"), "password")
+					.id("add-password")
+					.new_password()
+					.required()
+					.attr("spellcheck", "false")
+					.flag("data-bind:password"))
 				p role="status" class="text-sm" "data-show"="$_test" "data-text"="$_test" style="display: none"
 					"data-class:text-success"="$_test_ok" "data-class:text-destructive"="!$_test_ok" {}
 				(form_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(test) "data-indicator:_testing"
-				"data-attr:disabled"="$_testing" { (icon("zap")) "Test login" }
-			button type="submit" form="add-registry" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add registry" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(ADD_DIALOG))
+			(Button::new("Test login")
+				.icon(icon::ZAP)
+				.attr("data-on:click", test)
+				.flag("data-indicator:_testing")
+				.attr("data-attr:disabled", "$_testing"))
+			(Button::new("Add registry")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "add-registry")
+				.flag("data-indicator:_busy")
+				.attr("data-attr:disabled", "$_busy"))
+		})
+		.render()
 }
 
 async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
@@ -244,28 +275,42 @@ async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 			registry_row(ctx.team.id, registry, *used_by, can_edit, can_delete)
 		})
 		.collect();
-	let add = can_create
-		.then(|| dialog_open_button(ADD_DIALOG, BUTTON, &html! { (icon("plus")) "Add registry" }));
+	let add = can_create.then(|| {
+		Button::new("Add registry")
+			.variant(Variant::Primary)
+			.icon(icon::PLUS)
+			.opens(ADD_DIALOG)
+			.render()
+	});
+	let list = Card::new()
+		.title("Registries")
+		.attr("role", "region")
+		.attr("aria-label", "Registries");
+	let list = if rows.is_empty() {
+		list.body(empty_state(
+			"package",
+			"No registries yet.",
+			Some(if can_create {
+				"Add a login, test it, and pick it when you create an image application."
+			} else {
+				"Ask someone who can manage infrastructure to add one."
+			}),
+			None,
+		))
+	} else {
+		list.body(table(
+			"registry-list",
+			"Saved registries",
+			&["Registry", "Host", "Account", "Check", "Used by", ""],
+			&registries,
+		))
+	};
 	let body = html! {
-			section class="cn-card cn-card-flush" aria-labelledby="registries-title" {
-				div class="cn-card-head" { h2 id="registries-title" class="cn-card-title" { "Registries" } }
-				@if rows.is_empty() {
-					(empty_state(
-						"package",
-						"No registries yet.",
-						Some(if can_create { "Add a login, test it, and pick it when you create an image application." } else { "Ask someone who can manage infrastructure to add one." }),
-						None,
-					))
-				} @else {
-					div class="cn-card-body" {
-						(table("registry-list", "Saved registries", &["Registry", "Host", "Account", "Check", "Used by", ""], &registries))
-					}
-				}
-			}
-			(allowed_registries(ctx.team.id))
-			@if can_create { (add_dialog(ctx.team.id)) }
-			@if can_delete { (delete_dialog(ctx.team.id)) }
-			@if can_edit { (edit_dialog(ctx.team.id)) }
+		(list)
+		(allowed_registries(ctx.team.id))
+		@if can_create { (add_dialog(ctx.team.id)) }
+		@if can_delete { (delete_dialog(ctx.team.id)) }
+		@if can_edit { (edit_dialog(ctx.team.id)) }
 	};
 	Ok(Page::new("Registries")
 		.description("Where podkit pulls private images from. Save a login once and pick it on an image application, a stack or a template.")
@@ -279,28 +324,20 @@ async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 
 /// Designed, not built: limiting deploys to registries the team lists is one of the policies.
 fn allowed_registries(team: TeamId) -> Markup {
-	card(&html! {
-		(card_heading("Allowed registries", None))
-		(card_content(&html! {
-			p class="text-sm text-muted-foreground" {
-				"A team policy will refuse deploys from any other registry, with a reason. "
-				a class="ui-link" href={ "/teams/" (team) "/settings/policies" } { "See Policies" }
-				"."
+	let body = html! {
+		p class="text-sm text-muted-foreground" {
+			"A team policy will refuse deploys from any other registry, with a reason. "
+			a class="ui-link" href={ "/teams/" (team) "/settings/policies" } { "See Policies" }
+			"."
+		}
+		(later_controls("allowed-registries", &html! {
+			div class="ui-pref-list" {
+				(Switch::new(Label("Allow only listed registries"), "allow-only-listed").help(soon_tag()))
+				(TextArea::new(Label("Allowed"), "allowed-registries").rows(3))
 			}
-			(later_controls("allowed-registries", &html! {
-				div class="ui-pref-list" {
-					div class="ui-check-row" {
-						input id="allow-only-listed" type="checkbox" switch role="switch" class="cn-switch";
-						div { label for="allow-only-listed" class="ui-check-title" { "Allow only listed registries " (soon_tag()) } }
-					}
-					label class=(LABEL) {
-						"Allowed"
-						textarea class=(TEXTAREA) rows="3" {}
-					}
-				}
-			}))
 		}))
-	})
+	};
+	Card::new().title("Allowed registries").body(body).render()
 }
 
 // --- actions ------------------------------------------------------------------------------

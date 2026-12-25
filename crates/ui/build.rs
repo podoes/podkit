@@ -19,7 +19,7 @@ use std::{env, fs};
 
 const UI_DIR: &str = "src";
 
-/// The components whose script the pages need. `shell/tests.rs` fails when a page names a
+/// The components whose script the pages need. `tests/design.rs` fails when a page names a
 /// component with a script that is not here.
 const SCRIPTS: &[&str] = &[
 	"base",

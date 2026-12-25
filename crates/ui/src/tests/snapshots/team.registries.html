@@ -7,17 +7,21 @@
 <p class="cn-page-text">Where podkit pulls private images from. Save a login once and pick it on an image application, a stack or a template.</p>
 </div>
 <div class="cn-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="add-registry-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-registry-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add registry</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="add-registry-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add registry</span>
+</button>
 </div>
 </div>
 </header>
-<section class="cn-card cn-card-flush" aria-labelledby="registries-title">
+<div data-ui="card" class="cn-card" role="region" aria-label="Registries">
 <div class="cn-card-head">
-<h2 id="registries-title" class="cn-card-title">Registries</h2>
+<div>
+<h2 class="cn-card-title">Registries</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div data-ui="table" id="registry-list" role="region" aria-label="Saved registries" tabindex="0" class="cn-table cn-table-stacked">
@@ -49,12 +53,19 @@
 <td data-label="Used by">1 application or stack</td>
 <td class="cn-table-act">
 <div class="ui-row-actions">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/registries/1/test')" data-indicator:_testing data-attr:disabled="$_testing">Test login</button>
-<button type="button" class="cn-button cn-button-ghost cn-button-sm" command="show-modal" commandfor="edit-registry-dialog" aria-haspopup="dialog" data-on:click="$_ed_id = '1'; $ed_name = 'ghcr'; $ed_username = 'shop-bot'; $ed_password = ''; $_edit_error = ''; el.commandForElement || document.getElementById('edit-registry-dialog').showModal()">Edit</button>
-<button type="button" class="cn-button cn-button-ghost cn-button-square" aria-label="Delete ghcr" command="show-modal" commandfor="delete-registry-dialog" aria-haspopup="dialog" data-on:click="$_del_id = '1'; $_del_name = 'ghcr'; $_delete_error = ''; el.commandForElement || document.getElementById('delete-registry-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/registries/1/test')" data-indicator:_testing data-attr:disabled="$_testing">
+<span>Test login</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="edit-registry-dialog" aria-haspopup="dialog" class="cn-button cn-button-ghost cn-button-sm" data-on:click="$_ed_id = '1'; $ed_name = 'ghcr'; $ed_username = 'shop-bot'; $ed_password = ''; $_edit_error = ''; el.commandForElement || document.getElementById('edit-registry-dialog').showModal()">
+<span>Edit</span>
+</button>
+<button data-ui="icon-button" type="button" aria-label="Delete ghcr" command="show-modal" commandfor="delete-registry-dialog" class="cn-button cn-button-square cn-button-ghost" data-on:click="$_del_id = '1'; $_del_name = 'ghcr'; $_delete_error = ''; el.commandForElement || document.getElementById('delete-registry-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>
 </button>
 </div>
@@ -64,8 +75,8 @@
 </table>
 </div>
 </div>
-</section>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Allowed registries</h2>
@@ -76,16 +87,22 @@
 <fieldset class="ui-later-set" id="allowed-registries" disabled aria-describedby="allowed-registries-why">
 <p id="allowed-registries-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div class="ui-pref-list">
-<div class="ui-check-row">
-<input id="allow-only-listed" type="checkbox" switch role="switch" class="cn-switch">
-<div>
-<label for="allow-only-listed" class="ui-check-title">Allow only listed registries <span class="ui-later-tag">Soon</span>
-</label>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="allow-only-listed" name="allow-only-listed" type="checkbox" role="switch" aria-describedby="allow-only-listed-help" class="cn-switch">
+<div class="cn-toggle-text">
+<label for="allow-only-listed" class="cn-label">Allow only listed registries</label>
+<p id="allow-only-listed-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
 </div>
 </div>
-<label class="cn-field cn-label">Allowed<textarea class="cn-input cn-textarea font-mono text-sm" rows="3">
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="allowed-registries" class="cn-label">Allowed</label>
+<textarea id="allowed-registries" name="allowed-registries" rows="3" class="cn-input cn-textarea">
 </textarea>
-</label>
+</div>
 </div>
 </fieldset>
 </div>
@@ -105,15 +122,37 @@
 </header>
 <div class="cn-dialog-body">
 <form id="add-registry" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/registries')">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" placeholder="GitHub packages" autocomplete="off" autofocus data-bind:name>
-</label>
-<label class="cn-field cn-label">Registry<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" placeholder="ghcr.io" data-bind:url>
-<span class="cn-help">The host images are pulled from, such as ghcr.io or registry.example.com:5000.</span>
-</label>
-<label class="cn-field cn-label">Username<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:username>
-</label>
-<label class="cn-field cn-label">Password or token<input class="cn-input" type="password" required autocomplete="new-password" spellcheck="false" data-bind:password>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="add-name" class="cn-label">Name</label>
+<input id="add-name" name="name" type="text" placeholder="GitHub packages" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:name>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="add-url" class="cn-label">Registry</label>
+<input id="add-url" name="url" type="text" placeholder="ghcr.io" autocomplete="off" aria-describedby="add-url-help" required class="cn-input" spellcheck="false" autocapitalize="off" inputmode="url" data-bind:url>
+<p id="add-url-help" class="cn-help">The host images are pulled from, such as ghcr.io or registry.example.com:5000.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="add-username" class="cn-label">Username</label>
+<input id="add-username" name="username" type="text" autocomplete="off" required class="cn-input" spellcheck="false" autocapitalize="off" data-bind:username>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="add-password" class="cn-label">Password or token</label>
+<div class="cn-password">
+<input id="add-password" name="password" type="password" autocomplete="new-password" required class="cn-input" spellcheck="false" data-bind:password>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+</div>
 <p role="status" class="text-sm" data-show="$_test" data-text="$_test" style="display: none" data-class:text-success="$_test_ok" data-class:text-destructive="!$_test_ok">
 </p>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
@@ -121,15 +160,18 @@
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/registries/test')" data-indicator:_testing data-attr:disabled="$_testing">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="zap">
-<use href="/static/icons.svg?v=HASH#zap">
-</use>
-</svg>Test login</button>
-<button type="submit" form="add-registry" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Add registry</button>
+<button data-ui="button" type="button" command="close" commandfor="add-registry-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/registries/test')" data-indicator:_testing data-attr:disabled="$_testing">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>
+</svg>
+<span>Test login</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="add-registry" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Add registry</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="add-registry-dialog-discard">
 <header class="cn-dialog-head">
@@ -207,22 +249,44 @@
 </header>
 <div class="cn-dialog-body">
 <form id="edit-registry" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/registries/' + $_ed_id + '/edit')">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus data-bind:ed_name>
-</label>
-<label class="cn-field cn-label">Username<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:ed_username>
-</label>
-<label class="cn-field cn-label">New password or token<input class="cn-input" type="password" autocomplete="new-password" placeholder="Leave empty to keep the stored one" data-bind:ed_password>
-<span class="cn-help">Stored encrypted and never shown again.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="ed_name" class="cn-label">Name</label>
+<input id="ed_name" name="ed_name" type="text" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:ed_name>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="ed_username" class="cn-label">Username</label>
+<input id="ed_username" name="ed_username" type="text" autocomplete="off" required class="cn-input" spellcheck="false" autocapitalize="off" data-bind:ed_username>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="ed_password" class="cn-label">New password or token</label>
+<div class="cn-password">
+<input id="ed_password" name="ed_password" type="password" autocomplete="new-password" aria-describedby="ed_password-help" class="cn-input" placeholder="Leave empty to keep the stored one" data-bind:ed_password>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="ed_password-help" class="cn-help">Stored encrypted and never shown again.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_edit_error" data-text="$_edit_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="edit-registry" class="cn-button cn-button-primary" data-indicator:_editing data-attr:disabled="$_editing">Save</button>
+<button data-ui="button" type="button" command="close" commandfor="edit-registry-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="edit-registry" data-indicator:_editing data-attr:disabled="$_editing">
+<span>Save</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="edit-registry-dialog-discard">
 <header class="cn-dialog-head">
@@ -254,9 +318,11 @@
 </div>
 </div>
 </header>
-<section class="cn-card cn-card-flush" aria-labelledby="registries-title">
+<div data-ui="card" class="cn-card" role="region" aria-label="Registries">
 <div class="cn-card-head">
-<h2 id="registries-title" class="cn-card-title">Registries</h2>
+<div>
+<h2 class="cn-card-title">Registries</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div data-ui="table" id="registry-list" role="region" aria-label="Saved registries" tabindex="0" class="cn-table cn-table-stacked">
@@ -295,8 +361,8 @@
 </table>
 </div>
 </div>
-</section>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Allowed registries</h2>
@@ -307,16 +373,22 @@
 <fieldset class="ui-later-set" id="allowed-registries" disabled aria-describedby="allowed-registries-why">
 <p id="allowed-registries-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div class="ui-pref-list">
-<div class="ui-check-row">
-<input id="allow-only-listed" type="checkbox" switch role="switch" class="cn-switch">
-<div>
-<label for="allow-only-listed" class="ui-check-title">Allow only listed registries <span class="ui-later-tag">Soon</span>
-</label>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="allow-only-listed" name="allow-only-listed" type="checkbox" role="switch" aria-describedby="allow-only-listed-help" class="cn-switch">
+<div class="cn-toggle-text">
+<label for="allow-only-listed" class="cn-label">Allow only listed registries</label>
+<p id="allow-only-listed-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
 </div>
 </div>
-<label class="cn-field cn-label">Allowed<textarea class="cn-input cn-textarea font-mono text-sm" rows="3">
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="allowed-registries" class="cn-label">Allowed</label>
+<textarea id="allowed-registries" name="allowed-registries" rows="3" class="cn-input cn-textarea">
 </textarea>
-</label>
+</div>
 </div>
 </fieldset>
 </div>
@@ -333,18 +405,23 @@
 <p class="cn-page-text">Where podkit pulls private images from. Save a login once and pick it on an image application, a stack or a template.</p>
 </div>
 <div class="cn-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="add-registry-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-registry-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add registry</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="add-registry-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add registry</span>
+</button>
 </div>
 </div>
 </header>
-<section class="cn-card cn-card-flush" aria-labelledby="registries-title">
+<div data-ui="card" class="cn-card" role="region" aria-label="Registries">
 <div class="cn-card-head">
-<h2 id="registries-title" class="cn-card-title">Registries</h2>
+<div>
+<h2 class="cn-card-title">Registries</h2>
 </div>
+</div>
+<div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
@@ -355,8 +432,9 @@
 <h2>No registries yet.</h2>
 <p>Add a login, test it, and pick it when you create an image application.</p>
 </div>
-</section>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Allowed registries</h2>
@@ -367,16 +445,22 @@
 <fieldset class="ui-later-set" id="allowed-registries" disabled aria-describedby="allowed-registries-why">
 <p id="allowed-registries-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div class="ui-pref-list">
-<div class="ui-check-row">
-<input id="allow-only-listed" type="checkbox" switch role="switch" class="cn-switch">
-<div>
-<label for="allow-only-listed" class="ui-check-title">Allow only listed registries <span class="ui-later-tag">Soon</span>
-</label>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="allow-only-listed" name="allow-only-listed" type="checkbox" role="switch" aria-describedby="allow-only-listed-help" class="cn-switch">
+<div class="cn-toggle-text">
+<label for="allow-only-listed" class="cn-label">Allow only listed registries</label>
+<p id="allow-only-listed-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
 </div>
 </div>
-<label class="cn-field cn-label">Allowed<textarea class="cn-input cn-textarea font-mono text-sm" rows="3">
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="allowed-registries" class="cn-label">Allowed</label>
+<textarea id="allowed-registries" name="allowed-registries" rows="3" class="cn-input cn-textarea">
 </textarea>
-</label>
+</div>
 </div>
 </fieldset>
 </div>
@@ -396,15 +480,37 @@
 </header>
 <div class="cn-dialog-body">
 <form id="add-registry" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/registries')">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" placeholder="GitHub packages" autocomplete="off" autofocus data-bind:name>
-</label>
-<label class="cn-field cn-label">Registry<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" placeholder="ghcr.io" data-bind:url>
-<span class="cn-help">The host images are pulled from, such as ghcr.io or registry.example.com:5000.</span>
-</label>
-<label class="cn-field cn-label">Username<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:username>
-</label>
-<label class="cn-field cn-label">Password or token<input class="cn-input" type="password" required autocomplete="new-password" spellcheck="false" data-bind:password>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="add-name" class="cn-label">Name</label>
+<input id="add-name" name="name" type="text" placeholder="GitHub packages" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:name>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="add-url" class="cn-label">Registry</label>
+<input id="add-url" name="url" type="text" placeholder="ghcr.io" autocomplete="off" aria-describedby="add-url-help" required class="cn-input" spellcheck="false" autocapitalize="off" inputmode="url" data-bind:url>
+<p id="add-url-help" class="cn-help">The host images are pulled from, such as ghcr.io or registry.example.com:5000.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="add-username" class="cn-label">Username</label>
+<input id="add-username" name="username" type="text" autocomplete="off" required class="cn-input" spellcheck="false" autocapitalize="off" data-bind:username>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="add-password" class="cn-label">Password or token</label>
+<div class="cn-password">
+<input id="add-password" name="password" type="password" autocomplete="new-password" required class="cn-input" spellcheck="false" data-bind:password>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+</div>
 <p role="status" class="text-sm" data-show="$_test" data-text="$_test" style="display: none" data-class:text-success="$_test_ok" data-class:text-destructive="!$_test_ok">
 </p>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
@@ -412,15 +518,18 @@
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/4/registries/test')" data-indicator:_testing data-attr:disabled="$_testing">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="zap">
-<use href="/static/icons.svg?v=HASH#zap">
-</use>
-</svg>Test login</button>
-<button type="submit" form="add-registry" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Add registry</button>
+<button data-ui="button" type="button" command="close" commandfor="add-registry-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/4/registries/test')" data-indicator:_testing data-attr:disabled="$_testing">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>
+</svg>
+<span>Test login</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="add-registry" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Add registry</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="add-registry-dialog-discard">
 <header class="cn-dialog-head">
@@ -498,22 +607,44 @@
 </header>
 <div class="cn-dialog-body">
 <form id="edit-registry" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/registries/' + $_ed_id + '/edit')">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus data-bind:ed_name>
-</label>
-<label class="cn-field cn-label">Username<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:ed_username>
-</label>
-<label class="cn-field cn-label">New password or token<input class="cn-input" type="password" autocomplete="new-password" placeholder="Leave empty to keep the stored one" data-bind:ed_password>
-<span class="cn-help">Stored encrypted and never shown again.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="ed_name" class="cn-label">Name</label>
+<input id="ed_name" name="ed_name" type="text" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:ed_name>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="ed_username" class="cn-label">Username</label>
+<input id="ed_username" name="ed_username" type="text" autocomplete="off" required class="cn-input" spellcheck="false" autocapitalize="off" data-bind:ed_username>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="ed_password" class="cn-label">New password or token</label>
+<div class="cn-password">
+<input id="ed_password" name="ed_password" type="password" autocomplete="new-password" aria-describedby="ed_password-help" class="cn-input" placeholder="Leave empty to keep the stored one" data-bind:ed_password>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="ed_password-help" class="cn-help">Stored encrypted and never shown again.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_edit_error" data-text="$_edit_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="edit-registry" class="cn-button cn-button-primary" data-indicator:_editing data-attr:disabled="$_editing">Save</button>
+<button data-ui="button" type="button" command="close" commandfor="edit-registry-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="edit-registry" data-indicator:_editing data-attr:disabled="$_editing">
+<span>Save</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="edit-registry-dialog-discard">
 <header class="cn-dialog-head">
