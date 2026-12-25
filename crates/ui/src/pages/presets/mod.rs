@@ -244,7 +244,7 @@ fn how_card(ctx: &TeamCtx, projects: &[podkit_core::projects::service::ProjectSu
 					.required()
 					.attr("maxlength", 120)
 					.flag("data-bind:pk_name"))
-				(FileDrop::new(Label("File"), "pk_file")
+				(FileDrop::new(Label("Drop a podkit.toml here"), "pk_file")
 					.id("pk-file")
 					.required()
 					.accept(".toml,application/toml,text/plain")
