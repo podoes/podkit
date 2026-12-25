@@ -121,7 +121,7 @@ impl DnsProvider {
 
 /// The teams whose providers the agent behind the server rows `$1` (see [`servers::host_ids`])
 /// serves: the teams that own a row of that agent, the teams it is lent to, and the teams with
-/// an application, database, model or stack placed there. A grant counts before the first
+/// an application, database, model, stack or storage bucket placed there. A grant counts before the first
 /// resource, so a provider saved after the grant is already on the agent when the first
 /// application with a domain deploys; revoking it ends it once nothing of the team is left there.
 /// The one place this is decided: [`for_server`] and [`serving`] both read it.
@@ -132,7 +132,8 @@ macro_rules! agent_teams {
 		SELECT g.team_id FROM server_grants g WHERE g.server_id = ANY($1)
 		UNION
 		SELECT p.team_id FROM projects p JOIN project_resources r ON r.project_id = p.id
-			WHERE r.server_id = ANY($1) AND r.kind IN ('application', 'database', 'model', 'stack')"
+			WHERE r.server_id = ANY($1)
+			AND r.kind IN ('application', 'database', 'model', 'stack', 'bucket')"
 	};
 }
 
