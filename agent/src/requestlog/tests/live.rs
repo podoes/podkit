@@ -6,7 +6,9 @@ use std::collections::HashMap;
 use proto::Ingress;
 
 use super::*;
-use crate::ingress::{ACCESS_LOG_DIR, TRAEFIK_IMAGE, routing_labels, traefik_command};
+use crate::ingress::{
+	ACCESS_LOG_DIR, TRAEFIK_IMAGE, pull_missing, routing_labels, traefik_command,
+};
 use crate::podman::ContainerSpec;
 
 const NAMES: [&str; 2] = ["podkit-test-requests-traefik", "podkit-test-requests-app"];
@@ -32,6 +34,7 @@ async fn get(host: &str, path: &str) -> u16 {
 }
 
 async fn start_proxy(podman: &Podman, socket: &str, ingress: &Ingress) {
+	pull_missing(podman, TRAEFIK_IMAGE).await.unwrap();
 	let mut command = traefik_command(ingress, false, None);
 	// Only the test's containers: the host may run other routed ones.
 	command.push("--providers.docker.constraints=Label(`podkit.test`,`requests`)".to_owned());
@@ -313,6 +316,7 @@ async fn a_foreign_containers_labels_cannot_take_an_applications_route() {
 async fn foreign_story(podman: Podman, socket: String) {
 	// A name no application on this host has.
 	const APP: &str = "app-990007";
+	pull_missing(&podman, TRAEFIK_IMAGE).await.unwrap();
 	podman.ensure_network(FOREIGN_NETWORK).await.unwrap();
 	let on_network = |mut labels: Vec<(String, String)>| {
 		labels.push(("traefik.enable".to_owned(), "true".to_owned()));
