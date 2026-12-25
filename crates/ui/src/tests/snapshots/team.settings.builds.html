@@ -8,7 +8,7 @@
 </header>
 <div class="ui-settings-main">
 <form class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;build_cpu&quot;:&quot;&quot;,&quot;build_memory&quot;:&quot;&quot;,&quot;build_server&quot;:&quot;&quot;,&quot;s10_cache&quot;:&quot;10240&quot;,&quot;s10_max&quot;:&quot;2&quot;,&quot;s11_cache&quot;:&quot;10240&quot;,&quot;s11_max&quot;:&quot;2&quot;,&quot;s1_cache&quot;:&quot;10240&quot;,&quot;s1_max&quot;:&quot;2&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/builds')">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Where builds run</h2>
@@ -17,28 +17,35 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<label class="cn-field cn-label">Build server<select class="cn-input" data-bind:build_server>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="build_server" class="cn-label">Build server</label>
+<div class="cn-select">
+<select id="build_server" name="build_server" aria-describedby="build_server-help" class="cn-input" data-bind:build_server>
 <option value="">The server the app runs on</option>
 <option value="1">local</option>
 </select>
-<span class="text-xs font-normal text-muted-foreground">Apps built from a repository are built here and sent to the server that runs them, so a build does not slow down what is serving. An app can choose its own on its Build page.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="build_server-help" class="cn-help">Apps built from a repository are built here and sent to the server that runs them, so a build does not slow down what is serving. An app can choose its own on its Build page.</p>
+</div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">CPU cap (cores)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" autocomplete="off" enterkeyhint="next" placeholder="No cap" data-bind="build_cpu">
-<span class="text-xs font-normal text-muted-foreground">What a build may use of the server that builds.</span>
-</label>
-<label class="cn-field cn-label">Memory cap (MB)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" autocomplete="off" enterkeyhint="next" placeholder="No cap" data-bind="build_memory">
-<span class="text-xs font-normal text-muted-foreground">At least 256. Above 2048 the cap is 2048.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="build_cpu" class="cn-label">CPU cap (cores)</label>
+<input id="build_cpu" name="build_cpu" type="text" placeholder="No cap" autocomplete="off" aria-describedby="build_cpu-help" class="cn-input" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" enterkeyhint="next" data-bind="build_cpu">
+<p id="build_cpu-help" class="cn-help">What a build may use of the server that builds.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="build_memory" class="cn-label">Memory cap (MB)</label>
+<input id="build_memory" name="build_memory" type="text" placeholder="No cap" autocomplete="off" aria-describedby="build_memory-help" class="cn-input" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" enterkeyhint="next" data-bind="build_memory">
+<p id="build_memory-help" class="cn-help">At least 256. Above 2048 the cap is 2048.</p>
 </div>
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Build servers</h2>
@@ -54,16 +61,24 @@
 <span class="text-sm text-muted-foreground">Cache: <span id="build-cache-10">not reachable</span> · running 0 builds</span>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">Builds at once<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" autocomplete="off" enterkeyhint="next" placeholder="2" data-bind="s10_max">
-<span class="text-xs font-normal text-muted-foreground">More wait for a free place.</span>
-</label>
-<label class="cn-field cn-label">Cache size (MB)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" autocomplete="off" enterkeyhint="next" placeholder="10240" data-bind="s10_cache">
-<span class="text-xs font-normal text-muted-foreground">Pruned to this after each build. 0 keeps only what images use.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="s10_max" class="cn-label">Builds at once</label>
+<input id="s10_max" name="s10_max" type="text" placeholder="2" autocomplete="off" aria-describedby="s10_max-help" class="cn-input" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" enterkeyhint="next" data-bind="s10_max">
+<p id="s10_max-help" class="cn-help">More wait for a free place.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="s10_cache" class="cn-label">Cache size (MB)</label>
+<input id="s10_cache" name="s10_cache" type="text" placeholder="10240" autocomplete="off" aria-describedby="s10_cache-help" class="cn-input" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" enterkeyhint="next" data-bind="s10_cache">
+<p id="s10_cache-help" class="cn-help">Pruned to this after each build. 0 keeps only what images use.</p>
+</div>
 </div>
 <div class="flex flex-wrap gap-2">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" disabled data-on:click="evt.preventDefault(); @post('/teams/1/settings/builds/servers/10/prune')">Prune to the size</button>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" disabled data-on:click="evt.preventDefault(); @post('/teams/1/settings/builds/servers/10/clear')">Clear the cache</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary cn-button-sm" data-on:click="evt.preventDefault(); @post('/teams/1/settings/builds/servers/10/prune')">
+<span>Prune to the size</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary cn-button-sm" data-on:click="evt.preventDefault(); @post('/teams/1/settings/builds/servers/10/clear')">
+<span>Clear the cache</span>
+</button>
 </div>
 </section>
 <section class="ui-build-server" aria-labelledby="build-server-1">
@@ -73,16 +88,24 @@
 <span class="text-sm text-muted-foreground">Cache: <span id="build-cache-1">not reachable</span> · running 0 builds</span>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">Builds at once<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" autocomplete="off" enterkeyhint="next" placeholder="2" data-bind="s1_max">
-<span class="text-xs font-normal text-muted-foreground">More wait for a free place.</span>
-</label>
-<label class="cn-field cn-label">Cache size (MB)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" autocomplete="off" enterkeyhint="next" placeholder="10240" data-bind="s1_cache">
-<span class="text-xs font-normal text-muted-foreground">Pruned to this after each build. 0 keeps only what images use.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="s1_max" class="cn-label">Builds at once</label>
+<input id="s1_max" name="s1_max" type="text" placeholder="2" autocomplete="off" aria-describedby="s1_max-help" class="cn-input" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" enterkeyhint="next" data-bind="s1_max">
+<p id="s1_max-help" class="cn-help">More wait for a free place.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="s1_cache" class="cn-label">Cache size (MB)</label>
+<input id="s1_cache" name="s1_cache" type="text" placeholder="10240" autocomplete="off" aria-describedby="s1_cache-help" class="cn-input" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" enterkeyhint="next" data-bind="s1_cache">
+<p id="s1_cache-help" class="cn-help">Pruned to this after each build. 0 keeps only what images use.</p>
+</div>
 </div>
 <div class="flex flex-wrap gap-2">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="evt.preventDefault(); @post('/teams/1/settings/builds/servers/1/prune')">Prune to the size</button>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="evt.preventDefault(); @post('/teams/1/settings/builds/servers/1/clear')">Clear the cache</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="evt.preventDefault(); @post('/teams/1/settings/builds/servers/1/prune')">
+<span>Prune to the size</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="evt.preventDefault(); @post('/teams/1/settings/builds/servers/1/clear')">
+<span>Clear the cache</span>
+</button>
 </div>
 </section>
 <section class="ui-build-server" aria-labelledby="build-server-11">
@@ -92,16 +115,24 @@
 <span class="text-sm text-muted-foreground">Cache: <span id="build-cache-11">not reachable</span> · running 0 builds</span>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">Builds at once<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" autocomplete="off" enterkeyhint="next" placeholder="2" data-bind="s11_max">
-<span class="text-xs font-normal text-muted-foreground">More wait for a free place.</span>
-</label>
-<label class="cn-field cn-label">Cache size (MB)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" autocomplete="off" enterkeyhint="next" placeholder="10240" data-bind="s11_cache">
-<span class="text-xs font-normal text-muted-foreground">Pruned to this after each build. 0 keeps only what images use.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="s11_max" class="cn-label">Builds at once</label>
+<input id="s11_max" name="s11_max" type="text" placeholder="2" autocomplete="off" aria-describedby="s11_max-help" class="cn-input" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" enterkeyhint="next" data-bind="s11_max">
+<p id="s11_max-help" class="cn-help">More wait for a free place.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="s11_cache" class="cn-label">Cache size (MB)</label>
+<input id="s11_cache" name="s11_cache" type="text" placeholder="10240" autocomplete="off" aria-describedby="s11_cache-help" class="cn-input" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" enterkeyhint="next" data-bind="s11_cache">
+<p id="s11_cache-help" class="cn-help">Pruned to this after each build. 0 keeps only what images use.</p>
+</div>
 </div>
 <div class="flex flex-wrap gap-2">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" disabled data-on:click="evt.preventDefault(); @post('/teams/1/settings/builds/servers/11/prune')">Prune to the size</button>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" disabled data-on:click="evt.preventDefault(); @post('/teams/1/settings/builds/servers/11/clear')">Clear the cache</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary cn-button-sm" data-on:click="evt.preventDefault(); @post('/teams/1/settings/builds/servers/11/prune')">
+<span>Prune to the size</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary cn-button-sm" data-on:click="evt.preventDefault(); @post('/teams/1/settings/builds/servers/11/clear')">
+<span>Clear the cache</span>
+</button>
 </div>
 </section>
 </div>
@@ -147,7 +178,7 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Where builds run</h2>
@@ -170,7 +201,7 @@
 </dl>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Build servers</h2>
@@ -220,7 +251,7 @@
 </header>
 <div class="ui-settings-main">
 <form class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;build_cpu&quot;:&quot;&quot;,&quot;build_memory&quot;:&quot;&quot;,&quot;build_server&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/builds')">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Where builds run</h2>
@@ -229,27 +260,34 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<label class="cn-field cn-label">Build server<select class="cn-input" data-bind:build_server>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="build_server" class="cn-label">Build server</label>
+<div class="cn-select">
+<select id="build_server" name="build_server" aria-describedby="build_server-help" class="cn-input" data-bind:build_server>
 <option value="">The server the app runs on</option>
 </select>
-<span class="text-xs font-normal text-muted-foreground">Apps built from a repository are built here and sent to the server that runs them, so a build does not slow down what is serving. An app can choose its own on its Build page.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="build_server-help" class="cn-help">Apps built from a repository are built here and sent to the server that runs them, so a build does not slow down what is serving. An app can choose its own on its Build page.</p>
+</div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">CPU cap (cores)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" autocomplete="off" enterkeyhint="next" placeholder="No cap" data-bind="build_cpu">
-<span class="text-xs font-normal text-muted-foreground">What a build may use of the server that builds.</span>
-</label>
-<label class="cn-field cn-label">Memory cap (MB)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" autocomplete="off" enterkeyhint="next" placeholder="No cap" data-bind="build_memory">
-<span class="text-xs font-normal text-muted-foreground">At least 256. Above 2048 the cap is 2048.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="build_cpu" class="cn-label">CPU cap (cores)</label>
+<input id="build_cpu" name="build_cpu" type="text" placeholder="No cap" autocomplete="off" aria-describedby="build_cpu-help" class="cn-input" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" enterkeyhint="next" data-bind="build_cpu">
+<p id="build_cpu-help" class="cn-help">What a build may use of the server that builds.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="build_memory" class="cn-label">Memory cap (MB)</label>
+<input id="build_memory" name="build_memory" type="text" placeholder="No cap" autocomplete="off" aria-describedby="build_memory-help" class="cn-input" inputmode="numeric" pattern="[0-9]*\.?[0-9]*" enterkeyhint="next" data-bind="build_memory">
+<p id="build_memory-help" class="cn-help">At least 256. Above 2048 the cap is 2048.</p>
 </div>
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Build servers</h2>

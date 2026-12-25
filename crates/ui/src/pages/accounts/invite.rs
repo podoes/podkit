@@ -13,6 +13,9 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::field::{Input, InputKind, PasswordField};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -20,8 +23,9 @@ use serde_json::json;
 use tower_cookies::cookie::SameSite;
 use tower_cookies::{Cookie, Cookies};
 
-use crate::components::{BUTTON, INPUT, LABEL, icon, reveal_button};
+use crate::components::{glyph, icon};
 use crate::layout::{self, form_banner};
+use crate::pages::sign_in::{auth_form, auth_link, auth_submit};
 use crate::{error, sse};
 use podkit_core::auth::{self, SessionToken, session};
 use podkit_core::error::ServerError;
@@ -85,10 +89,7 @@ fn invalid_page() -> Response {
 			h1 id="auth-t" { "This invite is not valid any more" }
 			p class="ui-lede" { "It may have been used already, revoked, or it expired. Ask whoever invited you to send a new one." }
 		}
-		a class={ (BUTTON) " cn-button-lg ui-button-block" } href="/login" {
-			(icon("arrow-left"))
-			span { "Go to sign in" }
-		}
+		(auth_link("Go to sign in", "/login").icon(glyph("arrow-left")))
 	};
 	private(
 		(
@@ -100,40 +101,40 @@ fn invalid_page() -> Response {
 }
 
 fn sign_up_form(token: &str, p: &Preview) -> Markup {
-	let post = format!("evt.preventDefault(); @post('{}')", invites::path(token));
-	html! {
-		form class="ui-auth-form" "data-on:submit"=(post) {
-			div class="cn-field" {
-				label class=(LABEL) for="inv-email" { "Email" }
-				input id="inv-email" class=(INPUT) type="email" autocomplete="username" value=(p.email) readonly;
-				p class="cn-help" { "The invite is for this address; your account will use it." }
-			}
-			div class="cn-field" {
-				label class=(LABEL) for="inv-name" { "Name" }
-				input id="inv-name" class=(INPUT) type="text" autocomplete="name" required autofocus maxlength="100" "data-bind:name";
-			}
-			div class="cn-field" {
-				label class=(LABEL) for="inv-pw" { "Password" }
-				div class="ui-pw" {
-					input id="inv-pw" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:password";
-					(reveal_button())
-				}
-				p class="cn-help" { "At least 8 characters." }
-			}
-			div class="cn-field" {
-				label class=(LABEL) for="inv-confirm" { "Confirm password" }
-				div class="ui-pw" {
-					input id="inv-confirm" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:confirm";
-					(reveal_button())
-				}
-			}
+	auth_form(
+		&format!("'{}'", invites::path(token)),
+		&html! {
+			(Input::new(Label("Email"), "email")
+				.id("inv-email")
+				.kind(InputKind::Email)
+				.autocomplete("username")
+				.value(&p.email)
+				.help("The invite is for this address; your account will use it.")
+				.flag("readonly"))
+			(Input::new(Label("Name"), "name")
+				.id("inv-name")
+				.autocomplete("name")
+				.required()
+				.attr("maxlength", 100)
+				.flag("autofocus")
+				.flag("data-bind:name"))
+			(PasswordField::new(Label("Password"), "password")
+				.id("inv-pw")
+				.new_password()
+				.required()
+				.help("At least 8 characters.")
+				.attr("minlength", 8)
+				.flag("data-bind:password"))
+			(PasswordField::new(Label("Confirm password"), "confirm")
+				.id("inv-confirm")
+				.new_password()
+				.required()
+				.attr("minlength", 8)
+				.flag("data-bind:confirm"))
 			(form_banner())
-			button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
-				span { "Create account and join" }
-				(icon("arrow-right"))
-			}
-		}
-	}
+			(auth_submit("Create account and join").trailing(icon("arrow-right")))
+		},
+	)
 }
 
 fn accept_form(token: &str, p: &Preview) -> Markup {
@@ -143,10 +144,15 @@ fn accept_form(token: &str, p: &Preview) -> Markup {
 		div class="ui-auth-form" {
 			p class="ui-lede" { (p.email) " already has a podkit account. Sign in with it, then accept." }
 			(form_banner())
-			button type="button" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-on:click"=(post) "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
-				span { "Accept invite" }
-				(icon("arrow-right"))
-			}
+			(Button::new("Accept invite")
+				.variant(Variant::Primary)
+				.size(Size::Large)
+				.class("ui-button-block")
+				.trailing(icon("arrow-right"))
+				.attr("data-on:click", &post)
+				.flag("data-indicator:_busy")
+				.attr("data-attr:disabled", "$_busy")
+				.attr("data-attr:aria-busy", "$_busy"))
 		}
 		p class="ui-auth-foot" { "Not signed in? " a href=(login) { "Sign in as " (p.email) } }
 	}

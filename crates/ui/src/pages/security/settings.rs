@@ -3,12 +3,15 @@
 
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::Button;
+use chadcn_components::choice::Switch;
+use chadcn_components::field::{Input, InputKind};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 
-use crate::components::{BUTTON_OUTLINE, INPUT, LABEL, SWITCH};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -31,6 +34,22 @@ fn signals(settings: Settings) -> String {
 	.to_string()
 }
 
+/// A required number of the section, bound to `signal`.
+fn number_field<'a>(
+	label: &'a str,
+	signal: &'a str,
+	min: &str,
+	max: &str,
+	step: &str,
+) -> Input<'a> {
+	Input::new(Label(label), signal)
+		.kind(InputKind::Number)
+		.required()
+		.attr("min", min)
+		.attr("max", max)
+		.attr("step", step)
+}
+
 /// The section for the server's page. Without `update scan` it shows the values and cannot
 /// change them; a forged post is refused by the service anyway.
 pub fn settings_card(ctx: &TeamCtx, server: ServerId, settings: Settings) -> Markup {
@@ -50,33 +69,29 @@ pub fn settings_card(ctx: &TeamCtx, server: ServerId, settings: Settings) -> Mar
 			form class="flex max-w-md flex-col gap-4" "data-on:submit"=(post) {
 				fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
 					legend class="ui-visually-hidden" { "Image scanning" }
-					div class="ui-check-row" {
-						input id="scan-enabled" type="checkbox" switch role="switch" class=(SWITCH) "data-bind:scan_enabled"
-							aria-describedby="scan-enabled-help";
-						div {
-							label for="scan-enabled" class="ui-check-title" { "Scan images" }
-							small id="scan-enabled-help" { "Turn it off to stop scanning on this server. Earlier results stay." }
-						}
-					}
+					(Switch::new(Label("Scan images"), "scan_enabled")
+						.id("scan-enabled")
+						.help("Turn it off to stop scanning on this server. Earlier results stay.")
+						.flag("data-bind:scan_enabled"))
 					div class="grid gap-4 sm:grid-cols-2" {
-						label class=(LABEL) {
-							"CPUs"
-							input class=(INPUT) type="number" min="0.25" max="8" step="0.25" required inputmode="decimal" "data-bind:scan_cpus";
-						}
-						label class=(LABEL) {
-							"Memory (MiB)"
-							input class=(INPUT) type="number" min="256" max="16384" step="64" required inputmode="numeric" "data-bind:scan_memory";
-						}
+						(number_field("CPUs", "scan_cpus", "0.25", "8", "0.25")
+							.attr("inputmode", "decimal")
+							.flag("data-bind:scan_cpus"))
+						(number_field("Memory (MiB)", "scan_memory", "256", "16384", "64")
+							.attr("inputmode", "numeric")
+							.flag("data-bind:scan_memory"))
 					}
-					label class=(LABEL) {
-						"Keep older results (days)"
-						input class=(INPUT) type="number" min="1" max="3650" step="1" required inputmode="numeric" "data-bind:scan_retention";
-					}
+					(number_field("Keep older results (days)", "scan_retention", "1", "3650", "1")
+						.attr("inputmode", "numeric")
+						.flag("data-bind:scan_retention"))
 				}
 				p class="text-sm text-destructive" role="alert" "data-show"="$_scan_error" "data-text"="$_scan_error" style="display: none" {}
 				@if can_update {
 					div {
-						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_scan_busy" "data-attr:disabled"="$_scan_busy" { "Save" }
+						(Button::new("Save")
+							.submit()
+							.flag("data-indicator:_scan_busy")
+							.attr("data-attr:disabled", "$_scan_busy"))
 					}
 				} @else {
 					p class="text-sm text-muted-foreground" { "Only people who can update scanning may change these." }

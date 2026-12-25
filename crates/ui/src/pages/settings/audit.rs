@@ -6,23 +6,24 @@
 //! read the same query. Reading needs `read audit` (owner and admin by default); the
 //! retention form needs `update team` and, like every settings form, ends in the save bar.
 
-use crate::components::choice_option;
 use axum::Router;
 use axum::extract::{Query, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::date_picker::DateInput;
+use chadcn_components::field::{Input, InputKind, SelectField};
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use time::macros::format_description;
 use time::{Date, Duration, OffsetDateTime, Time};
 
 use super::frame::settings_crumbs;
-use crate::components::{
-	INPUT, LABEL, SELECT, Size, Tone, Variant, audit_table, button_class, card, card_content,
-	card_heading, empty_state, icon, save_bar, save_bar_saved,
-};
+use crate::components::{Tone, audit_table, empty_state, glyph, save_bar, save_bar_saved};
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
 use crate::sse::{self, js_string};
@@ -173,14 +174,15 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx, Query(p): Query<Params>) 
 					p class="ui-lede" { "Every change made in this team: who made it, from where, and what changed. Secrets are never recorded, only that they changed." }
 				}
 				div class="ui-page-actions" {
-					a href=(export) download class=(button_class(Variant::Outline, Size::Md)) {
-						(icon("download")) "Export CSV"
-					}
+					(Button::link("Export CSV", &export)
+
+						.icon(glyph("download"))
+						.flag("download"))
 				}
 			}
-			(card(&html! {
-				(card_heading("Events", None))
-				(card_content(&html! {
+			(Card::new()
+				.title("Events")
+				.body(html! {
 					(filters(&p, &people, &actions, &base))
 					@if events.is_empty() {
 						(empty_state(
@@ -200,7 +202,6 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx, Query(p): Query<Params>) 
 						}
 					}
 				}))
-			}))
 			(retention_card(&base, days, can_set))
 		}
 	};
@@ -214,52 +215,36 @@ fn filters(
 	actions: &[String],
 	base: &str,
 ) -> Markup {
+	let ids: Vec<String> = people.iter().map(|m| m.user_id.0.to_string()).collect();
+	let person = ids.iter().zip(people).fold(
+		SelectField::new(Label("Person"), "actor").option("", "Anyone"),
+		|select, (id, m)| select.option(id, &m.display_name),
+	);
+	let through = SelectField::new(Label("Through"), "kind")
+		.option("", "Anything")
+		.option("user", "A person signed in")
+		.option("token", "An API token")
+		.option("mcp", "An MCP client")
+		.option("system", "podkit itself");
+	let action = actions.iter().fold(
+		SelectField::new(Label("Action"), "action").option("", "Any action"),
+		|select, a| select.option(a, a),
+	);
 	html! {
 		form method="get" action=(base) class="ui-audit-filters" {
-			label class=(LABEL) {
-				"Person"
-				select class=(SELECT) name="actor" {
-					(choice_option("", "Anyone", &p.actor))
-					@for m in people {
-						(choice_option(&m.user_id.0.to_string(), &m.display_name, &p.actor))
-					}
-				}
-			}
-			label class=(LABEL) {
-				"Through"
-				select class=(SELECT) name="kind" {
-					(choice_option("", "Anything", &p.kind))
-					(choice_option("user", "A person signed in", &p.kind))
-					(choice_option("token", "An API token", &p.kind))
-					(choice_option("mcp", "An MCP client", &p.kind))
-					(choice_option("system", "podkit itself", &p.kind))
-				}
-			}
-			label class=(LABEL) {
-				"Action"
-				select class=(SELECT) name="action" {
-					(choice_option("", "Any action", &p.action))
-					@for a in actions {
-						(choice_option(a, a, &p.action))
-					}
-				}
-			}
-			label class=(LABEL) {
-				"Resource"
-				input class=(INPUT) type="text" name="target" value=(p.target) maxlength="40"
-					placeholder="application, server…" autocomplete="off";
-			}
-			label class=(LABEL) {
-				"From"
-				input class=(INPUT) type="date" name="since" value=(p.since);
-			}
-			label class=(LABEL) {
-				"To"
-				input class=(INPUT) type="date" name="until" value=(p.until);
-			}
+			(person.selected(&p.actor))
+			(through.selected(&p.kind))
+			(action.selected(&p.action))
+			(Input::new(Label("Resource"), "target")
+				.value(&p.target)
+				.placeholder("application, server…")
+				.autocomplete("off")
+				.attr("maxlength", 40))
+			(DateInput::new(Label("From"), "since").value(&p.since))
+			(DateInput::new(Label("To"), "until").value(&p.until))
 			div class="ui-audit-filters-act" {
-				button type="submit" class=(button_class(Variant::Default, Size::Md)) { "Filter" }
-				a href=(base) class=(button_class(Variant::Ghost, Size::Md)) { "Clear" }
+				(Button::new("Filter").variant(Variant::Primary).submit())
+				(Button::link("Clear", base).variant(Variant::Ghost))
 			}
 		}
 	}
@@ -267,25 +252,30 @@ fn filters(
 
 fn retention_card(base: &str, days: i32, can_set: bool) -> Markup {
 	let signals = format!("{{days: {days}, _error: ''}}");
-	card(&html! {
-		(card_heading("Retention", Some("How long events are kept. Older ones are deleted by the daily cleanup.")))
-		(card_content(&html! {
-			@if can_set {
-				form class="flex flex-col gap-4" data-signals=(signals)
-					"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(base)) ")" } {
-					label class=(LABEL) {
-						"Keep events for (days)"
-						input class={ (INPUT) " max-w-xs" } type="number" inputmode="numeric" required
-							min=(RETENTION_RANGE.start()) max=(RETENTION_RANGE.end()) "data-bind:days";
-					}
-					(save_bar(&["days"]))
-				}
-			} @else {
-				p class="text-sm" { "Events are kept for " (days) " days." }
-				p class="mt-2 text-sm text-muted-foreground" { "Only people who can update the team may change this." }
+	let body = html! {
+		@if can_set {
+			form class="flex flex-col gap-4" data-signals=(signals)
+				"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(base)) ")" } {
+				(Input::new(Label("Keep events for (days)"), "days")
+					.kind(InputKind::Number)
+					.required()
+					.class("max-w-xs")
+					.attr("inputmode", "numeric")
+					.attr("min", RETENTION_RANGE.start())
+					.attr("max", RETENTION_RANGE.end())
+					.flag("data-bind:days"))
+				(save_bar(&["days"]))
 			}
-		}))
-	})
+		} @else {
+			p class="text-sm" { "Events are kept for " (days) " days." }
+			p class="mt-2 text-sm text-muted-foreground" { "Only people who can update the team may change this." }
+		}
+	};
+	Card::new()
+		.title("Retention")
+		.description("How long events are kept. Older ones are deleted by the daily cleanup.")
+		.body(body)
+		.render()
 }
 
 #[derive(Deserialize)]

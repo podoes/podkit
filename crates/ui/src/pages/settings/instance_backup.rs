@@ -11,15 +11,16 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::{Input, SelectField};
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::components::{
-	BUTTON, INPUT, LABEL, SELECT, Size, Variant, button_class, card, card_content, card_section,
-	empty_state, icon, table,
-};
+use crate::components::{empty_state, glyph, table};
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::pages::apps::chrome;
@@ -91,13 +92,17 @@ fn settings_card(ctx: &TeamCtx, page: &Page) -> Markup {
 		.settings
 		.as_ref()
 		.is_some_and(|s| s.target_id.is_none() || s.server_id.is_none());
-	card(&html! {
-		(card_section(
-			"Backup of podkit itself",
-			Some("podkit's database holds every project, secret and token. This dumps it on a schedule, encrypts it to this instance's key and stores it in one of the team's S3 destinations."),
-			None,
-		))
-		(card_content(&html! {
+	let destinations: Vec<(String, &str)> = page
+		.targets
+		.iter()
+		.map(|(id, name)| (id.0.to_string(), name.as_str()))
+		.collect();
+	let destination = destinations.iter().fold(
+		SelectField::new(Label("Destination"), "cp_target").option("", "Pick a destination"),
+		|select, (id, name)| select.option(id, name),
+	);
+	let targets = format!("/teams/{}/backup-targets", ctx.team.id);
+	let body = html! {
 			div class="flex flex-col gap-4" {
 				p class="text-sm" {
 					"The dump opens only with " code class=(code) { "AGE_SECRET_KEY" }
@@ -115,50 +120,37 @@ fn settings_card(ctx: &TeamCtx, page: &Page) -> Markup {
 				} @else {
 					form id="cp-backup-settings" "data-signals"=(initial(page).to_string()) "data-on:submit"=(save) {
 						div class="flex flex-col gap-4" {
-							label class=(LABEL) {
-								"Destination"
-								select class=(SELECT) "data-bind:cp_target" {
-									button { selectedcontent {} }
-									option value="" { "Pick a destination" }
-									@for (id, name) in &page.targets {
-										option value=(id.0) { (name) }
-									}
-								}
-								a class="ui-link" href={ "/teams/" (ctx.team.id) "/backup-targets" } { "Add an S3 destination" }
-							}
-							label class=(LABEL) {
-								"Database container"
-								input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false"
-									placeholder="podkit-database-1" "data-bind:cp_container";
-								small { "The Postgres container podkit runs on. With compose: " code class=(code) { "podman ps" } " lists it." }
+							(destination
+								.help(html! { a class="ui-link" href=(targets) { "Add an S3 destination" } })
+								.flag("data-bind:cp_target"))
+							(monospaced("Database container", "cp_container")
+								.placeholder("podkit-database-1")
+								.help(html! { "The Postgres container podkit runs on. With compose: " code class=(code) { "podman ps" } " lists it." })
+								.flag("data-bind:cp_container"))
+							div class="grid grid-cols-2 gap-4" {
+								(monospaced("Postgres user", "cp_user").flag("data-bind:cp_user"))
+								(monospaced("Database", "cp_database").flag("data-bind:cp_database"))
 							}
 							div class="grid grid-cols-2 gap-4" {
-								label class=(LABEL) {
-									"Postgres user"
-									input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" "data-bind:cp_user";
-								}
-								label class=(LABEL) {
-									"Database"
-									input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" "data-bind:cp_database";
-								}
-							}
-							div class="grid grid-cols-2 gap-4" {
-								label class=(LABEL) {
-									"Schedule (cron, UTC)"
-									input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" placeholder="0 3 * * *" "data-bind:cp_schedule";
-								}
-								label class=(LABEL) {
-									"Backups to keep"
-									input class=(INPUT) type="text" inputmode="numeric" placeholder="7" "data-bind:cp_keep";
-								}
+								(monospaced("Schedule (cron, UTC)", "cp_schedule")
+									.placeholder("0 3 * * *")
+									.flag("data-bind:cp_schedule"))
+								(Input::new(Label("Backups to keep"), "cp_keep")
+									.placeholder("7")
+									.attr("inputmode", "numeric")
+									.flag("data-bind:cp_keep"))
 							}
 							@if let Some(next) = page.settings.as_ref().and_then(|s| s.next_run_at) {
 								p class="cn-help" { "Next run: " (fmt::utc(next)) "." }
 							}
 							(form_error())
-							button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-								(icon("save")) "Save"
-							}
+							(Button::new("Save")
+								.variant(Variant::Primary)
+								.submit()
+
+								.icon(glyph("save"))
+								.flag("data-indicator:_busy")
+								.attr("data-attr:disabled", "$_busy"))
 						}
 					}
 					p class="cn-help" {
@@ -168,8 +160,20 @@ fn settings_card(ctx: &TeamCtx, page: &Page) -> Markup {
 					}
 				}
 			}
-		}))
-	})
+	};
+	Card::new()
+		.title("Backup of podkit itself")
+		.description("podkit's database holds every project, secret and token. This dumps it on a schedule, encrypts it to this instance's key and stores it in one of the team's S3 destinations.")
+		.body(body)
+		.render()
+}
+
+/// A field for a name or an expression: monospaced, nothing corrected.
+fn monospaced<'a>(label: &'a str, name: &'a str) -> Input<'a> {
+	Input::new(Label(label), name)
+		.autocomplete("off")
+		.class("font-mono")
+		.attr("spellcheck", "false")
 }
 
 fn status_cell(backup: &ControlPlaneBackup) -> Markup {
@@ -211,28 +215,31 @@ fn history_card(ctx: &TeamCtx, page: &Page) -> Markup {
 		.collect();
 	let action = html! {
 		@if ready {
-			button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(start)
-				"data-indicator:_starting" "data-attr:disabled"="$_starting" {
-				(icon("archive")) "Back up now"
-			}
+			(Button::new("Back up now")
+				.size(Size::Small)
+
+				.icon(glyph("archive"))
+				.attr("data-on:click", &start)
+				.flag("data-indicator:_starting")
+				.attr("data-attr:disabled", "$_starting"))
 		} @else {
 			p class="cn-help ui-card-why" { "Save the settings to start a backup." }
 		}
+	};
+	let history = html! {
+		@if page.backups.is_empty() {
+			(empty_state("archive", "No backups of podkit yet.", Some("The first one runs on the schedule, or now."), None))
+		} @else {
+			(table("cp-backup-table", "Backups of podkit's own database", &["Started", "Trigger", "Size", "Status"], &rows))
+		}
+		(poll(&format!("{base}/list"), page.in_flight()))
 	};
 	// The wrapper is always there: a patch morphs the element with this id, and the first save
 	// is what makes the card appear.
 	html! {
 		div id="cp-backup-history" {
 			@if page.settings.is_some() {
-				(card(&html! {
-					(card_section("Backups of podkit", None, Some(&action)))
-					@if page.backups.is_empty() {
-						(card_content(&empty_state("archive", "No backups of podkit yet.", Some("The first one runs on the schedule, or now."), None)))
-					} @else {
-						(card_content(&table("cp-backup-table", "Backups of podkit's own database", &["Started", "Trigger", "Size", "Status"], &rows)))
-					}
-					(poll(&format!("{base}/list"), page.in_flight()))
-				}))
+				(Card::new().title("Backups of podkit").action(action).body(history))
 			}
 		}
 	}

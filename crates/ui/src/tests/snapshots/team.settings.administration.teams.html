@@ -11,7 +11,7 @@
 <a href="/teams/1/settings/administration" class="cn-tab">Users</a>
 <a href="/teams/1/settings/administration/teams" aria-current="page" class="cn-tab">Teams</a>
 </nav>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Teams</h2>
@@ -21,11 +21,18 @@
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <form method="get" action="/teams/1/settings/administration/teams" class="flex gap-2" role="search">
-<input class="cn-input" type="search" name="q" value="" maxlength="100" placeholder="Search by name or email" aria-label="Search">
-<button class="cn-button cn-button-secondary" type="submit">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-sr">Search</span>
+<input name="q" type="search" value="" placeholder="Search by name or email" class="cn-search-input" maxlength="100">
+</label>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34" />
+<circle cx="11" cy="11" r="8" />
 </svg>
 <span>Search</span>
 </button>
@@ -59,7 +66,9 @@
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Active</span>
 </td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary" href="/teams/1/settings/administration/teams/1">View</a>
+<a data-ui="button" href="/teams/1/settings/administration/teams/1" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -74,7 +83,9 @@
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Active</span>
 </td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary" href="/teams/1/settings/administration/teams/2">View</a>
+<a data-ui="button" href="/teams/1/settings/administration/teams/2" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -89,7 +100,9 @@
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Active</span>
 </td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary" href="/teams/1/settings/administration/teams/4">View</a>
+<a data-ui="button" href="/teams/1/settings/administration/teams/4" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 </tbody>
@@ -148,7 +161,7 @@
 <a href="/teams/4/settings/administration" class="cn-tab">Users</a>
 <a href="/teams/4/settings/administration/teams" aria-current="page" class="cn-tab">Teams</a>
 </nav>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Teams</h2>
@@ -158,11 +171,18 @@
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <form method="get" action="/teams/4/settings/administration/teams" class="flex gap-2" role="search">
-<input class="cn-input" type="search" name="q" value="" maxlength="100" placeholder="Search by name or email" aria-label="Search">
-<button class="cn-button cn-button-secondary" type="submit">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-sr">Search</span>
+<input name="q" type="search" value="" placeholder="Search by name or email" class="cn-search-input" maxlength="100">
+</label>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34" />
+<circle cx="11" cy="11" r="8" />
 </svg>
 <span>Search</span>
 </button>
@@ -196,7 +216,9 @@
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Active</span>
 </td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary" href="/teams/4/settings/administration/teams/1">View</a>
+<a data-ui="button" href="/teams/4/settings/administration/teams/1" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -211,7 +233,9 @@
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Active</span>
 </td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary" href="/teams/4/settings/administration/teams/2">View</a>
+<a data-ui="button" href="/teams/4/settings/administration/teams/2" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -226,7 +250,9 @@
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Active</span>
 </td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary" href="/teams/4/settings/administration/teams/4">View</a>
+<a data-ui="button" href="/teams/4/settings/administration/teams/4" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 </tbody>

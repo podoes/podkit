@@ -37,19 +37,19 @@
 <h1 id="auth-t">Create your account</h1>
 <p class="ui-lede">On a new install the first account becomes the administrator.</p>
 </div>
-<form class="ui-auth-form" data-on:submit="evt.preventDefault(); @post('/register')">
-<div class="cn-field">
-<label class="cn-field cn-label" for="su-name">Name</label>
-<input id="su-name" class="cn-input" type="text" autocomplete="name" required autofocus maxlength="100" data-bind:name>
+<form class="ui-auth-form" method="post" data-on:submit="evt.preventDefault(); @post('/register')">
+<div data-ui="input" class="cn-field">
+<label for="su-name" class="cn-label">Name</label>
+<input id="su-name" name="name" type="text" autocomplete="name" required class="cn-input" maxlength="100" autofocus data-bind:name>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="su-email">Email</label>
-<input id="su-email" class="cn-input" type="email" autocomplete="username" required placeholder="you@example.com" data-bind:email>
+<div data-ui="input" class="cn-field">
+<label for="su-email" class="cn-label">Email</label>
+<input id="su-email" name="email" type="email" placeholder="you@example.com" autocomplete="username" required class="cn-input" data-bind:email>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="su-pw">Password</label>
-<div class="ui-pw">
-<input id="su-pw" class="cn-input" type="password" autocomplete="new-password" required minlength="8" data-bind:password>
+<div data-ui="password" class="cn-field">
+<label for="su-pw" class="cn-label">Password</label>
+<div class="cn-password">
+<input id="su-pw" name="password" type="password" autocomplete="new-password" aria-describedby="su-pw-help" required class="cn-input" minlength="8" data-bind:password>
 <button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
@@ -63,12 +63,12 @@
 </svg>
 </button>
 </div>
-<p class="cn-help">At least 8 characters.</p>
+<p id="su-pw-help" class="cn-help">At least 8 characters.</p>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="su-confirm">Confirm password</label>
-<div class="ui-pw">
-<input id="su-confirm" class="cn-input" type="password" autocomplete="new-password" required minlength="8" data-bind:confirm>
+<div data-ui="password" class="cn-field">
+<label for="su-confirm" class="cn-label">Confirm password</label>
+<div class="cn-password">
+<input id="su-confirm" name="confirm" type="password" autocomplete="new-password" required class="cn-input" minlength="8" data-bind:confirm>
 <button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
@@ -92,7 +92,7 @@
 </span>
 </div>
 <p class="ui-auth-foot" data-show="!window.isSecureContext" style="display: none">This connection isn't encrypted, so your password and session travel in plain text. Use HTTPS when podkit is reachable from other machines.</p>
-<button type="submit" class="cn-button cn-button-primary cn-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
+<button data-ui="button" type="submit" class="cn-button cn-button-primary cn-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
 <span>Create account</span>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-right">
 <use href="/static/icons.svg?v=HASH#arrow-right">

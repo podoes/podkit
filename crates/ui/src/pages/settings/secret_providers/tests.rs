@@ -61,8 +61,8 @@ async fn secret_providers_form_saves_assignments_and_the_editor_suggests_names_o
 
 	let suggest = format!("{base}/suggest?signal=env_value&input=env-value");
 	for (typed, offered) in [
-		("hunter2 ${{sec", ">secret.</button>"),
-		("hunter2 ${{secret.va", ">vault</button>"),
+		("hunter2 ${{sec", "<span>secret.</span></button>"),
+		("hunter2 ${{secret.va", "<span>vault</span></button>"),
 		("hunter2 ${{secret.vault.x}} done", "></ul>"),
 	] {
 		let signals = json!({ "env_value": typed });

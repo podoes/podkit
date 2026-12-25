@@ -33,7 +33,7 @@
 </div>
 </dl>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Accounts</h2>
@@ -43,11 +43,18 @@
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <form method="get" action="/teams/1/settings/administration" class="flex gap-2" role="search">
-<input class="cn-input" type="search" name="q" value="" maxlength="100" placeholder="Search by name or email" aria-label="Search">
-<button class="cn-button cn-button-secondary" type="submit">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-sr">Search</span>
+<input name="q" type="search" value="" placeholder="Search by name or email" class="cn-search-input" maxlength="100">
+</label>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34" />
+<circle cx="11" cy="11" r="8" />
 </svg>
 <span>Search</span>
 </button>
@@ -87,7 +94,9 @@
 <td data-label="Last sign-in">DATE</td>
 <td data-label="Created">DATE</td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary" href="/teams/1/settings/administration/users/1">View</a>
+<a data-ui="button" href="/teams/1/settings/administration/users/1" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -109,7 +118,9 @@
 <td data-label="Last sign-in">DATE</td>
 <td data-label="Created">DATE</td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary" href="/teams/1/settings/administration/users/2">View</a>
+<a data-ui="button" href="/teams/1/settings/administration/users/2" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -131,7 +142,9 @@
 <td data-label="Last sign-in">DATE</td>
 <td data-label="Created">DATE</td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary" href="/teams/1/settings/administration/users/3">View</a>
+<a data-ui="button" href="/teams/1/settings/administration/users/3" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 </tbody>
@@ -143,14 +156,14 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Registration</h2>
 </div>
-<div class="ui-card-action">
-<a class="cn-button cn-button-secondary" href="/teams/1/settings/registration">Registration settings</a>
-</div>
+<a data-ui="button" href="/teams/1/settings/registration" class="cn-button cn-button-secondary">
+<span>Registration settings</span>
+</a>
 </div>
 <div class="cn-card-body">
 <ul class="ui-policy-list">
@@ -238,7 +251,7 @@
 </div>
 </dl>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Accounts</h2>
@@ -248,11 +261,18 @@
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <form method="get" action="/teams/4/settings/administration" class="flex gap-2" role="search">
-<input class="cn-input" type="search" name="q" value="" maxlength="100" placeholder="Search by name or email" aria-label="Search">
-<button class="cn-button cn-button-secondary" type="submit">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-sr">Search</span>
+<input name="q" type="search" value="" placeholder="Search by name or email" class="cn-search-input" maxlength="100">
+</label>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34" />
+<circle cx="11" cy="11" r="8" />
 </svg>
 <span>Search</span>
 </button>
@@ -292,7 +312,9 @@
 <td data-label="Last sign-in">DATE</td>
 <td data-label="Created">DATE</td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary" href="/teams/4/settings/administration/users/1">View</a>
+<a data-ui="button" href="/teams/4/settings/administration/users/1" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -314,7 +336,9 @@
 <td data-label="Last sign-in">DATE</td>
 <td data-label="Created">DATE</td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary" href="/teams/4/settings/administration/users/2">View</a>
+<a data-ui="button" href="/teams/4/settings/administration/users/2" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -336,7 +360,9 @@
 <td data-label="Last sign-in">DATE</td>
 <td data-label="Created">DATE</td>
 <td class="cn-table-act">
-<a class="cn-button cn-button-secondary" href="/teams/4/settings/administration/users/3">View</a>
+<a data-ui="button" href="/teams/4/settings/administration/users/3" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 </tbody>
@@ -348,14 +374,14 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Registration</h2>
 </div>
-<div class="ui-card-action">
-<a class="cn-button cn-button-secondary" href="/teams/4/settings/registration">Registration settings</a>
-</div>
+<a data-ui="button" href="/teams/4/settings/registration" class="cn-button cn-button-secondary">
+<span>Registration settings</span>
+</a>
 </div>
 <div class="cn-card-body">
 <ul class="ui-policy-list">

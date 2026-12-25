@@ -10,14 +10,17 @@ use axum::extract::{Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Label};
+use chadcn_components::field::{Input, InputKind, PasswordField};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::components::{BUTTON, BannerKind, INPUT, LABEL, banner, icon, reveal_button};
+use crate::components::{BannerKind, banner, icon};
 use crate::layout::{self, form_banner};
 use crate::pages::account_security::{mismatch, password_strength};
+use crate::pages::sign_in::{auth_form, auth_link, auth_submit};
 use crate::{error, sse};
 use podkit_core::auth::password;
 use podkit_core::state::AppState;
@@ -62,16 +65,18 @@ async fn forgot_page(State(s): State<AppState>) -> Response {
 			h1 id="auth-t" { "Reset your password" }
 			p class="ui-lede" { "We'll email you a link that works for 30 minutes." }
 		}
-		form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/login/forgot')" {
-			div class="cn-field" {
-				label class=(LABEL) for="fp-email" { "Email" }
-				input id="fp-email" class=(INPUT) type="email" autocomplete="username" required autofocus placeholder="you@example.com" "data-bind:email";
-			}
+		(auth_form("'/login/forgot'", &html! {
+			(Input::new(Label("Email"), "email")
+				.id("fp-email")
+				.kind(InputKind::Email)
+				.autocomplete("username")
+				.required()
+				.placeholder("you@example.com")
+				.flag("autofocus")
+				.flag("data-bind:email"))
 			(form_banner())
-			button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
-				span { "Send reset link" }
-			}
-		}
+			(auth_submit("Send reset link"))
+		}))
 		div class="cn-notice cn-notice-success" role="status" "data-show"="$_sent" style="display: none" {
 			(icon("check"))
 			div class="cn-notice-text" {
@@ -130,9 +135,7 @@ fn dead_link() -> Response {
 			BAD_LINK,
 			None,
 		))
-		a class={ (BUTTON) " cn-button-lg ui-button-block" } href="/login/forgot" {
-			span { "Send a new one" }
-		}
+		(auth_link("Send a new one", "/login/forgot"))
 		(back_to_sign_in())
 	};
 	(
@@ -153,36 +156,33 @@ async fn reset_page(State(s): State<AppState>, Path(token): Path<String>) -> Res
 			h1 id="auth-t" { "Choose a new password" }
 			p class="ui-lede" { "For " (email) ". You will be signed out everywhere." }
 		}
-		form class="ui-auth-form" "data-show"="!$_done" "data-on:submit"="evt.preventDefault(); @post(window.location.pathname)" {
-			div class="cn-field" {
-				label class=(LABEL) for="rp-pw" { "New password" }
-				div class="ui-pw" {
-					input id="rp-pw" class=(INPUT) type="password" autocomplete="new-password" required autofocus minlength="8" "data-bind:password";
-					(reveal_button())
-				}
-				p class="cn-help" { "At least 8 characters. A passphrase works well." }
-			}
+		form class="ui-auth-form" method="post" "data-show"="!$_done" "data-on:submit"="evt.preventDefault(); @post(window.location.pathname)" {
+			(PasswordField::new(Label("New password"), "password")
+				.id("rp-pw")
+				.new_password()
+				.required()
+				.help("At least 8 characters. A passphrase works well.")
+				.attr("minlength", 8)
+				.flag("autofocus")
+				.flag("data-bind:password"))
 			(password_strength("password"))
-			div class="cn-field" {
-				label class=(LABEL) for="rp-confirm" { "Repeat it" }
-				div class="ui-pw" {
-					input id="rp-confirm" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:confirm";
-					(reveal_button())
-				}
+			div {
+				(PasswordField::new(Label("Repeat it"), "confirm")
+					.id("rp-confirm")
+					.new_password()
+					.required()
+					.attr("minlength", 8)
+					.flag("data-bind:confirm"))
 				(mismatch("password", "confirm"))
 			}
 			(form_banner())
-			button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
-				span { "Change password" }
-			}
+			(auth_submit("Change password"))
 			p class="ui-auth-foot" { "Two-step verification, if you use it, still applies the next time you sign in. API tokens, passkeys and linked sign-ins are not removed." }
 		}
 		div class="ui-auth-form" "data-show"="$_done" style="display: none" role="status" {
 			p class="ui-lede" { "Your password is changed and every session was signed out. Sign in with the new one." }
 			p class="cn-help" { (password::STILL_WORKS) }
-			a class={ (BUTTON) " cn-button-lg ui-button-block" } href="/login" {
-				span { "Sign in" }
-			}
+			(auth_link("Sign in", "/login"))
 		}
 	};
 	private(

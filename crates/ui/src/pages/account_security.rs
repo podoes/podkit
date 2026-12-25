@@ -19,18 +19,22 @@ use axum::extract::{Json, Path, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::disclosure::Disclosure;
+use chadcn_components::field::{Input, PasswordField};
+use chadcn_components::icon as glyphs;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use tower_cookies::Cookies;
 
 use crate::assets::passkey_script;
-use crate::components::{
-	BUTTON, BUTTON_OUTLINE, BannerKind, INPUT, LABEL, Size, Tone, Variant, badge, banner,
-	button_class, card, card_content, card_heading, dialog, icon,
-};
+use crate::components::{BannerKind, Tone, badge, banner, glyph, icon, table};
 use crate::extract::{TeamCtx, UiUser};
 use crate::layout::{app_page, form_error};
 use crate::pages::settings::settings_body;
@@ -123,6 +127,8 @@ fn browser(user_agent: Option<&str>) -> String {
 /// The longest list of sessions shown open; the rest are folded away.
 const SESSIONS_SHOWN: usize = 8;
 
+const CONFIRM_DIALOG: Id<'static> = Id::new("confirm-dialog");
+
 /// A bar under a new password, from its length alone: a long passphrase beats a short mix of
 /// symbols. It is a hint; the server's only rule is the minimum length. `signal` is the field's
 /// bound signal, a plain identifier written by the caller.
@@ -159,42 +165,62 @@ pub(crate) fn mismatch(first: &str, second: &str) -> Markup {
 /// The password card: the form to change it, or why there is none.
 fn password_card(ctx: &TeamCtx, has_password: bool, second_factor: bool) -> Markup {
 	let base = base(ctx);
-	card(&html! {
-		(card_heading("Password", Some("Changing it signs you out of every other session.")))
-		(card_content(&html! {
-			@if has_password {
-				form class="flex flex-col gap-4" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&format!("{base}/password"))) ")" } {
-					div class="cn-field" {
-						label class=(LABEL) for="pw-current" { "Current password" }
-						input id="pw-current" class=(INPUT) type="password" autocomplete="current-password" required "data-bind:cur";
-					}
-					div class="cn-field" {
-						label class=(LABEL) for="pw-new" { "New password" }
-						input id="pw-new" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:npw";
-						p class="cn-help" { "At least 8 characters. A passphrase works well." }
-					}
-					(password_strength("npw"))
-					div class="cn-field" {
-						label class=(LABEL) for="pw-confirm" { "Repeat it" }
-						input id="pw-confirm" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:ncf";
-						(mismatch("npw", "ncf"))
-					}
-					@if second_factor {
-						div class="cn-field" {
-							label class=(LABEL) for="pw-code" { "Code from your app, or a recovery code" }
-							input id="pw-code" class=(INPUT) type="text" autocomplete="one-time-code" required spellcheck="false" "data-bind:tfcode";
-						}
-					}
-					(form_error())
-					div class="flex justify-end" {
-						button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Change password" }
-					}
+	let change = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{base}/password"))
+	);
+	let body = html! {
+		@if has_password {
+			// `method="post"` keeps the passwords out of the address bar if the form is sent
+			// before the scripts run.
+			form class="flex flex-col gap-4" method="post" "data-on:submit"=(change) {
+				(PasswordField::new(Label("Current password"), "cur")
+					.id("pw-current")
+					.required()
+					.flag("data-bind:cur"))
+				(PasswordField::new(Label("New password"), "npw")
+					.id("pw-new")
+					.new_password()
+					.required()
+					.help("At least 8 characters. A passphrase works well.")
+					.attr("minlength", 8)
+					.flag("data-bind:npw"))
+				(password_strength("npw"))
+				div {
+					(PasswordField::new(Label("Repeat it"), "ncf")
+						.id("pw-confirm")
+						.new_password()
+						.required()
+						.attr("minlength", 8)
+						.flag("data-bind:ncf"))
+					(mismatch("npw", "ncf"))
 				}
-			} @else {
-				p class="text-sm text-muted-foreground" { "This account signs in through an identity provider and has no podkit password. Change it with the provider." }
+				@if second_factor {
+					(Input::new(Label("Code from your app, or a recovery code"), "tfcode")
+						.id("pw-code")
+						.autocomplete("one-time-code")
+						.required()
+						.attr("spellcheck", "false")
+						.flag("data-bind:tfcode"))
+				}
+				(form_error())
+				div class="flex justify-end" {
+					(Button::new("Change password")
+						.variant(Variant::Primary)
+						.submit()
+						.flag("data-indicator:_busy")
+						.attr("data-attr:disabled", "$_busy"))
+				}
 			}
-		}))
-	})
+		} @else {
+			p class="text-sm text-muted-foreground" { "This account signs in through an identity provider and has no podkit password. Change it with the provider." }
+		}
+	};
+	Card::new()
+		.title("Password")
+		.description("Changing it signs you out of every other session.")
+		.body(body)
+		.render()
 }
 
 /// The second factors, one row each, and the authenticator app being set up. Patched whole
@@ -202,92 +228,86 @@ fn password_card(ctx: &TeamCtx, has_password: bool, second_factor: bool) -> Mark
 fn factor_rows(ctx: &TeamCtx, status: &Status, pending: Option<&Enrollment>) -> Markup {
 	let base = base(ctx);
 	let totp_off = format!("{base}/totp/disable");
-	html! {
-		div id="two-factor" {
-			table {
-				caption class="ui-visually-hidden" { "Two-factor methods and passkeys" }
-				thead { tr {
-					th scope="col" { "Method" }
-					th scope="col" { "Added" }
-					th scope="col" { "Last used" }
-					th scope="col" { span class="ui-visually-hidden" { "Actions" } }
-				} }
-				tbody {
-					@for p in &status.passkeys {
-						tr {
-							th scope="row" { "Passkey · " (p.name) }
-							td data-label="Added" { (fmt::utc(p.created_at)) }
-							td data-label="Last used" { @if let Some(at) = p.last_used_at { (fmt::utc(at)) } @else { "Never" } }
-							td class="cn-table-act" {
-								(confirm_button(
-									"Remove",
-									&format!("{base}/passkeys/{}/remove", p.id),
-									&format!("Remove the passkey {}?", p.name),
-									"You will not be able to sign in with it any more.",
-									Variant::Ghost,
-								))
-							}
-						}
-					}
-					tr {
-						th scope="row" {
-							"Authenticator app "
-							@if status.totp { (badge(Tone::Success, "On")) } @else { (badge(Tone::Neutral, "Off")) }
-							small class="ui-cell-note" { "A 6-digit code from your phone, asked for after your password." }
-						}
-						td {}
-						td {}
-						td class="cn-table-act" {
-							@if status.totp {
-								(confirm_button(
-									"Turn off",
-									&totp_off,
-									"Turn off the authenticator app?",
-									&if status.passkeys.is_empty() {
-										"Signing in will need only your password again.".to_owned()
-									} else {
-										format!(
-											"You still have {}: signing in with your password will keep asking for a second step. Remove the passkey as well to sign in with only your password.",
-											passkeys_phrase(status.passkeys.len())
-										)
-									},
-									Variant::Ghost,
-								))
-							} @else if pending.is_none() {
-								button type="button" class=(BUTTON_OUTLINE) "data-on:click"={ "@post(" (js_string(&format!("{base}/totp/start"))) ")" } { "Set up" }
-							}
-						}
-					}
-					tr {
-						th scope="row" {
-							"Recovery codes "
-							@if status.enrolled() {
-								(badge(if status.recovery_left > 2 { Tone::Neutral } else { Tone::Warning }, &format!("{} of {} left", status.recovery_left, tf::RECOVERY_CODES)))
-							}
-							small class="ui-cell-note" {
-								@if status.enrolled() {
-									"One-time codes for when your phone or passkey is not at hand."
-								} @else {
-									"Turn on an authenticator app or add a passkey first: the codes go with them."
-								}
-							}
-						}
-						td {}
-						td {}
-						td class="cn-table-act" {
-							@if status.enrolled() {
-								(confirm_button(
-									"Make new codes",
-									&format!("{base}/recovery"),
-									"Make new recovery codes?",
-									"The old codes stop working at once.",
-									Variant::Ghost,
-								))
-							}
-						}
-					}
+	let mut rows: Vec<Vec<Markup>> = status
+		.passkeys
+		.iter()
+		.map(|p| {
+			vec![
+				html! { "Passkey · " (p.name) },
+				html! { (fmt::utc(p.created_at)) },
+				html! { @if let Some(at) = p.last_used_at { (fmt::utc(at)) } @else { "Never" } },
+				confirm_button(
+					"Remove",
+					&format!("{base}/passkeys/{}/remove", p.id),
+					&format!("Remove the passkey {}?", p.name),
+					"You will not be able to sign in with it any more.",
+				),
+			]
+		})
+		.collect();
+	rows.push(vec![
+		html! {
+			"Authenticator app "
+			@if status.totp { (badge(Tone::Success, "On")) } @else { (badge(Tone::Neutral, "Off")) }
+			small class="ui-cell-note" { "A 6-digit code from your phone, asked for after your password." }
+		},
+		html! {},
+		html! {},
+		html! {
+			@if status.totp {
+				(confirm_button(
+					"Turn off",
+					&totp_off,
+					"Turn off the authenticator app?",
+					&if status.passkeys.is_empty() {
+						"Signing in will need only your password again.".to_owned()
+					} else {
+						format!(
+							"You still have {}: signing in with your password will keep asking for a second step. Remove the passkey as well to sign in with only your password.",
+							passkeys_phrase(status.passkeys.len())
+						)
+					},
+				))
+			} @else if pending.is_none() {
+				(Button::new("Set up").attr("data-on:click", format_args!("@post({})", js_string(&format!("{base}/totp/start")))))
+			}
+		},
+	]);
+	rows.push(vec![
+		html! {
+			"Recovery codes "
+			@if status.enrolled() {
+				(badge(if status.recovery_left > 2 { Tone::Neutral } else { Tone::Warning }, &format!("{} of {} left", status.recovery_left, tf::RECOVERY_CODES)))
+			}
+			small class="ui-cell-note" {
+				@if status.enrolled() {
+					"One-time codes for when your phone or passkey is not at hand."
+				} @else {
+					"Turn on an authenticator app or add a passkey first: the codes go with them."
 				}
 			}
+		},
+		html! {},
+		html! {},
+		html! {
+			@if status.enrolled() {
+				(confirm_button(
+					"Make new codes",
+					&format!("{base}/recovery"),
+					"Make new recovery codes?",
+					"The old codes stop working at once.",
+				))
+			}
+		},
+	]);
+	html! {
+		div id="two-factor" {
+			(table(
+				"two-factor-methods",
+				"Two-factor methods and passkeys",
+				&["Method", "Added", "Last used", ""],
+				&rows,
+			))
 			@if let Some(setup) = pending {
 				(totp_setup(&base, setup))
 			}
@@ -297,8 +317,13 @@ fn factor_rows(ctx: &TeamCtx, status: &Status, pending: Option<&Enrollment>) -> 
 
 fn totp_setup(base: &str, setup: &Enrollment) -> Markup {
 	let qr = totp::qr(&setup.uri);
+	let confirm = format!(
+		"evt.preventDefault(); @post({})",
+		js_string(&format!("{base}/totp/confirm"))
+	);
+	let cancel = format!("@post({})", js_string(&format!("{base}/totp/cancel")));
 	html! {
-		div class="cn-card-body" {
+		div {
 			h3 class="ui-dialog-sub" { "Set up the authenticator app" }
 			p class="cn-help" { "Scan the code with an app such as Aegis, 2FAS, Google Authenticator or your password manager." }
 			div class="ui-totp-setup" {
@@ -312,16 +337,25 @@ fn totp_setup(base: &str, setup: &Enrollment) -> Markup {
 					code class="ui-mono ui-totp-secret" { (setup.secret) }
 				}
 			}
-			form class="ui-totp-confirm" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&format!("{base}/totp/confirm"))) ")" } {
-				div class="cn-field" {
-					label class=(LABEL) for="totp-code" { "Code from the app" }
-					p id="totp-code-hint" class="cn-help" { "Six digits. Enter it to finish." }
-					input id="totp-code" class=(INPUT) type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required aria-describedby="totp-code-hint" "data-bind:code";
-				}
+			form class="ui-totp-confirm" method="post" "data-on:submit"=(confirm) {
+				(Input::new(Label("Code from the app"), "code")
+					.id("totp-code")
+					.help("Six digits. Enter it to finish.")
+					.autocomplete("one-time-code")
+					.required()
+					.attr("inputmode", "numeric")
+					.attr("pattern", "[0-9 ]{6,7}")
+					.attr("maxlength", 7)
+					.flag("data-bind:code"))
 				(form_error())
 				div class="ui-actions" {
-					button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { (icon("check")) span { "Turn on" } }
-					button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"={ "@post(" (js_string(&format!("{base}/totp/cancel"))) ")" } { "Cancel" }
+					(Button::new("Turn on")
+						.variant(Variant::Primary)
+						.icon(glyphs::CHECK)
+						.submit()
+						.flag("data-indicator:_busy")
+						.attr("data-attr:disabled", "$_busy"))
+					(Button::new("Cancel").attr("data-on:click", &cancel))
 				}
 			}
 		}
@@ -329,57 +363,58 @@ fn totp_setup(base: &str, setup: &Enrollment) -> Markup {
 }
 
 /// A button that opens the shared "Confirm with your password" dialog for `action`.
-fn confirm_button(label: &str, action: &str, title: &str, text: &str, variant: Variant) -> Markup {
+fn confirm_button(label: &str, action: &str, title: &str, text: &str) -> Markup {
 	let open = format!(
 		"$_act = {}; $_title = {}; $_text = {}; $pw = ''; $_confirm_error = ''; el.commandForElement || document.getElementById('confirm-dialog').showModal()",
 		js_string(action),
 		js_string(title),
 		js_string(text),
 	);
-	html! {
-		button type="button" class=(button_class(variant, Size::Md)) command="show-modal" commandfor="confirm-dialog"
-			aria-haspopup="dialog" "data-on:click"=(open) { (label) }
-	}
+	Button::new(label)
+		.variant(Variant::Ghost)
+		.opens(CONFIRM_DIALOG)
+		.attr("data-on:click", &open)
+		.render()
 }
 
 fn confirm_dialog(has_password: bool) -> Markup {
-	dialog(
-		"confirm-dialog",
-		"Are you sure?",
-		None,
-		&html! {
+	Dialog::new(CONFIRM_DIALOG, "Are you sure?")
+		.body(html! {
 			div class="flex flex-col gap-3" {
 				h3 class="ui-dialog-sub" "data-text"="$_title" {}
 				p class="text-sm" "data-text"="$_text" {}
 				@if has_password {
-					div class="cn-field" {
-						label class=(LABEL) for="confirm-pw" { "Your password" }
-						input id="confirm-pw" class=(INPUT) type="password" autocomplete="current-password" "data-bind:pw";
-					}
+					(PasswordField::new(Label("Your password"), "pw")
+						.id("confirm-pw")
+						.flag("data-bind:pw"))
 				}
 				p class="text-sm text-destructive" role="alert" "data-show"="$_confirm_error" "data-text"="$_confirm_error" style="display: none" {}
 			}
-		},
-		&html! {
-			form method="dialog" { button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" } }
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"="@post($_act)" "data-indicator:_confirming" "data-attr:disabled"="$_confirming" { "Confirm" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(CONFIRM_DIALOG).flag("autofocus"))
+			(Button::new("Confirm")
+				.variant(Variant::DangerSolid)
+				.attr("data-on:click", "@post($_act)")
+				.flag("data-indicator:_confirming")
+				.attr("data-attr:disabled", "$_confirming"))
+		})
+		.render()
 }
 
 /// The codes, once. The slot exists on every page (hidden) so the passkey script can fill it.
 fn codes_block(codes: &[String], back: &str) -> Markup {
 	html! {
 		div id="recovery-codes" data-passkey-codes hidden[codes.is_empty()] role="status" {
-			(card(&html! {
-				(card_heading("Save your recovery codes", Some("Each works once if you lose your phone or passkey. They are shown now and never again. Keep them somewhere safe, like your password manager.")))
-				(card_content(&html! {
+			(Card::new()
+				.title("Save your recovery codes")
+				.description("Each works once if you lose your phone or passkey. They are shown now and never again. Keep them somewhere safe, like your password manager.")
+				.body(html! {
 					ol class="ui-codes" {
 						@for code in codes { li { code class="ui-mono" { (code) } } }
 					}
-					a class=(BUTTON) href=(back) { (icon("check")) span { "I saved them" } }
+					(Button::link("I saved them", back).variant(Variant::Primary).icon(glyphs::CHECK))
 				}))
-			}))
 		}
 	}
 }
@@ -390,86 +425,98 @@ fn two_factor_card(
 	pending: Option<&Enrollment>,
 	rp_sync: &Markup,
 ) -> Markup {
-	card(&html! {
-		(card_heading("Two-factor and passkeys", Some("A second step after your password. A passkey signs you in with your fingerprint, face or a security key, and counts as two-step verification.")))
+	let body = html! {
+		div class="flex flex-col gap-4" {
 		(factor_rows(ctx, status, pending))
-		(card_content(&html! {
-			div data-passkey-scope {
-				div data-passkey-register-form {
-					div class="cn-field" {
-						label class=(LABEL) for="passkey-name" { "New passkey's name" }
-						input id="passkey-name" class=(INPUT) type="text" maxlength="60" autocomplete="off" placeholder="Laptop, phone, YubiKey";
-					}
-					div class="ui-actions" {
-						button type="button" class=(BUTTON_OUTLINE) data-passkey="register" hidden { (icon("key-round")) span { "Add a passkey" } }
-					}
+		div data-passkey-scope {
+			div data-passkey-register-form {
+				(Input::new(Label("New passkey's name"), "passkey-name")
+					.autocomplete("off")
+					.placeholder("Laptop, phone, YubiKey")
+					.attr("maxlength", 60))
+				div class="ui-actions" {
+					(Button::new("Add a passkey")
+
+						.icon(glyph("key-round"))
+						.attr("data-passkey", "register")
+						.flag("hidden"))
 				}
-				p class="cn-help" data-passkey-status role="status" {}
-				p class="cn-help" data-passkey-note hidden { "Passkeys need a secure connection (HTTPS, or localhost) and a browser that supports them." }
 			}
-			(rp_sync)
-		}))
-	})
+			p class="cn-help" data-passkey-status role="status" {}
+			p class="cn-help" data-passkey-note hidden { "Passkeys need a secure connection (HTTPS, or localhost) and a browser that supports them." }
+		}
+		(rp_sync)
+		}
+	};
+	Card::new()
+		.title("Two-factor and passkeys")
+		.description("A second step after your password. A passkey signs you in with your fingerprint, face or a security key, and counts as two-step verification.")
+		.body(body)
+		.render()
 }
 
 fn sessions_card(ctx: &TeamCtx, sessions: &[auth::session::Entry]) -> Markup {
 	let base = base(ctx);
-	card(&html! {
-		(card_heading("Where you're signed in", Some("Sign out of any you do not recognise.")))
-		div {
-			(session_table(&base, "Your open sessions", sessions.iter().take(SESSIONS_SHOWN)))
-			@if sessions.len() > SESSIONS_SHOWN {
-				details class="ui-disclosure ui-more" {
-					summary { (sessions.len() - SESSIONS_SHOWN) " older sessions" }
-					(session_table(&base, "Your older sessions", sessions.iter().skip(SESSIONS_SHOWN)))
-				}
-			}
-			@if sessions.iter().any(|s| !s.current) {
-				div class="cn-card-body" {
-					button type="button" class=(button_class(Variant::Outline, Size::Md))
-						"data-on:click"={ "@post(" (js_string(&format!("{base}/sessions/revoke-others"))) ")" } { "Sign out all other sessions" }
-				}
+	let revoke_others = format!(
+		"@post({})",
+		js_string(&format!("{base}/sessions/revoke-others"))
+	);
+	let body = html! {
+		div class="flex flex-col gap-4" {
+		(session_table(&base, "sessions-open", "Your open sessions", sessions.iter().take(SESSIONS_SHOWN)))
+		@if sessions.len() > SESSIONS_SHOWN {
+			(Disclosure::new(
+				Label(&format!("{} older sessions", sessions.len() - SESSIONS_SHOWN)),
+				session_table(&base, "sessions-older", "Your older sessions", sessions.iter().skip(SESSIONS_SHOWN)),
+			).class("ui-more"))
+		}
+		@if sessions.iter().any(|s| !s.current) {
+			div {
+				(Button::new("Sign out all other sessions").attr("data-on:click", &revoke_others))
 			}
 		}
-	})
+		}
+	};
+	Card::new()
+		.title("Where you're signed in")
+		.description("Sign out of any you do not recognise.")
+		.body(body)
+		.render()
 }
 
 fn session_table<'a>(
 	base: &str,
+	id: &str,
 	caption: &str,
 	sessions: impl Iterator<Item = &'a auth::session::Entry>,
 ) -> Markup {
-	html! {
-		table {
-			caption class="ui-visually-hidden" { (caption) }
-			thead { tr {
-				th scope="col" { "Session" }
-				th scope="col" { "Signed in with" }
-				th scope="col" { "Started" }
-				th scope="col" { span class="ui-visually-hidden" { "Actions" } }
-			} }
-			tbody {
-				@for s in sessions {
-					tr {
-						th scope="row" {
-							(browser(s.user_agent.as_deref()))
-							@if let Some(ip) = &s.ip { small class="ui-mono" { " " (ip) } }
-						}
-						td data-label="Signed in with" { (method_label(&s.method)) }
-						td data-label="Started" { (fmt::utc(s.created_at)) }
-						td class="cn-table-act" {
-							@if s.current {
-								(badge(Tone::Success, "This device"))
-							} @else {
-								button type="button" class=(button_class(Variant::Ghost, Size::Md))
-									"data-on:click"={ "@post(" (js_string(&format!("{base}/sessions/{}/revoke", s.id))) ")" } { "Sign out" }
-							}
-						}
+	let rows: Vec<Vec<Markup>> = sessions
+		.map(|s| {
+			vec![
+				html! {
+					(browser(s.user_agent.as_deref()))
+					@if let Some(ip) = &s.ip { small class="ui-mono" { " " (ip) } }
+				},
+				html! { (method_label(&s.method)) },
+				html! { (fmt::utc(s.created_at)) },
+				html! {
+					@if s.current {
+						(badge(Tone::Success, "This device"))
+					} @else {
+						(Button::new("Sign out")
+							.variant(Variant::Ghost)
+							.attr("data-on:click", format_args!("@post({})", js_string(&format!("{base}/sessions/{}/revoke", s.id)))))
 					}
-				}
-			}
-		}
-	}
+				},
+			]
+		})
+		.collect();
+	table(
+		id,
+		caption,
+		&["Session", "Signed in with", "Started", ""],
+		&rows,
+	)
 }
 
 fn method_label(method: &str) -> &'static str {
@@ -482,23 +529,26 @@ fn method_label(method: &str) -> &'static str {
 
 fn linked_card(ctx: &TeamCtx, linkages: &[signin::Linkage]) -> Markup {
 	let base = base(ctx);
-	card(&html! {
-		(card_heading("Linked sign-ins", Some("Identity providers that sign in to this account.")))
-		(card_content(&html! {
-			ul class="ui-sec-list" aria-label="Linked sign-ins" {
-				@for l in linkages {
-					li class="ui-sec-item" {
-						div class="ui-sec-main" {
-							b { (l.provider) }
-							@if let Some(email) = &l.email { small class="cn-help" { (email) } }
-						}
-						button type="button" class=(button_class(Variant::Ghost, Size::Md))
-							"data-on:click"={ "@post(" (js_string(&format!("{base}/identities/{}/unlink", l.id.0))) ")" } { "Unlink" }
+	let body = html! {
+		ul class="ui-sec-list" aria-label="Linked sign-ins" {
+			@for l in linkages {
+				li class="ui-sec-item" {
+					div class="ui-sec-main" {
+						b { (l.provider) }
+						@if let Some(email) = &l.email { small class="cn-help" { (email) } }
 					}
+					(Button::new("Unlink")
+						.variant(Variant::Ghost)
+						.attr("data-on:click", format_args!("@post({})", js_string(&format!("{base}/identities/{}/unlink", l.id.0)))))
 				}
 			}
-		}))
-	})
+		}
+	};
+	Card::new()
+		.title("Linked sign-ins")
+		.description("Identity providers that sign in to this account.")
+		.body(body)
+		.render()
 }
 
 /// What the teams the person is in ask of them.

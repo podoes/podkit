@@ -5,12 +5,14 @@
 
 use axum::extract::State;
 use axum::response::Response;
-use maud::{Markup, html};
+use chadcn::Attributes;
+use chadcn_components::button::{Button, Size};
+use chadcn_components::card::Card;
+use maud::{Markup, Render, html};
 
 use super::tab_url;
 use crate::components::{
-	Size, Variant, audit_table, button_class, card, card_content, card_section, empty_state, icon,
-	later_controls, later_notice, link_button, security_badge, soon_tag,
+	audit_table, empty_state, glyph, icon, later_controls, later_notice, security_badge, soon_tag,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -38,19 +40,24 @@ const fn mark(state: BadgeState) -> (&'static str, &'static str) {
 fn resource(ctx: &TeamCtx, r: &OverviewRow) -> Markup {
 	let href = tab_url(ctx.team.id, r.project_id, r.subject);
 	let (state, glyph) = mark(r.badge.state);
-	html! {
-		li class="cn-card cn-card-flush ui-scan-card" {
-			span class="ui-scan-mark" data-state=(state) aria-hidden="true" { (icon(glyph)) }
-			div class="ui-scan-id" {
-				h2 { a href=(href) { (r.name) } }
-				p { (r.kind_label) " \u{b7} " (r.project_name) }
-			}
-			@if r.badge.state == BadgeState::None {
-				span class="text-sm text-muted-foreground" { "Not scanned yet" }
-			} @else {
-				(security_badge(&r.badge, Some(&href)))
-			}
+	tile(html! {
+		span class="ui-scan-mark" data-state=(state) aria-hidden="true" { (icon(glyph)) }
+		div class="ui-scan-id" {
+			h2 { a href=(href) { (r.name) } }
+			p { (r.kind_label) " \u{b7} " (r.project_name) }
 		}
+		@if r.badge.state == BadgeState::None {
+			span class="text-sm text-muted-foreground" { "Not scanned yet" }
+		} @else {
+			(security_badge(&r.badge, Some(&href)))
+		}
+	})
+}
+
+/// One tile of the two grids: a mark, what it is about and how it stands.
+fn tile(body: Markup) -> Markup {
+	html! {
+		li { (Card::new().flush().class("ui-scan-card").body(body)) }
 	}
 }
 
@@ -88,16 +95,14 @@ impl Verdict {
 
 fn check_card(verdict: Verdict, title: &str, detail: &str) -> Markup {
 	let (state, glyph, word) = verdict.look();
-	html! {
-		li class="cn-card cn-card-flush ui-scan-card" {
-			span class="ui-scan-mark" data-state=(state) aria-hidden="true" { (icon(glyph)) }
-			div class="ui-scan-id" {
-				h2 { (title) }
-				p { (detail) }
-			}
-			span class="text-sm text-muted-foreground" { (word) }
+	tile(html! {
+		span class="ui-scan-mark" data-state=(state) aria-hidden="true" { (icon(glyph)) }
+		div class="ui-scan-id" {
+			h2 { (title) }
+			p { (detail) }
 		}
-	}
+		span class="text-sm text-muted-foreground" { (word) }
+	})
 }
 
 /// Whether Podman runs rootless on each server, from what the agents last said. A server whose
@@ -142,8 +147,8 @@ fn images_card(rows: &[OverviewRow]) -> Markup {
 /// The scans of every resource. Open while something needs action.
 fn scans(ctx: &TeamCtx, rows: &[OverviewRow]) -> Markup {
 	let act = rows.iter().any(|r| r.badge.counts.act_now > 0);
-	html! {
-		details class="cn-card cn-card-flush ui-sec-scans" open[act] {
+	let body = html! {
+		details open[act] {
 			summary class="cn-card-head" { h2 class="cn-card-title" { "Image scans by resource" } }
 			div class="cn-card-body" {
 				p class="ui-lede" { "Every image is scanned when it deploys and again each day. A finding warns; it never blocks a deploy." }
@@ -152,26 +157,37 @@ fn scans(ctx: &TeamCtx, rows: &[OverviewRow]) -> Markup {
 				}
 			}
 		}
-	}
+	};
+	Card::new()
+		.flush()
+		.class("ui-sec-scans")
+		.body(body)
+		.render()
 }
 
 fn audit_card(ctx: &TeamCtx, events: &[Event]) -> Markup {
 	let log = format!("/teams/{}/settings/audit", ctx.team.id);
-	let export = link_button(
-		Variant::Outline,
-		Size::Sm,
-		&format!("{log}/export"),
-		&html! { (icon("download")) "Export" },
-	);
-	card(&html! {
-		(card_section("Audit log", None, Some(&export)))
+	let export = format!("{log}/export");
+	let body = html! {
+		div class="flex flex-col gap-4" {
 		@if events.is_empty() {
-			(card_content(&html! { p class="text-sm text-muted-foreground" { "Nothing yet." } }))
+			p class="text-sm text-muted-foreground" { "Nothing yet." }
 		} @else {
-			(card_content(&audit_table("security-audit", "Latest audit events", ctx.team.id, events)))
-			(card_content(&html! { p class="cn-help" { a href=(log) class="ui-link" { "See the whole audit log" } } }))
+			(audit_table("security-audit", "Latest audit events", ctx.team.id, events))
+			p class="cn-help" { a href=(log) class="ui-link" { "See the whole audit log" } }
 		}
-	})
+		}
+	};
+	Card::new()
+		.title("Audit log")
+		.action(
+			Button::link("Export", &export)
+				.size(Size::Small)
+				.icon(glyph("download"))
+				.render(),
+		)
+		.body(body)
+		.render()
 }
 
 pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
@@ -218,7 +234,10 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 				div class="ui-page-actions" {
 					// Scanning everything at once has no backend; a resource's Security tab scans it.
 					(later_controls("scan-all", &html! {
-						button type="button" class=(button_class(Variant::Outline, Size::Md)) { (icon("shield")) "Run scan" (soon_tag()) }
+						(Button::new("Run scan")
+
+							.icon(glyph("shield"))
+							.trailing(soon_tag()))
 					}))
 				}
 			}

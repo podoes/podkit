@@ -8,7 +8,7 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Usage and limits</h2>
@@ -105,7 +105,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">History</h2>
@@ -115,20 +115,26 @@
 <div class="cn-card-body">
 <p class="text-sm text-muted-foreground">Nothing metered yet. Usage is written once an hour, so the first figures appear within an hour of something running.</p>
 <div class="ui-usage-actions mt-4">
-<a href="/teams/1/settings/usage/export?grain=hour&amp;days=30" download class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg> Hourly CSV</a>
-<a href="/teams/1/settings/usage/export?grain=day&amp;days=90" download class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg> Daily CSV</a>
+<a data-ui="button" href="/teams/1/settings/usage/export?grain=hour&amp;days=30" class="cn-button cn-button-secondary" download>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Hourly CSV</span>
+</a>
+<a data-ui="button" href="/teams/1/settings/usage/export?grain=day&amp;days=90" class="cn-button cn-button-secondary" download>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Daily CSV</span>
+</a>
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Team limits</h2>
@@ -140,45 +146,64 @@
 <div class="ui-usage-group">
 <h3>Resources</h3>
 <div class="ui-quota-grid">
-<label class="cn-field cn-label">Applications<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_applications">
-</label>
-<label class="cn-field cn-label">Databases<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_databases">
-</label>
-<label class="cn-field cn-label">Models<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_models">
-</label>
-<label class="cn-field cn-label">Stacks<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_stacks">
-</label>
-<label class="cn-field cn-label">Previews<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_previews">
-</label>
-<label class="cn-field cn-label">Sandboxes<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_sandboxes">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="q_applications" class="cn-label">Applications</label>
+<input id="q_applications" name="q_applications" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_applications">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_databases" class="cn-label">Databases</label>
+<input id="q_databases" name="q_databases" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_databases">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_models" class="cn-label">Models</label>
+<input id="q_models" name="q_models" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_models">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_stacks" class="cn-label">Stacks</label>
+<input id="q_stacks" name="q_stacks" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_stacks">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_previews" class="cn-label">Previews</label>
+<input id="q_previews" name="q_previews" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_previews">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_sandboxes" class="cn-label">Sandboxes</label>
+<input id="q_sandboxes" name="q_sandboxes" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_sandboxes">
+</div>
 </div>
 </div>
 <div class="ui-usage-group">
 <h3>Capacity</h3>
 <div class="ui-quota-grid">
-<label class="cn-field cn-label">CPU <span class="ui-quota-unit">(cores)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_cpu_millis">
-</label>
-<label class="cn-field cn-label">Memory <span class="ui-quota-unit">(GB)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_memory_mb">
-</label>
-<label class="cn-field cn-label">Disk <span class="ui-quota-unit">(GB)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_disk_mb">
-</label>
-<label class="cn-field cn-label">GPUs<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_gpus">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="q_cpu_millis" class="cn-label">CPU (cores)</label>
+<input id="q_cpu_millis" name="q_cpu_millis" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_cpu_millis">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_memory_mb" class="cn-label">Memory (GB)</label>
+<input id="q_memory_mb" name="q_memory_mb" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_memory_mb">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_disk_mb" class="cn-label">Disk (GB)</label>
+<input id="q_disk_mb" name="q_disk_mb" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_disk_mb">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_gpus" class="cn-label">GPUs</label>
+<input id="q_gpus" name="q_gpus" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_gpus">
+</div>
 </div>
 </div>
 <div class="ui-usage-group">
 <h3>This month</h3>
 <div class="ui-quota-grid">
-<label class="cn-field cn-label">Model tokens <span class="ui-quota-unit">(tokens)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_model_tokens">
-</label>
-<label class="cn-field cn-label">Build minutes <span class="ui-quota-unit">(minutes)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_build_minutes">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="q_model_tokens" class="cn-label">Model tokens (tokens)</label>
+<input id="q_model_tokens" name="q_model_tokens" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_model_tokens">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_build_minutes" class="cn-label">Build minutes (minutes)</label>
+<input id="q_build_minutes" name="q_build_minutes" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_build_minutes">
+</div>
 </div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$q_applications, $q_databases, $q_models, $q_stacks, $q_previews, $q_sandboxes, $q_cpu_millis, $q_memory_mb, $q_disk_mb, $q_gpus, $q_model_tokens, $q_build_minutes]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
@@ -209,7 +234,7 @@
 </form>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Defaults for new teams</h2>
@@ -221,63 +246,86 @@
 <div class="ui-usage-group">
 <h3>Resources</h3>
 <div class="ui-quota-grid">
-<label class="cn-field cn-label">Applications<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_applications">
-</label>
-<label class="cn-field cn-label">Databases<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_databases">
-</label>
-<label class="cn-field cn-label">Models<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_models">
-</label>
-<label class="cn-field cn-label">Stacks<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_stacks">
-</label>
-<label class="cn-field cn-label">Previews<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_previews">
-</label>
-<label class="cn-field cn-label">Sandboxes<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_sandboxes">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="d_applications" class="cn-label">Applications</label>
+<input id="d_applications" name="d_applications" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_applications">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_databases" class="cn-label">Databases</label>
+<input id="d_databases" name="d_databases" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_databases">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_models" class="cn-label">Models</label>
+<input id="d_models" name="d_models" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_models">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_stacks" class="cn-label">Stacks</label>
+<input id="d_stacks" name="d_stacks" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_stacks">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_previews" class="cn-label">Previews</label>
+<input id="d_previews" name="d_previews" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_previews">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_sandboxes" class="cn-label">Sandboxes</label>
+<input id="d_sandboxes" name="d_sandboxes" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_sandboxes">
+</div>
 </div>
 </div>
 <div class="ui-usage-group">
 <h3>Capacity</h3>
 <div class="ui-quota-grid">
-<label class="cn-field cn-label">CPU <span class="ui-quota-unit">(cores)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_cpu_millis">
-</label>
-<label class="cn-field cn-label">Memory <span class="ui-quota-unit">(GB)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_memory_mb">
-</label>
-<label class="cn-field cn-label">Disk <span class="ui-quota-unit">(GB)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_disk_mb">
-</label>
-<label class="cn-field cn-label">GPUs<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_gpus">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="d_cpu_millis" class="cn-label">CPU (cores)</label>
+<input id="d_cpu_millis" name="d_cpu_millis" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_cpu_millis">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_memory_mb" class="cn-label">Memory (GB)</label>
+<input id="d_memory_mb" name="d_memory_mb" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_memory_mb">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_disk_mb" class="cn-label">Disk (GB)</label>
+<input id="d_disk_mb" name="d_disk_mb" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_disk_mb">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_gpus" class="cn-label">GPUs</label>
+<input id="d_gpus" name="d_gpus" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_gpus">
+</div>
 </div>
 </div>
 <div class="ui-usage-group">
 <h3>This month</h3>
 <div class="ui-quota-grid">
-<label class="cn-field cn-label">Model tokens <span class="ui-quota-unit">(tokens)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_model_tokens">
-</label>
-<label class="cn-field cn-label">Build minutes <span class="ui-quota-unit">(minutes)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_build_minutes">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="d_model_tokens" class="cn-label">Model tokens (tokens)</label>
+<input id="d_model_tokens" name="d_model_tokens" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_model_tokens">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_build_minutes" class="cn-label">Build minutes (minutes)</label>
+<input id="d_build_minutes" name="d_build_minutes" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_build_minutes">
+</div>
 </div>
 </div>
 <div class="ui-usage-group">
 <h3>Container limits</h3>
 <p class="mb-2 text-sm text-muted-foreground">A team that has a CPU or memory limit must run everything with one. What is made without one gets the first two; the build caps limit every build of such a team.</p>
 <div class="ui-quota-grid">
-<label class="cn-field cn-label">CPU <span class="ui-quota-unit">(cores)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_container_cpu">
-</label>
-<label class="cn-field cn-label">Memory <span class="ui-quota-unit">(GB)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_container_memory">
-</label>
-<label class="cn-field cn-label">Build CPU cap <span class="ui-quota-unit">(cores)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_build_cpu">
-</label>
-<label class="cn-field cn-label">Build memory cap <span class="ui-quota-unit">(GB)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_build_memory">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="d_container_cpu" class="cn-label">CPU (cores)</label>
+<input id="d_container_cpu" name="d_container_cpu" type="text" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_container_cpu">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_container_memory" class="cn-label">Memory (GB)</label>
+<input id="d_container_memory" name="d_container_memory" type="text" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_container_memory">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_build_cpu" class="cn-label">Build CPU cap (cores)</label>
+<input id="d_build_cpu" name="d_build_cpu" type="text" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_build_cpu">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_build_memory" class="cn-label">Build memory cap (GB)</label>
+<input id="d_build_memory" name="d_build_memory" type="text" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_build_memory">
+</div>
 </div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$d_applications, $d_databases, $d_models, $d_stacks, $d_previews, $d_sandboxes, $d_cpu_millis, $d_memory_mb, $d_disk_mb, $d_gpus, $d_model_tokens, $d_build_minutes, $d_container_cpu, $d_container_memory, $d_build_cpu, $d_build_memory]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
@@ -308,7 +356,7 @@
 </form>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Outbound limits for limited teams</h2>
@@ -369,41 +417,46 @@
 </div>
 </div>
 <form class="flex flex-col gap-4" data-signals="{&quot;_egress_error&quot;:&quot;&quot;,&quot;e_cidrs&quot;:&quot;10.0.0.0/8\n100.64.0.0/10\n169.254.0.0/16\n172.16.0.0/12\n192.168.0.0/16\nfc00::/7\nfe80::/10&quot;,&quot;e_enabled&quot;:true,&quot;e_enforcement&quot;:&quot;required&quot;,&quot;e_max&quot;:&quot;2000&quot;,&quot;e_ports&quot;:&quot;25, 3333, 3334, 14433, 14444, 45700&quot;,&quot;e_rate&quot;:&quot;200&quot;,&quot;e_team&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/usage/egress')">
-<div class="ui-check-row">
-<input id="e-enabled" type="checkbox" switch role="switch" class="cn-switch" data-bind:e_enabled>
-<div>
-<label for="e-enabled" class="ui-check-title">Limit the containers of limited teams</label>
-<small>Off: no container is limited. Your own teams and teams without limits are never limited.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="e-enabled" name="e_enabled" type="checkbox" role="switch" aria-describedby="e-enabled-help" class="cn-switch" data-bind:e_enabled>
+<div class="cn-toggle-text">
+<label for="e-enabled" class="cn-label">Limit the containers of limited teams</label>
+<p id="e-enabled-help" class="cn-help">Off: no container is limited. Your own teams and teams without limits are never limited.</p>
 </div>
 </div>
-<div class="cn-field">
-<label for="e-enforcement" class="cn-field cn-label">When a server cannot apply the limits</label>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="e-enforcement" class="cn-label">When a server cannot apply the limits</label>
 <div class="cn-select">
-<select id="e-enforcement" class="cn-input" data-bind:e_enforcement>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<select id="e-enforcement" name="e_enforcement" class="cn-input" data-bind:e_enforcement>
 <option value="required">Refuse to start the containers of limited teams</option>
 <option value="best_effort">Start them and show the server as not enforced</option>
 </select>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
-<use href="/static/icons.svg?v=HASH#chevron-down">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
 </svg>
 </div>
 </div>
-<label class="cn-field cn-label">Blocked ports (TCP and UDP, separated by commas)<input class="cn-input" type="text" autocomplete="off" spellcheck="false" data-bind:e_ports>
-<span class="cn-help">Port lists are best effort: a miner or a mail relay can use 443.</span>
-</label>
-<label class="cn-field cn-label">Blocked address ranges (one per line)<textarea class="cn-input cn-textarea font-mono text-sm" rows="8" spellcheck="false" data-bind:e_cidrs>
+<div data-ui="input" class="cn-field">
+<label for="e_ports" class="cn-label">Blocked ports (TCP and UDP, separated by commas)</label>
+<input id="e_ports" name="e_ports" type="text" autocomplete="off" aria-describedby="e_ports-help" class="cn-input" spellcheck="false" data-bind:e_ports>
+<p id="e_ports-help" class="cn-help">Port lists are best effort: a miner or a mail relay can use 443.</p>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="e_cidrs" class="cn-label">Blocked address ranges (one per line)</label>
+<textarea id="e_cidrs" name="e_cidrs" rows="8" aria-describedby="e_cidrs-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind:e_cidrs>
 </textarea>
-<span class="cn-help">Networks of this server's own containers stay reachable whatever is listed.</span>
-</label>
-<label class="cn-field cn-label">Most simultaneous connections per container (0 for no limit)<input class="cn-input" type="text" inputmode="numeric" autocomplete="off" data-bind:e_max>
-</label>
-<label class="cn-field cn-label">Most new connections per second per container (0 for no limit)<input class="cn-input" type="text" inputmode="numeric" autocomplete="off" data-bind:e_rate>
-</label>
+<p id="e_cidrs-help" class="cn-help">Networks of this server's own containers stay reachable whatever is listed.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="e_max" class="cn-label">Most simultaneous connections per container (0 for no limit)</label>
+<input id="e_max" name="e_max" type="text" autocomplete="off" class="cn-input" inputmode="numeric" data-bind:e_max>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="e_rate" class="cn-label">Most new connections per second per container (0 for no limit)</label>
+<input id="e_rate" name="e_rate" type="text" autocomplete="off" class="cn-input" inputmode="numeric" data-bind:e_rate>
+</div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$e_enabled, $e_enforcement, $e_ports, $e_cidrs, $e_max, $e_rate]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
 <span class="cn-sr" role="status">
 </span>
@@ -434,9 +487,13 @@
 <h3 class="text-sm font-medium">Exempt teams</h3>
 <p class="text-sm text-muted-foreground">A team here is not limited even with a CPU or memory limit, from its next deploy.</p>
 <div class="flex items-end gap-3">
-<label class="cn-field cn-label">Team id<input class="cn-input" type="text" inputmode="numeric" autocomplete="off" data-bind:e_team>
-</label>
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/settings/usage/egress/exempt')">Exempt</button>
+<div data-ui="input" class="cn-field">
+<label for="e_team" class="cn-label">Team id</label>
+<input id="e_team" name="e_team" type="text" autocomplete="off" class="cn-input" inputmode="numeric" data-bind:e_team>
+</div>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/settings/usage/egress/exempt')">
+<span>Exempt</span>
+</button>
 </div>
 </div>
 </div>
@@ -457,7 +514,7 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Usage and limits</h2>
@@ -555,7 +612,7 @@
 <p class="mt-4 text-sm text-muted-foreground">Limits are set by the administrator of this podkit instance. A team starts with the instance's defaults for new teams.</p>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">History</h2>
@@ -565,16 +622,22 @@
 <div class="cn-card-body">
 <p class="text-sm text-muted-foreground">Nothing metered yet. Usage is written once an hour, so the first figures appear within an hour of something running.</p>
 <div class="ui-usage-actions mt-4">
-<a href="/teams/1/settings/usage/export?grain=hour&amp;days=30" download class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg> Hourly CSV</a>
-<a href="/teams/1/settings/usage/export?grain=day&amp;days=90" download class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg> Daily CSV</a>
+<a data-ui="button" href="/teams/1/settings/usage/export?grain=hour&amp;days=30" class="cn-button cn-button-secondary" download>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Hourly CSV</span>
+</a>
+<a data-ui="button" href="/teams/1/settings/usage/export?grain=day&amp;days=90" class="cn-button cn-button-secondary" download>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Daily CSV</span>
+</a>
 </div>
 </div>
 </div>
@@ -593,7 +656,7 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Usage and limits</h2>
@@ -690,7 +753,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">History</h2>
@@ -700,20 +763,26 @@
 <div class="cn-card-body">
 <p class="text-sm text-muted-foreground">Nothing metered yet. Usage is written once an hour, so the first figures appear within an hour of something running.</p>
 <div class="ui-usage-actions mt-4">
-<a href="/teams/4/settings/usage/export?grain=hour&amp;days=30" download class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg> Hourly CSV</a>
-<a href="/teams/4/settings/usage/export?grain=day&amp;days=90" download class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg> Daily CSV</a>
+<a data-ui="button" href="/teams/4/settings/usage/export?grain=hour&amp;days=30" class="cn-button cn-button-secondary" download>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Hourly CSV</span>
+</a>
+<a data-ui="button" href="/teams/4/settings/usage/export?grain=day&amp;days=90" class="cn-button cn-button-secondary" download>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Daily CSV</span>
+</a>
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Team limits</h2>
@@ -725,45 +794,64 @@
 <div class="ui-usage-group">
 <h3>Resources</h3>
 <div class="ui-quota-grid">
-<label class="cn-field cn-label">Applications<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_applications">
-</label>
-<label class="cn-field cn-label">Databases<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_databases">
-</label>
-<label class="cn-field cn-label">Models<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_models">
-</label>
-<label class="cn-field cn-label">Stacks<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_stacks">
-</label>
-<label class="cn-field cn-label">Previews<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_previews">
-</label>
-<label class="cn-field cn-label">Sandboxes<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_sandboxes">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="q_applications" class="cn-label">Applications</label>
+<input id="q_applications" name="q_applications" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_applications">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_databases" class="cn-label">Databases</label>
+<input id="q_databases" name="q_databases" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_databases">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_models" class="cn-label">Models</label>
+<input id="q_models" name="q_models" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_models">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_stacks" class="cn-label">Stacks</label>
+<input id="q_stacks" name="q_stacks" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_stacks">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_previews" class="cn-label">Previews</label>
+<input id="q_previews" name="q_previews" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_previews">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_sandboxes" class="cn-label">Sandboxes</label>
+<input id="q_sandboxes" name="q_sandboxes" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_sandboxes">
+</div>
 </div>
 </div>
 <div class="ui-usage-group">
 <h3>Capacity</h3>
 <div class="ui-quota-grid">
-<label class="cn-field cn-label">CPU <span class="ui-quota-unit">(cores)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_cpu_millis">
-</label>
-<label class="cn-field cn-label">Memory <span class="ui-quota-unit">(GB)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_memory_mb">
-</label>
-<label class="cn-field cn-label">Disk <span class="ui-quota-unit">(GB)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_disk_mb">
-</label>
-<label class="cn-field cn-label">GPUs<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_gpus">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="q_cpu_millis" class="cn-label">CPU (cores)</label>
+<input id="q_cpu_millis" name="q_cpu_millis" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_cpu_millis">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_memory_mb" class="cn-label">Memory (GB)</label>
+<input id="q_memory_mb" name="q_memory_mb" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_memory_mb">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_disk_mb" class="cn-label">Disk (GB)</label>
+<input id="q_disk_mb" name="q_disk_mb" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_disk_mb">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_gpus" class="cn-label">GPUs</label>
+<input id="q_gpus" name="q_gpus" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_gpus">
+</div>
 </div>
 </div>
 <div class="ui-usage-group">
 <h3>This month</h3>
 <div class="ui-quota-grid">
-<label class="cn-field cn-label">Model tokens <span class="ui-quota-unit">(tokens)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_model_tokens">
-</label>
-<label class="cn-field cn-label">Build minutes <span class="ui-quota-unit">(minutes)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="q_build_minutes">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="q_model_tokens" class="cn-label">Model tokens (tokens)</label>
+<input id="q_model_tokens" name="q_model_tokens" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_model_tokens">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="q_build_minutes" class="cn-label">Build minutes (minutes)</label>
+<input id="q_build_minutes" name="q_build_minutes" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="q_build_minutes">
+</div>
 </div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$q_applications, $q_databases, $q_models, $q_stacks, $q_previews, $q_sandboxes, $q_cpu_millis, $q_memory_mb, $q_disk_mb, $q_gpus, $q_model_tokens, $q_build_minutes]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
@@ -794,7 +882,7 @@
 </form>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Defaults for new teams</h2>
@@ -806,63 +894,86 @@
 <div class="ui-usage-group">
 <h3>Resources</h3>
 <div class="ui-quota-grid">
-<label class="cn-field cn-label">Applications<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_applications">
-</label>
-<label class="cn-field cn-label">Databases<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_databases">
-</label>
-<label class="cn-field cn-label">Models<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_models">
-</label>
-<label class="cn-field cn-label">Stacks<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_stacks">
-</label>
-<label class="cn-field cn-label">Previews<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_previews">
-</label>
-<label class="cn-field cn-label">Sandboxes<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_sandboxes">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="d_applications" class="cn-label">Applications</label>
+<input id="d_applications" name="d_applications" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_applications">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_databases" class="cn-label">Databases</label>
+<input id="d_databases" name="d_databases" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_databases">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_models" class="cn-label">Models</label>
+<input id="d_models" name="d_models" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_models">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_stacks" class="cn-label">Stacks</label>
+<input id="d_stacks" name="d_stacks" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_stacks">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_previews" class="cn-label">Previews</label>
+<input id="d_previews" name="d_previews" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_previews">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_sandboxes" class="cn-label">Sandboxes</label>
+<input id="d_sandboxes" name="d_sandboxes" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_sandboxes">
+</div>
 </div>
 </div>
 <div class="ui-usage-group">
 <h3>Capacity</h3>
 <div class="ui-quota-grid">
-<label class="cn-field cn-label">CPU <span class="ui-quota-unit">(cores)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_cpu_millis">
-</label>
-<label class="cn-field cn-label">Memory <span class="ui-quota-unit">(GB)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_memory_mb">
-</label>
-<label class="cn-field cn-label">Disk <span class="ui-quota-unit">(GB)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_disk_mb">
-</label>
-<label class="cn-field cn-label">GPUs<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_gpus">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="d_cpu_millis" class="cn-label">CPU (cores)</label>
+<input id="d_cpu_millis" name="d_cpu_millis" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_cpu_millis">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_memory_mb" class="cn-label">Memory (GB)</label>
+<input id="d_memory_mb" name="d_memory_mb" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_memory_mb">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_disk_mb" class="cn-label">Disk (GB)</label>
+<input id="d_disk_mb" name="d_disk_mb" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_disk_mb">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_gpus" class="cn-label">GPUs</label>
+<input id="d_gpus" name="d_gpus" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_gpus">
+</div>
 </div>
 </div>
 <div class="ui-usage-group">
 <h3>This month</h3>
 <div class="ui-quota-grid">
-<label class="cn-field cn-label">Model tokens <span class="ui-quota-unit">(tokens)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_model_tokens">
-</label>
-<label class="cn-field cn-label">Build minutes <span class="ui-quota-unit">(minutes)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" placeholder="No limit" data-bind="d_build_minutes">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="d_model_tokens" class="cn-label">Model tokens (tokens)</label>
+<input id="d_model_tokens" name="d_model_tokens" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_model_tokens">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_build_minutes" class="cn-label">Build minutes (minutes)</label>
+<input id="d_build_minutes" name="d_build_minutes" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_build_minutes">
+</div>
 </div>
 </div>
 <div class="ui-usage-group">
 <h3>Container limits</h3>
 <p class="mb-2 text-sm text-muted-foreground">A team that has a CPU or memory limit must run everything with one. What is made without one gets the first two; the build caps limit every build of such a team.</p>
 <div class="ui-quota-grid">
-<label class="cn-field cn-label">CPU <span class="ui-quota-unit">(cores)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_container_cpu">
-</label>
-<label class="cn-field cn-label">Memory <span class="ui-quota-unit">(GB)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_container_memory">
-</label>
-<label class="cn-field cn-label">Build CPU cap <span class="ui-quota-unit">(cores)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_build_cpu">
-</label>
-<label class="cn-field cn-label">Build memory cap <span class="ui-quota-unit">(GB)</span>
-<input class="cn-input" type="text" inputmode="decimal" autocomplete="off" maxlength="18" data-bind="d_build_memory">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="d_container_cpu" class="cn-label">CPU (cores)</label>
+<input id="d_container_cpu" name="d_container_cpu" type="text" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_container_cpu">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_container_memory" class="cn-label">Memory (GB)</label>
+<input id="d_container_memory" name="d_container_memory" type="text" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_container_memory">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_build_cpu" class="cn-label">Build CPU cap (cores)</label>
+<input id="d_build_cpu" name="d_build_cpu" type="text" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_build_cpu">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="d_build_memory" class="cn-label">Build memory cap (GB)</label>
+<input id="d_build_memory" name="d_build_memory" type="text" autocomplete="off" class="cn-input" inputmode="decimal" maxlength="18" data-bind="d_build_memory">
+</div>
 </div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$d_applications, $d_databases, $d_models, $d_stacks, $d_previews, $d_sandboxes, $d_cpu_millis, $d_memory_mb, $d_disk_mb, $d_gpus, $d_model_tokens, $d_build_minutes, $d_container_cpu, $d_container_memory, $d_build_cpu, $d_build_memory]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
@@ -893,7 +1004,7 @@
 </form>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Outbound limits for limited teams</h2>
@@ -954,41 +1065,46 @@
 </div>
 </div>
 <form class="flex flex-col gap-4" data-signals="{&quot;_egress_error&quot;:&quot;&quot;,&quot;e_cidrs&quot;:&quot;10.0.0.0/8\n100.64.0.0/10\n169.254.0.0/16\n172.16.0.0/12\n192.168.0.0/16\nfc00::/7\nfe80::/10&quot;,&quot;e_enabled&quot;:true,&quot;e_enforcement&quot;:&quot;required&quot;,&quot;e_max&quot;:&quot;2000&quot;,&quot;e_ports&quot;:&quot;25, 3333, 3334, 14433, 14444, 45700&quot;,&quot;e_rate&quot;:&quot;200&quot;,&quot;e_team&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/usage/egress')">
-<div class="ui-check-row">
-<input id="e-enabled" type="checkbox" switch role="switch" class="cn-switch" data-bind:e_enabled>
-<div>
-<label for="e-enabled" class="ui-check-title">Limit the containers of limited teams</label>
-<small>Off: no container is limited. Your own teams and teams without limits are never limited.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="e-enabled" name="e_enabled" type="checkbox" role="switch" aria-describedby="e-enabled-help" class="cn-switch" data-bind:e_enabled>
+<div class="cn-toggle-text">
+<label for="e-enabled" class="cn-label">Limit the containers of limited teams</label>
+<p id="e-enabled-help" class="cn-help">Off: no container is limited. Your own teams and teams without limits are never limited.</p>
 </div>
 </div>
-<div class="cn-field">
-<label for="e-enforcement" class="cn-field cn-label">When a server cannot apply the limits</label>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="e-enforcement" class="cn-label">When a server cannot apply the limits</label>
 <div class="cn-select">
-<select id="e-enforcement" class="cn-input" data-bind:e_enforcement>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<select id="e-enforcement" name="e_enforcement" class="cn-input" data-bind:e_enforcement>
 <option value="required">Refuse to start the containers of limited teams</option>
 <option value="best_effort">Start them and show the server as not enforced</option>
 </select>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
-<use href="/static/icons.svg?v=HASH#chevron-down">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
 </svg>
 </div>
 </div>
-<label class="cn-field cn-label">Blocked ports (TCP and UDP, separated by commas)<input class="cn-input" type="text" autocomplete="off" spellcheck="false" data-bind:e_ports>
-<span class="cn-help">Port lists are best effort: a miner or a mail relay can use 443.</span>
-</label>
-<label class="cn-field cn-label">Blocked address ranges (one per line)<textarea class="cn-input cn-textarea font-mono text-sm" rows="8" spellcheck="false" data-bind:e_cidrs>
+<div data-ui="input" class="cn-field">
+<label for="e_ports" class="cn-label">Blocked ports (TCP and UDP, separated by commas)</label>
+<input id="e_ports" name="e_ports" type="text" autocomplete="off" aria-describedby="e_ports-help" class="cn-input" spellcheck="false" data-bind:e_ports>
+<p id="e_ports-help" class="cn-help">Port lists are best effort: a miner or a mail relay can use 443.</p>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="e_cidrs" class="cn-label">Blocked address ranges (one per line)</label>
+<textarea id="e_cidrs" name="e_cidrs" rows="8" aria-describedby="e_cidrs-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind:e_cidrs>
 </textarea>
-<span class="cn-help">Networks of this server's own containers stay reachable whatever is listed.</span>
-</label>
-<label class="cn-field cn-label">Most simultaneous connections per container (0 for no limit)<input class="cn-input" type="text" inputmode="numeric" autocomplete="off" data-bind:e_max>
-</label>
-<label class="cn-field cn-label">Most new connections per second per container (0 for no limit)<input class="cn-input" type="text" inputmode="numeric" autocomplete="off" data-bind:e_rate>
-</label>
+<p id="e_cidrs-help" class="cn-help">Networks of this server's own containers stay reachable whatever is listed.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="e_max" class="cn-label">Most simultaneous connections per container (0 for no limit)</label>
+<input id="e_max" name="e_max" type="text" autocomplete="off" class="cn-input" inputmode="numeric" data-bind:e_max>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="e_rate" class="cn-label">Most new connections per second per container (0 for no limit)</label>
+<input id="e_rate" name="e_rate" type="text" autocomplete="off" class="cn-input" inputmode="numeric" data-bind:e_rate>
+</div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$e_enabled, $e_enforcement, $e_ports, $e_cidrs, $e_max, $e_rate]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
 <span class="cn-sr" role="status">
 </span>
@@ -1019,9 +1135,13 @@
 <h3 class="text-sm font-medium">Exempt teams</h3>
 <p class="text-sm text-muted-foreground">A team here is not limited even with a CPU or memory limit, from its next deploy.</p>
 <div class="flex items-end gap-3">
-<label class="cn-field cn-label">Team id<input class="cn-input" type="text" inputmode="numeric" autocomplete="off" data-bind:e_team>
-</label>
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/4/settings/usage/egress/exempt')">Exempt</button>
+<div data-ui="input" class="cn-field">
+<label for="e_team" class="cn-label">Team id</label>
+<input id="e_team" name="e_team" type="text" autocomplete="off" class="cn-input" inputmode="numeric" data-bind:e_team>
+</div>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/4/settings/usage/egress/exempt')">
+<span>Exempt</span>
+</button>
 </div>
 </div>
 </div>

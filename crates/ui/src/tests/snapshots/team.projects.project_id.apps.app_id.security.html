@@ -25,20 +25,22 @@
 <dd>WHEN</dd>
 </div>
 </dl>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Latest scan</h2>
 <p class="cn-card-text">Informational only. A finding never stops a deploy.</p>
 </div>
-<div class="ui-card-action">
 <div class="flex flex-wrap items-center gap-2">
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/security/application/1/scan')" data-indicator:_busy data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
-</svg>Scan again</button>
-</div>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/security/application/1/scan')" data-indicator:_busy data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
+</svg>
+<span>Scan again</span>
+</button>
 </div>
 </div>
 <div class="cn-card-body">
@@ -133,7 +135,9 @@
 <span>CVSS 9.8</span> · <span>EPSS 50.0%</span> · <span>Known exploited</span>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="ignore-dialog" aria-haspopup="dialog" aria-label="Ignore CVE-2024-0001 in openssl" data-on:click="$ig_vuln = 'CVE-2024-0001'; $ig_pkg = 'openssl'; $ig_scope = 'all'; $ig_reason = ''; $ig_days = '30'; $_ig_error = ''; el.commandForElement || document.getElementById('ignore-dialog').showModal()">Ignore</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="ignore-dialog" aria-haspopup="dialog" class="cn-button cn-button-secondary cn-button-sm" aria-label="Ignore CVE-2024-0001 in openssl" data-on:click="$ig_vuln = 'CVE-2024-0001'; $ig_pkg = 'openssl'; $ig_scope = 'all'; $ig_reason = ''; $ig_days = '30'; $_ig_error = ''; el.commandForElement || document.getElementById('ignore-dialog').showModal()">
+<span>Ignore</span>
+</button>
 </td>
 </tr>
 </tbody>
@@ -158,52 +162,52 @@
 <p class="text-sm">Ignoring <strong class="font-mono break-all" data-text="$ig_vuln">
 </strong>
 </p>
-<label class="cn-field cn-label">Applies to<div class="cn-select">
-<select class="cn-input" data-bind:ig_scope>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="ig_scope" class="cn-label">Applies to</label>
+<div class="cn-select">
+<select id="ig_scope" name="ig_scope" aria-describedby="ig_scope-help" class="cn-input" data-bind:ig_scope>
 <option value="all">Every package</option>
 <option value="package">Only this package</option>
 </select>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
-<use href="/static/icons.svg?v=HASH#chevron-down">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
 </svg>
 </div>
-<span class="text-xs font-normal text-muted-foreground" data-show="$ig_scope === 'package'" style="display: none">Only <code data-text="$ig_pkg">
+<p id="ig_scope-help" class="cn-help">
+<span data-show="$ig_scope === 'package'" style="display: none">Only <code data-text="$ig_pkg">
 </code>
 </span>
-</label>
-<label class="cn-field cn-label">Reason<input class="cn-input" type="text" required maxlength="500" autocomplete="off" autofocus placeholder="Not reachable, fixed upstream next week…" data-bind:ig_reason>
-</label>
-<label class="cn-field cn-label">Ignore for<div class="cn-select">
-<select class="cn-input" data-bind:ig_days>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="ig_reason" class="cn-label">Reason</label>
+<input id="ig_reason" name="ig_reason" type="text" placeholder="Not reachable, fixed upstream next week…" autocomplete="off" required class="cn-input" maxlength="500" autofocus data-bind:ig_reason>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="ig_days" class="cn-label">Ignore for</label>
+<div class="cn-select">
+<select id="ig_days" name="ig_days" class="cn-input" data-bind:ig_days>
 <option value="7">7 days</option>
 <option value="30">30 days</option>
 <option value="90">90 days</option>
 <option value="365">1 year</option>
 </select>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
-<use href="/static/icons.svg?v=HASH#chevron-down">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
 </svg>
 </div>
-</label>
+</div>
 <p class="text-sm text-destructive" role="alert" data-show="$_ig_error" data-text="$_ig_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-attr:disabled="$_busy || !$ig_reason.trim()" data-indicator:_busy data-on:click="@post('/teams/1/security/ignores')">Ignore</button>
+<button data-ui="button" type="button" command="close" commandfor="ignore-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-attr:disabled="$_busy || !$ig_reason.trim()" data-indicator:_busy data-on:click="@post('/teams/1/security/ignores')">
+<span>Ignore</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="ignore-dialog-discard">
 <header class="cn-dialog-head">
@@ -599,15 +603,13 @@
 <dd>WHEN</dd>
 </div>
 </dl>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Latest scan</h2>
 <p class="cn-card-text">Informational only. A finding never stops a deploy.</p>
 </div>
-<div class="ui-card-action">
 <div class="flex flex-wrap items-center gap-2">
-</div>
 </div>
 </div>
 <div class="cn-card-body">

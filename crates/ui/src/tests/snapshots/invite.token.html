@@ -37,20 +37,20 @@
 <h1 id="auth-t">Join alice</h1>
 <p class="ui-lede">alice invited <b>new@example.com</b> to this team as <b>Member</b>. The link works once and expires on DATE UTC.</p>
 </div>
-<form class="ui-auth-form" data-on:submit="evt.preventDefault(); @post('/invite/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')">
-<div class="cn-field">
-<label class="cn-field cn-label" for="inv-email">Email</label>
-<input id="inv-email" class="cn-input" type="email" autocomplete="username" value="new@example.com" readonly>
-<p class="cn-help">The invite is for this address; your account will use it.</p>
+<form class="ui-auth-form" method="post" data-on:submit="evt.preventDefault(); @post('/invite/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')">
+<div data-ui="input" class="cn-field">
+<label for="inv-email" class="cn-label">Email</label>
+<input id="inv-email" name="email" type="email" value="new@example.com" autocomplete="username" aria-describedby="inv-email-help" class="cn-input" readonly>
+<p id="inv-email-help" class="cn-help">The invite is for this address; your account will use it.</p>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="inv-name">Name</label>
-<input id="inv-name" class="cn-input" type="text" autocomplete="name" required autofocus maxlength="100" data-bind:name>
+<div data-ui="input" class="cn-field">
+<label for="inv-name" class="cn-label">Name</label>
+<input id="inv-name" name="name" type="text" autocomplete="name" required class="cn-input" maxlength="100" autofocus data-bind:name>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="inv-pw">Password</label>
-<div class="ui-pw">
-<input id="inv-pw" class="cn-input" type="password" autocomplete="new-password" required minlength="8" data-bind:password>
+<div data-ui="password" class="cn-field">
+<label for="inv-pw" class="cn-label">Password</label>
+<div class="cn-password">
+<input id="inv-pw" name="password" type="password" autocomplete="new-password" aria-describedby="inv-pw-help" required class="cn-input" minlength="8" data-bind:password>
 <button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
@@ -64,12 +64,12 @@
 </svg>
 </button>
 </div>
-<p class="cn-help">At least 8 characters.</p>
+<p id="inv-pw-help" class="cn-help">At least 8 characters.</p>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="inv-confirm">Confirm password</label>
-<div class="ui-pw">
-<input id="inv-confirm" class="cn-input" type="password" autocomplete="new-password" required minlength="8" data-bind:confirm>
+<div data-ui="password" class="cn-field">
+<label for="inv-confirm" class="cn-label">Confirm password</label>
+<div class="cn-password">
+<input id="inv-confirm" name="confirm" type="password" autocomplete="new-password" required class="cn-input" minlength="8" data-bind:confirm>
 <button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
@@ -92,7 +92,7 @@
 <span class="cn-notice-text" data-text="$_error">
 </span>
 </div>
-<button type="submit" class="cn-button cn-button-primary cn-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
+<button data-ui="button" type="submit" class="cn-button cn-button-primary cn-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
 <span>Create account and join</span>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-right">
 <use href="/static/icons.svg?v=HASH#arrow-right">

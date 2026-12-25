@@ -7,14 +7,18 @@
 
 use crate::fmt;
 use axum::response::Response;
-use maud::{Markup, html};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, SelectField};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 
 use super::slug;
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, BannerKind, INPUT, LABEL, SELECT, Size, Variant, act_now_marker,
-	banner, button_class, card, card_content, card_section, chip, chip_group, dialog,
-	dialog_cancel, empty_state, icon, link_button, security_badge, severity_chip, table,
+	BannerKind, act_now_marker, banner, chip, chip_group, empty_state, glyph, icon, security_badge,
+	severity_chip, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -31,6 +35,8 @@ use podkit_core::state::AppState;
 
 /// The most findings one page draws; the filters narrow a longer list.
 const SHOWN: usize = 200;
+
+const IGNORE_DIALOG: Id<'static> = Id::new("ignore-dialog");
 
 /// What the tab's links and filter chips carry in the query string.
 #[derive(Debug, Default, Clone, Deserialize)]
@@ -212,12 +218,7 @@ fn not_scanned(ctx: &TeamCtx, found: &SubjectScans) -> Markup {
 		)
 	} else {
 		let action = ctx.perms.can(Action::Read, Resource::Server).then(|| {
-			link_button(
-				Variant::Outline,
-				Size::Md,
-				&format!("/teams/{}/servers", ctx.team.id),
-				&html! { "Open servers" },
-			)
+			Button::link("Open servers", &format!("/teams/{}/servers", ctx.team.id)).render()
 		});
 		empty_state(
 			"shield",
@@ -281,19 +282,22 @@ fn scan_card(
 	let action = html! {
 		div class="flex flex-wrap items-center gap-2" {
 			@if view.has_sbom {
-				a class=(BUTTON_OUTLINE) href=(sbom) download { (icon("download")) "SBOM" }
+				(Button::link("SBOM", &sbom)
+
+					.icon(glyph("download"))
+					.flag("download"))
 			}
 			@if can_scan && found.scanning_on && !scan.status.in_progress() {
-				button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(again) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-					(icon("refresh-cw")) "Scan again"
-				}
+				(Button::new("Scan again")
+
+					.icon(glyph("refresh-cw"))
+					.attr("data-on:click", &again)
+					.flag("data-indicator:_busy")
+					.attr("data-attr:disabled", "$_busy"))
 			}
 		}
 	};
-	html! {
-		(card(&html! {
-			(card_section("Latest scan", Some("Informational only. A finding never stops a deploy."), Some(&action)))
-			(card_content(&html! {
+	let body = html! {
 				div id=(format!("scan-{}", scan.id)) class="ui-stack" {
 					@if scan.status.in_progress() {
 						(poll(&format!("/teams/{}/security/scans/{}/status", ctx.team.id, scan.id), true))
@@ -324,9 +328,13 @@ fn scan_card(
 						}
 					}
 				}
-			}))
-		}))
-	}
+	};
+	Card::new()
+		.title("Latest scan")
+		.description("Informational only. A finding never stops a deploy.")
+		.action(action)
+		.body(body)
+		.render()
 }
 
 fn fact(label: &str, value: &Markup) -> Markup {
@@ -398,10 +406,15 @@ fn ignore_button(f: &StoredFinding) -> Markup {
 		js_string(&f.vuln_id),
 		js_string(&f.package)
 	);
-	html! {
-		button type="button" class=(button_class(Variant::Outline, Size::Sm)) command="show-modal" commandfor="ignore-dialog"
-			aria-haspopup="dialog" aria-label={ "Ignore " (f.vuln_id) " in " (f.package) } "data-on:click"=(open) { "Ignore" }
-	}
+	Button::new("Ignore")
+		.size(Size::Small)
+		.opens(IGNORE_DIALOG)
+		.attr(
+			"aria-label",
+			format_args!("Ignore {} in {}", f.vuln_id, f.package),
+		)
+		.attr("data-on:click", &open)
+		.render()
 }
 
 fn finding_row(f: &StoredFinding, can_ignore: bool) -> Vec<Markup> {
@@ -494,8 +507,11 @@ fn ignore_row(ctx: &TeamCtx, i: &StoredIgnore, can_remove: bool) -> Vec<Markup> 
 		html! { (i.created_by_name.as_deref().unwrap_or("\u{2014}")) },
 		html! {
 			@if can_remove {
-				button type="button" class=(button_class(Variant::Ghost, Size::Sm)) "data-on:click"=(remove)
-					aria-label={ "Stop ignoring " (i.vuln_id) } { "Remove" }
+				(Button::new("Remove")
+					.variant(Variant::Ghost)
+					.size(Size::Small)
+					.attr("data-on:click", &remove)
+					.attr("aria-label", format_args!("Stop ignoring {}", i.vuln_id)))
 			}
 		},
 	]
@@ -532,54 +548,44 @@ fn ignore_dialog(ctx: &TeamCtx) -> Markup {
 		"@post({})",
 		js_string(&format!("/teams/{}/security/ignores", ctx.team.id))
 	);
-	html! {
-		(dialog(
-			"ignore-dialog",
-			"Ignore this finding?",
-			Some("It stops counting in the badge and the lists until it expires. Say why, so the next person knows."),
-			&html! {
-				div class="flex flex-col gap-3" {
-					p class="text-sm" { "Ignoring " strong class="font-mono break-all" "data-text"="$ig_vuln" {} }
-					label class=(LABEL) {
-						"Applies to"
-						div class="cn-select" {
-							select class=(SELECT) "data-bind:ig_scope" {
-								button { selectedcontent {} }
-								option value="all" { "Every package" }
-								option value="package" { "Only this package" }
-							}
-							(icon("chevron-down"))
-						}
-						span class="text-xs font-normal text-muted-foreground" "data-show"="$ig_scope === 'package'" style="display: none" {
-							"Only " code "data-text"="$ig_pkg" {}
-						}
+	let body = html! {
+		div class="flex flex-col gap-3" {
+			p class="text-sm" { "Ignoring " strong class="font-mono break-all" "data-text"="$ig_vuln" {} }
+			(SelectField::new(Label("Applies to"), "ig_scope")
+				.option("all", "Every package")
+				.option("package", "Only this package")
+				.help(html! {
+					span "data-show"="$ig_scope === 'package'" style="display: none" {
+						"Only " code "data-text"="$ig_pkg" {}
 					}
-					label class=(LABEL) {
-						"Reason"
-						input class=(INPUT) type="text" required maxlength="500" autocomplete="off" autofocus
-							placeholder="Not reachable, fixed upstream next week…" "data-bind:ig_reason";
-					}
-					label class=(LABEL) {
-						"Ignore for"
-						div class="cn-select" {
-							select class=(SELECT) "data-bind:ig_days" {
-								button { selectedcontent {} }
-								option value="7" { "7 days" }
-								option value="30" { "30 days" }
-								option value="90" { "90 days" }
-								option value="365" { "1 year" }
-							}
-							(icon("chevron-down"))
-						}
-					}
-					p class="text-sm text-destructive" role="alert" "data-show"="$_ig_error" "data-text"="$_ig_error" style="display: none" {}
-				}
-			},
-			&html! {
-				(dialog_cancel(BUTTON_OUTLINE, &html! { "Cancel" }))
-				button type="button" class=(BUTTON) "data-attr:disabled"="$_busy || !$ig_reason.trim()"
-					"data-indicator:_busy" "data-on:click"=(post) { "Ignore" }
-			},
-		))
-	}
+				})
+				.flag("data-bind:ig_scope"))
+			(Input::new(Label("Reason"), "ig_reason")
+				.autocomplete("off")
+				.placeholder("Not reachable, fixed upstream next week…")
+				.required()
+				.attr("maxlength", 500)
+				.flag("autofocus")
+				.flag("data-bind:ig_reason"))
+			(SelectField::new(Label("Ignore for"), "ig_days")
+				.option("7", "7 days")
+				.option("30", "30 days")
+				.option("90", "90 days")
+				.option("365", "1 year")
+				.flag("data-bind:ig_days"))
+			p class="text-sm text-destructive" role="alert" "data-show"="$_ig_error" "data-text"="$_ig_error" style="display: none" {}
+		}
+	};
+	Dialog::new(IGNORE_DIALOG, "Ignore this finding?")
+		.description("It stops counting in the badge and the lists until it expires. Say why, so the next person knows.")
+		.body(body)
+		.footer(html! {
+			(Button::new("Cancel").closes(IGNORE_DIALOG))
+			(Button::new("Ignore")
+				.variant(Variant::Primary)
+				.attr("data-attr:disabled", "$_busy || !$ig_reason.trim()")
+				.flag("data-indicator:_busy")
+				.attr("data-on:click", &post))
+		})
+		.render()
 }

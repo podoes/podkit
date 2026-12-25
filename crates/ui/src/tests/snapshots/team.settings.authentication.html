@@ -8,13 +8,15 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;grace&quot;:&quot;7&quot;,&quot;require&quot;:false}">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Team providers</h2>
 <p class="cn-card-text">Members of this team can sign in with these. People who sign in through one join the team.</p>
 </div>
 </div>
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <ul class="ui-sec-list" aria-label="Team providers">
 <li class="ui-sec-item">
 <div class="ui-sec-main">
@@ -22,78 +24,130 @@
 <small class="cn-help">OpenID Connect · https://id.example.com</small>
 </div>
 <div class="ui-actions">
-<a class="cn-button cn-button-secondary" href="/teams/1/settings/authentication/team/providers/1">Edit</a>
+<a data-ui="button" href="/teams/1/settings/authentication/team/providers/1" class="cn-button cn-button-secondary">
+<span>Edit</span>
+</a>
 </div>
 </li>
 </ul>
-<div class="cn-card-body">
-<details class="ui-disclosure">
-<summary>Add a team provider</summary>
-<form class="ui-pref-list" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/authentication/team/providers')" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;p_claim&quot;:&quot;&quot;,&quot;p_client_id&quot;:&quot;&quot;,&quot;p_domains&quot;:&quot;&quot;,&quot;p_enabled&quot;:true,&quot;p_groups&quot;:&quot;&quot;,&quot;p_issuer&quot;:&quot;&quot;,&quot;p_jit&quot;:true,&quot;p_kind&quot;:&quot;oidc&quot;,&quot;p_name&quot;:&quot;&quot;,&quot;p_scopes&quot;:&quot;openid email profile&quot;,&quot;p_secret&quot;:&quot;&quot;,&quot;p_slug&quot;:&quot;&quot;,&quot;p_unverified&quot;:false}">
+<details data-ui="disclosure" class="cn-disclosure">
+<summary class="cn-disclosure-line">
+<span>Add a team provider</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
+<form class="ui-pref-list" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/authentication/team/providers')" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;p_claim&quot;:&quot;&quot;,&quot;p_client_id&quot;:&quot;&quot;,&quot;p_domains&quot;:&quot;&quot;,&quot;p_enabled&quot;:true,&quot;p_groups&quot;:&quot;&quot;,&quot;p_issuer&quot;:&quot;&quot;,&quot;p_jit&quot;:true,&quot;p_kind&quot;:&quot;oidc&quot;,&quot;p_name&quot;:&quot;&quot;,&quot;p_scopes&quot;:&quot;openid email profile&quot;,&quot;p_secret&quot;:&quot;&quot;,&quot;p_slug&quot;:&quot;&quot;,&quot;p_unverified&quot;:false}">
 <p class="cn-help">Register podkit with the provider first; the redirect URL to give it is on the provider's page once you save.</p>
 <div class="ui-pair">
-<label class="cn-field cn-label">Kind<select class="cn-input" data-bind:p_kind>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="p-kind-team" class="cn-label">Kind</label>
+<div class="cn-select">
+<select id="p-kind-team" name="p_kind" class="cn-input" data-bind:p_kind>
 <option value="oidc">OpenID Connect</option>
 <option value="github">GitHub</option>
 </select>
-</label>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="Authentik" data-bind:p_name>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-name-team" class="cn-label">Name</label>
+<input id="p-name-team" name="p_name" type="text" placeholder="Authentik" autocomplete="off" required class="cn-input" maxlength="60" data-bind:p_name>
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Slug<input class="cn-input" type="text" required maxlength="40" pattern="[a-z0-9\-]+" autocomplete="off" placeholder="authentik" data-bind:p_slug>
-</label>
-<label class="cn-field cn-label">Issuer URL (OpenID Connect) or GitHub Enterprise address<input class="cn-input" type="url" autocomplete="off" placeholder="https://auth.example.com/application/o/podkit/" data-bind:p_issuer>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="p-slug-team" class="cn-label">Slug</label>
+<input id="p-slug-team" name="p_slug" type="text" placeholder="authentik" autocomplete="off" required class="cn-input" maxlength="40" pattern="[a-z0-9\-]+" data-bind:p_slug>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-issuer-team" class="cn-label">Issuer URL (OpenID Connect) or GitHub Enterprise address</label>
+<input id="p-issuer-team" name="p_issuer" type="url" placeholder="https://auth.example.com/application/o/podkit/" autocomplete="off" class="cn-input" data-bind:p_issuer>
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Client ID<input class="cn-input" type="text" required autocomplete="off" data-bind:p_client_id>
-</label>
-<label class="cn-field cn-label">Client secret<input class="cn-input" type="password" autocomplete="new-password" placeholder="" data-bind:p_secret>
-<small class="cn-help">Write-only: podkit stores it encrypted and never shows it again.</small>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="p-client-id-team" class="cn-label">Client ID</label>
+<input id="p-client-id-team" name="p_client_id" type="text" autocomplete="off" required class="cn-input" data-bind:p_client_id>
 </div>
-<label class="cn-field cn-label">Scopes<input class="cn-input" type="text" autocomplete="off" placeholder="openid email profile" data-bind:p_scopes>
-</label>
-<div class="ui-check">
-<input id="p-jit-team" type="checkbox" class="cn-checkbox" data-bind:p_jit>
-<label for="p-jit-team" class="cursor-pointer">Create an account on first sign-in, when the instance's registration policy allows new accounts</label>
+<div data-ui="password" class="cn-field">
+<label for="p-secret-team" class="cn-label">Client secret</label>
+<div class="cn-password">
+<input id="p-secret-team" name="p_secret" type="password" autocomplete="new-password" aria-describedby="p-secret-team-help" class="cn-input" placeholder="" data-bind:p_secret>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
 </div>
-<label class="cn-field cn-label">Email domains it may create accounts for (one per line)<textarea class="cn-input cn-textarea font-mono text-sm" rows="2" spellcheck="false" autocapitalize="none" autocorrect="off" placeholder="example.com" aria-describedby="p-domains-hint" data-bind:p_domains>
+<p id="p-secret-team-help" class="cn-help">Write-only: podkit stores it encrypted and never shows it again.</p>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-scopes-team" class="cn-label">Scopes</label>
+<input id="p-scopes-team" name="p_scopes" type="text" placeholder="openid email profile" autocomplete="off" class="cn-input" data-bind:p_scopes>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="p-jit-team" name="p_jit" type="checkbox" class="cn-checkbox" data-bind:p_jit>
+<div class="cn-toggle-text">
+<label for="p-jit-team" class="cn-label">Create an account on first sign-in, when the instance's registration policy allows new accounts</label>
+</div>
+</div>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="p-domains-team" class="cn-label">Email domains it may create accounts for (one per line)</label>
+<textarea id="p-domains-team" name="p_domains" rows="2" aria-describedby="p-domains-team-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" autocapitalize="none" autocorrect="off" placeholder="example.com" data-bind:p_domains>
 </textarea>
-<small id="p-domains-hint" class="cn-help">A team provider creates an account only for an address on one of these domains, once the instance administrator approved the domain. Without one, it only signs in people who already have an account.</small>
-</label>
-<div class="ui-pair">
-<label class="cn-field cn-label">Groups claim<input class="cn-input" type="text" autocomplete="off" placeholder="groups" data-bind:p_claim>
-</label>
-<label class="cn-field cn-label">Group to role (one per line: group = Role)<textarea class="cn-input cn-textarea font-mono text-sm" rows="3" placeholder="ops = Owner" data-bind:p_groups>
-</textarea>
-</label>
+<p id="p-domains-team-help" class="cn-help">A team provider creates an account only for an address on one of these domains, once the instance administrator approved the domain. Without one, it only signs in people who already have an account.</p>
 </div>
-<div class="ui-check">
-<input id="p-enabled-team" type="checkbox" class="cn-checkbox" data-bind:p_enabled>
-<label for="p-enabled-team" class="cursor-pointer">Show it on the sign-in page</label>
+<div class="ui-pair">
+<div data-ui="input" class="cn-field">
+<label for="p-claim-team" class="cn-label">Groups claim</label>
+<input id="p-claim-team" name="p_claim" type="text" placeholder="groups" autocomplete="off" class="cn-input" data-bind:p_claim>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="p-groups-team" class="cn-label">Group to role (one per line: group = Role)</label>
+<textarea id="p-groups-team" name="p_groups" rows="3" class="cn-input cn-textarea font-mono text-sm" placeholder="ops = Owner" data-bind:p_groups>
+</textarea>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="p-enabled-team" name="p_enabled" type="checkbox" class="cn-checkbox" data-bind:p_enabled>
+<div class="cn-toggle-text">
+<label for="p-enabled-team" class="cn-label">Show it on the sign-in page</label>
+</div>
+</div>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="ui-actions justify-end">
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
 </svg>
 <span>Add provider</span>
 </button>
 </div>
 </form>
+</div>
 </details>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Require single sign-on</h2>
@@ -102,24 +156,28 @@
 <div class="cn-card-body">
 <fieldset class="ui-later-set" id="require-sso" disabled aria-describedby="require-sso-why">
 <p id="require-sso-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<div class="ui-check-row">
-<input id="require-sso-switch" type="checkbox" switch role="switch" class="cn-switch">
-<div>
-<label for="require-sso-switch" class="ui-check-title">Require SSO for everyone except Owners <span class="ui-later-tag">Soon</span>
-</label>
-<small>Members of alice will sign in through your provider only.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="require-sso-switch" name="require-sso-switch" type="checkbox" role="switch" aria-describedby="require-sso-switch-help" class="cn-switch">
+<div class="cn-toggle-text">
+<label for="require-sso-switch" class="cn-label">Require SSO for everyone except Owners</label>
+<p id="require-sso-switch-help" class="cn-help">Members of alice will sign in through your provider only. <span class="ui-later-tag">Soon</span>
+</p>
+</div>
 </div>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">SCIM provisioning</h2>
 <p class="cn-card-text">Your identity provider will add and remove members here by itself.</p>
 </div>
 </div>
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <div class="cn-table cn-table-stacked">
 <table>
 <caption class="ui-visually-hidden">SCIM tokens (coming later)</caption>
@@ -137,41 +195,44 @@
 </tbody>
 </table>
 </div>
-<div class="cn-card-body">
 <fieldset class="ui-later-set" id="scim" disabled aria-describedby="scim-why">
 <p id="scim-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div>
-<button type="button" class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>New SCIM token <span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 VERSION8.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>
+<span>New SCIM token</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Two-step verification</h2>
 <p class="cn-card-text">Ask every member of this team for a second step when they sign in.</p>
 </div>
 </div>
-<form data-on:submit="evt.preventDefault(); @post('/teams/1/settings/authentication/policy')">
 <div class="cn-card-body">
-<div class="ui-check-row">
-<input id="p-require" type="checkbox" switch role="switch" class="cn-switch" data-bind:require aria-describedby="p-require-help">
-<div>
-<label for="p-require" class="ui-check-title">Require two-step verification for members</label>
-<small id="p-require-help">A member needs an authenticator app or a passkey. Until they have one they can reach only their own Account pages.</small>
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/authentication/policy')">
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="p-require" name="require" type="checkbox" role="switch" aria-describedby="p-require-help" class="cn-switch" data-bind:require>
+<div class="cn-toggle-text">
+<label for="p-require" class="cn-label">Require two-step verification for members</label>
+<p id="p-require-help" class="cn-help">A member needs an authenticator app or a passkey. Until they have one they can reach only their own Account pages.</p>
 </div>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="p-grace">Grace period (days)</label>
-<input id="p-grace" class="cn-input max-w-32" type="number" min="0" max="90" inputmode="numeric" required data-bind:grace aria-describedby="p-grace-help">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-grace" class="cn-label">Grace period (days)</label>
+<input id="p-grace" name="grace" type="number" aria-describedby="p-grace-help" required class="cn-input max-w-32" min="0" max="90" inputmode="numeric" data-bind:grace>
 <p id="p-grace-help" class="cn-help">How long members have to set it up after you switch it on. 0 shuts them out at once.</p>
-</div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$require, $grace]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
 <span class="cn-sr" role="status">
@@ -200,7 +261,8 @@
 </div>
 </form>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Instance providers</h2>
@@ -208,66 +270,114 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-help">No providers yet.</p>
-</div>
-<div class="cn-card-body">
-<details class="ui-disclosure" open>
-<summary>Add an instance provider</summary>
-<form class="ui-pref-list" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/authentication/instance/providers')" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;p_claim&quot;:&quot;&quot;,&quot;p_client_id&quot;:&quot;&quot;,&quot;p_domains&quot;:&quot;&quot;,&quot;p_enabled&quot;:true,&quot;p_groups&quot;:&quot;&quot;,&quot;p_issuer&quot;:&quot;&quot;,&quot;p_jit&quot;:true,&quot;p_kind&quot;:&quot;oidc&quot;,&quot;p_name&quot;:&quot;&quot;,&quot;p_scopes&quot;:&quot;openid email profile&quot;,&quot;p_secret&quot;:&quot;&quot;,&quot;p_slug&quot;:&quot;&quot;,&quot;p_unverified&quot;:false}">
+<details data-ui="disclosure" open class="cn-disclosure">
+<summary class="cn-disclosure-line">
+<span>Add an instance provider</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
+<form class="ui-pref-list" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/authentication/instance/providers')" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;p_claim&quot;:&quot;&quot;,&quot;p_client_id&quot;:&quot;&quot;,&quot;p_domains&quot;:&quot;&quot;,&quot;p_enabled&quot;:true,&quot;p_groups&quot;:&quot;&quot;,&quot;p_issuer&quot;:&quot;&quot;,&quot;p_jit&quot;:true,&quot;p_kind&quot;:&quot;oidc&quot;,&quot;p_name&quot;:&quot;&quot;,&quot;p_scopes&quot;:&quot;openid email profile&quot;,&quot;p_secret&quot;:&quot;&quot;,&quot;p_slug&quot;:&quot;&quot;,&quot;p_unverified&quot;:false}">
 <p class="cn-help">Register podkit with the provider first; the redirect URL to give it is on the provider's page once you save.</p>
 <div class="ui-pair">
-<label class="cn-field cn-label">Kind<select class="cn-input" data-bind:p_kind>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="p-kind-instance" class="cn-label">Kind</label>
+<div class="cn-select">
+<select id="p-kind-instance" name="p_kind" class="cn-input" data-bind:p_kind>
 <option value="oidc">OpenID Connect</option>
 <option value="github">GitHub</option>
 </select>
-</label>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="Authentik" data-bind:p_name>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-name-instance" class="cn-label">Name</label>
+<input id="p-name-instance" name="p_name" type="text" placeholder="Authentik" autocomplete="off" required class="cn-input" maxlength="60" data-bind:p_name>
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Slug<input class="cn-input" type="text" required maxlength="40" pattern="[a-z0-9\-]+" autocomplete="off" placeholder="authentik" data-bind:p_slug>
-</label>
-<label class="cn-field cn-label">Issuer URL (OpenID Connect) or GitHub Enterprise address<input class="cn-input" type="url" autocomplete="off" placeholder="https://auth.example.com/application/o/podkit/" data-bind:p_issuer>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="p-slug-instance" class="cn-label">Slug</label>
+<input id="p-slug-instance" name="p_slug" type="text" placeholder="authentik" autocomplete="off" required class="cn-input" maxlength="40" pattern="[a-z0-9\-]+" data-bind:p_slug>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-issuer-instance" class="cn-label">Issuer URL (OpenID Connect) or GitHub Enterprise address</label>
+<input id="p-issuer-instance" name="p_issuer" type="url" placeholder="https://auth.example.com/application/o/podkit/" autocomplete="off" class="cn-input" data-bind:p_issuer>
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Client ID<input class="cn-input" type="text" required autocomplete="off" data-bind:p_client_id>
-</label>
-<label class="cn-field cn-label">Client secret<input class="cn-input" type="password" autocomplete="new-password" placeholder="" data-bind:p_secret>
-<small class="cn-help">Write-only: podkit stores it encrypted and never shows it again.</small>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="p-client-id-instance" class="cn-label">Client ID</label>
+<input id="p-client-id-instance" name="p_client_id" type="text" autocomplete="off" required class="cn-input" data-bind:p_client_id>
 </div>
-<label class="cn-field cn-label">Scopes<input class="cn-input" type="text" autocomplete="off" placeholder="openid email profile" data-bind:p_scopes>
-</label>
-<div class="ui-check">
-<input id="p-jit-instance" type="checkbox" class="cn-checkbox" data-bind:p_jit>
-<label for="p-jit-instance" class="cursor-pointer">Create an account on first sign-in, when the instance's registration policy allows new accounts</label>
+<div data-ui="password" class="cn-field">
+<label for="p-secret-instance" class="cn-label">Client secret</label>
+<div class="cn-password">
+<input id="p-secret-instance" name="p_secret" type="password" autocomplete="new-password" aria-describedby="p-secret-instance-help" class="cn-input" placeholder="" data-bind:p_secret>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
 </div>
-<div class="ui-check">
-<input id="p-unverified-instance" type="checkbox" class="cn-checkbox" data-bind:p_unverified>
-<label for="p-unverified-instance" class="cursor-pointer">Trust the provider's email even when it does not say it was verified (Microsoft)</label>
+<p id="p-secret-instance-help" class="cn-help">Write-only: podkit stores it encrypted and never shows it again.</p>
 </div>
-<div class="ui-check">
-<input id="p-enabled-instance" type="checkbox" class="cn-checkbox" data-bind:p_enabled>
-<label for="p-enabled-instance" class="cursor-pointer">Show it on the sign-in page</label>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-scopes-instance" class="cn-label">Scopes</label>
+<input id="p-scopes-instance" name="p_scopes" type="text" placeholder="openid email profile" autocomplete="off" class="cn-input" data-bind:p_scopes>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="p-jit-instance" name="p_jit" type="checkbox" class="cn-checkbox" data-bind:p_jit>
+<div class="cn-toggle-text">
+<label for="p-jit-instance" class="cn-label">Create an account on first sign-in, when the instance's registration policy allows new accounts</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="p-unverified-instance" name="p_unverified" type="checkbox" class="cn-checkbox" data-bind:p_unverified>
+<div class="cn-toggle-text">
+<label for="p-unverified-instance" class="cn-label">Trust the provider's email even when it does not say it was verified (Microsoft)</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="p-enabled-instance" name="p_enabled" type="checkbox" class="cn-checkbox" data-bind:p_enabled>
+<div class="cn-toggle-text">
+<label for="p-enabled-instance" class="cn-label">Show it on the sign-in page</label>
+</div>
+</div>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="ui-actions justify-end">
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
 </svg>
 <span>Add provider</span>
 </button>
 </div>
 </form>
+</div>
 </details>
+</div>
 </div>
 </div>
 </div>
@@ -285,7 +395,7 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;grace&quot;:&quot;7&quot;,&quot;require&quot;:false}">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Require single sign-on</h2>
@@ -294,24 +404,28 @@
 <div class="cn-card-body">
 <fieldset class="ui-later-set" id="require-sso" disabled aria-describedby="require-sso-why">
 <p id="require-sso-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<div class="ui-check-row">
-<input id="require-sso-switch" type="checkbox" switch role="switch" class="cn-switch">
-<div>
-<label for="require-sso-switch" class="ui-check-title">Require SSO for everyone except Owners <span class="ui-later-tag">Soon</span>
-</label>
-<small>Members of alice will sign in through your provider only.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="require-sso-switch" name="require-sso-switch" type="checkbox" role="switch" aria-describedby="require-sso-switch-help" class="cn-switch">
+<div class="cn-toggle-text">
+<label for="require-sso-switch" class="cn-label">Require SSO for everyone except Owners</label>
+<p id="require-sso-switch-help" class="cn-help">Members of alice will sign in through your provider only. <span class="ui-later-tag">Soon</span>
+</p>
+</div>
 </div>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">SCIM provisioning</h2>
 <p class="cn-card-text">Your identity provider will add and remove members here by itself.</p>
 </div>
 </div>
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <div class="cn-table cn-table-stacked">
 <table>
 <caption class="ui-visually-hidden">SCIM tokens (coming later)</caption>
@@ -329,21 +443,23 @@
 </tbody>
 </table>
 </div>
-<div class="cn-card-body">
 <fieldset class="ui-later-set" id="scim" disabled aria-describedby="scim-why">
 <p id="scim-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div>
-<button type="button" class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>New SCIM token <span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 VERSION8.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>
+<span>New SCIM token</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Two-step verification</h2>
@@ -370,7 +486,7 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;grace&quot;:&quot;7&quot;,&quot;require&quot;:false}">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Team providers</h2>
@@ -378,76 +494,126 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-help">No providers yet.</p>
-</div>
-<div class="cn-card-body">
-<details class="ui-disclosure" open>
-<summary>Add a team provider</summary>
-<form class="ui-pref-list" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/authentication/team/providers')" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;p_claim&quot;:&quot;&quot;,&quot;p_client_id&quot;:&quot;&quot;,&quot;p_domains&quot;:&quot;&quot;,&quot;p_enabled&quot;:true,&quot;p_groups&quot;:&quot;&quot;,&quot;p_issuer&quot;:&quot;&quot;,&quot;p_jit&quot;:true,&quot;p_kind&quot;:&quot;oidc&quot;,&quot;p_name&quot;:&quot;&quot;,&quot;p_scopes&quot;:&quot;openid email profile&quot;,&quot;p_secret&quot;:&quot;&quot;,&quot;p_slug&quot;:&quot;&quot;,&quot;p_unverified&quot;:false}">
+<details data-ui="disclosure" open class="cn-disclosure">
+<summary class="cn-disclosure-line">
+<span>Add a team provider</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
+<form class="ui-pref-list" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/authentication/team/providers')" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;p_claim&quot;:&quot;&quot;,&quot;p_client_id&quot;:&quot;&quot;,&quot;p_domains&quot;:&quot;&quot;,&quot;p_enabled&quot;:true,&quot;p_groups&quot;:&quot;&quot;,&quot;p_issuer&quot;:&quot;&quot;,&quot;p_jit&quot;:true,&quot;p_kind&quot;:&quot;oidc&quot;,&quot;p_name&quot;:&quot;&quot;,&quot;p_scopes&quot;:&quot;openid email profile&quot;,&quot;p_secret&quot;:&quot;&quot;,&quot;p_slug&quot;:&quot;&quot;,&quot;p_unverified&quot;:false}">
 <p class="cn-help">Register podkit with the provider first; the redirect URL to give it is on the provider's page once you save.</p>
 <div class="ui-pair">
-<label class="cn-field cn-label">Kind<select class="cn-input" data-bind:p_kind>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="p-kind-team" class="cn-label">Kind</label>
+<div class="cn-select">
+<select id="p-kind-team" name="p_kind" class="cn-input" data-bind:p_kind>
 <option value="oidc">OpenID Connect</option>
 <option value="github">GitHub</option>
 </select>
-</label>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="Authentik" data-bind:p_name>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-name-team" class="cn-label">Name</label>
+<input id="p-name-team" name="p_name" type="text" placeholder="Authentik" autocomplete="off" required class="cn-input" maxlength="60" data-bind:p_name>
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Slug<input class="cn-input" type="text" required maxlength="40" pattern="[a-z0-9\-]+" autocomplete="off" placeholder="authentik" data-bind:p_slug>
-</label>
-<label class="cn-field cn-label">Issuer URL (OpenID Connect) or GitHub Enterprise address<input class="cn-input" type="url" autocomplete="off" placeholder="https://auth.example.com/application/o/podkit/" data-bind:p_issuer>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="p-slug-team" class="cn-label">Slug</label>
+<input id="p-slug-team" name="p_slug" type="text" placeholder="authentik" autocomplete="off" required class="cn-input" maxlength="40" pattern="[a-z0-9\-]+" data-bind:p_slug>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-issuer-team" class="cn-label">Issuer URL (OpenID Connect) or GitHub Enterprise address</label>
+<input id="p-issuer-team" name="p_issuer" type="url" placeholder="https://auth.example.com/application/o/podkit/" autocomplete="off" class="cn-input" data-bind:p_issuer>
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Client ID<input class="cn-input" type="text" required autocomplete="off" data-bind:p_client_id>
-</label>
-<label class="cn-field cn-label">Client secret<input class="cn-input" type="password" autocomplete="new-password" placeholder="" data-bind:p_secret>
-<small class="cn-help">Write-only: podkit stores it encrypted and never shows it again.</small>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="p-client-id-team" class="cn-label">Client ID</label>
+<input id="p-client-id-team" name="p_client_id" type="text" autocomplete="off" required class="cn-input" data-bind:p_client_id>
 </div>
-<label class="cn-field cn-label">Scopes<input class="cn-input" type="text" autocomplete="off" placeholder="openid email profile" data-bind:p_scopes>
-</label>
-<div class="ui-check">
-<input id="p-jit-team" type="checkbox" class="cn-checkbox" data-bind:p_jit>
-<label for="p-jit-team" class="cursor-pointer">Create an account on first sign-in, when the instance's registration policy allows new accounts</label>
+<div data-ui="password" class="cn-field">
+<label for="p-secret-team" class="cn-label">Client secret</label>
+<div class="cn-password">
+<input id="p-secret-team" name="p_secret" type="password" autocomplete="new-password" aria-describedby="p-secret-team-help" class="cn-input" placeholder="" data-bind:p_secret>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
 </div>
-<label class="cn-field cn-label">Email domains it may create accounts for (one per line)<textarea class="cn-input cn-textarea font-mono text-sm" rows="2" spellcheck="false" autocapitalize="none" autocorrect="off" placeholder="example.com" aria-describedby="p-domains-hint" data-bind:p_domains>
+<p id="p-secret-team-help" class="cn-help">Write-only: podkit stores it encrypted and never shows it again.</p>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-scopes-team" class="cn-label">Scopes</label>
+<input id="p-scopes-team" name="p_scopes" type="text" placeholder="openid email profile" autocomplete="off" class="cn-input" data-bind:p_scopes>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="p-jit-team" name="p_jit" type="checkbox" class="cn-checkbox" data-bind:p_jit>
+<div class="cn-toggle-text">
+<label for="p-jit-team" class="cn-label">Create an account on first sign-in, when the instance's registration policy allows new accounts</label>
+</div>
+</div>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="p-domains-team" class="cn-label">Email domains it may create accounts for (one per line)</label>
+<textarea id="p-domains-team" name="p_domains" rows="2" aria-describedby="p-domains-team-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" autocapitalize="none" autocorrect="off" placeholder="example.com" data-bind:p_domains>
 </textarea>
-<small id="p-domains-hint" class="cn-help">A team provider creates an account only for an address on one of these domains, once the instance administrator approved the domain. Without one, it only signs in people who already have an account.</small>
-</label>
-<div class="ui-pair">
-<label class="cn-field cn-label">Groups claim<input class="cn-input" type="text" autocomplete="off" placeholder="groups" data-bind:p_claim>
-</label>
-<label class="cn-field cn-label">Group to role (one per line: group = Role)<textarea class="cn-input cn-textarea font-mono text-sm" rows="3" placeholder="ops = Owner" data-bind:p_groups>
-</textarea>
-</label>
+<p id="p-domains-team-help" class="cn-help">A team provider creates an account only for an address on one of these domains, once the instance administrator approved the domain. Without one, it only signs in people who already have an account.</p>
 </div>
-<div class="ui-check">
-<input id="p-enabled-team" type="checkbox" class="cn-checkbox" data-bind:p_enabled>
-<label for="p-enabled-team" class="cursor-pointer">Show it on the sign-in page</label>
+<div class="ui-pair">
+<div data-ui="input" class="cn-field">
+<label for="p-claim-team" class="cn-label">Groups claim</label>
+<input id="p-claim-team" name="p_claim" type="text" placeholder="groups" autocomplete="off" class="cn-input" data-bind:p_claim>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="p-groups-team" class="cn-label">Group to role (one per line: group = Role)</label>
+<textarea id="p-groups-team" name="p_groups" rows="3" class="cn-input cn-textarea font-mono text-sm" placeholder="ops = Owner" data-bind:p_groups>
+</textarea>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="p-enabled-team" name="p_enabled" type="checkbox" class="cn-checkbox" data-bind:p_enabled>
+<div class="cn-toggle-text">
+<label for="p-enabled-team" class="cn-label">Show it on the sign-in page</label>
+</div>
+</div>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="ui-actions justify-end">
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
 </svg>
 <span>Add provider</span>
 </button>
 </div>
 </form>
+</div>
 </details>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Require single sign-on</h2>
@@ -456,24 +622,28 @@
 <div class="cn-card-body">
 <fieldset class="ui-later-set" id="require-sso" disabled aria-describedby="require-sso-why">
 <p id="require-sso-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<div class="ui-check-row">
-<input id="require-sso-switch" type="checkbox" switch role="switch" class="cn-switch">
-<div>
-<label for="require-sso-switch" class="ui-check-title">Require SSO for everyone except Owners <span class="ui-later-tag">Soon</span>
-</label>
-<small>Members of empty will sign in through your provider only.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="require-sso-switch" name="require-sso-switch" type="checkbox" role="switch" aria-describedby="require-sso-switch-help" class="cn-switch">
+<div class="cn-toggle-text">
+<label for="require-sso-switch" class="cn-label">Require SSO for everyone except Owners</label>
+<p id="require-sso-switch-help" class="cn-help">Members of empty will sign in through your provider only. <span class="ui-later-tag">Soon</span>
+</p>
+</div>
 </div>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">SCIM provisioning</h2>
 <p class="cn-card-text">Your identity provider will add and remove members here by itself.</p>
 </div>
 </div>
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <div class="cn-table cn-table-stacked">
 <table>
 <caption class="ui-visually-hidden">SCIM tokens (coming later)</caption>
@@ -491,41 +661,44 @@
 </tbody>
 </table>
 </div>
-<div class="cn-card-body">
 <fieldset class="ui-later-set" id="scim" disabled aria-describedby="scim-why">
 <p id="scim-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div>
-<button type="button" class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>New SCIM token <span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 VERSION8.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>
+<span>New SCIM token</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Two-step verification</h2>
 <p class="cn-card-text">Ask every member of this team for a second step when they sign in.</p>
 </div>
 </div>
-<form data-on:submit="evt.preventDefault(); @post('/teams/4/settings/authentication/policy')">
 <div class="cn-card-body">
-<div class="ui-check-row">
-<input id="p-require" type="checkbox" switch role="switch" class="cn-switch" data-bind:require aria-describedby="p-require-help">
-<div>
-<label for="p-require" class="ui-check-title">Require two-step verification for members</label>
-<small id="p-require-help">A member needs an authenticator app or a passkey. Until they have one they can reach only their own Account pages.</small>
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/authentication/policy')">
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="p-require" name="require" type="checkbox" role="switch" aria-describedby="p-require-help" class="cn-switch" data-bind:require>
+<div class="cn-toggle-text">
+<label for="p-require" class="cn-label">Require two-step verification for members</label>
+<p id="p-require-help" class="cn-help">A member needs an authenticator app or a passkey. Until they have one they can reach only their own Account pages.</p>
 </div>
 </div>
-<div class="cn-field">
-<label class="cn-field cn-label" for="p-grace">Grace period (days)</label>
-<input id="p-grace" class="cn-input max-w-32" type="number" min="0" max="90" inputmode="numeric" required data-bind:grace aria-describedby="p-grace-help">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-grace" class="cn-label">Grace period (days)</label>
+<input id="p-grace" name="grace" type="number" aria-describedby="p-grace-help" required class="cn-input max-w-32" min="0" max="90" inputmode="numeric" data-bind:grace>
 <p id="p-grace-help" class="cn-help">How long members have to set it up after you switch it on. 0 shuts them out at once.</p>
-</div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$require, $grace]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
 <span class="cn-sr" role="status">
@@ -554,7 +727,8 @@
 </div>
 </form>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Instance providers</h2>
@@ -562,66 +736,114 @@
 </div>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="cn-help">No providers yet.</p>
-</div>
-<div class="cn-card-body">
-<details class="ui-disclosure" open>
-<summary>Add an instance provider</summary>
-<form class="ui-pref-list" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/authentication/instance/providers')" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;p_claim&quot;:&quot;&quot;,&quot;p_client_id&quot;:&quot;&quot;,&quot;p_domains&quot;:&quot;&quot;,&quot;p_enabled&quot;:true,&quot;p_groups&quot;:&quot;&quot;,&quot;p_issuer&quot;:&quot;&quot;,&quot;p_jit&quot;:true,&quot;p_kind&quot;:&quot;oidc&quot;,&quot;p_name&quot;:&quot;&quot;,&quot;p_scopes&quot;:&quot;openid email profile&quot;,&quot;p_secret&quot;:&quot;&quot;,&quot;p_slug&quot;:&quot;&quot;,&quot;p_unverified&quot;:false}">
+<details data-ui="disclosure" open class="cn-disclosure">
+<summary class="cn-disclosure-line">
+<span>Add an instance provider</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
+<form class="ui-pref-list" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/authentication/instance/providers')" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;p_claim&quot;:&quot;&quot;,&quot;p_client_id&quot;:&quot;&quot;,&quot;p_domains&quot;:&quot;&quot;,&quot;p_enabled&quot;:true,&quot;p_groups&quot;:&quot;&quot;,&quot;p_issuer&quot;:&quot;&quot;,&quot;p_jit&quot;:true,&quot;p_kind&quot;:&quot;oidc&quot;,&quot;p_name&quot;:&quot;&quot;,&quot;p_scopes&quot;:&quot;openid email profile&quot;,&quot;p_secret&quot;:&quot;&quot;,&quot;p_slug&quot;:&quot;&quot;,&quot;p_unverified&quot;:false}">
 <p class="cn-help">Register podkit with the provider first; the redirect URL to give it is on the provider's page once you save.</p>
 <div class="ui-pair">
-<label class="cn-field cn-label">Kind<select class="cn-input" data-bind:p_kind>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="p-kind-instance" class="cn-label">Kind</label>
+<div class="cn-select">
+<select id="p-kind-instance" name="p_kind" class="cn-input" data-bind:p_kind>
 <option value="oidc">OpenID Connect</option>
 <option value="github">GitHub</option>
 </select>
-</label>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="Authentik" data-bind:p_name>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-name-instance" class="cn-label">Name</label>
+<input id="p-name-instance" name="p_name" type="text" placeholder="Authentik" autocomplete="off" required class="cn-input" maxlength="60" data-bind:p_name>
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Slug<input class="cn-input" type="text" required maxlength="40" pattern="[a-z0-9\-]+" autocomplete="off" placeholder="authentik" data-bind:p_slug>
-</label>
-<label class="cn-field cn-label">Issuer URL (OpenID Connect) or GitHub Enterprise address<input class="cn-input" type="url" autocomplete="off" placeholder="https://auth.example.com/application/o/podkit/" data-bind:p_issuer>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="p-slug-instance" class="cn-label">Slug</label>
+<input id="p-slug-instance" name="p_slug" type="text" placeholder="authentik" autocomplete="off" required class="cn-input" maxlength="40" pattern="[a-z0-9\-]+" data-bind:p_slug>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-issuer-instance" class="cn-label">Issuer URL (OpenID Connect) or GitHub Enterprise address</label>
+<input id="p-issuer-instance" name="p_issuer" type="url" placeholder="https://auth.example.com/application/o/podkit/" autocomplete="off" class="cn-input" data-bind:p_issuer>
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Client ID<input class="cn-input" type="text" required autocomplete="off" data-bind:p_client_id>
-</label>
-<label class="cn-field cn-label">Client secret<input class="cn-input" type="password" autocomplete="new-password" placeholder="" data-bind:p_secret>
-<small class="cn-help">Write-only: podkit stores it encrypted and never shows it again.</small>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="p-client-id-instance" class="cn-label">Client ID</label>
+<input id="p-client-id-instance" name="p_client_id" type="text" autocomplete="off" required class="cn-input" data-bind:p_client_id>
 </div>
-<label class="cn-field cn-label">Scopes<input class="cn-input" type="text" autocomplete="off" placeholder="openid email profile" data-bind:p_scopes>
-</label>
-<div class="ui-check">
-<input id="p-jit-instance" type="checkbox" class="cn-checkbox" data-bind:p_jit>
-<label for="p-jit-instance" class="cursor-pointer">Create an account on first sign-in, when the instance's registration policy allows new accounts</label>
+<div data-ui="password" class="cn-field">
+<label for="p-secret-instance" class="cn-label">Client secret</label>
+<div class="cn-password">
+<input id="p-secret-instance" name="p_secret" type="password" autocomplete="new-password" aria-describedby="p-secret-instance-help" class="cn-input" placeholder="" data-bind:p_secret>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
 </div>
-<div class="ui-check">
-<input id="p-unverified-instance" type="checkbox" class="cn-checkbox" data-bind:p_unverified>
-<label for="p-unverified-instance" class="cursor-pointer">Trust the provider's email even when it does not say it was verified (Microsoft)</label>
+<p id="p-secret-instance-help" class="cn-help">Write-only: podkit stores it encrypted and never shows it again.</p>
 </div>
-<div class="ui-check">
-<input id="p-enabled-instance" type="checkbox" class="cn-checkbox" data-bind:p_enabled>
-<label for="p-enabled-instance" class="cursor-pointer">Show it on the sign-in page</label>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-scopes-instance" class="cn-label">Scopes</label>
+<input id="p-scopes-instance" name="p_scopes" type="text" placeholder="openid email profile" autocomplete="off" class="cn-input" data-bind:p_scopes>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="p-jit-instance" name="p_jit" type="checkbox" class="cn-checkbox" data-bind:p_jit>
+<div class="cn-toggle-text">
+<label for="p-jit-instance" class="cn-label">Create an account on first sign-in, when the instance's registration policy allows new accounts</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="p-unverified-instance" name="p_unverified" type="checkbox" class="cn-checkbox" data-bind:p_unverified>
+<div class="cn-toggle-text">
+<label for="p-unverified-instance" class="cn-label">Trust the provider's email even when it does not say it was verified (Microsoft)</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="p-enabled-instance" name="p_enabled" type="checkbox" class="cn-checkbox" data-bind:p_enabled>
+<div class="cn-toggle-text">
+<label for="p-enabled-instance" class="cn-label">Show it on the sign-in page</label>
+</div>
+</div>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="ui-actions justify-end">
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
 </svg>
 <span>Add provider</span>
 </button>
 </div>
 </form>
+</div>
 </details>
+</div>
 </div>
 </div>
 </div>
