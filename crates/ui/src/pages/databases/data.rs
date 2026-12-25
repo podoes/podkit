@@ -8,16 +8,21 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, SelectField, TextArea};
+use chadcn_components::table::Table;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use url::form_urlencoded::Serializer;
 
 use super::{Tab, database_url, forbid_unless_allowed, load, page};
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, BannerKind, INPUT, LABEL, SELECT, Size, TEXTAREA, Tone, Variant, badge,
-	button_class, card, card_content, card_section, empty_state, icon, notice, search_field,
+	BannerKind, Tone, badge, empty_state, glyph, icon, notice, search_field, signal_error,
 };
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
@@ -108,9 +113,7 @@ fn count(n: i64) -> String {
 fn table_list(base: &str, tables: &[TableInfo], picked: Option<(&str, &str)>) -> Markup {
 	let mut schemas: Vec<&str> = tables.iter().map(|t| t.schema.as_str()).collect();
 	schemas.dedup();
-	card(&html! {
-		(card_section("Tables", None, None))
-		(card_content(&html! {
+	let body = html! {
 			@if tables.is_empty() {
 				(empty_state("database", "No tables yet", Some("Tables appear here once something creates them."), None))
 			} @else {
@@ -120,7 +123,7 @@ fn table_list(base: &str, tables: &[TableInfo], picked: Option<(&str, &str)>) ->
 					}
 					nav class="ui-data-tables" aria-label="Tables" {
 						@for schema in schemas {
-							p class="ui-hint font-mono" { (schema) }
+							p class="cn-help font-mono" { (schema) }
 							ul {
 								@for t in tables.iter().filter(|t| t.schema == schema) {
 									li data-name=(format!("{}.{}", t.schema, t.name).to_lowercase())
@@ -129,7 +132,7 @@ fn table_list(base: &str, tables: &[TableInfo], picked: Option<(&str, &str)>) ->
 											aria-current=[(picked == Some((t.schema.as_str(), t.name.as_str()))).then_some("page")] {
 											(icon("file-text"))
 											span { (t.name) }
-											@if let Some(rows) = t.rows { small class="ui-hint" { (count(rows)) } }
+											@if let Some(rows) = t.rows { small class="cn-help" { (count(rows)) } }
 										}
 									}
 								}
@@ -138,8 +141,8 @@ fn table_list(base: &str, tables: &[TableInfo], picked: Option<(&str, &str)>) ->
 					}
 				}
 			}
-		}))
-	})
+	};
+	Card::new().title("Tables").body(body).render()
 }
 
 fn cell(cell: &proto::data::DataCell) -> Markup {
@@ -159,27 +162,22 @@ fn grid(
 	rows: &[Vec<proto::data::DataCell>],
 	action: Option<&dyn Fn(usize) -> Markup>,
 ) -> Markup {
-	html! {
-		div class="ui-table-wrap ui-data-grid" tabindex="0" role="region" aria-label=(caption) {
-			table class="ui-data-table" {
-				caption class="ui-visually-hidden" { (caption) }
-				thead {
-					tr {
-						@for column in columns { th scope="col" { (column) } }
-						@if action.is_some() { th scope="col" { span class="ui-visually-hidden" { "Actions" } } }
-					}
-				}
-				tbody {
-					@for (i, row) in rows.iter().enumerate() {
-						tr {
-							@for value in row { td { (cell(value)) } }
-							@if let Some(action) = action { td { (action(i)) } }
-						}
-					}
-				}
-			}
-		}
+	// A table with no columns has nothing to draw, and chadcn's refuses an empty row.
+	if columns.is_empty() {
+		return html! {};
 	}
+	let table = columns.iter().copied().chain(action.map(|_| "")).fold(
+		Table::new(Label(caption))
+			.stacked()
+			.class("ui-data-grid font-mono"),
+		Table::column,
+	);
+	rows.iter()
+		.enumerate()
+		.fold(table, |table, (i, row)| {
+			table.row(row.iter().map(cell).chain(action.map(|action| action(i))))
+		})
+		.render()
 }
 
 /// The picked table of a page load.
@@ -216,71 +214,91 @@ impl Picked<'_> {
 		let keyed = found.columns.iter().any(|c| c.key.is_some());
 		let writes = self.writes && keyed;
 		let filter = self.params.filter();
-		let step = |start: &Option<Start>, label: &str| {
-			html! {
-				@if let Some(start) = start {
-					a class=(BUTTON_OUTLINE) href=(link(self.base, self.schema, self.table, filter.as_ref(), Some(start), None)) { (label) }
-				} @else {
-					button type="button" class=(BUTTON_OUTLINE) disabled { (label) }
-				}
+		let step = |start: &Option<Start>, label: &str| match start {
+			Some(start) => {
+				let href = link(
+					self.base,
+					self.schema,
+					self.table,
+					filter.as_ref(),
+					Some(start),
+					None,
+				);
+				Button::link(label, &href).render()
 			}
+			None => Button::new(label).disabled(true).render(),
 		};
 		let edit = |i: usize| {
 			let cut = found.rows[i].iter().any(|c| c.cut);
 			html! {
 				@if cut {
-					span class="ui-hint" { "Too long to edit" }
+					span class="cn-help" { "Too long to edit" }
 				} @else {
-					a class=(button_class(Variant::Ghost, Size::Sm)) href=(self.here(Some(("edit", &i.to_string())))) {
-						"Edit" span class="ui-visually-hidden" { " row " (i + 1) }
-					}
+					(Button::link("Edit", &self.here(Some(("edit", &i.to_string()))))
+						.variant(Variant::Ghost)
+						.size(Size::Small)
+						.trailing(html! { span class="ui-visually-hidden" { " row " (i + 1) } }))
 				}
 			}
 		};
 		let add = writes.then(|| {
-			html! {
-				a class=(button_class(Variant::Outline, Size::Md)) href=(self.here(Some(("new", "true")))) { (icon("plus")) "Add row" }
-			}
+			Button::link("Add row", &self.here(Some(("new", "true"))))
+				.icon(glyph("plus"))
+				.render()
 		});
-		card(&html! {
-			div class="ui-card-h" {
-				div class="ui-data-title" {
-					h2 class="ui-card-title font-mono" { (self.schema) "." (self.table) }
-					@if let Some(n) = estimate { (badge(Tone::Neutral, &format!("about {} rows", count(n)))) }
-				}
-				@if let Some(add) = add { div class="ui-card-action" { (add) } }
+		let column_filter = columns.iter().fold(
+			SelectField::new(Label("Filter column"), "column").option("", "No filter"),
+			|select, column| select.option(column, column),
+		);
+		let column_filter = match &filter {
+			Some((column, _)) => column_filter.selected(column),
+			None => column_filter,
+		};
+		let mut value_filter = Input::new(Label("Filter value"), "value").placeholder("equals");
+		if let Some((_, value)) = &filter {
+			value_filter = value_filter.value(value);
+		}
+		let title = format!("{}.{}", self.schema, self.table);
+		let estimate = estimate.map(|n| format!("about {} rows", count(n)));
+		let head = html! {
+			div class="flex flex-wrap items-center gap-3" {
+				@if let Some(estimate) = &estimate { (badge(Tone::Neutral, estimate)) }
+				@if let Some(add) = add { (add) }
 			}
-			(card_content(&html! {
-				form class="ui-data-filter" method="get" action={ (self.base) "/data" } {
-					input type="hidden" name="schema" value=(self.schema);
-					input type="hidden" name="table" value=(self.table);
-					select class=(SELECT) name="column" aria-label="Filter column" {
-						option value="" { "No filter" }
-						@for c in &columns {
-							option value=(c) selected[filter.as_ref().is_some_and(|f| f.0 == *c)] { (c) }
+		};
+		let body = html! {
+			div class="flex flex-col gap-4" {
+					form class="ui-data-filter" method="get" action={ (self.base) "/data" } {
+						input type="hidden" name="schema" value=(self.schema);
+						input type="hidden" name="table" value=(self.table);
+						div class="ui-bare" { (column_filter) }
+						div class="ui-bare" { (value_filter) }
+						(Button::new("Filter").submit())
+					}
+					@if self.writes && !keyed {
+						p class="cn-help" { "This table has no primary key, so its rows cannot be edited." }
+					}
+					@if found.rows.is_empty() {
+						(empty_state("file-text", "No rows", None, None))
+					} @else {
+						(grid(&format!("Rows of {}.{}", self.schema, self.table), &columns, &found.rows, writes.then_some(&edit as &dyn Fn(usize) -> Markup)))
+					}
+					@if found.truncated { p class="cn-help" { "This page was cut at 5 MB." } }
+					div class="flex flex-wrap items-center justify-between gap-2" {
+						span class="cn-help" { (found.rows.len()) " rows shown" }
+						div class="flex gap-2" {
+							(step(&found.previous, "Previous"))
+							(step(&found.next, "Next"))
 						}
 					}
-					input class=(INPUT) type="text" name="value" aria-label="Filter value" placeholder="equals" value=[filter.as_ref().map(|f| f.1.as_str())];
-					button type="submit" class=(BUTTON_OUTLINE) { "Filter" }
-				}
-				@if self.writes && !keyed {
-					p class="ui-hint" { "This table has no primary key, so its rows cannot be edited." }
-				}
-				@if found.rows.is_empty() {
-					(empty_state("file-text", "No rows", None, None))
-				} @else {
-					(grid(&format!("Rows of {}.{}", self.schema, self.table), &columns, &found.rows, writes.then_some(&edit as &dyn Fn(usize) -> Markup)))
-				}
-				@if found.truncated { p class="ui-hint" { "This page was cut at 5 MB." } }
-				div class="flex flex-wrap items-center justify-between gap-2" {
-					span class="ui-hint" { (found.rows.len()) " rows shown" }
-					div class="flex gap-2" {
-						(step(&found.previous, "Previous"))
-						(step(&found.next, "Next"))
-					}
-				}
-			}))
-		})
+			}
+		};
+		Card::new()
+			.title(&title)
+			.action(head)
+			.body(body)
+			.class("ui-data-rows")
+			.render()
 	}
 
 	/// The editor of one row, or of a new one when `row` is `None`.
@@ -314,33 +332,38 @@ impl Picked<'_> {
 			),
 			("back", back.clone()),
 		];
-		card(&html! {
-			(card_section(title, Some(description), None))
-			(card_content(&html! {
+		let confirm = format!("Type {} to confirm", self.table);
+		let form = html! {
 				form id="row-editor" class="flex flex-col gap-4" data-signals="{_row_error: ''}"
-					"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url)) ")" } {
+					method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url)) ")" } {
 					@for (signal, value) in &carried {
 						input type="hidden" value=(value) data-bind=(signal);
 					}
 					@for (i, column) in columns.iter().enumerate() {
 						(field(i, column, row.and_then(|r| r.get(i)), row.is_some()))
 					}
-					label class=(LABEL) {
-						span { "Type " code { (self.table) } " to confirm" }
-						input class={ (INPUT) " font-mono" } type="text" data-bind="row_confirm" autocomplete="off" spellcheck="false";
-					}
-					p class="text-sm text-destructive" role="alert" data-show="$_row_error" data-text="$_row_error" style="display: none" {}
+					(Input::new(Label(&confirm), "row_confirm")
+						.autocomplete("off")
+						.class("font-mono")
+						.attr("spellcheck", "false")
+						.attr("data-bind", "row_confirm"))
+					(signal_error("_row_error"))
 					div class="flex flex-wrap justify-end gap-2" {
-						a class=(BUTTON_OUTLINE) href=(back) { "Cancel" }
+						(Button::link("Cancel", &back))
 						@if row.is_some() {
-							button type="button" class=(button_class(Variant::Destructive, Size::Md))
-								"data-on:click"={ "@post(" (js_string(&format!("{url}/delete"))) ")" } { "Delete row" }
+							(Button::new("Delete row")
+								.variant(Variant::DangerSolid)
+								.attr("data-on:click", format_args!("@post({})", js_string(&format!("{url}/delete")))))
 						}
-						button type="submit" class=(BUTTON) { "Save" }
+						(Button::new("Save").variant(Variant::Primary).submit())
 					}
 				}
-			}))
-		})
+		};
+		Card::new()
+			.title(title)
+			.description(description)
+			.body(form)
+			.render()
 	}
 }
 
@@ -353,23 +376,26 @@ fn field(
 ) -> Markup {
 	let value = shown.and_then(|c| c.value.as_deref());
 	let id = format!("row-v{i}");
+	let null = format!("row-n{i}");
+	let help = html! { (column.data_type) @if column.key.is_some() { ", primary key" } };
+	let area = TextArea::new(Label(&column.name), &id)
+		.rows(1)
+		.help(help)
+		.class("font-mono text-sm")
+		.value(if column.writable {
+			value.unwrap_or_default()
+		} else {
+			value.unwrap_or("NULL")
+		});
 	html! {
 		div class="ui-data-field" {
-			label class=(LABEL) for=(id) {
-				span {
-					(column.name) " "
-					small class="ui-hint" { (column.data_type) @if column.key.is_some() { ", primary key" } }
-				}
-			}
-			// The parser drops a newline right after the tag, so one is written for it to drop.
 			@if column.writable {
-				textarea id=(id) class=(TEXTAREA) rows="1" spellcheck="false" data-bind=(format!("v{i}")) { "\n" (value.unwrap_or_default()) }
-				label class="ui-check" {
-					input type="checkbox" data-bind=(format!("n{i}")) checked[editing && value.is_none()];
-					"NULL"
-				}
+				(area.attr("spellcheck", "false").attr("data-bind", format_args!("v{i}")))
+				(Checkbox::new(Label("NULL"), &null)
+					.checked(editing && value.is_none())
+					.attr("data-bind", format_args!("n{i}")))
 			} @else {
-				textarea id=(id) class=(TEXTAREA) rows="1" readonly { "\n" (value.unwrap_or("NULL")) }
+				(area.flag("readonly"))
 			}
 		}
 	}
@@ -382,10 +408,10 @@ fn outcome(result: Result<&proto::data::DataResult, &str>) -> Markup {
 			@match result {
 				Ok(result) => {
 					@if result.rows.is_empty() {
-						p class="ui-hint" { "The statement returned no rows." }
+						p class="cn-help" { "The statement returned no rows." }
 					} @else {
 						(grid("Query result", &result.columns.iter().map(String::as_str).collect::<Vec<_>>(), &result.rows, None))
-						p class="ui-hint" {
+						p class="cn-help" {
 							(result.rows.len()) " rows"
 							@if result.truncated { ", cut at 1,000 rows or 5 MB" }
 						}
@@ -399,23 +425,34 @@ fn outcome(result: Result<&proto::data::DataResult, &str>) -> Markup {
 
 fn sql_box(base: &str, timeout_s: i32) -> Markup {
 	let run = format!("@post({})", js_string(&format!("{base}/data/query")));
-	card(&html! {
-		(card_section("SQL", None, None))
-		(card_content(&html! {
+	let body = html! {
+		div class="flex flex-col gap-4" {
 			form class="flex flex-col gap-3" data-signals="{_querying: false}" data-indicator:_querying
-				"data-on:submit"={ "evt.preventDefault(); " (run) } {
-				textarea class={ (TEXTAREA) " font-mono" } rows="5" aria-label="SQL query" placeholder="select 1;" spellcheck="false" data-bind="sql" {}
+				method="post" "data-on:submit"={ "evt.preventDefault(); " (run) } {
+				div class="ui-bare" {
+					(TextArea::new(Label("SQL query"), "sql")
+						.rows(5)
+						.class("font-mono text-sm")
+						.attr("placeholder", "select 1;")
+						.attr("spellcheck", "false")
+						.attr("data-bind", "sql"))
+				}
 				div class="flex flex-wrap items-center gap-3" {
-					button type="submit" class=(BUTTON) "data-attr:disabled"="$_querying" { (icon("play")) "Run" }
-					p class="ui-hint" {
+					(Button::new("Run")
+						.variant(Variant::Primary)
+						.icon(glyph("play"))
+						.submit()
+						.attr("data-attr:disabled", "$_querying"))
+					p class="cn-help" {
 						"Read only: one statement, run by a login that cannot write, with a " (timeout_s)
 						" s timeout, 1,000 rows at most. Use the console for writes."
 					}
 				}
 			}
 			div id="data-result" {}
-		}))
-	})
+		}
+	};
+	Card::new().title("SQL").body(body).render()
 }
 
 async fn data_page(
@@ -455,10 +492,15 @@ async fn content(
 	let may_update = ctx.perms.can(Action::Update, Resource::Database);
 	let picked = params.schema.as_deref().zip(params.table.as_deref());
 	let rows = match picked {
-		None => card(&html! {
-			(card_section("Rows", None, None))
-			(card_content(&empty_state("file-text", "No table picked", Some("Pick a table to see its rows, 50 at a time."), None)))
-		}),
+		None => Card::new()
+			.title("Rows")
+			.body(empty_state(
+				"file-text",
+				"No table picked",
+				Some("Pick a table to see its rows, 50 at a time."),
+				None,
+			))
+			.render(),
 		Some((schema, table)) => {
 			let view = Picked {
 				base,

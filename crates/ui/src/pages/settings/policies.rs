@@ -7,21 +7,23 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Switch;
+use chadcn_components::field::{Input, TextArea};
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tower_cookies::Cookies;
 
 use super::frame::{head, settings_body_with, settings_crumbs};
-use crate::components::{
-	BannerKind, INPUT, LABEL, Size, Tone, Variant, badge, button_class, card, card_content,
-	card_heading, link_button, notice,
-};
+use crate::act;
+use crate::components::{BannerKind, Tone, badge, notice, signal_error, table};
 use crate::extract::TeamCtx;
-use crate::layout::{app_page, form_error};
-use crate::sse::{self, js_string};
-use crate::{error, shell};
+use crate::layout::app_page;
+use crate::{error, shell, sse};
 use podkit_core::error::ServerError;
 use podkit_core::ids::TeamId;
 use podkit_core::policies::service::{self, Broken, Exception, RuleView, Setting, View};
@@ -49,10 +51,6 @@ fn base(team: TeamId) -> String {
 	format!("/teams/{team}/settings/policies")
 }
 
-fn post_to(url: &str) -> String {
-	format!("@post({})", js_string(url))
-}
-
 fn kind_of(key: &str) -> Option<Kind> {
 	[
 		Kind::Application,
@@ -73,52 +71,50 @@ fn on(setting: Option<&Setting>) -> bool {
 
 fn rules_card(team: TeamId, view: &View) -> Markup {
 	let can_edit = view.can_edit || view.is_instance_admin;
-	card(&html! {
-		(card_heading("Rules", None))
-		div class="ui-table-wrap" {
-			table class="ui-table" {
-				caption class="ui-visually-hidden" { "Policy rules" }
-				thead { tr {
-					th scope="col" { "Rule" }
-					th scope="col" { "Scope" }
-					th scope="col" { "State" }
-					th scope="col" { span class="ui-visually-hidden" { "Actions" } }
-				} }
-				tbody {
-					@for row in &view.rules {
-						tr {
-							th scope="row" class="ui-rule" {
-								code { (row.rule.key()) }
-								small { (row.description) }
-								@if let Some(list) = list_of(row) { small { (list) } }
-							}
-							td data-label="Scope" {
-								@if on(row.instance.as_ref()) { (badge(Tone::Warning, "Instance")) }
-								@else { (badge(Tone::Neutral, "Team")) }
-							}
-							td data-label="State" {
-								@if on(row.instance.as_ref()) || on(row.team.as_ref()) {
-									(badge(Tone::Success, "On"))
-								} @else {
-									(badge(Tone::Neutral, "Off"))
-								}
-							}
-							td {
-								@if can_edit {
-									(link_button(
-										Variant::Ghost,
-										Size::Sm,
-										&format!("{}?edit={}", base(team), row.rule.key()),
-										&html! { "Edit" span class="ui-visually-hidden" { " " (row.rule.key()) } },
-									))
-								}
-							}
-						}
+	let rows: Vec<Vec<Markup>> = view
+		.rules
+		.iter()
+		.map(|row| {
+			let instance = on(row.instance.as_ref());
+			let key = row.rule.key();
+			vec![
+				html! {
+					div class="ui-rule" {
+						code { (key) }
+						small { (row.description) }
+						@if let Some(list) = list_of(row) { small { (list) } }
 					}
-				}
-			}
-		}
-	})
+				},
+				if instance {
+					badge(Tone::Warning, "Instance")
+				} else {
+					badge(Tone::Neutral, "Team")
+				},
+				if instance || on(row.team.as_ref()) {
+					badge(Tone::Success, "On")
+				} else {
+					badge(Tone::Neutral, "Off")
+				},
+				html! {
+					@if can_edit {
+						(Button::link("Edit", &format!("{}?edit={key}", base(team)))
+							.variant(Variant::Ghost)
+							.size(Size::Small)
+							.attr("aria-label", format_args!("Edit {key}")))
+					}
+				},
+			]
+		})
+		.collect();
+	Card::new()
+		.title("Rules")
+		.body(table(
+			"policy-rules",
+			"Policy rules",
+			&["Rule", "Scope", "State", ""],
+			&rows,
+		))
+		.render()
 }
 
 /// The hosts the rule allows now: the team's list, which is within the instance's.
@@ -142,48 +138,43 @@ fn edit_form(team: TeamId, row: &RuleView, layer: Layer) -> Markup {
 		format!("{prefix}_list"): setting.map(|s| s.allowed.join("\n")).unwrap_or_default(),
 	});
 	html! {
-		form class="flex flex-col gap-4" data-signals=(signals.to_string())
-			"data-on:submit"={ "evt.preventDefault(); " (post_to(&url)) } {
-			div class="ui-check-row" {
-				input id=(id) type="checkbox" switch role="switch" class="ui-switch" data-bind=(format!("{prefix}_on"));
-				div { label for=(id) class="ui-check-title" { (label) } }
-			}
+		form class="flex flex-col gap-4" data-signals=(signals.to_string()) method="post" "data-on:submit"=(act::submit(&url)) {
+			(Switch::new(Label(label), &id).attr("data-bind", format_args!("{prefix}_on")))
 			@if row.takes_list {
-				label class=(LABEL) {
-					"Allowed hosts, one per line"
-					textarea class="ui-field ui-textarea font-mono text-sm" rows="5" spellcheck="false"
-						data-bind=(format!("{prefix}_list")) {}
-				}
+				(TextArea::new(Label("Allowed hosts, one per line"), &format!("{id}-list"))
+					.rows(5)
+					.attr("spellcheck", "false")
+					.class("font-mono")
+					.attr("data-bind", format_args!("{prefix}_list")))
 			}
-			div class="flex justify-end" {
-				button type="submit" class=(button_class(Variant::Default, Size::Md)) { "Save" }
-			}
+			div class="flex justify-end" { (Button::new("Save").variant(Variant::Primary).submit()) }
 		}
 	}
 }
 
 fn edit_card(team: TeamId, view: &View, row: &RuleView) -> Markup {
-	card(&html! {
-		(card_heading(&format!("Edit {}", row.rule.key()), Some(row.description)))
-		(card_content(&html! {
+	Card::new()
+		.title(&format!("Edit {}", row.rule.key()))
+		.description(row.description)
+		.body(html! {
 			div class="flex flex-col gap-6" {
 				@if view.can_edit {
 					@if on(row.instance.as_ref()) {
-						p class="ui-hint" { "The instance turns this on. A team can only tighten it." }
+						p class="cn-help" { "The instance turns this on. A team can only tighten it." }
 					}
 					(edit_form(team, row, Layer::Team))
 				}
 				@if view.is_instance_admin { (edit_form(team, row, Layer::Instance)) }
-				(form_error())
+				(signal_error("_error"))
 			}
-		}))
-	})
+		})
+		.render()
 }
 
 /// Where a broken resource is, for the kinds that have a page of their own.
 fn resource_url(team: TeamId, broken: &Broken) -> Option<String> {
 	let section = match broken.kind {
-		Kind::Application => "applications",
+		Kind::Application => "apps",
 		Kind::Database => "databases",
 		Kind::Stack => "stacks",
 		Kind::Bucket | Kind::Model | Kind::CronTask | Kind::GitProvider => return None,
@@ -196,41 +187,43 @@ fn resource_url(team: TeamId, broken: &Broken) -> Option<String> {
 }
 
 fn violations_card(team: TeamId, view: &View) -> Markup {
-	card(&html! {
-		(card_heading(
-			"Violations",
-			Some("Each of these keeps running. Its next deploy is refused until it follows the rule."),
-		))
-		(card_content(&html! {
-			@if view.violations.is_empty() {
-				p class="ui-hint" { "Nothing breaks a rule." }
-			}
+	Card::new()
+		.title("Violations")
+		.description(
+			"Each of these keeps running. Its next deploy is refused until it follows the rule.",
+		)
+		.body(html! {
+			@if view.violations.is_empty() { p class="cn-help" { "Nothing breaks a rule." } }
 			div class="flex flex-col gap-4" {
 				@for (n, broken) in view.violations.iter().enumerate() {
-					@let what = broken.kind.key().replace('_', " ");
-					@let open = resource_url(team, broken).map(|url| {
-						link_button(Variant::Outline, Size::Sm, &url, &html! { "Open " (broken.name) })
-					});
 					div class="flex flex-col gap-2" {
-						(notice(
-							BannerKind::Error,
-							&html! {
-								p { strong { "Can't deploy the " (what) " " (broken.name) } }
-								p {
-									"Blocked by " (broken.layer.key()) " policy " strong { (broken.rule.key()) }
-									": " (broken.reason)
-								}
-							},
-							open.as_ref(),
-						))
-						@if view.is_instance_admin {
-							(grant_form(team, n, broken))
-						}
+						(violation(team, broken))
+						@if view.is_instance_admin { (grant_form(team, n, broken)) }
 					}
 				}
 			}
-		}))
-	})
+		})
+		.render()
+}
+
+fn violation(team: TeamId, broken: &Broken) -> Markup {
+	let what = broken.kind.key().replace('_', " ");
+	let open = resource_url(team, broken).map(|url| {
+		Button::link(&format!("Open {}", broken.name), &url)
+			.size(Size::Small)
+			.render()
+	});
+	notice(
+		BannerKind::Error,
+		&html! {
+			p { strong { "Can't deploy the " (what) " " (broken.name) } }
+			p {
+				"Blocked by " (broken.layer.key()) " policy " strong { (broken.rule.key()) }
+				": " (broken.reason)
+			}
+		},
+		open.as_ref(),
+	)
 }
 
 fn grant_form(team: TeamId, n: usize, broken: &Broken) -> Markup {
@@ -243,58 +236,53 @@ fn grant_form(team: TeamId, n: usize, broken: &Broken) -> Markup {
 		broken.rule.key()
 	);
 	html! {
-		form class="flex items-end gap-3" data-signals=(json!({ &signal: "" }).to_string())
-			"data-on:submit"={ "evt.preventDefault(); " (post_to(&url)) } {
-			label class=(LABEL) {
-				"Reason for an exception"
-				input class=(INPUT) type="text" required maxlength="500" autocomplete="off" data-bind=(signal);
-			}
-			button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Add exception" }
+		form class="flex flex-wrap items-end gap-3" data-signals=(json!({ &signal: "" }).to_string())
+			method="post" "data-on:submit"=(act::submit(&url)) {
+			(Input::new(Label("Reason for an exception"), &format!("policy-reason-{n}"))
+				.required()
+				.autocomplete("off")
+				.attr("maxlength", 500)
+				.attr("data-bind", &signal))
+			(Button::new("Add exception").submit())
 		}
 	}
 }
 
 fn exceptions_card(team: TeamId, admin: bool, exceptions: &[Exception]) -> Markup {
-	card(&html! {
-		(card_heading(
-			"Exceptions",
-			Some("A rule lifted for one resource by the podkit admin."),
-		))
-		@if exceptions.is_empty() {
-			(card_content(&html! { p class="ui-hint" { "There are none." } }))
-		} @else {
-			div class="ui-table-wrap" {
-				table class="ui-table" {
-					caption class="ui-visually-hidden" { "Policy exceptions" }
-					thead { tr {
-						th scope="col" { "Resource" }
-						th scope="col" { "Rule" }
-						th scope="col" { "Reason" }
-						th scope="col" { span class="ui-visually-hidden" { "Actions" } }
-					} }
-					tbody {
-						@for e in exceptions {
-							tr {
-								th scope="row" { (e.resource_kind.replace('_', " ")) " " (e.resource_id) }
-								td data-label="Rule" { code { (e.rule) } }
-								td data-label="Reason" { (e.reason) }
-								td {
-									@if admin {
-										@let url = format!(
-											"{}/exceptions/{}/{}/{}/revoke",
-											base(team), e.resource_kind, e.resource_id, e.rule
-										);
-										button type="button" class=(button_class(Variant::Ghost, Size::Sm))
-											"data-on:click"=(post_to(&url)) { "Remove" }
-									}
-								}
-							}
-						}
+	let rows: Vec<Vec<Markup>> = exceptions
+		.iter()
+		.map(|e| {
+			let url = format!(
+				"{}/exceptions/{}/{}/{}/revoke",
+				base(team),
+				e.resource_kind,
+				e.resource_id,
+				e.rule
+			);
+			vec![
+				html! { (e.resource_kind.replace('_', " ")) " " (e.resource_id) },
+				html! { code { (e.rule) } },
+				html! { (e.reason) },
+				html! {
+					@if admin {
+						(Button::new("Remove").variant(Variant::Ghost).size(Size::Small)
+							.attr("data-on:click", act::post(&url)))
 					}
-				}
+				},
+			]
+		})
+		.collect();
+	Card::new()
+		.title("Exceptions")
+		.description("A rule lifted for one resource by the podkit admin.")
+		.body(html! {
+			@if rows.is_empty() {
+				p class="cn-help" { "There are none." }
+			} @else {
+				(table("policy-exceptions", "Policy exceptions", &["Resource", "Rule", "Reason", ""], &rows))
 			}
-		}
-	})
+		})
+		.render()
 }
 
 #[derive(Deserialize)]
@@ -430,8 +418,39 @@ async fn revoke(
 mod tests {
 	use axum::http::StatusCode;
 
+	use podkit_core::ids::TeamId;
+	use podkit_core::policies::service::Broken;
+	use podkit_core::policies::{Kind, Layer, Rule};
+
 	use crate::testing::{assert_contains, get_html, page_main, ui_session};
+	use crate::tests::route_table::paths;
 	use crate::tests::{PgPool, app, db_test};
+
+	#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+	async fn policies_a_violation_links_to_a_page_that_exists(db: PgPool) {
+		let routes = paths(&app(db).await);
+		for (kind, param) in [
+			(Kind::Application, "app_id"),
+			(Kind::Database, "database_id"),
+			(Kind::Stack, "stack_id"),
+		] {
+			let broken = Broken {
+				kind,
+				id: 9,
+				name: "x".to_owned(),
+				project_id: Some(8),
+				rule: Rule::AllowedRegistries,
+				layer: Layer::Team,
+				reason: String::new(),
+			};
+			let route = super::resource_url(TeamId(7), &broken)
+				.unwrap()
+				.replace("/9", &format!("/{{{param}}}"))
+				.replace("/8", "/{project_id}")
+				.replace("/7", "/{team_id}");
+			assert!(routes.contains(&route), "{route}");
+		}
+	}
 
 	#[db_test(migrator = "podkit_core::db::MIGRATOR")]
 	async fn policies_lists_every_rule_for_members_only(db: PgPool) {

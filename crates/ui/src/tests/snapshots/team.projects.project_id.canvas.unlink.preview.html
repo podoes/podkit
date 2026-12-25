@@ -1,20 +1,19 @@
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast role="alert">
-<span class="ui-toast-ic ui-toast-ic-err">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+data: elements <div data-ui="toast" role="alert" class="cn-toast cn-toast-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">That link no longer exists</p>
+<div class="cn-toast-text">
+<strong>That link no longer exists</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>

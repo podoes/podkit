@@ -1,10 +1,6 @@
 event: datastar-patch-elements
 data: elements <span id="server-badge">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Online</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
 </span>
 <div id="server-status" class="ui-stack">
 <p class="ui-lede">Hardware not reported yet.</p>
@@ -27,7 +23,7 @@ data: elements <span id="server-badge">
 </div>
 <div class="ui-fact">
 <dt>Agent version</dt>
-<dd>0.3.0</dd>
+<dd>0.99.0</dd>
 </div>
 <div class="ui-fact">
 <dt>Architecture</dt>
@@ -44,11 +40,7 @@ data: elements <span id="server-badge">
 <!-- server_id 10: 200 -->
 event: datastar-patch-elements
 data: elements <span id="server-badge">
-<span class="ui-badge" data-status="unreachable">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Unreachable</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-unreachable" data-status="unreachable">Unreachable</span>
 </span>
 <div id="server-status" class="ui-stack">
 <p class="ui-err">ssh: connection refused</p>

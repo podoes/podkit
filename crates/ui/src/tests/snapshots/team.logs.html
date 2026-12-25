@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -8,42 +9,49 @@
 <div class="ui-page-actions">
 <fieldset class="ui-later-set" id="log-alert" disabled aria-describedby="log-alert-why">
 <p id="log-alert-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<button type="button" class="ui-button ui-button-outline">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="bell">
-<use href="/static/icons.svg?v=HASH#bell">
-</use>
-</svg>Create alert<span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.268 21a2 2 0 0 0 3.464 0" />
+<path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+</svg>
+<span>Create alert</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </fieldset>
-<a href="/teams/1/logs?tail=1" class="ui-button ui-button-default">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
-<use href="/static/icons.svg?v=HASH#play">
-</use>
-</svg>Live tail</a>
+<a data-ui="button" href="/teams/1/logs?tail=1" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+</svg>
+<span>Live tail</span>
+</a>
 </div>
 </header>
-<nav aria-label="Monitoring sections" class="ui-tabs">
-<a href="/teams/1/logs" class="ui-tab ui-tab-on" aria-current="page">Logs</a>
-<a href="/teams/1/uptime" class="ui-tab">Uptime</a>
-<a href="/teams/1/cron" class="ui-tab">Scheduled jobs</a>
+<nav data-ui="link-tabs" aria-label="Monitoring sections" class="cn-tabs">
+<a href="/teams/1/logs" aria-current="page" class="cn-tab">Logs</a>
+<a href="/teams/1/uptime" class="cn-tab">Uptime</a>
+<a href="/teams/1/cron" class="cn-tab">Scheduled jobs</a>
 </nav>
 <div class="flex flex-col gap-4">
-<search class="ui-card ui-logs-card">
+<search>
+<div data-ui="card" class="cn-card cn-card-flush ui-logs-card">
+<div class="cn-card-body">
 <form class="ui-logs-form" method="get" action="/teams/1/logs" aria-label="Search the stored logs">
 <input type="hidden" name="level" value="any">
-<div class="ui-field-icon ui-logs-q">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
+<div class="ui-logs-q">
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
 </svg>
-<input class="ui-field" type="search" name="q" value="" maxlength="500" autocomplete="off" aria-label="Text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="error, a request id, a pattern">
+<span class="cn-sr">Text</span>
+<input name="q" type="search" value="" placeholder="error, a request id, a pattern" class="cn-search-input" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+</label>
 </div>
 <div class="ui-logs-pick">
-<select class="ui-field ui-select" name="r" aria-label="Resource" data-on:change="el.form.requestSubmit()">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="r" class="cn-label">Resource</label>
+<div class="cn-select">
+<select id="r" name="r" class="cn-input" data-on:change="el.form.requestSubmit()">
 <option value="" selected>All resources</option>
 <option value="model-1">Shop / assistant (Model)</option>
 <option value="stack-2">Shop / broken (Stack)</option>
@@ -57,25 +65,40 @@
 <option value="app-4">Shop / tools (Application)</option>
 <option value="app-2">Shop / worker (Application)</option>
 </select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 <div class="ui-logs-range">
-<select class="ui-field ui-select" name="range" aria-label="Range" data-on:change="el.form.requestSubmit()">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="range" class="cn-label">Range</label>
+<div class="cn-select">
+<select id="range" name="range" class="cn-input" data-on:change="el.form.requestSubmit()">
 <option value="1h">Last hour</option>
 <option value="6h">Last 6 hours</option>
 <option value="24h" selected>Last 24 hours</option>
 <option value="7d">Last 7 days</option>
 <option value="30d">Last 30 days</option>
 </select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<button type="submit" class="ui-button ui-button-outline">Search</button>
+</div>
+</div>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Search</span>
+</button>
 <div class="ui-logs-checks">
-<div class="ui-check">
-<input id="logs-regex" type="checkbox" class="ui-checkbox" name="regex" value="1">
-<label for="logs-regex" class="cursor-pointer">Regular expression</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="logs-regex" name="regex" type="checkbox" value="1" class="cn-checkbox">
+<div class="cn-toggle-text">
+<label for="logs-regex" class="cn-label">Regular expression</label>
+</div>
+</div>
 </div>
 </div>
 </form>
@@ -93,6 +116,8 @@
 <a class="ui-chip" href="/teams/1/logs?level=error">Errors</a>
 </div>
 </div>
+</div>
+</div>
 </search>
 <div class="ui-logbox" data-signals="{_live: true, _follow: true, _q: '', _copied: false}">
 <div class="ui-logbar">
@@ -104,8 +129,8 @@
 </span>
 <div class="ui-logbar-end">
 <label class="ui-check text-xs text-muted-foreground">
-<input type="checkbox" class="ui-checkbox" data-bind:_follow>Follow</label>
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const root = document.getElementById('history-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<input type="checkbox" class="cn-checkbox" data-bind:_follow>Follow</label>
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const root = document.getElementById('history-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -126,7 +151,7 @@
 <use href="/static/icons.svg?v=HASH#search">
 </use>
 </svg>
-<input type="search" class="ui-field" autocomplete="off" placeholder="Search the log" aria-label="Search the stored logs" data-bind:_q data-on:input__debounce.150ms="document.getElementById('history-log-scroll')._apply()">
+<input type="search" class="cn-input" autocomplete="off" placeholder="Search the log" aria-label="Search the stored logs" data-bind:_q data-on:input__debounce.150ms="document.getElementById('history-log-scroll')._apply()">
 </div>
 </div>
 </div>
@@ -145,68 +170,110 @@
 <p>A chart of lines over time, with errors marked, above the results.</p>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Retention and forwarding</h2>
-<p class="ui-card-sub">Applies to every server of the team. Whichever limit is reached first deletes the oldest lines.</p>
+<h2 class="cn-card-title">Retention and forwarding</h2>
+<p class="cn-card-text">Applies to every server of the team. Whichever limit is reached first deletes the oldest lines.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<form class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;clear_authorization&quot;:false,&quot;export_authorization&quot;:&quot;&quot;,&quot;export_kind&quot;:&quot;&quot;,&quot;export_tenant&quot;:&quot;&quot;,&quot;export_url&quot;:&quot;&quot;,&quot;max_mb&quot;:1024,&quot;request_max_mb&quot;:256,&quot;retention_days&quot;:7}" data-on:submit="evt.preventDefault(); @post('/teams/1/logs')">
+<div class="cn-card-body">
+<form class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;clear_authorization&quot;:false,&quot;export_authorization&quot;:&quot;&quot;,&quot;export_kind&quot;:&quot;&quot;,&quot;export_tenant&quot;:&quot;&quot;,&quot;export_url&quot;:&quot;&quot;,&quot;max_mb&quot;:1024,&quot;request_max_mb&quot;:256,&quot;retention_days&quot;:7}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/logs')">
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="ui-label">Keep lines for (days)<input class="ui-field" type="number" inputmode="numeric" required min="1" max="3650" data-bind:retention_days>
-</label>
-<label class="ui-label">Size cap per server (MB)<input class="ui-field" type="number" inputmode="numeric" required min="16" data-bind:max_mb>
-<span class="text-xs font-normal text-muted-foreground">1024 MB is 1 GB.</span>
-</label>
-<label class="ui-label">Request log cap per server (MB)<input class="ui-field" type="number" inputmode="numeric" required min="16" data-bind:request_max_mb>
-<span class="text-xs font-normal text-muted-foreground">For applications that record requests.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="retention_days" class="cn-label">Keep lines for (days)</label>
+<input id="retention_days" name="retention_days" type="number" required class="cn-input" inputmode="numeric" data-bind="retention_days" min="1" max="3650">
 </div>
-<fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-<legend class="mb-2 text-sm font-medium">Forward every line to</legend>
-<div class="flex flex-wrap gap-x-6 gap-y-2">
-<label class="flex items-center gap-2 text-sm font-normal">
-<input type="radio" name="export_kind" value="" data-bind:export_kind>Nowhere</label>
-<label class="flex items-center gap-2 text-sm font-normal">
-<input type="radio" name="export_kind" value="loki" data-bind:export_kind>Loki</label>
-<label class="flex items-center gap-2 text-sm font-normal">
-<input type="radio" name="export_kind" value="otlp" data-bind:export_kind>OpenTelemetry (OTLP/HTTP)</label>
+<div data-ui="input" class="cn-field">
+<label for="max_mb" class="cn-label">Size cap per server (MB)</label>
+<input id="max_mb" name="max_mb" type="number" aria-describedby="max_mb-help" required class="cn-input" inputmode="numeric" data-bind="max_mb" min="16">
+<p id="max_mb-help" class="cn-help">1024 MB is 1 GB.</p>
 </div>
-<span class="text-xs font-normal text-muted-foreground">Best effort: when the backend is slow or down, lines are dropped from the queue, never held back. They stay stored and searchable here.</span>
+<div data-ui="input" class="cn-field">
+<label for="request_max_mb" class="cn-label">Request log cap per server (MB)</label>
+<input id="request_max_mb" name="request_max_mb" type="number" aria-describedby="request_max_mb-help" required class="cn-input" inputmode="numeric" data-bind="request_max_mb" min="16">
+<p id="request_max_mb-help" class="cn-help">For applications that record requests.</p>
+</div>
+</div>
+<fieldset data-ui="segmented" aria-describedby="export_kind-help" class="cn-field cn-fieldset">
+<legend class="cn-label">Forward every line to</legend>
+<div class="cn-segments">
+<label class="cn-segment">
+<input type="radio" name="export_kind" value="" checked class="cn-segment-input" data-bind:export_kind>Nowhere</label>
+<label class="cn-segment">
+<input type="radio" name="export_kind" value="loki" class="cn-segment-input" data-bind:export_kind>Loki</label>
+<label class="cn-segment">
+<input type="radio" name="export_kind" value="otlp" class="cn-segment-input" data-bind:export_kind>OpenTelemetry (OTLP/HTTP)</label>
+</div>
+<p id="export_kind-help" class="cn-help">Best effort: when the backend is slow or down, lines are dropped from the queue, never held back. They stay stored and searchable here.</p>
 </fieldset>
 <div class="flex flex-col gap-4" data-show="$export_kind !== ''">
-<label class="ui-label">Address<input class="ui-field font-mono" type="url" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="https://loki.example.com/loki/api/v1/push" data-bind:export_url>
-<span class="text-xs font-normal text-muted-foreground">Loki: the push endpoint, /loki/api/v1/push. OTLP: the collector, /v1/logs.</span>
-</label>
-<label class="ui-label" data-show="$export_kind === 'loki'">Tenant (X-Scope-OrgID)<input class="ui-field" type="text" maxlength="200" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:export_tenant>
-<span class="text-xs font-normal text-muted-foreground">Leave empty for a Loki without multi-tenancy.</span>
-</label>
-<label class="ui-label">Authorization header<input class="ui-field font-mono" type="password" maxlength="2000" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Bearer …  or  Basic …" data-bind:export_authorization>
-<span class="text-xs font-normal text-muted-foreground">Sent as the Authorization header. Write-only: it is never shown again.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="export_url" class="cn-label">Address</label>
+<input id="export_url" name="export_url" type="url" placeholder="https://loki.example.com/loki/api/v1/push" autocomplete="off" aria-describedby="export_url-help" class="cn-input font-mono" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="export_url" maxlength="500">
+<p id="export_url-help" class="cn-help">Loki: the push endpoint, /loki/api/v1/push. OTLP: the collector, /v1/logs.</p>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {retention_days: $retention_days, max_mb: $max_mb, request_max_mb: $request_max_mb, export_kind: $export_kind, export_url: $export_url, export_tenant: $export_tenant, export_authorization: $export_authorization, clear_authorization: $clear_authorization})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($retention_days !== $_initial.retention_days || $max_mb !== $_initial.max_mb || $request_max_mb !== $_initial.request_max_mb || $export_kind !== $_initial.export_kind || $export_url !== $_initial.export_url || $export_tenant !== $_initial.export_tenant || $export_authorization !== $_initial.export_authorization || $clear_authorization !== $_initial.clear_authorization)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$retention_days !== $_initial.retention_days, $max_mb !== $_initial.max_mb, $request_max_mb !== $_initial.request_max_mb, $export_kind !== $_initial.export_kind, $export_url !== $_initial.export_url, $export_tenant !== $_initial.export_tenant, $export_authorization !== $_initial.export_authorization, $clear_authorization !== $_initial.clear_authorization].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-show="$export_kind === 'loki'">
+<div data-ui="input" class="cn-field">
+<label for="export_tenant" class="cn-label">Tenant (X-Scope-OrgID)</label>
+<input id="export_tenant" name="export_tenant" type="text" autocomplete="off" aria-describedby="export_tenant-help" class="cn-input" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="export_tenant" maxlength="200">
+<p id="export_tenant-help" class="cn-help">Leave empty for a Loki without multi-tenancy.</p>
+</div>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="export_authorization" class="cn-label">Authorization header</label>
+<div class="cn-password">
+<input id="export_authorization" name="export_authorization" type="password" autocomplete="new-password" aria-describedby="export_authorization-help" class="cn-input font-mono" maxlength="2000" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Bearer …  or  Basic …" data-bind:export_authorization>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="export_authorization-help" class="cn-help">Sent as the Authorization header. Write-only: it is never shown again.</p>
+</div>
+</div>
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$retention_days, $max_mb, $request_max_mb, $export_kind, $export_url, $export_tenant, $export_authorization, $clear_authorization]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$retention_days = $_initial.retention_days; $max_mb = $_initial.max_mb; $request_max_mb = $_initial.request_max_mb; $export_kind = $_initial.export_kind; $export_url = $_initial.export_url; $export_tenant = $_initial.export_tenant; $export_authorization = $_initial.export_authorization; $clear_authorization = $_initial.clear_authorization; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$retention_days, $max_mb, $request_max_mb, $export_kind, $export_url, $export_tenant, $export_authorization, $clear_authorization] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
+</div>
 </div>
 </div>
 </div>
 </main>
 <!-- viewer: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -216,42 +283,49 @@
 <div class="ui-page-actions">
 <fieldset class="ui-later-set" id="log-alert" disabled aria-describedby="log-alert-why">
 <p id="log-alert-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<button type="button" class="ui-button ui-button-outline">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="bell">
-<use href="/static/icons.svg?v=HASH#bell">
-</use>
-</svg>Create alert<span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.268 21a2 2 0 0 0 3.464 0" />
+<path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+</svg>
+<span>Create alert</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </fieldset>
-<a href="/teams/1/logs?tail=1" class="ui-button ui-button-default">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
-<use href="/static/icons.svg?v=HASH#play">
-</use>
-</svg>Live tail</a>
+<a data-ui="button" href="/teams/1/logs?tail=1" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+</svg>
+<span>Live tail</span>
+</a>
 </div>
 </header>
-<nav aria-label="Monitoring sections" class="ui-tabs">
-<a href="/teams/1/logs" class="ui-tab ui-tab-on" aria-current="page">Logs</a>
-<a href="/teams/1/uptime" class="ui-tab">Uptime</a>
-<a href="/teams/1/cron" class="ui-tab">Scheduled jobs</a>
+<nav data-ui="link-tabs" aria-label="Monitoring sections" class="cn-tabs">
+<a href="/teams/1/logs" aria-current="page" class="cn-tab">Logs</a>
+<a href="/teams/1/uptime" class="cn-tab">Uptime</a>
+<a href="/teams/1/cron" class="cn-tab">Scheduled jobs</a>
 </nav>
 <div class="flex flex-col gap-4">
-<search class="ui-card ui-logs-card">
+<search>
+<div data-ui="card" class="cn-card cn-card-flush ui-logs-card">
+<div class="cn-card-body">
 <form class="ui-logs-form" method="get" action="/teams/1/logs" aria-label="Search the stored logs">
 <input type="hidden" name="level" value="any">
-<div class="ui-field-icon ui-logs-q">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
+<div class="ui-logs-q">
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
 </svg>
-<input class="ui-field" type="search" name="q" value="" maxlength="500" autocomplete="off" aria-label="Text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="error, a request id, a pattern">
+<span class="cn-sr">Text</span>
+<input name="q" type="search" value="" placeholder="error, a request id, a pattern" class="cn-search-input" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+</label>
 </div>
 <div class="ui-logs-pick">
-<select class="ui-field ui-select" name="r" aria-label="Resource" data-on:change="el.form.requestSubmit()">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="r" class="cn-label">Resource</label>
+<div class="cn-select">
+<select id="r" name="r" class="cn-input" data-on:change="el.form.requestSubmit()">
 <option value="" selected>All resources</option>
 <option value="model-1">Shop / assistant (Model)</option>
 <option value="stack-2">Shop / broken (Stack)</option>
@@ -265,25 +339,40 @@
 <option value="app-4">Shop / tools (Application)</option>
 <option value="app-2">Shop / worker (Application)</option>
 </select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 <div class="ui-logs-range">
-<select class="ui-field ui-select" name="range" aria-label="Range" data-on:change="el.form.requestSubmit()">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="range" class="cn-label">Range</label>
+<div class="cn-select">
+<select id="range" name="range" class="cn-input" data-on:change="el.form.requestSubmit()">
 <option value="1h">Last hour</option>
 <option value="6h">Last 6 hours</option>
 <option value="24h" selected>Last 24 hours</option>
 <option value="7d">Last 7 days</option>
 <option value="30d">Last 30 days</option>
 </select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<button type="submit" class="ui-button ui-button-outline">Search</button>
+</div>
+</div>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Search</span>
+</button>
 <div class="ui-logs-checks">
-<div class="ui-check">
-<input id="logs-regex" type="checkbox" class="ui-checkbox" name="regex" value="1">
-<label for="logs-regex" class="cursor-pointer">Regular expression</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="logs-regex" name="regex" type="checkbox" value="1" class="cn-checkbox">
+<div class="cn-toggle-text">
+<label for="logs-regex" class="cn-label">Regular expression</label>
+</div>
+</div>
 </div>
 </div>
 </form>
@@ -301,6 +390,8 @@
 <a class="ui-chip" href="/teams/1/logs?level=error">Errors</a>
 </div>
 </div>
+</div>
+</div>
 </search>
 <div class="ui-logbox" data-signals="{_live: true, _follow: true, _q: '', _copied: false}">
 <div class="ui-logbar">
@@ -312,8 +403,8 @@
 </span>
 <div class="ui-logbar-end">
 <label class="ui-check text-xs text-muted-foreground">
-<input type="checkbox" class="ui-checkbox" data-bind:_follow>Follow</label>
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const root = document.getElementById('history-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<input type="checkbox" class="cn-checkbox" data-bind:_follow>Follow</label>
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const root = document.getElementById('history-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -334,7 +425,7 @@
 <use href="/static/icons.svg?v=HASH#search">
 </use>
 </svg>
-<input type="search" class="ui-field" autocomplete="off" placeholder="Search the log" aria-label="Search the stored logs" data-bind:_q data-on:input__debounce.150ms="document.getElementById('history-log-scroll')._apply()">
+<input type="search" class="cn-input" autocomplete="off" placeholder="Search the log" aria-label="Search the stored logs" data-bind:_q data-on:input__debounce.150ms="document.getElementById('history-log-scroll')._apply()">
 </div>
 </div>
 </div>
@@ -353,21 +444,23 @@
 <p>A chart of lines over time, with errors marked, above the results.</p>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Retention and forwarding</h2>
+<h2 class="cn-card-title">Retention and forwarding</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="text-sm">Lines are kept for 7 days or 1024 MB per server, whichever comes first.</p>
 <p class="mt-2 text-sm text-muted-foreground">Only people who can update logs may change this.</p>
 </div>
 </div>
 </div>
+</div>
 </main>
 <!-- empty team: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -375,77 +468,118 @@
 <p class="ui-lede">What your containers printed, searchable across deploys. Kept up to 7 days. Times are UTC.</p>
 </div>
 </header>
-<nav aria-label="Monitoring sections" class="ui-tabs">
-<a href="/teams/4/logs" class="ui-tab ui-tab-on" aria-current="page">Logs</a>
-<a href="/teams/4/uptime" class="ui-tab">Uptime</a>
-<a href="/teams/4/cron" class="ui-tab">Scheduled jobs</a>
+<nav data-ui="link-tabs" aria-label="Monitoring sections" class="cn-tabs">
+<a href="/teams/4/logs" aria-current="page" class="cn-tab">Logs</a>
+<a href="/teams/4/uptime" class="cn-tab">Uptime</a>
+<a href="/teams/4/cron" class="cn-tab">Scheduled jobs</a>
 </nav>
-<div class="ui-empty">
-<div class="ui-empty-ic">
+<div data-ui="empty-state" class="cn-empty">
+<span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
 <use href="/static/icons.svg?v=HASH#scroll-text">
 </use>
 </svg>
+</span>
+<h2>Nothing to search yet.</h2>
+<p>Logs are stored for the applications, databases, models and stacks of this team once they run.</p>
 </div>
-<h2 class="ui-empty-title">Nothing to search yet.</h2>
-<p class="ui-empty-text">Logs are stored for the applications, databases, models and stacks of this team once they run.</p>
-</div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Retention and forwarding</h2>
-<p class="ui-card-sub">Applies to every server of the team. Whichever limit is reached first deletes the oldest lines.</p>
+<h2 class="cn-card-title">Retention and forwarding</h2>
+<p class="cn-card-text">Applies to every server of the team. Whichever limit is reached first deletes the oldest lines.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<form class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;clear_authorization&quot;:false,&quot;export_authorization&quot;:&quot;&quot;,&quot;export_kind&quot;:&quot;&quot;,&quot;export_tenant&quot;:&quot;&quot;,&quot;export_url&quot;:&quot;&quot;,&quot;max_mb&quot;:1024,&quot;request_max_mb&quot;:256,&quot;retention_days&quot;:7}" data-on:submit="evt.preventDefault(); @post('/teams/4/logs')">
+<div class="cn-card-body">
+<form class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;clear_authorization&quot;:false,&quot;export_authorization&quot;:&quot;&quot;,&quot;export_kind&quot;:&quot;&quot;,&quot;export_tenant&quot;:&quot;&quot;,&quot;export_url&quot;:&quot;&quot;,&quot;max_mb&quot;:1024,&quot;request_max_mb&quot;:256,&quot;retention_days&quot;:7}" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/logs')">
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="ui-label">Keep lines for (days)<input class="ui-field" type="number" inputmode="numeric" required min="1" max="3650" data-bind:retention_days>
-</label>
-<label class="ui-label">Size cap per server (MB)<input class="ui-field" type="number" inputmode="numeric" required min="16" data-bind:max_mb>
-<span class="text-xs font-normal text-muted-foreground">1024 MB is 1 GB.</span>
-</label>
-<label class="ui-label">Request log cap per server (MB)<input class="ui-field" type="number" inputmode="numeric" required min="16" data-bind:request_max_mb>
-<span class="text-xs font-normal text-muted-foreground">For applications that record requests.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="retention_days" class="cn-label">Keep lines for (days)</label>
+<input id="retention_days" name="retention_days" type="number" required class="cn-input" inputmode="numeric" data-bind="retention_days" min="1" max="3650">
 </div>
-<fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-<legend class="mb-2 text-sm font-medium">Forward every line to</legend>
-<div class="flex flex-wrap gap-x-6 gap-y-2">
-<label class="flex items-center gap-2 text-sm font-normal">
-<input type="radio" name="export_kind" value="" data-bind:export_kind>Nowhere</label>
-<label class="flex items-center gap-2 text-sm font-normal">
-<input type="radio" name="export_kind" value="loki" data-bind:export_kind>Loki</label>
-<label class="flex items-center gap-2 text-sm font-normal">
-<input type="radio" name="export_kind" value="otlp" data-bind:export_kind>OpenTelemetry (OTLP/HTTP)</label>
+<div data-ui="input" class="cn-field">
+<label for="max_mb" class="cn-label">Size cap per server (MB)</label>
+<input id="max_mb" name="max_mb" type="number" aria-describedby="max_mb-help" required class="cn-input" inputmode="numeric" data-bind="max_mb" min="16">
+<p id="max_mb-help" class="cn-help">1024 MB is 1 GB.</p>
 </div>
-<span class="text-xs font-normal text-muted-foreground">Best effort: when the backend is slow or down, lines are dropped from the queue, never held back. They stay stored and searchable here.</span>
+<div data-ui="input" class="cn-field">
+<label for="request_max_mb" class="cn-label">Request log cap per server (MB)</label>
+<input id="request_max_mb" name="request_max_mb" type="number" aria-describedby="request_max_mb-help" required class="cn-input" inputmode="numeric" data-bind="request_max_mb" min="16">
+<p id="request_max_mb-help" class="cn-help">For applications that record requests.</p>
+</div>
+</div>
+<fieldset data-ui="segmented" aria-describedby="export_kind-help" class="cn-field cn-fieldset">
+<legend class="cn-label">Forward every line to</legend>
+<div class="cn-segments">
+<label class="cn-segment">
+<input type="radio" name="export_kind" value="" checked class="cn-segment-input" data-bind:export_kind>Nowhere</label>
+<label class="cn-segment">
+<input type="radio" name="export_kind" value="loki" class="cn-segment-input" data-bind:export_kind>Loki</label>
+<label class="cn-segment">
+<input type="radio" name="export_kind" value="otlp" class="cn-segment-input" data-bind:export_kind>OpenTelemetry (OTLP/HTTP)</label>
+</div>
+<p id="export_kind-help" class="cn-help">Best effort: when the backend is slow or down, lines are dropped from the queue, never held back. They stay stored and searchable here.</p>
 </fieldset>
 <div class="flex flex-col gap-4" data-show="$export_kind !== ''">
-<label class="ui-label">Address<input class="ui-field font-mono" type="url" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="https://loki.example.com/loki/api/v1/push" data-bind:export_url>
-<span class="text-xs font-normal text-muted-foreground">Loki: the push endpoint, /loki/api/v1/push. OTLP: the collector, /v1/logs.</span>
-</label>
-<label class="ui-label" data-show="$export_kind === 'loki'">Tenant (X-Scope-OrgID)<input class="ui-field" type="text" maxlength="200" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:export_tenant>
-<span class="text-xs font-normal text-muted-foreground">Leave empty for a Loki without multi-tenancy.</span>
-</label>
-<label class="ui-label">Authorization header<input class="ui-field font-mono" type="password" maxlength="2000" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Bearer …  or  Basic …" data-bind:export_authorization>
-<span class="text-xs font-normal text-muted-foreground">Sent as the Authorization header. Write-only: it is never shown again.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="export_url" class="cn-label">Address</label>
+<input id="export_url" name="export_url" type="url" placeholder="https://loki.example.com/loki/api/v1/push" autocomplete="off" aria-describedby="export_url-help" class="cn-input font-mono" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="export_url" maxlength="500">
+<p id="export_url-help" class="cn-help">Loki: the push endpoint, /loki/api/v1/push. OTLP: the collector, /v1/logs.</p>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {retention_days: $retention_days, max_mb: $max_mb, request_max_mb: $request_max_mb, export_kind: $export_kind, export_url: $export_url, export_tenant: $export_tenant, export_authorization: $export_authorization, clear_authorization: $clear_authorization})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($retention_days !== $_initial.retention_days || $max_mb !== $_initial.max_mb || $request_max_mb !== $_initial.request_max_mb || $export_kind !== $_initial.export_kind || $export_url !== $_initial.export_url || $export_tenant !== $_initial.export_tenant || $export_authorization !== $_initial.export_authorization || $clear_authorization !== $_initial.clear_authorization)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$retention_days !== $_initial.retention_days, $max_mb !== $_initial.max_mb, $request_max_mb !== $_initial.request_max_mb, $export_kind !== $_initial.export_kind, $export_url !== $_initial.export_url, $export_tenant !== $_initial.export_tenant, $export_authorization !== $_initial.export_authorization, $clear_authorization !== $_initial.clear_authorization].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-show="$export_kind === 'loki'">
+<div data-ui="input" class="cn-field">
+<label for="export_tenant" class="cn-label">Tenant (X-Scope-OrgID)</label>
+<input id="export_tenant" name="export_tenant" type="text" autocomplete="off" aria-describedby="export_tenant-help" class="cn-input" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="export_tenant" maxlength="200">
+<p id="export_tenant-help" class="cn-help">Leave empty for a Loki without multi-tenancy.</p>
+</div>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="export_authorization" class="cn-label">Authorization header</label>
+<div class="cn-password">
+<input id="export_authorization" name="export_authorization" type="password" autocomplete="new-password" aria-describedby="export_authorization-help" class="cn-input font-mono" maxlength="2000" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Bearer …  or  Basic …" data-bind:export_authorization>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="export_authorization-help" class="cn-help">Sent as the Authorization header. Write-only: it is never shown again.</p>
+</div>
+</div>
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$retention_days, $max_mb, $request_max_mb, $export_kind, $export_url, $export_tenant, $export_authorization, $clear_authorization]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$retention_days = $_initial.retention_days; $max_mb = $_initial.max_mb; $request_max_mb = $_initial.request_max_mb; $export_kind = $_initial.export_kind; $export_url = $_initial.export_url; $export_tenant = $_initial.export_tenant; $export_authorization = $_initial.export_authorization; $clear_authorization = $_initial.clear_authorization; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$retention_days, $max_mb, $request_max_mb, $export_kind, $export_url, $export_tenant, $export_authorization, $clear_authorization] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
+</div>
 </div>
 </div>
 </div>

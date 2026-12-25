@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -6,18 +7,20 @@
 <p class="ui-lede">The servers and networks your projects run on.</p>
 </div>
 <div class="ui-page-actions">
-<a href="/teams/1/servers?add=true" class="ui-button ui-button-default">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add server</a>
+<a data-ui="button" href="/teams/1/servers?add=true" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add server</span>
+</a>
 </div>
 </header>
-<nav aria-label="Infrastructure sections" class="ui-tabs">
-<a href="/teams/1/infrastructure" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
-<a href="/teams/1/servers" class="ui-tab">Servers</a>
-<a href="/teams/1/infrastructure/networks" class="ui-tab">Networks</a>
-<a href="/teams/1/infrastructure/firewall" class="ui-tab">Firewall</a>
+<nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">
+<a href="/teams/1/infrastructure" aria-current="page" class="cn-tab">Overview</a>
+<a href="/teams/1/servers" class="cn-tab">Servers</a>
+<a href="/teams/1/infrastructure/networks" class="cn-tab">Networks</a>
+<a href="/teams/1/infrastructure/firewall" class="cn-tab">Firewall</a>
 </nav>
 <dl class="ui-stats" aria-label="Infrastructure figures">
 <div>
@@ -41,18 +44,22 @@
 <dd class="ui-stats-sub">TLS certificates of uptime checks</dd>
 </div>
 </dl>
-<section class="ui-card" aria-labelledby="setup-title">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Set up your infrastructure">
+<div class="cn-card-head">
 <div>
-<h2 id="setup-title" class="ui-card-title">Set up your infrastructure</h2>
-<p class="ui-card-sub">5 of 6 steps done. Next: Scanning is on. The vulnerability database downloads with the first scan.</p>
+<h2 class="cn-card-title">Set up your infrastructure</h2>
+<p class="cn-card-text">5 of 6 steps done. Next: Scanning is on. The vulnerability database downloads with the first scan.</p>
 </div>
 <div class="ui-card-action">
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/infrastructure/setup/dismiss')">Dismiss</button>
-<a href="/teams/1/infrastructure/setup?step=security" class="ui-button ui-button-outline">Continue setup</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/infrastructure/setup/dismiss')">
+<span>Dismiss</span>
+</button>
+<a data-ui="button" href="/teams/1/infrastructure/setup?step=security" class="cn-button cn-button-secondary">
+<span>Continue setup</span>
+</a>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ol class="ui-setup-steps" aria-label="Setup steps">
 <li>
 <a href="/teams/1/infrastructure/setup?step=server">
@@ -112,16 +119,20 @@
 </li>
 </ol>
 </div>
-</section>
+</div>
 <div class="ui-infra-cols">
-<section class="ui-card" aria-labelledby="infra-servers">
-<div class="ui-card-h">
-<h2 id="infra-servers" class="ui-card-title">Servers</h2>
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Servers">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Servers</h2>
+</div>
 <div class="ui-card-action">
-<a href="/teams/1/servers" class="ui-button ui-button-outline ui-button-sm">All servers</a>
+<a data-ui="button" href="/teams/1/servers" class="cn-button cn-button-secondary cn-button-sm">
+<span>All servers</span>
+</a>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ul class="ui-infra-list">
 <li class="ui-infra-server" aria-labelledby="infra-server-10">
 <div class="ui-infra-head">
@@ -136,11 +147,7 @@
 <h3 id="infra-server-10" class="ui-row-name">
 <a href="/teams/1/servers/10">edge-fra</a>
 </h3>
-<span class="ui-badge" data-status="unreachable">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Unreachable</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-unreachable" data-status="unreachable">Unreachable</span>
 </div>
 <p class="ui-row-sub">Hardware not reported yet.</p>
 <p class="ui-err">ssh: connection refused</p>
@@ -157,7 +164,7 @@
 <div>
 <dt>Proxy</dt>
 <dd>
-<span class="ui-tag ui-tag-neutral">Starts with the first app</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Starts with the first app</span>
 <span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
 </dd>
 </div>
@@ -170,7 +177,7 @@
 <div>
 <dt>Scanner</dt>
 <dd>
-<span class="ui-tag ui-tag-success">Scanning on</span>
+<span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Scanning on</span>
 <span class="ui-infra-note">Database downloads with the first scan</span>
 </dd>
 </div>
@@ -185,7 +192,7 @@
 <ul class="ui-infra-chips" aria-label="Staging in Shop">
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/apps/3">
-<span class="ui-badge" data-status="pending">
+<span data-status="pending">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Pending</span>
@@ -193,7 +200,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/databases/3">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -219,12 +226,8 @@
 <h3 id="infra-server-1" class="ui-row-name">
 <a href="/teams/1/servers/1">local</a>
 </h3>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Online</span>
-</span>
-<span class="ui-tag ui-tag-neutral">Local</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-row-sub">Hardware not reported yet.</p>
 </div>
@@ -240,7 +243,7 @@
 <div>
 <dt>Proxy</dt>
 <dd>
-<span class="ui-tag ui-tag-success">Traefik running</span>
+<span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Traefik running</span>
 <span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
 </dd>
 </div>
@@ -258,7 +261,7 @@
 <div>
 <dt>Scanner</dt>
 <dd>
-<span class="ui-tag ui-tag-success">Scanning on</span>
+<span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Scanning on</span>
 <span class="ui-infra-note">Database downloads with the first scan</span>
 </dd>
 </div>
@@ -273,7 +276,7 @@
 <ul class="ui-infra-chips" aria-label="production in Shop">
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/apps/1">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -281,7 +284,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/apps/4">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -289,7 +292,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/apps/2">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -297,7 +300,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/buckets/1">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -305,7 +308,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/databases/2">
-<span class="ui-badge" data-status="stopped">
+<span data-status="stopped">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Stopped</span>
@@ -313,7 +316,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/databases/1">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -321,7 +324,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/models/1">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -329,7 +332,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/models/2">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -337,7 +340,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/stacks/2">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -345,7 +348,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/stacks/1">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -371,11 +374,7 @@
 <h3 id="infra-server-11" class="ui-row-name">
 <a href="/teams/1/servers/11">new-box</a>
 </h3>
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Pending</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Pending</span>
 </div>
 <p class="ui-row-sub">Hardware not reported yet.</p>
 </div>
@@ -391,7 +390,7 @@
 <div>
 <dt>Proxy</dt>
 <dd>
-<span class="ui-tag ui-tag-neutral">Starts with the first app</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Starts with the first app</span>
 <span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
 </dd>
 </div>
@@ -404,7 +403,7 @@
 <div>
 <dt>Scanner</dt>
 <dd>
-<span class="ui-tag ui-tag-success">Scanning on</span>
+<span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Scanning on</span>
 <span class="ui-infra-note">Database downloads with the first scan</span>
 </dd>
 </div>
@@ -415,84 +414,112 @@
 </li>
 </ul>
 </div>
-</section>
-<section class="ui-card" aria-labelledby="infra-attention">
-<div class="ui-card-h">
-<h2 id="infra-attention" class="ui-card-title">Needs attention</h2>
 </div>
-<div class="ui-card-b">
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Needs attention">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Needs attention</h2>
+</div>
+</div>
+<div class="cn-card-body">
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>edge-fra</b> is unreachable.</div>
-<a href="/teams/1/servers/10" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> edge-fra</span>
+<a data-ui="button" href="/teams/1/servers/10" class="cn-button cn-button-secondary cn-button-sm">
+<span>Open</span>
+<span class="ui-visually-hidden"> edge-fra</span>
 </a>
 </div>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>legacy</b> failed.</div>
-<a href="/teams/1/projects/1/databases/3" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> legacy</span>
+<a data-ui="button" href="/teams/1/projects/1/databases/3" class="cn-button cn-button-secondary cn-button-sm">
+<span>Open</span>
+<span class="ui-visually-hidden"> legacy</span>
 </a>
 </div>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>storefront</b> failed.</div>
-<a href="/teams/1/projects/1/apps/1" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> storefront</span>
+<a data-ui="button" href="/teams/1/projects/1/apps/1" class="cn-button cn-button-secondary cn-button-sm">
+<span>Open</span>
+<span class="ui-visually-hidden"> storefront</span>
 </a>
 </div>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>worker</b> failed.</div>
-<a href="/teams/1/projects/1/apps/2" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> worker</span>
+<a data-ui="button" href="/teams/1/projects/1/apps/2" class="cn-button cn-button-secondary cn-button-sm">
+<span>Open</span>
+<span class="ui-visually-hidden"> worker</span>
 </a>
 </div>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>coder</b> failed.</div>
-<a href="/teams/1/projects/1/models/2" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> coder</span>
+<a data-ui="button" href="/teams/1/projects/1/models/2" class="cn-button cn-button-secondary cn-button-sm">
+<span>Open</span>
+<span class="ui-visually-hidden"> coder</span>
 </a>
 </div>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>broken</b> failed.</div>
-<a href="/teams/1/projects/1/stacks/2" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> broken</span>
+<a data-ui="button" href="/teams/1/projects/1/stacks/2" class="cn-button cn-button-secondary cn-button-sm">
+<span>Open</span>
+<span class="ui-visually-hidden"> broken</span>
 </a>
 </div>
 </div>
-</section>
 </div>
-<details class="ui-card ui-infra-where">
-<summary class="ui-card-h">
-<h2 id="infra-where" class="ui-card-title">What runs where</h2>
+</div>
+<div data-ui="card" class="cn-card cn-card-flush [&amp;&gt;.cn-card-body]:p-0">
+<div class="cn-card-body">
+<details class="ui-infra-where">
+<summary class="cn-card-head px-[22px] pt-5 pb-2">
+<h2 class="cn-card-title">What runs where</h2>
 <span class="ui-infra-note">12 resources</span>
 </summary>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="what-runs-where-caption" id="what-runs-where">
-<table class="ui-table">
-<caption id="what-runs-where-caption" class="ui-visually-hidden">Every resource with its server, networks and address</caption>
+<div class="grid gap-5 px-[var(--card-pad)] pt-1 pb-[var(--card-pad)]">
+<div data-ui="table" id="what-runs-where" role="region" aria-label="Every resource with its server, networks and address" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Every resource with its server, networks and address</caption>
 <thead>
 <tr>
 <th scope="col">Resource</th>
@@ -506,7 +533,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="pending">
+<span data-status="pending">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Pending</span>
@@ -530,7 +557,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -554,7 +581,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -576,7 +603,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -600,7 +627,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -624,7 +651,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -648,7 +675,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="stopped">
+<span data-status="stopped">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Stopped</span>
@@ -672,7 +699,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -696,7 +723,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -720,7 +747,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -744,7 +771,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -768,7 +795,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -793,10 +820,14 @@
 </div>
 </div>
 </details>
+</div>
+</div>
+</div>
 </div>
 </main>
 <!-- viewer: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -806,11 +837,11 @@
 <div class="ui-page-actions">
 </div>
 </header>
-<nav aria-label="Infrastructure sections" class="ui-tabs">
-<a href="/teams/1/infrastructure" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
-<a href="/teams/1/servers" class="ui-tab">Servers</a>
-<a href="/teams/1/infrastructure/networks" class="ui-tab">Networks</a>
-<a href="/teams/1/infrastructure/firewall" class="ui-tab">Firewall</a>
+<nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">
+<a href="/teams/1/infrastructure" aria-current="page" class="cn-tab">Overview</a>
+<a href="/teams/1/servers" class="cn-tab">Servers</a>
+<a href="/teams/1/infrastructure/networks" class="cn-tab">Networks</a>
+<a href="/teams/1/infrastructure/firewall" class="cn-tab">Firewall</a>
 </nav>
 <dl class="ui-stats" aria-label="Infrastructure figures">
 <div>
@@ -834,17 +865,19 @@
 <dd class="ui-stats-sub">TLS certificates of uptime checks</dd>
 </div>
 </dl>
-<section class="ui-card" aria-labelledby="setup-title">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Set up your infrastructure">
+<div class="cn-card-head">
 <div>
-<h2 id="setup-title" class="ui-card-title">Set up your infrastructure</h2>
-<p class="ui-card-sub">5 of 6 steps done. Next: Scanning is on. The vulnerability database downloads with the first scan.</p>
+<h2 class="cn-card-title">Set up your infrastructure</h2>
+<p class="cn-card-text">5 of 6 steps done. Next: Scanning is on. The vulnerability database downloads with the first scan.</p>
 </div>
 <div class="ui-card-action">
-<a href="/teams/1/infrastructure/setup?step=security" class="ui-button ui-button-outline">Continue setup</a>
+<a data-ui="button" href="/teams/1/infrastructure/setup?step=security" class="cn-button cn-button-secondary">
+<span>Continue setup</span>
+</a>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ol class="ui-setup-steps" aria-label="Setup steps">
 <li>
 <a href="/teams/1/infrastructure/setup?step=server">
@@ -904,16 +937,20 @@
 </li>
 </ol>
 </div>
-</section>
+</div>
 <div class="ui-infra-cols">
-<section class="ui-card" aria-labelledby="infra-servers">
-<div class="ui-card-h">
-<h2 id="infra-servers" class="ui-card-title">Servers</h2>
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Servers">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Servers</h2>
+</div>
 <div class="ui-card-action">
-<a href="/teams/1/servers" class="ui-button ui-button-outline ui-button-sm">All servers</a>
+<a data-ui="button" href="/teams/1/servers" class="cn-button cn-button-secondary cn-button-sm">
+<span>All servers</span>
+</a>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ul class="ui-infra-list">
 <li class="ui-infra-server" aria-labelledby="infra-server-10">
 <div class="ui-infra-head">
@@ -928,11 +965,7 @@
 <h3 id="infra-server-10" class="ui-row-name">
 <a href="/teams/1/servers/10">edge-fra</a>
 </h3>
-<span class="ui-badge" data-status="unreachable">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Unreachable</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-unreachable" data-status="unreachable">Unreachable</span>
 </div>
 <p class="ui-row-sub">Hardware not reported yet.</p>
 <p class="ui-err">ssh: connection refused</p>
@@ -949,7 +982,7 @@
 <div>
 <dt>Proxy</dt>
 <dd>
-<span class="ui-tag ui-tag-neutral">Starts with the first app</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Starts with the first app</span>
 <span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
 </dd>
 </div>
@@ -962,7 +995,7 @@
 <div>
 <dt>Scanner</dt>
 <dd>
-<span class="ui-tag ui-tag-success">Scanning on</span>
+<span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Scanning on</span>
 <span class="ui-infra-note">Database downloads with the first scan</span>
 </dd>
 </div>
@@ -977,7 +1010,7 @@
 <ul class="ui-infra-chips" aria-label="Staging in Shop">
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/apps/3">
-<span class="ui-badge" data-status="pending">
+<span data-status="pending">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Pending</span>
@@ -985,7 +1018,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/databases/3">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -1011,12 +1044,8 @@
 <h3 id="infra-server-1" class="ui-row-name">
 <a href="/teams/1/servers/1">local</a>
 </h3>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Online</span>
-</span>
-<span class="ui-tag ui-tag-neutral">Local</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-row-sub">Hardware not reported yet.</p>
 </div>
@@ -1032,7 +1061,7 @@
 <div>
 <dt>Proxy</dt>
 <dd>
-<span class="ui-tag ui-tag-success">Traefik running</span>
+<span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Traefik running</span>
 <span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
 </dd>
 </div>
@@ -1050,7 +1079,7 @@
 <div>
 <dt>Scanner</dt>
 <dd>
-<span class="ui-tag ui-tag-success">Scanning on</span>
+<span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Scanning on</span>
 <span class="ui-infra-note">Database downloads with the first scan</span>
 </dd>
 </div>
@@ -1065,7 +1094,7 @@
 <ul class="ui-infra-chips" aria-label="production in Shop">
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/apps/1">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -1073,7 +1102,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/apps/4">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -1081,7 +1110,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/apps/2">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -1089,7 +1118,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/buckets/1">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -1097,7 +1126,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/databases/2">
-<span class="ui-badge" data-status="stopped">
+<span data-status="stopped">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Stopped</span>
@@ -1105,7 +1134,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/databases/1">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -1113,7 +1142,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/models/1">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -1121,7 +1150,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/models/2">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -1129,7 +1158,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/stacks/2">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -1137,7 +1166,7 @@
 </li>
 <li>
 <a class="ui-infra-chip" href="/teams/1/projects/1/stacks/1">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -1163,11 +1192,7 @@
 <h3 id="infra-server-11" class="ui-row-name">
 <a href="/teams/1/servers/11">new-box</a>
 </h3>
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Pending</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Pending</span>
 </div>
 <p class="ui-row-sub">Hardware not reported yet.</p>
 </div>
@@ -1183,7 +1208,7 @@
 <div>
 <dt>Proxy</dt>
 <dd>
-<span class="ui-tag ui-tag-neutral">Starts with the first app</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Starts with the first app</span>
 <span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
 </dd>
 </div>
@@ -1196,7 +1221,7 @@
 <div>
 <dt>Scanner</dt>
 <dd>
-<span class="ui-tag ui-tag-success">Scanning on</span>
+<span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Scanning on</span>
 <span class="ui-infra-note">Database downloads with the first scan</span>
 </dd>
 </div>
@@ -1207,84 +1232,112 @@
 </li>
 </ul>
 </div>
-</section>
-<section class="ui-card" aria-labelledby="infra-attention">
-<div class="ui-card-h">
-<h2 id="infra-attention" class="ui-card-title">Needs attention</h2>
 </div>
-<div class="ui-card-b">
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Needs attention">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Needs attention</h2>
+</div>
+</div>
+<div class="cn-card-body">
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>edge-fra</b> is unreachable.</div>
-<a href="/teams/1/servers/10" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> edge-fra</span>
+<a data-ui="button" href="/teams/1/servers/10" class="cn-button cn-button-secondary cn-button-sm">
+<span>Open</span>
+<span class="ui-visually-hidden"> edge-fra</span>
 </a>
 </div>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>legacy</b> failed.</div>
-<a href="/teams/1/projects/1/databases/3" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> legacy</span>
+<a data-ui="button" href="/teams/1/projects/1/databases/3" class="cn-button cn-button-secondary cn-button-sm">
+<span>Open</span>
+<span class="ui-visually-hidden"> legacy</span>
 </a>
 </div>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>storefront</b> failed.</div>
-<a href="/teams/1/projects/1/apps/1" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> storefront</span>
+<a data-ui="button" href="/teams/1/projects/1/apps/1" class="cn-button cn-button-secondary cn-button-sm">
+<span>Open</span>
+<span class="ui-visually-hidden"> storefront</span>
 </a>
 </div>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>worker</b> failed.</div>
-<a href="/teams/1/projects/1/apps/2" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> worker</span>
+<a data-ui="button" href="/teams/1/projects/1/apps/2" class="cn-button cn-button-secondary cn-button-sm">
+<span>Open</span>
+<span class="ui-visually-hidden"> worker</span>
 </a>
 </div>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>coder</b> failed.</div>
-<a href="/teams/1/projects/1/models/2" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> coder</span>
+<a data-ui="button" href="/teams/1/projects/1/models/2" class="cn-button cn-button-secondary cn-button-sm">
+<span>Open</span>
+<span class="ui-visually-hidden"> coder</span>
 </a>
 </div>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>broken</b> failed.</div>
-<a href="/teams/1/projects/1/stacks/2" class="ui-button ui-button-outline ui-button-sm">Open<span class="ui-visually-hidden"> broken</span>
+<a data-ui="button" href="/teams/1/projects/1/stacks/2" class="cn-button cn-button-secondary cn-button-sm">
+<span>Open</span>
+<span class="ui-visually-hidden"> broken</span>
 </a>
 </div>
 </div>
-</section>
 </div>
-<details class="ui-card ui-infra-where">
-<summary class="ui-card-h">
-<h2 id="infra-where" class="ui-card-title">What runs where</h2>
+</div>
+<div data-ui="card" class="cn-card cn-card-flush [&amp;&gt;.cn-card-body]:p-0">
+<div class="cn-card-body">
+<details class="ui-infra-where">
+<summary class="cn-card-head px-[22px] pt-5 pb-2">
+<h2 class="cn-card-title">What runs where</h2>
 <span class="ui-infra-note">12 resources</span>
 </summary>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="what-runs-where-caption" id="what-runs-where">
-<table class="ui-table">
-<caption id="what-runs-where-caption" class="ui-visually-hidden">Every resource with its server, networks and address</caption>
+<div class="grid gap-5 px-[var(--card-pad)] pt-1 pb-[var(--card-pad)]">
+<div data-ui="table" id="what-runs-where" role="region" aria-label="Every resource with its server, networks and address" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Every resource with its server, networks and address</caption>
 <thead>
 <tr>
 <th scope="col">Resource</th>
@@ -1298,7 +1351,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="pending">
+<span data-status="pending">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Pending</span>
@@ -1322,7 +1375,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -1346,7 +1399,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -1368,7 +1421,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -1392,7 +1445,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -1416,7 +1469,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -1440,7 +1493,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="stopped">
+<span data-status="stopped">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Stopped</span>
@@ -1464,7 +1517,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -1488,7 +1541,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -1512,7 +1565,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -1536,7 +1589,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="failed">
+<span data-status="failed">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Failed</span>
@@ -1560,7 +1613,7 @@
 <th scope="row">
 <span class="ui-infra-what">
 <span class="ui-infra-what-name">
-<span class="ui-badge" data-status="running">
+<span data-status="running">
 <span class="ui-dot" aria-hidden="true">
 </span>
 <span class="ui-visually-hidden">Running</span>
@@ -1586,9 +1639,13 @@
 </div>
 </details>
 </div>
+</div>
+</div>
+</div>
 </main>
 <!-- empty team: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -1596,18 +1653,20 @@
 <p class="ui-lede">The servers and networks your projects run on.</p>
 </div>
 <div class="ui-page-actions">
-<a href="/teams/4/servers?add=true" class="ui-button ui-button-default">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add server</a>
+<a data-ui="button" href="/teams/4/servers?add=true" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add server</span>
+</a>
 </div>
 </header>
-<nav aria-label="Infrastructure sections" class="ui-tabs">
-<a href="/teams/4/infrastructure" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
-<a href="/teams/4/servers" class="ui-tab">Servers</a>
-<a href="/teams/4/infrastructure/networks" class="ui-tab">Networks</a>
-<a href="/teams/4/infrastructure/firewall" class="ui-tab">Firewall</a>
+<nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">
+<a href="/teams/4/infrastructure" aria-current="page" class="cn-tab">Overview</a>
+<a href="/teams/4/servers" class="cn-tab">Servers</a>
+<a href="/teams/4/infrastructure/networks" class="cn-tab">Networks</a>
+<a href="/teams/4/infrastructure/firewall" class="cn-tab">Firewall</a>
 </nav>
 <dl class="ui-stats" aria-label="Infrastructure figures">
 <div>
@@ -1631,18 +1690,22 @@
 <dd class="ui-stats-sub">TLS certificates of uptime checks</dd>
 </div>
 </dl>
-<section class="ui-card" aria-labelledby="setup-title">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Set up your infrastructure">
+<div class="cn-card-head">
 <div>
-<h2 id="setup-title" class="ui-card-title">Set up your infrastructure</h2>
-<p class="ui-card-sub">0 of 6 steps done. Next: No server yet. Add one with a key from the vault.</p>
+<h2 class="cn-card-title">Set up your infrastructure</h2>
+<p class="cn-card-text">0 of 6 steps done. Next: No server yet. Add one with a key from the vault.</p>
 </div>
 <div class="ui-card-action">
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/4/infrastructure/setup/dismiss')">Dismiss</button>
-<a href="/teams/4/infrastructure/setup?step=server" class="ui-button ui-button-outline">Continue setup</a>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/4/infrastructure/setup/dismiss')">
+<span>Dismiss</span>
+</button>
+<a data-ui="button" href="/teams/4/infrastructure/setup?step=server" class="cn-button cn-button-secondary">
+<span>Continue setup</span>
+</a>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ol class="ui-setup-steps" aria-label="Setup steps">
 <li>
 <a href="/teams/4/infrastructure/setup?step=server">
@@ -1682,38 +1745,49 @@
 </li>
 </ol>
 </div>
-</section>
+</div>
 <div class="ui-infra">
-<section class="ui-card" aria-labelledby="infra-servers">
-<div class="ui-card-h">
-<h2 id="infra-servers" class="ui-card-title">Servers</h2>
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Servers">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Servers</h2>
+</div>
 <div class="ui-card-action">
-<a href="/teams/4/servers" class="ui-button ui-button-outline ui-button-sm">All servers</a>
+<a data-ui="button" href="/teams/4/servers" class="cn-button cn-button-secondary cn-button-sm">
+<span>All servers</span>
+</a>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ul class="ui-infra-list">
 </ul>
 </div>
-</section>
 </div>
-<section class="ui-card" aria-labelledby="infra-where">
-<div class="ui-card-h">
-<h2 id="infra-where" class="ui-card-title">What runs where</h2>
 </div>
-<div class="ui-empty">
-<div class="ui-empty-ic">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="What runs where">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">What runs where</h2>
+</div>
+</div>
+<div class="cn-card-body">
+<div data-ui="empty-state" class="cn-empty">
+<span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
 </svg>
-</div>
-<h2 class="ui-empty-title">Nothing runs yet</h2>
-<p class="ui-empty-text">A resource shows up here with its server, its networks and its address as soon as you make one.</p>
+</span>
+<h2>Nothing runs yet</h2>
+<p>A resource shows up here with its server, its networks and its address as soon as you make one.</p>
 <div class="ui-empty-act">
-<a href="/teams/4/projects" class="ui-button ui-button-default">Go to projects</a>
+<a data-ui="button" href="/teams/4/projects" class="cn-button cn-button-primary">
+<span>Go to projects</span>
+</a>
 </div>
 </div>
-</section>
+</div>
+</div>
+</div>
 </div>
 </main>

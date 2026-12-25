@@ -1,11 +1,13 @@
 //! The check form: the fields of a new check and of an edit, the signals they bind and the
 //! conversion to the service's input. Both pages use the same signal names; a page has one form.
 
+use chadcn::{Attributes, Label};
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, InputKind, SelectField};
 use maud::{Markup, html};
 use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 
-use crate::components::{CHECKBOX, INPUT, LABEL, SELECT};
 use podkit_core::uptime::Check;
 use podkit_core::uptime::service::CheckInput;
 
@@ -92,101 +94,98 @@ pub fn initial(check: Option<&Check>) -> Value {
 /// hidden, so a page without script still shows the right ones).
 pub fn fields(http: bool) -> Markup {
 	let hide = |shown: bool| if shown { "" } else { "display: none" };
+	let checkbox = |label: &'static str, id: &'static str, signal: &'static str| {
+		Checkbox::new(Label(label), signal)
+			.id(id)
+			.attr("data-bind", signal)
+	};
+	let kind = if http { "http" } else { "tcp" };
 	html! {
 		div class="ui-pair" {
-			label class=(LABEL) {
-				"Name"
-				input class=(INPUT) type="text" required maxlength="60" autocomplete="off" "data-bind:name";
-			}
-			label class=(LABEL) {
-				"Type"
-				select class=(SELECT) "data-bind:kind" {
-					option value="http" selected[http] { "HTTP(S) request" }
-					option value="tcp" selected[!http] { "TCP connection" }
-				}
-			}
+			(input("Name", "name")
+				.required()
+				.autocomplete("off")
+				.attr("maxlength", 60))
+			(SelectField::new(Label("Type"), "kind")
+				.id("check-kind")
+				.option("http", "HTTP(S) request")
+				.option("tcp", "TCP connection")
+				.selected(kind)
+				.flag("data-bind:kind"))
 		}
 		div class="flex flex-col gap-4" "data-show"="$kind == 'http'" style=(hide(http)) {
-			label class=(LABEL) {
-				"URL"
-				input class=(INPUT) type="url" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url"
-					placeholder="https://example.com/health" "data-bind:url";
-				span class="ui-hint" { "Do not put a password or token in the address: it is shown to everyone on the team." }
+			(typed("URL", "url")
+				.kind(InputKind::Url)
+				.placeholder("https://example.com/health")
+				.attr("inputmode", "url")
+				.help("Do not put a password or token in the address: it is shown to everyone on the team."))
+			div class="ui-pair" {
+				(SelectField::new(Label("Method"), "method")
+					.id("check-method")
+					.option("GET", "GET")
+					.option("HEAD", "HEAD")
+					.flag("data-bind:method"))
+				(number("Expected status", "expected_status", 0, 599)
+					.help("0 accepts anything below 400."))
 			}
 			div class="ui-pair" {
-				label class=(LABEL) {
-					"Method"
-					select class=(SELECT) "data-bind:method" {
-						option value="GET" { "GET" }
-						option value="HEAD" { "HEAD" }
-					}
-				}
-				label class=(LABEL) {
-					"Expected status"
-					input class=(INPUT) type="number" min="0" max="599" "data-bind:expected_status";
-					span class="ui-hint" { "0 accepts anything below 400." }
-				}
+				(input("Keyword (optional)", "keyword")
+					.autocomplete("off")
+					.attr("maxlength", 200)
+					.help("The answer must contain it. Needs GET."))
+				(number("Warn before the certificate expires (days)", "tls_warn_days", 0, 90)
+					.help("HTTPS only. 0 turns the warning off."))
 			}
-			div class="ui-pair" {
-				label class=(LABEL) {
-					"Keyword (optional)"
-					input class=(INPUT) type="text" maxlength="200" autocomplete="off" "data-bind:keyword";
-					span class="ui-hint" { "The answer must contain it. Needs GET." }
-				}
-				label class=(LABEL) {
-					"Warn before the certificate expires (days)"
-					input class=(INPUT) type="number" min="0" max="90" "data-bind:tls_warn_days";
-					span class="ui-hint" { "HTTPS only. 0 turns the warning off." }
-				}
-			}
-			div class="flex flex-col gap-1" {
-				div class="ui-check" {
-					input id="chk-skip-tls" type="checkbox" class=(CHECKBOX) aria-describedby="skip-tls-hint" "data-bind:tls_skip_verify";
-					label for="chk-skip-tls" class="cursor-pointer" { "Skip TLS verification" }
-				}
-				span id="skip-tls-hint" class="ui-hint" {
-					"For a service with a self-signed certificate on your own network. The check then trusts any certificate, so it cannot tell you the site was swapped. HTTPS only."
-				}
-			}
+			(checkbox("Skip TLS verification", "chk-skip-tls", "tls_skip_verify")
+				.help("For a service with a self-signed certificate on your own network. The check then trusts any certificate, so it cannot tell you the site was swapped. HTTPS only."))
 		}
 		div class="ui-pair" "data-show"="$kind == 'tcp'" style=(hide(!http)) {
-			label class=(LABEL) {
-				"Host"
-				input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:host";
-			}
-			label class=(LABEL) {
-				"Port"
-				input class=(INPUT) type="number" min="1" max="65535" "data-bind:port";
-			}
+			(typed("Host", "host"))
+			(number("Port", "port", 1, 65535))
 		}
 		div class="ui-pair" {
-			label class=(LABEL) {
-				"Check every (seconds)"
-				input class=(INPUT) type="number" min="30" max="86400" required "data-bind:interval_secs";
-				span class="ui-hint" { "30 at the least." }
-			}
-			label class=(LABEL) {
-				"Give up after (seconds)"
-				input class=(INPUT) type="number" min="1" max="60" required "data-bind:timeout_secs";
-			}
+			(number("Check every (seconds)", "interval_secs", 30, 86400)
+				.required()
+				.help("30 at the least."))
+			(number("Give up after (seconds)", "timeout_secs", 1, 60).required())
 		}
-		div class="ui-check" {
-			input id="chk-enabled" type="checkbox" class=(CHECKBOX) "data-bind:enabled";
-			label for="chk-enabled" class="cursor-pointer" { "Run this check" }
-		}
+		(checkbox("Run this check", "chk-enabled", "enabled"))
 		fieldset class="flex flex-col gap-3" {
 			legend class="text-sm font-medium" { "Public status page" }
-			div class="ui-check" {
-				input id="chk-visible" type="checkbox" class=(CHECKBOX) "data-bind:status_visible";
-				label for="chk-visible" class="cursor-pointer" { "Show this check on the status page" }
-			}
-			label class=(LABEL) {
-				"Name on the status page"
-				input class=(INPUT) type="text" maxlength="60" autocomplete="off" placeholder="Same as the name" "data-bind:status_name";
-				span class="ui-hint" { "The page shows this name, the state and the uptime, never the address." }
-			}
+			(checkbox("Show this check on the status page", "chk-visible", "status_visible"))
+			(input("Name on the status page", "status_name")
+				.autocomplete("off")
+				.placeholder("Same as the name")
+				.attr("maxlength", 60)
+				.help("The page shows this name, the state and the uptime, never the address."))
 		}
 	}
+}
+
+/// A field bound to the signal of the same name.
+fn input<'a>(label: &'a str, signal: &'static str) -> Input<'a> {
+	Input::new(Label(label), signal)
+		.id(match signal {
+			"name" => "check-name",
+			"url" => "check-url",
+			other => other,
+		})
+		.attr("data-bind", signal)
+}
+
+/// An address: nothing corrected, capitalised or suggested.
+fn typed<'a>(label: &'a str, signal: &'static str) -> Input<'a> {
+	input(label, signal)
+		.autocomplete("off")
+		.attr("spellcheck", "false")
+		.attr("autocapitalize", "off")
+}
+
+fn number<'a>(label: &'a str, signal: &'static str, min: u32, max: u32) -> Input<'a> {
+	input(label, signal)
+		.kind(InputKind::Number)
+		.attr("min", min)
+		.attr("max", max)
 }
 
 #[cfg(test)]

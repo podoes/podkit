@@ -5,9 +5,11 @@
 //! The private half is write-only: a pasted key travels in a signal once and is cleared
 //! after the request; nothing here renders a stored one.
 
+use chadcn::{Attributes, Label};
+use chadcn_components::field::{SelectField, TextArea};
 use maud::{Markup, html};
 
-use crate::components::{BannerKind, LABEL, SELECT, TEXTAREA, banner, copy_field};
+use crate::components::{BannerKind, banner, copy_field};
 use crate::sse::js_string;
 use podkit_core::ids::TeamId;
 use podkit_core::ssh_keys::service::KeyView;
@@ -32,40 +34,56 @@ pub(super) fn key_picker(
 		"el.value === 'generate' && @post({})",
 		js_string(&generate_url(team))
 	);
+	let options: Vec<(String, String)> = keys
+		.iter()
+		.map(|key| {
+			(
+				key.id.0.to_string(),
+				format!("{} \u{b7} {}", key.name, key.algorithm_label()),
+			)
+		})
+		.collect();
+	let made_id = made.map(|m| m.id.0.to_string());
+	let mut select = options.iter().fold(
+		SelectField::new(Label("SSH key"), "ssh_key_id")
+			.id("add-key")
+			.required()
+			.option("", "Choose a key"),
+		|select, (value, text)| select.option(value, text),
+	);
+	if can_create {
+		select = select
+			.option("import", "Import a key\u{2026}")
+			.option("generate", "Generate a new key\u{2026}");
+	}
+	if let Some(id) = &made_id {
+		select = select.selected(id);
+	}
+	let select = select
+		.help(html! {
+			@if keys.is_empty() && !can_create {
+				span class="text-destructive" { "The vault has no keys, and your role cannot add one." }
+			} @else {
+				"podkit logs in to the server with this key. Keys live on the Keys page; one key can serve many servers."
+			}
+		})
+		.flag("data-bind:ssh_key_id")
+		.attr("data-on:change", on_change);
 	html! {
 		div id=(PICKER_ID) class="flex flex-col gap-4" {
-			label class=(LABEL) {
-				"SSH key"
-				select class=(SELECT) required "data-bind:ssh_key_id" "data-on:change"=(on_change) {
-					button { selectedcontent {} }
-					option value="" { "Choose a key" }
-					@for key in keys {
-						option value=(key.id.0) selected[made.is_some_and(|m| m.id == key.id)] {
-							(key.name) " \u{b7} " (key.algorithm_label())
-						}
-					}
-					@if can_create {
-						option value="import" { "Import a key\u{2026}" }
-						option value="generate" { "Generate a new key\u{2026}" }
-					}
-				}
-				@if keys.is_empty() && !can_create {
-					span class="text-xs font-normal text-destructive" {
-						"The vault has no keys, and your role cannot add one."
-					}
-				} @else {
-					span class="ui-hint" { "podkit logs in to the server with this key. Keys live on the Keys page; one key can serve many servers." }
-				}
-			}
-			label class=(LABEL) "data-show"="$ssh_key_id === 'import'" style="display: none" {
-				"Private key"
-				textarea class=(TEXTAREA)
-					rows="6" spellcheck="false" autocomplete="off" autocapitalize="off"
-					"data-attr:required"="$ssh_key_id === 'import'"
-					placeholder="Paste an OpenSSH or PEM private key" "data-bind:ssh_private_key" {}
-				span class="text-xs font-normal text-muted-foreground" {
-					"Stored encrypted in the vault, under this server's name. It is never shown again, here or in the API. A key with a passphrase is refused."
-				}
+			(select)
+			div "data-show"="$ssh_key_id === 'import'" style="display: none" {
+				(TextArea::new(Label("Private key"), "ssh_private_key")
+					.id("add-private-key")
+					.rows(6)
+					.class("font-mono text-sm")
+					.help("Stored encrypted in the vault, under this server's name. It is never shown again, here or in the API. A key with a passphrase is refused.")
+					.attr("spellcheck", "false")
+					.attr("autocomplete", "off")
+					.attr("autocapitalize", "off")
+					.attr("data-attr:required", "$ssh_key_id === 'import'")
+					.attr("placeholder", "Paste an OpenSSH or PEM private key")
+					.flag("data-bind:ssh_private_key"))
 			}
 			@if let Some(key) = made {
 				(banner(

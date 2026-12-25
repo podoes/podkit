@@ -8,15 +8,19 @@ use axum::Router;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use maud::{Markup, html};
+use chadcn::Label;
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Switch;
+use chadcn_components::icon as chad;
+use maud::{Markup, Render, html};
 
 use super::{
 	catalog_url, crumbs, download_state, download_url, human_bytes, model_url, section_tabs,
 	settings, state_of,
 };
 use crate::components::{
-	SWITCH, Size, Variant, button_class, card, card_content, card_section, empty_state, icon,
-	later_controls, progress, soon_tag, table,
+	Tone, badge, empty_state, icon, later_controls, progress, soon_tag, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -149,17 +153,17 @@ fn gpu_row(server: &Server, latest: Option<&ServerPoint>) -> Markup {
 }
 
 fn gpu_card(ctx: &TeamCtx, gpus: &[(&Server, Option<ServerPoint>)]) -> Markup {
-	let action = html! {
-		a class=(button_class(Variant::Outline, Size::Sm)) href={ "/teams/" (ctx.team.id) "/servers" } { "Servers" }
-	};
-	card(&html! {
-		(card_section("GPU servers", None, Some(&action)))
-		(card_content(&html! {
+	let servers = format!("/teams/{}/servers", ctx.team.id);
+	Card::new()
+		.flush()
+		.title("GPU servers")
+		.action(Button::link("Servers", &servers).size(Size::Small).render())
+		.body(html! {
 			ul class="ui-gpus" {
 				@for (server, latest) in gpus { (gpu_row(server, latest.as_ref())) }
 			}
-		}))
-	})
+		})
+		.render()
 }
 
 fn models_card(
@@ -176,23 +180,21 @@ fn models_card(
 					a class="hover:underline" href=(model_url(ctx.team.id, m.project_id, m.id)) { (m.name) }
 					span class="block text-xs font-normal text-muted-foreground" { (m.served_name) }
 				},
-				html! { span class="ui-tag ui-tag-neutral" { (engines::spec(m.engine).label) } },
+				badge(Tone::Neutral, engines::spec(m.engine).label),
 				html! { (project_names.get(&m.project_id).map_or("", String::as_str)) },
 				html! { (server_names.get(&m.server_id).copied().unwrap_or_default()) },
 				state_of(m.status),
 			]
 		})
 		.collect();
-	card(&html! {
-		(card_section("Deployed models", None, None))
-		(card_content(&html! {
-			@if rows.is_empty() {
-				p class="text-sm text-muted-foreground" { "No model is set up yet. Downloaded weights below can start one." }
-			} @else {
-				(table("models", "Deployed models", &["Model", "Runtime", "Project", "Server", "Status"], &cells))
-			}
-		}))
-	})
+	Card::new().flush()
+		.title("Deployed models")
+		.body(if rows.is_empty() {
+			html! { p class="text-sm text-muted-foreground" { "No model is set up yet. Downloaded weights below can start one." } }
+		} else {
+			table("models", "Deployed models", &["Model", "Runtime", "Project", "Server", "Status"], &cells)
+		})
+		.render()
 }
 
 fn downloads_card(ctx: &TeamCtx, files: &[ModelFile]) -> Markup {
@@ -212,16 +214,23 @@ fn downloads_card(ctx: &TeamCtx, files: &[ModelFile]) -> Markup {
 			]
 		})
 		.collect();
-	card(&html! {
-		(card_section("Downloads", Some("Weights fetched from Hugging Face onto a server. A model serves one of these."), None))
-		(card_content(&html! {
-			@if files.is_empty() {
-				p class="text-sm text-muted-foreground" { "Nothing downloaded yet." }
-			} @else {
-				(table("downloads", "Downloads", &["Repository", "Status", "Size"], &rows))
-			}
-		}))
-	})
+	Card::new()
+		.flush()
+		.title("Downloads")
+		.description(
+			"Weights fetched from Hugging Face onto a server. A model serves one of these.",
+		)
+		.body(if files.is_empty() {
+			html! { p class="text-sm text-muted-foreground" { "Nothing downloaded yet." } }
+		} else {
+			table(
+				"downloads",
+				"Downloads",
+				&["Repository", "Status", "Size"],
+				&rows,
+			)
+		})
+		.render()
 }
 
 /// The call a linked application makes, with the two variables a link gives it.
@@ -229,32 +238,32 @@ fn endpoint_card(served_name: &str) -> Markup {
 	let example = format!(
 		"curl \"$OPENAI_BASE_URL/chat/completions\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{{\"model\": \"{served_name}\", \"messages\": [{{\"role\": \"user\", \"content\": \"hi\"}}]}}'"
 	);
-	card(&html! {
-		(card_section("OpenAI-compatible endpoint", None, None))
-		(card_content(&html! {
+	Card::new().flush()
+		.title("OpenAI-compatible endpoint")
+		.body(html! {
 			pre class="ui-model-curl" tabindex="0" aria-label="Example request" { (example) }
-			p class="ui-hint" { "From an application linked to a model; the link sets both variables on its next deploy." }
-		}))
-	})
+			p class="cn-help" { "From an application linked to a model; the link sets both variables on its next deploy." }
+		})
+		.render()
 }
 
 fn settings_card(ctx: &TeamCtx, configured: bool) -> Markup {
-	card(&html! {
-		(card_section("Settings", None, None))
-		(card_content(&html! {
+	let idle = Switch::new(Label("Unload models idle for 15 minutes"), "idle_unload")
+		.help(soon_tag())
+		.disabled(true);
+	Card::new().flush()
+		.title("Settings")
+		.body(html! {
 			div class="flex flex-col gap-1" {
 				p class="text-sm font-medium" { "Hugging Face token" }
-				p class="ui-hint" { "For gated models and higher rate limits. Stored encrypted and never shown again." }
+				p class="cn-help" { "For gated models and higher rate limits. Stored encrypted and never shown again." }
 			}
 			(settings::status_region(ctx, configured))
 			(later_controls("idle-unload", &html! {
-				label class="flex items-center justify-between gap-4 border-t border-border pt-4" {
-					span class="flex items-center gap-2 text-sm font-medium" { "Unload models idle for 15 minutes" (soon_tag()) }
-					input type="checkbox" role="switch" switch class=(SWITCH) disabled;
-				}
+				div class="border-t border-border pt-4" { (idle) }
 			}))
-		}))
-	})
+		})
+		.render()
 }
 
 async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Response, Response> {
@@ -307,7 +316,13 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Response, Respo
 		.collect();
 
 	let can_download = ctx.perms.can(Action::Create, Resource::ModelFile);
-	let deploy = html! { (icon("plus")) "Deploy model" };
+	let catalog = catalog_url(ctx.team.id);
+	let deploy = can_download.then(|| {
+		Button::link("Deploy model", &catalog)
+			.variant(Variant::Primary)
+			.icon(chad::PLUS)
+			.render()
+	});
 	let body = html! {
 		div class="ui-page-body" data-signals="{_error: ''}" {
 			header class="ui-page-head" {
@@ -318,9 +333,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Response, Respo
 					}
 				}
 				div class="ui-page-actions" {
-					@if can_download {
-						a class=(button_class(Variant::Default, Size::Md)) href=(catalog_url(ctx.team.id)) { (deploy) }
-					}
+					@if let Some(deploy) = &deploy { (deploy) }
 				}
 			}
 			(section_tabs(&ctx, false))
@@ -332,9 +345,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Response, Respo
 					"brain",
 					"No models yet",
 					Some("Pick one from the catalog to download and start it."),
-					can_download.then(|| html! {
-						a class=(button_class(Variant::Default, Size::Md)) href=(catalog_url(ctx.team.id)) { (deploy) }
-					}).as_ref(),
+					deploy.as_ref(),
 				))
 			} @else {
 				(models_card(&ctx, &rows, &project_names, &server_names))

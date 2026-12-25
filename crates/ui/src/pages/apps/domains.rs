@@ -6,6 +6,11 @@
 //! DNS provider of the team to prove its certificate over DNS-01, which a wildcard needs.
 
 use crate::pages::public_link;
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, IconButton, Variant};
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, SelectField};
+use chadcn_components::icon as glyph;
 use std::net::IpAddr;
 
 use axum::Router;
@@ -18,11 +23,11 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{
-	AppPath, Tab, app_url, close_dialog, closer, forbid_unless_allowed, load, page, saved_slot,
+	AppPath, Tab, app_url, bleed_card, close_dialog, closer, forbid_unless_allowed, load, page,
+	saved_slot, titled,
 };
 use crate::components::{
-	CHECKBOX, INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content,
-	card_section, dialog, dialog_cancel, dialog_open_button, empty_state, icon, table,
+	BannerKind, Tone, badge, dialog, empty_state, glyph as sprite, icon, notice, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -105,10 +110,9 @@ fn domain_list(
 				html! { code class="font-mono" { (challenge(domain, providers, https)) } },
 				html! {
 					@if can_delete {
-						button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Remove " (domain.address()) }
-							"data-on:click"={ "@post(" (js_string(&format!("{base}/domains/{}/delete", domain.id))) ")" } {
-							(icon("trash-2"))
-						}
+						(IconButton::new(Label(&format!("Remove {}", domain.address())), glyph::TRASH)
+							.variant(Variant::Ghost)
+							.attr("data-on:click", format!("@post({})", js_string(&format!("{base}/domains/{}/delete", domain.id)))))
 					}
 				},
 			]
@@ -167,14 +171,16 @@ fn dns_help(server_host: &str) -> Markup {
 }
 
 fn https_banner() -> Markup {
-	html! {
-		div class="rounded-[length:var(--r-md)] border border-warning/30 bg-warning/15 px-4 py-3 text-sm" role="note" {
+	notice(
+		BannerKind::Warning,
+		&html! {
 			strong { "HTTPS is off for custom domains. " }
 			"No ACME email is configured on this podkit server, so custom domains are served over plain HTTP. Set "
 			code class="font-mono" { "ACME_EMAIL" }
 			" in the server's configuration and restart it to get automatic Let's Encrypt certificates."
-		}
-	}
+		},
+		None,
+	)
 }
 
 /// The dialog that adds a domain: host, how its certificate is proven, and the path it serves.
@@ -186,63 +192,72 @@ pub(crate) fn add_domain_dialog(
 	add: &str,
 	first: &Markup,
 ) -> Markup {
+	let options: Vec<(String, String)> = providers
+		.iter()
+		.map(|p| {
+			(
+				p.id.to_string(),
+				format!("DNS-01 via {} ({})", p.name, p.zones.join(", ")),
+			)
+		})
+		.collect();
+	let certificate = options.iter().fold(
+		SelectField::new(Label("Certificate"), "domain_provider")
+			.option("", "HTTP-01 (automatic)")
+			.help(html! {
+				"A wildcard such as *.example.com is only proven over DNS. "
+				a class="underline" href=(crate::pages::dns_providers::url(team)) { "DNS providers" }
+			})
+			.flag("data-bind:domain_provider"),
+		|select, (value, text)| select.option(value, text),
+	);
 	dialog(
 		ADD,
 		"Add a domain",
 		None,
 		&html! {
-			form id="domain-add-form" class="flex flex-col gap-4" "data-on:submit"=(add) {
+			form id="domain-add-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(add) {
 				(closer(ADD))
 				(first)
-				label class=(LABEL) {
-					"Hostname"
-					input class={ (INPUT) " font-mono" } type="text" required autofocus placeholder="app.example.com or *.example.com" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:domain_hostname";
-				}
-				label class=(LABEL) {
-					"Certificate"
-					select class=(SELECT) "data-bind:domain_provider" {
-						button { selectedcontent {} }
-						option value="" { "HTTP-01 (automatic)" }
-						@for p in providers {
-							option value=(p.id) { "DNS-01 via " (p.name) " (" (p.zones.join(", ")) ")" }
-						}
-					}
-					span class="ui-hint" {
-						"A wildcard such as *.example.com is only proven over DNS. "
-						a class="underline" href=(crate::pages::dns_providers::url(team)) { "DNS providers" }
-					}
-				}
-				label class=(LABEL) {
-					"Path prefix (optional)"
-					input class={ (INPUT) " font-mono" } type="text" placeholder="/api" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:domain_path";
-					span class="ui-hint" {
-						"Serve only this path of the host, so applications can share it: example.com/api here, example.com for another. The longest prefix that matches a request answers it."
-					}
-				}
-				label class="flex items-center gap-2 text-sm" {
-					input type="checkbox" class=(CHECKBOX) "data-bind:domain_strip";
-					"Strip the prefix before the request reaches the application"
-				}
+				(literal("Hostname", "domain_hostname")
+					.required()
+					.placeholder("app.example.com or *.example.com")
+					.flag("autofocus")
+					.flag("data-bind:domain_hostname"))
+				(certificate)
+				(literal("Path prefix (optional)", "domain_path")
+					.placeholder("/api")
+					.help("Serve only this path of the host, so applications can share it: example.com/api here, example.com for another. The longest prefix that matches a request answers it.")
+					.flag("data-bind:domain_path"))
+				(Checkbox::new(Label("Strip the prefix before the request reaches the application"), "domain_strip")
+					.flag("data-bind:domain_strip"))
 				@if tunnel {
-					label class="flex flex-col gap-1 text-sm" {
-						span class="flex items-center gap-2" {
-							input type="checkbox" class=(CHECKBOX) "data-bind:domain_tunnel";
-							"Serve through the Cloudflare Tunnel"
-						}
-						span class="ui-hint" {
-							"A whole host in a zone of the tunnel's Cloudflare account, with no DNS provider and no path. Cloudflare serves its HTTPS and podkit makes the DNS record. Rules on the caller's address do not work through the tunnel."
-						}
-					}
+					(Checkbox::new(Label("Serve through the Cloudflare Tunnel"), "domain_tunnel")
+						.help("A whole host in a zone of the tunnel's Cloudflare account, with no DNS provider and no path. Cloudflare serves its HTTPS and podkit makes the DNS record. Rules on the caller's address do not work through the tunnel.")
+						.flag("data-bind:domain_tunnel"))
 				}
 				(form_error())
 			}
 		},
 		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="domain-add-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add domain" }
+			(Button::new("Cancel").closes(Id::new(ADD)))
+			(Button::new("Add domain")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "domain-add-form")
+				.flag("data-indicator:_busy")
+				.attr("data-attr:disabled", "$_busy"))
 		},
 	)
+}
+
+/// A host or a path, typed as it is.
+fn literal<'a>(label: &'a str, name: &'a str) -> Input<'a> {
+	Input::new(Label(label), name)
+		.autocomplete("off")
+		.class("font-mono")
+		.attr("spellcheck", "false")
+		.attr("autocapitalize", "off")
 }
 
 async fn domains_page(
@@ -272,29 +287,21 @@ async fn domains_page(
 		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
 			div class="ui-page-actions" {
 				@if can_create {
-					(dialog_open_button(
-						ADD,
-						&button_class(Variant::Default, Size::Md),
-						&html! { (icon("plus")) "Add domain" },
-					))
+					(Button::new("Add domain").variant(Variant::Primary).icon(glyph::PLUS).opens(Id::new(ADD)))
 				}
-				a class=(button_class(Variant::Outline, Size::Md)) href=(generated) target="_blank" rel="noopener noreferrer" {
-					(icon("link")) "Generated URL"
-				}
+				(Button::link("Generated URL", &generated)
+					.icon(sprite("link"))
+					.attr("target", "_blank")
+					.attr("rel", "noopener noreferrer"))
 			}
 			@if !https { (https_banner()) }
 			(saved_slot(&ctx, &base, false))
-			(card(&html! {
-				(card_section("Domains", Some("Hostnames that route to this application, besides its generated one."), None))
-				div class="ui-card-list" {
+			(bleed_card("Domains", html! {
 					div class="ui-card-slot" { (form_error()) }
 					(domain_list(&base, &list.domains, &list.providers, can_delete, https, &generated))
-				}
-			}))
-			(card(&html! {
-				(card_section("DNS setup", None, None))
-				(card_content(&dns_help(&list.server_host)))
-			}))
+				})
+				.description("Hostnames that route to this application, besides its generated one."))
+			(titled("DNS setup", None, dns_help(&list.server_host)))
 			@if can_create { (add_domain_dialog(ctx.team.id, &list.providers, list.tunnel, &add, &html! {})) }
 		}
 	};

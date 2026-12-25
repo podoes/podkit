@@ -12,16 +12,20 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, PasswordField};
+use chadcn_components::search_field::SearchField;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::frame::{settings_body, settings_crumbs};
-use crate::components::{
-	BUTTON_OUTLINE, INPUT, LABEL, Size, TabItem, Tone, Variant, badge, button_class, card,
-	card_content, card_heading, card_section, dialog, dialog_cancel, empty_state, icon, table,
-};
+use crate::components::{TabItem, Tone, badge, empty_state, glyph, table};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -158,20 +162,29 @@ fn resident_memory() -> Option<String> {
 
 /// Who may sign up, as the design shows it here; the page that explains it is Registration.
 fn registration_card(ctx: &TeamCtx, policy: Registration) -> Markup {
-	card(&html! {
-		(card_section("Registration", None, Some(&html! {
-			a class=(BUTTON_OUTLINE) href={ "/teams/" (ctx.team.id) "/settings/registration" } { "Registration settings" }
-		})))
-		(card_content(&super::registration::policies(policy)))
-	})
+	Card::new()
+		.title("Registration")
+		.action(
+			Button::link(
+				"Registration settings",
+				&format!("/teams/{}/settings/registration", ctx.team.id),
+			)
+			.render(),
+		)
+		.body(super::registration::policies(policy))
+		.render()
 }
 
 fn search_box(action: &str, q: &str) -> Markup {
 	html! {
-		form method="get" action=(action) class="flex gap-2" role="search" {
-			input class=(INPUT) type="search" name="q" value=(q) maxlength="100"
-				placeholder="Search by name or email" aria-label="Search";
-			button class=(BUTTON_OUTLINE) type="submit" { (icon("search")) span { "Search" } }
+		form method="get" action=(action) class="flex flex-wrap gap-2" role="search" {
+			(SearchField::new(Label("Search"), "q")
+				.value(q)
+				.placeholder("Search by name or email")
+				.attr("maxlength", 100))
+			(Button::new("Search")
+				.submit()
+				.icon(glyph("search")))
 		}
 	}
 }
@@ -242,7 +255,7 @@ async fn users_page(
 				},
 				html! { @if let Some(t) = u.last_sign_in_at { (fmt::utc(t)) } @else { "Never" } },
 				html! { (fmt::utc(u.created_at)) },
-				html! { a class=(BUTTON_OUTLINE) href={ (me) "/users/" (u.id) } { "View" } },
+				Button::link("View", &format!("{me}/users/{}", u.id)).render(),
 			]
 		})
 		.collect();
@@ -262,9 +275,10 @@ async fn users_page(
 				}
 			}
 		}
-		(card(&html! {
-			(card_heading("Accounts", Some("Everyone with an account on this podkit.")))
-			(card_content(&html! {
+		(Card::new()
+			.title("Accounts")
+			.description("Everyone with an account on this podkit.")
+			.body(html! {
 				div class="flex flex-col gap-4" {
 					(search_box(&me, &search))
 					@if rows.is_empty() {
@@ -275,7 +289,6 @@ async fn users_page(
 					(pager(&me, &search, &listing, &filter))
 				}
 			}))
-		}))
 		(registration_card(&ctx, s.config.registration))
 	};
 	Ok(page(&ctx, &body))
@@ -302,31 +315,34 @@ pub(super) fn confirm_dialog(
 ) -> Markup {
 	let run = format!("@post({})", js_string(action_url));
 	let wrong = format!("$confirm.trim() !== {}", js_string(expected));
-	dialog(
-		id,
-		title,
-		Some(text),
-		&html! {
+	let typed = format!("Type {expected} to confirm");
+	let typed_id = format!("{id}-confirm");
+	Dialog::new(Id::new(id), title)
+		.description(text)
+		.body(html! {
 			div class="flex flex-col gap-3" {
 				(extra)
-				label class=(LABEL) {
-					"Type " strong class="break-all" { (expected) } " to confirm"
-					input class=(INPUT) type="text" autocomplete="off" "data-bind:confirm";
-				}
+				(Input::new(Label(&typed), "confirm")
+					.id(&typed_id)
+					.autocomplete("off")
+					.flag("data-bind:confirm"))
 				(form_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="button" class=(button_class(Variant::Destructive, Size::Md))
-				"data-on:click"=(run) "data-indicator:_busy"
-				"data-attr:disabled"=(format!("$_busy || {wrong}")) { (label) }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(Id::new(id)))
+			(Button::new(label)
+				.variant(Variant::DangerSolid)
+				.attr("data-on:click", &run)
+				.flag("data-indicator:_busy")
+				.attr("data-attr:disabled", format_args!("$_busy || {wrong}")))
+		})
+		.render()
 }
 
-fn open_button(id: &str, class: &str, label: &str, icon_name: &str) -> Markup {
-	crate::components::dialog_open_button(id, class, &html! { (icon(icon_name)) span { (label) } })
+/// A button that opens the dialog `id`, its icon first.
+fn open_button<'a>(id: &'a str, label: &'a str, icon_name: &'static str) -> Button<'a> {
+	Button::new(label).icon(glyph(icon_name)).opens(Id::new(id))
 }
 
 async fn user_page(
@@ -340,7 +356,6 @@ async fn user_page(
 	let u = &detail.user;
 	let me = base(ctx.team.id);
 	let at = format!("{me}/users/{}", u.id);
-	let suspended = u.suspended_at.is_some();
 	let rows: Vec<Vec<Markup>> = detail
 		.memberships
 		.iter()
@@ -354,9 +369,10 @@ async fn user_page(
 	let body = html! {
 		(tabs(&ctx, "users"))
 		div class="flex flex-col gap-6" "data-signals"=(json!({ "confirm": "", "password": "", "code": "", "_error": "", "_busy": false }).to_string()) {
-			(card(&html! {
-				(card_heading(&u.name, Some(&u.email)))
-				(card_content(&html! {
+			(Card::new()
+				.title(&u.name)
+				.description(&u.email)
+				.body(html! {
 					dl class="grid grid-cols-2 gap-2 text-sm" {
 						dt { "Status" } dd { (user_status(u)) }
 						dt { "Created" } dd { (fmt::utc(u.created_at)) }
@@ -365,59 +381,20 @@ async fn user_page(
 						@if let Some(t) = u.suspended_at { dt { "Suspended" } dd { (fmt::utc(t)) } }
 					}
 				}))
-			}))
-			(card(&html! {
-				(card_heading("Teams", Some("Where this person is a member, and as what.")))
-				(card_content(&html! {
+			(Card::new()
+				.title("Teams")
+				.description("Where this person is a member, and as what.")
+				.body(html! {
 					@if rows.is_empty() {
 						p class="text-sm text-muted-foreground" { "Not in any team." }
 					} @else {
 						(table("admin-user-teams", "Teams of this person", &["Team", "Role"], &rows))
 					}
 				}))
-			}))
 			@if !u.instance_admin {
-				(card(&html! {
-					(card_heading("Actions", Some("Suspending ends their sessions and API tokens at once; their teams keep running.")))
-					(card_content(&html! {
-						div class="flex flex-wrap gap-2" {
-							@if suspended {
-								button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(format!("@post({})", js_string(&format!("{at}/unsuspend")))) { "Lift suspension" }
-							} @else {
-								(open_button("suspend-user", BUTTON_OUTLINE, "Suspend", "lock"))
-							}
-							@if !suspended {
-								(open_button("transfer-admin", BUTTON_OUTLINE, "Make administrator", "key-round"))
-							}
-							@if u.two_factor {
-								(open_button("reset-second-factor", BUTTON_OUTLINE, "Remove second factors", "key-round"))
-							}
-							(open_button("delete-user", &button_class(Variant::Destructive, Size::Md), "Delete", "trash-2"))
-						}
-					}))
-				}))
-				(confirm_dialog("suspend-user", "Suspend this person?",
-					"They are signed out now and cannot sign in until you lift it. Their teams keep running.",
-					&u.email, &format!("{at}/suspend"), "Suspend", &html! {}))
-				@if u.two_factor {
-					(reset_dialog(&u.email, &at))
-				}
-				(confirm_dialog("delete-user", "Delete this person?",
-					"Their account, sessions, API tokens, two-step verification and memberships go. It is refused while they are the only Owner of a team.",
-					&u.email, &format!("{at}/delete"), "Delete person", &html! {}))
-				@if !suspended {
-					(confirm_dialog("transfer-admin", "Make this person the administrator?",
-						"You lose the administrator console at once and cannot take it back yourself. Confirm with your own password.",
-						&u.email, &format!("{at}/transfer"), "Hand over the role",
-						&html! {
-							label class=(LABEL) { "Your password"
-								input class=(INPUT) type="password" autocomplete="current-password" "data-bind:password"; }
-							label class=(LABEL) { "Authenticator or recovery code (when you use two-step verification)"
-								input class=(INPUT) type="text" autocomplete="one-time-code" "data-bind:code"; }
-						}))
-				}
+				(user_actions(u, &at))
 			} @else {
-				p class="ui-hint" { "This is the administrator. To suspend or delete this account, hand the role to someone else first." }
+				p class="cn-help" { "This is the administrator. To suspend or delete this account, hand the role to someone else first." }
 			}
 		}
 	};
@@ -432,6 +409,56 @@ async fn user_page(
 		&crumbs,
 		&settings_body(&ctx, &body),
 	))
+}
+
+/// What the administrator can do to a person, and the question each action asks first.
+fn user_actions(u: &UserRow, at: &str) -> Markup {
+	let suspended = u.suspended_at.is_some();
+	html! {
+		(Card::new()
+			.title("Actions")
+			.description("Suspending ends their sessions and API tokens at once; their teams keep running.")
+			.body(html! {
+				div class="flex flex-wrap gap-2" {
+					@if suspended {
+						(Button::new("Lift suspension")
+							.attr("data-on:click", format_args!("@post({})", js_string(&format!("{at}/unsuspend")))))
+					} @else {
+						(open_button("suspend-user", "Suspend", "lock"))
+					}
+					@if !suspended {
+						(open_button("transfer-admin", "Make administrator", "key-round"))
+					}
+					@if u.two_factor {
+						(open_button("reset-second-factor", "Remove second factors", "key-round"))
+					}
+					(open_button("delete-user", "Delete", "trash-2").variant(Variant::DangerSolid))
+				}
+			}))
+		(confirm_dialog("suspend-user", "Suspend this person?",
+			"They are signed out now and cannot sign in until you lift it. Their teams keep running.",
+			&u.email, &format!("{at}/suspend"), "Suspend", &html! {}))
+		@if u.two_factor {
+			(reset_dialog(&u.email, at))
+		}
+		(confirm_dialog("delete-user", "Delete this person?",
+			"Their account, sessions, API tokens, two-step verification and memberships go. It is refused while they are the only Owner of a team.",
+			&u.email, &format!("{at}/delete"), "Delete person", &html! {}))
+		@if !suspended {
+			(confirm_dialog("transfer-admin", "Make this person the administrator?",
+				"You lose the administrator console at once and cannot take it back yourself. Confirm with your own password.",
+				&u.email, &format!("{at}/transfer"), "Hand over the role",
+				&html! {
+					(PasswordField::new(Label("Your password"), "password")
+						.id("transfer-password")
+						.flag("data-bind:password"))
+					(Input::new(Label("Authenticator or recovery code (when you use two-step verification)"), "code")
+						.id("transfer-code")
+						.autocomplete("one-time-code")
+						.flag("data-bind:code"))
+				}))
+		}
+	}
 }
 
 fn reset_dialog(email: &str, at: &str) -> Markup {
@@ -568,15 +595,16 @@ async fn teams_page(
 				html! { (fmt::utc(t.created_at)) },
 				usage_summary(t),
 				team_status(t),
-				html! { a class=(BUTTON_OUTLINE) href={ (me) "/" (t.id) } { "View" } },
+				Button::link("View", &format!("{me}/{}", t.id)).render(),
 			]
 		})
 		.collect();
 	let body = html! {
 		(tabs(&ctx, "teams"))
-		(card(&html! {
-			(card_heading("Teams", Some("Every team on this podkit and what it reserves against its limits.")))
-			(card_content(&html! {
+		(Card::new()
+			.title("Teams")
+			.description("Every team on this podkit and what it reserves against its limits.")
+			.body(html! {
 				div class="flex flex-col gap-4" {
 					(search_box(&me, &search))
 					@if rows.is_empty() {
@@ -587,7 +615,6 @@ async fn teams_page(
 					(pager(&me, &search, &listing, &filter))
 				}
 			}))
-		}))
 	};
 	Ok(page(&ctx, &body))
 }
@@ -651,9 +678,10 @@ async fn team_page(
 	let body = html! {
 		(tabs(&ctx, "teams"))
 		div class="flex flex-col gap-6" "data-signals"=(json!({ "confirm": "", "stop": false, "_error": "", "_busy": false }).to_string()) {
-			(card(&html! {
-				(card_heading(&t.name, Some(&t.slug)))
-				(card_content(&html! {
+			(Card::new()
+				.title(&t.name)
+				.description(&t.slug)
+				.body(html! {
 					dl class="grid grid-cols-2 gap-2 text-sm" {
 						dt { "Status" } dd { (team_status(t)) }
 						dt { "Created" } dd { (fmt::utc(t.created_at)) }
@@ -666,35 +694,33 @@ async fn team_page(
 						@if let Some(at) = t.suspended_at { dt { "Suspended" } dd { (fmt::utc(at)) } }
 					}
 				}))
-			}))
-			(card(&html! {
-				(card_heading("Usage", Some("What the team reserves, against the limits it has.")))
-				(card_content(&table("admin-team-usage", "Usage of this team", &["", "Used", "Limit"], &usage)))
-			}))
-			(card(&html! {
-				(card_heading("Members", None))
-				(card_content(&table("admin-team-members", "Members of this team", &["Name", "Email", "Role"], &members)))
-			}))
-			(card(&html! {
-				(card_heading("Actions", Some("A suspended team can be read but not deployed to or changed. Backups keep running.")))
-				(card_content(&html! {
+			(Card::new()
+				.title("Usage")
+				.description("What the team reserves, against the limits it has.")
+				.body(table("admin-team-usage", "Usage of this team", &["", "Used", "Limit"], &usage)))
+			(Card::new()
+				.title("Members")
+				.body(table("admin-team-members", "Members of this team", &["Name", "Email", "Role"], &members)))
+			(Card::new()
+				.title("Actions")
+				.description("A suspended team can be read but not deployed to or changed. Backups keep running.")
+				.body(html! {
 					div class="flex flex-wrap gap-2" {
 						@if suspended {
-							button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(format!("@post({})", js_string(&format!("{at}/unsuspend")))) { "Lift suspension" }
+							(Button::new("Lift suspension")
+								.attr("data-on:click", format_args!("@post({})", js_string(&format!("{at}/unsuspend")))))
 						}
-						(open_button("suspend-team", BUTTON_OUTLINE, if suspended { "Suspend and stop everything" } else { "Suspend" }, "lock"))
-						(open_button("delete-team", &button_class(Variant::Destructive, Size::Md), "Delete", "trash-2"))
+						(open_button("suspend-team", if suspended { "Suspend and stop everything" } else { "Suspend" }, "lock"))
+						(open_button("delete-team", "Delete", "trash-2").variant(Variant::DangerSolid))
 					}
 				}))
-			}))
 			(confirm_dialog("suspend-team", "Suspend this team?",
 				"Deploys, creates, restarts and changes are refused. What runs keeps running unless you stop it here.",
 				&t.slug, &format!("{at}/suspend"), "Suspend",
 				&html! {
-					label class="flex items-center gap-2 text-sm" {
-						input type="checkbox" "data-bind:stop";
-						"Also stop every running application, database, model and stack"
-					}
+					(Checkbox::new(Label("Also stop every running application, database, model and stack"), "stop")
+						.id("suspend-stop")
+						.flag("data-bind:stop"))
 				}))
 			(confirm_dialog("delete-team", "Delete this team?",
 				&if detail.blockers.is_empty() {

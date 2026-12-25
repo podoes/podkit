@@ -10,17 +10,19 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use maud::{Markup, html};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, IconButton, Variant};
+use chadcn_components::choice::{RadioCard, RadioCards};
+use chadcn_components::field::{Input, InputKind, SelectField};
+use chadcn_components::icon as chad;
+use maud::{Markup, Render, html};
 use proto::Hardware;
 
 use super::catalog::{CatalogQuery, View, tier_label, with_query};
 use super::{
 	catalog_url, crumbs, family_logo, fit_badge, flow_steps, human_bytes, models_url, params_text,
 };
-use crate::components::{
-	BUTTON_OUTLINE, Current, INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class, icon,
-	stepper,
-};
+use crate::components::{Current, LogoSize, glyph, stepper};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::sse::js_string;
@@ -69,28 +71,44 @@ fn hardware_line(hw: Option<&Hardware>) -> String {
 	)
 }
 
-fn recipe_row(recipe: &Recipe, fit: Option<&Fit>, first: bool, stepped: bool) -> Markup {
-	let engine = fit.and_then(|f| f.engine).unwrap_or(recipe.engine);
-	html! {
-		li {
-			label class="ui-option text-sm" {
-				div class="flex flex-wrap items-center justify-between gap-2" {
-					span class="flex items-center gap-2 font-medium" {
-						input type="radio" name="recipe" value=(recipe.id) "data-bind:recipe" autofocus[first && stepped];
-						(recipe.quant) " · " (engines::spec(engine).label)
+/// What to download and how it runs; the fit beside it, the reasons under it.
+fn recipes(rated: &[(Recipe, Option<Fit>)], stepped: bool) -> Markup {
+	let texts: Vec<(String, String)> = rated
+		.iter()
+		.map(|(recipe, fit)| {
+			let engine = fit.as_ref().and_then(|f| f.engine).unwrap_or(recipe.engine);
+			(
+				format!("{} · {}", recipe.quant, engines::spec(engine).label),
+				format!(
+					"Download {} · needs about {}{}",
+					human_bytes(recipe.total_bytes),
+					human_bytes(recipe.est_ram_mb.max(recipe.est_vram_mb) * (1 << 20)),
+					if recipe.verified {
+						" · verified on podkit"
+					} else {
+						""
 					}
-					@if let Some(fit) = fit { (fit_badge(fit)) }
-				}
-				p class="text-muted-foreground" {
-					"Download " (human_bytes(recipe.total_bytes))
-					" · needs about " (human_bytes(recipe.est_ram_mb.max(recipe.est_vram_mb) * (1 << 20)))
-					@if recipe.verified { " · verified on podkit" }
-				}
-				@if let Some(fit) = fit { p class="text-muted-foreground" { (fit.explanation) } }
-				@if let Some(note) = &recipe.note { p class="text-muted-foreground" { (note) } }
-			}
+				),
+			)
+		})
+		.collect();
+	let mut cards = RadioCards::new(Label("Recipe"), "recipe")
+		.hide_label()
+		.stacked()
+		.flag("data-bind:recipe");
+	for (i, ((recipe, fit), (title, size))) in rated.iter().zip(&texts).enumerate() {
+		let mut card = RadioCard::new(&recipe.id, title, size)
+			.autofocus(i == 0 && stepped)
+			.details(html! {
+				@if let Some(fit) = fit { span { (fit.explanation) } }
+				@if let Some(note) = &recipe.note { span { (note) } }
+			});
+		if let Some(fit) = fit {
+			card = card.tag(fit_badge(fit));
 		}
+		cards = cards.item(card);
 	}
+	cards.render()
 }
 
 impl Setup<'_> {
@@ -133,17 +151,64 @@ impl Setup<'_> {
 	}
 
 	fn next(&self, from: u8) -> Markup {
-		html! {
-			button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(Self::go(from + 1))
-				autofocus[from == self.start] { "Next" (icon("arrow-right")) }
+		let go = Self::go(from + 1);
+		let mut next = Button::new("Next")
+			.variant(Variant::Primary)
+			.trailing(glyph("arrow-right").render())
+			.attr("data-on:click", &go);
+		if from == self.start {
+			next = next.flag("autofocus");
 		}
+		next.render()
 	}
 
 	fn back(from: u8) -> Markup {
-		html! {
-			button type="button" class=(button_class(Variant::Ghost, Size::Md)) "data-on:click"=(Self::go(from - 1)) {
-				(icon("arrow-left")) "Back"
-			}
+		Button::new("Back")
+			.variant(Variant::Ghost)
+			.icon(glyph("arrow-left"))
+			.attr("data-on:click", Self::go(from - 1))
+			.render()
+	}
+
+	/// The servers to choose from, with the one the recipes are rated against.
+	fn server_select(&self) -> Markup {
+		let options: Vec<(String, &str)> = self
+			.servers
+			.iter()
+			.map(|s| (s.id.0.to_string(), s.name.as_str()))
+			.collect();
+		let chosen = self.view.server.map(|id| id.0.to_string());
+		let mut select = options.iter().fold(
+			SelectField::new(Label("Server"), "server"),
+			|select, (value, name)| select.option(value, name),
+		);
+		if let Some(chosen) = &chosen {
+			select = select.selected(chosen);
+		}
+		if self.stepped {
+			let prefix = with_query(&self.base(), &{
+				let mut parts = vec!["dialog=1".to_owned(), "step=3".to_owned()];
+				parts.extend(self.target_pairs());
+				parts
+			});
+			let joiner = if prefix.contains('?') {
+				"&server="
+			} else {
+				"?server="
+			};
+			let change = format!(
+				"@get({} + el.value)",
+				js_string(&format!("{prefix}{joiner}"))
+			);
+			select
+				.id("setup-server")
+				.flag("data-bind:server")
+				.attr("data-on:change", &change)
+				.render()
+		} else {
+			select
+				.attr("data-on:change", "el.form.requestSubmit()")
+				.render()
 		}
 	}
 
@@ -172,44 +237,19 @@ impl Setup<'_> {
 
 	fn server_picker(&self) -> Markup {
 		let hw = self.view.hardware(self.servers);
-		let prefix = with_query(&self.base(), &{
-			let mut parts = vec!["dialog=1".to_owned(), "step=3".to_owned()];
-			parts.extend(self.target_pairs());
-			parts
-		});
-		let joiner = if prefix.contains('?') {
-			"&server="
-		} else {
-			"?server="
-		};
 		html! {
 			@if self.servers.is_empty() {
 				p class="text-sm text-muted-foreground" { "This team has no server yet." }
 			} @else if self.stepped {
-				div class=(LABEL) {
-					label for="setup-server" { "Server" }
-					select id="setup-server" class=(SELECT) "data-bind:server"
-						"data-on:change"={ "@get(" (js_string(&format!("{prefix}{joiner}"))) " + el.value)" } {
-						@for srv in self.servers {
-							option value=(srv.id.0) selected[self.view.server == Some(srv.id)] { (srv.name) }
-						}
-					}
-				}
+				(self.server_select())
 				p class="text-sm text-muted-foreground" { (hardware_line(hw)) }
 			} @else {
 				form method="get" action=(self.base()) class="flex flex-col gap-3" {
 					@for pair in self.target_pairs() {
 						@if let Some((k, v)) = pair.split_once('=') { input type="hidden" name=(k) value=(v); }
 					}
-					label class=(LABEL) {
-						"Server"
-						select class=(SELECT) name="server" "data-on:change"="el.form.requestSubmit()" {
-							@for srv in self.servers {
-								option value=(srv.id.0) selected[self.view.server == Some(srv.id)] { (srv.name) }
-							}
-						}
-					}
-					noscript { button type="submit" class=(BUTTON_OUTLINE) { "Rate against this server" } }
+					(self.server_select())
+					noscript { (Button::new("Rate against this server").submit()) }
 				}
 				p class="text-sm text-muted-foreground" { (hardware_line(hw)) }
 			}
@@ -231,41 +271,50 @@ impl Setup<'_> {
 			"Recipe",
 			&html! {
 				p class="text-sm text-muted-foreground" { "What to download and how to run it, best fit first." }
-				ul class="flex flex-col gap-3" {
-					@for (i, (recipe, fit)) in self.rated.iter().enumerate() {
-						(recipe_row(recipe, fit.as_ref(), i == 0, self.stepped))
-					}
-				}
+				(recipes(&self.rated, self.stepped))
 			},
 			&html! { (Self::back(3)) (self.next(3)) },
 		)
 	}
 
 	fn step_overrides(&self) -> Markup {
+		let projects: Vec<(String, &str)> = self
+			.projects
+			.iter()
+			.map(|p| (p.project.id.0.to_string(), p.project.name.as_str()))
+			.collect();
+		let project = projects
+			.iter()
+			.fold(
+				SelectField::new(Label("Project"), "project")
+					.id("setup-project")
+					.required(),
+				|select, (value, name)| select.option(value, name),
+			)
+			.flag("data-bind:project");
 		self.panel(
 			4,
 			"Overrides",
 			&html! {
 				p class="text-sm text-muted-foreground" { "Optional. The defaults are fine for most models." }
 				div class="flex flex-col gap-4" {
-					label class=(LABEL) {
-						"Project"
-						select class=(SELECT) required "data-bind:project" {
-							@for p in self.projects { option value=(p.project.id.0) { (p.project.name) } }
-						}
-					}
-					label class=(LABEL) {
-						"Name"
-						input class=(INPUT) type="text" required maxlength="60" "data-bind:name";
-					}
-					label class=(LABEL) {
-						"Name clients send as `model` (optional)"
-						input class=(INPUT) type="text" maxlength="100" placeholder="defaults to the slug" "data-bind:served";
-					}
-					label class=(LABEL) {
-						"Context size (tokens)"
-						input class=(INPUT) type="number" min="256" max="1048576" "data-bind:ctx";
-					}
+					(project)
+					(Input::new(Label("Name"), "name")
+						.id("setup-name")
+						.required()
+						.attr("maxlength", 60)
+						.flag("data-bind:name"))
+					(Input::new(Label("Name clients send as `model` (optional)"), "served")
+						.id("setup-served")
+						.placeholder("defaults to the slug")
+						.attr("maxlength", 100)
+						.flag("data-bind:served"))
+					(Input::new(Label("Context size (tokens)"), "ctx")
+						.id("setup-ctx")
+						.kind(InputKind::Number)
+						.attr("min", 256)
+						.attr("max", 1_048_576)
+						.flag("data-bind:ctx"))
 				}
 				(form_error())
 			},
@@ -279,10 +328,13 @@ impl Setup<'_> {
 	}
 
 	fn download_button() -> Markup {
-		html! {
-			button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy"
-				"data-attr:disabled"="$_busy || !$server" { (icon("download")) "Download" }
-		}
+		Button::new("Download")
+			.variant(Variant::Primary)
+			.submit()
+			.icon(glyph("download"))
+			.flag("data-indicator:_busy")
+			.attr("data-attr:disabled", "$_busy || !$server")
+			.render()
 	}
 
 	fn signals(&self) -> String {
@@ -331,13 +383,14 @@ impl Setup<'_> {
 	/// The page's download form: recipe and overrides, then the buttons. (The server step
 	/// is a GET form of its own above it, so the two never nest.)
 	fn form(&self) -> Markup {
+		let catalog = with_query(&catalog_url(self.ctx.team.id), &self.view.carry());
 		html! {
-			form class="flex flex-col gap-8" "data-on:submit"=(self.download_post()) {
+			form class="flex flex-col gap-8" method="post" "data-on:submit"=(self.download_post()) {
 				(self.step_recipe())
 				(self.step_overrides())
 				div class="flex flex-wrap gap-3" {
 					@if self.can_download { (Self::download_button()) }
-					a class=(button_class(Variant::Outline, Size::Md)) href=(with_query(&catalog_url(self.ctx.team.id), &self.view.carry())) { "Back to the catalog" }
+					(Button::link("Back to the catalog", &catalog))
 				}
 			}
 		}
@@ -347,19 +400,19 @@ impl Setup<'_> {
 	fn dialog_content(&self) -> Markup {
 		html! {
 			div id="setup-body" class="ui-dlg-panel" "data-signals"=(self.signals()) {
-				div class="ui-dialog-head" {
+				div class="cn-dialog-head" {
 					div {
-						h2 id="setup-title" class="ui-dialog-title" { "Set up " (self.model.name) }
-						p class="ui-dialog-desc" { "Download the weights to a server, then start the engine." }
+						h2 id="setup-title" class="cn-dialog-title" { "Set up " (self.model.name) }
+						p class="cn-dialog-text" { "Download the weights to a server, then start the engine." }
 					}
-					form method="dialog" {
-						button class="ui-icon-btn" aria-label="Close" { (icon("x")) }
-					}
+					(IconButton::new(Label("Close"), chad::X)
+						.variant(Variant::Ghost)
+						.closes(Id::new("setup-dialog")))
 				}
-				div class="ui-dialog-body" {
+				div class="cn-dialog-body" {
 					(stepper("Set-up steps", &flow_steps(), &Current::Signal("step")))
 					div class="ui-setup-panels" {
-						form class="flex flex-col gap-6" "data-on:submit"=(self.download_post()) {
+						form class="flex flex-col gap-6" method="post" "data-on:submit"=(self.download_post()) {
 							(self.step_model())
 							(self.step_server())
 							(self.step_recipe())

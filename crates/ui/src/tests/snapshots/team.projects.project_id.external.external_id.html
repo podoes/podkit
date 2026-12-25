@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;ex_detail&quot;:&quot;Payment provider&quot;,&quot;ex_key&quot;:&quot;&quot;,&quot;ex_preset&quot;:&quot;custom&quot;,&quot;ex_src&quot;:&quot;literal&quot;,&quot;ex_val&quot;:&quot;&quot;}">
 <div class="ui-head ui-reshead">
 <span class="ui-head-logo">
@@ -18,18 +19,18 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Variables</h2>
-<p class="ui-card-sub">Literal values are never shown again: replace them. Applications get a change at their next deploy.</p>
+<h2 class="cn-card-title">Variables</h2>
+<p class="cn-card-text">Literal values are never shown again: replace them. Applications get a change at their next deploy.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="external-vars-caption" id="external-vars">
-<table class="ui-table">
-<caption id="external-vars-caption" class="ui-visually-hidden">Variables of this resource</caption>
+<div data-ui="table" id="external-vars" role="region" aria-label="Variables of this resource" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Variables of this resource</caption>
 <thead>
 <tr>
 <th scope="col">Key</th>
@@ -48,11 +49,15 @@
 <td data-label="Value">
 <span class="ui-mono break-all">t</span>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 <div class="flex gap-1 justify-end">
-<button type="button" class="ui-button ui-button-ghost ui-button-sm" data-on:click="$ex_key = 'PAY_TOKEN'; $ex_src = 'secret'; $ex_val = ''; document.getElementById('ex-value').focus()">Replace<span class="sr-only"> PAY_TOKEN</span>
+<button data-ui="button" type="button" class="cn-button cn-button-ghost cn-button-sm" data-on:click="$ex_key = 'PAY_TOKEN'; $ex_src = 'secret'; $ex_val = ''; document.getElementById('ex-value').focus()">
+<span>Replace</span>
+<span class="sr-only"> PAY_TOKEN</span>
 </button>
-<button type="button" class="ui-button ui-button-ghost ui-button-sm" data-on:click="if (confirm('Remove\u0020PAY_TOKEN?')) @post('/teams/1/projects/1/external/1/variables/PAY_TOKEN/delete')">Remove<span class="sr-only"> PAY_TOKEN</span>
+<button data-ui="button" type="button" class="cn-button cn-button-ghost cn-button-sm" data-on:click="if (confirm('Remove\u0020PAY_TOKEN?')) @post('/teams/1/projects/1/external/1/variables/PAY_TOKEN/delete')">
+<span>Remove</span>
+<span class="sr-only"> PAY_TOKEN</span>
 </button>
 </div>
 </td>
@@ -63,11 +68,15 @@
 </th>
 <td data-label="Source">literal</td>
 <td data-label="Value">Set · write-only</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 <div class="flex gap-1 justify-end">
-<button type="button" class="ui-button ui-button-ghost ui-button-sm" data-on:click="$ex_key = 'PAY_URL'; $ex_src = 'literal'; $ex_val = ''; document.getElementById('ex-value').focus()">Replace<span class="sr-only"> PAY_URL</span>
+<button data-ui="button" type="button" class="cn-button cn-button-ghost cn-button-sm" data-on:click="$ex_key = 'PAY_URL'; $ex_src = 'literal'; $ex_val = ''; document.getElementById('ex-value').focus()">
+<span>Replace</span>
+<span class="sr-only"> PAY_URL</span>
 </button>
-<button type="button" class="ui-button ui-button-ghost ui-button-sm" data-on:click="if (confirm('Remove\u0020PAY_URL?')) @post('/teams/1/projects/1/external/1/variables/PAY_URL/delete')">Remove<span class="sr-only"> PAY_URL</span>
+<button data-ui="button" type="button" class="cn-button cn-button-ghost cn-button-sm" data-on:click="if (confirm('Remove\u0020PAY_URL?')) @post('/teams/1/projects/1/external/1/variables/PAY_URL/delete')">
+<span>Remove</span>
+<span class="sr-only"> PAY_URL</span>
 </button>
 </div>
 </td>
@@ -75,52 +84,86 @@
 </tbody>
 </table>
 </div>
-<form class="flex flex-col gap-2" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/external/1/variables')">
+<form class="flex flex-col gap-2" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/external/1/variables')">
 <div class="ui-ext-row">
-<input class="ui-field font-mono" type="text" required maxlength="255" autocomplete="off" spellcheck="false" placeholder="KEY" aria-label="Variable name" data-bind="ex_key">
-<select class="ui-field ui-select" data-bind="ex_src" aria-label="Source">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
+<div class="ui-bare">
+<div data-ui="input" class="cn-field">
+<label for="ex_key" class="cn-label">Variable name</label>
+<input id="ex_key" name="ex_key" type="text" placeholder="KEY" autocomplete="off" required class="cn-input font-mono" spellcheck="false" data-bind="ex_key" maxlength="255">
+</div>
+</div>
+<div class="ui-bare">
+<div data-ui="select" class="cn-field">
+<label for="ex_src" class="cn-label">Source</label>
+<div class="cn-select">
+<select id="ex_src" name="ex_src" class="cn-input" data-bind="ex_src">
 <option value="literal">literal</option>
 <option value="secret">secret</option>
 </select>
-<input class="ui-field font-mono" id="ex-value" type="password" autocomplete="off" spellcheck="false" aria-label="Value" data-bind="ex_val" data-attr:type="$ex_src === 'secret' ? 'text' : 'password'" data-on:input__debounce.300ms="$ex_val.lastIndexOf('{{') &gt; $ex_val.lastIndexOf('}}') &amp;&amp; @post('/teams/1/settings/secret-providers/suggest?signal=ex_val&amp;input=ex-value')">
-<button type="submit" class="ui-button ui-button-outline">Add or replace</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+</div>
+<div class="ui-bare">
+<div data-ui="password" class="cn-field">
+<label for="ex-value" class="cn-label">Value</label>
+<div class="cn-password">
+<input id="ex-value" name="ex_val" type="password" autocomplete="new-password" class="cn-input font-mono" spellcheck="false" data-bind="ex_val" data-attr:type="$ex_src === 'secret' ? 'text' : 'password'" data-on:input__debounce.300ms="$ex_val.lastIndexOf('{{') &gt; $ex_val.lastIndexOf('}}') &amp;&amp; @post('/teams/1/settings/secret-providers/suggest?signal=ex_val&amp;input=ex-value')">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+</div>
+</div>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Add or replace</span>
+</button>
 </div>
 <div data-show="$ex_val.lastIndexOf('{{') &gt; $ex_val.lastIndexOf('}}')" style="display: none">
 <ul id="ex-value-suggest" class="flex flex-wrap gap-1" aria-label="Reference suggestions">
 </ul>
 </div>
 </form>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Used by</h2>
-<p class="ui-card-sub">Unwiring on the canvas removes the references and redeploys. The resource stays.</p>
+<h2 class="cn-card-title">Used by</h2>
+<p class="cn-card-text">Unwiring on the canvas removes the references and redeploys. The resource stays.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="ui-lede">Nothing refers to it.</p>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Details</h2>
-<p class="ui-card-sub">The name cannot change: references are written with it.</p>
+<h2 class="cn-card-title">Details</h2>
+<p class="cn-card-text">The name cannot change: references are written with it.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/external/1/settings')">
-<label class="ui-label">Host<input class="ui-field" type="text" maxlength="255" autocomplete="off" data-bind="ex_detail">
-</label>
+<div class="cn-card-body">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/external/1/settings')">
+<div data-ui="input" class="cn-field">
+<label for="ex_detail" class="cn-label">Host</label>
+<input id="ex_detail" name="ex_detail" type="text" autocomplete="off" class="cn-input" maxlength="255" data-bind="ex_detail">
+</div>
 <fieldset class="flex flex-wrap gap-4">
 <legend class="text-sm font-medium">Preset</legend>
 <label class="flex items-center gap-2">
@@ -145,28 +188,36 @@
 </use>
 </svg>custom</label>
 </fieldset>
-<p class="ui-hint">Only picks the icon and fills in variable names.</p>
+<p class="cn-help">Only picks the icon and fills in variable names.</p>
 <div class="flex justify-end">
-<button type="submit" class="ui-button ui-button-outline">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Save</span>
+</button>
 </div>
 </form>
 </div>
 </div>
 <div class="ui-danger-zone">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Danger zone</h2>
+<h2 class="cn-card-title">Danger zone</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-wrap items-center justify-between gap-4">
 <p class="max-w-prose text-sm text-muted-foreground">Nothing refers to it.</p>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="if (confirm('Delete\u0020payments?\u0020Its\u0020values\u0020are\u0020removed\u0020from\u0020podkit;\u0020the\u0020service\u0020itself\u0020is\u0020not\u0020touched.')) @post('/teams/1/projects/1/external/1/delete')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete resource</button>
+<button data-ui="button" type="button" class="cn-button cn-button-danger-solid" data-on:click="if (confirm('Delete\u0020payments?\u0020Its\u0020values\u0020are\u0020removed\u0020from\u0020podkit;\u0020the\u0020service\u0020itself\u0020is\u0020not\u0020touched.')) @post('/teams/1/projects/1/external/1/delete')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+</svg>
+<span>Delete resource</span>
+</button>
+</div>
 </div>
 </div>
 </div>
@@ -174,7 +225,8 @@
 </div>
 </main>
 <!-- viewer: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;ex_detail&quot;:&quot;Payment provider&quot;,&quot;ex_key&quot;:&quot;&quot;,&quot;ex_preset&quot;:&quot;custom&quot;,&quot;ex_src&quot;:&quot;literal&quot;,&quot;ex_val&quot;:&quot;&quot;}">
 <div class="ui-head ui-reshead">
 <span class="ui-head-logo">
@@ -194,18 +246,18 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Variables</h2>
-<p class="ui-card-sub">Literal values are never shown again: replace them. Applications get a change at their next deploy.</p>
+<h2 class="cn-card-title">Variables</h2>
+<p class="cn-card-text">Literal values are never shown again: replace them. Applications get a change at their next deploy.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="external-vars-caption" id="external-vars">
-<table class="ui-table">
-<caption id="external-vars-caption" class="ui-visually-hidden">Variables of this resource</caption>
+<div data-ui="table" id="external-vars" role="region" aria-label="Variables of this resource" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Variables of this resource</caption>
 <thead>
 <tr>
 <th scope="col">Key</th>
@@ -224,7 +276,7 @@
 <td data-label="Value">
 <span class="ui-mono break-all">t</span>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -233,26 +285,27 @@
 </th>
 <td data-label="Source">literal</td>
 <td data-label="Value">Set · write-only</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 </tbody>
 </table>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Used by</h2>
-<p class="ui-card-sub">Unwiring on the canvas removes the references and redeploys. The resource stays.</p>
+<h2 class="cn-card-title">Used by</h2>
+<p class="cn-card-text">Unwiring on the canvas removes the references and redeploys. The resource stays.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="ui-lede">Nothing refers to it.</p>
+</div>
 </div>
 </div>
 </div>

@@ -10,13 +10,17 @@ use axum::Router;
 use axum::extract::State;
 use axum::response::Response;
 use axum::routing::{get, post};
-use maud::{Markup, html};
+use chadcn::{Attributes, Id};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::icon as glyphs;
+use chadcn_components::menu::Item;
+use maud::{Markup, Render, html};
 use serde_json::json;
 use time::OffsetDateTime;
 
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, MENU_ITEM, MENU_ITEM_DANGER, Size, Tone, Variant, button_class,
-	copy_field, dropdown_menu, empty_state, icon, link_button, menu_label, menu_separator, table,
+	Tone, badge, copy_field, empty_state, glyph, menu_label, menu_separator, row_menu, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -107,30 +111,35 @@ fn row_actions(key: &KeyView, can_rotate: bool, can_delete: bool) -> Markup {
 		"el.commandForElement || document.getElementById({}).showModal()",
 		js_string(&public)
 	);
+	let open_public = Button::new("Copy public key")
+		.variant(Variant::Ghost)
+		.size(Size::Small)
+		.opens(Id::new(&public))
+		.attr("data-on:click", &show_public)
+		.render();
+	let menu_item = |text: &'static str, dialog: Id<'static>| {
+		Item::button(text)
+			.opens(dialog)
+			.attr("aria-haspopup", "dialog")
+			.attr("data-on:click", open(dialog.as_str()))
+	};
 	html! {
 		div class="ui-row-actions" {
-			button type="button" class=(button_class(Variant::Ghost, Size::Sm)) command="show-modal" commandfor=(public)
-				aria-haspopup="dialog" "data-on:click"=(show_public) { "Copy public key" }
-		@if can_rotate || can_delete {
-		(dropdown_menu(
-			&format!("key-menu-{}", key.id.0),
-			&button_class(Variant::Ghost, Size::Icon),
-			&format!("Actions for {}", key.name),
-			&icon("ellipsis"),
-			&html! {
-				(menu_label("Key"))
-				@if can_rotate {
-					button type="button" class=(MENU_ITEM) command="show-modal" commandfor=(dialogs::ROTATE)
-						aria-haspopup="dialog" "data-on:click"=(open(dialogs::ROTATE)) { (icon("refresh-cw")) "Rotate\u{2026}" }
-				}
-				@if can_delete {
-					(menu_separator())
-					button type="button" class=(MENU_ITEM_DANGER) command="show-modal" commandfor=(dialogs::DELETE)
-						aria-haspopup="dialog" "data-on:click"=(open(dialogs::DELETE)) { (icon("trash-2")) "Delete\u{2026}" }
-				}
-			},
-		))
-		}
+			(open_public)
+			@if can_rotate || can_delete {
+				(row_menu(
+					&format!("key-menu-{}", key.id.0),
+					&format!("Actions for {}", key.name),
+					&html! {
+						(menu_label("Key"))
+						@if can_rotate { (menu_item("Rotate\u{2026}", dialogs::ROTATE)) }
+						@if can_delete {
+							(menu_separator())
+							(menu_item("Delete\u{2026}", dialogs::DELETE).icon(glyphs::TRASH).danger())
+						}
+					},
+				))
+			}
 		}
 	}
 }
@@ -152,7 +161,7 @@ fn key_table(ctx: &TeamCtx, keys: &[KeyView]) -> Markup {
 						span class="ui-key-fp" { (key.fingerprint) }
 					}
 				},
-				html! { span class=(Tone::Neutral.badge_class()) { (key.algorithm_label()) } },
+				badge(Tone::Neutral, key.algorithm_label()),
 				used_by(ctx, key),
 				html! {
 					@if let Some(at) = key.last_used_at { (relative_time(at, now)) }
@@ -189,6 +198,24 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	// A finished action has changed what the list shows; closing its dialog reloads it.
 	let on_close = "($_gen_done || $_imp_done || $_rotated) && (window.podkit?.reload ? window.podkit.reload() : window.location.reload()); $imp_key = ''; $_error = ''";
 
+	let empty = keys.is_empty().then(|| {
+		empty_state(
+			"key-round",
+			"No keys yet.",
+			Some(if can_create {
+				"Generate a key, or import one you already use. Servers log in with it and git repositories are cloned with it."
+			} else {
+				"Ask someone who can manage keys to add one."
+			}),
+			None,
+		)
+	});
+	let list = Card::new()
+		.title("SSH keys")
+		.attr("role", "region")
+		.attr("aria-label", "SSH keys")
+		.body(empty.unwrap_or_else(|| key_table(&ctx, &keys)));
+
 	let body = html! {
 		div class="ui-page-body" data-signals=(signals) "data-on:close__capture"=(on_close) {
 			header class="ui-page-head" {
@@ -200,37 +227,27 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				}
 				@if can_create {
 					div class="ui-page-actions" {
-						(dialogs::open_button(dialogs::IMPORT, BUTTON, &html! { (icon("plus")) "Add key" }))
-						(dialogs::open_button(dialogs::GENERATE, BUTTON_OUTLINE, &html! { (icon("key-round")) "Generate" }))
+						(Button::new("Add key")
+							.variant(Variant::Primary)
+							.icon(glyphs::PLUS)
+							.opens(dialogs::IMPORT))
+						(Button::new("Generate")
+							.icon(glyph("key-round"))
+							.opens(dialogs::GENERATE))
 					}
 				}
 			}
-			section class="ui-card" aria-labelledby="keys-title" {
-				div class="ui-card-h" { h2 id="keys-title" class="ui-card-title" { "SSH keys" } }
-				@if keys.is_empty() {
-					(empty_state(
-						"key-round",
-						"No keys yet.",
-						Some(if can_create {
-							"Generate a key, or import one you already use. Servers log in with it and git repositories are cloned with it."
-						} else {
-							"Ask someone who can manage keys to add one."
-						}),
-						None,
-					))
-				} @else {
-					div class="ui-card-b" { (key_table(&ctx, &keys)) }
-				}
-			}
-			section class="ui-card" aria-labelledby="tokens-title" {
-				div class="ui-card-h" { h2 id="tokens-title" class="ui-card-title" { "Looking for API tokens?" } }
-				div class="ui-card-b" {
+			(list)
+			(Card::new()
+				.title("Looking for API tokens?")
+				.attr("role", "region")
+				.attr("aria-label", "Looking for API tokens?")
+				.body(html! {
 					p class="ui-lede" { "They are under Settings, next to the rest of what signs in to podkit." }
 					div {
-						(link_button(Variant::Outline, Size::Md, &format!("/teams/{}/settings/api-tokens", ctx.team.id), &html! { "API tokens" }))
+						(Button::link("API tokens", &format!("/teams/{}/settings/api-tokens", ctx.team.id)))
 					}
-				}
-			}
+				}))
 			@for key in &keys { (dialogs::public_dialog(key)) }
 			@if can_create {
 				(dialogs::generate_dialog(ctx.team.id))

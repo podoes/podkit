@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6">
 <div class="ui-head ui-reshead">
 <span class="ui-head-logo">
@@ -13,7 +14,7 @@
 <p class="ui-reshead-kind">Volume · data</p>
 <div class="ui-reshead-title">
 <h1>uploads</h1>
-<span class="ui-tag ui-tag-neutral">1 mount</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">1 mount</span>
 </div>
 <div class="ui-head-sub">
 <span>local</span>
@@ -21,37 +22,45 @@
 </div>
 </div>
 <div class="ui-app-actions">
-<a class="ui-button ui-button-outline" href="#new-file-volume">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
-<use href="/static/icons.svg?v=HASH#file-text">
-</use>
-</svg>New file volume</a>
-<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="attach-volume-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('attach-volume-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Attach to an app</button>
-</div>
-</div>
-<nav aria-label="Volume sections" class="ui-tabs">
-<a href="/teams/1/projects/1/volumes/1" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
-<a href="/teams/1/projects/1/volumes/1/files" class="ui-tab">Files<span class="ui-later-tag">Soon</span>
+<a data-ui="button" href="#new-file-volume" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+<path d="M14 2v5a1 1 0 0 0 1 1h5" />
+<path d="M10 9H8" />
+<path d="M16 13H8" />
+<path d="M16 17H8" />
+</svg>
+<span>New file volume</span>
 </a>
-<a href="/teams/1/projects/1/volumes/1/backups" class="ui-tab">Backups</a>
-<a href="/teams/1/projects/1/volumes/1/settings" class="ui-tab">Settings</a>
+<button data-ui="button" type="button" command="show-modal" commandfor="attach-volume-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14" />
+<path d="M12 5v14" />
+</svg>
+<span>Attach to an app</span>
+</button>
+</div>
+</div>
+<nav aria-label="Volume sections" class="cn-tabs">
+<a href="/teams/1/projects/1/volumes/1" class="cn-tab" aria-current="page">Overview</a>
+<a href="/teams/1/projects/1/volumes/1/files" class="cn-tab">Files<span class="ui-later-tag">Soon</span>
+</a>
+<a href="/teams/1/projects/1/volumes/1/backups" class="cn-tab">Backups</a>
+<a href="/teams/1/projects/1/volumes/1/settings" class="cn-tab">Settings</a>
 </nav>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;attach_app&quot;:&quot;&quot;,&quot;attach_path&quot;:&quot;/app/uploads&quot;,&quot;attach_ro&quot;:false,&quot;content&quot;:&quot;&quot;,&quot;file_content&quot;:&quot;&quot;,&quot;file_name&quot;:&quot;&quot;}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Mounted by</h2>
-<p class="ui-card-sub">Detaching redeploys the app. The data stays.</p>
+<h2 class="cn-card-title">Mounted by</h2>
+<p class="cn-card-text">Detaching redeploys the app. The data stays.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="volume-mounts-caption" id="volume-mounts">
-<table class="ui-table">
-<caption id="volume-mounts-caption" class="ui-visually-hidden">Applications that mount this volume</caption>
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<div data-ui="table" id="volume-mounts" role="region" aria-label="Applications that mount this volume" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Applications that mount this volume</caption>
 <thead>
 <tr>
 <th scope="col">App</th>
@@ -70,28 +79,31 @@
 <span class="ui-mono break-all">/app/uploads</span>
 </td>
 <td data-label="Access">
-<span class="ui-tag ui-tag-neutral">Read and write</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Read and write</span>
 </td>
-<td class="ui-table-act">
-<button type="button" class="ui-button ui-button-ghost ui-button-sm" data-on:click="if (confirm('Detach\u0020uploads\u0020from\u0020storefront?\u0020The\u0020data\u0020stays;\u0020a\u0020running\u0020app\u0020is\u0020redeployed.')) @post('/teams/1/projects/1/volumes/1/detach/1')">Detach<span class="sr-only"> storefront</span>
+<td class="cn-table-act">
+<button data-ui="button" type="button" class="cn-button cn-button-ghost cn-button-sm" data-on:click="if (confirm('Detach\u0020uploads\u0020from\u0020storefront?\u0020The\u0020data\u0020stays;\u0020a\u0020running\u0020app\u0020is\u0020redeployed.')) @post('/teams/1/projects/1/volumes/1/detach/1')">
+<span>Detach</span>
+<span class="sr-only"> storefront</span>
 </button>
 </td>
 </tr>
 </tbody>
 </table>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
+</div>
 <div class="ui-two">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">About</h2>
+<h2 class="cn-card-title">About</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-facts ui-facts-col">
 <div>
 <dt>Kind</dt>
@@ -113,24 +125,30 @@
 </div>
 </div>
 <div id="new-file-volume">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">New file volume</h2>
-<p class="ui-card-sub">A file volume holds text, encrypted at rest, and mounts read only. It has no server, so apps anywhere can share it.</p>
+<h2 class="cn-card-title">New file volume</h2>
+<p class="cn-card-text">A file volume holds text, encrypted at rest, and mounts read only. It has no server, so apps anywhere can share it.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/1/new-file')">
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" placeholder="nginx.conf" data-bind:file_name>
-</label>
-<label class="ui-label">Content<textarea class="ui-field ui-textarea font-mono text-sm" rows="5" spellcheck="false" data-bind:file_content>
+<div class="cn-card-body">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/1/new-file')">
+<div data-ui="input" class="cn-field">
+<label for="file_name" class="cn-label">Name</label>
+<input id="file_name" name="file_name" type="text" placeholder="nginx.conf" required class="cn-input" maxlength="60" data-bind:file_name>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="file_content" class="cn-label">Content</label>
+<textarea id="file_content" name="file_content" rows="5" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" data-bind="file_content">
 </textarea>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</div>
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end">
-<button type="submit" class="ui-button ui-button-outline">Create</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Create</span>
+</button>
 </div>
 </form>
 </div>
@@ -138,78 +156,108 @@
 </div>
 </div>
 <div class="ui-danger-zone">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Danger zone</h2>
+<h2 class="cn-card-title">Danger zone</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-wrap items-center justify-between gap-4">
 <div class="flex max-w-prose flex-col gap-1">
 <p class="text-sm font-medium">Delete uploads</p>
 <p class="text-sm text-muted-foreground">1 app still mounts it. Detach first.</p>
 </div>
-<button type="button" class="ui-button ui-button-danger-solid" disabled>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete volume</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+</svg>
+<span>Delete volume</span>
+</button>
 </div>
 </div>
 </div>
 </div>
-<dialog id="attach-volume-dialog" class="ui-dialog" closedby="any" aria-labelledby="attach-volume-dialog-title">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="attach-volume-dialog" closedby="any" aria-labelledby="attach-volume-dialog-title" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="attach-volume-dialog-title" class="ui-dialog-title">Attach to an app</h2>
+<h2 id="attach-volume-dialog-title" class="cn-dialog-title">Attach to an app</h2>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="attach-volume-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
-<form id="attach-volume-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/1/attach')">
-<label class="ui-label">App<select class="ui-field ui-select" required data-bind:attach_app>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+</header>
+<div class="cn-dialog-body">
+<form id="attach-volume-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/1/attach')">
+<div data-ui="select" class="cn-field">
+<label for="attach_app" class="cn-label">App</label>
+<div class="cn-select">
+<select id="attach_app" name="attach_app" required class="cn-input" data-bind:attach_app>
 <option value="">Choose an app</option>
 <option value="2">worker</option>
 <option value="4">tools</option>
 </select>
-</label>
-<label class="ui-label">Mount path<input class="ui-field font-mono" type="text" required autocomplete="off" spellcheck="false" data-bind:attach_path>
-</label>
-<div class="ui-check-row">
-<input id="attach-volume-ro" type="checkbox" class="ui-checkbox" data-bind:attach_ro>
-<label for="attach-volume-ro" class="ui-check-title">Read only</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="attach_path" class="cn-label">Mount path</label>
+<input id="attach_path" name="attach_path" type="text" autocomplete="off" required class="cn-input font-mono" spellcheck="false" data-bind:attach_path>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="attach-volume-ro" name="attach_ro" type="checkbox" class="cn-checkbox" data-bind:attach_ro>
+<div class="cn-toggle-text">
+<label for="attach-volume-ro" class="cn-label">Read only</label>
+</div>
+</div>
 </div>
 <p class="text-sm text-muted-foreground">A running app is redeployed. An app of another environment or, for a data volume, another server is not offered.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline">Cancel</button>
-</form>
-<button type="submit" form="attach-volume-form" class="ui-button ui-button-default">Attach</button>
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="attach-volume-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="attach-volume-form">
+<span>Attach</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="attach-volume-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="attach-volume-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </div>
 </main>
 <!-- viewer: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6">
 <div class="ui-head ui-reshead">
 <span class="ui-head-logo">
@@ -224,7 +272,7 @@
 <p class="ui-reshead-kind">Volume · data</p>
 <div class="ui-reshead-title">
 <h1>uploads</h1>
-<span class="ui-tag ui-tag-neutral">1 mount</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">1 mount</span>
 </div>
 <div class="ui-head-sub">
 <span>local</span>
@@ -234,25 +282,26 @@
 <div class="ui-app-actions">
 </div>
 </div>
-<nav aria-label="Volume sections" class="ui-tabs">
-<a href="/teams/1/projects/1/volumes/1" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
-<a href="/teams/1/projects/1/volumes/1/files" class="ui-tab">Files<span class="ui-later-tag">Soon</span>
+<nav aria-label="Volume sections" class="cn-tabs">
+<a href="/teams/1/projects/1/volumes/1" class="cn-tab" aria-current="page">Overview</a>
+<a href="/teams/1/projects/1/volumes/1/files" class="cn-tab">Files<span class="ui-later-tag">Soon</span>
 </a>
-<a href="/teams/1/projects/1/volumes/1/backups" class="ui-tab">Backups</a>
-<a href="/teams/1/projects/1/volumes/1/settings" class="ui-tab">Settings</a>
+<a href="/teams/1/projects/1/volumes/1/backups" class="cn-tab">Backups</a>
+<a href="/teams/1/projects/1/volumes/1/settings" class="cn-tab">Settings</a>
 </nav>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;attach_app&quot;:&quot;&quot;,&quot;attach_path&quot;:&quot;/app/uploads&quot;,&quot;attach_ro&quot;:false,&quot;content&quot;:&quot;&quot;,&quot;file_content&quot;:&quot;&quot;,&quot;file_name&quot;:&quot;&quot;}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Mounted by</h2>
-<p class="ui-card-sub">Detaching redeploys the app. The data stays.</p>
+<h2 class="cn-card-title">Mounted by</h2>
+<p class="cn-card-text">Detaching redeploys the app. The data stays.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="volume-mounts-caption" id="volume-mounts">
-<table class="ui-table">
-<caption id="volume-mounts-caption" class="ui-visually-hidden">Applications that mount this volume</caption>
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<div data-ui="table" id="volume-mounts" role="region" aria-label="Applications that mount this volume" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Applications that mount this volume</caption>
 <thead>
 <tr>
 <th scope="col">App</th>
@@ -271,26 +320,27 @@
 <span class="ui-mono break-all">/app/uploads</span>
 </td>
 <td data-label="Access">
-<span class="ui-tag ui-tag-neutral">Read and write</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Read and write</span>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 </tbody>
 </table>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
+</div>
 <div class="ui-two">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">About</h2>
+<h2 class="cn-card-title">About</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-facts ui-facts-col">
 <div>
 <dt>Kind</dt>
@@ -309,6 +359,7 @@
 <dd>Yes, kept when an app is deleted</dd>
 </div>
 </dl>
+</div>
 </div>
 </div>
 </div>

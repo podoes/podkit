@@ -5,15 +5,18 @@
 //! The webhook secret exists in plaintext only in the response to the create request; the
 //! card that shows it is the only place it ever appears.
 
-use crate::components::card_fields;
 use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::CopyField;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -21,11 +24,8 @@ use super::form::{
 	AppSignals, blank_signals, build_fields, clear_credentials, git_source_fields, identity_fields,
 	image_source_fields, load_keys, runtime_fields,
 };
-use super::{app_url, origin};
-use crate::components::{
-	BUTTON_OUTLINE, INPUT, Size, TabItem, Variant, button_class, card, card_content, card_footer,
-	card_section, copy_field, icon, link_button, tabs,
-};
+use super::{app_url, field_card, origin};
+use crate::components::{BannerKind, TabItem, banner, copy_field, tabs};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, crumbs, form_error};
 use crate::pages::git_providers::picker::provider_source_fields;
@@ -164,23 +164,26 @@ async fn new_page(
 			}
 			(source_tabs)
 			div id="app-form" {
-				form class="flex flex-col gap-6" "data-on:submit"=(post) {
-					(card_fields("Application", None, &identity_fields(Some(&picks), true)))
+				form class="flex flex-col gap-6" method="post" "data-on:submit"=(post) {
+					(field_card("Application", None, &identity_fields(Some(&picks), true)))
 					@if image {
-						(card_fields("Image", Some("What to run. podkit pulls it when you deploy."), &source_fields))
+						(field_card("Image", Some("What to run. podkit pulls it when you deploy."), &source_fields))
 					} @else if provider {
-						(card_fields("Repository", Some("It is cloned with the provider's access, so no token or deploy key is needed."), &source_fields))
-						(card_fields("Build", None, &build_fields()))
+						(field_card("Repository", Some("It is cloned with the provider's access, so no token or deploy key is needed."), &source_fields))
+						(field_card("Build", None, &build_fields()))
 					} @else {
-						(card_fields("Repository", Some("Where the code lives. A private repository needs a credential for its URL."), &source_fields))
-						(card_fields("Build", None, &build_fields()))
+						(field_card("Repository", Some("Where the code lives. A private repository needs a credential for its URL."), &source_fields))
+						(field_card("Build", None, &build_fields()))
 					}
-					(card_fields("Runtime", Some("Changes apply on the next deploy."), &runtime_fields()))
+					(field_card("Runtime", Some("Changes apply on the next deploy."), &runtime_fields()))
 					(form_error())
 					div class="flex flex-wrap items-center justify-end gap-2" {
-						(link_button(Variant::Outline, Size::Md, &back, &html! { "Cancel" }))
-						button type="submit" class=(button_class(Variant::Default, Size::Md))
-							"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create application" }
+						(Button::link("Cancel", &back))
+						(Button::new("Create application")
+							.variant(Variant::Primary)
+							.submit()
+							.flag("data-indicator:_busy")
+							.attr("data-attr:disabled", "$_busy"))
 					}
 				}
 			}
@@ -194,18 +197,10 @@ async fn new_page(
 	))
 }
 
-/// A read-only field with a button that copies its value. `execCommand` rather than the
-/// Clipboard API, which browsers withhold over plain HTTP.
+/// A read-only value with a button that copies it, also over plain HTTP.
 pub(super) fn copy_row(label: &str, value: &str) -> Markup {
-	html! {
-		div class="flex flex-col gap-2 text-sm font-medium" {
-			span { (label) }
-			div class="flex gap-2" {
-				input class={ (INPUT) " font-mono" } type="text" readonly value=(value) autocomplete="off" spellcheck="false" aria-label=(label) "data-on:focus"="el.select()";
-				button type="button" class=(BUTTON_OUTLINE) "data-on:click"="el.previousElementSibling.select(); document.execCommand('copy')" { (icon("copy")) "Copy" }
-			}
-		}
-	}
+	let id = format!("copy-{}", label.to_lowercase().replace(' ', "-"));
+	CopyField::new(Label(label), &id, value).render()
 }
 
 /// Shown once, in the response to the create request. Nothing here can be fetched again: the
@@ -217,40 +212,43 @@ fn created_card(ctx: &TeamCtx, origin: &str, created: &Created, key: Option<&Key
 	// make one by hand, when that did not work.
 	let by_provider = app.git_provider_id.is_some();
 	let by_hand = !by_provider || created.notice.is_some();
+	let lead = if by_provider && !by_hand {
+		"podkit made the push webhook at your git provider: a push to the branch deploys it."
+	} else if app.source_kind == SourceKind::Git {
+		"Add the webhook to your git provider to deploy on every push."
+	} else {
+		"Call the webhook from your registry or CI to redeploy when the image changes."
+	};
+	let body = html! {
+		div class="flex flex-col gap-4" {
+			@if let Some(notice) = &created.notice {
+				(banner(BannerKind::Warning, None, notice, None))
+			}
+			@if by_hand {
+				(copy_row("Webhook URL", &webhook))
+				(copy_row("Webhook secret", created.webhook_secret.as_deref().unwrap_or_default()))
+				@if let Some(key) = key {
+					(copy_field("deploy-key-public", &format!("Deploy key: public key of {}", key.name), &key.public_key))
+					p class="text-sm text-muted-foreground" { "Add it as a deploy key at your git provider before the first deploy. Read access is enough." }
+				}
+				(banner(BannerKind::Warning, Some("Copy the secret now."), "It is shown only this once and can't be recovered.", None))
+				p class="text-sm text-muted-foreground" {
+					"Send it as the GitHub signature secret, or in an "
+					code class="font-mono" { "X-Gitlab-Token" } " or " code class="font-mono" { "X-Webhook-Secret" } " header."
+				}
+			}
+		}
+	};
+	let go = format!("Go to {}", app.name);
+	let url = app_url(ctx.team.id, app.project_id, app.id);
 	html! {
 		div id="app-form" {
-			(card(&html! {
-				(card_section("Application created", Some(if by_provider && !by_hand {
-					"podkit made the push webhook at your git provider: a push to the branch deploys it."
-				} else if app.source_kind == SourceKind::Git {
-					"Add the webhook to your git provider to deploy on every push."
-				} else {
-					"Call the webhook from your registry or CI to redeploy when the image changes."
-				}), None))
-				(card_content(&html! {
-					div class="flex flex-col gap-4" {
-						@if let Some(notice) = &created.notice {
-							div class="ui-banner ui-banner-warn" role="status" { (icon("triangle-alert")) div class="ui-banner-body" { (notice) } }
-						}
-						@if by_hand {
-						(copy_row("Webhook URL", &webhook))
-						(copy_row("Webhook secret", created.webhook_secret.as_deref().unwrap_or_default()))
-						@if let Some(key) = key {
-							(copy_field("deploy-key-public", &format!("Deploy key: public key of {}", key.name), &key.public_key))
-							p class="text-sm text-muted-foreground" { "Add it as a deploy key at your git provider before the first deploy. Read access is enough." }
-						}
-						div class="ui-banner ui-banner-warn" role="status" { (icon("triangle-alert")) div class="ui-banner-body" { b { "Copy the secret now." } " It is shown only this once and can't be recovered." } }
-						p class="text-sm text-muted-foreground" {
-							"Send it as the GitHub signature secret, or in an "
-							code class="font-mono" { "X-Gitlab-Token" } " or " code class="font-mono" { "X-Webhook-Secret" } " header."
-						}
-						}
-					}
-				}))
-				(card_footer(&html! {
-					a class=(button_class(Variant::Default, Size::Md)) href=(app_url(ctx.team.id, app.project_id, app.id)) { "Go to " (app.name) }
-				}))
-			}))
+			(Card::new()
+				.flush()
+				.title("Application created")
+				.description(lead)
+				.body(body)
+				.footer(Button::link(&go, &url).variant(Variant::Primary).render()))
 		}
 	}
 }

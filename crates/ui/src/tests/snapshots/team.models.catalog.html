@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body" data-signals="{q: '', hfRepo: '', hfPath: '', hfSelection: '', hfEngine: '', server: '', _error: ''}">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -6,22 +7,35 @@
 <p class="ui-lede">Models chiko has run and ranked, rated against one of your servers. Pick one to download its weights and serve it.</p>
 </div>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-outline" href="/teams/1/models">Your models</a>
+<a data-ui="button" href="/teams/1/models" class="cn-button cn-button-secondary">
+<span>Your models</span>
+</a>
 </div>
 </header>
-<nav aria-label="Catalog sections" class="ui-tabs">
-<a href="/teams/1/models/catalog" class="ui-tab ui-tab-on" aria-current="page">Catalog</a>
-<a href="/teams/1/models/catalog?tab=huggingface" class="ui-tab">Hugging Face</a>
+<nav data-ui="link-tabs" aria-label="Catalog sections" class="cn-tabs">
+<a href="/teams/1/models/catalog" aria-current="page" class="cn-tab">Catalog</a>
+<a href="/teams/1/models/catalog?tab=huggingface" class="cn-tab">Hugging Face</a>
 </nav>
 <form method="get" action="/teams/1/models/catalog" class="flex flex-wrap items-end gap-3">
-<label class="ui-label w-full max-w-sm">Rate models against<select class="ui-field ui-select" name="server" data-on:change="el.form.requestSubmit()">
+<div class="w-full max-w-sm">
+<div data-ui="select" class="cn-field">
+<label for="server" class="cn-label">Rate models against</label>
+<div class="cn-select">
+<select id="server" name="server" class="cn-input" data-on:change="el.form.requestSubmit()">
 <option value="1">local (hardware not reported yet)</option>
 <option value="10">edge-fra (hardware not reported yet)</option>
 <option value="11">new-box (hardware not reported yet)</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+</div>
 <noscript>
-<button type="submit" class="ui-button ui-button-outline">Apply</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Apply</span>
+</button>
 </noscript>
 </form>
 <p class="text-sm text-muted-foreground">This server hasn't reported its hardware yet, so fit can't be rated. Try again in a minute.</p>
@@ -55,7 +69,9 @@
 <section class="flex flex-col gap-3">
 <h2 class="text-sm font-semibold text-muted-foreground">S tier · 5</h2>
 <div class="ui-card-grid">
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="5">Ki</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -67,16 +83,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 711 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/kimi-k3">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/kimi-k3" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="3">Gl</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -88,16 +110,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Coding</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Coding</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_M · llama.cpp (CUDA) · 239 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/glm-5-3">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/glm-5-3" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="5">Mi</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -109,16 +137,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">MXFP4 · llama.cpp (CUDA) · 554 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/mimo-v2-6-pro">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/mimo-v2-6-pro" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="1">De</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -130,16 +164,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Coding</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Coding</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-Q4_K_XL · llama.cpp (CUDA) · 850 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/deepseek-v4-pro">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/deepseek-v4-pro" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -151,21 +191,27 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 115 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/qwen3-5-397b">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/qwen3-5-397b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
+</div>
+</div>
+</div>
 </div>
 </section>
 <section class="flex flex-col gap-3">
 <h2 class="text-sm font-semibold text-muted-foreground">A tier · 10</h2>
 <div class="ui-card-grid">
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="1">De</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -177,15 +223,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">native · vLLM · 160 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/deepseek-v4-flash">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/deepseek-v4-flash" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="3">Gl</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -197,17 +249,23 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Coding</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Coding</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 102 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/glm-5-3-flash">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/glm-5-3-flash" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -219,16 +277,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Medium</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Medium</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 7.2 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/qwen3-8-27b">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/qwen3-8-27b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -240,16 +304,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Medium</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Medium</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 9.4 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/qwen3-6-27b">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/qwen3-6-27b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -261,16 +331,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Medium</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Medium</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 10.8 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/qwen3-6-35b-a3b">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/qwen3-6-35b-a3b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="2">Ge</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -282,15 +358,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Medium</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Medium</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 8.5 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/gemma-4-31b">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/gemma-4-31b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Gp</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -302,15 +384,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">MXFP4 · llama.cpp (CUDA) · 63.4 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/gpt-oss-120b">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/gpt-oss-120b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -322,15 +410,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Coding</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Coding</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 23.3 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/qwen3-coder-next">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/qwen3-coder-next" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -342,16 +436,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Small</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Small</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">Q4_K_M · llama.cpp (CUDA) · 5.7 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/qwen3-5-9b">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/qwen3-5-9b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -363,21 +463,27 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Tiny</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Tiny</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">Q4_K_M · llama.cpp (CUDA) · 2.7 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/qwen3-5-4b">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/qwen3-5-4b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
+</div>
+</div>
+</div>
 </div>
 </section>
 <section class="flex flex-col gap-3">
 <h2 class="text-sm font-semibold text-muted-foreground">B tier · 4</h2>
 <div class="ui-card-grid">
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Gp</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -389,15 +495,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Medium</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Medium</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">MXFP4 · llama.cpp (CUDA) · 12.1 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/gpt-oss-20b">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/gpt-oss-20b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="2">Ge</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -409,15 +521,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Small</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Small</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-Q2_K_XL · llama.cpp (CUDA) · 4.7 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/gemma-4-12b">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/gemma-4-12b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="5">Ne</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -429,15 +547,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Medium</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Medium</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">IQ4_XS · llama.cpp (CUDA) · 18.2 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/nemotron-3-nano">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/nemotron-3-nano" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="1">Mi</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -449,21 +573,27 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Coding</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Coding</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 34.9 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/mistral-small-4">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/mistral-small-4" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
+</div>
+</div>
+</div>
 </div>
 </section>
 <section class="flex flex-col gap-3">
 <h2 class="text-sm font-semibold text-muted-foreground">D tier · 1</h2>
 <div class="ui-card-grid">
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="2">Ph</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -475,20 +605,26 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Tiny</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Tiny</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">Q4_K_M · llama.cpp (CUDA) · 2.5 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/phi-4-mini">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/phi-4-mini" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
+</div>
+</div>
+</div>
 </div>
 </section>
 <section class="flex flex-col gap-3">
 <h2 class="text-sm font-semibold text-muted-foreground">Not ranked · 5</h2>
 <div class="ui-card-grid">
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -500,16 +636,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XS · llama.cpp (CUDA) · 75.8 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/qwen3-8-flash-next">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/qwen3-8-flash-next" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="1">De</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -521,16 +663,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 300 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/deepseek-v4-1-flash">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/deepseek-v4-1-flash" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -542,15 +690,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Tiny</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Tiny</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">Q4_K_M · llama.cpp (CUDA) · 2.5 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/qwen3-4b">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/qwen3-4b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -562,15 +716,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Tiny</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Tiny</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">BF16 · vLLM · 4.1 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/qwen3-1-7b">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/qwen3-1-7b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="5">Ol</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -582,40 +742,44 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Tiny</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Tiny</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">Q4_K_S · colibri · 4.0 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/1/models/catalog/olmoe-1b-7b">Set up</a>
+<a data-ui="button" href="/teams/1/models/catalog/olmoe-1b-7b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
+</div>
+</div>
+</div>
 </div>
 </section>
 </div>
-<dialog id="setup-dialog" class="ui-dialog ui-dialog-wide" closedby="any" aria-label="Set up a model" aria-labelledby="setup-title">
+<dialog id="setup-dialog" class="cn-dialog cn-dialog-wide" closedby="any" aria-label="Set up a model" aria-labelledby="setup-title">
 <div id="setup-body" class="ui-dlg-panel">
-<div class="ui-dialog-head">
+<div class="cn-dialog-head">
 <div>
-<h2 id="setup-title" class="ui-dialog-title">Set up a model</h2>
+<h2 id="setup-title" class="cn-dialog-title">Set up a model</h2>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="setup-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
 </div>
-<div class="ui-dialog-body">
-<p class="ui-hint">Loading…</p>
+<div class="cn-dialog-body">
+<p class="cn-help">Loading…</p>
 </div>
 </div>
 </dialog>
 </div>
+</div>
 </main>
 <!-- empty team: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body" data-signals="{q: '', hfRepo: '', hfPath: '', hfSelection: '', hfEngine: '', server: '', _error: ''}">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -623,12 +787,14 @@
 <p class="ui-lede">Models chiko has run and ranked, rated against one of your servers. Pick one to download its weights and serve it.</p>
 </div>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-outline" href="/teams/4/models">Your models</a>
+<a data-ui="button" href="/teams/4/models" class="cn-button cn-button-secondary">
+<span>Your models</span>
+</a>
 </div>
 </header>
-<nav aria-label="Catalog sections" class="ui-tabs">
-<a href="/teams/4/models/catalog" class="ui-tab ui-tab-on" aria-current="page">Catalog</a>
-<a href="/teams/4/models/catalog?tab=huggingface" class="ui-tab">Hugging Face</a>
+<nav data-ui="link-tabs" aria-label="Catalog sections" class="cn-tabs">
+<a href="/teams/4/models/catalog" aria-current="page" class="cn-tab">Catalog</a>
+<a href="/teams/4/models/catalog?tab=huggingface" class="cn-tab">Hugging Face</a>
 </nav>
 <p class="text-sm text-muted-foreground">This team has no server yet. Add one to see which models fit.</p>
 <div class="flex flex-col gap-3">
@@ -661,7 +827,9 @@
 <section class="flex flex-col gap-3">
 <h2 class="text-sm font-semibold text-muted-foreground">S tier · 5</h2>
 <div class="ui-card-grid">
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="5">Ki</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -673,16 +841,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 711 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/kimi-k3">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/kimi-k3" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="3">Gl</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -694,16 +868,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Coding</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Coding</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_M · llama.cpp (CUDA) · 239 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/glm-5-3">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/glm-5-3" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="5">Mi</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -715,16 +895,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">MXFP4 · llama.cpp (CUDA) · 554 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/mimo-v2-6-pro">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/mimo-v2-6-pro" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="1">De</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -736,16 +922,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Coding</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Coding</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-Q4_K_XL · llama.cpp (CUDA) · 850 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/deepseek-v4-pro">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/deepseek-v4-pro" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -757,21 +949,27 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 115 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/qwen3-5-397b">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/qwen3-5-397b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
+</div>
+</div>
+</div>
 </div>
 </section>
 <section class="flex flex-col gap-3">
 <h2 class="text-sm font-semibold text-muted-foreground">A tier · 10</h2>
 <div class="ui-card-grid">
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="1">De</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -783,15 +981,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">native · vLLM · 160 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/deepseek-v4-flash">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/deepseek-v4-flash" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="3">Gl</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -803,17 +1007,23 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Coding</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Coding</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 102 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/glm-5-3-flash">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/glm-5-3-flash" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -825,16 +1035,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Medium</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Medium</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 7.2 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/qwen3-8-27b">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/qwen3-8-27b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -846,16 +1062,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Medium</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Medium</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 9.4 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/qwen3-6-27b">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/qwen3-6-27b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -867,16 +1089,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Medium</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Medium</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 10.8 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/qwen3-6-35b-a3b">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/qwen3-6-35b-a3b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="2">Ge</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -888,15 +1116,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Medium</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Medium</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 8.5 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/gemma-4-31b">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/gemma-4-31b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Gp</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -908,15 +1142,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">MXFP4 · llama.cpp (CUDA) · 63.4 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/gpt-oss-120b">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/gpt-oss-120b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -928,15 +1168,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Coding</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Coding</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 23.3 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/qwen3-coder-next">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/qwen3-coder-next" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -948,16 +1194,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Small</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Small</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">Q4_K_M · llama.cpp (CUDA) · 5.7 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/qwen3-5-9b">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/qwen3-5-9b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -969,21 +1221,27 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Tiny</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Tiny</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">Q4_K_M · llama.cpp (CUDA) · 2.7 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/qwen3-5-4b">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/qwen3-5-4b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
+</div>
+</div>
+</div>
 </div>
 </section>
 <section class="flex flex-col gap-3">
 <h2 class="text-sm font-semibold text-muted-foreground">B tier · 4</h2>
 <div class="ui-card-grid">
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Gp</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -995,15 +1253,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Medium</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Medium</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">MXFP4 · llama.cpp (CUDA) · 12.1 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/gpt-oss-20b">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/gpt-oss-20b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="2">Ge</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -1015,15 +1279,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Small</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Small</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-Q2_K_XL · llama.cpp (CUDA) · 4.7 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/gemma-4-12b">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/gemma-4-12b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="5">Ne</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -1035,15 +1305,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Medium</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Medium</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">IQ4_XS · llama.cpp (CUDA) · 18.2 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/nemotron-3-nano">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/nemotron-3-nano" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="1">Mi</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -1055,21 +1331,27 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Coding</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Coding</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 34.9 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/mistral-small-4">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/mistral-small-4" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
+</div>
+</div>
+</div>
 </div>
 </section>
 <section class="flex flex-col gap-3">
 <h2 class="text-sm font-semibold text-muted-foreground">D tier · 1</h2>
 <div class="ui-card-grid">
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="2">Ph</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -1081,20 +1363,26 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Tiny</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Tiny</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">Q4_K_M · llama.cpp (CUDA) · 2.5 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/phi-4-mini">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/phi-4-mini" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
+</div>
+</div>
+</div>
 </div>
 </section>
 <section class="flex flex-col gap-3">
 <h2 class="text-sm font-semibold text-muted-foreground">Not ranked · 5</h2>
 <div class="ui-card-grid">
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -1106,16 +1394,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XS · llama.cpp (CUDA) · 75.8 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/qwen3-8-flash-next">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/qwen3-8-flash-next" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="1">De</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -1127,16 +1421,22 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Large</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
-<span class="ui-tag ui-tag-neutral">Vision</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Large</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Vision</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">UD-IQ2_XXS · llama.cpp (CUDA) · 300 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/deepseek-v4-1-flash">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/deepseek-v4-1-flash" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -1148,15 +1448,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Tiny</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Tiny</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">Q4_K_M · llama.cpp (CUDA) · 2.5 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/qwen3-4b">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/qwen3-4b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Qw</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -1168,15 +1474,21 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Tiny</span>
-<span class="ui-tag ui-tag-neutral">Reasoning</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Tiny</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Reasoning</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">BF16 · vLLM · 4.1 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/qwen3-1-7b">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/qwen3-1-7b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
-<article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground">
+</div>
+</div>
+</div>
+<div data-ui="card" class="cn-card ui-link-card [&amp;&gt;.cn-card-body]:flex-1">
+<div class="cn-card-body">
+<div class="flex h-full flex-col gap-4">
 <div class="ui-link-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="5">Ol</span>
 <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -1188,35 +1500,38 @@
 </div>
 <div class="flex flex-wrap items-center gap-1.5">
 <span class="text-xs text-muted-foreground">No server picked</span>
-<span class="ui-tag ui-tag-neutral">Tiny</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Tiny</span>
 </div>
 <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 <p class="text-xs text-muted-foreground">Q4_K_S · colibri · 4.0 GB</p>
-<a class="ui-button ui-button-outline ui-button-sm ui-setup" href="/teams/4/models/catalog/olmoe-1b-7b">Set up</a>
+<a data-ui="button" href="/teams/4/models/catalog/olmoe-1b-7b" class="cn-button cn-button-secondary cn-button-sm ui-setup">
+<span>Set up</span>
+</a>
 </div>
-</article>
+</div>
+</div>
+</div>
 </div>
 </section>
 </div>
-<dialog id="setup-dialog" class="ui-dialog ui-dialog-wide" closedby="any" aria-label="Set up a model" aria-labelledby="setup-title">
+<dialog id="setup-dialog" class="cn-dialog cn-dialog-wide" closedby="any" aria-label="Set up a model" aria-labelledby="setup-title">
 <div id="setup-body" class="ui-dlg-panel">
-<div class="ui-dialog-head">
+<div class="cn-dialog-head">
 <div>
-<h2 id="setup-title" class="ui-dialog-title">Set up a model</h2>
+<h2 id="setup-title" class="cn-dialog-title">Set up a model</h2>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="setup-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
 </div>
-<div class="ui-dialog-body">
-<p class="ui-hint">Loading…</p>
+<div class="cn-dialog-body">
+<p class="cn-help">Loading…</p>
 </div>
 </div>
 </dialog>
+</div>
 </div>
 </main>

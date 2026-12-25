@@ -6,6 +6,9 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::Button;
+use chadcn_components::field::{Input, InputKind};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -13,7 +16,7 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 
 use super::detail_url;
-use crate::components::{BUTTON_OUTLINE, INPUT, LABEL};
+use crate::components::signal_error;
 use crate::extract::TeamCtx;
 use crate::pages::projects::cards::relative_time;
 use crate::sse::js_string;
@@ -65,23 +68,30 @@ pub fn section(
 				"podkit checks this server every 30 seconds. One missed check makes it suspect; it is down once "
 				"nothing has answered for the grace window. Other servers reach it at its private address."
 			}
-			form class="flex max-w-md flex-col gap-4" "data-on:submit"=(post) {
+			form class="flex max-w-md flex-col gap-4" method="post" "data-on:submit"=(post) {
 				fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
 					legend class="ui-visually-hidden" { "Availability" }
-					label class=(LABEL) {
-						"Private address"
-						input class={ (INPUT) " font-mono" } type="text" autocomplete="off" autocapitalize="none"
-							spellcheck="false" placeholder="10.0.0.12" "data-bind:private_address";
-					}
-					label class=(LABEL) {
-						"Grace window (minutes)"
-						input class=(INPUT) type="number" min="1" max="30" step="1" "data-bind:grace_min";
-					}
+					(Input::new(Label("Private address"), "private_address")
+						.autocomplete("off")
+						.placeholder("10.0.0.12")
+						.class("font-mono")
+						.attr("autocapitalize", "none")
+						.attr("spellcheck", "false")
+						.flag("data-bind:private_address"))
+					(Input::new(Label("Grace window (minutes)"), "grace_min")
+						.kind(InputKind::Number)
+						.attr("min", 1)
+						.attr("max", 30)
+						.attr("step", 1)
+						.flag("data-bind:grace_min"))
 				}
-				p class="text-sm text-destructive" role="alert" "data-show"="$_avail_error" "data-text"="$_avail_error" style="display: none" {}
+				(signal_error("_avail_error"))
 				@if can_update {
 					div {
-						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_avail_busy" "data-attr:disabled"="$_avail_busy" { "Save" }
+						(Button::new("Save")
+							.submit()
+							.flag("data-indicator:_avail_busy")
+							.attr("data-attr:disabled", "$_avail_busy"))
 					}
 				} @else {
 					p class="text-sm text-muted-foreground" { "Only people who can update servers may change this." }

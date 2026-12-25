@@ -14,15 +14,16 @@ use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::SelectField;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::components::{
-	BUTTON, LABEL, SELECT, Size, Status as Shape, Variant, button_class, card, card_content,
-	card_section, empty_state, icon, signal_error, table,
-};
+use crate::components::{Status as Shape, empty_state, glyph, signal_error, table};
 use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
 use crate::pages::databases::database_url;
@@ -147,11 +148,13 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 	let action = html! {
 		@if can_run {
 			@match &o.can_run {
-				Ok(()) => button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(start)
-					"data-indicator:_drilling" "data-attr:disabled"={ "$_drilling || " (active) } {
-					(icon("rotate-ccw")) "Run drill now"
-				},
-				Err(why) => p class="ui-hint ui-card-why" { (why) "." },
+				Ok(()) => (Button::new("Run drill now")
+					.size(Size::Small)
+					.icon(glyph("rotate-ccw"))
+					.attr("data-on:click", start)
+					.flag("data-indicator:_drilling")
+					.attr("data-attr:disabled", format_args!("$_drilling || {active}"))),
+				Err(why) => p class="cn-help ui-card-why" { (why) "." },
 			}
 		}
 	};
@@ -170,25 +173,25 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 			]
 		})
 		.collect();
+	let body = html! {
+		div class="flex flex-col gap-4" {
+		(signal_error("_drill_error"))
+		@if let Some(last) = o.entries.first() {
+			(last_result(&last.drill))
+			(table("drill-table", "Restore drills of this database", &["Started", "Trigger", "Backup", "Tables", "Took", "Result"], &rows))
+		} @else {
+			(empty_state("rotate-ccw", "No drills yet.", Some("A backup that was never restored is a guess. Run a drill now or schedule one."), None))
+		}
+		(poll(&format!("{base}/list"), active))
+		}
+	};
 	html! {
 		div id="drill-section" {
-			(card(&html! {
-				(card_section(
-					"Restore drills",
-					Some("A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched."),
-					Some(&action),
-				))
-				(signal_error("_drill_error"))
-				@if let Some(last) = o.entries.first() {
-					(card_content(&html! {
-						(last_result(&last.drill))
-						(table("drill-table", "Restore drills of this database", &["Started", "Trigger", "Backup", "Tables", "Took", "Result"], &rows))
-					}))
-				} @else {
-					(card_content(&empty_state("rotate-ccw", "No drills yet.", Some("A backup that was never restored is a guess. Run a drill now or schedule one."), None)))
-				}
-				(poll(&format!("{base}/list"), active))
-			}))
+			(Card::new()
+				.title("Restore drills")
+				.description("A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.")
+				.action(action)
+				.body(body))
 		}
 	}
 }
@@ -210,40 +213,43 @@ fn schedule_card(ctx: &TeamCtx, base: &str, settings: &Settings) -> Markup {
 	let current = settings.schedule.as_deref().unwrap_or("");
 	let custom = !PRESETS.iter().any(|(cron, _)| *cron == current);
 	if !ctx.perms.can(Action::Update, Resource::Database) {
-		return card(&html! {
-			(card_section("Drill schedule", None, None))
-			(card_content(&html! {
+		let body = html! {
+			div class="flex flex-col gap-4" {
 				dl class="ui-facts ui-facts-col" {
 					div { dt { "Schedule (cron, UTC)" } dd { code { (settings.schedule.as_deref().unwrap_or("Off")) } } }
 				}
 				(next_run(settings))
-			}))
-		});
+			}
+		};
+		return Card::new().title("Drill schedule").body(body).render();
 	}
 	let save = act::submit(&format!("{base}/schedule"));
-	card(&html! {
-		form id="drill-schedule" "data-on:submit"=(save) {
-			(card_section("Drill schedule", Some("Off by default. Drills run in UTC and use the newest succeeded backup."), None))
-			(card_content(&html! {
-				label class=(LABEL) {
-					"Run a drill"
-					select class=(SELECT) "data-bind:drill_schedule" {
-						button { selectedcontent {} }
-						@for (cron, name) in PRESETS {
-							option value=(cron) { (name) }
-						}
-						@if custom {
-							option value=(current) { "Custom: " (current) }
-						}
-					}
-				}
-				(next_run(settings))
-				button type="submit" class={ (BUTTON) " ui-block" } "data-indicator:_drill_saving" "data-attr:disabled"="$_drill_saving" {
-					(icon("save")) "Save drill schedule"
-				}
-			}))
+	let custom_name = format!("Custom: {current}");
+	let mut schedule = PRESETS.iter().fold(
+		SelectField::new(Label("Run a drill"), "drill_schedule"),
+		|select, (cron, name)| select.option(cron, name),
+	);
+	if custom {
+		schedule = schedule.option(current, &custom_name);
+	}
+	let form = html! {
+		form id="drill-schedule" class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
+			(schedule.selected(current).flag("data-bind:drill_schedule"))
+			(next_run(settings))
+			(Button::new("Save drill schedule")
+				.variant(Variant::Primary)
+				.icon(glyph("save"))
+				.submit()
+				.class("ui-block")
+				.flag("data-indicator:_drill_saving")
+				.attr("data-attr:disabled", "$_drill_saving"))
 		}
-	})
+	};
+	Card::new()
+		.title("Drill schedule")
+		.description("Off by default. Drills run in UTC and use the newest succeeded backup.")
+		.body(form)
+		.render()
 }
 
 /// The whole drills block of the Backups tab. Its signals live on the wrapper, which no

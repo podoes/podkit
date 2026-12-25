@@ -7,19 +7,17 @@
 //! shows "Projects / project / environment"; a server shows the way back to Servers; any
 //! other deeper page shows the crumbs it passed.
 
+use chadcn_components::top_bar::TopBar;
 use maud::{Markup, html};
 
 use super::Place;
 use super::foot;
 use super::nav::{self, NavItem};
+use super::palette;
 use super::view::{self, View};
-use crate::components::{
-	MENU_ITEM, MarkSize, bell, dialog_open_button, dropdown_menu, icon, kbd, team_mark,
-};
+use crate::components::{MarkSize, bell, dropdown_menu, icon, team_mark};
 use crate::extract::TeamCtx;
 use crate::layout::Crumb;
-
-const SEARCH_BUTTON: &str = "ui-search";
 
 /// A step of the trail: its label and, unless it is where the page is, its address.
 type Step = (String, Option<String>);
@@ -127,7 +125,7 @@ pub fn bar(ctx: &TeamCtx, crumbs: &[Crumb<'_>]) -> Markup {
 		.last()
 		.map_or(ctx.team.name.as_str(), |(label, _)| label);
 	html! {
-		header class="ui-bar ui-vt-header" {
+		div class="ui-bar" {
 			@if let Some((label, href)) = up {
 				a class="ui-icon-btn ui-bar-back" href=(href) aria-label={ "Back to " (label) } { (icon("chevron-left")) }
 			} @else {
@@ -136,17 +134,9 @@ pub fn bar(ctx: &TeamCtx, crumbs: &[Crumb<'_>]) -> Markup {
 				}
 			}
 			p class="ui-bar-title" aria-hidden="true" { (title) }
-			(dialog_open_button("palette", SEARCH_BUTTON, &html! {
-				(icon("search"))
-				span class="ui-search-label" { "Search apps, logs, settings" }
-				span class="ui-search-kbd" aria-hidden="true" { (kbd("Ctrl K")) }
-			}))
-			div class="ui-bar-actions" {
-				(bell(ctx.team.id.0, ctx.unread))
-				button type="button" class="ui-icon-btn ui-bar-menu" aria-label="Menu" command="toggle-popover" commandfor="side" {
-					(icon("menu"))
-				}
-			}
+			(TopBar::new()
+				.start(palette::menu(ctx))
+				.end(html! { div class="ui-bar-actions" { (bell(ctx.team.id.0, ctx.unread)) } }))
 		}
 	}
 }
@@ -244,7 +234,7 @@ pub fn phone_nav(place: Option<&Place>) -> Markup {
 					},
 					&html! {
 						@for item in items {
-							a href=(item.href) class=(MENU_ITEM) aria-current=[is_current(item).then_some("page")] { (item.label) }
+							a href=(item.href) class="cn-menu-item" aria-current=[is_current(item).then_some("page")] { (item.label) }
 						}
 					},
 				))

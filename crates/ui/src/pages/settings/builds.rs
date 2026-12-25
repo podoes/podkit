@@ -15,15 +15,16 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::card::Card;
+use chadcn_components::field::{Input, SelectField};
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde_json::{Map, Value, json};
 
 use super::frame::settings_page;
-use crate::components::{
-	INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content,
-	card_heading, empty_state, save_bar, save_bar_saved,
-};
+use crate::components::{Tone, badge, empty_state, save_bar, save_bar_saved};
 use crate::extract::TeamCtx;
 use crate::sse::{self, js_string};
 use crate::{error, shell};
@@ -45,9 +46,6 @@ pub fn router() -> Router<AppState> {
 			post(clear),
 		)
 }
-
-/// Help under a field.
-const HELP: &str = "text-xs font-normal text-muted-foreground";
 
 fn url(team: TeamId) -> String {
 	format!("/teams/{team}/settings/builds")
@@ -110,14 +108,15 @@ fn initial(view: &TeamView) -> Value {
 }
 
 fn number_input(label: &str, signal: &str, placeholder: &str, help: &str) -> Markup {
-	html! {
-		label class=(LABEL) {
-			(label)
-			input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*\\.?[0-9]*" autocomplete="off"
-				enterkeyhint="next" placeholder=(placeholder) "data-bind"=(signal);
-			span class=(HELP) { (help) }
-		}
-	}
+	Input::new(Label(label), signal)
+		.placeholder(placeholder)
+		.autocomplete("off")
+		.help(help)
+		.attr("inputmode", "numeric")
+		.attr("pattern", "[0-9]*\\.?[0-9]*")
+		.attr("enterkeyhint", "next")
+		.attr("data-bind", signal)
+		.render()
 }
 
 /// What a server's cache takes, in a cell the prune buttons patch.
@@ -161,10 +160,14 @@ fn server_block(base: &str, row: &ServerRow, can_update: bool) -> Markup {
 					(number_input("Cache size (MB)", &signal(id, "cache"), "10240", "Pruned to this after each build. 0 keeps only what images use."))
 				}
 				div class="flex flex-wrap gap-2" {
-					button type="button" class=(button_class(Variant::Outline, Size::Sm)) disabled[!active]
-						"data-on:click"=(act("prune")) { "Prune to the size" }
-					button type="button" class=(button_class(Variant::Outline, Size::Sm)) disabled[!active]
-						"data-on:click"=(act("clear")) { "Clear the cache" }
+					(Button::new("Prune to the size")
+						.size(Size::Small)
+						.disabled(!active)
+						.attr("data-on:click", act("prune")))
+					(Button::new("Clear the cache")
+						.size(Size::Small)
+						.disabled(!active)
+						.attr("data-on:click", act("clear")))
 				}
 			} @else {
 				p class="m-0 text-sm" {
@@ -202,21 +205,21 @@ fn read_only_team(view: &TeamView) -> Markup {
 }
 
 fn team_fields(view: &TeamView) -> Markup {
+	let servers: Vec<(String, &str)> = view
+		.servers
+		.iter()
+		.filter(|r| r.server.status == ServerStatus::Active)
+		.map(|r| (r.server.id.to_string(), r.server.name.as_str()))
+		.collect();
+	let build_server = servers.iter().fold(
+		SelectField::new(Label("Build server"), "build_server")
+			.option("", "The server the app runs on"),
+		|select, (id, name)| select.option(id, name),
+	);
 	html! {
-		label class=(LABEL) {
-			"Build server"
-			select class=(SELECT) "data-bind:build_server" {
-				button { selectedcontent {} }
-				option value="" { "The server the app runs on" }
-				@for row in view.servers.iter().filter(|r| r.server.status == ServerStatus::Active) {
-					option value=(row.server.id) { (row.server.name) }
-				}
-			}
-			span class=(HELP) {
-				"Apps built from a repository are built here and sent to the server that runs them, "
-				"so a build does not slow down what is serving. An app can choose its own on its Build page."
-			}
-		}
+		(build_server
+			.help("Apps built from a repository are built here and sent to the server that runs them, so a build does not slow down what is serving. An app can choose its own on its Build page.")
+			.flag("data-bind:build_server"))
 		div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
 			(number_input("CPU cap (cores)", "build_cpu", "No cap", "What a build may use of the server that builds."))
 			(number_input("Memory cap (MB)", "build_memory", "No cap", "At least 256. Above 2048 the cap is 2048."))
@@ -242,32 +245,26 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 			}
 		}
 	};
+	let where_builds = Card::new().title("Where builds run");
+	let build_servers = Card::new().title("Build servers");
 	let body = if can_update {
 		html! {
 			form class="flex flex-col gap-6" data-signals=(initial(&view).to_string())
-				"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&base)) ")" } {
-				(card(&html! {
-					(card_heading("Where builds run", Some("Applies from the next deploy.")))
-					(card_content(&html! { div class="flex flex-col gap-4" { (team_fields(&view)) } }))
-				}))
-				(card(&html! {
-					(card_heading("Build servers", Some("How many builds a server runs and how much cache it keeps.")))
-					(card_content(&servers))
-				}))
+				method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&base)) ")" } {
+				(where_builds
+					.description("Applies from the next deploy.")
+					.body(html! { div class="flex flex-col gap-4" { (team_fields(&view)) } }))
+				(build_servers
+					.description("How many builds a server runs and how much cache it keeps.")
+					.body(servers))
 				(save_bar(&names))
 			}
 		}
 	} else {
 		html! {
 			div class="flex flex-col gap-6" {
-				(card(&html! {
-					(card_heading("Where builds run", None))
-					(card_content(&read_only_team(&view)))
-				}))
-				(card(&html! {
-					(card_heading("Build servers", None))
-					(card_content(&servers))
-				}))
+				(where_builds.body(read_only_team(&view)))
+				(build_servers.body(servers))
 			}
 		}
 	};

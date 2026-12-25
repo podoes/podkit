@@ -5,13 +5,14 @@
 //! Every name, label and variable goes through maud, which escapes it; nothing user-made is
 //! ever `PreEscaped`. A secret is never here: the graph holds the names of env vars only.
 
-use maud::{Markup, html};
+use chadcn::{Attributes, Icon, Id, Label};
+use chadcn_components::button::{Button, IconButton, Size, Variant};
+use chadcn_components::dialog::Dialog;
+use chadcn_components::icon as icons;
+use maud::{Markup, Render, html};
 
 use super::batch;
-use crate::components::{
-	LogoSize, Priority, Size, Tone, Variant, badge, button_class, dialog, dialog_cancel,
-	dialog_open_button, icon, image_logo, table,
-};
+use crate::components::{LogoSize, Priority, Tone, badge, glyph, icon, image_logo, kbd, table};
 use crate::pages::apps::app_url;
 use crate::pages::projects::cards::{in_flight, resource_logo, status_badge, status_data};
 use crate::sse::js_string;
@@ -148,19 +149,29 @@ impl<'a> Cx<'a> {
 	}
 }
 
+/// The canvas's own drawings that sit on chadcn's buttons.
+const PLUG: Icon = Icon::new(
+	r#"<path d="M12 22v-5" /><path d="M9 8V2" /><path d="M15 8V2" /><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>"#,
+);
+const ZOOM_LESS: Icon =
+	Icon::new(r#"<circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /><path d="M8 11h6"/>"#);
+const ZOOM_FOCUS: Icon = Icon::new(
+	r#"<circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /><path d="M11 8v6" /><path d="M8 11h6"/>"#,
+);
+const FIT: Icon = Icon::new(
+	r#"<path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M21 8V5a2 2 0 0 0-2-2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" /><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>"#,
+);
+
 /// The inline symbols the canvas needs beyond the shared sprite.
 pub fn sprite() -> Markup {
 	html! {
 		svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false" {
 			defs {
 				symbol id="cv-arrow" viewBox="0 0 24 24" { path d="M5 12h14" {} path d="m12 5 7 7-7 7" {} }
-				symbol id="cv-fit" viewBox="0 0 24 24" { path d="M8 3H5a2 2 0 0 0-2 2v3" {} path d="M21 8V5a2 2 0 0 0-2-2h-3" {} path d="M3 16v3a2 2 0 0 0 2 2h3" {} path d="M16 21h3a2 2 0 0 0 2-2v-3" {} }
 				symbol id="cv-list" viewBox="0 0 24 24" { path d="M3 12h.01" {} path d="M3 18h.01" {} path d="M3 6h.01" {} path d="M8 12h13" {} path d="M8 18h13" {} path d="M8 6h13" {} }
 				symbol id="cv-plug" viewBox="0 0 24 24" { path d="M12 22v-5" {} path d="M9 8V2" {} path d="M15 8V2" {} path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" {} }
 				symbol id="cv-ban" viewBox="0 0 24 24" { circle cx="12" cy="12" r="10" {} path d="m4.9 4.9 14.2 14.2" {} }
 				symbol id="cv-unlink" viewBox="0 0 24 24" { path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71" {} path d="m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71" {} path d="M8 2v3" {} path d="M2 8h3" {} path d="M16 19v3" {} path d="M19 16h3" {} }
-				symbol id="cv-zoom-focus" viewBox="0 0 24 24" { circle cx="11" cy="11" r="8" {} path d="m21 21-4.3-4.3" {} path d="M11 8v6" {} path d="M8 11h6" {} }
-				symbol id="cv-zoom-less" viewBox="0 0 24 24" { circle cx="11" cy="11" r="8" {} path d="m21 21-4.3-4.3" {} path d="M8 11h6" {} }
 			}
 		}
 	}
@@ -255,8 +266,12 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 			data-preserve-attr=[flip.then_some("style data-x data-y")] {
 			span class="ui-cv-ic" { (node_logo(n)) }
 			a class="ui-cv-open" href=(c.node_href(n.key)) aria-describedby={ "d-" (id) } { (n.name) }
-			button type="button" class={ (button_class(Variant::Ghost, Size::Icon)) " ui-button-sm ui-cv-more" } tabindex="-1"
-				aria-label={ "Actions for " (n.name) } aria-haspopup="menu" { (icon("ellipsis")) }
+			(IconButton::new(Label(&format!("Actions for {}", n.name)), icons::ELLIPSIS)
+				.variant(Variant::Ghost)
+				.size(Size::Small)
+				.class("ui-cv-more")
+				.attr("tabindex", "-1")
+				.attr("aria-haspopup", "menu"))
 			span class="ui-cv-sub" id={ "d-" (id) } { span class="sr-only" { (desc) } (n.detail) }
 			@if let Some(net) = n.frame_net() {
 				span class="ui-cv-tag" title=(net.label) { span class="sr-only" { "Network " } (net.label) }
@@ -417,8 +432,10 @@ pub fn world(c: &Cx<'_>, flip: &[NodeKey]) -> Markup {
 							h3 class="ui-cv-env-t" { a href=(c.env_href(&env.slug)) { (env.name) } }
 							span class="ui-cv-env-s" id={ "cv-es-" (env.id) } { (env_summary(c.graph, env.id)) }
 						}
-						button type="button" class={ (button_class(Variant::Ghost, Size::Icon)) " ui-button-sm ui-cv-env-zoom" }
-							aria-label={ "Zoom to " (env.name) } { (cv_icon("zoom-focus")) }
+						(IconButton::new(Label(&format!("Zoom to {}", env.name)), ZOOM_FOCUS)
+							.variant(Variant::Ghost)
+							.size(Size::Small)
+							.class("ui-cv-env-zoom"))
 					}
 				}
 			}
@@ -527,8 +544,12 @@ fn connection(c: &Cx<'_>, e: &Edge, mark: Mark, outgoing: bool) -> Markup {
 			}
 			// A domain has to point somewhere: it is moved or deleted, never disconnected.
 			@if c.can_wire && mark != Mark::Removed && e.kind != EdgeKind::Route {
-				button type="button" class={ (button_class(Variant::Outline, Size::Sm)) " ui-cv-off" }
-					aria-haspopup="dialog" aria-label={ "Disconnect " (name) } "data-on:click"=(unlink) { "Disconnect" }
+				(Button::new("Disconnect")
+					.size(Size::Small)
+					.class("ui-cv-off")
+					.attr("aria-haspopup", "dialog")
+					.attr("aria-label", format_args!("Disconnect {name}"))
+					.attr("data-on:click", &unlink))
 			}
 		}
 	}
@@ -607,15 +628,17 @@ fn inspect(c: &Cx<'_>, n: &Node, hidden: bool) -> Markup {
 			}
 			div class="ui-cv-insp-a" {
 				@if !free.is_empty() {
-					button type="button" class={ (button_class(Variant::Outline, Size::Md)) " ui-cv-narrow" }
-						aria-haspopup="dialog" "data-on:click"=(pick) { (cv_icon("plug")) "Connect\u{2026}" }
+					(Button::new("Connect\u{2026}")
+						.icon(PLUG)
+						.class("ui-cv-narrow")
+						.attr("aria-haspopup", "dialog")
+						.attr("data-on:click", &pick))
 				}
 				@if c.can_wire && n.key.kind == ResourceKind::Application {
-					a class=(button_class(Variant::Outline, Size::Md)) href={ (c.node_href(n.key)) "/domains" } {
-						(icon("globe")) "Add domain"
-					}
+					(Button::link("Add domain", &format!("{}/domains", c.node_href(n.key)))
+						.icon(glyph("globe")))
 				}
-				a class=(button_class(Variant::Outline, Size::Md)) href=(c.node_href(n.key)) { "Open " (n.name) }
+				(Button::link(&format!("Open {}", n.name), &c.node_href(n.key)))
 			}
 		}
 	}
@@ -695,10 +718,12 @@ fn list_row(c: &Cx<'_>, n: &Node, flip: bool) -> Vec<Markup> {
 		},
 		html! {
 			@if c.can_wire && !targets.is_empty() {
-				button type="button" class=(button_class(Variant::Outline, Size::Sm)) aria-haspopup="dialog"
-					aria-label={ "Connect " (n.name) " to…" } "data-on:click"=(pick) {
-					(cv_icon("plug")) span { "Connect…" }
-				}
+				(Button::new("Connect…")
+					.size(Size::Small)
+					.icon(PLUG)
+					.attr("aria-haspopup", "dialog")
+					.attr("aria-label", format_args!("Connect {} to…", n.name))
+					.attr("data-on:click", &pick))
 			}
 		},
 	]
@@ -732,40 +757,45 @@ pub fn list(c: &Cx<'_>, flip: &[NodeKey]) -> Markup {
 /// Above the map: the Map | Table switch, then what only the map has.
 fn toolbar(c: &Cx<'_>) -> Markup {
 	let toggle = |key: &str, label: &str, on: bool| {
-		html! {
-			button type="button" class=(button_class(Variant::Outline, Size::Md)) aria-pressed=(on) data-cv-toggle=(key) {
-				span { (label) ": " span data-cv-word { @if on { "on" } @else { "off" } } }
-			}
-		}
+		let word = if on { "on" } else { "off" };
+		// The script rewrites the word alone; the button's gap stands for the space.
+		Button::new(label)
+			.trailing(html! { span data-cv-word { (word) } })
+			.attr("aria-pressed", on)
+			.attr("data-cv-toggle", key)
+			.render()
 	};
 	html! {
 		div class="ui-cv-bar" role="toolbar" aria-label="Canvas tools" {
-			div class="ui-tabs" role="radiogroup" aria-label="View" {
+			div class="cn-tabs" role="radiogroup" aria-label="View" {
 				input type="radio" name="cvv" id="cv-v-canvas" value="canvas" checked;
-				label for="cv-v-canvas" class="ui-tab" { "Map" }
+				label for="cv-v-canvas" class="cn-tab" { "Map" }
 				input type="radio" name="cvv" id="cv-v-list" value="list";
-				label for="cv-v-list" class="ui-tab" { "List" }
+				label for="cv-v-list" class="cn-tab" { "List" }
 			}
 			@if c.can_move {
-				(dialog_open_button("cv-tidy", &button_class(Variant::Outline, Size::Md), &html! { span { "Tidy" } }))
+				(Button::new("Tidy").opens(TIDY_DIALOG))
 			}
 			span class="ui-cv-tools" {
-				(toggle("labels", "Link labels", false))
-				(toggle("nets", "Networks", true))
+				(toggle("labels", "Link labels:", false))
+				(toggle("nets", "Networks:", true))
 				@if c.can_wire {
-					button type="button" class=(button_class(Variant::Outline, Size::Md)) aria-pressed="false" data-cv-connect {
-						(cv_icon("plug")) span { "Connect" }
-					}
+					(Button::new("Connect")
+						.icon(PLUG)
+						.attr("aria-pressed", "false")
+						.flag("data-cv-connect"))
 				}
 				span class="ui-cv-hint" id="cv-keys" {
 					@if c.can_wire { "Drag from a handle to connect " }
-					kbd class="ui-kbd" { "Ctrl" } "+ scroll to zoom"
-					@if c.can_move { " " kbd class="ui-kbd" { "Alt" } "+ arrows to move" }
+					(kbd("Ctrl")) "+ scroll to zoom"
+					@if c.can_move { " " (kbd("Alt")) "+ arrows to move" }
 				}
 			}
 		}
 	}
 }
+
+const TIDY_DIALOG: Id<'static> = Id::new("cv-tidy");
 
 /// Tidy asks first: the places it forgets are the whole team's.
 fn tidy_dialog(c: &Cx<'_>) -> Markup {
@@ -777,29 +807,35 @@ fn tidy_dialog(c: &Cx<'_>) -> Markup {
 		"el.closest('dialog').close(); @delete({})",
 		js_string(&c.url("/positions"))
 	);
-	dialog(
-		"cv-tidy",
-		"Tidy the canvas?",
-		Some(&format!(
+	Dialog::new(TIDY_DIALOG, "Tidy the canvas?")
+		.description(&format!(
 			"Forgets where nodes were placed in {whose} and goes back to the computed layout. It changes the map for the whole team."
-		)),
-		&html! {},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { span { "Cancel" } }))
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) data-cv-tidy "data-on:click"=(confirm) { "Tidy" }
-		},
-	)
+		))
+		.footer(html! {
+			(Button::new("Cancel").closes(TIDY_DIALOG))
+			(Button::new("Tidy")
+				.variant(Variant::DangerSolid)
+				.flag("data-cv-tidy")
+				.attr("data-on:click", &confirm))
+		})
+		.render()
 }
 
 /// The zoom controls, floating over the map's lower left corner.
 fn zoom() -> Markup {
-	let class = format!("{} ui-button-sm", button_class(Variant::Ghost, Size::Icon));
+	let button = |label: &str, icon, how: &str| {
+		IconButton::new(Label(label), icon)
+			.variant(Variant::Ghost)
+			.size(Size::Small)
+			.attr("data-cv-zoom", how)
+			.render()
+	};
 	html! {
 		div class="ui-cv-zoom" role="group" aria-label="Zoom" {
-			button type="button" class=(class) data-cv-zoom="out" aria-label="Zoom out" { (cv_icon("zoom-less")) }
+			(button("Zoom out", ZOOM_LESS, "out"))
 			output id="cv-zoom-out" aria-label="Zoom level" { "100%" }
-			button type="button" class=(class) data-cv-zoom="in" aria-label="Zoom in" { (cv_icon("zoom-focus")) }
-			button type="button" class=(class) data-cv-zoom="fit" aria-label="Fit to screen" { (cv_icon("fit")) }
+			(button("Zoom in", ZOOM_FOCUS, "in"))
+			(button("Fit to screen", FIT, "fit"))
 		}
 	}
 }
@@ -882,7 +918,7 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 				@if c.can_wire {
 					div class="ui-cv-linking" id="cv-linking" hidden {
 						span {}
-						button type="button" class=(button_class(Variant::Outline, Size::Sm)) data-cv-cancel { "Cancel" }
+						(Button::new("Cancel").size(Size::Small).flag("data-cv-cancel"))
 					}
 				}
 				(zoom())
@@ -914,7 +950,7 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 			(list(c, &[]))
 		}
 		div id="cv-pop" class="ui-cv-pop" popover aria-label="Connect resources" {}
-		div id="cv-menu" class="ui-menu" popover {}
+		div id="cv-menu" class="cn-menu" popover {}
 		(poll(c))
 		(sprite())
 	}

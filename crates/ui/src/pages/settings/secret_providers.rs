@@ -11,16 +11,20 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, IconButton, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::{Checkbox, RadioCards};
+use chadcn_components::field::{Input as TextInput, InputKind, PasswordField, SelectField};
+use chadcn_components::icon as glyph;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::frame::{head, settings_body_with, settings_crumbs};
-use crate::components::{
-	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, SELECT, Size, Variant, button_class, card, card_content,
-	card_heading, code_block, dialog, empty_state, grid_main, icon, radio_card, radio_cards, table,
-};
+use crate::act;
+use crate::components::{Confirm, code_block, empty_state, grid_main, icon, table};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::sse::js_string;
@@ -68,6 +72,8 @@ pub fn router() -> Router<AppState> {
 pub(crate) fn url(team: TeamId) -> String {
 	format!("/teams/{team}/settings/secret-providers")
 }
+
+const DELETE_DIALOG: Id<'static> = Id::new("secret-delete");
 
 /// A project of the team with its environments: what a provider can be assigned to.
 type Places = Vec<(ProjectId, String, Vec<(EnvironmentId, String)>)>;
@@ -175,16 +181,23 @@ fn rows(
 				html! {
 					div class="flex gap-1 justify-end" {
 						@if can_update {
-							button type="button" class=(button_class(Variant::Ghost, Size::Sm))
-								aria-label={ "Test " (name) }
-								"data-on:click"=(format!("@post({})", js_string(&format!("{base}/{id}/test")))) { "Test" }
-							a class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Edit " (name) }
-								href={ (base) "?edit=" (id) "#secret-form" } { (icon("pencil")) }
+							(Button::new("Test")
+								.variant(Variant::Ghost)
+								.size(Size::Small)
+								.attr("aria-label", format_args!("Test {name}"))
+								.attr("data-on:click", format_args!("@post({})", js_string(&format!("{base}/{id}/test")))))
+							// An icon-only link: `IconButton` is only a button.
+							(Button::link("", &format!("{base}?edit={id}#secret-form"))
+								.variant(Variant::Ghost)
+								.class("cn-button-square")
+								.trailing(icon("pencil"))
+								.attr("aria-label", format_args!("Edit {name}")))
 						}
 						@if can_delete {
-							button type="button" class=(button_class(Variant::Ghost, Size::Icon))
-								aria-label={ "Delete " (name) } command="show-modal" commandfor="secret-delete"
-								aria-haspopup="dialog" "data-on:click"=(ask) { (icon("trash-2")) }
+							(IconButton::new(Label(&format!("Delete {name}")), glyph::TRASH)
+								.variant(Variant::Ghost)
+								.opens(DELETE_DIALOG)
+								.attr("data-on:click", &ask))
 						}
 					}
 				},
@@ -193,29 +206,27 @@ fn rows(
 		.collect()
 }
 
-fn text_field(label: &str, signal: &str, placeholder: &str) -> Markup {
-	html! {
-		label class=(LABEL) {
-			(label)
-			input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false"
-				placeholder=(placeholder) data-bind=(signal);
-		}
-	}
+fn text_field<'a>(label: &'a str, signal: &'a str, placeholder: &'a str) -> TextInput<'a> {
+	TextInput::new(Label(label), signal)
+		.autocomplete("off")
+		.placeholder(placeholder)
+		.class("font-mono")
+		.attr("spellcheck", "false")
+		.attr("data-bind", signal)
 }
 
 fn assignments(places: &Places) -> Markup {
 	let check = |key: String, label: &str, id: String| {
-		html! {
-			div class="ui-check-row" {
-				input id=(id) type="checkbox" class="ui-checkbox" data-bind={ "used." (key) };
-				label for=(id) { (label) }
-			}
-		}
+		let signal = format!("used.{key}");
+		Checkbox::new(Label(label), &signal)
+			.id(&id)
+			.attr("data-bind", &signal)
+			.render()
 	};
 	html! {
 		fieldset class="flex flex-col gap-2" {
 			legend class="text-sm font-medium" { "Where it may be used" }
-			p class="ui-hint" { "A provider with nothing ticked here is usable nowhere." }
+			p class="cn-help" { "A provider with nothing ticked here is usable nowhere." }
 			@if places.is_empty() { p class="text-sm text-muted-foreground" { "The team has no project yet." } }
 			@for (project, name, environments) in places {
 				(check(format!("p{project}"), &format!("{name}: every environment"), format!("use-p{project}")))
@@ -229,6 +240,36 @@ fn assignments(places: &Places) -> Markup {
 	}
 }
 
+/// The credential, under the name the chosen kind and sign-in give it. A label is plain
+/// text, so there is one field for each, all bound to the same signal.
+fn credential(edit: Option<&View>) -> Markup {
+	// The one the form starts with, so nothing flashes before the scripts run.
+	let first = match edit {
+		Some(v) if v.provider.kind == Kind::Infisical => "credential-client",
+		Some(v) if v.config.role_id.is_empty() => "credential-token",
+		_ => "credential-secret",
+	};
+	let field = |id: &str, label: &str, shown: &str| {
+		let mut field = PasswordField::new(Label(label), "credential")
+			.id(id)
+			.new_password()
+			.class("font-mono")
+			.attr("spellcheck", "false")
+			.flag("data-bind:credential");
+		if edit.is_some() {
+			field = field.help("Leave empty to keep the stored one. It is removed when the address or the way to sign in changes.");
+		}
+		html! {
+			div "data-show"=(shown) style=[(id != first).then_some("display: none")] { (field) }
+		}
+	};
+	html! {
+		(field("credential-client", "Client secret", "$kind == 'infisical'"))
+		(field("credential-secret", "Secret ID", "$kind != 'infisical' && $auth == 'approle'"))
+		(field("credential-token", "Token", "$kind != 'infisical' && $auth != 'approle'"))
+	}
+}
+
 fn form(team: TeamId, places: &Places, edit: Option<&View>) -> Markup {
 	let base = url(team);
 	let target = edit.map_or_else(|| base.clone(), |v| format!("{base}/{}", v.provider.id));
@@ -238,75 +279,75 @@ fn form(team: TeamId, places: &Places, edit: Option<&View>) -> Markup {
 		|| "New provider".to_owned(),
 		|v| format!("Edit {}", v.provider.name),
 	);
-	card(&html! {
-		(card_heading(&title, None))
-		(card_content(&html! {
-			form id="secret-form" class="flex flex-col gap-4" "data-on:submit"=(save) {
-				label class=(LABEL) {
-					"Name"
-					input class=(INPUT) type="text" required maxlength="60" pattern="[A-Za-z0-9_-]+"
-						placeholder="vault" autocomplete="off" "data-bind:name";
-					span class="ui-hint" { "References are written with it: letters, digits, _ and -." }
+	let body = html! {
+		// `method="post"` keeps the credential out of the address bar if the form is sent
+		// before the scripts run.
+		form id="secret-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
+			(TextInput::new(Label("Name"), "name")
+				.placeholder("vault")
+				.autocomplete("off")
+				.required()
+				.help("References are written with it: letters, digits, _ and -.")
+				.attr("maxlength", 60)
+				.attr("pattern", "[A-Za-z0-9_-]+")
+				.flag("data-bind:name"))
+			(RadioCards::new(Label("Kind"), "kind")
+				.hide_label()
+				.card("vault", "Vault", "KV v2, AppRole or token.")
+				.card("openbao", "OpenBao", "Same API as Vault.")
+				.card("infisical", "Infisical", "Machine identity.")
+				.attr("data-bind", "kind"))
+			(TextInput::new(Label("Address"), "url")
+				.kind(InputKind::Url)
+				.autocomplete("off")
+				.placeholder("https://vault.lan:8200")
+				.help(html! { span "data-show"="$kind == 'infisical'" style="display: none" { "Empty for Infisical Cloud." } })
+				.class("font-mono")
+				.attr("spellcheck", "false")
+				.flag("data-bind:url"))
+			div class="flex flex-col gap-4" "data-show"="$kind != 'infisical'" {
+				(SelectField::new(Label("Sign in with"), "auth")
+					.option("approle", "AppRole")
+					.option("token", "Token")
+					.flag("data-bind:auth"))
+				div "data-show"="$auth == 'approle'" { (text_field("Role ID", "role_id", "")) }
+				div class="ui-pair" {
+					(text_field("Mount", "mount", "secret"))
+					(text_field("Prefix", "prefix", "podkit"))
 				}
-				(radio_cards("Kind", &html! {
-					(radio_card("kind", "vault", "Vault", Some("KV v2, AppRole or token."), false, Some("kind")))
-					(radio_card("kind", "openbao", "OpenBao", Some("Same API as Vault."), false, Some("kind")))
-					(radio_card("kind", "infisical", "Infisical", Some("Machine identity."), false, Some("kind")))
-				}))
-				label class=(LABEL) {
-					"Address"
-					input class={ (INPUT) " font-mono" } type="url" autocomplete="off" spellcheck="false"
-						placeholder="https://vault.lan:8200" "data-bind:url";
-					span class="ui-hint" "data-show"="$kind == 'infisical'" style="display: none" { "Empty for Infisical Cloud." }
+				(text_field("Namespace", "namespace", ""))
+			}
+			div class="flex flex-col gap-4" "data-show"="$kind == 'infisical'" style="display: none" {
+				div class="ui-pair" {
+					(text_field("Client ID", "client_id", ""))
+					(text_field("Project ID", "project_id", ""))
 				}
-				div class="flex flex-col gap-4" "data-show"="$kind != 'infisical'" {
-					label class=(LABEL) {
-						"Sign in with"
-						select class=(SELECT) "data-bind:auth" {
-							option value="approle" { "AppRole" }
-							option value="token" { "Token" }
-						}
-					}
-					div "data-show"="$auth == 'approle'" { (text_field("Role ID", "role_id", "")) }
-					div class="ui-pair" {
-						(text_field("Mount", "mount", "secret"))
-						(text_field("Prefix", "prefix", "podkit"))
-					}
-					(text_field("Namespace", "namespace", ""))
-				}
-				div class="flex flex-col gap-4" "data-show"="$kind == 'infisical'" style="display: none" {
-					div class="ui-pair" {
-						(text_field("Client ID", "client_id", ""))
-						(text_field("Project ID", "project_id", ""))
-					}
-					div class="ui-pair" {
-						(text_field("Environment", "environment", "prod"))
-						(text_field("Folder", "path", "/"))
-					}
-				}
-				label class=(LABEL) {
-					span "data-text"="$kind == 'infisical' ? 'Client secret' : $auth == 'approle' ? 'Secret ID' : 'Token'" { "Secret ID" }
-					input class={ (INPUT) " font-mono" } type="password" autocomplete="new-password" spellcheck="false" "data-bind:credential";
-					@if edit.is_some() {
-						span class="ui-hint" { "Leave empty to keep the stored one. It is removed when the address or the way to sign in changes." }
-					}
-				}
-				(assignments(places))
-				(form_error())
-				p class="text-sm" role="status" "data-show"="$_note" "data-text"="$_note" style="display: none" {}
-				div class="ui-actions justify-end" {
-					@if edit.is_some() {
-						a class=(BUTTON_OUTLINE) href=(base) { "Cancel" }
-					}
-					button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(test)
-						"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Test" }
-					button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-						@if edit.is_some() { "Save changes" } @else { "Add provider" }
-					}
+				div class="ui-pair" {
+					(text_field("Environment", "environment", "prod"))
+					(text_field("Folder", "path", "/"))
 				}
 			}
-		}))
-	})
+			(credential(edit))
+			(assignments(places))
+			(form_error())
+			p class="text-sm" role="status" "data-show"="$_note" "data-text"="$_note" style="display: none" {}
+			div class="ui-actions justify-end" {
+				@if edit.is_some() {
+					(Button::link("Cancel", &base))
+				}
+				(Button::new("Test")
+					.attr("data-on:click", &test)
+					.flag("data-indicator:_busy")
+					.attr("data-attr:disabled", "$_busy"))
+				(Button::new(if edit.is_some() { "Save changes" } else { "Add provider" })
+					.variant(Variant::Primary)
+					.submit()
+					.flag("data-indicator:_busy")
+					.attr("data-attr:disabled", "$_busy"))
+			}
+		}
+	};
+	Card::new().title(&title).body(body).render()
 }
 
 fn reference_card(team: TeamId, views: &[View]) -> Markup {
@@ -314,57 +355,51 @@ fn reference_card(team: TeamId, views: &[View]) -> Markup {
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{}/check", url(team)))
 	);
-	card(&html! {
-		(card_heading("Check a reference", Some("Says whether the secret is there. The value is never shown.")))
-		(card_content(&html! {
-			form class="flex flex-col gap-3" "data-on:submit"=(post) {
-				label class=(LABEL) {
-					"Provider"
-					select class=(SELECT) required "data-bind:ref_provider" {
-						option value="" { "Pick a provider" }
-						@for v in views { option value=(v.provider.id) { (v.provider.name) } }
-					}
-				}
-				(text_field("Reference", "ref_text", "payments/stripe:key"))
-				div class="ui-actions justify-end" {
-					button type="submit" class=(BUTTON_OUTLINE) { "Check" }
-				}
-				p id="secret-check" role="status" {}
+	let ids: Vec<String> = views.iter().map(|v| v.provider.id.to_string()).collect();
+	let provider = ids.iter().zip(views).fold(
+		SelectField::new(Label("Provider"), "ref_provider").option("", "Pick a provider"),
+		|select, (id, v)| select.option(id, &v.provider.name),
+	);
+	let body = html! {
+		form class="flex flex-col gap-3" method="post" "data-on:submit"=(post) {
+			(provider.required().flag("data-bind:ref_provider"))
+			(text_field("Reference", "ref_text", "payments/stripe:key"))
+			div class="ui-actions justify-end" {
+				(Button::new("Check").submit())
 			}
-		}))
-	})
+			p id="secret-check" role="status" {}
+		}
+	};
+	Card::new()
+		.title("Check a reference")
+		.description("Says whether the secret is there. The value is never shown.")
+		.body(body)
+		.render()
 }
 
 fn how_to_use() -> Markup {
-	card(&html! {
-		(card_heading("How to use it", None))
-		(card_content(&html! {
+	Card::new()
+		.title("How to use it")
+		.body(html! {
 			p class="text-sm text-muted-foreground" { "In any variable:" }
 			(code_block("secret references", "${{secret.vault.payments/stripe:key}}\n${{secret.infisical.SMTP_PASSWORD}}"))
-			p class="ui-hint" {
+			p class="cn-help" {
 				"Vault and OpenBao: path:field, or path:field@3 for one version. Infisical: NAME or folder/NAME. A secret is fetched at deploy. If it changes later, the app's Variables tab says the deployed value is out of date."
 			}
-		}))
-	})
+		})
+		.render()
 }
 
 fn delete_dialog(team: TeamId) -> Markup {
-	let action = format!(
-		"@post({} + $_del_id + '/delete')",
-		js_string(&format!("{}/", url(team)))
-	);
-	dialog(
-		"secret-delete",
+	Confirm::new(
+		DELETE_DIALOG.as_str(),
 		"Delete this secret provider?",
-		Some("Variables that reference it fail at their next deploy."),
-		&html! { p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" } },
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action) { "Delete provider" }
-		},
+		"Delete provider",
+		act::post_row(&url(team), "_del_id", "delete"),
 	)
+	.description("Variables that reference it fail at their next deploy.")
+	.body(html! { p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" } })
+	.render()
 }
 
 #[derive(Deserialize)]
@@ -395,8 +430,7 @@ async fn page(
 
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(signals(&places, edit).to_string()) {
-			(card(&html! {
-				(card_heading("Providers", None))
+			(Card::new().title("Providers").body(html! {
 				@if views.is_empty() {
 					(empty_state(
 						"key-round",
@@ -405,14 +439,12 @@ async fn page(
 						None,
 					))
 				} @else {
-					div class="ui-card-b" {
-						(table(
-							"secret-table",
-							"Secret providers",
-							&["Provider", "Kind", "Address", "Auth", "Check", "Used by", ""],
-							&rows(team, &views, &used, can_update, can_delete),
-						))
-					}
+					(table(
+						"secret-table",
+						"Secret providers",
+						&["Provider", "Kind", "Address", "Auth", "Check", "Used by", ""],
+						&rows(team, &views, &used, can_update, can_delete),
+					))
 				}
 			}))
 			(grid_main(&html! {
@@ -425,9 +457,10 @@ async fn page(
 			@if can_delete { (delete_dialog(team)) }
 		}
 	};
-	let add = html! {
-		a class=(BUTTON) href={ (url(team)) "#secret-form" } { (icon("plus")) "Add provider" }
-	};
+	let add = Button::link("Add provider", &format!("{}#secret-form", url(team)))
+		.variant(Variant::Primary)
+		.icon(glyph::PLUS)
+		.render();
 	let (title, lede) = head(&ctx);
 	Ok(app_page(
 		&ctx,
@@ -777,11 +810,12 @@ async fn suggest(
 		ul id={ (input) "-suggest" } class="flex flex-wrap gap-1" aria-label="Reference suggestions" {
 			@for (label, text) in &found {
 				li {
-					button type="button" class=(button_class(Variant::Outline, Size::Sm))
-						"data-on:click"=(format!(
+					(Button::new(label)
+						.size(Size::Small)
+						.attr("data-on:click", format_args!(
 							"${signal} = ${signal}.slice(0, ${signal}.lastIndexOf('{{{{') + 2) + {}; const t = document.getElementById('{input}'); t.focus(); t.value = ${signal}; t.dispatchEvent(new Event('input', {{bubbles: true}}))",
 							js_string(text)
-						)) { (label) }
+						)))
 				}
 			}
 		}

@@ -9,6 +9,9 @@ use axum::Router;
 use axum::extract::{DefaultBodyLimit, Multipart, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::card::Card;
+use chadcn_components::field::{Input, InputKind};
 use datastar::axum::ReadSignals;
 use maud::html;
 use serde::Deserialize;
@@ -16,8 +19,7 @@ use serde_json::json;
 use tower_cookies::Cookies;
 
 use crate::components::{
-	AvatarField, INPUT, LABEL, Tone, avatar_field, card, card_content, card_heading, save_bar,
-	save_bar_saved, user_avatar_lg,
+	AvatarField, Tone, avatar_field, save_bar, save_bar_saved, user_avatar_lg,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
@@ -65,9 +67,10 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 	let signals = json!({ "pname": ctx.user.name, "_error": "", "_busy": false }).to_string();
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(signals) {
-			(card(&html! {
-				(card_heading("You", Some("Teammates see your picture and name in the sidebar and the members list.")))
-				(card_content(&html! {
+			(Card::new()
+				.title("You")
+				.description("Teammates see your picture and name in the sidebar and the members list.")
+				.body(html! {
 					(avatar_field(&AvatarField {
 						id: "account-picture",
 						subject: "account",
@@ -75,22 +78,22 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 						action: &format!("{base}/avatar"),
 						remove_action: ctx.user.avatar.is_some().then_some(remove.as_str()),
 					}))
-					form class="ui-pref-list" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&base)) ")" } {
-						label class=(LABEL) {
-							"Name"
-							input class=(INPUT) type="text" required maxlength="60" autocomplete="name" "data-bind:pname";
-						}
-						div class="ui-field-group" {
-							label class=(LABEL) for="account-email" { "Email" }
-							input id="account-email" class=(INPUT) type="email" readonly value=(email) aria-describedby="account-email-why";
-							p id="account-email-why" class="ui-hint" {
-								"It is how you sign in. podkit cannot change it yet, because it has no way to confirm that a new address is yours."
-							}
-						}
+					form class="ui-pref-list" method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&base)) ")" } {
+						(Input::new(Label("Name"), "pname")
+							.id("account-name")
+							.autocomplete("name")
+							.required()
+							.attr("maxlength", 60)
+							.flag("data-bind:pname"))
+						(Input::new(Label("Email"), "email")
+							.id("account-email")
+							.kind(InputKind::Email)
+							.value(&email)
+							.help("It is how you sign in. podkit cannot change it yet, because it has no way to confirm that a new address is yours.")
+							.flag("readonly"))
 						(save_bar(&["pname"]))
 					}
 				}))
-			}))
 			(appearance_card(&ctx, Back::Account))
 		}
 	};

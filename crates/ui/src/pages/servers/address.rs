@@ -6,13 +6,16 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::Button;
+use chadcn_components::field::Input;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::detail_url;
-use crate::components::{BUTTON_OUTLINE, INPUT, LABEL};
+use crate::components::signal_error;
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -51,19 +54,24 @@ pub fn section(ctx: &TeamCtx, server: &Server) -> Markup {
 					"from anywhere else and no uptime check is made for them."
 				}
 			}
-			form class="flex max-w-md flex-col gap-4" "data-on:submit"=(post) {
+			form class="flex max-w-md flex-col gap-4" method="post" "data-on:submit"=(post) {
 				fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
 					legend class="ui-visually-hidden" { "Public address" }
-					label class=(LABEL) {
-						"IPv4 address"
-						input class={ (INPUT) " font-mono" } type="text" autocomplete="off" autocapitalize="none"
-							spellcheck="false" placeholder="203.0.113.7" "data-bind:public_address";
-					}
+					(Input::new(Label("IPv4 address"), "public_address")
+						.autocomplete("off")
+						.placeholder("203.0.113.7")
+						.class("font-mono")
+						.attr("autocapitalize", "none")
+						.attr("spellcheck", "false")
+						.flag("data-bind:public_address"))
 				}
-				p class="text-sm text-destructive" role="alert" "data-show"="$_addr_error" "data-text"="$_addr_error" style="display: none" {}
+				(signal_error("_addr_error"))
 				@if can_update {
 					div {
-						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_addr_busy" "data-attr:disabled"="$_addr_busy" { "Save" }
+						(Button::new("Save")
+							.submit()
+							.flag("data-indicator:_addr_busy")
+							.attr("data-attr:disabled", "$_addr_busy"))
 					}
 				} @else {
 					p class="text-sm text-muted-foreground" { "Only people who can update servers may change this." }

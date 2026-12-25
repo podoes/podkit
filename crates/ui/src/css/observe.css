@@ -16,3 +16,12 @@
 .ui-sec-scans > summary { min-height: 44px; cursor: pointer; }
 .ui-sec-scans:not([open]) > summary { padding-bottom: 20px; }
 .ui-sec-scans > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--r-lg); }
+
+/* A table that reaches the card's edges: the card's body takes no padding around it. */
+.cn-card-flush > .cn-card-body:has(> .ui-card-table, > .ui-card-list) { padding: 0; }
+
+/* The tiles and the folding list lay out their own content inside the card's body. */
+.ui-scan-card > .cn-card-body, .ui-sec-scans > .cn-card-body { display: contents; }
+.ui-sec-scans summary { min-height: 44px; cursor: pointer; }
+.ui-sec-scans details:not([open]) > summary { padding-bottom: 20px; }
+.ui-sec-scans summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--r-lg); }

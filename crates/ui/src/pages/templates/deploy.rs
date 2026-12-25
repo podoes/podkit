@@ -11,16 +11,18 @@ use std::collections::BTreeMap;
 
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, IconButton, Variant};
+use chadcn_components::field::{CopyField, Input, PasswordField, SelectField};
+use chadcn_components::icon as icons;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::Place;
-use crate::components::{
-	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, SELECT, Size, Variant, icon, link_button,
-	registry_choice, registry_select,
-};
+use crate::act;
+use crate::components::{registry_choice, registry_select};
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::sse::{self, js_string};
@@ -36,7 +38,7 @@ use podkit_core::state::AppState;
 use podkit_core::templates::service::{DeployInput, Deployed, Kind};
 use podkit_core::templates::{self, Loaded, VariableInfo};
 
-pub(super) const DIALOG_ID: &str = "tpl-deploy";
+pub(super) const DIALOG_ID: Id<'static> = Id::new("tpl-deploy");
 
 /// What the dialog offers to pick from.
 pub(super) struct Targets {
@@ -101,51 +103,72 @@ fn asked(vars: &[VariableInfo]) -> Vec<&VariableInfo> {
 }
 
 fn environment_field(environments: &[Environment], selected: Option<EnvironmentId>) -> Markup {
-	html! {
-		label id="tpl-env-field" class=(LABEL) {
-			"Environment"
-			select class=(SELECT) required "data-bind:environment" {
-				button { selectedcontent {} }
-				@for e in environments {
-					option value=(e.id.0) selected[Some(e.id) == selected] { (e.name) }
-				}
-			}
-		}
+	let choices: Vec<(String, &str)> = environments
+		.iter()
+		.map(|e| (e.id.0.to_string(), e.name.as_str()))
+		.collect();
+	let selected = selected.map(|e| e.0.to_string());
+	let mut select = choices.iter().fold(
+		SelectField::new(Label("Environment"), "tpl-environment")
+			.required()
+			.flag("data-bind:environment"),
+		|select, (value, name)| select.option(value, name),
+	);
+	if let Some(selected) = &selected {
+		select = select.selected(selected);
 	}
+	// The wrapper is what a change of project patches.
+	html! { div id="tpl-env-field" { (select) } }
 }
 
 fn var_field(i: usize, v: &VariableInfo) -> Markup {
-	let title = v
+	let name = v
 		.label
 		.clone()
 		.unwrap_or_else(|| v.name.replace(['_', '-'], " "));
-	let bind = format!("v{i}");
-	let help_id = format!("tpl-var-{i}-help");
-	let placeholder = if v.kind == "domain" {
-		"Leave empty for a free hostname"
+	let title = if v.kind == "input" && !v.required {
+		format!("{name} (optional)")
 	} else {
-		""
+		name
 	};
-	html! {
-		div class="ui-field-group" {
-			label for=(format!("tpl-var-{i}")) class="ui-label" {
-				(title)
-				@if v.kind == "input" && !v.required { span class="font-normal text-muted-foreground" { " (optional)" } }
-			}
-			input id=(format!("tpl-var-{i}")) class=(INPUT)
-				type=(if v.secret { "password" } else { "text" })
-				autocomplete="off" spellcheck="false" placeholder=(placeholder)
-				required[v.kind == "input" && v.required]
-				aria-describedby=[v.description.as_ref().map(|_| help_id.as_str())]
-				"data-bind"=(bind);
-			@if let Some(d) = &v.description {
-				p id=(help_id) class="ui-hint" { (d) }
-			}
+	let (id, bind) = (format!("tpl-var-{i}"), format!("v{i}"));
+	let required = v.kind == "input" && v.required;
+	let help = (v.description.is_some() || v.secret).then(|| {
+		html! {
+			@if let Some(d) = &v.description { (d) }
 			@if v.secret {
-				p class="ui-hint" { "Stored encrypted. It is never shown again." }
+				@if v.description.is_some() { br; }
+				"Stored encrypted. It is never shown again."
 			}
 		}
+	});
+	if v.secret {
+		let mut field = PasswordField::new(Label(&title), &id)
+			.new_password()
+			.attr("spellcheck", "false")
+			.attr("data-bind", &bind);
+		if required {
+			field = field.required();
+		}
+		if let Some(help) = help {
+			field = field.help(help);
+		}
+		return field.render();
 	}
+	let mut field = Input::new(Label(&title), &id)
+		.autocomplete("off")
+		.attr("spellcheck", "false")
+		.attr("data-bind", &bind);
+	if v.kind == "domain" {
+		field = field.placeholder("Leave empty for a free hostname");
+	}
+	if required {
+		field = field.required();
+	}
+	if let Some(help) = help {
+		field = field.help(help);
+	}
+	field.render()
 }
 
 /// The starting value of every signal the dialog binds.
@@ -180,83 +203,120 @@ fn no_target(targets: &Targets) -> Option<Markup> {
 	None
 }
 
-pub(super) fn dialog(place: Place, l: &Loaded, vars: &[VariableInfo], targets: &Targets) -> Markup {
-	let t = &l.template;
-	let url = format!("/teams/{}/templates/{}/deploy", place.team, t.id);
-	let envs_url = format!("/teams/{}/templates/{}/environments", place.team, t.id);
-	let post = format!("evt.preventDefault(); @post({})", js_string(&url));
+/// The dialog's title and the line under it, with the button that closes it. The panel is one
+/// element, so a deploy with credentials can swap all of it while the dialog is open.
+fn dialog_head(title: &str, description: &str) -> Markup {
+	html! {
+		div class="cn-dialog-head" {
+			div {
+				h2 id="tpl-deploy-title" class="cn-dialog-title" { (title) }
+				p id="tpl-deploy-description" class="cn-dialog-text" { (description) }
+			}
+			(IconButton::new(Label("Close"), icons::X)
+				.variant(Variant::Ghost)
+				.closes(DIALOG_ID))
+		}
+	}
+}
+
+/// What is asked before a deploy: where it goes, its name and the template's questions.
+fn deploy_form(place: Place, t: &Loaded, vars: &[VariableInfo], targets: &Targets) -> Markup {
+	let id = &t.template.id;
+	let url = format!("/teams/{}/templates/{id}/deploy", place.team);
+	let envs_url = format!("/teams/{}/templates/{id}/environments", place.team);
+	let projects: Vec<(String, &str)> = targets
+		.projects
+		.iter()
+		.map(|p| (p.id.0.to_string(), p.name.as_str()))
+		.collect();
+	let servers: Vec<(String, &str)> = targets
+		.servers
+		.iter()
+		.map(|x| (x.id.0.to_string(), x.name.as_str()))
+		.collect();
+	let selected = targets.project.map(|p| p.0.to_string());
 	let change = format!("@get({})", js_string(&envs_url));
+	let mut project = projects.iter().fold(
+		SelectField::new(Label("Project"), "tpl-project")
+			.required()
+			.flag("autofocus")
+			.flag("data-bind:project")
+			.attr("data-on:change", &change),
+		|select, (value, name)| select.option(value, name),
+	);
+	if let Some(selected) = &selected {
+		project = project.selected(selected);
+	}
+	let server = servers.iter().fold(
+		SelectField::new(Label("Server"), "tpl-server")
+			.required()
+			.flag("data-bind:server"),
+		|select, (value, name)| select.option(value, name),
+	);
+	let questions = asked(vars);
+	html! {
+		form id="tpl-deploy-form" class="cn-dialog-body" method="post" "data-on:submit"=(act::submit(&url)) {
+			div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+				(project)
+				(environment_field(&targets.environments, targets.environment))
+				(server)
+				@if !targets.registries.is_empty() {
+					(registry_select(&targets.registries, place.team))
+				}
+				(Input::new(Label("Name"), "tpl-name")
+					.required()
+					.autocomplete("off")
+					.attr("maxlength", 60)
+					.flag("data-bind:name"))
+			}
+			@if !questions.is_empty() {
+				fieldset {
+					legend { "Variables" }
+					@for (i, v) in questions.iter().enumerate() {
+						(var_field(i, v))
+					}
+				}
+			}
+			(form_error())
+		}
+	}
+}
+
+/// A dialog written by hand, because a deploy that makes credentials swaps the panel inside it
+/// while it is open.
+pub(super) fn dialog(place: Place, l: &Loaded, vars: &[VariableInfo], targets: &Targets) -> Markup {
+	let title = format!("Deploy {}", l.template.name);
+	let description = if l.plain_app {
+		"It runs as one application on the server you pick.".to_owned()
+	} else {
+		format!(
+			"It runs as a stack of {} services on the server you pick.",
+			l.services.len()
+		)
+	};
 	let blocked = no_target(targets);
 	html! {
-		dialog id=(DIALOG_ID) class="ui-dialog ui-dialog-wide" closedby="any"
+		dialog id=(DIALOG_ID.as_str()) class="cn-dialog cn-dialog-wide" closedby="any"
 			aria-labelledby="tpl-deploy-title" aria-describedby="tpl-deploy-description"
 			"data-signals"=(signals(l, vars, targets).to_string()) {
 			div id="tpl-deploy-panel" class="ui-dlg-panel" {
-				div class="ui-dialog-head" {
-					div {
-						h2 id="tpl-deploy-title" class="ui-dialog-title" { "Deploy " (t.name) }
-						p id="tpl-deploy-description" class="ui-dialog-desc" {
-							@if l.plain_app { "It runs as one application on the server you pick." }
-							@else { "It runs as a stack of " (l.services.len()) " services on the server you pick." }
-						}
-					}
-					form method="dialog" {
-						button class="ui-icon-btn" aria-label="Close" { (icon("x")) }
-					}
-				}
+				(dialog_head(&title, &description))
 				@if let Some(blocked) = &blocked {
-					div class="ui-dialog-body" { (blocked) }
-					div class="ui-dialog-foot" {
-						form method="dialog" { button class=(BUTTON_OUTLINE) autofocus { "Close" } }
+					div class="cn-dialog-body" { (blocked) }
+					div class="cn-dialog-foot" {
+						(Button::new("Close").closes(DIALOG_ID).flag("autofocus"))
 					}
 				} @else {
-					form id="tpl-deploy-form" class="ui-dialog-body" "data-on:submit"=(post) {
-						div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-							label class=(LABEL) {
-								"Project"
-								select class=(SELECT) required autofocus "data-bind:project" "data-on:change"=(change) {
-									button { selectedcontent {} }
-									@for p in &targets.projects {
-										option value=(p.id.0) selected[Some(p.id) == targets.project] { (p.name) }
-									}
-								}
-							}
-							(environment_field(&targets.environments, targets.environment))
-							label class=(LABEL) {
-								"Server"
-								select class=(SELECT) required "data-bind:server" {
-									button { selectedcontent {} }
-									@for x in &targets.servers {
-										option value=(x.id.0) { (x.name) }
-									}
-								}
-							}
-							@if !targets.registries.is_empty() {
-								(registry_select(&targets.registries, place.team))
-							}
-							label class=(LABEL) {
-								"Name"
-								input class=(INPUT) type="text" required maxlength="60" autocomplete="off" "data-bind:name";
-							}
-						}
-						@let questions = asked(vars);
-						@if !questions.is_empty() {
-							fieldset {
-								legend { "Variables" }
-								@for (i, v) in questions.iter().enumerate() {
-									(var_field(i, v))
-								}
-							}
-						}
-						(form_error())
-					}
-					div class="ui-dialog-foot" {
-						form method="dialog" { button class=(BUTTON_OUTLINE) { "Cancel" } }
-						button type="submit" form="tpl-deploy-form" class=(BUTTON)
-							"data-indicator:_busy" "data-attr:disabled"="$_busy" {
-							span "data-show"="!$_busy" { "Deploy" }
-							span "data-show"="$_busy" style="display: none" { "Deploying" }
-						}
+					(deploy_form(place, l, vars, targets))
+					div class="cn-dialog-foot" {
+						(Button::new("Cancel").closes(DIALOG_ID))
+						(Button::new("Deploy")
+							.variant(Variant::Primary)
+							.submit()
+							.attr("form", "tpl-deploy-form")
+							.attr("data-busy-label", "Deploying")
+							.flag("data-indicator:_busy")
+							.attr("data-attr:disabled", "$_busy"))
 					}
 				}
 			}
@@ -336,35 +396,25 @@ fn target(team: TeamId, project: ProjectId, d: &Deployed) -> String {
 	}
 }
 
+/// One generated credential to sign in with, ready to copy.
+fn credential(i: usize, name: &str, value: &str) -> Markup {
+	CopyField::new(Label(name), &format!("tpl-credential-{i}"), value).render()
+}
+
 fn credentials_panel(href: &str, d: &Deployed) -> Markup {
 	html! {
 		div id="tpl-deploy-panel" class="ui-dlg-panel" {
-			div class="ui-dialog-head" {
-				div {
-					h2 id="tpl-deploy-title" class="ui-dialog-title" { (d.name) " is deploying" }
-					p id="tpl-deploy-description" class="ui-dialog-desc" {
-						"Use these to sign in. podkit shows them only now and cannot show them again."
-					}
-				}
-				form method="dialog" {
-					button class="ui-icon-btn" aria-label="Close" { (icon("x")) }
+			(dialog_head(
+				&format!("{} is deploying", d.name),
+				"Use these to sign in. podkit shows them only now and cannot show them again.",
+			))
+			div class="cn-dialog-body" {
+				@for (i, (name, value)) in d.credentials.iter().enumerate() {
+					(credential(i, name, value))
 				}
 			}
-			dl class="ui-dialog-body" {
-				@for (name, value) in &d.credentials {
-					div class="ui-field-group" {
-						dt class="ui-label" { (name) }
-						dd class="flex gap-2" {
-							input class=(INPUT) type="text" readonly value=(value) autocomplete="off" spellcheck="false"
-								aria-label=(name) "data-on:focus"="el.select()";
-							button type="button" class=(BUTTON_OUTLINE)
-								"data-on:click"="el.previousElementSibling.select(); document.execCommand('copy')" { "Copy" }
-						}
-					}
-				}
-			}
-			div class="ui-dialog-foot" {
-				(link_button(Variant::Default, Size::Md, href, &html! { "Open " (d.name) }))
+			div class="cn-dialog-foot" {
+				(Button::link(&format!("Open {}", d.name), href).variant(Variant::Primary))
 			}
 		}
 	}

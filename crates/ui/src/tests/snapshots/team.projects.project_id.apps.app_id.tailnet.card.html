@@ -1,27 +1,33 @@
 event: datastar-patch-elements
 data: elements <div id="tailnet-card">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Tailscale</h2>
+<h2 class="cn-card-title">Tailscale</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<div class="ui-check-row">
-<input id="tn-expose" type="checkbox" switch role="switch" class="ui-switch" disabled>
-<div class="min-w-0">
-<label for="tn-expose" class="ui-check-title">Expose on the tailnet</label>
-<small>Reachable at an https address from your devices on Tailscale, with no public route.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="tn-expose" name="tn-expose" type="checkbox" role="switch" aria-describedby="tn-expose-help" disabled class="cn-switch">
+<div class="cn-toggle-text">
+<label for="tn-expose" class="cn-label">Expose on the tailnet</label>
+<p id="tn-expose-help" class="cn-help">Reachable at an https address from your devices on Tailscale, with no public route.</p>
 </div>
 </div>
-<div class="ui-banner ui-banner-warn" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+</div>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+<path d="M12 9v4"/>
+<path d="M12 17h.01"/>
 </svg>
-<div class="ui-banner-body">No auth key is stored yet. Add one in Settings, then come back here.</div>
-<a href="/teams/1/settings/tailscale" class="ui-button ui-button-outline ui-button-sm">Settings → Tailscale</a>
+<div class="cn-notice-text">
+<span class="cn-sr">Warning: </span>No auth key is stored yet. Add one in Settings, then come back here.</div>
+<a data-ui="button" href="/teams/1/settings/tailscale" class="cn-button cn-button-secondary cn-button-sm">
+<span>Settings → Tailscale</span>
+</a>
 </div>
 </div>
 </div>

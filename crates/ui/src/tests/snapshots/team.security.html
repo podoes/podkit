@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -8,17 +9,20 @@
 <div class="ui-page-actions">
 <fieldset class="ui-later-set" id="scan-all" disabled aria-describedby="scan-all-why">
 <p id="scan-all-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<button type="button" class="ui-button ui-button-outline">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
-<use href="/static/icons.svg?v=HASH#shield">
-</use>
-</svg>Run scan<span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+</svg>
+<span>Run scan</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </fieldset>
 </div>
 </header>
 <ul class="ui-scan-grid" aria-label="Checks">
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -30,8 +34,12 @@
 <p>2 of 3 servers have not said</p>
 </div>
 <span class="text-sm text-muted-foreground">Not checked</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="warn" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
 <use href="/static/icons.svg?v=HASH#triangle-alert">
@@ -43,6 +51,8 @@
 <p>1 of 1 scanned need action now.</p>
 </div>
 <span class="text-sm text-muted-foreground">Warning</span>
+</div>
+</div>
 </li>
 </ul>
 <div class="ui-later" role="note">
@@ -51,14 +61,18 @@
 <p>Checks for SELinux, open ports, secrets at rest and TLS on every public domain.</p>
 </div>
 </div>
-<details class="ui-card ui-sec-scans" open>
-<summary class="ui-card-h">
-<h2 class="ui-card-title">Image scans by resource</h2>
+<div data-ui="card" class="cn-card cn-card-flush ui-sec-scans">
+<div class="cn-card-body">
+<details open>
+<summary class="cn-card-head">
+<h2 class="cn-card-title">Image scans by resource</h2>
 </summary>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="ui-lede">Every image is scanned when it deploys and again each day. A finding warns; it never blocks a deploy.</p>
 <ul class="ui-scan-grid">
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="warn" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
 <use href="/static/icons.svg?v=HASH#triangle-alert">
@@ -79,8 +93,12 @@
 </span>
 <span class="ui-sev-act" title="Listed as actively exploited, or likely to be and severe">Act now</span>
 </a>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -94,8 +112,12 @@
 <p>Model · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -109,8 +131,12 @@
 <p>Stack · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -124,8 +150,12 @@
 <p>Database · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -139,8 +169,12 @@
 <p>Model · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -154,8 +188,12 @@
 <p>Database · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -169,8 +207,12 @@
 <p>Stack · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -184,8 +226,12 @@
 <p>Database · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -199,8 +245,12 @@
 <p>Application · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -214,8 +264,12 @@
 <p>Application · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -229,27 +283,33 @@
 <p>Application · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
 </ul>
 </div>
 </details>
-<div class="ui-card">
-<div class="ui-card-h">
+</div>
+</div>
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Audit log</h2>
+<h2 class="cn-card-title">Audit log</h2>
 </div>
-<div class="ui-card-action">
-<a href="/teams/1/settings/audit/export" class="ui-button ui-button-outline ui-button-sm">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg>Export</a>
+<a data-ui="button" href="/teams/1/settings/audit/export" class="cn-button cn-button-secondary cn-button-sm">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Export</span>
+</a>
 </div>
-</div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="security-audit-caption" id="security-audit">
-<table class="ui-table">
-<caption id="security-audit-caption" class="ui-visually-hidden">Latest audit events</caption>
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<div data-ui="table" id="security-audit" role="region" aria-label="Latest audit events" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Latest audit events</caption>
 <thead>
 <tr>
 <th scope="col">When</th>
@@ -343,17 +403,18 @@
 </tbody>
 </table>
 </div>
-</div>
-<div class="ui-card-b">
-<p class="ui-hint">
+<p class="cn-help">
 <a href="/teams/1/settings/audit" class="ui-link">See the whole audit log</a>
 </p>
 </div>
 </div>
 </div>
+</div>
+</div>
 </main>
 <!-- viewer: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -363,17 +424,20 @@
 <div class="ui-page-actions">
 <fieldset class="ui-later-set" id="scan-all" disabled aria-describedby="scan-all-why">
 <p id="scan-all-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<button type="button" class="ui-button ui-button-outline">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
-<use href="/static/icons.svg?v=HASH#shield">
-</use>
-</svg>Run scan<span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+</svg>
+<span>Run scan</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </fieldset>
 </div>
 </header>
 <ul class="ui-scan-grid" aria-label="Checks">
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -385,8 +449,12 @@
 <p>2 of 3 servers have not said</p>
 </div>
 <span class="text-sm text-muted-foreground">Not checked</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="warn" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
 <use href="/static/icons.svg?v=HASH#triangle-alert">
@@ -398,6 +466,8 @@
 <p>1 of 1 scanned need action now.</p>
 </div>
 <span class="text-sm text-muted-foreground">Warning</span>
+</div>
+</div>
 </li>
 </ul>
 <div class="ui-later" role="note">
@@ -406,14 +476,18 @@
 <p>Checks for SELinux, open ports, secrets at rest and TLS on every public domain.</p>
 </div>
 </div>
-<details class="ui-card ui-sec-scans" open>
-<summary class="ui-card-h">
-<h2 class="ui-card-title">Image scans by resource</h2>
+<div data-ui="card" class="cn-card cn-card-flush ui-sec-scans">
+<div class="cn-card-body">
+<details open>
+<summary class="cn-card-head">
+<h2 class="cn-card-title">Image scans by resource</h2>
 </summary>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="ui-lede">Every image is scanned when it deploys and again each day. A finding warns; it never blocks a deploy.</p>
 <ul class="ui-scan-grid">
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="warn" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
 <use href="/static/icons.svg?v=HASH#triangle-alert">
@@ -434,8 +508,12 @@
 </span>
 <span class="ui-sev-act" title="Listed as actively exploited, or likely to be and severe">Act now</span>
 </a>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -449,8 +527,12 @@
 <p>Model · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -464,8 +546,12 @@
 <p>Stack · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -479,8 +565,12 @@
 <p>Database · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -494,8 +584,12 @@
 <p>Model · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -509,8 +603,12 @@
 <p>Database · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -524,8 +622,12 @@
 <p>Stack · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -539,8 +641,12 @@
 <p>Database · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -554,8 +660,12 @@
 <p>Application · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -569,8 +679,12 @@
 <p>Application · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -584,14 +698,20 @@
 <p>Application · Shop</p>
 </div>
 <span class="text-sm text-muted-foreground">Not scanned yet</span>
+</div>
+</div>
 </li>
 </ul>
 </div>
 </details>
 </div>
+</div>
+</div>
+</div>
 </main>
 <!-- empty team: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -601,17 +721,20 @@
 <div class="ui-page-actions">
 <fieldset class="ui-later-set" id="scan-all" disabled aria-describedby="scan-all-why">
 <p id="scan-all-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<button type="button" class="ui-button ui-button-outline">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
-<use href="/static/icons.svg?v=HASH#shield">
-</use>
-</svg>Run scan<span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+</svg>
+<span>Run scan</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </fieldset>
 </div>
 </header>
 <ul class="ui-scan-grid" aria-label="Checks">
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -623,8 +746,12 @@
 <p>No servers yet</p>
 </div>
 <span class="text-sm text-muted-foreground">Not checked</span>
+</div>
+</div>
 </li>
-<li class="ui-card ui-scan-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div class="cn-card-body">
 <span class="ui-scan-mark" data-state="none" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
@@ -636,6 +763,8 @@
 <p>Nothing has been scanned yet.</p>
 </div>
 <span class="text-sm text-muted-foreground">Not checked</span>
+</div>
+</div>
 </li>
 </ul>
 <div class="ui-later" role="note">
@@ -644,33 +773,35 @@
 <p>Checks for SELinux, open ports, secrets at rest and TLS on every public domain.</p>
 </div>
 </div>
-<div class="ui-empty">
-<div class="ui-empty-ic">
+<div data-ui="empty-state" class="cn-empty">
+<span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
 <use href="/static/icons.svg?v=HASH#shield">
 </use>
 </svg>
+</span>
+<h2>Nothing to scan yet</h2>
+<p>Applications, databases, models and stacks show up here once they exist.</p>
 </div>
-<h2 class="ui-empty-title">Nothing to scan yet</h2>
-<p class="ui-empty-text">Applications, databases, models and stacks show up here once they exist.</p>
-</div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Audit log</h2>
+<h2 class="cn-card-title">Audit log</h2>
 </div>
-<div class="ui-card-action">
-<a href="/teams/4/settings/audit/export" class="ui-button ui-button-outline ui-button-sm">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg>Export</a>
+<a data-ui="button" href="/teams/4/settings/audit/export" class="cn-button cn-button-secondary cn-button-sm">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Export</span>
+</a>
 </div>
-</div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="security-audit-caption" id="security-audit">
-<table class="ui-table">
-<caption id="security-audit-caption" class="ui-visually-hidden">Latest audit events</caption>
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<div data-ui="table" id="security-audit" role="region" aria-label="Latest audit events" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Latest audit events</caption>
 <thead>
 <tr>
 <th scope="col">When</th>
@@ -717,11 +848,11 @@
 </tbody>
 </table>
 </div>
-</div>
-<div class="ui-card-b">
-<p class="ui-hint">
+<p class="cn-help">
 <a href="/teams/4/settings/audit" class="ui-link">See the whole audit log</a>
 </p>
+</div>
+</div>
 </div>
 </div>
 </div>

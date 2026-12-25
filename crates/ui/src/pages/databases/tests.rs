@@ -446,10 +446,7 @@ async fn the_header_offers_the_actions_that_can_work(db: PgPool) {
 	assert_contains(&page, &format!("{}/restart", f.url(id)));
 	// The delete dialog asks for the name and offers the purge as its own choice.
 	assert_contains(&page, "id=\"delete-dialog\"");
-	assert_contains(
-		&page,
-		"Type <strong class=\"font-mono break-all\">orders</strong>",
-	);
+	assert_contains(&page, "Type orders to confirm");
 	assert_contains(&page, "Also delete the data");
 
 	// Stopped: Start is the one action, and neither Stop nor Restart is offered.
@@ -872,7 +869,10 @@ async fn the_monitoring_tab_charts_the_databases_own_samples_and_the_header_show
 	assert_contains(&page, "id=\"metrics\"");
 	assert_contains(&page, "aria-label=\"Time range\"");
 	assert_contains(&page, &format!("{tab}/charts"));
-	assert_contains(&page, "aria-current=\"page\">Monitoring</a>");
+	assert_contains(
+		&page,
+		"aria-current=\"page\" class=\"cn-tab\">Monitoring</a>",
+	);
 	// The figures under the head are the newest sample.
 	assert_contains(&page, "<span>CPU 2.5%</span>");
 	assert_contains(&page, "<span>123 MB memory</span>");

@@ -6,6 +6,9 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::Button;
+use chadcn_components::field::Input;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -13,7 +16,7 @@ use serde_json::json;
 use time::OffsetDateTime;
 
 use super::detail_url;
-use crate::components::{BUTTON_OUTLINE, INPUT, LABEL};
+use crate::components::signal_error;
 use crate::extract::TeamCtx;
 use crate::pages::projects::cards::relative_time;
 use crate::sse::js_string;
@@ -81,7 +84,7 @@ fn region(
 									"@post({})",
 									js_string(&format!("{}/grants/{}/revoke", detail_url(ctx.team.id, server), g.team_id))
 								);
-								button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(post) { "Revoke" }
+								(Button::new("Revoke").attr("data-on:click", post))
 							}
 						}
 					}
@@ -108,15 +111,21 @@ pub fn section(ctx: &TeamCtx, server: &Server, grants: &[Grant]) -> Markup {
 			}
 			(region(ctx, server.id, grants, None, can_update))
 			@if can_update {
-				form class="flex max-w-md flex-col gap-3" "data-on:submit"=(post) {
-					label class=(LABEL) {
-						"Team slug"
-						input class={ (INPUT) " font-mono" } type="text" required autocomplete="off" autocapitalize="none"
-							spellcheck="false" placeholder="acme" "data-bind:grant_slug";
-					}
-					p class="text-sm text-destructive" role="alert" "data-show"="$_grant_error" "data-text"="$_grant_error" style="display: none" {}
+				form class="flex max-w-md flex-col gap-3" method="post" "data-on:submit"=(post) {
+					(Input::new(Label("Team slug"), "grant_slug")
+						.required()
+						.autocomplete("off")
+						.placeholder("acme")
+						.class("font-mono")
+						.attr("autocapitalize", "none")
+						.attr("spellcheck", "false")
+						.flag("data-bind:grant_slug"))
+					(signal_error("_grant_error"))
 					div {
-						button type="submit" class=(BUTTON_OUTLINE) "data-indicator:_grant_busy" "data-attr:disabled"="$_grant_busy" { "Lend this server" }
+						(Button::new("Lend this server")
+							.submit()
+							.flag("data-indicator:_grant_busy")
+							.attr("data-attr:disabled", "$_grant_busy"))
 					}
 				}
 			}

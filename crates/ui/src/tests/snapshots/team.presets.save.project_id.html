@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pv_description&quot;:&quot;&quot;,&quot;pv_name&quot;:&quot;Shop&quot;}">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -7,13 +8,13 @@
 <p class="ui-lede">This is what will be kept. Read it before you save: a preset is meant to be handed to others.</p>
 </div>
 </header>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">What is kept</h2>
+<h2 class="cn-card-title">What is kept</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ul class="text-sm list-disc pl-5">
 <li>No secret: each one is a placeholder that whoever applies the preset fills in.</li>
 <li>No server, SSH key or registry of this team: each reads <code>${choose}</code>.</li>
@@ -342,28 +343,34 @@ aliases = [&quot;web&quot;]
 </pre>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Name it</h2>
+<h2 class="cn-card-title">Name it</h2>
 </div>
 </div>
-<div class="ui-card-b">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/presets/save/1')" data-indicator:_busy>
-<label class="ui-label" for="pv-name">Name<input id="pv-name" class="ui-field" type="text" required maxlength="120" data-bind:pv_name>
-</label>
-<label class="ui-label" for="pv-description">Description (optional)<input id="pv-description" class="ui-field" type="text" maxlength="500" data-bind:pv_description>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div class="cn-card-body">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/presets/save/1')" data-indicator:_busy>
+<div data-ui="input" class="cn-field">
+<label for="pv-name" class="cn-label">Name</label>
+<input id="pv-name" name="pv_name" type="text" required class="cn-input" maxlength="120" data-bind:pv_name>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="pv-description" class="cn-label">Description (optional)</label>
+<input id="pv-description" name="pv_description" type="text" class="cn-input" maxlength="500" data-bind:pv_description>
+</div>
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end">
-<button type="submit" class="ui-button ui-button-default" data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
-</svg>Save as a preset</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M20 6 9 17l-5-5"/>
+</svg>
+<span>Save as a preset</span>
+</button>
 </div>
 </form>
+</div>
 </div>
 </div>
 </div>

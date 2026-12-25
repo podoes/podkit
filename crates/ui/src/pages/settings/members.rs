@@ -12,15 +12,21 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, IconButton, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, InputKind, SelectField};
+use chadcn_components::icon as glyph;
+use chadcn_components::menu::Item;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::act;
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, BannerKind, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size,
-	Tone, Variant, badge, banner, button_class, card, card_content, card_section, copy_field,
-	dialog, dialog_cancel, dialog_open_button, icon, row_menu, user_avatar,
+	BannerKind, Confirm, Tone, badge, banner, copy_field, row_menu, table, user_avatar,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -40,8 +46,11 @@ use podkit_core::throttle;
 use super::frame::{head, settings_body_with, settings_crumbs};
 use super::tokens::{expires_cell, last_used};
 
-const ADD_DIALOG: &str = "add-member-dialog";
-const INVITE_DIALOG: &str = "invite-dialog";
+const ADD_DIALOG: Id<'static> = Id::new("add-member-dialog");
+const INVITE_DIALOG: Id<'static> = Id::new("invite-dialog");
+const REMOVE_DIALOG: Id<'static> = Id::new("remove-member-dialog");
+const REVOKE_DIALOG: Id<'static> = Id::new("revoke-member-token-dialog");
+const REVOKE_ALL_DIALOG: Id<'static> = Id::new("revoke-all-tokens-dialog");
 
 pub fn router() -> Router<AppState> {
 	Router::new()
@@ -153,22 +162,20 @@ fn member_status(ctx: &TeamCtx, data: &Data, member: UserId) -> Markup {
 	);
 	html! {
 		@if let Some(left) = data.locked.get(&member) {
-			span class="ui-tag ui-tag-warning" { "Locked, " (throttle::describe(*left)) " left" }
+			(badge(Tone::Warning, &format!("Locked, {} left", throttle::describe(*left))))
 			@if ctx.perms.can(Action::Update, Resource::Membership) {
 				" "
-				button type="button" class=(BUTTON_OUTLINE) data-user=(member.0)
-					"data-on:click"=(unlock) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-					"Unlock"
-				}
+				(Button::new("Unlock")
+					.attr("data-user", member.0)
+					.attr("data-on:click", &unlock)
+					.flag("data-indicator:_busy")
+					.attr("data-attr:disabled", "$_busy"))
 			}
 		} @else if let Some(signin) = data.signins.get(&member) {
 			@if signin.suspended {
 				(badge(Tone::Danger, "Suspended"))
 			} @else {
-				span class="ui-badge" data-status="running" {
-					span class="ui-dot" aria-hidden="true" {}
-					span { "Active" }
-				}
+				(crate::components::keyed_mark("running", "Active"))
 			}
 		}
 	}
@@ -193,75 +200,83 @@ fn member_list(ctx: &TeamCtx, data: &Data) -> Markup {
 	let can_remove = ctx.perms.can(Action::Delete, Resource::Membership);
 	let manage = !data.signins.is_empty();
 	let status = manage || !data.locked.is_empty();
+	let mut headers = vec!["Person", "Role"];
+	if status {
+		headers.push("Status");
+	}
+	if manage {
+		headers.extend(["Two-factor", "Last sign-in"]);
+	}
+	if can_remove {
+		headers.push("");
+	}
+	let rows: Vec<Vec<Markup>> = data
+		.members
+		.iter()
+		.map(|m| {
+			let mut row = vec![
+				html! {
+					div class="ui-who" {
+						(user_avatar(&m.display_name, m.user_id, m.avatar.as_deref()))
+						div {
+							b {
+								a class="ui-link" href={ (base(ctx.team.id)) "?member=" (m.user_id) } { (m.display_name) }
+								@if m.user_id == ctx.user.id { " (you)" }
+							}
+							small { (m.email) }
+						}
+					}
+				},
+				if can_update {
+					role_picker(data, m, &post)
+				} else {
+					html! { span class="ui-role-fixed" { (m.role_name) } }
+				},
+			];
+			if status {
+				row.push(member_status(ctx, data, m.user_id));
+			}
+			if manage {
+				let signin = data.signins.get(&m.user_id);
+				row.push(html! { @if let Some(x) = signin { (two_factor(x)) } });
+				row.push(html! {
+					@match signin.and_then(|x| x.last_sign_in_at) {
+						Some(at) => { (fmt::utc(at)) }
+						None => { "Never" }
+					}
+				});
+			}
+			if can_remove {
+				row.push(row_actions(ctx, data, m));
+			}
+			row
+		})
+		.collect();
 	html! {
 		div id="member-list" {
-			table class="ui-table" {
-				caption class="ui-visually-hidden" { "Team members" }
-				thead {
-					tr {
-						th scope="col" { "Person" }
-						th scope="col" { "Role" }
-						@if status { th scope="col" { "Status" } }
-						@if manage {
-							th scope="col" { "Two-factor" }
-							th scope="col" { "Last sign-in" }
-						}
-						@if can_remove {
-							th scope="col" { span class="ui-visually-hidden" { "Actions" } }
-						}
-					}
-				}
-				tbody {
-					@for m in &data.members {
-						tr {
-							th scope="row" {
-								div class="ui-who" {
-									(user_avatar(&m.display_name, m.user_id, m.avatar.as_deref()))
-									div {
-										b {
-											a class="ui-link" href={ (base(ctx.team.id)) "?member=" (m.user_id) } { (m.display_name) }
-											@if m.user_id == ctx.user.id { " (you)" }
-										}
-										small { (m.email) }
-									}
-								}
-							}
-							td data-label="Role" {
-								@if can_update {
-									div class="ui-select-wrap ui-select-sm" {
-										select class=(SELECT) aria-label={ "Role of " (m.display_name) }
-											data-user=(m.user_id.0) "data-on:change"=(post) {
-											button { selectedcontent {} }
-											@for r in &data.roles {
-												option value=(r.id.0) selected[r.id == m.role_id] { (r.name) }
-											}
-										}
-										(icon("chevron-down"))
-									}
-								} @else {
-									span class="ui-role-fixed" { (m.role_name) }
-								}
-							}
-							@if status {
-								td data-label="Status" { (member_status(ctx, data, m.user_id)) }
-							}
-							@if manage {
-								@let signin = data.signins.get(&m.user_id);
-								td data-label="Two-factor" { @if let Some(x) = signin { (two_factor(x)) } }
-								td data-label="Last sign-in" {
-									@match signin.and_then(|x| x.last_sign_in_at) {
-										Some(at) => { (fmt::utc(at)) }
-										None => { "Never" }
-									}
-								}
-							}
-							@if can_remove {
-								td class="ui-table-act" { (row_actions(ctx, data, m)) }
-							}
-						}
-					}
-				}
-			}
+			(table("member-table", "Team members", &headers, &rows))
+		}
+	}
+}
+
+/// The role of one member as a select that saves on change. The row names the person, so the
+/// label is for screen readers only.
+fn role_picker(data: &Data, m: &MemberDetail, post: &str) -> Markup {
+	let id = format!("role-of-{}", m.user_id);
+	let label = format!("Role of {}", m.display_name);
+	let ids: Vec<String> = data.roles.iter().map(|r| r.id.0.to_string()).collect();
+	let current = m.role_id.0.to_string();
+	let select = ids.iter().zip(&data.roles).fold(
+		SelectField::new(Label(&label), "role-of"),
+		|select, (value, r)| select.option(value, &r.name),
+	);
+	html! {
+		div class="ui-select-sm ui-label-hidden" {
+			(select
+				.id(&id)
+				.selected(&current)
+				.attr("data-user", m.user_id.0)
+				.attr("data-on:change", post))
 		}
 	}
 }
@@ -280,18 +295,21 @@ fn row_actions(ctx: &TeamCtx, data: &Data, m: &MemberDetail) -> Markup {
 		js_string(&m.email),
 		js_string(&tokens_lost(ctx, tokens)),
 	);
+	let view = format!("{}?member={}", base(ctx.team.id), m.user_id);
+	let remove = format!("Remove {} from the team", m.display_name);
 	row_menu(
 		&format!("member-menu-{}", m.user_id),
 		&format!("Actions for {}", m.display_name),
 		&html! {
-			a class=(MENU_ITEM) href={ (base(ctx.team.id)) "?member=" (m.user_id) } { (icon("eye")) "View access" }
+			(Item::link("View access", &view))
 			@if m.user_id != ctx.user.id {
-				button type="button" class=(MENU_ITEM_DANGER)
-					aria-label={ "Remove " (m.display_name) " from the team" }
-					command="show-modal" commandfor="remove-member-dialog"
-					aria-haspopup="dialog" "data-on:click"=(open) {
-					(icon("trash-2")) "Remove from team\u{2026}"
-				}
+				(Item::button("Remove from team\u{2026}")
+					.icon(glyph::TRASH)
+					.danger()
+					.opens(REMOVE_DIALOG)
+					.attr("aria-label", &remove)
+					.attr("aria-haspopup", "dialog")
+					.attr("data-on:click", &open))
 			}
 		},
 	)
@@ -314,35 +332,36 @@ fn tokens_lost(ctx: &TeamCtx, count: usize) -> String {
 /// the typed text again.
 fn remove_dialog(ctx: &TeamCtx) -> Markup {
 	let action = format!("@post('{}/remove')", base(ctx.team.id));
-	dialog(
-		"remove-member-dialog",
-		"Remove this member?",
-		None,
-		&html! {
-			div class="flex flex-col gap-3" {
-				p { "Remove " strong class="break-all" "data-text"="$_rm_name" {} " from " (ctx.team.name) "?" }
-				p class="text-sm" {
-					"They lose access at once. " span "data-text"="$_rm_tokens" {}
-					" Open invites to their address are dropped. Applications they deployed keep running and the audit log keeps their actions."
-				}
-				p class="text-sm text-muted-foreground" {
-					"Log streams they already have open keep running until they close them, and secrets they saw stay known to them: rotate those. Their account and other teams stay as they are."
-				}
-				label class=(LABEL) {
-					span { "Type " strong class="break-all" "data-text"="$_rm_email" {} " to confirm" }
-					input class=(INPUT) type="text" autocomplete="off" spellcheck="false" "data-bind:confirm";
-				}
-				p class="text-sm text-destructive" role="alert" "data-show"="$_rm_error" "data-text"="$_rm_error" style="display: none" {}
+	let body = html! {
+		div class="flex flex-col gap-3" {
+			p { "Remove " strong class="break-all" "data-text"="$_rm_name" {} " from " (ctx.team.name) "?" }
+			p class="text-sm" {
+				"They lose access at once. " span "data-text"="$_rm_tokens" {}
+				" Open invites to their address are dropped. Applications they deployed keep running and the audit log keeps their actions."
 			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" }
+			p class="text-sm text-muted-foreground" {
+				"Log streams they already have open keep running until they close them, and secrets they saw stay known to them: rotate those. Their account and other teams stay as they are."
 			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_removing" "data-attr:disabled"="$_removing || $confirm.trim() !== $_rm_email" { "Remove member" }
-		},
-	)
+			(Input::new(Label("Email to confirm"), "confirm")
+				.id("remove-confirm")
+				.autocomplete("off")
+				.help(html! { "Type " strong class="break-all" "data-text"="$_rm_email" {} " to confirm" })
+				.attr("spellcheck", "false")
+				.flag("data-bind:confirm"))
+			p class="text-sm text-destructive" role="alert" "data-show"="$_rm_error" "data-text"="$_rm_error" style="display: none" {}
+		}
+	};
+	Dialog::new(REMOVE_DIALOG, "Remove this member?")
+		.body(body)
+		.footer(html! {
+			(Button::new("Cancel").closes(REMOVE_DIALOG).flag("autofocus"))
+			(Button::new("Remove member")
+				.variant(Variant::DangerSolid)
+				.attr("data-on:click", &action)
+				.flag("data-indicator:_removing")
+				.attr("data-attr:disabled", "$_removing || $confirm.trim() !== $_rm_email"))
+		})
+		.render()
 }
 
 /// One person's access: their role, what it allows and their API tokens in this team.
@@ -361,49 +380,57 @@ fn access_card(ctx: &TeamCtx, data: &Data, m: &MemberDetail) -> Markup {
 		.filter(|t| t.user_id == m.user_id)
 		.collect();
 	let can_revoke = ctx.perms.can(Action::Delete, Resource::ApiToken);
-	card(&html! {
-		(card_section(
-			&format!("{}'s access", first_name(&m.display_name)),
-			Some("What their role allows, and the API tokens they made in this team."),
-			Some(&html! { a class=(BUTTON_OUTLINE) href=(base(ctx.team.id)) { "Close" } }),
-		))
-		(card_content(&html! {
-			div class="ui-who" {
-				(user_avatar(&m.display_name, m.user_id, m.avatar.as_deref()))
-				div {
-					b { (m.display_name) }
-					small { (m.role_name) " · member since " (fmt::utc(m.joined_at)) }
-				}
+	let title = format!("{}'s access", first_name(&m.display_name));
+	let can_read = ctx.perms.can(Action::Read, Resource::ApiToken);
+	let body = html! {
+		div class="flex flex-col gap-4" {
+		div class="ui-who" {
+			(user_avatar(&m.display_name, m.user_id, m.avatar.as_deref()))
+			div {
+				b { (m.display_name) }
+				small { (m.role_name) " · member since " (fmt::utc(m.joined_at)) }
 			}
-			@if !by_resource.is_empty() {
-				div class="ui-access-grants" {
-					@for (resource, actions) in &by_resource {
-						span class="ui-tag ui-tag-neutral" { (resource.replace('_', " ")) ": " (actions.join(", ")) }
-					}
-				}
-			}
-		}))
-		@if ctx.perms.can(Action::Read, Resource::ApiToken) {
-			@if tokens.is_empty() {
-				div class="ui-card-b" { p class="ui-hint" { "No API tokens in this team." } }
-			} @else {
-				(token_table(ctx, data, &tokens, false))
-				@if can_revoke {
-					div class="ui-card-b" {
-						@let open = format!(
-							"$target = {}; $_tk_name = {}; $_tk_error = ''",
-							js_string(&m.user_id.0.to_string()),
-							js_string(&m.display_name)
-						);
-						button type="button" class=(button_class(Variant::Destructive, Size::Md))
-							command="show-modal" commandfor="revoke-all-tokens-dialog" aria-haspopup="dialog" "data-on:click"=(open) {
-							"Revoke all " (tokens.len()) @if tokens.len() == 1 { " token" } @else { " tokens" }
-						}
-					}
+		}
+		@if !by_resource.is_empty() {
+			div class="ui-access-grants" {
+				@for (resource, actions) in &by_resource {
+					(badge(Tone::Neutral, &format!("{}: {}", resource.replace('_', " "), actions.join(", "))))
 				}
 			}
 		}
-	})
+		@if can_read {
+			@if tokens.is_empty() {
+				p class="cn-help" { "No API tokens in this team." }
+			} @else {
+				(token_table(ctx, data, &tokens, false))
+				@if can_revoke { div { (revoke_all_button(m, tokens.len())) } }
+			}
+		}
+		}
+	};
+	Card::new()
+		.title(&title)
+		.description("What their role allows, and the API tokens they made in this team.")
+		.action(Button::link("Close", &base(ctx.team.id)).render())
+		.body(body)
+		.render()
+}
+
+fn revoke_all_button(m: &MemberDetail, count: usize) -> Markup {
+	let open = format!(
+		"$target = {}; $_tk_name = {}; $_tk_error = ''",
+		js_string(&m.user_id.0.to_string()),
+		js_string(&m.display_name)
+	);
+	let label = format!(
+		"Revoke all {count} token{}",
+		if count == 1 { "" } else { "s" }
+	);
+	Button::new(&label)
+		.variant(Variant::DangerSolid)
+		.opens(REVOKE_ALL_DIALOG)
+		.attr("data-on:click", &open)
+		.render()
 }
 
 fn first_name(name: &str) -> &str {
@@ -416,179 +443,172 @@ fn token_card(ctx: &TeamCtx, data: &Data, selected: Option<UserId>) -> Markup {
 	let member = selected.and_then(|id| data.members.iter().find(|m| m.user_id == id));
 	let all: Vec<&MemberToken> = data.tokens.iter().collect();
 	html! {
-		div id="member-tokens" {
-			@if let Some(m) = member {
-				(access_card(ctx, data, m))
-			} @else if ctx.perms.can(Action::Read, Resource::ApiToken) {
-				(card(&html! {
-					div class="ui-card-h" {
-						div {
-							h2 class="ui-card-title" { "Members' API tokens" span class="ui-count" { (data.tokens.len()) } }
-							p class="ui-card-sub" {
-								"What each member made in this team, without the secrets. A token acts as its member and stops working when you revoke it or remove the member."
+			div id="member-tokens" {
+				@if let Some(m) = member {
+					(access_card(ctx, data, m))
+				} @else if ctx.perms.can(Action::Read, Resource::ApiToken) {
+					(Card::new()
+						.title("Members' API tokens")
+	.class("ui-counted")
+						.description("What each member made in this team, without the secrets. A token acts as its member and stops working when you revoke it or remove the member.")
+						.action(html! { span class="ui-count" { (data.tokens.len()) } })
+						.body(html! {
+							@if data.tokens.is_empty() {
+								p class="cn-help" { "No member has an API token in this team." }
+							} @else {
+								(token_table(ctx, data, &all, true))
 							}
-						}
-					}
-					@if data.tokens.is_empty() {
-						div class="ui-card-b" { p class="ui-hint" { "No member has an API token in this team." } }
-					} @else {
-						(token_table(ctx, data, &all, true))
-					}
-				}))
+						}))
+				}
 			}
 		}
-	}
 }
 
 fn token_table(ctx: &TeamCtx, data: &Data, tokens: &[&MemberToken], with_member: bool) -> Markup {
 	let can_revoke = ctx.perms.can(Action::Delete, Resource::ApiToken);
 	let who = |id: UserId| data.members.iter().find(|m| m.user_id == id);
-	html! {
-		table class="ui-table" {
-			caption class="ui-visually-hidden" { "API tokens of the team's members" }
-			thead {
-				tr {
-					@if with_member { th scope="col" { "Member" } }
-					th scope="col" { "Token" }
-					th scope="col" { "Expires" }
-					th scope="col" { "Last used" }
-					@if can_revoke {
-						th scope="col" { span class="ui-visually-hidden" { "Actions" } }
-					}
-				}
-			}
-			tbody {
-				@for t in tokens {
-					tr {
-						@if with_member {
-							th scope="row" {
-								@if let Some(m) = who(t.user_id) {
-									div class="ui-who" { div { b { (m.display_name) } small { (m.email) } } }
-								}
-							}
-						}
-						td data-label="Token" {
-							b { (t.token.name) }
-							" "
-							small class="ui-mono" { (PREFIX) (t.token.prefix) "_…" }
-							div class="ui-token-scopes" {
-								@for scope in &t.token.scopes {
-									span class="ui-tag ui-tag-neutral" { (scope.as_str()) }
-								}
-							}
-						}
-						td data-label="Expires" { (expires_cell(&t.token)) }
-						td data-label="Last used" { (last_used(&t.token)) }
-						@if can_revoke {
-							td class="ui-table-act" {
-								@let open = format!(
-									"$target = {}; $token = {}; $_tk_name = {}; $_tk_error = ''",
-									js_string(&t.user_id.0.to_string()),
-									js_string(&t.token.id.0.to_string()),
-									js_string(&t.token.name)
-								);
-								button type="button" class=(button_class(Variant::Ghost, Size::Icon))
-									aria-label={ "Revoke " (t.token.name) }
-									command="show-modal" commandfor="revoke-member-token-dialog"
-									aria-haspopup="dialog" "data-on:click"=(open) {
-									(icon("trash-2"))
-								}
-							}
-						}
-					}
-				}
-			}
-		}
+	let mut headers = vec!["Token", "Expires", "Last used"];
+	if with_member {
+		headers.insert(0, "Member");
 	}
+	if can_revoke {
+		headers.push("");
+	}
+	let rows: Vec<Vec<Markup>> = tokens
+		.iter()
+		.map(|t| {
+			let mut row = vec![
+				html! {
+					b { (t.token.name) }
+					" "
+					small class="ui-mono" { (PREFIX) (t.token.prefix) "_…" }
+					div class="ui-token-scopes" {
+						@for scope in &t.token.scopes {
+							(badge(Tone::Neutral, scope.as_str()))
+						}
+					}
+				},
+				expires_cell(&t.token),
+				last_used(&t.token),
+			];
+			if with_member {
+				row.insert(
+					0,
+					html! {
+						@if let Some(m) = who(t.user_id) {
+							div class="ui-who" { div { b { (m.display_name) } small { (m.email) } } }
+						}
+					},
+				);
+			}
+			if can_revoke {
+				row.push(revoke_token_button(t));
+			}
+			row
+		})
+		.collect();
+	table(
+		"member-token-table",
+		"API tokens of the team's members",
+		&headers,
+		&rows,
+	)
+}
+
+fn revoke_token_button(t: &MemberToken) -> Markup {
+	let open = format!(
+		"$target = {}; $token = {}; $_tk_name = {}; $_tk_error = ''",
+		js_string(&t.user_id.0.to_string()),
+		js_string(&t.token.id.0.to_string()),
+		js_string(&t.token.name)
+	);
+	IconButton::new(Label(&format!("Revoke {}", t.token.name)), glyph::TRASH)
+		.variant(Variant::Ghost)
+		.opens(REVOKE_DIALOG)
+		.attr("data-on:click", &open)
+		.render()
 }
 
 fn revoke_all_dialog(team: TeamId) -> Markup {
-	let action = format!("@post('{}/tokens/revoke-all')", base(team));
-	dialog(
-		"revoke-all-tokens-dialog",
+	Confirm::new(
+		REVOKE_ALL_DIALOG.as_str(),
 		"Revoke all their tokens?",
-		Some("Anything that uses one stops working at once. This cannot be undone."),
-		&html! {
-			div class="flex flex-col gap-3" {
-				p { "Revoke every API token " strong class="break-all" "data-text"="$_tk_name" {} " made in this team?" }
-				p class="text-sm text-destructive" role="alert" "data-show"="$_tk_error" "data-text"="$_tk_error" style="display: none" {}
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep them" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_revoking" "data-attr:disabled"="$_revoking" { "Revoke all" }
-		},
+		"Revoke all",
+		act::post(&format!("{}/tokens/revoke-all", base(team))),
 	)
+	.description("Anything that uses one stops working at once. This cannot be undone.")
+	.keep("Keep them")
+	.busy("_revoking")
+	.stacked()
+	.body(html! {
+		p { "Revoke every API token " strong class="break-all" "data-text"="$_tk_name" {} " made in this team?" }
+	})
+	.error("_tk_error")
+	.render()
 }
 
 fn revoke_token_dialog(team: TeamId) -> Markup {
-	let action = format!("@post('{}/tokens/revoke')", base(team));
-	dialog(
-		"revoke-member-token-dialog",
+	Confirm::new(
+		REVOKE_DIALOG.as_str(),
 		"Revoke this token?",
-		Some("Anything that uses it stops working at once. This cannot be undone."),
-		&html! {
-			div class="flex flex-col gap-3" {
-				p { "Revoke " strong class="break-all" "data-text"="$_tk_name" {} "?" }
-				p class="text-sm text-destructive" role="alert" "data-show"="$_tk_error" "data-text"="$_tk_error" style="display: none" {}
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_revoking" "data-attr:disabled"="$_revoking" { "Revoke token" }
-		},
+		"Revoke token",
+		act::post(&format!("{}/tokens/revoke", base(team))),
 	)
+	.description("Anything that uses it stops working at once. This cannot be undone.")
+	.busy("_revoking")
+	.stacked()
+	.body(html! { p { "Revoke " strong class="break-all" "data-text"="$_tk_name" {} "?" } })
+	.error("_tk_error")
+	.render()
 }
 
 fn role_field(id: &str, signal: &str, data: &Data) -> Markup {
-	html! {
-		div class="ui-field-group" {
-			label class=(LABEL) for=(id) { "Role" }
-			div class="ui-select-wrap" {
-				select id=(id) class=(SELECT) data-bind=(signal) {
-					button { selectedcontent {} }
-					@for r in &data.roles {
-						option value=(r.id.0) { (r.name) }
-					}
-				}
-				(icon("chevron-down"))
-			}
-		}
-	}
+	let ids: Vec<String> = data.roles.iter().map(|r| r.id.0.to_string()).collect();
+	let select = ids.iter().zip(&data.roles).fold(
+		SelectField::new(Label("Role"), signal).id(id),
+		|select, (value, r)| select.option(value, &r.name),
+	);
+	select.attr("data-bind", signal).render()
 }
 
 /// The footer of a member dialog: Cancel and the button that submits `form`.
-fn submit_footer(form: &str, label: &str) -> Markup {
+fn submit_footer(dialog: Id<'static>, form: &str, label: &str) -> Markup {
 	html! {
-		(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-		button type="submit" form=(form) class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { (label) }
+		(Button::new("Cancel").closes(dialog))
+		(Button::new(label)
+			.variant(Variant::Primary)
+			.submit()
+			.attr("form", form)
+			.flag("data-indicator:_busy")
+			.attr("data-attr:disabled", "$_busy"))
 	}
+}
+
+/// An email to add or invite, bound to `signal`.
+fn email_field<'a>(id: &'a str, signal: &'a str) -> Input<'a> {
+	Input::new(Label("Email"), signal)
+		.id(id)
+		.kind(InputKind::Email)
+		.required()
+		.placeholder("name@example.com")
+		.attr("data-bind", signal)
 }
 
 fn add_dialog(ctx: &TeamCtx, data: &Data) -> Markup {
 	let post = format!("evt.preventDefault(); @post('{}')", base(ctx.team.id));
-	dialog(
-		ADD_DIALOG,
-		"Add a member",
-		Some("The person needs a podkit account already. Use the email they signed up with."),
-		&html! {
-			form id="add-member" class="flex flex-col gap-4" "data-on:submit"=(post) {
-				div class="ui-field-group" {
-					label class=(LABEL) for="member-email" { "Email" }
-					input id="member-email" class=(INPUT) type="email" required placeholder="name@example.com" "data-bind:email";
-				}
+	Dialog::new(ADD_DIALOG, "Add a member")
+		.description(
+			"The person needs a podkit account already. Use the email they signed up with.",
+		)
+		.body(html! {
+			form id="add-member" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
+				(email_field("member-email", "email"))
 				(role_field("member-role", "newrole", data))
 				(form_error())
 			}
-		},
-		&submit_footer("add-member", "Add member"),
-	)
+		})
+		.footer(submit_footer(ADD_DIALOG, "add-member", "Add member"))
+		.render()
 }
 
 fn invite_dialog(ctx: &TeamCtx, data: &Data) -> Markup {
@@ -596,24 +616,17 @@ fn invite_dialog(ctx: &TeamCtx, data: &Data) -> Markup {
 		"evt.preventDefault(); @post('{}/invites')",
 		base(ctx.team.id)
 	);
-	dialog(
-		INVITE_DIALOG,
-		"Invite by email",
-		Some(
-			"For someone without a podkit account, or who should join with one. The link lets them sign up even when sign-up is closed, works once and expires in 7 days.",
-		),
-		&html! {
-			form id="invite-member" class="flex flex-col gap-4" "data-on:submit"=(post) {
-				div class="ui-field-group" {
-					label class=(LABEL) for="invite-email" { "Email" }
-					input id="invite-email" class=(INPUT) type="email" required maxlength="100" placeholder="name@example.com" "data-bind:invemail";
-				}
+	Dialog::new(INVITE_DIALOG, "Invite by email")
+		.description("For someone without a podkit account, or who should join with one. The link lets them sign up even when sign-up is closed, works once and expires in 7 days.")
+		.body(html! {
+			form id="invite-member" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
+				(email_field("invite-email", "invemail").attr("maxlength", 100))
 				(role_field("invite-role", "invrole", data))
 				(form_error())
 			}
-		},
-		&submit_footer("invite-member", "Send invite"),
-	)
+		})
+		.footer(submit_footer(INVITE_DIALOG, "invite-member", "Send invite"))
+		.render()
 }
 
 /// Closes a dialog from the server, when what it asked for is done.
@@ -632,7 +645,7 @@ fn invite_result(issued: Option<(&Issued, String)>) -> Markup {
 					(banner(BannerKind::Warning, Some(lead.as_str()), note, None))
 				}
 				(copy_field("invite-link", "Invite link", &link))
-				p class="ui-hint" { "Anyone with this link can join as " (issued.invite.email) ". It is shown only now." }
+				p class="cn-help" { "Anyone with this link can join as " (issued.invite.email) ". It is shown only now." }
 			}
 		}
 	}
@@ -651,72 +664,65 @@ fn invite_list(ctx: &TeamCtx, data: &Data) -> Markup {
 		base(ctx.team.id)
 	);
 	let now = time::OffsetDateTime::now_utc();
-	html! {
-		div id="invite-list" {
-			@if !data.invites.is_empty() {
-				(card(&html! {
-					div class="ui-card-h" {
+	let rows: Vec<Vec<Markup>> = data
+		.invites
+		.iter()
+		.map(|i| {
+			vec![
+				html! {
+					div class="ui-who" {
 						div {
-							h2 class="ui-card-title" { "Pending invites" span class="ui-count" { (data.invites.len()) } }
-							p class="ui-card-sub" {
-								"Sent and not accepted yet."
-								@if can_send { " Resending makes a new link; the old one stops working." }
-							}
+							b { (i.email) }
+							@if let Some(by) = &i.invited_by { small { "Invited by " (by) } }
 						}
 					}
-					table class="ui-table" {
-						caption class="ui-visually-hidden" { "Pending invites" }
-						thead {
-							tr {
-								th scope="col" { "Email" }
-								th scope="col" { "Role" }
-								th scope="col" { "Expires" }
-								th scope="col" { span class="ui-visually-hidden" { "Actions" } }
-							}
-						}
-						tbody {
-							@for i in &data.invites {
-								tr {
-									th scope="row" {
-										div class="ui-who" {
-											div {
-												b { (i.email) }
-												@if let Some(by) = &i.invited_by { small { "Invited by " (by) } }
-											}
-										}
-									}
-									td data-label="Role" { (i.role_name) }
-									td data-label="Expires" {
-										@if i.expired(now) {
-											span class="ui-tag ui-tag-warning" { "Expired" }
-										} @else {
-											(i.expires_at.date()) " UTC"
-										}
-									}
-									td data-label="Actions" {
-										@if can_send {
-											button type="button" class=(BUTTON_OUTLINE) data-invite=(i.id.0)
-												"data-on:click"=(resend) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-												"Resend"
-											}
-										}
-										@if can_revoke {
-											" "
-											button type="button" class=(BUTTON_OUTLINE) data-invite=(i.id.0)
-												aria-label={ "Revoke the invite for " (i.email) }
-												"data-on:click"=(revoke) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-												"Revoke"
-											}
-										}
-									}
-								}
-							}
-						}
+				},
+				html! { (i.role_name) },
+				html! {
+					@if i.expired(now) {
+						(badge(Tone::Warning, "Expired"))
+					} @else {
+						(i.expires_at.date()) " UTC"
 					}
-				}))
+				},
+				html! {
+					@if can_send {
+						(Button::new("Resend")
+							.attr("data-invite", i.id.0)
+							.attr("data-on:click", &resend)
+							.flag("data-indicator:_busy")
+							.attr("data-attr:disabled", "$_busy"))
+					}
+					@if can_revoke {
+						" "
+						(Button::new("Revoke")
+							.attr("data-invite", i.id.0)
+							.attr("aria-label", format_args!("Revoke the invite for {}", i.email))
+							.attr("data-on:click", &revoke)
+							.flag("data-indicator:_busy")
+							.attr("data-attr:disabled", "$_busy"))
+					}
+				},
+			]
+		})
+		.collect();
+	let description = if can_send {
+		"Sent and not accepted yet. Resending makes a new link; the old one stops working."
+	} else {
+		"Sent and not accepted yet."
+	};
+	html! {
+			div id="invite-list" {
+				@if !data.invites.is_empty() {
+					(Card::new()
+						.title("Pending invites")
+	.class("ui-counted")
+						.description(description)
+						.action(html! { span class="ui-count" { (data.invites.len()) } })
+						.body(table("invite-table", "Pending invites", &["Email", "Role", "Expires", ""], &rows)))
+				}
 			}
 		}
-	}
 }
 
 /// The role a new member starts with: `Member` when there is one.
@@ -755,31 +761,33 @@ async fn page(
 	);
 	let actions = can_add.then(|| {
 		html! {
-			(dialog_open_button(ADD_DIALOG, BUTTON_OUTLINE, &html! { "Add member" }))
-			(dialog_open_button(INVITE_DIALOG, BUTTON, &html! { (icon("plus")) "Invite" }))
+			(Button::new("Add member").opens(ADD_DIALOG))
+			(Button::new("Invite")
+				.variant(Variant::Primary)
+				.icon(glyph::PLUS)
+				.opens(INVITE_DIALOG))
 		}
 	});
 	let count = data.members.len();
+	let title = format!("{count} member{}", if count == 1 { "" } else { "s" });
+	let members = html! {
+		div class="flex flex-col gap-4" {
+		p class="text-sm text-muted-foreground" {
+			"Everyone who can work in this team."
+			@if ctx.perms.can(Action::Read, Resource::Role) {
+				" What each role allows is under "
+				a class="ui-link" href={ "/teams/" (ctx.team.id) "/settings/roles" } { "Roles" }
+				"."
+			}
+		}
+		(member_list(&ctx, &data))
+		(form_error())
+		}
+	};
 	let body = html! {
 		div class="ui-settings-members" data-signals=(signals) "data-on:close__capture"="$_error = ''" {
 			(invite_result(None))
-			(card(&html! {
-				div class="ui-card-h" {
-					div {
-						h2 class="ui-card-title" { (count) @if count == 1 { " member" } @else { " members" } }
-						p class="ui-card-sub" {
-							"Everyone who can work in this team."
-							@if ctx.perms.can(Action::Read, Resource::Role) {
-								" What each role allows is under "
-								a class="ui-link" href={ "/teams/" (ctx.team.id) "/settings/roles" } { "Roles" }
-								"."
-							}
-						}
-					}
-				}
-				(member_list(&ctx, &data))
-				div class="ui-card-b" { (form_error()) }
-			}))
+			(Card::new().title(&title).body(members))
 			@if can_add { (add_dialog(&ctx, &data)) }
 			@if can_add { (invite_dialog(&ctx, &data)) }
 			(invite_list(&ctx, &data))
@@ -822,7 +830,7 @@ async fn add(
 	match result {
 		Ok(data) => sse::patch(&member_list(&ctx, &data))
 			.and(sse::signals(&json!({ "email": "", "_error": "" })))
-			.and(close_script(ADD_DIALOG))
+			.and(close_script(ADD_DIALOG.as_str()))
 			.and(sse::toast("Member added"))
 			.into_response(),
 		Err(e) => error::action(&e),
@@ -1075,7 +1083,7 @@ fn issued_response(ctx: &TeamCtx, data: &Data, headers: &HeaderMap, issued: &Iss
 		.and(sse::signals(
 			&json!({ "invemail": "", "invite": "", "_error": "" }),
 		))
-		.and(close_script(INVITE_DIALOG))
+		.and(close_script(INVITE_DIALOG.as_str()))
 		.and(sse::toast(&toast))
 		.into_response()
 }

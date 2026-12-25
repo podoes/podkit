@@ -15,6 +15,8 @@ tracing.workspace = true
 time.workspace = true
 serde.workspace = true
 tower-cookies.workspace = true
+chadcn.workspace = true
+chadcn-components.workspace = true
 maud.workspace = true
 datastar.workspace = true
 sha2.workspace = true
@@ -34,6 +36,8 @@ tower.workspace = true
 workspace = true
 
 [build-dependencies]
+chadcn.workspace = true
+chadcn-components.workspace = true
 encre-css.workspace = true
 
 [dev-dependencies]

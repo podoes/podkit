@@ -6,26 +6,30 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, IconButton, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, PasswordField};
+use chadcn_components::icon;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::components::{
-	BUTTON, INPUT, LABEL, Size, Variant, button_class, dialog, dialog_cancel, dialog_open_button,
-	empty_state, icon, table,
-};
+use crate::act;
+use crate::components::{empty_state, table};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
+use crate::pages::servers::kit::while_busy;
 use crate::pages::settings::{head, settings_body_with, settings_crumbs};
-use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::cloudflare::{Account, service};
 use podkit_core::ids::{CloudflareAccountId, TeamId};
 use podkit_core::state::AppState;
 
-const FORM_DIALOG: &str = "cloudflare-dialog";
+const FORM_DIALOG: Id<'static> = Id::new("cloudflare-dialog");
 
 pub fn router() -> Router<AppState> {
 	Router::new()
@@ -41,20 +45,17 @@ fn rows(team: TeamId, accounts: &[Account], can_delete: bool) -> Vec<Vec<Markup>
 	accounts
 		.iter()
 		.map(|a| {
-			let delete = format!(
-				"@post({})",
-				js_string(&format!("{}/{}/delete", url(team), a.id.0))
-			);
+			let delete = act::post(&format!("{}/{}/delete", url(team), a.id.0));
+			let label = format!("Delete {}", a.name);
 			vec![
 				html! { strong { (a.name) } },
 				html! { span class="ui-mono" { (a.account_id) } },
 				html! {
 					div class="flex gap-1 justify-end" {
 						@if can_delete {
-							button type="button" class=(button_class(Variant::Ghost, Size::Icon))
-								aria-label={ "Delete " (a.name) } "data-on:click"=(delete) {
-								(icon("trash-2"))
-							}
+							(IconButton::new(Label(&label), icon::TRASH)
+								.variant(Variant::Ghost)
+								.attr("data-on:click", &delete))
 						}
 					}
 				},
@@ -64,39 +65,46 @@ fn rows(team: TeamId, accounts: &[Account], can_delete: bool) -> Vec<Vec<Markup>
 }
 
 fn form_dialog(team: TeamId) -> Markup {
-	let save = format!("evt.preventDefault(); @post({})", js_string(&url(team)));
-	dialog(
-		FORM_DIALOG,
-		"Cloudflare account",
-		Some(
-			"Lets podkit make a tunnel and the DNS records of the domains served through it. The token, account-owned or user-owned, is checked, stored encrypted and never shown again.",
-		),
-		&html! {
-			form id="cloudflare-form" class="flex flex-col gap-4" "data-on:submit"=(save) {
-				label class=(LABEL) {
-					"Name"
-					input class=(INPUT) type="text" required maxlength="60" placeholder="production" autocomplete="off" "data-bind:name";
-				}
-				label class=(LABEL) {
-					"Account id"
-					input class={ (INPUT) " font-mono" } type="text" required autocomplete="off" spellcheck="false" placeholder="32 hexadecimal characters" "data-bind:account_id";
-					span class="ui-hint" { "In the Cloudflare dashboard's address after /, and on the account's overview page." }
-				}
-				label class=(LABEL) {
-					"API token"
-					input class={ (INPUT) " font-mono" } type="password" required autocomplete="new-password" spellcheck="false" "data-bind:api_token";
-					span class="ui-hint" {
-						"Needs Account › Cloudflare Tunnel › Edit, Zone › DNS › Edit and Zone › Zone › Read."
-					}
-				}
+	let save = act::submit(&url(team));
+	Dialog::new(FORM_DIALOG, "Cloudflare account")
+		.description("Lets podkit make a tunnel and the DNS records of the domains served through it. The token, account-owned or user-owned, is checked, stored encrypted and never shown again.")
+		.body(html! {
+			form id="cloudflare-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
+				(Input::new(Label("Name"), "name")
+					.id("cloudflare-name")
+					.required()
+					.placeholder("production")
+					.autocomplete("off")
+					.attr("maxlength", 60)
+					.flag("data-bind:name"))
+				(Input::new(Label("Account id"), "account_id")
+					.id("cloudflare-account-id")
+					.required()
+					.autocomplete("off")
+					.placeholder("32 hexadecimal characters")
+					.help("In the Cloudflare dashboard's address after /, and on the account's overview page.")
+					.class("font-mono")
+					.attr("spellcheck", "false")
+					.flag("data-bind:account_id"))
+				(PasswordField::new(Label("API token"), "api_token")
+					.id("cloudflare-token")
+					.new_password()
+					.required()
+					.help("Needs Account › Cloudflare Tunnel › Edit, Zone › DNS › Edit and Zone › Zone › Read.")
+					.class("font-mono")
+					.attr("spellcheck", "false")
+					.flag("data-bind:api_token"))
 				(form_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="cloudflare-form" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add account" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(FORM_DIALOG))
+			(while_busy(Button::new("Add account")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "cloudflare-form")))
+		})
+		.render()
 }
 
 async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
@@ -108,29 +116,39 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	let signals = json!({ "name": "", "account_id": "", "api_token": "", "_error": "" });
 	// Closing the dialog forgets the typed token.
 	let on_close = "$name = ''; $account_id = ''; $api_token = ''; $_error = ''";
-	let add = can_create
-		.then(|| dialog_open_button(FORM_DIALOG, BUTTON, &html! { (icon("plus")) "Add account" }));
+	let add = can_create.then(|| {
+		Button::new("Add account")
+			.variant(Variant::Primary)
+			.icon(icon::PLUS)
+			.opens(FORM_DIALOG)
+			.render()
+	});
+	let list = Card::new()
+		.flush()
+		.title("Accounts")
+		.attr("role", "region")
+		.attr("aria-label", "Accounts")
+		.body(if accounts.is_empty() {
+			empty_state(
+				"globe",
+				"No Cloudflare accounts yet.",
+				Some(if can_create {
+					"Add one to make tunnels with it."
+				} else {
+					"Ask someone who can manage domains to set one up."
+				}),
+				None,
+			)
+		} else {
+			table(
+				"cloudflare-table",
+				"Cloudflare accounts",
+				&["Name", "Account id", ""],
+				&rows(ctx.team.id, &accounts, can_delete),
+			)
+		});
 	let content = html! {
-		section class="ui-card" aria-labelledby="accounts-title" {
-			div class="ui-card-h" { h2 id="accounts-title" class="ui-card-title" { "Accounts" } }
-			@if accounts.is_empty() {
-				(empty_state(
-					"globe",
-					"No Cloudflare accounts yet.",
-					Some(if can_create { "Add one to make tunnels with it." } else { "Ask someone who can manage domains to set one up." }),
-					None,
-				))
-			} @else {
-				div class="ui-card-b" {
-					(table(
-						"cloudflare-table",
-						"Cloudflare accounts",
-						&["Name", "Account id", ""],
-						&rows(ctx.team.id, &accounts, can_delete),
-					))
-				}
-			}
-		}
+		(list)
 		@if can_create { (form_dialog(ctx.team.id)) }
 	};
 	let (title, lede) = head(&ctx);

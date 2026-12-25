@@ -1,7 +1,7 @@
 event: datastar-patch-elements
 data: elements <div id="cv-pop" class="ui-cv-pop" popover role="dialog" aria-labelledby="cv-pop-t" aria-describedby="cv-pop-d">
-<form data-on:submit="evt.preventDefault(); $cvAdd = '\u007b\u0022op\u0022:\u0022wire\u0022,\u0022from\u0022:\u0022a-1\u0022,\u0022to\u0022:\u0022d-1\u0022\u007d'; @post('/teams/1/projects/1/canvas/stage')">
-<div class="ui-dialog-head">
+<form method="post" data-on:submit="evt.preventDefault(); $cvAdd = '\u007b\u0022op\u0022:\u0022wire\u0022,\u0022from\u0022:\u0022a-1\u0022,\u0022to\u0022:\u0022d-1\u0022\u007d'; @post('/teams/1/projects/1/canvas/stage')">
+<div class="cn-dialog-head">
 <span class="ui-dialog-ic">
 <svg class="ui-icon" aria-hidden="true" focusable="false">
 <use href="#cv-plug">
@@ -9,11 +9,11 @@ data: elements <div id="cv-pop" class="ui-cv-pop" popover role="dialog" aria-lab
 </svg>
 </span>
 <div>
-<h2 class="ui-dialog-title" id="cv-pop-t">Connect storefront to orders</h2>
-<p class="ui-dialog-desc" id="cv-pop-d">Inject the connection variable into <code>storefront</code> and redeploy it?</p>
+<h2 class="cn-dialog-title" id="cv-pop-t">Connect storefront to orders</h2>
+<p class="cn-dialog-text" id="cv-pop-d">Inject the connection variable into <code>storefront</code> and redeploy it?</p>
 </div>
 </div>
-<div class="ui-dialog-body">
+<div class="cn-dialog-body">
 <ul class="ui-cv-change">
 <li>
 <b>Env var</b>
@@ -29,13 +29,19 @@ data: elements <div id="cv-pop" class="ui-cv-pop" popover role="dialog" aria-lab
 </li>
 </ul>
 <p class="ui-cv-note">Nothing changes until you confirm. Secret values stay write-only.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
-<button type="button" class="ui-button ui-button-outline" popovertarget="cv-pop" popovertargetaction="hide">Cancel</button>
-<button type="button" class="ui-button ui-button-outline" data-busy-label="Applying…" data-on:click="@post('/teams/1/projects/1/canvas/wire')" data-indicator:_busy data-attr:disabled="$_busy">Apply now</button>
-<button type="submit" class="ui-button ui-button-default" autofocus data-attr:disabled="$_busy">Add to batch</button>
+<div class="cn-dialog-foot">
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" popovertarget="cv-pop" popovertargetaction="hide">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-busy-label="Applying…" data-on:click="@post('/teams/1/projects/1/canvas/wire')" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Apply now</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-attr:disabled="$_busy" autofocus>
+<span>Add to batch</span>
+</button>
 </div>
 </form>
 </div>
@@ -50,20 +56,19 @@ data: elements <script data-effect="el.remove()">(p => p.matches(':popover-open'
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast role="alert">
-<span class="ui-toast-ic ui-toast-ic-err">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+data: elements <div data-ui="toast" role="alert" class="cn-toast cn-toast-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">You don't have permission to do that.</p>
+<div class="cn-toast-text">
+<strong>You don't have permission to do that.</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>

@@ -3,11 +3,14 @@ data: elements <div id="app-deploying" hidden>
 </div>
 
 event: datastar-patch-elements
-data: elements <section id="app-versions" class="ui-box ui-versions" aria-labelledby="versions-title">
-<div class="ui-box-head">
-<h2 id="versions-title" class="ui-box-title">Versions</h2>
+data: elements <div data-ui="card" class="cn-card ui-versions" id="app-versions" role="region" aria-label="Versions">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Versions</h2>
+</div>
 <a class="ui-box-link" href="/teams/1/projects/1/apps/1/deployments">All deployments</a>
 </div>
+<div class="cn-card-body">
 <ul>
 <li class="ui-version">
 <div class="ui-version-id">
@@ -16,13 +19,11 @@ data: elements <section id="app-versions" class="ui-box ui-versions" aria-labell
 <code>fedcba9</code>, Manual, <time datetime="DATE" title="DATE">WHEN</time>
 </p>
 </div>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 <div class="ui-version-act">
-<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/apps/1/deployments/2">See why</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/1/deployments/2" class="cn-button cn-button-secondary cn-button-sm">
+<span>See why</span>
+</a>
 </div>
 </li>
 <li class="ui-version">
@@ -32,16 +33,13 @@ data: elements <section id="app-versions" class="ui-box ui-versions" aria-labell
 <code>0123456</code>, Manual, <time datetime="DATE" title="DATE">WHEN</time>
 </p>
 </div>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Live</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Live</span>
 <div class="ui-version-act">
 </div>
 </li>
 </ul>
-</section>
+</div>
+</div>
 
 
 <!-- app_id 2: 200 -->
@@ -50,11 +48,14 @@ data: elements <div id="app-deploying" hidden>
 </div>
 
 event: datastar-patch-elements
-data: elements <section id="app-versions" class="ui-box ui-versions" aria-labelledby="versions-title">
-<div class="ui-box-head">
-<h2 id="versions-title" class="ui-box-title">Versions</h2>
+data: elements <div data-ui="card" class="cn-card ui-versions" id="app-versions" role="region" aria-label="Versions">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Versions</h2>
+</div>
 <a class="ui-box-link" href="/teams/1/projects/1/apps/2/deployments">All deployments</a>
 </div>
+<div class="cn-card-body">
 <ul>
 <li class="ui-version">
 <div class="ui-version-id">
@@ -62,31 +63,34 @@ data: elements <section id="app-versions" class="ui-box ui-versions" aria-labell
 <p>Manual, <time datetime="DATE" title="DATE">WHEN</time>
 </p>
 </div>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Crashed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Crashed</span>
 <div class="ui-version-act">
-<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/apps/2/deployments/3">See why</a>
+<a data-ui="button" href="/teams/1/projects/1/apps/2/deployments/3" class="cn-button cn-button-secondary cn-button-sm">
+<span>See why</span>
+</a>
 </div>
 </li>
 </ul>
-</section>
+</div>
+</div>
 
 
 <!-- app_id 3: 200 -->
 event: datastar-patch-elements
-data: elements <section id="app-deploying" class="ui-deploying" aria-labelledby="deploying-title">
+data: elements <div data-ui="card" class="cn-card cn-card-active" id="app-deploying" role="region" aria-label="Deploying #4">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Deploying #4</h2>
+</div>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-cancel" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/4/cancel')">
+<span>Cancel deploy</span>
+</button>
+</div>
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/apps/3/overview/live')">
 </div>
-<div class="ui-box-head">
-<div>
-<h2 id="deploying-title" class="ui-box-title">Deploying #4</h2>
 <p class="ui-box-sub">Queued <time datetime="DATE" title="DATE">WHEN</time>.</p>
-</div>
-<button type="button" class="ui-button ui-button-outline ui-cancel" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/4/cancel')">Cancel deploy</button>
-</div>
 <ol class="ui-stages" aria-label="Stages">
 <li data-state="next">Clone</li>
 <li data-state="next">Build</li>
@@ -97,15 +101,22 @@ data: elements <section id="app-deploying" class="ui-deploying" aria-labelledby=
 <div id="build-tail-4" data-init="@get('/teams/1/projects/1/apps/3/deployments/4/log-tail')">
 </div>
 </div>
+<div>
 <a class="ui-box-link" href="/teams/1/projects/1/apps/3/deployments/4">Open the full log</a>
-</section>
+</div>
+</div>
+</div>
+</div>
 
 event: datastar-patch-elements
-data: elements <section id="app-versions" class="ui-box ui-versions" aria-labelledby="versions-title">
-<div class="ui-box-head">
-<h2 id="versions-title" class="ui-box-title">Versions</h2>
+data: elements <div data-ui="card" class="cn-card ui-versions" id="app-versions" role="region" aria-label="Versions">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Versions</h2>
+</div>
 <a class="ui-box-link" href="/teams/1/projects/1/apps/3/deployments">All deployments</a>
 </div>
+<div class="cn-card-body">
 <ul>
 <li class="ui-version">
 <div class="ui-version-id">
@@ -113,15 +124,12 @@ data: elements <section id="app-versions" class="ui-box ui-versions" aria-labell
 <p>Manual, <time datetime="DATE" title="DATE">WHEN</time>
 </p>
 </div>
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued…</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued…</span>
 <div class="ui-version-act">
 </div>
 </li>
 </ul>
-</section>
+</div>
+</div>
 
 

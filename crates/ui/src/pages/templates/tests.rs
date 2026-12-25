@@ -223,7 +223,7 @@ async fn the_gallery_shows_a_page_of_logo_cards_with_ai_and_databases_to_filter_
 	// A row is small: the gallery page stays well under the 93 KB it was with every card. The
 	// limit moves with the chrome (a sidebar entry is about 0.5 KB); it is there to catch cards
 	// that stop being rows.
-	assert!(body.len() < 60_000, "{} bytes", body.len());
+	assert!(body.len() < 64_000, "{} bytes", body.len());
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
@@ -618,10 +618,12 @@ async fn a_credential_the_template_reveals_is_in_the_deploy_answer_and_nowhere_e
 	assert_not_contains(&body, "window.location.assign");
 	assert_contains(&body, "podkit shows them only now");
 	assert_contains(&body, &l.template.reveal[0]);
+	// The value is the text of the read-only box; the patch sends it as one line of data.
 	let value = body
-		.split("readonly value=\"")
-		.nth(1)
-		.and_then(|s| s.split('"').next())
+		.split_once("<textarea")
+		.and_then(|(_, rest)| rest.split_once("</textarea>"))
+		.and_then(|(field, _)| field.rsplit('>').next())
+		.map(|text| text.trim_start_matches("data: elements").trim())
 		.expect("a credential field")
 		.to_owned();
 	assert!(value.len() >= 8, "{value}");

@@ -7,6 +7,8 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id};
+use chadcn_components::button::{Button, Size, Variant};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -16,10 +18,11 @@ use time::OffsetDateTime;
 use super::ServerTab;
 use super::contents::runs_here;
 use super::detail::Frame;
+use super::kit::while_busy;
+use crate::act;
 use crate::charts::{Unit, format_value};
 use crate::components::{
-	BUTTON_DANGER, BUTTON_OUTLINE, BannerKind, Size, TabItem, Variant, banner, button_class,
-	dialog, dialog_cancel, dialog_open_button, empty_state, log_viewer, table, tabs,
+	BannerKind, Confirm, TabItem, banner, empty_state, log_viewer, table, tabs,
 };
 use crate::extract::TeamCtx;
 use crate::live::{container_log, log_failure};
@@ -155,12 +158,7 @@ fn state_word(state: ContainerState) -> Markup {
 		ContainerState::Dead => ("failed", "Dead"),
 		ContainerState::Unknown => ("stopped", "Unknown"),
 	};
-	html! {
-		span class="ui-badge" data-status=(key) {
-			span class="ui-dot" aria-hidden="true" {}
-			span { (label) }
-		}
-	}
+	crate::components::keyed_mark(key, label)
 }
 
 fn dash() -> Markup {
@@ -269,7 +267,7 @@ fn listing_section(ctx: &TeamCtx, server: ServerId, listing: &Listing, show: Sho
 			h2 id="unused-title" class="ui-sec-h" { "Unused images and volumes" }
 			p class="ui-lede" { "See what a prune would remove, and its size, before anything is removed." }
 			div {
-				a class=(button_class(Variant::Outline, Size::Sm)) href=(unused_url(ctx.team.id, server)) { "Preview prune" }
+				(Button::link("Preview prune", &unused_url(ctx.team.id, server)).size(Size::Small))
 			}
 		}
 	}
@@ -319,13 +317,16 @@ struct RevealQuery {
 }
 
 /// A button that asks before it posts.
-fn confirmed(id: &str, label: &str, description: &str, url: &str, class: &str) -> Markup {
+fn confirmed(id: &str, label: &str, description: &str, url: &str, variant: Variant) -> Markup {
+	let title = format!("{label} this container?");
 	html! {
-		(dialog_open_button(id, class, &html! { (label) }))
-		(dialog(id, &format!("{label} this container?"), Some(description), &html! {}, &html! {
-			(dialog_cancel(BUTTON_OUTLINE, &html! { "Cancel" }))
-			button type="button" class=(BUTTON_DANGER) "data-on:click"=(format!("@post({})", sse::js_string(url))) "data-indicator:_busy" "data-attr:disabled"="$_busy" { (label) }
-		}))
+		(Button::new(label).variant(variant).size(Size::Small).opens(Id::new(id)))
+		(Confirm::new(id, &title, label, act::post(url))
+			.description(description)
+			.keep("Cancel")
+			.no_autofocus()
+			.quiet()
+			.busy("_busy"))
 	}
 }
 
@@ -333,22 +334,24 @@ fn actions(ctx: &TeamCtx, server: ServerId, c: &HostInspect) -> Markup {
 	let base = format!("{}/{}", list_url(ctx.team.id, server), c.id);
 	let update = ctx.perms.can(Action::Update, Resource::HostContainer);
 	let running = c.state == ContainerState::Running;
+	let terminal = format!("{base}/terminal");
 	// Small, so the four stand in one row on a phone.
-	let small = button_class(Variant::Outline, Size::Sm);
 	html! {
 		div class="flex flex-wrap items-center gap-2" {
 			@if update && !running {
-				button type="button" class=(&small) "data-on:click"=(format!("@post('{base}/start')")) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Start" }
+				(while_busy(Button::new("Start")
+					.size(Size::Small)
+					.attr("data-on:click", act::post(&format!("{base}/start")))))
 			}
 			@if update && running {
-				(confirmed("stop-container", "Stop", "Its processes are told to stop, then killed.", &format!("{base}/stop"), &small))
-				(confirmed("restart-container", "Restart", "It is stopped and started again.", &format!("{base}/restart"), &small))
+				(confirmed("stop-container", "Stop", "Its processes are told to stop, then killed.", &format!("{base}/stop"), Variant::Secondary))
+				(confirmed("restart-container", "Restart", "It is stopped and started again.", &format!("{base}/restart"), Variant::Secondary))
 			}
 			@if ctx.perms.can(Action::Delete, Resource::HostContainer) {
-				(confirmed("remove-container", "Remove", "The container and what was written inside it are gone for good. Its volumes are kept, anonymous ones too; they then show under unused volumes.", &format!("{base}/remove"), &format!("{BUTTON_DANGER} ui-button-sm")))
+				(confirmed("remove-container", "Remove", "The container and what was written inside it are gone for good. Its volumes are kept, anonymous ones too; they then show under unused volumes.", &format!("{base}/remove"), Variant::Danger))
 			}
 			@if running && terminal::allowed(ctx) {
-				a class=(&small) href=(format!("{base}/terminal")) data-nav="false" { "Terminal" }
+				(Button::link("Terminal", &terminal).size(Size::Small).attr("data-nav", "false"))
 			}
 		}
 	}
@@ -382,7 +385,7 @@ fn configuration(c: &HostInspect, reveal_url: Option<&str>) -> Markup {
 					(lines("Environment variables", &c.env_names))
 					(lines("Labels", &c.label_names))
 					@if let Some(url) = reveal_url {
-						div { a class=(button_class(Variant::Outline, Size::Sm)) href=(url) { "Show values" } }
+						div { (Button::link("Show values", url).size(Size::Small)) }
 					}
 				}
 			}
@@ -586,7 +589,8 @@ fn reclaimable_section(ctx: &TeamCtx, server: ServerId, found: &Reclaimable) -> 
 		fmt::counted(volumes.len(), "volume"),
 		size(total)
 	);
-	let post = format!("@post('{}')", unused_url(ctx.team.id, server));
+	let post = act::post(&unused_url(ctx.team.id, server));
+	let gone = format!("{summary}. The data in the volumes is gone for good.");
 	html! {
 		@if images.is_empty() && volumes.is_empty() {
 			(empty_state("box", "Nothing to prune.", Some("No unused image or volume that podkit does not keep."), None))
@@ -600,11 +604,13 @@ fn reclaimable_section(ctx: &TeamCtx, server: ServerId, found: &Reclaimable) -> 
 					(table("unused-volumes", "Unused volumes", &["Volume", "Size"], &volumes))
 				}
 				@if ctx.perms.can(Action::Delete, Resource::HostContainer) {
-					div { (dialog_open_button("prune-host", BUTTON_DANGER, &html! { "Remove these" })) }
-					(dialog("prune-host", "Remove these images and volumes?", Some(&format!("{summary}. The data in the volumes is gone for good.")), &html! {}, &html! {
-						(dialog_cancel(BUTTON_OUTLINE, &html! { "Cancel" }))
-						button type="button" class=(BUTTON_DANGER) "data-on:click"=(post) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Remove" }
-					}))
+					div { (Button::new("Remove these").variant(Variant::Danger).opens(Id::new("prune-host"))) }
+					(Confirm::new("prune-host", "Remove these images and volumes?", "Remove", post)
+						.description(&gone)
+						.keep("Cancel")
+						.no_autofocus()
+						.quiet()
+						.busy("_busy"))
 				}
 			}
 		}

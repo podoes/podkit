@@ -13,6 +13,11 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, IconButton, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, PasswordField, SelectField};
 use datastar::axum::ReadSignals;
 use maud::Render;
 use maud::{Markup, html};
@@ -22,9 +27,7 @@ use std::collections::HashMap;
 
 use super::history;
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, CHECKBOX, Confirm, INPUT, LABEL, LogoSize, SELECT, Size, Variant,
-	button_class, card, card_content, card_section, dialog, dialog_open_button, empty_state, icon,
-	logo, soon_tag, table, unchecked_mark,
+	Confirm, LogoSize, dialog, empty_state, glyph, icon, logo, soon_tag, table, unchecked_mark,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Page, form_error};
@@ -174,7 +177,7 @@ fn destination_row(target: &BackupTarget, covered: &[Covered], can_delete: bool)
 				(provider.mark())
 				div class="ui-svc-id" {
 					span class="ui-svc-name" { (target.name) }
-					span class="ui-hint font-normal" { (provider.label()) }
+					span class="cn-help font-normal" { (provider.label()) }
 				}
 			}
 		},
@@ -193,10 +196,10 @@ fn destination_row(target: &BackupTarget, covered: &[Covered], can_delete: bool)
 		html! { (unchecked_mark("Not checked")) },
 		html! {
 			@if can_delete {
-				button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Delete " (target.name) }
-					command="show-modal" commandfor="delete-target-dialog" aria-haspopup="dialog" "data-on:click"=(open) {
-					(icon("trash-2"))
-				}
+				(IconButton::new(Label(&format!("Delete {}", target.name)), glyph("trash-2"))
+					.variant(Variant::Ghost)
+					.opens(Id::new("delete-target-dialog"))
+					.attr("data-on:click", open))
 			}
 		},
 	]
@@ -225,7 +228,6 @@ fn schedule_row(ctx: &TeamCtx, c: &Covered) -> Vec<Markup> {
 	};
 	let restore = c.restorable && ctx.perms.can(Action::Update, data);
 	let add = c.schedule.is_none() && ctx.perms.can(Action::Update, Resource::Backup);
-	let button = button_class(Variant::Outline, Size::Sm);
 	// A database restores here, in a panel under the tables; a volume on its own page.
 	let restore_url = match c.owner {
 		Owner::Database(id) => format!("{}?restore={id}#restore", targets_url(ctx.team.id)),
@@ -236,7 +238,7 @@ fn schedule_row(ctx: &TeamCtx, c: &Covered) -> Vec<Markup> {
 		html! {
 			div class="ui-svc-id" {
 				a class="ui-link" href=(url) { (c.name) }
-				span class="ui-hint font-normal" {
+				span class="cn-help font-normal" {
 					@match &c.volume {
 						Some(volume) => { "Volume " span class="ui-mono" { (volume) } },
 						None => "Database",
@@ -271,9 +273,13 @@ fn schedule_row(ctx: &TeamCtx, c: &Covered) -> Vec<Markup> {
 		},
 		html! {
 			@if restore {
-				a class=(button) href=(restore_url) aria-label={ "Restore " (c.name) } { "Restore" }
+				(Button::link("Restore", &restore_url)
+					.size(Size::Small)
+					.attr("aria-label", format_args!("Restore {}", c.name)))
 			} @else if add {
-				a class=(button) href=(url) aria-label={ "Add a schedule for " (c.name) } { "Add schedule" }
+				(Button::link("Add schedule", &url)
+					.size(Size::Small)
+					.attr("aria-label", format_args!("Add a schedule for {}", c.name)))
 			}
 		},
 	]
@@ -296,6 +302,15 @@ fn provider_picker() -> Markup {
 			}
 		}
 	}
+}
+
+/// A text field of the add form, bound to `signal`: nothing completed, nothing corrected.
+fn typed<'a>(label: &'a str, signal: &'a str) -> Input<'a> {
+	Input::new(Label(label), signal)
+		.required()
+		.autocomplete("off")
+		.attr("spellcheck", "false")
+		.attr("data-bind", signal)
 }
 
 fn delete_dialog(team: TeamId) -> Markup {
@@ -325,47 +340,39 @@ fn add_dialog(team: TeamId) -> Markup {
 		"Add a destination",
 		Some("The secret key is stored encrypted and never shown again."),
 		&html! {
-			form id="add-destination" class="flex flex-col gap-4" "data-on:submit"=(post) {
+			form id="add-destination" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 				(provider_picker())
 				div class="ui-pair" {
-					label class=(LABEL) {
-						"Name"
-						input class=(INPUT) type="text" required maxlength="60" placeholder="offsite" autocomplete="off" "data-bind:name";
-					}
-					label class=(LABEL) {
-						"Bucket"
-						input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" "data-bind:bucket";
-					}
+					(Input::new(Label("Name"), "name")
+						.id("target-name")
+						.required()
+						.autocomplete("off")
+						.placeholder("offsite")
+						.attr("maxlength", 60)
+						.flag("data-bind:name"))
+					(typed("Bucket", "bucket"))
 				}
-				label class=(LABEL) {
-					"Endpoint"
-					input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" inputmode="url"
-						"data-bind:endpoint" "data-attr:placeholder"=(hints);
-					span class="ui-hint" { "Use https, and an address podkit can reach: localhost and 127.0.0.1 are refused." }
-				}
+				(typed("Endpoint", "endpoint")
+					.help("Use https, and an address podkit can reach: localhost and 127.0.0.1 are refused.")
+					.attr("inputmode", "url")
+					.attr("data-attr:placeholder", hints))
 				div class="ui-pair" {
-					label class=(LABEL) {
-						"Region"
-						input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" "data-bind:region";
-					}
-					label class=(LABEL) {
-						"Prefix (optional)"
-						input class=(INPUT) type="text" autocomplete="off" spellcheck="false" placeholder="podkit" "data-bind:prefix";
-					}
+					(typed("Region", "region"))
+					(Input::new(Label("Prefix (optional)"), "prefix")
+						.autocomplete("off")
+						.placeholder("podkit")
+						.attr("spellcheck", "false")
+						.flag("data-bind:prefix"))
 				}
-				label class="ui-check" {
-					input type="checkbox" class=(CHECKBOX) "data-bind:path_style";
-					"Path-style addressing (S3-compatible servers such as Garage)"
-				}
+				(Checkbox::new(Label("Path-style addressing (S3-compatible servers such as Garage)"), "path_style")
+					.flag("data-bind:path_style"))
 				div class="ui-pair" {
-					label class=(LABEL) {
-						"Access key ID"
-						input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" "data-bind:access_key_id";
-					}
-					label class=(LABEL) {
-						"Secret access key"
-						input class=(INPUT) type="password" required autocomplete="new-password" spellcheck="false" "data-bind:secret_access_key";
-					}
+					(typed("Access key ID", "access_key_id"))
+					(PasswordField::new(Label("Secret access key"), "secret_access_key")
+						.new_password()
+						.required()
+						.attr("spellcheck", "false")
+						.flag("data-bind:secret_access_key"))
 				}
 				p role="status" class="text-sm" "data-show"="$_test" "data-text"="$_test" style="display: none"
 					"data-class:text-success"="$_test_ok" "data-class:text-destructive"="!$_test_ok" {}
@@ -373,9 +380,17 @@ fn add_dialog(team: TeamId) -> Markup {
 			}
 		},
 		&html! {
-			button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(test) "data-indicator:_testing"
-				"data-attr:disabled"="$_testing" { (icon("zap")) "Test connection" }
-			button type="submit" form="add-destination" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Add destination" }
+			(Button::new("Test connection")
+				.icon(glyph("zap"))
+				.attr("data-on:click", test)
+				.flag("data-indicator:_testing")
+				.attr("data-attr:disabled", "$_testing"))
+			(Button::new("Add destination")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "add-destination")
+				.flag("data-indicator:_busy")
+				.attr("data-attr:disabled", "$_busy"))
 		},
 	)
 }
@@ -425,17 +440,15 @@ async fn restore_panel(
 		.set("confirm", "")
 		.set("_dialog_error", "")
 		.open("restore-dialog");
-	Ok(Some(html! {
-		div id="restore" class="ui-restore" data-signals=(signals) {
-			(card(&html! {
-				(card_section("Restore", None, None))
-				(card_content(&html! {
-					label class=(LABEL) {
-						"Restore " (row.name) " from"
-						select class=(SELECT) "data-bind:restore_id" {
-							@for (value, label) in &choices { option value=(value) { (label) } }
-						}
-					}
+	let from = format!("Restore {} from", row.name);
+	let backup = choices.iter().fold(
+		SelectField::new(Label(&from), "restore_id"),
+		|select, (value, label)| select.option(value, label),
+	);
+	let cancel = targets_url(ctx.team.id);
+	let panel = html! {
+				div class="flex flex-col gap-4" {
+					(backup.flag("data-bind:restore_id"))
 					fieldset class="ui-choice-grid" {
 						legend class="ui-visually-hidden" { "Restore into" }
 						label class="ui-choice ui-choice-later" {
@@ -454,11 +467,14 @@ async fn restore_panel(
 						}
 					}
 					div class="flex flex-wrap justify-end gap-3" {
-						a class=(button_class(Variant::Outline, Size::Md)) href=(targets_url(ctx.team.id)) { "Cancel" }
-						button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(open) { "Restore" }
+						(Button::link("Cancel", &cancel))
+						(Button::new("Restore").variant(Variant::Primary).attr("data-on:click", open))
 					}
-				}))
-			}))
+				}
+	};
+	Ok(Some(html! {
+		div id="restore" class="ui-restore" data-signals=(signals) {
+			(Card::new().title("Restore").body(panel))
 			(history::restore_dialog(&base, &row.name, &users))
 		}
 	}))
@@ -501,34 +517,49 @@ async fn targets_page(
 	};
 
 	let add = can_create.then(|| {
-		dialog_open_button(
-			"add-destination-dialog",
-			BUTTON,
-			&html! { (icon("plus")) "Add destination" },
-		)
+		Button::new("Add destination")
+			.variant(Variant::Primary)
+			.icon(glyph("plus"))
+			.opens(Id::new("add-destination-dialog"))
+			.render()
 	});
+	let destinations = if rows.is_empty() {
+		empty_state(
+			"cloud",
+			"No destinations yet.",
+			Some(if can_create {
+				"Add any S3-compatible bucket (Garage, Cloudflare R2, Amazon S3), test it, and pick it on a database's or a volume's backup settings."
+			} else {
+				"Ask someone who can manage backups to set one up."
+			}),
+			None,
+		)
+	} else {
+		table(
+			"destinations-table",
+			"S3 destinations",
+			&["Destination", "Endpoint", "Bucket", "Used by", "Check", ""],
+			&destinations,
+		)
+	};
+	let schedules = if schedules.is_empty() {
+		empty_state(
+			"archive",
+			"Nothing to back up yet.",
+			Some("Databases and volumes show up here once they exist."),
+			None,
+		)
+	} else {
+		table(
+			"schedules-table",
+			"Backup schedules",
+			&["What", "Schedule", "Keep", "Last run", ""],
+			&schedules,
+		)
+	};
 	let body = html! {
-			(card(&html! {
-				(card_section("Destinations", None, None))
-				@if rows.is_empty() {
-					(empty_state(
-						"cloud",
-						"No destinations yet.",
-						Some(if can_create { "Add any S3-compatible bucket (Garage, Cloudflare R2, Amazon S3), test it, and pick it on a database's or a volume's backup settings." } else { "Ask someone who can manage backups to set one up." }),
-						None,
-					))
-				} @else {
-					(card_content(&table("destinations-table", "S3 destinations", &["Destination", "Endpoint", "Bucket", "Used by", "Check", ""], &destinations)))
-				}
-			}))
-			(card(&html! {
-				(card_section("Schedules", None, None))
-				@if schedules.is_empty() {
-					(empty_state("archive", "Nothing to back up yet.", Some("Databases and volumes show up here once they exist."), None))
-				} @else {
-					(card_content(&table("schedules-table", "Backup schedules", &["What", "Schedule", "Keep", "Last run", ""], &schedules)))
-				}
-			}))
+			(Card::new().title("Destinations").body(destinations))
+			(Card::new().title("Schedules").body(schedules))
 			@if let Some(restore) = &restore { (restore) }
 			@if can_create { (add_dialog(ctx.team.id)) }
 			@if can_delete { (delete_dialog(ctx.team.id)) }

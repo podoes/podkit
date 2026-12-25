@@ -1,32 +1,29 @@
 event: datastar-patch-elements
 data: elements <div id="drill-section">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Restore drills</h2>
-<p class="ui-card-sub">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
+<h2 class="cn-card-title">Restore drills</h2>
+<p class="cn-card-text">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
 </div>
-<div class="ui-card-action">
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups/drills')" data-indicator:_drilling data-attr:disabled="$_drilling || false">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
-<use href="/static/icons.svg?v=HASH#rotate-ccw">
-</use>
-</svg>Run drill now</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups/drills')" data-indicator:_drilling data-attr:disabled="$_drilling || false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+<path d="M3 3v5h5" />
+</svg>
+<span>Run drill now</span>
+</button>
 </div>
-</div>
-<p class="text-sm text-destructive" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
-<div class="ui-card-b">
 <dl class="ui-facts ui-facts-col" id="drill-last">
 <div>
 <dt>Last drill</dt>
 <dd>
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Passed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Passed</span>
 </div>
 </dd>
 </div>
@@ -47,9 +44,9 @@ data: elements <div id="drill-section">
 <dd>4.2 s</dd>
 </div>
 </dl>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="drill-table-caption" id="drill-table">
-<table class="ui-table">
-<caption id="drill-table-caption" class="ui-visually-hidden">Restore drills of this database</caption>
+<div data-ui="table" id="drill-table" role="region" aria-label="Restore drills of this database" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Restore drills of this database</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -75,16 +72,13 @@ data: elements <div id="drill-section">
 </td>
 <td data-label="Result">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Passed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Passed</span>
 </div>
 </td>
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 </div>
 </div>
@@ -94,28 +88,23 @@ data: elements <div id="drill-section">
 <!-- viewer: 200 -->
 event: datastar-patch-elements
 data: elements <div id="drill-section">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Restore drills</h2>
-<p class="ui-card-sub">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
-</div>
-<div class="ui-card-action">
+<h2 class="cn-card-title">Restore drills</h2>
+<p class="cn-card-text">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
-<div class="ui-card-b">
 <dl class="ui-facts ui-facts-col" id="drill-last">
 <div>
 <dt>Last drill</dt>
 <dd>
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Passed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Passed</span>
 </div>
 </dd>
 </div>
@@ -136,9 +125,9 @@ data: elements <div id="drill-section">
 <dd>4.2 s</dd>
 </div>
 </dl>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="drill-table-caption" id="drill-table">
-<table class="ui-table">
-<caption id="drill-table-caption" class="ui-visually-hidden">Restore drills of this database</caption>
+<div data-ui="table" id="drill-table" role="region" aria-label="Restore drills of this database" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Restore drills of this database</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -164,11 +153,7 @@ data: elements <div id="drill-section">
 </td>
 <td data-label="Result">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Passed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Passed</span>
 </div>
 </td>
 </tr>
@@ -178,33 +163,34 @@ data: elements <div id="drill-section">
 </div>
 </div>
 </div>
+</div>
 
 
 <!-- database_id 2: 200 -->
 event: datastar-patch-elements
 data: elements <div id="drill-section">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Restore drills</h2>
-<p class="ui-card-sub">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
+<h2 class="cn-card-title">Restore drills</h2>
+<p class="cn-card-text">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
 </div>
-<div class="ui-card-action">
-<p class="ui-hint ui-card-why">redis databases have no backups to drill.</p>
+<p class="cn-help ui-card-why">redis databases have no backups to drill.</p>
 </div>
-</div>
-<p class="text-sm text-destructive" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
-<div class="ui-card-b">
-<div class="ui-empty">
-<div class="ui-empty-ic">
+<div data-ui="empty-state" class="cn-empty">
+<span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
 <use href="/static/icons.svg?v=HASH#rotate-ccw">
 </use>
 </svg>
+</span>
+<h2>No drills yet.</h2>
+<p>A backup that was never restored is a guess. Run a drill now or schedule one.</p>
 </div>
-<h2 class="ui-empty-title">No drills yet.</h2>
-<p class="ui-empty-text">A backup that was never restored is a guess. Run a drill now or schedule one.</p>
 </div>
 </div>
 </div>
@@ -214,28 +200,28 @@ data: elements <div id="drill-section">
 <!-- database_id 3: 200 -->
 event: datastar-patch-elements
 data: elements <div id="drill-section">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Restore drills</h2>
-<p class="ui-card-sub">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
+<h2 class="cn-card-title">Restore drills</h2>
+<p class="cn-card-text">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
 </div>
-<div class="ui-card-action">
-<p class="ui-hint ui-card-why">There is no succeeded backup to drill yet.</p>
+<p class="cn-help ui-card-why">There is no succeeded backup to drill yet.</p>
 </div>
-</div>
-<p class="text-sm text-destructive" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
-<div class="ui-card-b">
-<div class="ui-empty">
-<div class="ui-empty-ic">
+<div data-ui="empty-state" class="cn-empty">
+<span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
 <use href="/static/icons.svg?v=HASH#rotate-ccw">
 </use>
 </svg>
+</span>
+<h2>No drills yet.</h2>
+<p>A backup that was never restored is a guess. Run a drill now or schedule one.</p>
 </div>
-<h2 class="ui-empty-title">No drills yet.</h2>
-<p class="ui-empty-text">A backup that was never restored is a guess. Run a drill now or schedule one.</p>
 </div>
 </div>
 </div>

@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6">
 <div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
 <div class="ui-head ui-reshead">
@@ -14,11 +15,7 @@
 <p class="ui-reshead-kind">Compose stack</p>
 <div class="ui-reshead-title">
 <h1>observability</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>1 service</span>
@@ -26,93 +23,110 @@
 </div>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/1/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
-<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for observability" command="toggle-popover" commandfor="stack-menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/stacks/1/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="stack-menu-trigger" popovertarget="stack-menu" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for observability" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1" />
+<circle cx="19" cy="12" r="1" />
+<circle cx="5" cy="12" r="1" />
 </svg>
 </button>
-<div id="stack-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
-<a href="/teams/1/projects/1/stacks/1/compose" class="ui-menu-item">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
-<use href="/static/icons.svg?v=HASH#file-text">
-</use>
+<div id="stack-menu" role="menu" aria-labelledby="stack-menu-trigger" popover="auto" class="cn-menu">
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/1/compose" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+<path d="M14 2v5a1 1 0 0 0 1 1h5" />
+<path d="M10 9H8" />
+<path d="M16 13H8" />
+<path d="M16 17H8" />
 </svg>Compose file</a>
-<a href="/teams/1/projects/1/stacks/1/logs" class="ui-menu-item">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
-<use href="/static/icons.svg?v=HASH#terminal">
-</use>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/1/logs" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 19h8" />
+<path d="m4 17 6-6-6-6" />
 </svg>Logs</a>
-<a href="/teams/1/projects/1/stacks/1/env" class="ui-menu-item">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/1/env" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
 </svg>Environment</a>
-<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/1/stop')" data-attr:disabled="$_acting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
-<use href="/static/icons.svg?v=HASH#square">
-</use>
+<button type="button" role="menuitem" tabindex="-1" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/1/stop')" data-attr:disabled="$_acting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="18" height="18" x="3" y="3" rx="2" />
 </svg>Stop</button>
-<hr>
-<a href="/teams/1/projects/1/stacks/1/advanced" class="ui-menu-item ui-menu-item-danger">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<div class="cn-menu-line" role="separator">
+</div>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/1/advanced" class="cn-menu-item cn-menu-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>Remove stack</a>
 </div>
 </div>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<nav aria-label="Stack sections" class="ui-tabs">
-<a href="/teams/1/projects/1/stacks/1" class="ui-tab">Services</a>
-<a href="/teams/1/projects/1/stacks/1/compose" class="ui-tab ui-tab-on" aria-current="page">Compose</a>
-<a href="/teams/1/projects/1/stacks/1/env" class="ui-tab">Env</a>
-<a href="/teams/1/projects/1/stacks/1/domains" class="ui-tab">Domains</a>
-<a href="/teams/1/projects/1/stacks/1/volumes" class="ui-tab">Volumes</a>
-<a href="/teams/1/projects/1/stacks/1/deployments" class="ui-tab">Deployments</a>
-<a href="/teams/1/projects/1/stacks/1/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/stacks/1/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/stacks/1/networks" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Stack sections" class="cn-tabs">
+<a href="/teams/1/projects/1/stacks/1" class="cn-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/1/compose" aria-current="page" class="cn-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="cn-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/1/domains" class="cn-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/1/volumes" class="cn-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/1/deployments" class="cn-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/1/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/1/networks" class="cn-tab">Settings</a>
 </nav>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;compose&quot;:&quot;services:\n  grafana:\n    image: grafana/grafana\n    volumes: [data:/var/lib/grafana]\nvolumes:\n  data:\n&quot;}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Compose file</h2>
-<p class="ui-card-sub">Edit and save. podkit checks the whole file first and refuses a change it could not deploy.</p>
+<h2 class="cn-card-title">Compose file</h2>
+<p class="cn-card-text">Edit and save. podkit checks the whole file first and refuses a change it could not deploy.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/1/compose')">
-<label class="flex flex-col gap-2 text-sm font-medium">
-<span class="sr-only">docker-compose.yml</span>
-<textarea class="ui-field ui-textarea font-mono text-sm min-h-96" spellcheck="false" autocomplete="off" wrap="off" data-bind:compose>
+<div class="cn-card-body">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/1/compose')">
+<div class="ui-bare">
+<div data-ui="textarea" class="cn-field">
+<label for="compose" class="cn-label">docker-compose.yml</label>
+<textarea id="compose" name="compose" rows="4" class="cn-input cn-textarea min-h-96 font-mono text-sm" spellcheck="false" wrap="off" autocomplete="off" data-bind:compose>
 </textarea>
-</label>
+</div>
+</div>
 <div id="compose-result">
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Save compose file</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Save compose file</span>
+</button>
 </div>
 </form>
+</div>
 </div>
 </div>
 </div>
 </div>
 </main>
 <!-- viewer: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6">
 <div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
 <div class="ui-head ui-reshead">
@@ -128,11 +142,7 @@
 <p class="ui-reshead-kind">Compose stack</p>
 <div class="ui-reshead-title">
 <h1>observability</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>1 service</span>
@@ -142,52 +152,57 @@
 <div class="ui-app-actions">
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<nav aria-label="Stack sections" class="ui-tabs">
-<a href="/teams/1/projects/1/stacks/1" class="ui-tab">Services</a>
-<a href="/teams/1/projects/1/stacks/1/compose" class="ui-tab ui-tab-on" aria-current="page">Compose</a>
-<a href="/teams/1/projects/1/stacks/1/env" class="ui-tab">Env</a>
-<a href="/teams/1/projects/1/stacks/1/domains" class="ui-tab">Domains</a>
-<a href="/teams/1/projects/1/stacks/1/volumes" class="ui-tab">Volumes</a>
-<a href="/teams/1/projects/1/stacks/1/deployments" class="ui-tab">Deployments</a>
-<a href="/teams/1/projects/1/stacks/1/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/stacks/1/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/stacks/1/networks" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Stack sections" class="cn-tabs">
+<a href="/teams/1/projects/1/stacks/1" class="cn-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/1/compose" aria-current="page" class="cn-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="cn-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/1/domains" class="cn-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/1/volumes" class="cn-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/1/deployments" class="cn-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/1/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/1/networks" class="cn-tab">Settings</a>
 </nav>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;compose&quot;:&quot;services:\n  grafana:\n    image: grafana/grafana\n    volumes: [data:/var/lib/grafana]\nvolumes:\n  data:\n&quot;}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Compose file</h2>
-<p class="ui-card-sub">The file this stack runs.</p>
+<h2 class="cn-card-title">Compose file</h2>
+<p class="cn-card-text">The file this stack runs.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/1/compose')">
-<label class="flex flex-col gap-2 text-sm font-medium">
-<span class="sr-only">docker-compose.yml</span>
-<textarea class="ui-field ui-textarea font-mono text-sm min-h-96" readonly spellcheck="false" wrap="off">services:
+<div class="cn-card-body">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/1/compose')">
+<div class="ui-bare">
+<div data-ui="textarea" class="cn-field">
+<label for="compose" class="cn-label">docker-compose.yml</label>
+<textarea id="compose" name="compose" rows="4" class="cn-input cn-textarea min-h-96 font-mono text-sm" spellcheck="false" wrap="off" readonly>
+services:
   grafana:
     image: grafana/grafana
     volumes: [data:/var/lib/grafana]
 volumes:
   data:
 </textarea>
-</label>
+</div>
+</div>
 <div id="compose-result">
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 </div>
 </div>
 </div>
+</div>
 </main>
 <!-- stack_id 2: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6">
 <div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
 <div class="ui-head ui-reshead">
@@ -203,11 +218,7 @@ volumes:
 <p class="ui-reshead-kind">Compose stack</p>
 <div class="ui-reshead-title">
 <h1>broken</h1>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </div>
 <div class="ui-head-sub">
 <span>1 service</span>
@@ -215,96 +226,114 @@ volumes:
 </div>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/2/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
-<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for broken" command="toggle-popover" commandfor="stack-menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/stacks/2/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="stack-menu-trigger" popovertarget="stack-menu" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for broken" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1" />
+<circle cx="19" cy="12" r="1" />
+<circle cx="5" cy="12" r="1" />
 </svg>
 </button>
-<div id="stack-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
-<a href="/teams/1/projects/1/stacks/2/compose" class="ui-menu-item">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
-<use href="/static/icons.svg?v=HASH#file-text">
-</use>
+<div id="stack-menu" role="menu" aria-labelledby="stack-menu-trigger" popover="auto" class="cn-menu">
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/2/compose" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+<path d="M14 2v5a1 1 0 0 0 1 1h5" />
+<path d="M10 9H8" />
+<path d="M16 13H8" />
+<path d="M16 17H8" />
 </svg>Compose file</a>
-<a href="/teams/1/projects/1/stacks/2/logs" class="ui-menu-item">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
-<use href="/static/icons.svg?v=HASH#terminal">
-</use>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/2/logs" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 19h8" />
+<path d="m4 17 6-6-6-6" />
 </svg>Logs</a>
-<a href="/teams/1/projects/1/stacks/2/env" class="ui-menu-item">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/2/env" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
 </svg>Environment</a>
-<button type="button" class="ui-menu-item" disabled data-on:click="@post('/teams/1/projects/1/stacks/2/stop')" data-attr:disabled="$_acting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
-<use href="/static/icons.svg?v=HASH#square">
-</use>
+<button type="button" role="menuitem" tabindex="-1" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/2/stop')" data-attr:disabled="$_acting" disabled>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="18" height="18" x="3" y="3" rx="2" />
 </svg>Stop</button>
-<hr>
-<a href="/teams/1/projects/1/stacks/2/advanced" class="ui-menu-item ui-menu-item-danger">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<div class="cn-menu-line" role="separator">
+</div>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/2/advanced" class="cn-menu-item cn-menu-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>Remove stack</a>
 </div>
 </div>
 </div>
 </div>
 <div data-status-message>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>This stack failed.</b> port already in use</div>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<nav aria-label="Stack sections" class="ui-tabs">
-<a href="/teams/1/projects/1/stacks/2" class="ui-tab">Services</a>
-<a href="/teams/1/projects/1/stacks/2/compose" class="ui-tab ui-tab-on" aria-current="page">Compose</a>
-<a href="/teams/1/projects/1/stacks/2/env" class="ui-tab">Env</a>
-<a href="/teams/1/projects/1/stacks/2/domains" class="ui-tab">Domains</a>
-<a href="/teams/1/projects/1/stacks/2/volumes" class="ui-tab">Volumes</a>
-<a href="/teams/1/projects/1/stacks/2/deployments" class="ui-tab">Deployments</a>
-<a href="/teams/1/projects/1/stacks/2/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/stacks/2/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/stacks/2/networks" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Stack sections" class="cn-tabs">
+<a href="/teams/1/projects/1/stacks/2" class="cn-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/2/compose" aria-current="page" class="cn-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/2/env" class="cn-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/2/domains" class="cn-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/2/volumes" class="cn-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/2/deployments" class="cn-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/2/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/2/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/2/networks" class="cn-tab">Settings</a>
 </nav>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;compose&quot;:&quot;services:\n  web:\n    image: nginx\n&quot;}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Compose file</h2>
-<p class="ui-card-sub">Edit and save. podkit checks the whole file first and refuses a change it could not deploy.</p>
+<h2 class="cn-card-title">Compose file</h2>
+<p class="cn-card-text">Edit and save. podkit checks the whole file first and refuses a change it could not deploy.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/2/compose')">
-<label class="flex flex-col gap-2 text-sm font-medium">
-<span class="sr-only">docker-compose.yml</span>
-<textarea class="ui-field ui-textarea font-mono text-sm min-h-96" spellcheck="false" autocomplete="off" wrap="off" data-bind:compose>
+<div class="cn-card-body">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/stacks/2/compose')">
+<div class="ui-bare">
+<div data-ui="textarea" class="cn-field">
+<label for="compose" class="cn-label">docker-compose.yml</label>
+<textarea id="compose" name="compose" rows="4" class="cn-input cn-textarea min-h-96 font-mono text-sm" spellcheck="false" wrap="off" autocomplete="off" data-bind:compose>
 </textarea>
-</label>
+</div>
+</div>
 <div id="compose-result">
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Save compose file</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Save compose file</span>
+</button>
 </div>
 </form>
+</div>
 </div>
 </div>
 </div>

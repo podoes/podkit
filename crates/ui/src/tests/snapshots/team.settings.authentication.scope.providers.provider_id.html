@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <header class="ui-page-head">
 <div class="ui-page-title">
 <h1>Single sign-on</h1>
@@ -7,19 +8,19 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;p_claim&quot;:&quot;&quot;,&quot;p_client_id&quot;:&quot;podkit&quot;,&quot;p_domains&quot;:&quot;&quot;,&quot;p_enabled&quot;:true,&quot;p_groups&quot;:&quot;&quot;,&quot;p_issuer&quot;:&quot;https://id.example.com&quot;,&quot;p_jit&quot;:true,&quot;p_kind&quot;:&quot;oidc&quot;,&quot;p_name&quot;:&quot;Okta&quot;,&quot;p_scopes&quot;:&quot;openid email profile&quot;,&quot;p_secret&quot;:&quot;&quot;,&quot;p_slug&quot;:&quot;okta&quot;,&quot;p_unverified&quot;:false}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Redirect URL</h2>
-<p class="ui-card-sub">Give this to the provider as the redirect (callback) URL of the application you made for podkit.</p>
+<h2 class="cn-card-title">Redirect URL</h2>
+<p class="cn-card-text">Give this to the provider as the redirect (callback) URL of the application you made for podkit.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-field-group">
-<label for="sso-redirect" class="ui-label">Redirect URL</label>
+<div class="cn-card-body">
+<div class="cn-field">
+<label for="sso-redirect" class="cn-label">Redirect URL</label>
 <div class="ui-copy">
-<input id="sso-redirect" type="text" class="ui-field" value="https://podkit.example.com/sso/1/callback" readonly>
-<button type="button" class="ui-button ui-button-outline" aria-label="Copy redirect url" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<input id="sso-redirect" type="text" class="cn-input" value="https://podkit.example.com/sso/1/callback" readonly>
+<button type="button" class="cn-button cn-button-secondary" aria-label="Copy redirect url" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -30,90 +31,150 @@
 </div>
 </div>
 </div>
-<form data-on:submit="evt.preventDefault(); @post('/teams/1/settings/authentication/team/providers/1')">
-<div class="ui-card">
-<div class="ui-card-h">
+<form class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/authentication/team/providers/1')">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Okta</h2>
-<p class="ui-card-sub">Leave the client secret empty to keep the one podkit has.</p>
+<h2 class="cn-card-title">Okta</h2>
+<p class="cn-card-text">Leave the client secret empty to keep the one podkit has.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <div class="ui-pair">
-<label class="ui-label">Kind<select class="ui-field ui-select" data-bind:p_kind disabled>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="p-kind-team" class="cn-label">Kind</label>
+<div class="cn-select">
+<select id="p-kind-team" name="p_kind" disabled class="cn-input" data-bind:p_kind>
 <option value="oidc">OpenID Connect</option>
 <option value="github">GitHub</option>
 </select>
-</label>
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" placeholder="Authentik" data-bind:p_name>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-name-team" class="cn-label">Name</label>
+<input id="p-name-team" name="p_name" type="text" placeholder="Authentik" autocomplete="off" required class="cn-input" maxlength="60" data-bind:p_name>
+</div>
 </div>
 <div class="ui-pair">
-<label class="ui-label">Slug<input class="ui-field" type="text" required maxlength="40" pattern="[a-z0-9\-]+" autocomplete="off" placeholder="authentik" data-bind:p_slug>
-</label>
-<label class="ui-label">Issuer URL (OpenID Connect) or GitHub Enterprise address<input class="ui-field" type="url" autocomplete="off" placeholder="https://auth.example.com/application/o/podkit/" data-bind:p_issuer>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="p-slug-team" class="cn-label">Slug</label>
+<input id="p-slug-team" name="p_slug" type="text" placeholder="authentik" autocomplete="off" required class="cn-input" maxlength="40" pattern="[a-z0-9\-]+" data-bind:p_slug>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-issuer-team" class="cn-label">Issuer URL (OpenID Connect) or GitHub Enterprise address</label>
+<input id="p-issuer-team" name="p_issuer" type="url" placeholder="https://auth.example.com/application/o/podkit/" autocomplete="off" class="cn-input" data-bind:p_issuer>
+</div>
 </div>
 <div class="ui-pair">
-<label class="ui-label">Client ID<input class="ui-field" type="text" required autocomplete="off" data-bind:p_client_id>
-</label>
-<label class="ui-label">Client secret<input class="ui-field" type="password" autocomplete="new-password" placeholder="Unchanged" data-bind:p_secret>
-<small class="ui-hint">Write-only: podkit stores it encrypted and never shows it again.</small>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="p-client-id-team" class="cn-label">Client ID</label>
+<input id="p-client-id-team" name="p_client_id" type="text" autocomplete="off" required class="cn-input" data-bind:p_client_id>
 </div>
-<label class="ui-label">Scopes<input class="ui-field" type="text" autocomplete="off" placeholder="openid email profile" data-bind:p_scopes>
-</label>
-<div class="ui-check">
-<input id="p-jit-team" type="checkbox" class="ui-checkbox" data-bind:p_jit>
-<label for="p-jit-team" class="cursor-pointer">Create an account on first sign-in, when the instance's registration policy allows new accounts</label>
+<div data-ui="password" class="cn-field">
+<label for="p-secret-team" class="cn-label">Client secret</label>
+<div class="cn-password">
+<input id="p-secret-team" name="p_secret" type="password" autocomplete="new-password" aria-describedby="p-secret-team-help" class="cn-input" placeholder="Unchanged" data-bind:p_secret>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
 </div>
-<label class="ui-label">Email domains it may create accounts for (one per line)<textarea class="ui-field ui-textarea font-mono text-sm" rows="2" spellcheck="false" autocapitalize="none" autocorrect="off" placeholder="example.com" aria-describedby="p-domains-hint" data-bind:p_domains>
+<p id="p-secret-team-help" class="cn-help">Write-only: podkit stores it encrypted and never shows it again.</p>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="p-scopes-team" class="cn-label">Scopes</label>
+<input id="p-scopes-team" name="p_scopes" type="text" placeholder="openid email profile" autocomplete="off" class="cn-input" data-bind:p_scopes>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="p-jit-team" name="p_jit" type="checkbox" class="cn-checkbox" data-bind:p_jit>
+<div class="cn-toggle-text">
+<label for="p-jit-team" class="cn-label">Create an account on first sign-in, when the instance's registration policy allows new accounts</label>
+</div>
+</div>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="p-domains-team" class="cn-label">Email domains it may create accounts for (one per line)</label>
+<textarea id="p-domains-team" name="p_domains" rows="2" aria-describedby="p-domains-team-help" class="cn-input cn-textarea font-mono text-sm" spellcheck="false" autocapitalize="none" autocorrect="off" placeholder="example.com" data-bind:p_domains>
 </textarea>
-<small id="p-domains-hint" class="ui-hint">A team provider creates an account only for an address on one of these domains, once the instance administrator approved the domain. Without one, it only signs in people who already have an account.</small>
-</label>
+<p id="p-domains-team-help" class="cn-help">A team provider creates an account only for an address on one of these domains, once the instance administrator approved the domain. Without one, it only signs in people who already have an account.</p>
+</div>
 <div class="ui-pair">
-<label class="ui-label">Groups claim<input class="ui-field" type="text" autocomplete="off" placeholder="groups" data-bind:p_claim>
-</label>
-<label class="ui-label">Group to role (one per line: group = Role)<textarea class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="ops = Owner" data-bind:p_groups>
+<div data-ui="input" class="cn-field">
+<label for="p-claim-team" class="cn-label">Groups claim</label>
+<input id="p-claim-team" name="p_claim" type="text" placeholder="groups" autocomplete="off" class="cn-input" data-bind:p_claim>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="p-groups-team" class="cn-label">Group to role (one per line: group = Role)</label>
+<textarea id="p-groups-team" name="p_groups" rows="3" class="cn-input cn-textarea font-mono text-sm" placeholder="ops = Owner" data-bind:p_groups>
 </textarea>
-</label>
-</div>
-<div class="ui-check">
-<input id="p-enabled-team" type="checkbox" class="ui-checkbox" data-bind:p_enabled>
-<label for="p-enabled-team" class="cursor-pointer">Show it on the sign-in page</label>
 </div>
 </div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="p-enabled-team" name="p_enabled" type="checkbox" class="cn-checkbox" data-bind:p_enabled>
+<div class="cn-toggle-text">
+<label for="p-enabled-team" class="cn-label">Show it on the sign-in page</label>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {p_name: $p_name, p_slug: $p_slug, p_issuer: $p_issuer, p_client_id: $p_client_id, p_secret: $p_secret, p_scopes: $p_scopes, p_jit: $p_jit, p_unverified: $p_unverified, p_domains: $p_domains, p_claim: $p_claim, p_groups: $p_groups, p_enabled: $p_enabled})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($p_name !== $_initial.p_name || $p_slug !== $_initial.p_slug || $p_issuer !== $_initial.p_issuer || $p_client_id !== $_initial.p_client_id || $p_secret !== $_initial.p_secret || $p_scopes !== $_initial.p_scopes || $p_jit !== $_initial.p_jit || $p_unverified !== $_initial.p_unverified || $p_domains !== $_initial.p_domains || $p_claim !== $_initial.p_claim || $p_groups !== $_initial.p_groups || $p_enabled !== $_initial.p_enabled)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$p_name !== $_initial.p_name, $p_slug !== $_initial.p_slug, $p_issuer !== $_initial.p_issuer, $p_client_id !== $_initial.p_client_id, $p_secret !== $_initial.p_secret, $p_scopes !== $_initial.p_scopes, $p_jit !== $_initial.p_jit, $p_unverified !== $_initial.p_unverified, $p_domains !== $_initial.p_domains, $p_claim !== $_initial.p_claim, $p_groups !== $_initial.p_groups, $p_enabled !== $_initial.p_enabled].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</div>
+</div>
+</div>
+</div>
+</div>
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$p_name, $p_slug, $p_issuer, $p_client_id, $p_secret, $p_scopes, $p_jit, $p_unverified, $p_domains, $p_claim, $p_groups, $p_enabled]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$p_name = $_initial.p_name; $p_slug = $_initial.p_slug; $p_issuer = $_initial.p_issuer; $p_client_id = $_initial.p_client_id; $p_secret = $_initial.p_secret; $p_scopes = $_initial.p_scopes; $p_jit = $_initial.p_jit; $p_unverified = $_initial.p_unverified; $p_domains = $_initial.p_domains; $p_claim = $_initial.p_claim; $p_groups = $_initial.p_groups; $p_enabled = $_initial.p_enabled; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$p_name, $p_slug, $p_issuer, $p_client_id, $p_secret, $p_scopes, $p_jit, $p_unverified, $p_domains, $p_claim, $p_groups, $p_enabled] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Remove this provider</h2>
-<p class="ui-card-sub">People who signed in through it can still sign in with their password. Accounts it created have none, so they would be locked out.</p>
+<h2 class="cn-card-title">Remove this provider</h2>
+<p class="cn-card-text">People who signed in through it can still sign in with their password. Accounts it created have none, so they would be locked out.</p>
 </div>
 </div>
-<div class="ui-card-f">
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/settings/authentication/team/providers/1/delete')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<div class="cn-card-foot">
+<button data-ui="button" type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/settings/authentication/team/providers/1/delete')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>
 <span>Remove provider</span>
 </button>
@@ -121,25 +182,27 @@
 </div>
 </div>
 </div>
+</div>
 </main>
 <!-- viewer: 403 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <section class="ui-nf" aria-labelledby="nf-t">
 <p class="ui-nf-code">403</p>
 <h1 id="nf-t">You don’t have access to this</h1>
 <p class="ui-lede ui-nf-path">You don't have permission to do that.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>
@@ -149,4 +212,5 @@
 </button>
 </div>
 </section>
+</div>
 </main>

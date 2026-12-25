@@ -2,11 +2,14 @@
 //! it will run. The server builds it from the same [`Plan`] that applying runs, so what it
 //! promises is what happens. A secret's value is never here, only that one is written.
 
-use maud::{Markup, html};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, SelectField};
+use maud::{Markup, Render, html};
 use serde_json::{Map, Value, json};
 
 use super::view::{Cx, cv_icon};
-use crate::components::{BUTTON, BUTTON_DANGER, BUTTON_OUTLINE, INPUT, LABEL, SELECT};
 use crate::layout::form_error;
 use crate::sse::js_string;
 use podkit_core::projects::graph::EdgeKind;
@@ -147,26 +150,43 @@ fn change_of(form: &Fields, from: NodeKey, to: NodeKey) -> String {
 
 fn external_fields(c: &Cx<'_>, form: &ExternalForm) -> Markup {
 	let check = format!("@get({})", js_string(&c.url("/wire/preview?edited=true")));
-	html! {
-		label class=(LABEL) {
-			"Prefix"
-			input class={ (INPUT) " font-mono" } id="cv-ext-prefix" type="text" autocomplete="off" spellcheck="false"
-				autocapitalize="off" maxlength="64" placeholder="BILLING_" value=(form.prefix) "data-bind"="cvPrefix"
-				"data-on:input__debounce.250ms"=(check);
-			span class="ui-hint" { "Added to every name below." }
+	let row = |i: usize, row: &ExternalRow| {
+		let (use_id, as_id) = (format!("cv-use-{i}"), format!("cv-as-{i}"));
+		let (use_signal, as_signal) = (format!("cvUse{i}"), format!("cvAs{i}"));
+		let named = format!("Name of {} in the application", row.key);
+		html! {
+			div class="ui-cv-var" {
+				(Checkbox::new(Label(&row.key), &use_id)
+					.checked(row.picked)
+					.attr("aria-label", format_args!("Hand over {}", row.key))
+					.attr("data-bind", &use_signal)
+					.attr("data-on:change", &check))
+				(Input::new(Label(&named), &as_id)
+					.value(&row.name)
+					.autocomplete("off")
+					.class("font-mono")
+					.attr("spellcheck", "false")
+					.attr("autocapitalize", "off")
+					.attr("data-bind", &as_signal)
+					.attr("data-on:input__debounce.250ms", &check))
+			}
 		}
+	};
+	html! {
+		(Input::new(Label("Prefix"), "cv-ext-prefix")
+			.value(&form.prefix)
+			.placeholder("BILLING_")
+			.autocomplete("off")
+			.help("Added to every name below.")
+			.class("font-mono")
+			.attr("spellcheck", "false")
+			.attr("autocapitalize", "off")
+			.attr("maxlength", 64)
+			.attr("data-bind", "cvPrefix")
+			.attr("data-on:input__debounce.250ms", &check))
 		fieldset class="flex flex-col gap-2" {
 			legend class="text-sm font-medium" { "Variables" }
-			@for (i, row) in form.rows.iter().enumerate() {
-				div class="ui-cv-var" {
-					input type="checkbox" class="ui-checkbox" id={ "cv-use-" (i) } aria-label={ "Hand over " (row.key) }
-						checked[row.picked] "data-bind"={ "cvUse" (i) } "data-on:change"=(check);
-					label for={ "cv-use-" (i) } class="font-mono" { (row.key) }
-					input class={ (INPUT) " font-mono" } id={ "cv-as-" (i) } type="text" autocomplete="off" spellcheck="false"
-						autocapitalize="off" aria-label={ "Name of " (row.key) " in the application" } value=(row.name)
-						"data-bind"={ "cvAs" (i) } "data-on:input__debounce.250ms"=(check);
-				}
-			}
+			@for (i, r) in form.rows.iter().enumerate() { (row(i, r)) }
 		}
 		@if let Some(error) = &form.error {
 			p class="ui-cv-batch-err" role="alert" { (error) }
@@ -366,21 +386,18 @@ pub struct Offer {
 fn mount_fields(c: &Cx<'_>, form: &MountForm) -> Markup {
 	let check = format!("@get({})", js_string(&c.url("/wire/preview?edited=true")));
 	html! {
-		label class=(LABEL) {
-			"Mount path"
-			input class={ (INPUT) " font-mono" } id="cv-mount-path" type="text" required autocomplete="off"
-				spellcheck="false" autocapitalize="off" "data-bind"="cvPath"
-				aria-invalid=[form.error.is_some().then_some("true")]
-				aria-describedby=[form.error.is_some().then_some("cv-mount-error")]
-				"data-on:input__debounce.250ms"=(check);
-		}
-		div class="ui-check-row" {
-			input id="cv-mount-ro" type="checkbox" class="ui-checkbox" "data-bind"="cvRo" "data-on:change"=(check);
-			label for="cv-mount-ro" class="ui-check-title" { "Read only" }
-		}
-		@if let Some(error) = &form.error {
-			p class="ui-cv-batch-err" id="cv-mount-error" role="alert" { (error) }
-		}
+		(Input::new(Label("Mount path"), "cv-mount-path")
+			.required()
+			.autocomplete("off")
+			.error(form.error.as_deref())
+			.class("font-mono")
+			.attr("spellcheck", "false")
+			.attr("autocapitalize", "off")
+			.attr("data-bind", "cvPath")
+			.attr("data-on:input__debounce.250ms", &check))
+		(Checkbox::new(Label("Read only"), "cv-mount-ro")
+			.attr("data-bind", "cvRo")
+			.attr("data-on:change", &check))
 		@if form.data {
 			p class="ui-cv-note" { "Applications that write one data volume can corrupt it. Mount it read only where an app only reads. podkit does not lock." }
 		}
@@ -431,11 +448,65 @@ fn unplanned(
 fn pooled_fields(c: &Cx<'_>, pooled: bool) -> Markup {
 	let check = format!("@get({})", js_string(&c.url("/wire/preview?edited=true")));
 	html! {
-		div class="ui-check-row" {
-			input id="cv-pooled" type="checkbox" class="ui-checkbox" checked[pooled] "data-bind"="cvPooled" "data-on:change"=(check);
-			label for="cv-pooled" class="ui-check-title" { "Use the pooled URL" }
-		}
+		(Checkbox::new(Label("Use the pooled URL"), "cv-pooled")
+			.checked(pooled)
+			.attr("data-bind", "cvPooled")
+			.attr("data-on:change", &check))
 		p class="ui-cv-note" { "Leave it off for migrations and anything that needs session features." }
+	}
+}
+
+/// The select of everything `from` may be wired to.
+fn pick_field(c: &Cx<'_>, from: NodeKey, to: Option<NodeKey>) -> Markup {
+	let change = format!(
+		"$cvTo = el.value; @get({})",
+		js_string(&c.url("/wire/preview"))
+	);
+	let next = c.next();
+	let targets: Vec<(String, &str)> = podkit_core::projects::graph::rules::targets(
+		next,
+		next.node(from).expect("the source is in the graph"),
+	)
+	.into_iter()
+	.map(|key| (key.to_string(), name(c.graph, key)))
+	.collect();
+	let selected = to.map(|to| to.to_string());
+	let mut select = targets.iter().fold(
+		SelectField::new(Label("Connect to"), "cv-pick"),
+		|select, (value, text)| select.option(value, text),
+	);
+	if let Some(selected) = &selected {
+		select = select.selected(selected);
+	}
+	select.attr("data-on:change", change).render()
+}
+
+/// A button that also puts the popover away.
+fn hides_popover(label: &str) -> Button<'_> {
+	Button::new(label)
+		.attr("popovertarget", "cv-pop")
+		.attr("popovertargetaction", "hide")
+}
+
+/// Cancel, focused when what is asked takes something away.
+fn cancel(focused: bool) -> Markup {
+	let button = hides_popover("Cancel");
+	if focused {
+		button.flag("autofocus").render()
+	} else {
+		button.render()
+	}
+}
+
+/// The submit of the popover: it stages the change.
+fn add_button(unlink: bool) -> Markup {
+	let button = Button::new("Add to batch")
+		.submit()
+		.attr("data-attr:disabled", "$_busy");
+	if unlink {
+		button.variant(Variant::Danger).render()
+	} else {
+		button.variant(Variant::Primary).flag("autofocus").render()
 	}
 }
 
@@ -475,36 +546,18 @@ pub fn popover(
 		"@post({})",
 		js_string(&c.url(if unlink { "/unlink" } else { "/wire" }))
 	);
-	let change = format!(
-		"$cvTo = el.value; @get({})",
-		js_string(&c.url("/wire/preview"))
-	);
-	let targets = podkit_core::projects::graph::rules::targets(
-		c.next(),
-		c.next().node(from).expect("the source is in the graph"),
-	);
 	html! {
 		div id="cv-pop" class="ui-cv-pop" popover role="dialog" aria-labelledby="cv-pop-t" aria-describedby="cv-pop-d" {
-			form "data-on:submit"=(add.as_deref().unwrap_or("evt.preventDefault()")) {
-				div class="ui-dialog-head" {
+			form method="post" "data-on:submit"=(add.as_deref().unwrap_or("evt.preventDefault()")) {
+				div class="cn-dialog-head" {
 					span class={ "ui-dialog-ic" @if unlink { " ui-dialog-ic-err" } } { (if unlink { cv_icon("unlink") } else { cv_icon("plug") }) }
 					div {
-						h2 class="ui-dialog-title" id="cv-pop-t" { (title) }
-						p class="ui-dialog-desc" id="cv-pop-d" { (lead) }
+						h2 class="cn-dialog-title" id="cv-pop-t" { (title) }
+						p class="cn-dialog-text" id="cv-pop-d" { (lead) }
 					}
 				}
-				div class="ui-dialog-body" {
-					@if pick {
-						label class="ui-cv-pick" {
-							span class="text-sm font-medium" { "Connect to" }
-							select class=(SELECT) "data-on:change"=(change) {
-								button { selectedcontent {} }
-								@for key in &targets {
-									option value=(key) selected[Some(*key) == to] { (name(c.graph, *key)) }
-								}
-							}
-						}
-					}
+				div class="cn-dialog-body" {
+					@if pick { (pick_field(c, from, to)) }
 					@match form {
 						Some(Fields::Mount(form)) => (mount_fields(c, form)),
 						Some(Fields::External(form)) => (external_fields(c, form)),
@@ -519,24 +572,24 @@ pub fn popover(
 					}
 					(form_error())
 				}
-				div class="ui-dialog-foot" {
+				div class="cn-dialog-foot" {
 					@if staged > 0 {
-						button type="button" class=(BUTTON_OUTLINE) popovertarget="cv-pop" popovertargetaction="hide"
-							"data-on:click"="setTimeout(() => document.getElementById('cv-batch-h')?.focus(), 0)" {
-							"Review " (staged) " staged"
-						}
+						(hides_popover(&format!("Review {staged} staged"))
+							.attr("data-on:click", "setTimeout(() => document.getElementById('cv-batch-h')?.focus(), 0)"))
 					}
-					button type="button" class=(BUTTON_OUTLINE) popovertarget="cv-pop" popovertargetaction="hide" autofocus[unlink] { "Cancel" }
+					(cancel(unlink))
 					@if offer.is_none() && form.is_some() {
-						button type="submit" class=(BUTTON) disabled { "Add to batch" }
+						(Button::new("Add to batch").variant(Variant::Primary).submit().disabled(true))
 					}
 					@if let Some(offer) = offer {
 						@if offer.now {
-							button type="button" class=(BUTTON_OUTLINE) data-busy-label="Applying\u{2026}"
-								"data-on:click"=(now) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Apply now" }
+							(Button::new("Apply now")
+								.attr("data-busy-label", "Applying\u{2026}")
+								.attr("data-on:click", &now)
+								.flag("data-indicator:_busy")
+								.attr("data-attr:disabled", "$_busy"))
 						}
-						button type="submit" class=(if unlink { BUTTON_DANGER } else { BUTTON }) autofocus[!unlink]
-							"data-attr:disabled"="$_busy" { "Add to batch" }
+						(add_button(unlink))
 					}
 				}
 			}

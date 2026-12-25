@@ -10,10 +10,11 @@
 //! - `palette`: the search dialog (results come from `pages::search`);
 //! - `prefs`: the cookie the frame reads (flash).
 
-use maud::{Markup, html};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::app_shell::AppShell;
+use maud::{Markup, Render, html};
 
 use super::assets::SIDE_JS_HREF;
-use super::components::discard_confirm;
 use super::extract::TeamCtx;
 use super::layout::{self, Crumb};
 
@@ -119,27 +120,33 @@ fn frame(
 ) -> Markup {
 	let collapsed = sidebar_collapsed();
 	let view = view::View::of_page(ctx, place.is_some());
-	layout::document_with_head(
-		title,
-		&head_extra(),
-		&html! {
-			div class={ "ui-shell" @if collapsed { " ui-shell-collapsed" } }
-				"data-signals"={ "{_side: " (collapsed) "}" } "data-class:ui-shell-collapsed"="$_side"
-				"data-effect"=(SIDE_COOKIE) "data-on:keydown__window"=(SIDE_KEY) {
-				a href="#main" class="ui-skip" { "Skip to content" }
-				(sidebar::aside(ctx, place, &view))
-				div class="ui-shell-main" {
-					(header::bar(ctx, breadcrumbs))
-					(header::crumb_row(ctx, breadcrumbs, place))
-					(header::phone_nav(place))
-					(header::phone_strip(ctx, &view))
-					main id="main" tabindex="-1" class="ui-page" { (body) }
-				}
+	let signals = format!("{{_side: {collapsed}}}");
+	layout::document_with_head(title, &head_extra(), &{
+		let shell = AppShell::new(Id::new("shell"), sidebar::aside(ctx, place, &view))
+			.ids("side", "main")
+			.drawer_label(Label("Application"))
+			.menu_at_end()
+			.menu_label(Label("Menu"))
+			.top(header::bar(ctx, breadcrumbs))
+			.above(html! {
+				(header::crumb_row(ctx, breadcrumbs, place))
+				(header::phone_nav(place))
+				(header::phone_strip(ctx, &view))
+			})
+			.content(html! { div class="ui-page" { (body) } })
+			.below(html! {
 				(foot::poll(ctx, &view))
 				(sidebar::tab_bar(ctx))
-				(palette::dialog(ctx))
-				(discard_confirm())
-			}
-		},
-	)
+			})
+			.class("ui-shell")
+			.attr("data-signals", &signals)
+			.attr("data-class:cn-shell-rail", "$_side")
+			.attr("data-effect", SIDE_COOKIE)
+			.attr("data-on:keydown__window", SIDE_KEY);
+		if collapsed {
+			shell.class("cn-shell-rail").render()
+		} else {
+			shell.render()
+		}
+	})
 }

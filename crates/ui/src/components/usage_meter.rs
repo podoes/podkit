@@ -5,7 +5,9 @@
 //!
 //! Styled by the `usage and limits` block of `components.css`.
 
-use maud::{Markup, html};
+use chadcn::Label;
+use chadcn_components::meter::{Meter, Tone};
+use maud::{Markup, Render, html};
 
 /// How full a limit is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,14 +28,6 @@ impl MeterLevel {
 			Self::Full => "full",
 		}
 	}
-
-	const fn words(self) -> Option<&'static str> {
-		match self {
-			Self::Ok => None,
-			Self::Warn => Some("Almost at the limit"),
-			Self::Full => Some("Limit reached"),
-		}
-	}
 }
 
 /// `name` is the quota ("Memory"), `used` what is in use ("1.5 GB"), `limit` what is allowed
@@ -46,26 +40,27 @@ pub fn usage_meter(
 	percent: u64,
 	level: MeterLevel,
 ) -> Markup {
-	let percent = percent.min(100);
-	html! {
-		div class="ui-usage-row" {
-			div class="ui-usage-head" {
-				span class="ui-usage-name" { (name) }
-				@if let Some(limit) = limit {
-					span class="ui-usage-fig" { (used) " of " (limit) }
-				} @else {
-					span class="ui-usage-fig" { (used) " · no limit" }
+	let Some(limit) = limit else {
+		return html! {
+			div class="cn-meter" data-ui="meter" {
+				div class="cn-meter-head" {
+					span class="cn-meter-name" { (name) }
+					span class="cn-meter-value" { (used) " · no limit" }
 				}
 			}
-			@if let Some(limit) = limit {
-				progress class="ui-progress" max="100" value=(percent) data-level=(level.key())
-					aria-label=(name) aria-valuetext={ (used) " of " (limit) } {}
-				@if let Some(words) = level.words() {
-					span class="ui-usage-note" data-level=(level.key()) { (words) }
-				}
-			}
-		}
-	}
+		};
+	};
+	let text = format!("{used} of {limit}");
+	let percent = u32::try_from(percent.min(100)).unwrap_or(100);
+	Meter::new(Label(name), f64::from(percent))
+		.text(&text)
+		.words("Almost at the limit", "Limit reached")
+		.tone(match level {
+			MeterLevel::Ok => Tone::Usage,
+			MeterLevel::Warn => Tone::Warning,
+			MeterLevel::Full => Tone::Danger,
+		})
+		.render()
 }
 
 #[cfg(test)]
@@ -76,11 +71,14 @@ mod tests {
 	fn a_limit_gets_a_labelled_bar_and_the_state_in_words() {
 		let html =
 			usage_meter("Memory", "3.5 GB", Some("4 GB"), 87, MeterLevel::Warn).into_string();
-		assert!(html.contains("<progress class=\"ui-progress\""), "{html}");
-		assert!(html.contains("value=\"87\""), "{html}");
 		assert!(html.contains("aria-label=\"Memory\""), "{html}");
-		assert!(html.contains("3.5 GB of 4 GB"), "{html}");
-		assert!(html.contains("Almost at the limit"), "{html}");
+		assert!(
+			html.contains("aria-valuetext=\"3.5 GB of 4 GB, Almost at the limit\""),
+			"{html}"
+		);
+		let full = usage_meter("Memory", "4 GB", Some("4 GB"), 120, MeterLevel::Full).into_string();
+		assert!(full.contains("Limit reached"), "{full}");
+		assert!(full.contains("value=\"100\""), "{full}");
 	}
 
 	#[test]

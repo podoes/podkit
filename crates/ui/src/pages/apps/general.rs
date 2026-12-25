@@ -6,7 +6,6 @@
 //! The Replicas page posts to this page's route too, with its own fields alone.
 
 use super::chrome::fact;
-use crate::components::card_fields;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -17,15 +16,15 @@ use serde_json::json;
 
 use super::form::{
 	AppSignals, build_fields, clear_credentials, deploy_key_field, git_source_fields,
-	git_token_hint, identity_fields, image_source_fields, load_keys, prefilled_signals,
+	git_token_hint, identity_fields, image_source_fields, load_keys, port_input, prefilled_signals,
 	registry_hint,
 };
 use super::header;
 use super::health;
 use super::provider_source::{provider_fields, provider_label};
 use super::replicas;
-use super::{AppPath, Tab, app_url, load, page, phone_head, toast_ok};
-use crate::components::{INPUT, LABEL, card, card_content, card_section, save_bar, save_bar_saved};
+use super::{AppPath, Tab, app_url, field_card, load, page, phone_head, titled, toast_ok};
+use crate::components::{save_bar, save_bar_saved};
 use crate::extract::TeamCtx;
 use crate::pages::server_pick::{placed, placed_note};
 use crate::{error, sse};
@@ -74,9 +73,7 @@ fn summary(
 	why: Option<&(Policy, String)>,
 ) -> Markup {
 	html! {
-		(card(&html! {
-			(card_section("Source", None, None))
-			(card_content(&html! {
+		(titled("Source", None, html! {
 				dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2" {
 					(fact("Server", &html! { (app.server_name) (placed_note(why)) }))
 					@match app.source_kind {
@@ -103,12 +100,9 @@ fn summary(
 						}
 					}
 				}
-			}))
 		}))
 		@if app.source_kind != SourceKind::Image {
-			(card(&html! {
-				(card_section("Build", None, None))
-				(card_content(&html! {
+			(titled("Build", None, html! {
 					dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2" {
 						(fact("Strategy", &html! {
 							@match app.build_strategy {
@@ -119,12 +113,9 @@ fn summary(
 							}
 						}))
 					}
-				}))
 			}))
 		}
-		(card(&html! {
-			(card_section("Runtime", None, None))
-			(card_content(&html! {
+		(titled("Runtime", None, html! {
 				dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3" {
 					(fact("Container port", &html! { (app.container_port) }))
 					(fact("Memory limit", &html! {
@@ -134,12 +125,8 @@ fn summary(
 						@if let Some(cpu) = app.cpu_limit { (cpu) " cores" } @else { "No limit" }
 					}))
 				}
-			}))
 		}))
-		(card(&html! {
-			(card_section("Health", None, None))
-			(card_content(&health::summary(health_config)))
-		}))
+		(titled("Health", None, health::summary(health_config)))
 	}
 }
 
@@ -147,13 +134,8 @@ fn summary(
 /// so saving here sends them back unchanged.
 fn port_field(base: &str) -> Markup {
 	html! {
-		label class=(LABEL) {
-			"Container port"
-			input class=(INPUT) type="text" inputmode="numeric" required pattern="[0-9]{1,5}" placeholder="3000"
-				autocomplete="off" "data-bind:container_port";
-			span class=(super::form::HELP) { "The port the application listens on inside its container." }
-		}
-		p class="ui-hint" {
+		(port_input())
+		p class="cn-help" {
 			"Memory, processor and the health check are on " a class="ui-link" href=(format!("{base}/advanced")) { "Advanced" } "."
 		}
 	}
@@ -179,30 +161,30 @@ fn edit_form(
 	);
 	html! {
 		div class="flex flex-col gap-6" data-signals=(prefilled_signals(app)) {
-			form class="flex flex-col gap-6" "data-on:submit"=(save) {
-				(card_fields(
+			form class="flex flex-col gap-6" method="post" "data-on:submit"=(save) {
+				(field_card(
 					"Application",
 					Some(&format!("It runs on {}. The server can't be changed.", app.server_name)),
 					&html! { (identity_fields(None, false)) (placed_note(why)) },
 				))
 				@match app.source_kind {
 					SourceKind::Image => {
-						(card_fields("Image", Some("Changes apply on the next deploy."), &image_source_fields(Some(app), registries, team)))
+						(field_card("Image", Some("Changes apply on the next deploy."), &image_source_fields(Some(app), registries, team)))
 					}
 					SourceKind::Upload => {
-						(card_fields("Source", Some("Uploaded with podkit up: no webhook, auto-deploy or previews."), &html! { p class="text-sm" { (header::upload_line(app)) } }))
-						(card_fields("Build", None, &build_fields()))
+						(field_card("Source", Some("Uploaded with podkit up: no webhook, auto-deploy or previews."), &html! { p class="text-sm" { (header::upload_line(app)) } }))
+						(field_card("Build", None, &build_fields()))
 					}
 					SourceKind::Git if app.git_provider_id.is_some() => {
-						(card_fields("Repository", Some("Changes apply on the next deploy."), &provider_fields(app, provider)))
-						(card_fields("Build", None, &build_fields()))
+						(field_card("Repository", Some("Changes apply on the next deploy."), &provider_fields(app, provider)))
+						(field_card("Build", None, &build_fields()))
 					}
 					SourceKind::Git => {
-						(card_fields("Repository", Some("Changes apply on the next deploy."), &git_source_fields(Some(app), keys, can_create_key)))
-						(card_fields("Build", None, &build_fields()))
+						(field_card("Repository", Some("Changes apply on the next deploy."), &git_source_fields(Some(app), keys, can_create_key)))
+						(field_card("Build", None, &build_fields()))
 					}
 				}
-				(card_fields("Runtime", None, &port_field(base)))
+				(field_card("Runtime", None, &port_field(base)))
 				(save_bar(SAVE_FIELDS))
 			}
 		}

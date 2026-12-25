@@ -2,8 +2,15 @@
 //! tail, and the switch that records it. The filters are a GET form, so the page works and
 //! survives a reload without script; the tail patches the results in place.
 
-use crate::components::choice_option;
 use crate::fmt;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::{Checkbox, Switch};
+use chadcn_components::field::{Input, InputKind, SelectField};
+use chadcn_components::search_field::SearchField;
+use chadcn_components::table::Table;
+use maud::Render;
 use std::convert::Infallible;
 use std::time::Duration;
 
@@ -22,9 +29,7 @@ use serde_json::json;
 use time::OffsetDateTime;
 
 use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page};
-use crate::components::{
-	BUTTON, BUTTON_OUTLINE, BannerKind, CHECKBOX, INPUT, LABEL, SELECT, Stat, notice, stat_strip,
-};
+use crate::components::{BannerKind, Stat, notice, signal_error, stat_strip};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::sse::{self, js_string};
@@ -129,37 +134,62 @@ impl Params {
 	}
 }
 
+/// The filters are a row of controls, so their labels are for screen readers (`apps.css`).
 fn filters(action: &str, p: &Params) -> Markup {
+	let status = ["2xx", "3xx", "4xx", "5xx"]
+		.into_iter()
+		.fold(
+			SelectField::new(Label("Status"), "status").option("", "All statuses"),
+			|select, class| select.option(class, class),
+		)
+		.selected(&p.status);
+	let method = METHODS
+		.into_iter()
+		.fold(
+			SelectField::new(Label("Method"), "method").option("", "All methods"),
+			|select, method| select.option(method, method),
+		)
+		.selected(&p.method);
+	let range = RANGES.into_iter().fold(
+		SelectField::new(Label("Range"), "range").selected(p.range().0),
+		|select, (word, label, _)| select.option(word, label),
+	);
 	html! {
 		search {
-			form class="ui-filter" method="get" action=(action) aria-label="Filter requests" {
-				input class={ (INPUT) " ui-requests-query font-mono" } type="search" name="q" value=(p.q) maxlength="500"
-					aria-label="Text" placeholder="Find text" autocomplete="off"
-					autocapitalize="none" autocorrect="off" spellcheck="false";
-				input class={ (INPUT) " ui-requests-path font-mono" } type="text" name="path" value=(p.path) maxlength="2048"
-					aria-label="Path starts with" placeholder="Path starts with /" autocomplete="off"
-					autocapitalize="none" autocorrect="off" spellcheck="false";
-				input class={ (INPUT) " ui-requests-ms" } type="number" name="min_ms" value=(p.min_ms) min="0" step="any"
-					inputmode="numeric" aria-label="Minimum duration in milliseconds" placeholder="Min ms";
-				select class={ (SELECT) " ui-requests-pick" } name="status" aria-label="Status" {
-					button { selectedcontent {} }
-					(choice_option("", "All statuses", &p.status))
-					@for class in ["2xx", "3xx", "4xx", "5xx"] { (choice_option(class, class, &p.status)) }
-				}
-				select class={ (SELECT) " ui-requests-pick" } name="method" aria-label="Method" {
-					button { selectedcontent {} }
-					(choice_option("", "All methods", &p.method))
-					@for method in METHODS { (choice_option(method, method, &p.method)) }
-				}
-				select class={ (SELECT) " ui-requests-pick" } name="range" aria-label="Range" {
-					button { selectedcontent {} }
-					@for (word, label, _) in RANGES { (choice_option(word, label, p.range().0)) }
-				}
-				div class="ui-check" {
-					input id="requests-tail" type="checkbox" class=(CHECKBOX) name="tail" value="1" checked[p.tails()];
-					label for="requests-tail" class="cursor-pointer" { "Live tail" }
-				}
-				button type="submit" class=(BUTTON_OUTLINE) { "Search" }
+			form class="ui-filter ui-requests-filter" method="get" action=(action) aria-label="Filter requests" {
+				(SearchField::new(Label("Text"), "q")
+					.value(&p.q)
+					.placeholder("Find text")
+					.class("font-mono")
+					.attr("maxlength", 500)
+					.attr("autocomplete", "off")
+					.attr("autocapitalize", "none")
+					.attr("autocorrect", "off")
+					.attr("spellcheck", "false"))
+				(Input::new(Label("Path starts with"), "path")
+					.value(&p.path)
+					.placeholder("Path starts with /")
+					.autocomplete("off")
+					.class("font-mono")
+					.attr("maxlength", 2048)
+					.attr("autocapitalize", "none")
+					.attr("autocorrect", "off")
+					.attr("spellcheck", "false"))
+				(Input::new(Label("Minimum duration in milliseconds"), "min_ms")
+					.kind(InputKind::Number)
+					.value(&p.min_ms)
+					.placeholder("Min ms")
+					.attr("min", 0)
+					.attr("step", "any")
+					.attr("inputmode", "numeric"))
+				(status)
+				(method)
+				(range)
+				(Checkbox::new(Label("Live tail"), "tail")
+					.id("requests-tail")
+					.value("1")
+					.checked(p.tails()))
+				(Button::new("Search").submit())
 			}
 		}
 	}
@@ -183,23 +213,46 @@ fn size(bytes: u64) -> String {
 	}
 }
 
-fn row(e: &RequestEntry) -> Markup {
+const COLUMNS: [&str; 7] = [
+	"Time (UTC)",
+	"Method",
+	"Path",
+	"Status",
+	"Took",
+	"Size",
+	"Client",
+];
+
+fn row(e: &RequestEntry) -> [Markup; 7] {
 	let tone = match e.status {
 		500.. => "text-destructive",
 		400..500 => "text-warning",
 		_ => "text-success",
 	};
-	html! {
-		tr {
-			td class="whitespace-nowrap font-mono text-muted-foreground" { (fmt::stamp(e.ts)) }
-			td { code { (e.method) } }
-			td class="ui-requests-path-cell font-mono" title={ (e.host) (e.path) } { (e.path) }
-			td class={ "font-mono " (tone) } { (e.status) }
-			td class="whitespace-nowrap font-mono" { (took(e.duration_ms)) }
-			td class="whitespace-nowrap font-mono" { (size(e.bytes)) }
-			td class="font-mono text-muted-foreground" { (e.client) }
-		}
-	}
+	[
+		html! { span class="whitespace-nowrap font-mono text-muted-foreground" { (fmt::stamp(e.ts)) } },
+		html! { code { (e.method) } },
+		html! { span class="ui-requests-path-cell font-mono" title={ (e.host) (e.path) } { (e.path) } },
+		html! { span class={ "font-mono " (tone) } { (e.status) } },
+		html! { span class="whitespace-nowrap font-mono" { (took(e.duration_ms)) } },
+		html! { span class="whitespace-nowrap font-mono" { (size(e.bytes)) } },
+		html! { span class="font-mono text-muted-foreground" { (e.client) } },
+	]
+}
+
+/// The newest first.
+fn entries(entries: &[RequestEntry]) -> Markup {
+	entries
+		.iter()
+		.rev()
+		.fold(
+			COLUMNS.into_iter().fold(
+				Table::new(Label("Requests, newest first, times in UTC")).stacked(),
+				Table::column,
+			),
+			|table, e| table.row(row(e)),
+		)
+		.render()
 }
 
 /// The figures and the table: what the live tail replaces.
@@ -207,7 +260,7 @@ fn results(found: &Result<RequestSearchResult, String>) -> Markup {
 	let found = match found {
 		Ok(found) => found,
 		Err(why) => {
-			return html! { div id="requests-results" { p class="ui-hint" role="alert" { (why) } } };
+			return html! { div id="requests-results" { p class="cn-help" role="alert" { (why) } } };
 		}
 	};
 	let summary = &found.summary;
@@ -248,31 +301,20 @@ fn results(found: &Result<RequestSearchResult, String>) -> Markup {
 	html! {
 		div id="requests-results" class="flex min-w-0 flex-col gap-4" {
 			(stat_strip("Request figures", &stats))
-			section class="ui-box" aria-labelledby="requests-title" {
-				h2 id="requests-title" class="ui-box-title" { "Requests" }
-				@if found.partial {
-					p class="ui-hint" { "The server stopped reading early: older requests and the figures are incomplete." }
-				}
-				@if found.truncated {
-					p class="ui-hint" { "The newest " (found.entries.len()) " are shown." }
-				}
-				div class="ui-table-wrap" {
-					table class="ui-table" {
-						caption class="ui-visually-hidden" { "Requests, newest first, times in UTC" }
-						thead { tr {
-							@for header in ["Time (UTC)", "Method", "Path", "Status", "Took", "Size", "Client"] {
-								th scope="col" { (header) }
-							}
-						} }
-						tbody {
-							@if found.entries.is_empty() {
-								tr { td colspan="7" { "No requests match." } }
-							}
-							@for e in found.entries.iter().rev() { (row(e)) }
-						}
+			(Card::new()
+				.title("Requests")
+				.attr("role", "region")
+				.attr("aria-label", "Requests")
+				.body(html! {
+					@if found.partial {
+						p class="cn-help" { "The server stopped reading early: older requests and the figures are incomplete." }
 					}
-				}
-			}
+					@if found.truncated {
+						p class="cn-help" { "The newest " (found.entries.len()) " are shown." }
+					}
+					(entries(&found.entries))
+					@if found.entries.is_empty() { p class="cn-help" { "No requests match." } }
+				}))
 		}
 	}
 }
@@ -334,57 +376,62 @@ fn recording(base: &str, view: &View, can_update: bool) -> Markup {
 		"_error": "",
 	})
 	.to_string();
-	html! {
-		section class="ui-box" aria-labelledby="recording-title" {
-			div {
-				h2 id="recording-title" class="ui-box-title" { "Recording" }
-				p class="ui-box-sub" { "Per application. The proxy writes the log, so the application changes nothing." }
+	let other = RETENTIONS
+		.iter()
+		.all(|r| r.0 != s.retention_hours)
+		.then(|| {
+			(
+				s.retention_hours.to_string(),
+				format!("{} hours", s.retention_hours),
+			)
+		});
+	let offered: Vec<(String, &str)> = RETENTIONS
+		.iter()
+		.map(|(hours, label)| (hours.to_string(), *label))
+		.collect();
+	let keep = other
+		.iter()
+		.map(|(value, text)| (value, text.as_str()))
+		.chain(offered.iter().map(|(value, text)| (value, *text)))
+		.fold(
+			SelectField::new(Label("Keep for"), "rq_keep").flag("data-bind:rq_keep"),
+			|select, (value, text)| select.option(value, text),
+		);
+	let body = html! {
+		@if can_update {
+			form class="flex flex-col gap-4" data-signals=(signals) method="post" "data-on:submit"=(post) {
+				(Switch::new(Label("Record requests"), "record-requests")
+					.help("Off by default: paths and client addresses can be personal data.")
+					.flag("data-bind:rq_on"))
+				div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+					(keep)
+					(SelectField::new(Label("Client address"), "rq_client")
+						.option("masked", "Cut to /24 and /48")
+						.option("full", "Full")
+						.option("none", "Not stored")
+						.flag("data-bind:rq_client"))
+				}
+				(Checkbox::new(Label("Keep query strings (they often carry tokens)"), "keep-query")
+					.flag("data-bind:rq_query"))
+				(signal_error("_error"))
+				div { (Button::new("Save").variant(Variant::Primary).submit()) }
 			}
-			@if can_update {
-				form class="flex flex-col gap-4" data-signals=(signals) "data-on:submit"=(post) {
-					div class="ui-check-row" {
-						input id="record-requests" type="checkbox" switch role="switch" class="ui-switch" "data-bind:rq_on";
-						div class="min-w-0" {
-							label for="record-requests" class="ui-check-title" { "Record requests" }
-							small { "Off by default: paths and client addresses can be personal data." }
-						}
-					}
-					div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-						label class=(LABEL) {
-							"Keep for"
-							select class=(SELECT) "data-bind:rq_keep" {
-								button { selectedcontent {} }
-								@if RETENTIONS.iter().all(|r| r.0 != s.retention_hours) {
-									option value=(s.retention_hours) { (s.retention_hours) " hours" }
-								}
-								@for (hours, label) in RETENTIONS { option value=(hours) { (label) } }
-							}
-						}
-						label class=(LABEL) {
-							"Client address"
-							select class=(SELECT) "data-bind:rq_client" {
-								button { selectedcontent {} }
-								option value="masked" { "Cut to /24 and /48" }
-								option value="full" { "Full" }
-								option value="none" { "Not stored" }
-							}
-						}
-					}
-					div class="ui-check" {
-						input id="keep-query" type="checkbox" class=(CHECKBOX) "data-bind:rq_query";
-						label for="keep-query" class="cursor-pointer" { "Keep query strings (they often carry tokens)" }
-					}
-					p class="ui-hint text-destructive" "data-show"="$_error !== ''" "data-text"="$_error" role="alert" {}
-					div { button type="submit" class=(BUTTON) { "Save" } }
-				}
-			} @else {
-				p class="text-sm" {
-					@if s.enabled { "Requests are recorded." } @else { "Requests are not recorded." }
-					" Only people who can update the application may change this."
-				}
+		} @else {
+			p class="text-sm" {
+				@if s.enabled { "Requests are recorded." } @else { "Requests are not recorded." }
+				" Only people who can update the application may change this."
 			}
 		}
-	}
+	};
+	Card::new()
+		.title("Recording")
+		.description(
+			"Per application. The proxy writes the log, so the application changes nothing.",
+		)
+		.attr("role", "region")
+		.attr("aria-label", "Recording")
+		.body(body)
+		.render()
 }
 
 async fn search(

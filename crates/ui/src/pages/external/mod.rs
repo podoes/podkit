@@ -13,10 +13,13 @@ use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde_json::{Map, Value, json};
 
-use crate::components::{
-	INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class, card, card_content, card_section,
-	icon, logo, table,
-};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::{Input, PasswordField, SelectField};
+use maud::Render;
+
+use crate::components::{LogoSize, glyph, icon, logo, table};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::pages::apps::app_url;
@@ -76,8 +79,19 @@ fn mark(preset: Preset, size: LogoSize) -> Markup {
 pub(crate) fn panel(team: TeamId, project: ProjectId, shown: &[&Summary]) -> Markup {
 	html! {
 		@if !shown.is_empty() {
-			section class="ui-card ui-res-panel" aria-label="External resources" {
-				div class="ui-res-panel-h" { h2 class="ui-card-title" { "External resources" } }
+			(Card::new()
+				.flush()
+				.class("ui-res-panel")
+				.attr("role", "region")
+				.attr("aria-label", "External resources")
+				.body(panel_rows(team, project, shown)))
+		}
+	}
+}
+
+fn panel_rows(team: TeamId, project: ProjectId, shown: &[&Summary]) -> Markup {
+	html! {
+				div class="ui-res-panel-h" { h2 class="cn-card-title" { "External resources" } }
 				ul class="ui-res-rows" {
 					@for x in shown {
 						li class="ui-res ui-res-row" data-kind="external" data-resource=(x.resource.id) {
@@ -99,8 +113,6 @@ pub(crate) fn panel(team: TeamId, project: ProjectId, shown: &[&Summary]) -> Mar
 						}
 					}
 				}
-			}
-		}
 	}
 }
 
@@ -116,29 +128,51 @@ fn preset_choice(signal: &str, on_change: impl Fn(Preset) -> Option<String>) -> 
 				}
 			}
 		}
-		p class="ui-hint" { "Only picks the icon and fills in variable names." }
+		p class="cn-help" { "Only picks the icon and fills in variable names." }
 	}
 }
 
 fn source_select(signal: &str, label: &str) -> Markup {
 	html! {
-		select class=(SELECT) "data-bind"=(signal) aria-label=(label) {
-			button type="button" { selectedcontent {} }
-			option value="literal" { "literal" }
-			option value="secret" { "secret" }
+		div class="ui-bare" {
+			(SelectField::new(Label(label), signal)
+				.option("literal", "literal")
+				.option("secret", "secret")
+				.attr("data-bind", signal))
 		}
 	}
 }
 
-/// A value's field: hidden while it is a literal, shown while it is a reference.
-fn value_input(signal: &str, source: &str, label: &str, id: &str) -> Markup {
-	html! {
-		input class={ (INPUT) " font-mono" } id=(id) type="password" autocomplete="off" spellcheck="false"
-			aria-label=(label) "data-bind"=(signal)
-			"data-attr:type"=(format!("${source} === 'secret' ? 'text' : 'password'"));
-	}
+/// A monospace field bound to `signal`, named for screen readers: its row says what it is.
+fn key_input<'a>(label: &'a str, signal: &'a str) -> Input<'a> {
+	Input::new(Label(label), signal)
+		.autocomplete("off")
+		.class("font-mono")
+		.attr("spellcheck", "false")
+		.attr("data-bind", signal)
 }
 
+/// A value's field: hidden while it is a literal, shown while it is a reference.
+fn value_input<'a>(
+	signal: &'a str,
+	source: &str,
+	label: &'a str,
+	id: &'a str,
+) -> PasswordField<'a> {
+	PasswordField::new(Label(label), signal)
+		.id(id)
+		.new_password()
+		.class("font-mono")
+		.attr("spellcheck", "false")
+		.attr("data-bind", signal)
+		.attr(
+			"data-attr:type",
+			format_args!("${source} === 'secret' ? 'text' : 'password'"),
+		)
+}
+
+// A maud template reads best as one piece: the form, field by field.
+#[allow(clippy::too_many_lines)]
 async fn new_page(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
@@ -178,49 +212,69 @@ async fn new_page(
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/external/new"))
 	);
+	let row = |i: usize| {
+		let n = i + 1;
+		let (key, source, value) = (
+			format!("ex_key{i}"),
+			format!("ex_src{i}"),
+			format!("ex_val{i}"),
+		);
+		html! {
+			div class="ui-ext-row" data-show=(format!("$ex_rows > {i}")) style=[(i >= first.len()).then_some("display: none")] {
+				div class="ui-bare" { (key_input(&format!("Name of variable {n}"), &key)) }
+				(source_select(&source, &format!("Source of variable {n}")))
+				div class="ui-bare" {
+					(value_input(&value, &source, &format!("Value of variable {n}"), &format!("ex-val-{i}")))
+				}
+			}
+		}
+	};
+	let form = html! {
+		form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
+			(Input::new(Label("Name"), "ex_name")
+				.required()
+				.autocomplete("off")
+				.placeholder("billing-db")
+				.help(html! { "Used in references: " code { "${{ext.<name>.<KEY>}}" } })
+				.attr("maxlength", 60)
+				.attr("data-bind", "ex_name"))
+			(Input::new(Label("Host"), "ex_detail")
+				.autocomplete("off")
+				.placeholder("db.example.com")
+				.help("Optional, shown beside the name. Never a credential.")
+				.attr("maxlength", 255)
+				.attr("data-bind", "ex_detail"))
+			(preset_choice("ex_preset", fill))
+			fieldset class="flex flex-col gap-2" {
+				legend class="text-sm font-medium" { "Variables" }
+				@for i in 0..ROWS { (row(i)) }
+				(Button::new("Add variable")
+					.variant(Variant::Ghost)
+					.icon(glyph("plus"))
+					.attr("data-on:click", "$ex_rows++")
+					.attr("data-show", format_args!("$ex_rows < {ROWS}")))
+			}
+			p class="cn-help" {
+				"Literal values are encrypted and never shown again. A secret row stores only a reference such as "
+				code { "${{secret.<provider>.<ref>}}" } ". Rows without a name are left out."
+			}
+			(form_error())
+			div class="flex justify-end gap-2" {
+				(Button::link("Cancel", &base))
+				(Button::new("Create")
+					.variant(Variant::Primary)
+					.submit()
+					.flag("data-indicator:_busy")
+					.attr("data-attr:disabled", "$_busy"))
+			}
+		}
+	};
 	let body = html! {
 		div class="ui-later-sheet" data-signals=(Value::Object(signals).to_string()) {
-			(card(&html! {
-				(card_section("New external resource", Some("A service that runs outside podkit. Applications of this environment refer to its variables by its name."), None))
-				(card_content(&html! {
-					form class="flex flex-col gap-4" "data-on:submit"=(post) {
-						label class=(LABEL) {
-							"Name"
-							input class=(INPUT) type="text" required maxlength="60" placeholder="billing-db" autocomplete="off" "data-bind"="ex_name";
-							span class="ui-hint" { "Used in references: " code { "${{ext.<name>.<KEY>}}" } }
-						}
-						label class=(LABEL) {
-							"Host"
-							input class=(INPUT) type="text" maxlength="255" placeholder="db.example.com" autocomplete="off" "data-bind"="ex_detail";
-							span class="ui-hint" { "Optional, shown beside the name. Never a credential." }
-						}
-						(preset_choice("ex_preset", fill))
-						fieldset class="flex flex-col gap-2" {
-							legend class="text-sm font-medium" { "Variables" }
-							@for i in 0..ROWS {
-								div class="ui-ext-row" data-show=(format!("$ex_rows > {i}")) style=[(i >= first.len()).then_some("display: none")] {
-									input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false"
-										aria-label=(format!("Name of variable {}", i + 1)) "data-bind"=(format!("ex_key{i}"));
-									(source_select(&format!("ex_src{i}"), &format!("Source of variable {}", i + 1)))
-									(value_input(&format!("ex_val{i}"), &format!("ex_src{i}"), &format!("Value of variable {}", i + 1), &format!("ex-val-{i}")))
-								}
-							}
-							button type="button" class=(button_class(Variant::Ghost, Size::Md)) "data-on:click"="$ex_rows++"
-								data-show=(format!("$ex_rows < {ROWS}")) { (icon("plus")) "Add variable" }
-						}
-						p class="ui-hint" {
-							"Literal values are encrypted and never shown again. A secret row stores only a reference such as "
-							code { "${{secret.<provider>.<ref>}}" } ". Rows without a name are left out."
-						}
-						(form_error())
-						div class="flex justify-end gap-2" {
-							a class=(button_class(Variant::Outline, Size::Md)) href=(base) { "Cancel" }
-							button type="submit" class=(button_class(Variant::Default, Size::Md))
-								"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create" }
-						}
-					}
-				}))
-			}))
+			(Card::new()
+				.title("New external resource")
+				.description("A service that runs outside podkit. Applications of this environment refer to its variables by its name.")
+				.body(form))
 		}
 	};
 	Ok(at.page(
@@ -322,7 +376,11 @@ fn variables_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 			let replace = format!(
 				"$ex_key = {}; $ex_src = {}; $ex_val = ''; document.getElementById('ex-value').focus()",
 				js_string(&v.key),
-				js_string(if v.source == VarSource::Secret { "secret" } else { "literal" }),
+				js_string(if v.source == VarSource::Secret {
+					"secret"
+				} else {
+					"literal"
+				}),
 			);
 			vec![
 				html! { span class="ui-mono break-all" { (v.key) } },
@@ -337,12 +395,16 @@ fn variables_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 				html! {
 					@if can {
 						div class="flex gap-1 justify-end" {
-							button type="button" class=(button_class(Variant::Ghost, Size::Sm)) "data-on:click"=(replace) {
-								"Replace" span class="sr-only" { " " (v.key) }
-							}
-							button type="button" class=(button_class(Variant::Ghost, Size::Sm)) "data-on:click"=(remove) {
-								"Remove" span class="sr-only" { " " (v.key) }
-							}
+							(Button::new("Replace")
+								.variant(Variant::Ghost)
+								.size(Size::Small)
+								.attr("data-on:click", replace)
+								.trailing(html! { span class="sr-only" { " " (v.key) } }))
+							(Button::new("Remove")
+								.variant(Variant::Ghost)
+								.size(Size::Small)
+								.attr("data-on:click", remove)
+								.trailing(html! { span class="sr-only" { " " (v.key) } }))
 						}
 					}
 				},
@@ -355,34 +417,40 @@ fn variables_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 	);
 	let (suggest, suggestions) =
 		secret_providers::suggestions(ctx.team.id, "ex-value", "ex_val", None);
-	card(&html! {
-		(card_section("Variables", Some("Literal values are never shown again: replace them. Applications get a change at their next deploy."), None))
-		(card_content(&html! {
-			div class="flex flex-col gap-4" {
-				@if rows.is_empty() {
-					p class="ui-lede" { "No variables yet." }
-				} @else {
-					(table("external-vars", "Variables of this resource", &["Key", "Source", "Value", ""], &rows))
-				}
-				@if can {
-					form class="flex flex-col gap-2" "data-on:submit"=(post) {
-						div class="ui-ext-row" {
-							input class={ (INPUT) " font-mono" } type="text" required maxlength="255" autocomplete="off"
-								spellcheck="false" placeholder="KEY" aria-label="Variable name" "data-bind"="ex_key";
-							(source_select("ex_src", "Source"))
-							input class={ (INPUT) " font-mono" } id="ex-value" type="password" autocomplete="off"
-								spellcheck="false" aria-label="Value" "data-bind"="ex_val"
-								"data-attr:type"="$ex_src === 'secret' ? 'text' : 'password'"
-								"data-on:input__debounce.300ms"=(suggest);
-							button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Add or replace" }
-						}
-						(suggestions)
-					}
-				}
-				(form_error())
+	let body = html! {
+		div class="flex flex-col gap-4" {
+			@if rows.is_empty() {
+				p class="ui-lede" { "No variables yet." }
+			} @else {
+				(table("external-vars", "Variables of this resource", &["Key", "Source", "Value", ""], &rows))
 			}
-		}))
-	})
+			@if can {
+				form class="flex flex-col gap-2" method="post" "data-on:submit"=(post) {
+					div class="ui-ext-row" {
+						div class="ui-bare" {
+							(key_input("Variable name", "ex_key")
+								.required()
+								.placeholder("KEY")
+								.attr("maxlength", 255))
+						}
+						(source_select("ex_src", "Source"))
+						div class="ui-bare" {
+							(value_input("ex_val", "ex_src", "Value", "ex-value")
+								.attr("data-on:input__debounce.300ms", &suggest))
+						}
+						(Button::new("Add or replace").submit())
+					}
+					(suggestions)
+				}
+			}
+			(form_error())
+		}
+	};
+	Card::new()
+		.title("Variables")
+		.description("Literal values are never shown again: replace them. Applications get a change at their next deploy.")
+		.body(body)
+		.render()
 }
 
 fn used_by_card(ctx: &TeamCtx, project: &Project, detail: &Detail) -> Markup {
@@ -407,16 +475,20 @@ fn used_by_card(ctx: &TeamCtx, project: &Project, detail: &Detail) -> Markup {
 			]
 		})
 		.collect();
-	card(&html! {
-		(card_section("Used by", Some("Unwiring on the canvas removes the references and redeploys. The resource stays."), None))
-		(card_content(&html! {
-			@if rows.is_empty() {
-				p class="ui-lede" { "Nothing refers to it." }
-			} @else {
-				(table("external-consumers", "What refers to this resource", &["Resource", "Gets"], &rows))
-			}
-		}))
-	})
+	let body = html! {
+		@if rows.is_empty() {
+			p class="ui-lede" { "Nothing refers to it." }
+		} @else {
+			(table("external-consumers", "What refers to this resource", &["Resource", "Gets"], &rows))
+		}
+	};
+	Card::new()
+		.title("Used by")
+		.description(
+			"Unwiring on the canvas removes the references and redeploys. The resource stays.",
+		)
+		.body(body)
+		.render()
 }
 
 async fn page(
@@ -461,39 +533,37 @@ async fn page(
 			(variables_card(&ctx, &base, &detail))
 			(used_by_card(&ctx, &project, &detail))
 			@if can_update {
-				(card(&html! {
-					(card_section("Details", Some("The name cannot change: references are written with it."), None))
-					(card_content(&html! {
-						form class="flex flex-col gap-4" "data-on:submit"=(save) {
-							label class=(LABEL) {
-								"Host"
-								input class=(INPUT) type="text" maxlength="255" autocomplete="off" "data-bind"="ex_detail";
-							}
+				(Card::new()
+					.title("Details")
+					.description("The name cannot change: references are written with it.")
+					.body(html! {
+						form class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
+							(Input::new(Label("Host"), "ex_detail")
+								.autocomplete("off")
+								.attr("maxlength", 255)
+								.attr("data-bind", "ex_detail"))
 							(preset_choice("ex_preset", |_| None))
-							div class="flex justify-end" { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Save" } }
+							div class="flex justify-end" { (Button::new("Save").submit()) }
 						}
 					}))
-				}))
 			}
 			@if ctx.perms.can(Action::Delete, Resource::ExternalResource) {
 				div class="ui-danger-zone" {
-					(card(&html! {
-						(card_section("Danger zone", None, None))
-						(card_content(&html! {
-							div class="flex flex-wrap items-center justify-between gap-4" {
-								p class="max-w-prose text-sm text-muted-foreground" {
-									@if detail.used_by.is_empty() {
-										"Nothing refers to it."
-									} @else {
-										"It cannot be deleted while something refers to it."
-									}
-								}
-								button type="button" class=(button_class(Variant::Destructive, Size::Md))
-									disabled[!detail.used_by.is_empty()] "data-on:click"=(delete) {
-									(icon("trash-2")) "Delete resource"
+					(Card::new().title("Danger zone").body(html! {
+						div class="flex flex-wrap items-center justify-between gap-4" {
+							p class="max-w-prose text-sm text-muted-foreground" {
+								@if detail.used_by.is_empty() {
+									"Nothing refers to it."
+								} @else {
+									"It cannot be deleted while something refers to it."
 								}
 							}
-						}))
+							(Button::new("Delete resource")
+								.variant(Variant::DangerSolid)
+								.icon(glyph("trash-2"))
+								.disabled(!detail.used_by.is_empty())
+								.attr("data-on:click", delete))
+						}
 					}))
 				}
 			}

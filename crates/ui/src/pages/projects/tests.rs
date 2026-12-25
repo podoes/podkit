@@ -131,7 +131,7 @@ async fn the_grid_shows_projects_with_counts_logos_and_the_forms(db: PgPool) {
 	assert_contains(&body, "Web shop");
 	assert_contains(&body, "web-shop");
 	assert_contains(&body, "ui-proj-envs");
-	assert_contains(&body, ">production</li>");
+	assert_contains(&body, ">production</span></li>");
 	assert_contains(&body, "Never deployed");
 	assert_contains(&body, "No resources yet");
 	assert_contains(
@@ -1216,9 +1216,9 @@ async fn a_running_application_with_a_build_on_its_way_shows_both_and_counts_as_
 	let (_, _, image) = get_html(&app, &uri, Some(&cookie)).await;
 	let image = page_main(&image);
 	for step in ["Pull", "Start", "Health check", "Switch traffic"] {
-		assert_contains(image, &format!(">{step}</li>"));
+		assert_contains(image, &format!("class=\"cn-step-name\">{step}<span"));
 	}
-	assert_not_contains(image, ">Clone</li>");
+	assert_not_contains(image, ">Clone<span");
 	// A push names the deployment by the first line of its commit.
 	sqlx::query(
 		"INSERT INTO autodeploy_pushes (application_id, git_ref, message, state, deployment_id) \

@@ -1,24 +1,30 @@
 event: datastar-patch-elements
 data: elements <div id="drain-body" class="flex flex-col gap-4">
-<label class="flex flex-col gap-2 text-sm">Move the applications to<select class="ui-field ui-select" data-bind:drain_target data-on:change="@get('/teams/1/servers/1/drain/plan')">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="drain_target" class="cn-label">Move the applications to</label>
+<div class="cn-select">
+<select id="drain_target" name="drain_target" class="cn-input" data-bind:drain_target data-on:change="@get('/teams/1/servers/1/drain/plan')">
 <option value="">Pick a server</option>
 <option value="10" disabled>edge-fra (not ready)</option>
 <option value="11" disabled>new-box (not ready)</option>
 </select>
-</label>
-<label class="flex flex-col gap-2 text-sm">Copy volume data through<select class="ui-field ui-select" data-bind:drain_backup data-on:change="@get('/teams/1/servers/1/drain/plan')">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="drain_backup" class="cn-label">Copy volume data through</label>
+<div class="cn-select">
+<select id="drain_backup" name="drain_backup" class="cn-input" data-bind:drain_backup data-on:change="@get('/teams/1/servers/1/drain/plan')">
 <option value="">None: applications with volumes stay</option>
 <option value="1">offsite</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <p class="text-sm">Pick a server to see what would move there.</p>
 <ul class="flex flex-col gap-2" aria-label="What is on this server">
 <li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
@@ -28,7 +34,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="font-medium">worker</span>
 <span class="text-muted-foreground"> · Shop</span>
 </span>
-<span class="ui-tag ui-tag-neutral">to move</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">to move</span>
 </div>
 <span class="text-xs text-muted-foreground">Redeploy the running image</span>
 <span class="text-xs text-muted-foreground">Downtime: None: nothing runs now.</span>
@@ -43,7 +49,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="font-medium">storefront</span>
 <span class="text-muted-foreground"> · Shop</span>
 </span>
-<span class="ui-tag ui-tag-warning">stays</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">It is linked to models through the gateway of local. Unlink the models, move it, and link them again. It is an MCP server or uses one through the gateway of local, which is tied to that server. It is attached to the network backplane on local, which only exist there. Detach it first. It has 1 named volume; their data is copied through a backup destination. Pick one (add one in Settings, Backups).</span>
 </li>
@@ -54,7 +60,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="font-medium">tools</span>
 <span class="text-muted-foreground"> · Shop</span>
 </span>
-<span class="ui-tag ui-tag-warning">stays</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">It is an MCP server or uses one through the gateway of local, which is tied to that server.</span>
 </li>
@@ -65,7 +71,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="font-medium">cache</span>
 <span class="text-muted-foreground"> · Shop</span>
 </span>
-<span class="ui-tag ui-tag-warning">stays</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">Databases are not moved: a copy needs a dump taken while nothing writes to it. Back it up, create it on the target, restore the backup there, then point the applications at it.</span>
 </li>
@@ -76,7 +82,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="font-medium">orders</span>
 <span class="text-muted-foreground"> · Shop</span>
 </span>
-<span class="ui-tag ui-tag-warning">stays</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">Databases are not moved: a copy needs a dump taken while nothing writes to it. Back it up, create it on the target, restore the backup there, then point the applications at it.</span>
 </li>
@@ -87,7 +93,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="font-medium">assets</span>
 <span class="text-muted-foreground"> · Shop</span>
 </span>
-<span class="ui-tag ui-tag-warning">stays</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">Storage buckets are not moved: create one on the target, copy the objects with an S3 client, then point the applications at it.</span>
 </li>
@@ -98,7 +104,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="font-medium">broken</span>
 <span class="text-muted-foreground"> · Shop</span>
 </span>
-<span class="ui-tag ui-tag-warning">stays</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">Stacks are not moved: create the stack on the target from its compose file, then remove it here.</span>
 </li>
@@ -109,7 +115,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="font-medium">observability</span>
 <span class="text-muted-foreground"> · Shop</span>
 </span>
-<span class="ui-tag ui-tag-warning">stays</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">Stacks are not moved: create the stack on the target from its compose file, then remove it here.</span>
 </li>
@@ -120,7 +126,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="font-medium">assistant</span>
 <span class="text-muted-foreground"> · Shop</span>
 </span>
-<span class="ui-tag ui-tag-warning">stays</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">Models are not moved: their weights are a download on this server. Download the file on the target and make the model there.</span>
 </li>
@@ -131,7 +137,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="font-medium">coder</span>
 <span class="text-muted-foreground"> · Shop</span>
 </span>
-<span class="ui-tag ui-tag-warning">stays</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">Models are not moved: their weights are a download on this server. Download the file on the target and make the model there.</span>
 </li>
@@ -141,7 +147,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="text-muted-foreground">model file </span>
 <span class="font-medium">acme/big-gguf</span>
 </span>
-<span class="ui-tag ui-tag-warning">stays</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">Model files are not moved: download it again on the target, then remove it here.</span>
 </li>
@@ -151,7 +157,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="text-muted-foreground">model file </span>
 <span class="font-medium">acme/small-gguf</span>
 </span>
-<span class="ui-tag ui-tag-warning">stays</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">Model files are not moved: download it again on the target, then remove it here.</span>
 </li>
@@ -161,7 +167,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="text-muted-foreground">sandbox </span>
 <span class="font-medium">scratchpad</span>
 </span>
-<span class="ui-tag ui-tag-warning">stays</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">Sandboxes are not moved: they end on their own, or end them sooner.</span>
 </li>
@@ -172,7 +178,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="font-medium">cleanup</span>
 <span class="text-muted-foreground"> · Shop</span>
 </span>
-<span class="ui-tag ui-tag-neutral">to move</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">to move</span>
 </div>
 </li>
 </ul>
@@ -182,16 +188,19 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <!-- server_id 10: 200 -->
 event: datastar-patch-elements
 data: elements <div id="drain-body" class="flex flex-col gap-4">
-<label class="flex flex-col gap-2 text-sm">Move the applications to<select class="ui-field ui-select" data-bind:drain_target data-on:change="@get('/teams/1/servers/10/drain/plan')">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="drain_target" class="cn-label">Move the applications to</label>
+<div class="cn-select">
+<select id="drain_target" name="drain_target" class="cn-input" data-bind:drain_target data-on:change="@get('/teams/1/servers/10/drain/plan')">
 <option value="">Pick a server</option>
 <option value="1">local</option>
 <option value="11" disabled>new-box (not ready)</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <p class="text-sm">Pick a server to see what would move there.</p>
 <ul class="flex flex-col gap-2" aria-label="What is on this server">
 <li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
@@ -201,7 +210,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="font-medium">preview</span>
 <span class="text-muted-foreground"> · Shop</span>
 </span>
-<span class="ui-tag ui-tag-warning">stays</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">A deploy of preview is in progress. Move it once the deploy has finished.</span>
 </li>
@@ -212,7 +221,7 @@ data: elements <div id="drain-body" class="flex flex-col gap-4">
 <span class="font-medium">legacy</span>
 <span class="text-muted-foreground"> · Shop</span>
 </span>
-<span class="ui-tag ui-tag-warning">stays</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">stays</span>
 </div>
 <span class="text-xs text-muted-foreground">Databases are not moved: a copy needs a dump taken while nothing writes to it. Back it up, create it on the target, restore the backup there, then point the applications at it.</span>
 </li>

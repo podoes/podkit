@@ -15,23 +15,28 @@ use axum::Router;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::Input;
+use chadcn_components::icon as icons;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 use time::OffsetDateTime;
 
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, Size, Tone, Variant, badge, button_class, card,
-	card_content, card_section, dialog, dialog_cancel, dialog_open_button, empty_state, icon,
-	link_button, percent_text, save_bar_in, save_bar_saved_in, table, uptime_strip,
+	Tone, badge, empty_state, glyph, icon, percent_text, save_bar_in, save_bar_saved, table,
+	uptime_strip,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::pages::logs::{Monitoring, monitoring_tabs};
 use crate::pages::projects::cards::relative_time;
-use crate::sse::js_string;
-use crate::{error, sse};
+use crate::{act, error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::TeamId;
 use podkit_core::notifications::EventKind;
@@ -62,12 +67,7 @@ pub fn state_badge(state: CheckState) -> Markup {
 		CheckState::Down => ("failed", "Down"),
 		CheckState::Unknown => ("pending", "Checking"),
 	};
-	html! {
-		span class="ui-badge" data-status=(key) {
-			span class="ui-dot" aria-hidden="true" {}
-			span { (word) }
-		}
-	}
+	crate::components::keyed_mark(key, word)
 }
 
 /// The warning on a check that takes any certificate: text, so it never rests on color.
@@ -101,8 +101,11 @@ fn check_card(team: TeamId, check: &Check, days: &[DayStat], now: OffsetDateTime
 		Some(p) => format!("{}, last {STATUS_DAYS} days: {p} up", check.name),
 		None => format!("{}, last {STATUS_DAYS} days: no data yet", check.name),
 	};
-	html! {
-		li class="ui-card ui-up" data-down[state == CheckState::Down] {
+	let mut card = Card::new().flush().class("ui-up");
+	if state == CheckState::Down {
+		card = card.flag("data-down");
+	}
+	let body = html! {
 			div class="ui-up-head" {
 				(state_badge(state))
 				div class="ui-up-id" {
@@ -138,8 +141,8 @@ fn check_card(team: TeamId, check: &Check, days: &[DayStat], now: OffsetDateTime
 				}
 			}
 			(uptime_strip(days, STATUS_DAYS, now.date(), &label))
-		}
-	}
+	};
+	html! { li { (card.body(body)) } }
 }
 
 fn incidents_card(team: TeamId, incidents: &[TeamIncident], now: OffsetDateTime) -> Markup {
@@ -158,7 +161,7 @@ fn incidents_card(team: TeamId, incidents: &[TeamIncident], now: OffsetDateTime)
 				},
 				html! {
 					a class="ui-link" href={ (list_url(team)) "/" (i.check_id) } { (i.check_name) }
-					p class="ui-hint" { "Down " (relative_time(*started_at, now)) }
+					p class="cn-help" { "Down " (relative_time(*started_at, now)) }
 				},
 				html! { (error.as_deref().unwrap_or("\u{2014}")) },
 				html! {
@@ -170,16 +173,15 @@ fn incidents_card(team: TeamId, incidents: &[TeamIncident], now: OffsetDateTime)
 			]
 		})
 		.collect();
-	card(&html! {
-		(card_section("Incidents", None, None))
-		@if rows.is_empty() {
-			(card_content(&html! {
-				p class="text-sm text-muted-foreground" { "No incidents. A check goes down after " (DOWN_AFTER) " failed runs in a row." }
-			}))
-		} @else {
-			(card_content(&table("uptime-incidents", "Incidents", &["Status", "Incident", "Cause", "Lasted"], &rows)))
-		}
-	})
+	let card = Card::new().flush().title("Incidents");
+	if rows.is_empty() {
+		card.body(html! {
+			p class="text-sm text-muted-foreground" { "No incidents. A check goes down after " (DOWN_AFTER) " failed runs in a row." }
+		})
+	} else {
+		card.body(table("uptime-incidents", "Incidents", &["Status", "Incident", "Cause", "Lasted"], &rows))
+	}
+	.render()
 }
 
 /// Whether a channel hears about a check going down, by the rules as they are.
@@ -203,15 +205,17 @@ fn alert_state(channel: &Channel, rules: &[Rule]) -> &'static str {
 }
 
 fn alerts_card(team: TeamId, channels: &[Channel], rules: &[Rule]) -> Markup {
-	let settings = link_button(
-		Variant::Outline,
-		Size::Sm,
+	let settings = Button::link(
+		"Notifications",
 		&format!("/teams/{team}/settings/notifications"),
-		&html! { "Notifications" },
-	);
-	card(&html! {
-		(card_section("Alerts go to", None, Some(&settings)))
-		(card_content(&html! {
+	)
+	.size(Size::Small)
+	.render();
+	Card::new()
+		.flush()
+		.title("Alerts go to")
+		.action(settings)
+		.body(html! {
 			@if channels.is_empty() {
 				p class="text-sm text-muted-foreground" { "No channel yet. A check that goes down still shows in the bell." }
 			} @else {
@@ -228,74 +232,74 @@ fn alerts_card(team: TeamId, channels: &[Channel], rules: &[Rule]) -> Markup {
 					}
 				}
 			}
-		}))
-	})
+		})
+		.render()
 }
 
-const ADD_DIALOG: &str = "new-check-dialog";
+const ADD_DIALOG: Id<'static> = Id::new("new-check-dialog");
 
 /// The signals of the status page form; its save bar watches them.
 pub(super) const STATUS_FIELDS: &[&str] = &["publish", "title", "auto_checks"];
 
 fn status_card(team: TeamId, page: &service::StatusPage, auto: bool, can_edit: bool) -> Markup {
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{}/status", list_url(team)))
-	);
+	let post = act::submit(&format!("{}/status", list_url(team)));
 	let path = format!("/status/{}", page.slug);
-	card(&html! {
-		form id="uptime-status" "data-on:submit"=(post) {
-			(card_section("Status page", Some("A light public page for the checks you pick, with no address in it. Anyone with the link can read it."), None))
-			(card_content(&html! {
-				div class="ui-check" {
-					input id="status-publish" type="checkbox" class=(CHECKBOX) disabled[!can_edit] "data-bind:publish";
-					label for="status-publish" class="cursor-pointer" { "Publish the status page" }
-				}
-				@if page.enabled {
-					p class="text-sm" { "Live at " a href=(path) class="ui-mono" { (path) } }
-				}
-				label class=(LABEL) {
-					"Title"
-					input class=(INPUT) type="text" maxlength="60" autocomplete="off" disabled[!can_edit]
-						placeholder="The team's name" "data-bind:title";
-				}
-				div class="ui-check" {
-					input id="status-auto" type="checkbox" class=(CHECKBOX) disabled[!can_edit] "data-bind:auto_checks";
-					label for="status-auto" class="cursor-pointer" { "Make a check for every application domain" }
-				}
-				@if !auto {
-					p class="text-sm text-muted-foreground" { "Automatic checks are off. The ones that exist stay until you delete them." }
-				}
-			}))
+	let checkbox = |label: &'static str, id: &'static str, signal: &'static str| {
+		Checkbox::new(Label(label), signal)
+			.id(id)
+			.disabled(!can_edit)
+			.attr("data-bind", signal)
+	};
+	let body = html! {
+		(checkbox("Publish the status page", "status-publish", "publish"))
+		@if page.enabled {
+			p class="text-sm" { "Live at " a href=(path) class="ui-mono" { (path) } }
+		}
+		(Input::new(Label("Title"), "title")
+			.id("status-title")
+			.autocomplete("off")
+			.placeholder("The team's name")
+			.disabled(!can_edit)
+			.attr("maxlength", 60)
+			.flag("data-bind:title"))
+		(checkbox("Make a check for every application domain", "status-auto", "auto_checks"))
+		@if !auto {
+			p class="text-sm text-muted-foreground" { "Automatic checks are off. The ones that exist stay until you delete them." }
+		}
+	};
+	html! {
+		form id="uptime-status" class="flex flex-col gap-6" method="post" "data-on:submit"=(post) {
+			(Card::new()
+				.flush()
+				.title("Status page")
+				.description("A light public page for the checks you pick, with no address in it. Anyone with the link can read it.")
+				.body(body))
 			@if can_edit { (save_bar_in("status", STATUS_FIELDS)) }
 		}
-	})
+	}
 }
 
 fn add_dialog(team: TeamId) -> Markup {
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&list_url(team))
-	);
-	let body = html! {
-		form id="uptime-add" class="flex flex-col gap-4" "data-on:submit"=(post) "data-indicator:_busy" {
-			(form::fields(true))
-			(form_error())
-		}
-	};
-	let footer = html! {
-		(dialog_cancel(BUTTON_OUTLINE, &html! { "Cancel" }))
-		button type="submit" form="uptime-add" class=(BUTTON) "data-attr:disabled"="$_busy" { "Add check" }
-	};
-	dialog(
-		ADD_DIALOG,
-		"Add a check",
-		Some(
+	let post = act::submit(&list_url(team));
+	Dialog::new(ADD_DIALOG, "Add a check")
+		.description(
 			"podkit asks from the control plane every interval and tells you when the answer changes.",
-		),
-		&body,
-		&footer,
-	)
+		)
+		.body(html! {
+			form id="uptime-add" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) "data-indicator:_busy" {
+				(form::fields(true))
+				(form_error())
+			}
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(ADD_DIALOG))
+			(Button::new("Add check")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "uptime-add")
+				.attr("data-attr:disabled", "$_busy"))
+		})
+		.render()
 }
 
 async fn list_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
@@ -352,9 +356,13 @@ async fn list_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Re
 					}
 				}
 				div class="ui-page-actions" {
-					(link_button(Variant::Outline, Size::Md, &status_href, &html! { (icon("globe")) "Status page" }))
+					(Button::link("Status page", &status_href)
+						.icon(glyph("globe")))
 					@if can_create {
-						(dialog_open_button(ADD_DIALOG, &button_class(Variant::Default, Size::Md), &html! { (icon("plus")) "New check" }))
+						(Button::new("New check")
+							.variant(Variant::Primary)
+							.icon(icons::PLUS)
+							.opens(ADD_DIALOG))
 					}
 				}
 			}
@@ -414,7 +422,7 @@ async fn save_status(
 	}
 	.await;
 	match saved {
-		Ok(()) => save_bar_saved_in("status")
+		Ok(()) => save_bar_saved()
 			.and(sse::toast("Status page saved"))
 			.and(sse::redirect(&list_url(ctx.team.id)))
 			.into_response(),

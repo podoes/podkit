@@ -10,6 +10,11 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::Response;
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, SelectField, TextArea};
 use datastar::axum::ReadSignals;
 use maud::Render;
 use maud::{Markup, html};
@@ -17,9 +22,8 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::components::{
-	BUTTON_OUTLINE, Confirm, INPUT, LABEL, SELECT, Size, TEXTAREA, TabItem, Tone, Variant, badge,
-	button_class, card, card_content, card_section, dialog, dialog_cancel, dialog_open_button,
-	icon, later_empty, later_notice, table, tabs_with_soon,
+	Confirm, TabItem, Tone, badge, dialog, glyph, icon, later_empty, later_notice, table,
+	tabs_with_soon,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, crumbs, form_error};
@@ -129,7 +133,7 @@ fn page(ctx: &TeamCtx, project: &Project, detail: &Detail, tab: Tab, content: &M
 	let base = volume_url(ctx.team.id, project.id, volume.id);
 	let name = volume.label.as_str();
 	let file = volume.kind == VolumeKind::File;
-	let (word, glyph) = kind_of(volume.kind, volume.source_id.is_some());
+	let (word, mark) = kind_of(volume.kind, volume.source_id.is_some());
 	let hrefs: Vec<(Tab, String)> = [Tab::Overview, Tab::Files, Tab::Backups, Tab::Settings]
 		.into_iter()
 		.filter(|t| t.allowed(ctx, volume))
@@ -147,7 +151,7 @@ fn page(ctx: &TeamCtx, project: &Project, detail: &Detail, tab: Tab, content: &M
 	let body = html! {
 		div class="flex flex-col gap-6" {
 			(resource_head(
-				&html! { span class="ui-pick-icon" aria-hidden="true" { (icon(glyph)) } },
+				&html! { span class="ui-pick-icon" aria-hidden="true" { (icon(mark)) } },
 				&html! { "Volume \u{b7} " (word) },
 				name,
 				&html! { (badge(Tone::Neutral, &fmt::counted(mounts, "mount"))) },
@@ -169,10 +173,13 @@ fn page(ctx: &TeamCtx, project: &Project, detail: &Detail, tab: Tab, content: &M
 				&html! {
 					div class="ui-app-actions" {
 						@if !file && ctx.perms.can(Action::Create, Resource::Volume) && tab == Tab::Overview {
-							a class=(BUTTON_OUTLINE) href="#new-file-volume" { (icon("file-text")) "New file volume" }
+							(Button::link("New file volume", "#new-file-volume").icon(glyph("file-text")))
 						}
 						@if ctx.perms.can(Action::Update, Resource::Application) && tab == Tab::Overview {
-							(dialog_open_button("attach-volume-dialog", &button_class(Variant::Default, Size::Md), &html! { (icon("plus")) "Attach to an app" }))
+							(Button::new("Attach to an app")
+								.variant(Variant::Primary)
+								.icon(glyph("plus"))
+								.opens(Id::new("attach-volume-dialog")))
 						}
 					}
 				},
@@ -223,44 +230,41 @@ fn delete_dialog(base: &str, detail: &Detail) -> Markup {
 }
 
 fn danger(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
+	if !ctx.perms.can(Action::Delete, Resource::Volume) {
+		return html! {};
+	}
 	let mounts = detail.summary.mounted_by.len();
 	let name = &detail.summary.volume.label;
-	html! {
-		@if ctx.perms.can(Action::Delete, Resource::Volume) {
-			div class="ui-danger-zone" {
-				(card(&html! {
-					(card_section("Danger zone", None, None))
-					(card_content(&html! {
-						div class="flex flex-wrap items-center justify-between gap-4" {
-							div class="flex max-w-prose flex-col gap-1" {
-								p class="text-sm font-medium" { "Delete " (name) }
-								p class="text-sm text-muted-foreground" {
-									@if mounts > 0 {
-										(fmt::counted(mounts, "app")) " still " (if mounts == 1 { "mounts" } else { "mount" }) " it. Detach first."
-									} @else {
-										@if detail.summary.volume.source.is_some() {
-											"Nothing mounts it. The files stay in the source."
-										} @else {
-											"Nothing mounts it. Its content is deleted with it."
-										}
-									}
-								}
-							}
-							@if mounts > 0 {
-								button type="button" class=(button_class(Variant::Destructive, Size::Md)) disabled { (icon("trash-2")) "Delete volume" }
-							} @else {
-								(dialog_open_button(
-									"delete-volume-dialog",
-									&button_class(Variant::Destructive, Size::Md),
-									&html! { (icon("trash-2")) "Delete volume" },
-								))
-							}
+	let delete = Button::new("Delete volume")
+		.variant(Variant::DangerSolid)
+		.icon(glyph("trash-2"));
+	let delete = if mounts > 0 {
+		delete.disabled(true)
+	} else {
+		delete.opens(Id::new("delete-volume-dialog"))
+	};
+	let body = html! {
+		div class="flex flex-wrap items-center justify-between gap-4" {
+			div class="flex max-w-prose flex-col gap-1" {
+				p class="text-sm font-medium" { "Delete " (name) }
+				p class="text-sm text-muted-foreground" {
+					@if mounts > 0 {
+						(fmt::counted(mounts, "app")) " still " (if mounts == 1 { "mounts" } else { "mount" }) " it. Detach first."
+					} @else {
+						@if detail.summary.volume.source.is_some() {
+							"Nothing mounts it. The files stay in the source."
+						} @else {
+							"Nothing mounts it. Its content is deleted with it."
 						}
-					}))
-				}))
+					}
+				}
 			}
-			@if mounts == 0 { (delete_dialog(base, detail)) }
+			(delete)
 		}
+	};
+	html! {
+		div class="ui-danger-zone" { (Card::new().title("Danger zone").body(body)) }
+		@if mounts == 0 { (delete_dialog(base, detail)) }
 	}
 }
 
@@ -283,28 +287,43 @@ fn mounted_by(ctx: &TeamCtx, project: &Project, base: &str, detail: &Detail) -> 
 				html! { (badge(Tone::Neutral, if read_only { "Read only" } else { "Read and write" })) },
 				html! {
 					@if can_detach {
-						button type="button" class=(button_class(Variant::Ghost, Size::Sm)) "data-on:click"=(post) {
-							"Detach" span class="sr-only" { " " (m.application) }
-						}
+						(Button::new("Detach")
+							.variant(Variant::Ghost)
+							.size(Size::Small)
+							.attr("data-on:click", post)
+							.trailing(html! { span class="sr-only" { " " (m.application) } }))
 					}
 				},
 			]
 		})
 		.collect();
-	card(&html! {
-		(card_section("Mounted by", Some("Detaching redeploys the app. The data stays."), None))
-		(card_content(&html! {
-			@if rows.is_empty() {
-				p class="ui-lede" { "No application mounts this volume." }
-			} @else {
-				(table("volume-mounts", "Applications that mount this volume", &["App", "Mount path", "Access", ""], &rows))
-			}
-			@if detail.summary.volume.kind == VolumeKind::Data && rows.len() > 1 {
-				p class="ui-hint" { "Several applications writing one volume can corrupt its data: mount it read only where an application only reads." }
-			}
-			(form_error())
-		}))
-	})
+	let body = html! {
+		div class="flex flex-col gap-4" {
+		@if rows.is_empty() {
+			p class="ui-lede" { "No application mounts this volume." }
+		} @else {
+			(table("volume-mounts", "Applications that mount this volume", &["App", "Mount path", "Access", ""], &rows))
+		}
+		@if detail.summary.volume.kind == VolumeKind::Data && rows.len() > 1 {
+			p class="cn-help" { "Several applications writing one volume can corrupt its data: mount it read only where an application only reads." }
+		}
+		(form_error())
+		}
+	};
+	Card::new()
+		.title("Mounted by")
+		.description("Detaching redeploys the app. The data stays.")
+		.body(body)
+		.render()
+}
+
+/// A content box of a file volume, in the monospace face and left as typed.
+fn content_area<'a>(id: &'a str, signal: &'static str, rows: u8) -> TextArea<'a> {
+	TextArea::new(Label("Content"), id)
+		.rows(rows)
+		.class("font-mono text-sm")
+		.attr("spellcheck", "false")
+		.attr("data-bind", signal)
 }
 
 /// A text card for a file volume: the content of this one (`existing`), or a new one.
@@ -315,46 +334,56 @@ fn file_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 			return html! {};
 		}
 		let post = act::submit(&format!("{base}/new-file"));
+		let form = html! {
+			form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
+				(Input::new(Label("Name"), "file_name")
+					.required()
+					.placeholder("nginx.conf")
+					.attr("maxlength", 60)
+					.flag("data-bind:file_name"))
+				(content_area("file_content", "file_content", 5))
+				(form_error())
+				div class="flex justify-end" { (Button::new("Create").submit()) }
+			}
+		};
 		return html! {
 			div id="new-file-volume" {
-				(card(&html! {
-					(card_section("New file volume", Some("A file volume holds text, encrypted at rest, and mounts read only. It has no server, so apps anywhere can share it."), None))
-					(card_content(&html! {
-						form class="flex flex-col gap-4" "data-on:submit"=(post) {
-							label class=(LABEL) { "Name" input class=(INPUT) type="text" required maxlength="60" placeholder="nginx.conf" "data-bind:file_name"; }
-							label class=(LABEL) { "Content" textarea class=(TEXTAREA) rows="5" spellcheck="false" "data-bind:file_content" {} }
-							(form_error())
-							div class="flex justify-end" { button type="submit" class=(BUTTON_OUTLINE) { "Create" } }
-						}
-					}))
-				}))
+				(Card::new()
+					.title("New file volume")
+					.description("A file volume holds text, encrypted at rest, and mounts read only. It has no server, so apps anywhere can share it.")
+					.body(form))
 			}
 		};
 	}
 	let Some(_) = &detail.content else {
-		return card(&html! {
-			(card_section("Content", None, None))
-			(card_content(&html! { p class="ui-lede" { "Reading the content needs the permission to update volumes: it may hold secrets." } }))
-		});
+		return Card::new()
+			.title("Content")
+			.body(html! { p class="ui-lede" { "Reading the content needs the permission to update volumes: it may hold secrets." } })
+			.render();
 	};
 	let save = act::post(&format!("{base}/content"));
 	let save_and_redeploy = act::post(&format!("{base}/redeploy"));
 	let mounts = detail.summary.mounted_by.len();
-	card(&html! {
-		(card_section("Content", Some("Encrypted at rest and mounted read only. A save changes what the next deploy of each app writes."), None))
-		(card_content(&html! {
-			div class="flex flex-col gap-4" {
-				label class=(LABEL) { "Content" textarea class={ (TEXTAREA) " font-mono" } rows="12" spellcheck="false" "data-bind:content" {} }
-				(form_error())
-				div class="flex flex-wrap justify-end gap-2" {
-					button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(save) { "Save" }
-					@if mounts > 0 && ctx.perms.can(Action::Create, Resource::Deployment) {
-						button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(save_and_redeploy) { "Save and redeploy " (fmt::counted(mounts, "app")) }
-					}
+	let redeploy_label = format!("Save and redeploy {}", fmt::counted(mounts, "app"));
+	let body = html! {
+		div class="flex flex-col gap-4" {
+			(content_area("content", "content", 12))
+			(form_error())
+			div class="flex flex-wrap justify-end gap-2" {
+				(Button::new("Save").attr("data-on:click", save))
+				@if mounts > 0 && ctx.perms.can(Action::Create, Resource::Deployment) {
+					(Button::new(&redeploy_label)
+						.variant(Variant::Primary)
+						.attr("data-on:click", save_and_redeploy))
 				}
 			}
-		}))
-	})
+		}
+	};
+	Card::new()
+		.title("Content")
+		.description("Encrypted at rest and mounted read only. A save changes what the next deploy of each app writes.")
+		.body(body)
+		.render()
 }
 
 async fn attach_dialog(
@@ -380,30 +409,27 @@ async fn attach_dialog(
 		})
 		.collect();
 	let post = act::submit(&format!("{base}/attach"));
+	let ids: Vec<String> = apps.iter().map(|a| a.id.to_string()).collect();
+	let app_select = ids.iter().zip(&apps).fold(
+		SelectField::new(Label("App"), "attach_app").option("", "Choose an app"),
+		|select, (id, app)| select.option(id, &app.name),
+	);
 	Ok(dialog(
 		"attach-volume-dialog",
 		"Attach to an app",
 		None,
 		&html! {
-			form id="attach-volume-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
-				label class=(LABEL) {
-					"App"
-					select class=(SELECT) required "data-bind:attach_app" {
-						button { selectedcontent {} }
-						option value="" { "Choose an app" }
-						@for app in &apps {
-							option value=(app.id.to_string()) { (app.name) }
-						}
-					}
-				}
-				label class=(LABEL) {
-					"Mount path"
-					input class={ (INPUT) " font-mono" } type="text" required autocomplete="off" spellcheck="false" "data-bind:attach_path";
-				}
-				div class="ui-check-row" {
-					input id="attach-volume-ro" type="checkbox" class="ui-checkbox" "data-bind:attach_ro";
-					label for="attach-volume-ro" class="ui-check-title" { "Read only" }
-				}
+			form id="attach-volume-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
+				(app_select.required().flag("data-bind:attach_app"))
+				(Input::new(Label("Mount path"), "attach_path")
+					.required()
+					.autocomplete("off")
+					.class("font-mono")
+					.attr("spellcheck", "false")
+					.flag("data-bind:attach_path"))
+				(Checkbox::new(Label("Read only"), "attach_ro")
+					.id("attach-volume-ro")
+					.flag("data-bind:attach_ro"))
 				p class="text-sm text-muted-foreground" {
 					"A running app is redeployed. An app of another environment or, for a data volume, another server is not offered."
 				}
@@ -411,8 +437,11 @@ async fn attach_dialog(
 			}
 		},
 		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="attach-volume-form" class=(button_class(Variant::Default, Size::Md)) { "Attach" }
+			(Button::new("Cancel").closes(Id::new("attach-volume-dialog")))
+			(Button::new("Attach")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "attach-volume-form"))
 		},
 	))
 }
@@ -435,35 +464,33 @@ async fn overview(
 		"content": detail.content.as_deref().unwrap_or_default(),
 		"file_name": "", "file_content": "",
 	});
+	let about = html! {
+		dl class="ui-facts ui-facts-col" {
+			div { dt { "Kind" } dd {
+				@match v.kind {
+					VolumeKind::File => "File, encrypted at rest",
+					VolumeKind::Tmpfs => "Memory that dies with the container",
+					VolumeKind::Data if v.source_id.is_some() => "Folder of a volume source, on one server",
+					VolumeKind::Data => "Data volume on one server",
+				}
+			} }
+			@if let Some(source) = &v.source {
+				div { dt { "Source" } dd { (source) } }
+				div { dt { "Folder" } dd { code class="font-mono break-all" { "/" (v.subpath) } } }
+				div { dt { "Backups" } dd { "None: the storage is the administrator's to back up." } }
+			}
+			@if let Some(mb) = v.size_mb { div { dt { "Size cap" } dd { (mb) " MB" } } }
+			@if let Some(server) = &detail.server { div { dt { "Server" } dd { (server) } } }
+			@if file { div { dt { "Size" } dd { (v.content_size) " bytes" } } }
+			div { dt { "Created" } dd { (fmt::utc(v.created_at)) } }
+			div { dt { "Standalone" } dd { (if v.standalone { "Yes, kept when an app is deleted" } else { "No, it goes with its app unless another mounts it" }) } }
+		}
+	};
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
 			(mounted_by(&ctx, &project, &base, &detail))
 			div class="ui-two" {
-				(card(&html! {
-					(card_section("About", None, None))
-					(card_content(&html! {
-						dl class="ui-facts ui-facts-col" {
-							div { dt { "Kind" } dd {
-								@match v.kind {
-									VolumeKind::File => "File, encrypted at rest",
-									VolumeKind::Tmpfs => "Memory that dies with the container",
-									VolumeKind::Data if v.source_id.is_some() => "Folder of a volume source, on one server",
-									VolumeKind::Data => "Data volume on one server",
-								}
-							} }
-							@if let Some(source) = &v.source {
-								div { dt { "Source" } dd { (source) } }
-								div { dt { "Folder" } dd { code class="font-mono break-all" { "/" (v.subpath) } } }
-								div { dt { "Backups" } dd { "None: the storage is the administrator's to back up." } }
-							}
-							@if let Some(mb) = v.size_mb { div { dt { "Size cap" } dd { (mb) " MB" } } }
-							@if let Some(server) = &detail.server { div { dt { "Server" } dd { (server) } } }
-							@if file { div { dt { "Size" } dd { (v.content_size) " bytes" } } }
-							div { dt { "Created" } dd { (fmt::utc(v.created_at)) } }
-							div { dt { "Standalone" } dd { (if v.standalone { "Yes, kept when an app is deleted" } else { "No, it goes with its app unless another mounts it" }) } }
-						}
-					}))
-				}))
+				(Card::new().title("About").body(about))
 				(file_card(&ctx, &base, &detail))
 			}
 			(danger(&ctx, &base, &detail))
@@ -482,7 +509,7 @@ async fn files(
 	let content = html! {
 		div class="flex flex-col gap-6" {
 			(later_notice("Browse, download and upload the files of a volume.", None))
-			(card(&later_empty("file-text", "No files listed", "The folders and files of this volume will be listed here.")))
+			(Card::new().body(later_empty("file-text", "No files listed", "The folders and files of this volume will be listed here.")))
 		}
 	};
 	Ok(page(&ctx, &project, &detail, Tab::Files, &content))
@@ -523,25 +550,30 @@ async fn settings(
 	let v = &detail.summary.volume;
 	let base = volume_url(ctx.team.id, project.id, v.id);
 	let post = act::submit(&format!("{base}/rename"));
+	let can_update = ctx.perms.can(Action::Update, Resource::Volume);
+	let rename = html! {
+		div class="flex flex-col gap-4" {
+		form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
+			(Input::new(Label("Name"), "name")
+				.required()
+				.disabled(!can_update)
+				.attr("maxlength", 60)
+				.flag("data-bind:name"))
+			(form_error())
+			@if can_update {
+				div class="flex justify-end" { (Button::new("Save").submit()) }
+			}
+		}
+		@if v.kind == VolumeKind::Data && v.source_id.is_none() {
+			dl class="ui-facts ui-facts-col" {
+				div { dt { "Podman name" } dd { code { (v.name) } } }
+			}
+		}
+		}
+	};
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(json!({ "_error": "", "name": v.label }).to_string()) {
-			(card(&html! {
-				(card_section("Name", Some("Unique in its environment."), None))
-				(card_content(&html! {
-					form class="flex flex-col gap-4" "data-on:submit"=(post) {
-						label class=(LABEL) { "Name" input class=(INPUT) type="text" required maxlength="60" "data-bind:name" disabled[!ctx.perms.can(Action::Update, Resource::Volume)]; }
-						(form_error())
-						@if ctx.perms.can(Action::Update, Resource::Volume) {
-							div class="flex justify-end" { button type="submit" class=(BUTTON_OUTLINE) { "Save" } }
-						}
-					}
-					@if v.kind == VolumeKind::Data && v.source_id.is_none() {
-						dl class="ui-facts ui-facts-col" {
-							div { dt { "Podman name" } dd { code { (v.name) } } }
-						}
-					}
-				}))
-			}))
+			(Card::new().title("Name").description("Unique in its environment.").body(rename))
 			(danger(&ctx, &base, &detail))
 		}
 	};

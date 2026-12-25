@@ -14,8 +14,12 @@ use axum::extract::{Query, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::card::Card;
+use chadcn_components::field::Input;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::Value;
 use time::{Duration, OffsetDateTime, Time};
@@ -23,10 +27,7 @@ use time::{Duration, OffsetDateTime, Time};
 use super::egress;
 use super::frame::{settings_body, settings_crumbs};
 use crate::charts::{Chart, Series, Unit, line_chart};
-use crate::components::{
-	INPUT, LABEL, MeterLevel, Size, Tone, Variant, button_class, card, card_content, card_heading,
-	icon, save_bar_in, save_bar_saved_in, usage_meter,
-};
+use crate::components::{MeterLevel, Tone, glyph, save_bar_in, save_bar_saved, usage_meter};
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
 use crate::sse::{self, js_string};
@@ -156,24 +157,22 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 	.unwrap_or_default();
 	let base = url(ctx.team.id);
 
+	let used = html! {
+		@for group in [Group::Resources, Group::Capacity, Group::Monthly] {
+			(group_block(group, &rows))
+		}
+		@if !admin {
+			p class="mt-4 text-sm text-muted-foreground" {
+				"Limits are set by the administrator of this podkit instance. A team starts with the instance's defaults for new teams."
+			}
+		}
+	};
 	let content = html! {
 		div class="flex flex-col gap-6" {
-			(card(&html! {
-				(card_heading(
-					"Usage and limits",
-					Some("What this team uses now against the limits set for it. Passing 80% of a limit sends a notification; at the limit, creating and deploying more is refused until something is freed or the limit is raised."),
-				))
-				(card_content(&html! {
-					@for group in [Group::Resources, Group::Capacity, Group::Monthly] {
-						(group_block(group, &rows))
-					}
-					@if !admin {
-						p class="mt-4 text-sm text-muted-foreground" {
-							"Limits are set by the administrator of this podkit instance. A team starts with the instance's defaults for new teams."
-						}
-					}
-				}))
-			}))
+			(Card::new()
+				.title("Usage and limits")
+				.description("What this team uses now against the limits set for it. Passing 80% of a limit sends a notification; at the limit, creating and deploying more is refused until something is freed or the limit is raised.")
+				.body(used))
 			(history_card(&base, &buckets, first_day, now))
 			@if admin {
 				(limits_card(&base, &rows))
@@ -220,9 +219,14 @@ fn history_card(
 			series: vec![s],
 		})
 	};
-	card(&html! {
-		(card_heading("History", Some("Metered every hour from the samples podkit already takes, shown per day (UTC).")))
-		(card_content(&html! {
+	let export = |label: &'static str, query: &str| {
+		let href = format!("{base}/export?{query}");
+		Button::link(label, &href)
+			.icon(glyph("download"))
+			.flag("download")
+			.render()
+	};
+	let body = html! {
 			@if buckets.is_empty() {
 				p class="text-sm text-muted-foreground" {
 					"Nothing metered yet. Usage is written once an hour, so the first figures appear within an hour of something running."
@@ -230,11 +234,11 @@ fn history_card(
 			} @else {
 				div class="flex flex-col gap-4" "data-signals"="{_tables: false}" {
 					div class="flex flex-wrap gap-3" {
-						button type="button" class=(button_class(Variant::Outline, Size::Sm)) aria-pressed="false"
-							"data-on:click"="$_tables = !$_tables"
-							"data-attr:aria-pressed"="$_tables ? 'true' : 'false'" {
-							"Data tables"
-						}
+						(Button::new("Data tables")
+							.size(Size::Small)
+							.attr("aria-pressed", "false")
+							.attr("data-on:click", "$_tables = !$_tables")
+							.attr("data-attr:aria-pressed", "$_tables ? 'true' : 'false'"))
 					}
 					div class="grid gap-x-8 gap-y-8 lg:grid-cols-2" "data-class"="{'lg:grid-cols-2': !$_tables}" {
 						(chart("usage-cpu", "CPU time per day", Unit::Rate("CPU-h"), series("CPU-hours", &|b| b.cpu_seconds / 3600.0)))
@@ -245,15 +249,17 @@ fn history_card(
 				}
 			}
 			div class="ui-usage-actions mt-4" {
-				a href={ (base) "/export?grain=hour&days=30" } download class=(button_class(Variant::Outline, Size::Md)) {
-					(icon("download")) " Hourly CSV"
-				}
-				a href={ (base) "/export?grain=day&days=90" } download class=(button_class(Variant::Outline, Size::Md)) {
-					(icon("download")) " Daily CSV"
-				}
+				(export("Hourly CSV", "grain=hour&days=30"))
+				(export("Daily CSV", "grain=day&days=90"))
 			}
-		}))
-	})
+	};
+	Card::new()
+		.title("History")
+		.description(
+			"Metered every hour from the samples podkit already takes, shown per day (UTC).",
+		)
+		.body(body)
+		.render()
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -318,6 +324,15 @@ const MEMORY_SIGNAL: &str = "d_container_memory";
 const BUILD_CPU_SIGNAL: &str = "d_build_cpu";
 const BUILD_MEMORY_SIGNAL: &str = "d_build_memory";
 
+/// A decimal amount, bound to `signal`.
+fn quota_field<'a>(label: &'a str, signal: &'a str) -> Input<'a> {
+	Input::new(Label(label), signal)
+		.autocomplete("off")
+		.attr("inputmode", "decimal")
+		.attr("maxlength", 18)
+		.attr("data-bind", signal)
+}
+
 /// One field per kind, an empty one meaning no limit, and the save bar. `container` adds the
 /// fields of the default container limit and build caps. The page holds two of these forms, so each has a
 /// save bar `scope` of its own.
@@ -362,21 +377,19 @@ fn limits_form(
 	let names: Vec<&str> = initial.iter().map(|(name, _)| name.as_str()).collect();
 	html! {
 		form class="flex flex-col gap-6" data-signals=(signals)
-			"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(action)) ")" } {
+			method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(action)) ")" } {
 			@for group in [Group::Resources, Group::Capacity, Group::Monthly] {
 				div class="ui-usage-group" {
 					h3 { (group.label()) }
 					div class="ui-quota-grid" {
 						@for kind in QuotaKind::ALL.into_iter().filter(|k| k.group() == group) {
-							label class=(LABEL) {
-								(kind.label())
-								@if !kind.input_unit().is_empty() {
-									" " span class="ui-quota-unit" { "(" (kind.input_unit()) ")" }
-								}
-								input class=(INPUT) type="text" inputmode="decimal" autocomplete="off"
-									maxlength="18" placeholder="No limit"
-									"data-bind"=(signal(prefix, kind));
-							}
+							@let name = signal(prefix, kind);
+							@let label = if kind.input_unit().is_empty() {
+								kind.label().to_owned()
+							} else {
+								format!("{} ({})", kind.label(), kind.input_unit())
+							};
+							(quota_field(&label, &name).placeholder("No limit"))
 						}
 					}
 				}
@@ -388,26 +401,10 @@ fn limits_form(
 						"A team that has a CPU or memory limit must run everything with one. What is made without one gets the first two; the build caps limit every build of such a team."
 					}
 					div class="ui-quota-grid" {
-						label class=(LABEL) {
-							"CPU " span class="ui-quota-unit" { "(cores)" }
-							input class=(INPUT) type="text" inputmode="decimal" autocomplete="off"
-								maxlength="18" "data-bind"=(CPU_SIGNAL);
-						}
-						label class=(LABEL) {
-							"Memory " span class="ui-quota-unit" { "(GB)" }
-							input class=(INPUT) type="text" inputmode="decimal" autocomplete="off"
-								maxlength="18" "data-bind"=(MEMORY_SIGNAL);
-						}
-						label class=(LABEL) {
-							"Build CPU cap " span class="ui-quota-unit" { "(cores)" }
-							input class=(INPUT) type="text" inputmode="decimal" autocomplete="off"
-								maxlength="18" "data-bind"=(BUILD_CPU_SIGNAL);
-						}
-						label class=(LABEL) {
-							"Build memory cap " span class="ui-quota-unit" { "(GB)" }
-							input class=(INPUT) type="text" inputmode="decimal" autocomplete="off"
-								maxlength="18" "data-bind"=(BUILD_MEMORY_SIGNAL);
-						}
+						(quota_field("CPU (cores)", CPU_SIGNAL))
+						(quota_field("Memory (GB)", MEMORY_SIGNAL))
+						(quota_field("Build CPU cap (cores)", BUILD_CPU_SIGNAL))
+						(quota_field("Build memory cap (GB)", BUILD_MEMORY_SIGNAL))
 					}
 				}
 			}
@@ -418,13 +415,11 @@ fn limits_form(
 
 fn limits_card(base: &str, rows: &[Row]) -> Markup {
 	let values: Vec<_> = rows.iter().map(|r| (r.kind, r.limit)).collect();
-	card(&html! {
-		(card_heading(
-			"Team limits",
-			Some("Only you, as the instance administrator, see this. Leave a field empty for no limit. The limits apply to this team only."),
-		))
-		(card_content(&limits_form(LIMITS, "q_", base, &values, None)))
-	})
+	Card::new()
+		.title("Team limits")
+		.description("Only you, as the instance administrator, see this. Leave a field empty for no limit. The limits apply to this team only.")
+		.body(limits_form(LIMITS, "q_", base, &values, None))
+		.render()
 }
 
 fn defaults_card(base: &str, defaults: &Defaults) -> Markup {
@@ -432,19 +427,17 @@ fn defaults_card(base: &str, defaults: &Defaults) -> Markup {
 		.iter()
 		.map(|&k| (k, defaults.limits.get(&k).copied()))
 		.collect();
-	card(&html! {
-		(card_heading(
-			"Defaults for new teams",
-			Some("Only you, as the instance administrator, see this. A team made by anyone but you starts with these limits; teams that exist keep theirs, and so do your own. Leave a field empty for no limit."),
-		))
-		(card_content(&limits_form(
+	Card::new()
+		.title("Defaults for new teams")
+		.description("Only you, as the instance administrator, see this. A team made by anyone but you starts with these limits; teams that exist keep theirs, and so do your own. Leave a field empty for no limit.")
+		.body(limits_form(
 			DEFAULTS,
 			"d_",
 			&format!("{base}/defaults"),
 			&values,
 			Some(defaults.container),
-		)))
-	})
+		))
+		.render()
 }
 
 /// The value of a signal as text: a string as it is, a number as written, null as empty.
@@ -473,9 +466,9 @@ fn read_limits(
 		.collect()
 }
 
-fn saved(cookies: &tower_cookies::Cookies, team: TeamId, scope: &str, what: &str) -> Response {
+fn saved(cookies: &tower_cookies::Cookies, team: TeamId, what: &str) -> Response {
 	shell::flash(cookies, Tone::Success, what);
-	save_bar_saved_in(scope)
+	save_bar_saved()
 		.and(sse::redirect(&url(team)))
 		.into_response()
 }
@@ -498,7 +491,7 @@ async fn set_limits(
 		Err(e) => return refused(LIMITS, &e),
 	};
 	match service::set_limits(&s, ctx.user.id, ctx.team.id, &changes).await {
-		Ok(()) => saved(&cookies, ctx.team.id, LIMITS, "Limits saved."),
+		Ok(()) => saved(&cookies, ctx.team.id, "Limits saved."),
 		Err(e) => refused(LIMITS, &e),
 	}
 }
@@ -547,7 +540,7 @@ async fn set_defaults(
 		Err(e) => return refused(DEFAULTS, &e),
 	};
 	match defaults::save(&s, ctx.user.id, change).await {
-		Ok(_) => saved(&cookies, ctx.team.id, DEFAULTS, "Defaults saved."),
+		Ok(_) => saved(&cookies, ctx.team.id, "Defaults saved."),
 		Err(e) => refused(DEFAULTS, &e),
 	}
 }

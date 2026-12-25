@@ -4,17 +4,19 @@
 
 use axum::extract::State;
 use axum::response::Response;
-use maud::{Markup, html};
+use chadcn::{Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::icon;
+use chadcn_components::menu::{Item, Menu};
+use maud::{Markup, Render, html};
 
 use super::{Tab, crumbs, tabs};
-use crate::components::{
-	Size, Tone, Variant, badge, button_class, dropdown_menu, empty_state, icon, later_notice,
-	later_table, link_button, menu_link, table,
-};
+use crate::components::{Tone, badge, empty_state, later_notice, later_table, table};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
 use crate::pages::servers::detail_url;
+use crate::pages::servers::kit::region_card;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::networks::service::{self as network_service, NetworkView};
 use podkit_core::servers::Server;
@@ -55,65 +57,58 @@ fn table_of(ctx: &TeamCtx, per_server: &[(Server, Vec<NetworkView>)]) -> Markup 
 					@else { (names.join(", ")) }
 				},
 				html! { a class="underline-offset-4 hover:underline" href=(detail_url(ctx.team.id, server.id)) { (server.name) } },
-				link_button(
-					Variant::Ghost,
-					Size::Sm,
-					&base,
-					&html! { "Manage" span class="ui-visually-hidden" { " networks of " (server.name) } },
-				),
+				Button::link("Manage", &base)
+					.variant(Variant::Ghost)
+					.size(Size::Small)
+					.trailing(html! { span class="ui-visually-hidden" { " networks of " (server.name) } })
+					.render(),
 			]);
 		}
 	}
 	let empty = per_server.iter().filter(|(_, views)| views.is_empty());
-	html! {
-		section class="ui-card" aria-labelledby="networks-title" {
-			div class="ui-card-h" { h2 id="networks-title" class="ui-card-title" { "Networks" } }
-			div class="ui-card-b" {
-				@if !rows.is_empty() {
-					(table("team-networks", "Networks of every server", &["Network", "Kind", "Members", "Server", ""], &rows))
-				}
-				@for (server, _) in empty {
-					p id={ "server-" (server.id) } class="ui-infra-note" {
-						"No networks on " (server.name) " yet. One appears with the first deploy of an environment. "
-						a class="underline underline-offset-4" href={ (detail_url(ctx.team.id, server.id)) "/networks" } { "Manage" }
-					}
-				}
+	let body = html! {
+		@if !rows.is_empty() {
+			(table("team-networks", "Networks of every server", &["Network", "Kind", "Members", "Server", ""], &rows))
+		}
+		@for (server, _) in empty {
+			p id={ "server-" (server.id) } class="ui-infra-note" {
+				"No networks on " (server.name) " yet. One appears with the first deploy of an environment. "
+				a class="underline underline-offset-4" href={ (detail_url(ctx.team.id, server.id)) "/networks" } { "Manage" }
 			}
 		}
-	}
+	};
+	region_card("Networks").body(body).render()
 }
 
 /// A network is made on one server, so the page's button asks which when there are several.
 fn new_network(ctx: &TeamCtx, per_server: &[(Server, Vec<NetworkView>)]) -> Markup {
 	let url = |server: &Server| format!("{}/networks", detail_url(ctx.team.id, server.id));
-	let label = html! { (icon("plus")) "New network" };
-	match per_server {
-		[(only, _)] => link_button(Variant::Default, Size::Md, &url(only), &label),
-		_ => dropdown_menu(
-			"team-new-network",
-			&button_class(Variant::Default, Size::Md),
-			"New network",
-			&label,
-			&html! {
-				@for (server, _) in per_server {
-					(menu_link(&url(server), &html! { "On " (server.name) }))
-				}
-			},
-		),
+	if let [(only, _)] = per_server {
+		return Button::link("New network", &url(only))
+			.variant(Variant::Primary)
+			.icon(icon::PLUS)
+			.render();
 	}
+	let choices: Vec<(String, String)> = per_server
+		.iter()
+		.map(|(server, _)| (format!("On {}", server.name), url(server)))
+		.collect();
+	choices
+		.iter()
+		.fold(
+			Menu::new(Id::new("team-new-network"), Label("New network")).primary(),
+			|menu, (text, href)| menu.item(Item::link(text, href)),
+		)
+		.render()
 }
 
 /// The private network between servers, designed and not built.
 fn mesh() -> Markup {
-	html! {
-		section class="ui-card" aria-labelledby="mesh-title" {
-			div class="ui-card-h" { h2 id="mesh-title" class="ui-card-title" { "Server mesh" } }
-			div class="ui-card-b" {
-				(later_notice("WireGuard between servers, so one network can span them.", None))
-				(later_table("Server mesh", &["Server", "Mesh address", "Latency", "Tunnel"], "No mesh between servers yet."))
-			}
-		}
-	}
+	let body = html! {
+		(later_notice("WireGuard between servers, so one network can span them.", None))
+		(later_table("Server mesh", &["Server", "Mesh address", "Latency", "Tunnel"], "No mesh between servers yet."))
+	};
+	region_card("Server mesh").body(body).render()
 }
 
 pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {

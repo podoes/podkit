@@ -37,29 +37,29 @@
 <h1 id="auth-t">Reset your password</h1>
 <p class="ui-lede">We'll email you a link that works for 30 minutes.</p>
 </div>
-<form class="ui-auth-form" data-on:submit="evt.preventDefault(); @post('/login/forgot')">
-<div class="ui-field-group">
-<label class="ui-label" for="fp-email">Email</label>
-<input id="fp-email" class="ui-field" type="email" autocomplete="username" required autofocus placeholder="you@example.com" data-bind:email>
+<form class="ui-auth-form" method="post" data-on:submit="evt.preventDefault(); @post('/login/forgot')">
+<div data-ui="input" class="cn-field">
+<label for="fp-email" class="cn-label">Email</label>
+<input id="fp-email" name="email" type="email" placeholder="you@example.com" autocomplete="username" required class="cn-input" autofocus data-bind:email>
 </div>
-<div class="ui-banner" role="alert" data-show="$_error" style="display: none">
+<div class="cn-notice cn-notice-danger" role="alert" data-show="$_error" style="display: none">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
 <use href="/static/icons.svg?v=HASH#circle-alert">
 </use>
 </svg>
-<span class="ui-banner-body" data-text="$_error">
+<span class="cn-notice-text" data-text="$_error">
 </span>
 </div>
-<button type="submit" class="ui-button ui-button-default ui-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
+<button data-ui="button" type="submit" class="cn-button cn-button-primary cn-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
 <span>Send reset link</span>
 </button>
 </form>
-<div class="ui-banner ui-banner-ok" role="status" data-show="$_sent" style="display: none">
+<div class="cn-notice cn-notice-success" role="status" data-show="$_sent" style="display: none">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
 <use href="/static/icons.svg?v=HASH#check">
 </use>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
 <b>Check your email</b>
 <p>If an account uses that address, a link is on its way. It works once. Nothing after 5 minutes? Check spam, then ask again.</p>
 </div>

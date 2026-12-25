@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -7,22 +8,40 @@
 </div>
 </header>
 <div id="download" class="flex flex-col gap-6">
-<ol class="ui-steps" aria-label="Create a model">
-<li class="ui-step">Model</li>
-<li class="ui-step">Server</li>
-<li class="ui-step">Recipe</li>
-<li class="ui-step">Overrides</li>
-<li class="ui-step">Download</li>
-<li class="ui-step" aria-current="step">Start</li>
+<ol data-ui="steps" aria-label="Create a model" class="cn-steps">
+<li class="cn-step cn-step-done">
+<span class="cn-step-name">Model<span class="cn-sr">, done</span>
+</span>
+</li>
+<li class="cn-step cn-step-done">
+<span class="cn-step-name">Server<span class="cn-sr">, done</span>
+</span>
+</li>
+<li class="cn-step cn-step-done">
+<span class="cn-step-name">Recipe<span class="cn-sr">, done</span>
+</span>
+</li>
+<li class="cn-step cn-step-done">
+<span class="cn-step-name">Overrides<span class="cn-sr">, done</span>
+</span>
+</li>
+<li class="cn-step cn-step-done">
+<span class="cn-step-name">Download<span class="cn-sr">, done</span>
+</span>
+</li>
+<li aria-current="step" class="cn-step cn-step-now">
+<span class="cn-step-name">Start<span class="cn-sr">, running</span>
+</span>
+</li>
 </ol>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Download</h2>
-<p class="ui-card-sub">Weights are fetched from Hugging Face onto the server. An interrupted download resumes.</p>
+<h2 class="cn-card-title">Download</h2>
+<p class="cn-card-text">Weights are fetched from Hugging Face onto the server. An interrupted download resumes.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="flex flex-wrap items-center justify-between gap-3">
 <span class="flex min-w-0 items-center gap-3">
@@ -34,7 +53,7 @@
 </span>
 <span class="text-sm font-medium break-all">acme/small-gguf @ main</span>
 </span>
-<span class="ui-tag ui-tag-success">Ready</span>
+<span class="cn-badge cn-badge-success cn-badge-plain">Ready</span>
 </div>
 <div class="flex flex-col gap-2">
 <progress class="ui-progress" max="100" value="100" aria-label="Download of acme/small-gguf">
@@ -42,33 +61,50 @@
 <span class="text-xs text-muted-foreground tabular-nums">1.0 GB of 1.0 GB · 100%</span>
 </div>
 <div class="flex flex-wrap gap-3">
-<button type="button" class="ui-button ui-button-danger" data-on:click="@post('/teams/1/models/downloads/1/delete')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete files</button>
+<button data-ui="button" type="button" class="cn-button cn-button-danger" data-on:click="@post('/teams/1/models/downloads/1/delete')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+</svg>
+<span>Delete files</span>
+</button>
 </div>
 </div>
 </div>
 </div>
 <div data-signals="{project: '2', environment: '', name: 'acme/small-gguf', engine: '', path: '', ctx: '8192', served: '', _error: ''}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Start</h2>
-<p class="ui-card-sub">The files are on the server. Choose how to run them.</p>
+<h2 class="cn-card-title">Start</h2>
+<p class="cn-card-text">The files are on the server. Choose how to run them.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/models/downloads/1/start')">
-<label class="ui-label">Project<select class="ui-field ui-select" required data-bind:project>
+<div class="cn-card-body">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/models/downloads/1/start')">
+<div data-ui="select" class="cn-field">
+<label for="start-project" class="cn-label">Project</label>
+<div class="cn-select">
+<select id="start-project" name="project" required class="cn-input" data-bind:project>
 <option value="2">Blog</option>
 <option value="1">Shop</option>
 </select>
-</label>
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" data-bind:name>
-</label>
-<label class="ui-label">Engine<select class="ui-field ui-select" required data-bind:engine>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="start-name" class="cn-label">Name</label>
+<input id="start-name" name="name" type="text" required class="cn-input" maxlength="60" data-bind:name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="start-engine" class="cn-label">Engine</label>
+<div class="cn-select">
+<select id="start-engine" name="engine" required class="cn-input" data-bind:engine>
 <option value="llama_cpu">llama.cpp (CPU)</option>
 <option value="llama_cuda">llama.cpp (CUDA)</option>
 <option value="llama_vulkan">llama.cpp (Vulkan)</option>
@@ -76,39 +112,57 @@
 <option value="vllm">vLLM</option>
 <option value="colibri">colibri</option>
 </select>
-</label>
-<details class="ui-disclosure">
-<summary>Overrides</summary>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<details data-ui="disclosure" class="cn-disclosure">
+<summary class="cn-disclosure-line">
+<span>Overrides</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</summary>
+<div class="cn-disclosure-body">
 <div class="flex flex-col gap-4">
-<label class="ui-label">File or directory inside the download<input class="ui-field" type="text" maxlength="500" placeholder="found from the files" data-bind:path>
-</label>
-<label class="ui-label">Context size (tokens)<input class="ui-field" type="number" min="256" max="1048576" data-bind:ctx>
-</label>
-<label class="ui-label">Name clients send as the model<input class="ui-field" type="text" maxlength="100" placeholder="defaults to the slug" data-bind:served>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="start-path" class="cn-label">File or directory inside the download</label>
+<input id="start-path" name="path" type="text" placeholder="found from the files" class="cn-input" maxlength="500" data-bind:path>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="start-ctx" class="cn-label">Context size (tokens)</label>
+<input id="start-ctx" name="ctx" type="number" class="cn-input" min="256" max="1048576" data-bind:ctx>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="start-served" class="cn-label">Name clients send as the model</label>
+<input id="start-served" name="served" type="text" placeholder="defaults to the slug" class="cn-input" maxlength="100" data-bind:served>
+</div>
+</div>
 </div>
 </details>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
-<use href="/static/icons.svg?v=HASH#play">
-</use>
-</svg>Start the model</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+</svg>
+<span>Start the model</span>
+</button>
 </div>
 </form>
 </div>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Log</h2>
+<h2 class="cn-card-title">Log</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-2" data-signals="{_live: true, _follow: true}">
 <div class="flex items-center justify-between text-xs text-muted-foreground">
 <span data-text="$_live ? 'Live' : 'Ended'">
@@ -118,6 +172,7 @@
 </div>
 <div class="h-96 overflow-auto rounded-[length:var(--r-md)] border border-border bg-card p-3 font-mono text-xs leading-5 text-card-foreground" data-init="new MutationObserver(() =&gt; { if ($_follow) el.scrollTop = el.scrollHeight }).observe(el, {childList: true, subtree: true})">
 <div id="download-log" data-init="@get('/teams/1/models/downloads/1/log')">
+</div>
 </div>
 </div>
 </div>
@@ -126,7 +181,8 @@
 </div>
 </main>
 <!-- viewer: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -135,22 +191,40 @@
 </div>
 </header>
 <div id="download" class="flex flex-col gap-6">
-<ol class="ui-steps" aria-label="Create a model">
-<li class="ui-step">Model</li>
-<li class="ui-step">Server</li>
-<li class="ui-step">Recipe</li>
-<li class="ui-step">Overrides</li>
-<li class="ui-step">Download</li>
-<li class="ui-step" aria-current="step">Start</li>
+<ol data-ui="steps" aria-label="Create a model" class="cn-steps">
+<li class="cn-step cn-step-done">
+<span class="cn-step-name">Model<span class="cn-sr">, done</span>
+</span>
+</li>
+<li class="cn-step cn-step-done">
+<span class="cn-step-name">Server<span class="cn-sr">, done</span>
+</span>
+</li>
+<li class="cn-step cn-step-done">
+<span class="cn-step-name">Recipe<span class="cn-sr">, done</span>
+</span>
+</li>
+<li class="cn-step cn-step-done">
+<span class="cn-step-name">Overrides<span class="cn-sr">, done</span>
+</span>
+</li>
+<li class="cn-step cn-step-done">
+<span class="cn-step-name">Download<span class="cn-sr">, done</span>
+</span>
+</li>
+<li aria-current="step" class="cn-step cn-step-now">
+<span class="cn-step-name">Start<span class="cn-sr">, running</span>
+</span>
+</li>
 </ol>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Download</h2>
-<p class="ui-card-sub">Weights are fetched from Hugging Face onto the server. An interrupted download resumes.</p>
+<h2 class="cn-card-title">Download</h2>
+<p class="cn-card-text">Weights are fetched from Hugging Face onto the server. An interrupted download resumes.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="flex flex-wrap items-center justify-between gap-3">
 <span class="flex min-w-0 items-center gap-3">
@@ -162,7 +236,7 @@
 </span>
 <span class="text-sm font-medium break-all">acme/small-gguf @ main</span>
 </span>
-<span class="ui-tag ui-tag-success">Ready</span>
+<span class="cn-badge cn-badge-success cn-badge-plain">Ready</span>
 </div>
 <div class="flex flex-col gap-2">
 <progress class="ui-progress" max="100" value="100" aria-label="Download of acme/small-gguf">
@@ -175,13 +249,13 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Log</h2>
+<h2 class="cn-card-title">Log</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-2" data-signals="{_live: true, _follow: true}">
 <div class="flex items-center justify-between text-xs text-muted-foreground">
 <span data-text="$_live ? 'Live' : 'Ended'">
@@ -197,9 +271,11 @@
 </div>
 </div>
 </div>
+</div>
 </main>
 <!-- file_id 2: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -208,22 +284,40 @@
 </div>
 </header>
 <div id="download" class="flex flex-col gap-6">
-<ol class="ui-steps" aria-label="Create a model">
-<li class="ui-step">Model</li>
-<li class="ui-step">Server</li>
-<li class="ui-step">Recipe</li>
-<li class="ui-step">Overrides</li>
-<li class="ui-step" aria-current="step">Download</li>
-<li class="ui-step">Start</li>
+<ol data-ui="steps" aria-label="Create a model" class="cn-steps">
+<li class="cn-step cn-step-done">
+<span class="cn-step-name">Model<span class="cn-sr">, done</span>
+</span>
+</li>
+<li class="cn-step cn-step-done">
+<span class="cn-step-name">Server<span class="cn-sr">, done</span>
+</span>
+</li>
+<li class="cn-step cn-step-done">
+<span class="cn-step-name">Recipe<span class="cn-sr">, done</span>
+</span>
+</li>
+<li class="cn-step cn-step-done">
+<span class="cn-step-name">Overrides<span class="cn-sr">, done</span>
+</span>
+</li>
+<li aria-current="step" class="cn-step cn-step-now">
+<span class="cn-step-name">Download<span class="cn-sr">, running</span>
+</span>
+</li>
+<li class="cn-step">
+<span class="cn-step-name">Start<span class="cn-sr">, not started</span>
+</span>
+</li>
 </ol>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Download</h2>
-<p class="ui-card-sub">Weights are fetched from Hugging Face onto the server. An interrupted download resumes.</p>
+<h2 class="cn-card-title">Download</h2>
+<p class="cn-card-text">Weights are fetched from Hugging Face onto the server. An interrupted download resumes.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="flex flex-wrap items-center justify-between gap-3">
 <span class="flex min-w-0 items-center gap-3">
@@ -235,7 +329,7 @@
 </span>
 <span class="text-sm font-medium break-all">acme/big-gguf @ main</span>
 </span>
-<span class="ui-tag ui-tag-danger">Failed</span>
+<span class="cn-badge cn-badge-danger cn-badge-plain">Failed</span>
 </div>
 <div class="flex flex-col gap-2">
 <progress class="ui-progress" max="100" value="1" aria-label="Download of acme/big-gguf">
@@ -244,28 +338,37 @@
 </div>
 <p class="text-sm text-destructive" role="alert">disk full</p>
 <div class="flex flex-wrap gap-3">
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/models/downloads/2/retry')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
-</svg>Retry</button>
-<button type="button" class="ui-button ui-button-danger" data-on:click="@post('/teams/1/models/downloads/2/delete')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete files</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/models/downloads/2/retry')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
+</svg>
+<span>Retry</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-danger" data-on:click="@post('/teams/1/models/downloads/2/delete')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+</svg>
+<span>Delete files</span>
+</button>
 </div>
 </div>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Log</h2>
+<h2 class="cn-card-title">Log</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-2" data-signals="{_live: true, _follow: true}">
 <div class="flex items-center justify-between text-xs text-muted-foreground">
 <span data-text="$_live ? 'Live' : 'Ended'">
@@ -275,6 +378,7 @@
 </div>
 <div class="h-96 overflow-auto rounded-[length:var(--r-md)] border border-border bg-card p-3 font-mono text-xs leading-5 text-card-foreground" data-init="new MutationObserver(() =&gt; { if ($_follow) el.scrollTop = el.scrollHeight }).observe(el, {childList: true, subtree: true})">
 <div id="download-log" data-init="@get('/teams/1/models/downloads/2/log')">
+</div>
 </div>
 </div>
 </div>

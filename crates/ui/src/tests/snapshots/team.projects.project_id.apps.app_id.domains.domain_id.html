@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-wide ui-later-page" data-signals="{_error: ''}">
 <header class="ui-later-head">
 <span class="ui-later-mark" aria-hidden="true">
@@ -11,42 +12,45 @@
 <p class="ui-later-kind">Domain</p>
 <div class="ui-domain-title">
 <h1>shop.example.com</h1>
-<span class="ui-badge" data-status="stopped">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>HTTP only</span>
-</span>
+<span data-ui="badge" class="cn-badge" data-status="stopped">HTTP only</span>
 </div>
 <p class="ui-later-sub">Plain HTTP · None: no ACME email is set</p>
 </div>
 <div class="ui-later-acts ui-later-foot">
-<a class="ui-button ui-button-outline" href="/teams/1/projects/1/apps/1/domains">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add route</a>
-<button type="button" class="ui-button ui-button-danger" command="show-modal" commandfor="domain-remove" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('domain-remove').showModal()">Remove domain</button>
+<a data-ui="button" href="/teams/1/projects/1/apps/1/domains" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add route</span>
+</a>
+<button data-ui="button" type="button" command="show-modal" commandfor="domain-remove" aria-haspopup="dialog" class="cn-button cn-button-danger">
+<span>Remove domain</span>
+</button>
 </div>
 </header>
-<div class="ui-banner ui-banner-warn" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+<path d="M12 9v4"/>
+<path d="M12 17h.01"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Warning: </span>
 <b class="ui-banner-title">HTTPS is off for custom domains</b>No ACME email is configured on this podkit server. Set <code>ACME_EMAIL</code> in its configuration and restart it to get certificates.</div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Routes</h2>
-<p class="ui-card-sub">The longest matching path answers a request.</p>
+<h2 class="cn-card-title">Routes</h2>
+<p class="cn-card-text">The longest matching path answers a request.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <div class="ui-card-table">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="domain-routes-caption" id="domain-routes">
-<table class="ui-table">
-<caption id="domain-routes-caption" class="ui-visually-hidden">Routes of this hostname</caption>
+<div data-ui="table" id="domain-routes" role="region" aria-label="Routes of this hostname" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Routes of this hostname</caption>
 <thead>
 <tr>
 <th scope="col">Path</th>
@@ -68,14 +72,15 @@
 </div>
 </div>
 </div>
+</div>
 <div class="ui-grid-2">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Certificate</h2>
+<h2 class="cn-card-title">Certificate</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-domain-facts">
 <div>
 <dt>Served over</dt>
@@ -96,14 +101,14 @@
 </dl>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">DNS record</h2>
-<p class="ui-card-sub">Set this at your DNS provider.</p>
+<h2 class="cn-card-title">DNS record</h2>
+<p class="cn-card-text">Set this at your DNS provider.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-domain-facts">
 <div>
 <dt>Type</dt>
@@ -124,8 +129,8 @@
 </dd>
 </div>
 </dl>
-<p class="ui-hint">A bare domain such as example.com can't have a CNAME; use an A record with the server's IP address instead.</p>
-<p class="ui-hint">The domain starts to answer after the next deploy, once the record has propagated.</p>
+<p class="cn-help">A bare domain such as example.com can't have a CNAME; use an A record with the server's IP address instead.</p>
+<p class="cn-help">The domain starts to answer after the next deploy, once the record has propagated.</p>
 </div>
 </div>
 </div>
@@ -137,15 +142,15 @@
 </div>
 </div>
 <div class="ui-grid-2">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">DNS check</h2>
+<h2 class="cn-card-title">DNS check</h2>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap">
-<table class="ui-table">
+<div class="cn-card-body">
+<div class="cn-table cn-table-stacked">
+<table>
 <caption class="ui-visually-hidden">DNS check (coming later)</caption>
 <thead>
 <tr>
@@ -164,68 +169,91 @@
 <fieldset class="ui-later-set" id="domain-renew" disabled aria-describedby="domain-renew-why">
 <p id="domain-renew-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div class="ui-later-foot">
-<button type="button" class="ui-button ui-button-outline">Renew certificate</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<span>Renew certificate</span>
+</button>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Point elsewhere</h2>
+<h2 class="cn-card-title">Point elsewhere</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <fieldset class="ui-later-set" id="domain-move" disabled aria-describedby="domain-move-why">
 <p id="domain-move-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<label class="ui-label">Application<select class="ui-field ui-select">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
-<option>storefront</option>
+<div data-ui="select" class="cn-field">
+<label for="move_to" class="cn-label">Application</label>
+<div class="cn-select">
+<select id="move_to" name="move_to" class="cn-input">
+<option value="">storefront</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <div class="ui-later-foot">
-<button type="button" class="ui-button ui-button-outline">Move route</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<span>Move route</span>
+</button>
 </div>
 </fieldset>
 </div>
 </div>
 </div>
-<dialog id="domain-remove" class="ui-dialog" closedby="any" aria-labelledby="domain-remove-title">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="domain-remove" closedby="any" aria-labelledby="domain-remove-title" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="domain-remove-title" class="ui-dialog-title">Remove shop.example.com?</h2>
+<h2 id="domain-remove-title" class="cn-dialog-title">Remove shop.example.com?</h2>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="domain-remove" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <p>
 <strong>shop.example.com</strong> will stop routing to <strong>storefront</strong>. The change applies on the application's next deploy.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline">Cancel</button>
-</form>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/domains/1/remove')">Remove domain</button>
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="domain-remove" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/domains/1/remove')">
+<span>Remove domain</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="domain-remove-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="domain-remove-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </main>
 <!-- viewer: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-wide ui-later-page" data-signals="{_error: ''}">
 <header class="ui-later-head">
 <span class="ui-later-mark" aria-hidden="true">
@@ -238,36 +266,35 @@
 <p class="ui-later-kind">Domain</p>
 <div class="ui-domain-title">
 <h1>shop.example.com</h1>
-<span class="ui-badge" data-status="stopped">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>HTTP only</span>
-</span>
+<span data-ui="badge" class="cn-badge" data-status="stopped">HTTP only</span>
 </div>
 <p class="ui-later-sub">Plain HTTP · None: no ACME email is set</p>
 </div>
 <div class="ui-later-acts ui-later-foot">
 </div>
 </header>
-<div class="ui-banner ui-banner-warn" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+<path d="M12 9v4"/>
+<path d="M12 17h.01"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Warning: </span>
 <b class="ui-banner-title">HTTPS is off for custom domains</b>No ACME email is configured on this podkit server. Set <code>ACME_EMAIL</code> in its configuration and restart it to get certificates.</div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush ui-card-bleed">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Routes</h2>
-<p class="ui-card-sub">The longest matching path answers a request.</p>
+<h2 class="cn-card-title">Routes</h2>
+<p class="cn-card-text">The longest matching path answers a request.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <div class="ui-card-table">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="domain-routes-caption" id="domain-routes">
-<table class="ui-table">
-<caption id="domain-routes-caption" class="ui-visually-hidden">Routes of this hostname</caption>
+<div data-ui="table" id="domain-routes" role="region" aria-label="Routes of this hostname" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Routes of this hostname</caption>
 <thead>
 <tr>
 <th scope="col">Path</th>
@@ -289,14 +316,15 @@
 </div>
 </div>
 </div>
+</div>
 <div class="ui-grid-2">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Certificate</h2>
+<h2 class="cn-card-title">Certificate</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-domain-facts">
 <div>
 <dt>Served over</dt>
@@ -317,14 +345,14 @@
 </dl>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">DNS record</h2>
-<p class="ui-card-sub">Set this at your DNS provider.</p>
+<h2 class="cn-card-title">DNS record</h2>
+<p class="cn-card-text">Set this at your DNS provider.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-domain-facts">
 <div>
 <dt>Type</dt>
@@ -345,8 +373,8 @@
 </dd>
 </div>
 </dl>
-<p class="ui-hint">A bare domain such as example.com can't have a CNAME; use an A record with the server's IP address instead.</p>
-<p class="ui-hint">The domain starts to answer after the next deploy, once the record has propagated.</p>
+<p class="cn-help">A bare domain such as example.com can't have a CNAME; use an A record with the server's IP address instead.</p>
+<p class="cn-help">The domain starts to answer after the next deploy, once the record has propagated.</p>
 </div>
 </div>
 </div>
@@ -358,15 +386,15 @@
 </div>
 </div>
 <div class="ui-grid-2">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">DNS check</h2>
+<h2 class="cn-card-title">DNS check</h2>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap">
-<table class="ui-table">
+<div class="cn-card-body">
+<div class="cn-table cn-table-stacked">
+<table>
 <caption class="ui-visually-hidden">DNS check (coming later)</caption>
 <thead>
 <tr>
@@ -385,55 +413,64 @@
 <fieldset class="ui-later-set" id="domain-renew" disabled aria-describedby="domain-renew-why">
 <p id="domain-renew-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div class="ui-later-foot">
-<button type="button" class="ui-button ui-button-outline">Renew certificate</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<span>Renew certificate</span>
+</button>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Point elsewhere</h2>
+<h2 class="cn-card-title">Point elsewhere</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <fieldset class="ui-later-set" id="domain-move" disabled aria-describedby="domain-move-why">
 <p id="domain-move-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<label class="ui-label">Application<select class="ui-field ui-select">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
-<option>storefront</option>
+<div data-ui="select" class="cn-field">
+<label for="move_to" class="cn-label">Application</label>
+<div class="cn-select">
+<select id="move_to" name="move_to" class="cn-input">
+<option value="">storefront</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <div class="ui-later-foot">
-<button type="button" class="ui-button ui-button-outline">Move route</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<span>Move route</span>
+</button>
 </div>
 </fieldset>
+</div>
 </div>
 </div>
 </div>
 </div>
 </main>
 <!-- app_id 2: 404 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <section class="ui-nf" aria-labelledby="nf-t">
 <p class="ui-nf-code">404</p>
 <h1 id="nf-t">This page isn’t here</h1>
 <p class="ui-lede ui-nf-path">Nothing matches <code>/teams/1/projects/1/apps/2/domains/1</code>. It may have been deleted or renamed, or it belongs to another team.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>
@@ -443,25 +480,27 @@
 </button>
 </div>
 </section>
+</div>
 </main>
 <!-- app_id 3: 404 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <section class="ui-nf" aria-labelledby="nf-t">
 <p class="ui-nf-code">404</p>
 <h1 id="nf-t">This page isn’t here</h1>
 <p class="ui-lede ui-nf-path">Nothing matches <code>/teams/1/projects/1/apps/3/domains/1</code>. It may have been deleted or renamed, or it belongs to another team.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>
@@ -471,4 +510,5 @@
 </button>
 </div>
 </section>
+</div>
 </main>

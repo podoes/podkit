@@ -2,6 +2,7 @@
 //! the team's tailnet (`tailnet`). The panel
 //! and its two actions are shared with the other resource pages (`pages::networks::panel`).
 
+use super::titled;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::Response;
@@ -9,7 +10,7 @@ use axum::routing::get;
 use maud::{Markup, html};
 
 use super::{Tab, load, page, tailnet};
-use crate::components::{card, card_content, card_section, soon_tag};
+use crate::components::soon_tag;
 use crate::extract::TeamCtx;
 use crate::pages::networks::panel;
 use podkit_core::auth::permission::{Action, Resource};
@@ -27,16 +28,17 @@ pub fn router() -> Router<AppState> {
 /// What other resources of the project need to call this one. A stable private hostname and
 /// an egress rule are designed and not built.
 fn inside(port: i32) -> Markup {
-	card(&html! {
-		(card_section("Inside the project", None, None))
-		(card_content(&html! {
+	titled(
+		"Inside the project",
+		None,
+		html! {
 			dl class="ui-fact-cols" {
 				div { dt { "Ports" } dd { code { (port) "/tcp" } } }
 				div { dt { "Private hostname" } dd { (soon_tag()) } }
 				div { dt { "Egress rules" } dd { (soon_tag()) } }
 			}
-		}))
-	})
+		},
+	)
 }
 
 async fn networks_page(

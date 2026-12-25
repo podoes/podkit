@@ -7,6 +7,10 @@ use axum::Router;
 use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::field::{Input, InputKind};
+use chadcn_components::icon as chad;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -15,10 +19,7 @@ use serde_json::json;
 use super::key_picker::key_picker;
 use super::usage::{load_ring, memory_of, percent};
 use super::{detail_url, hardware_parts, host_port, list_url, local_badge, server_mark};
-use crate::components::{
-	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, Tone, badge, dialog, dialog_cancel, dialog_open_button,
-	icon,
-};
+use crate::components::{Tone, badge, dialog, icon};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -42,6 +43,7 @@ use podkit_core::ssh_keys::service::{self as key_service, KeyChoice, KeyView, Ne
 use podkit_core::state::AppState;
 
 const DIALOG_ID: &str = "add-server";
+const DIALOG: Id<'static> = Id::new(DIALOG_ID);
 const FORM_ID: &str = "add-server-form";
 const LOG_ID: &str = "bootstrap-log";
 
@@ -257,7 +259,7 @@ fn add_dialog(ctx: &TeamCtx, keys: &[KeyView], can_create_key: bool) -> Markup {
 		valid("add-step-2")
 	);
 	let body = html! {
-		form id=(FORM_ID) novalidate class="flex flex-col gap-4" "data-on:submit"=(submit) "data-indicator:_busy" {
+		form id=(FORM_ID) novalidate class="flex flex-col gap-4" method="post" "data-on:submit"=(submit) "data-indicator:_busy" {
 			ol class="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Steps" {
 				(step_label(1, "Connection"))
 				(step_label(2, "SSH key"))
@@ -265,40 +267,51 @@ fn add_dialog(ctx: &TeamCtx, keys: &[KeyView], can_create_key: bool) -> Markup {
 			}
 			fieldset id="add-step-1" class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" "data-show"="$_step == 1" {
 				legend class="ui-visually-hidden" { "Connection" }
-				label class=(LABEL) {
-					"Name"
-					input class=(INPUT) type="text" required maxlength="60" placeholder="build-box" autofocus "data-bind:name";
-				}
+				(Input::new(Label("Name"), "name")
+					.id("server-name")
+					.required()
+					.placeholder("build-box")
+					.attr("maxlength", 60)
+					.flag("autofocus")
+					.flag("data-bind:name"))
 				div class="grid gap-4 sm:grid-cols-3" {
 					div class="sm:col-span-2" {
-						label class=(LABEL) {
-							"Hostname or IP"
-							input class=(INPUT) type="text" required placeholder="203.0.113.10" autocomplete="off" "data-bind:hostname";
-						}
+						(Input::new(Label("Hostname or IP"), "hostname")
+							.id("server-hostname")
+							.required()
+							.placeholder("203.0.113.10")
+							.autocomplete("off")
+							.flag("data-bind:hostname"))
 					}
-					label class=(LABEL) {
-						"SSH port"
-						input class=(INPUT) type="number" required min="1" max="65535" "data-bind:ssh_port";
-					}
+					(Input::new(Label("SSH port"), "ssh_port")
+						.id("server-ssh-port")
+						.kind(InputKind::Number)
+						.required()
+						.attr("min", 1)
+						.attr("max", 65535)
+						.flag("data-bind:ssh_port"))
 				}
-				label class=(LABEL) {
-					"SSH user"
-					input class=(INPUT) type="text" required placeholder="root" autocomplete="off" "data-bind:ssh_user";
-				}
+				(Input::new(Label("SSH user"), "ssh_user")
+					.id("server-ssh-user")
+					.required()
+					.placeholder("root")
+					.autocomplete("off")
+					.flag("data-bind:ssh_user"))
 			}
 			fieldset id="add-step-2" class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" "data-show"="$_step == 2" style="display: none" {
 				legend class="ui-visually-hidden" { "SSH key" }
 				(key_picker(ctx.team.id, keys, can_create_key, None))
-				label class=(LABEL) {
-					"Podman socket path"
-					input class=(INPUT) type="text" required autocomplete="off" "data-bind:podman_socket_path";
-					span class="text-xs font-normal text-muted-foreground" {
+				(Input::new(Label("Podman socket path"), "podman_socket_path")
+					.id("server-podman-socket")
+					.required()
+					.autocomplete("off")
+					.help(html! {
 						"Where podman listens on that host. " code { "%t" }
 						" is systemd's runtime directory: " code { "/run" }
 						" for root, " code { "/run/user/<uid>" }
 						" for a normal user. The default works for both."
-					}
-				}
+					})
+					.flag("data-bind:podman_socket_path"))
 			}
 			div id="add-server-result" class="flex flex-col gap-3" "data-show"="$_step == 3" style="display: none" {}
 			(form_error())
@@ -306,15 +319,19 @@ fn add_dialog(ctx: &TeamCtx, keys: &[KeyView], can_create_key: bool) -> Markup {
 	};
 	let footer = html! {
 		div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" "data-show"="$_step == 1" {
-			(dialog_cancel(BUTTON_OUTLINE, &html! { "Cancel" }))
-			button type="submit" form=(FORM_ID) class=(BUTTON) { "Next" }
+			(Button::new("Cancel").closes(DIALOG))
+			(Button::new("Next").variant(Variant::Primary).submit().attr("form", FORM_ID))
 		}
 		div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" "data-show"="$_step == 2" style="display: none" {
-			button type="button" class=(BUTTON_OUTLINE) "data-on:click"="$_step = 1" { "Back" }
-			button type="submit" form=(FORM_ID) class=(BUTTON) "data-attr:disabled"="$_busy" { "Add server and bootstrap" }
+			(Button::new("Back").attr("data-on:click", "$_step = 1"))
+			(Button::new("Add server and bootstrap")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", FORM_ID)
+				.attr("data-attr:disabled", "$_busy"))
 		}
 		div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" "data-show"="$_step == 3" style="display: none" {
-			(dialog_cancel(BUTTON_OUTLINE, &html! { "Close" }))
+			(Button::new("Close").closes(DIALOG))
 		}
 	};
 	dialog(
@@ -371,7 +388,7 @@ async fn page(
 				}
 				@if can_create {
 					div class="ui-page-actions" {
-						(dialog_open_button(DIALOG_ID, BUTTON, &html! { (icon("plus")) "Add a server" }))
+						(Button::new("Add a server").variant(Variant::Primary).icon(chad::PLUS).opens(DIALOG))
 					}
 				}
 			}

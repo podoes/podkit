@@ -1,34 +1,14 @@
-/* Design tokens for the web UI: "Warm dark", from the podoes design system
-   (`tokens.json`, version 3). Orange is the one colour for actions: the main button, where
-   you are, what is switched on and what is moving. Everything else is warm grey, charts are
-   sand, and danger is a rose so it reads apart from the orange. The design has one theme;
-   the light scheme is the same system on warm paper, with a darker orange for words and the
-   focus ring and the chart ramp reversed.
+/* The names podkit's own rules and utilities use for the design's colors. The values are
+   chadcn's `warm` theme (`--cn-*`, served ahead of this file), so a color is changed there;
+   only what that theme has no token for is written here. Each is `light-dark(<light>,
+   <dark>)` and follows the used color scheme: the system setting, or the class `light` or
+   `dark` the server writes on <html> from the `theme` cookie.
 
-   Components use only these semantic colors (`bg-primary`, `text-muted-foreground`,
-   `border-border`, ...), so restyling means editing the values below. `build.rs`
-   registers every `--name` of the FIRST root block with encre-css, so a token added
-   there becomes `bg-name`, `text-name`, ... with no other edit. Keep that block
-   free of anything but color tokens, one per line.
-
-   The names are shadcn/ui's (MIT) plus the design's; the values are the design's hex colors
-   in oklch. Each color is written once as `light-dark(<light>, <dark>)` and follows the used
-   color scheme:
-
-     - no class on <html>: the system setting (`color-scheme: light dark`),
-     - class="dark" or class="light": the user's choice. The server writes the class from
-       the `theme` cookie, so the first paint is already right.
-
-   Mapping from the design: background = bg, card = surface, popover = surface-raised,
-   accent = surface-selected (hover and current-item wash), muted-strong = surface-strong,
-   log = bg-sunken, primary = action, primary-text = action-text, primary-soft and
-   primary-border = action-soft and action-border, chart-1 to chart-5 = data-1 to data-5.
-   Status has a text colour (`success`, `warning`, `destructive`) and, where the design
-   has a brighter one for dots and fills, a mark (`success-mark`, `destructive-mark`).
-   `border` and `border-strong` are decoration; anything typed in or pressed has a
-   `border-emphasis` / `input` edge or a fill. The design has no in-progress blue: `info` is
-   quiet grey. The `ansi-*` colors are only for the web terminal. The `brand-*` colors draw
-   the logo's eyes: light ink in the dark scheme, white with a dark edge on a light page. */
+   `build.rs` registers every `--name` of the FIRST root block with encre-css, so a token
+   added there becomes `bg-name`, `text-name`, ... with no other edit. Keep that block free of
+   anything but color tokens, one per line. The names are shadcn/ui's (MIT) plus the
+   design's. `info` is quiet grey: the design has no in-progress blue. The `ansi-*` colors are
+   only for the web terminal, and `brand-*` draws the logo's eyes. */
 
 @font-face {
 	font-family: "Inter";
@@ -55,60 +35,60 @@
 }
 
 :root {
-	--background: light-dark(oklch(0.959 0.010 81.8), oklch(0.184 0.005 67.5));
-	--foreground: light-dark(oklch(0.184 0.005 67.5), oklch(0.933 0.011 76.6));
-	--card: light-dark(oklch(1.000 0 0), oklch(0.216 0.007 67.4));
-	--card-foreground: light-dark(oklch(0.184 0.005 67.5), oklch(0.933 0.011 76.6));
-	--popover: light-dark(oklch(1.000 0 0), oklch(0.252 0.011 61.0));
-	--popover-foreground: light-dark(oklch(0.184 0.005 67.5), oklch(0.933 0.011 76.6));
-	--primary: light-dark(oklch(0.630 0.192 38.4), oklch(0.630 0.192 38.4));
-	--primary-foreground: light-dark(oklch(0.184 0.005 67.5), oklch(0.184 0.005 67.5));
-	--secondary: light-dark(oklch(0.936 0.014 78.3), oklch(0.252 0.011 61.0));
-	--muted: light-dark(oklch(0.936 0.014 78.3), oklch(0.252 0.011 61.0));
-	--muted-foreground: light-dark(oklch(0.475 0.020 75.9), oklch(0.693 0.018 76.1));
-	--accent: light-dark(oklch(0.921 0.017 79.3), oklch(0.298 0.012 62.1));
-	--destructive: light-dark(oklch(0.499 0.187 10.1), oklch(0.776 0.137 7.6));
-	--destructive-foreground: light-dark(oklch(1.000 0 0), oklch(0.184 0.005 67.5));
+	--background: var(--cn-bg);
+	--foreground: var(--cn-ink);
+	--card: var(--cn-surface);
+	--card-foreground: var(--cn-ink);
+	--popover: var(--cn-raised);
+	--popover-foreground: var(--cn-ink);
+	--primary: var(--cn-action);
+	--primary-foreground: var(--cn-on-action);
+	--secondary: light-dark(var(--cn-hover), var(--cn-raised));
+	--muted: light-dark(var(--cn-hover), var(--cn-raised));
+	--muted-foreground: var(--cn-ink-muted);
+	--accent: light-dark(var(--cn-selected), var(--cn-hover));
+	--destructive: var(--cn-danger-text);
+	--destructive-foreground: var(--cn-on-danger);
 	--success: light-dark(oklch(0.453 0.098 156.6), oklch(0.811 0.087 159.9));
-	--warning: light-dark(oklch(0.471 0.099 76.3), oklch(0.818 0.129 78.9));
-	--info: light-dark(oklch(0.475 0.020 75.9), oklch(0.693 0.018 76.1));
-	--border: light-dark(oklch(0.900 0.018 81.3), oklch(0.300 0.013 72.3));
-	--input: light-dark(oklch(0.588 0.023 74.5), oklch(0.588 0.023 74.5));
-	--ring: light-dark(oklch(0.513 0.155 39.0), oklch(0.742 0.142 43.2));
-	--chart-1: light-dark(oklch(0.365 0.026 66.9), oklch(0.870 0.037 78.1));
-	--chart-2: light-dark(oklch(0.461 0.036 68.4), oklch(0.746 0.050 76.3));
-	--chart-3: light-dark(oklch(0.610 0.047 72.5), oklch(0.610 0.047 72.5));
-	--chart-4: light-dark(oklch(0.746 0.050 76.3), oklch(0.461 0.036 68.4));
-	--chart-5: light-dark(oklch(0.870 0.037 78.1), oklch(0.365 0.026 66.9));
+	--warning: var(--cn-warning-text);
+	--info: var(--cn-ink-muted);
+	--border: var(--cn-line);
+	--input: var(--cn-edge);
+	--ring: var(--cn-focus);
+	--chart-1: var(--cn-data-1);
+	--chart-2: var(--cn-data-2);
+	--chart-3: var(--cn-data-3);
+	--chart-4: var(--cn-data-4);
+	--chart-5: var(--cn-data-5);
 	--chart-6: light-dark(oklch(0.554 0.020 72.9), oklch(0.693 0.018 76.1));
-	--sidebar: light-dark(oklch(0.983 0.006 84.6), oklch(0.226 0.008 59.2));
-	--primary-text: light-dark(oklch(0.513 0.155 39.0), oklch(0.742 0.142 43.2));
-	--primary-hover: light-dark(oklch(0.690 0.171 41.3), oklch(0.742 0.142 43.2));
-	--primary-soft: light-dark(oklch(0.947 0.025 49.7), oklch(0.234 0.036 44.8));
+	--sidebar: var(--cn-sidebar);
+	--primary-text: var(--cn-action-text);
+	--primary-hover: var(--cn-action-hover);
+	--primary-soft: var(--cn-action-soft);
 	--primary-border: light-dark(oklch(0.815 0.078 44.9), oklch(0.416 0.106 41.8));
 	--success-soft: light-dark(oklch(0.562 0.125 156.1 / 12%), oklch(0.713 0.132 157.7 / 14%));
 	--warning-soft: light-dark(oklch(0.620 0.131 74.2 / 14%), oklch(0.818 0.129 78.9 / 16%));
-	--destructive-soft: light-dark(oklch(0.499 0.187 10.1 / 9%), oklch(0.647 0.211 12.1 / 14%));
+	--destructive-soft: var(--cn-danger-soft);
 	--info-soft: light-dark(oklch(0.343 0.014 76.4 / 8%), oklch(0.835 0.017 79.3 / 10%));
-	--muted-strong: light-dark(oklch(0.933 0.014 78.3), oklch(0.326 0.016 67.2));
-	--subtle-foreground: light-dark(oklch(0.475 0.020 75.9), oklch(0.693 0.018 76.1));
-	--border-emphasis: light-dark(oklch(0.588 0.023 74.5), oklch(0.588 0.023 74.5));
+	--muted-strong: light-dark(var(--cn-hover), var(--cn-selected));
+	--subtle-foreground: var(--cn-ink-muted);
+	--border-emphasis: var(--cn-edge);
 	--log: light-dark(oklch(0.938 0.013 82.4), oklch(0.161 0.005 67.4));
-	--overlay: light-dark(oklch(0.184 0.005 67.5 / 35%), oklch(0.000 0 0 / 65%));
+	--overlay: var(--cn-overlay);
 	--grid: light-dark(oklch(0.908 0.016 82.8), oklch(0.269 0.010 61.0));
-	--skeleton-a: light-dark(oklch(0.936 0.014 78.3), oklch(0.252 0.011 61.0));
-	--skeleton-b: light-dark(oklch(0.891 0.018 78.2), oklch(0.298 0.012 62.1));
-	--brand: light-dark(oklch(0.630 0.192 38.4), oklch(0.630 0.192 38.4));
+	--skeleton-a: light-dark(var(--cn-hover), var(--cn-raised));
+	--skeleton-b: light-dark(oklch(0.891 0.018 78.2), var(--cn-hover));
+	--brand: var(--cn-action);
 	--brand-eye: light-dark(oklch(1.000 0 0), oklch(0.933 0.011 76.6));
 	--brand-eye-edge: light-dark(oklch(0.184 0.005 67.5), oklch(0.933 0.011 76.6));
 	--brand-pupil: light-dark(oklch(0.184 0.005 67.5), oklch(0.184 0.005 67.5));
-	--field: light-dark(oklch(1.000 0 0), oklch(0.269 0.010 61.0));
-	--border-strong: light-dark(oklch(0.824 0.022 79.1), oklch(0.384 0.018 70.5));
-	--ink-strong: light-dark(oklch(0.141 0.003 69.4), oklch(1.000 0 0));
+	--field: var(--cn-field);
+	--border-strong: var(--cn-line-strong);
+	--ink-strong: var(--cn-ink-strong);
 	--ink-soft: light-dark(oklch(0.343 0.014 76.4), oklch(0.835 0.017 79.3));
 	--ink-disabled: light-dark(oklch(0.690 0.020 78.2), oklch(0.514 0.020 76.0));
-	--success-mark: light-dark(oklch(0.562 0.125 156.1), oklch(0.713 0.132 157.7));
-	--destructive-mark: light-dark(oklch(0.499 0.187 10.1), oklch(0.647 0.211 12.1));
+	--success-mark: var(--cn-success);
+	--destructive-mark: var(--cn-danger);
 	--tile-blue: light-dark(oklch(0.486 0.085 244.5), oklch(0.486 0.085 244.5));
 	--tile-red: light-dark(oklch(0.486 0.129 23.2), oklch(0.486 0.129 23.2));
 	--tile-green: light-dark(oklch(0.495 0.067 137.7), oklch(0.495 0.067 137.7));
@@ -126,15 +106,15 @@
    JetBrains Mono for ids, hashes, branches, log lines and keys, Sora for the
    display type (brand, page titles, section titles, big numbers). */
 :root {
-	--font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-	--font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-	--font-display: "Sora", "Inter", ui-sans-serif, system-ui, sans-serif;
+	--font-sans: var(--cn-font-sans);
+	--font-mono: var(--cn-font-mono);
+	--font-display: var(--cn-font-display);
 
 	--fs-xs: 12px;
-	--fs-sm: 13px;
-	--fs-md: 14px;
-	--fs-lg: 15px;
-	--fs-xl: 18px;
+	--fs-sm: var(--cn-text-sm);
+	--fs-md: var(--cn-text-md);
+	--fs-lg: var(--cn-text-lg);
+	--fs-xl: var(--cn-text-xl);
 	--fs-2xl: 20px;
 	--fs-3xl: 34px;
 	--fs-4xl: 48px;
@@ -156,16 +136,17 @@
 	/* The podoes corner scale, rounder as things get bigger: xs for small tags, keyboard hints
 	   and letter tiles, sm for buttons, nav items and menu rows, md for inputs, dropdowns and
 	   segmented controls, lg for cards, panels and dialogs, xl for the floating sidebar. */
-	--r-xs: 7px;
-	--r-sm: 10px;
-	--r-md: 11px;
-	--r-lg: 16px;
+	--r-xs: var(--cn-radius-xs);
+	--r-sm: var(--cn-radius-sm);
+	--r-md: var(--cn-radius-md);
+	--r-lg: var(--cn-radius-lg);
 	--r-xl: 18px;
-	--r-pill: 999px;
+	--r-pill: var(--cn-radius-full);
 
-	--nav-w: 256px;
+	/* The design's sidebar, wider than chadcn draws it. */
+	--cn-sidebar-width: 256px;
 	--bar-h: 70px;
-	--ctl-h: 40px;
+	--ctl-h: var(--cn-control-h);
 	--page-max: 1200px;
 	--page-pad: var(--s-7);
 	--page-gap: var(--s-6);
@@ -181,10 +162,10 @@
 	--sh-3: 0 22px 50px oklch(0 0 0 / 60%), 0 0 0 1px var(--border-strong);
 
 	--dur-1: 90ms;
-	--dur-2: 160ms;
+	--dur-2: var(--cn-dur);
 	--dur-3: 240ms;
 	--dur-vt: 180ms;
-	--ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--ease: var(--cn-ease);
 	--ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 	--ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
 	--stagger: 25ms;
@@ -210,19 +191,6 @@
 	--sh-1: 0 1px 2px oklch(0.3 0.02 70 / 6%);
 	--sh-2: 0 14px 34px oklch(0.3 0.02 70 / 10%);
 	--sh-3: 0 22px 50px oklch(0.3 0.02 70 / 18%), 0 0 0 1px var(--border-strong);
-}
-
-/* No class: follow the system. A class always wins. */
-:root {
-	color-scheme: light dark;
-}
-
-:root.light {
-	color-scheme: light;
-}
-
-:root.dark {
-	color-scheme: dark;
 }
 
 html {

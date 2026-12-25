@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <header class="ui-page-head">
 <div class="ui-page-title">
 <h1>Administration</h1>
@@ -6,9 +7,9 @@
 </div>
 </header>
 <div class="ui-settings-main">
-<nav aria-label="Administration" class="ui-tabs">
-<a href="/teams/1/settings/administration" class="ui-tab ui-tab-on" aria-current="page">Users</a>
-<a href="/teams/1/settings/administration/teams" class="ui-tab">Teams</a>
+<nav data-ui="link-tabs" aria-label="Administration" class="cn-tabs">
+<a href="/teams/1/settings/administration" aria-current="page" class="cn-tab">Users</a>
+<a href="/teams/1/settings/administration/teams" class="cn-tab">Teams</a>
 </nav>
 <div class="ui-joined">
 <dl class="ui-stats">
@@ -32,28 +33,35 @@
 </div>
 </dl>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Accounts</h2>
-<p class="ui-card-sub">Everyone with an account on this podkit.</p>
+<h2 class="cn-card-title">Accounts</h2>
+<p class="cn-card-text">Everyone with an account on this podkit.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<form method="get" action="/teams/1/settings/administration" class="flex gap-2" role="search">
-<input class="ui-field" type="search" name="q" value="" maxlength="100" placeholder="Search by name or email" aria-label="Search">
-<button class="ui-button ui-button-outline" type="submit">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
+<form method="get" action="/teams/1/settings/administration" class="flex flex-wrap gap-2" role="search">
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-sr">Search</span>
+<input name="q" type="search" value="" placeholder="Search by name or email" class="cn-search-input" maxlength="100">
+</label>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34" />
+<circle cx="11" cy="11" r="8" />
 </svg>
 <span>Search</span>
 </button>
 </form>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="admin-users-caption" id="admin-users">
-<table class="ui-table">
-<caption id="admin-users-caption" class="ui-visually-hidden">Accounts</caption>
+<div data-ui="table" id="admin-users" role="region" aria-label="Accounts" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Accounts</caption>
 <thead>
 <tr>
 <th scope="col">Account</th>
@@ -78,15 +86,17 @@
 </th>
 <td data-label="Teams">2</td>
 <td data-label="Status">
-<span class="ui-tag ui-tag-progress">Administrator</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Administrator</span>
 </td>
 <td data-label="Two-factor">
-<span class="ui-tag ui-tag-warning">Off</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Off</span>
 </td>
 <td data-label="Last sign-in">DATE</td>
 <td data-label="Created">DATE</td>
-<td class="ui-table-act">
-<a class="ui-button ui-button-outline" href="/teams/1/settings/administration/users/1">View</a>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/1/settings/administration/users/1" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -100,15 +110,17 @@
 </th>
 <td data-label="Teams">1</td>
 <td data-label="Status">
-<span class="ui-tag ui-tag-success">Active</span>
+<span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Active</span>
 </td>
 <td data-label="Two-factor">
-<span class="ui-tag ui-tag-warning">Off</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Off</span>
 </td>
 <td data-label="Last sign-in">DATE</td>
 <td data-label="Created">DATE</td>
-<td class="ui-table-act">
-<a class="ui-button ui-button-outline" href="/teams/1/settings/administration/users/2">View</a>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/1/settings/administration/users/2" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -122,15 +134,17 @@
 </th>
 <td data-label="Teams">1</td>
 <td data-label="Status">
-<span class="ui-tag ui-tag-success">Active</span>
+<span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Active</span>
 </td>
 <td data-label="Two-factor">
-<span class="ui-tag ui-tag-warning">Off</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Off</span>
 </td>
 <td data-label="Last sign-in">DATE</td>
 <td data-label="Created">DATE</td>
-<td class="ui-table-act">
-<a class="ui-button ui-button-outline" href="/teams/1/settings/administration/users/3">View</a>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/1/settings/administration/users/3" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 </tbody>
@@ -142,16 +156,16 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Registration</h2>
+<h2 class="cn-card-title">Registration</h2>
 </div>
-<div class="ui-card-action">
-<a class="ui-button ui-button-outline" href="/teams/1/settings/registration">Registration settings</a>
+<a data-ui="button" href="/teams/1/settings/registration" class="cn-button cn-button-secondary">
+<span>Registration settings</span>
+</a>
 </div>
-</div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ul class="ui-policy-list">
 <li>
 <b>First user only</b>
@@ -169,25 +183,27 @@
 </div>
 </div>
 </div>
+</div>
 </main>
 <!-- viewer: 404 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <section class="ui-nf" aria-labelledby="nf-t">
 <p class="ui-nf-code">404</p>
 <h1 id="nf-t">This page isn’t here</h1>
 <p class="ui-lede ui-nf-path">Nothing matches <code>/teams/1/settings/administration</code>. It may have been deleted or renamed, or it belongs to another team.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>
@@ -197,9 +213,11 @@
 </button>
 </div>
 </section>
+</div>
 </main>
 <!-- empty team: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <header class="ui-page-head">
 <div class="ui-page-title">
 <h1>Administration</h1>
@@ -207,9 +225,9 @@
 </div>
 </header>
 <div class="ui-settings-main">
-<nav aria-label="Administration" class="ui-tabs">
-<a href="/teams/4/settings/administration" class="ui-tab ui-tab-on" aria-current="page">Users</a>
-<a href="/teams/4/settings/administration/teams" class="ui-tab">Teams</a>
+<nav data-ui="link-tabs" aria-label="Administration" class="cn-tabs">
+<a href="/teams/4/settings/administration" aria-current="page" class="cn-tab">Users</a>
+<a href="/teams/4/settings/administration/teams" class="cn-tab">Teams</a>
 </nav>
 <div class="ui-joined">
 <dl class="ui-stats">
@@ -233,28 +251,35 @@
 </div>
 </dl>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Accounts</h2>
-<p class="ui-card-sub">Everyone with an account on this podkit.</p>
+<h2 class="cn-card-title">Accounts</h2>
+<p class="cn-card-text">Everyone with an account on this podkit.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<form method="get" action="/teams/4/settings/administration" class="flex gap-2" role="search">
-<input class="ui-field" type="search" name="q" value="" maxlength="100" placeholder="Search by name or email" aria-label="Search">
-<button class="ui-button ui-button-outline" type="submit">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
+<form method="get" action="/teams/4/settings/administration" class="flex flex-wrap gap-2" role="search">
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-sr">Search</span>
+<input name="q" type="search" value="" placeholder="Search by name or email" class="cn-search-input" maxlength="100">
+</label>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34" />
+<circle cx="11" cy="11" r="8" />
 </svg>
 <span>Search</span>
 </button>
 </form>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="admin-users-caption" id="admin-users">
-<table class="ui-table">
-<caption id="admin-users-caption" class="ui-visually-hidden">Accounts</caption>
+<div data-ui="table" id="admin-users" role="region" aria-label="Accounts" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Accounts</caption>
 <thead>
 <tr>
 <th scope="col">Account</th>
@@ -279,15 +304,17 @@
 </th>
 <td data-label="Teams">2</td>
 <td data-label="Status">
-<span class="ui-tag ui-tag-progress">Administrator</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Administrator</span>
 </td>
 <td data-label="Two-factor">
-<span class="ui-tag ui-tag-warning">Off</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Off</span>
 </td>
 <td data-label="Last sign-in">DATE</td>
 <td data-label="Created">DATE</td>
-<td class="ui-table-act">
-<a class="ui-button ui-button-outline" href="/teams/4/settings/administration/users/1">View</a>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/4/settings/administration/users/1" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -301,15 +328,17 @@
 </th>
 <td data-label="Teams">1</td>
 <td data-label="Status">
-<span class="ui-tag ui-tag-success">Active</span>
+<span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Active</span>
 </td>
 <td data-label="Two-factor">
-<span class="ui-tag ui-tag-warning">Off</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Off</span>
 </td>
 <td data-label="Last sign-in">DATE</td>
 <td data-label="Created">DATE</td>
-<td class="ui-table-act">
-<a class="ui-button ui-button-outline" href="/teams/4/settings/administration/users/2">View</a>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/4/settings/administration/users/2" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 <tr>
@@ -323,15 +352,17 @@
 </th>
 <td data-label="Teams">1</td>
 <td data-label="Status">
-<span class="ui-tag ui-tag-success">Active</span>
+<span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Active</span>
 </td>
 <td data-label="Two-factor">
-<span class="ui-tag ui-tag-warning">Off</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Off</span>
 </td>
 <td data-label="Last sign-in">DATE</td>
 <td data-label="Created">DATE</td>
-<td class="ui-table-act">
-<a class="ui-button ui-button-outline" href="/teams/4/settings/administration/users/3">View</a>
+<td class="cn-table-act">
+<a data-ui="button" href="/teams/4/settings/administration/users/3" class="cn-button cn-button-secondary">
+<span>View</span>
+</a>
 </td>
 </tr>
 </tbody>
@@ -343,16 +374,16 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Registration</h2>
+<h2 class="cn-card-title">Registration</h2>
 </div>
-<div class="ui-card-action">
-<a class="ui-button ui-button-outline" href="/teams/4/settings/registration">Registration settings</a>
+<a data-ui="button" href="/teams/4/settings/registration" class="cn-button cn-button-secondary">
+<span>Registration settings</span>
+</a>
 </div>
-</div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ul class="ui-policy-list">
 <li>
 <b>First user only</b>
@@ -367,6 +398,7 @@
 <span>Anyone can sign up.</span>
 </li>
 </ul>
+</div>
 </div>
 </div>
 </div>

@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6">
 <div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
 <div class="ui-head ui-reshead">
@@ -14,11 +15,7 @@
 <p class="ui-reshead-kind">Compose stack</p>
 <div class="ui-reshead-title">
 <h1>observability</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>1 service</span>
@@ -26,89 +23,106 @@
 </div>
 </div>
 <div class="ui-app-actions">
-<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/stacks/1/compose">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
-<use href="/static/icons.svg?v=HASH#file-text">
-</use>
-</svg>Edit compose</a>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/1/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
-<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for observability" command="toggle-popover" commandfor="stack-menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<a data-ui="button" href="/teams/1/projects/1/stacks/1/compose" class="cn-button cn-button-secondary ui-app-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+<path d="M14 2v5a1 1 0 0 0 1 1h5" />
+<path d="M10 9H8" />
+<path d="M16 13H8" />
+<path d="M16 17H8" />
+</svg>
+<span>Edit compose</span>
+</a>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/stacks/1/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="stack-menu-trigger" popovertarget="stack-menu" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for observability" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1" />
+<circle cx="19" cy="12" r="1" />
+<circle cx="5" cy="12" r="1" />
 </svg>
 </button>
-<div id="stack-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
-<a href="/teams/1/projects/1/stacks/1/compose" class="ui-menu-item">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
-<use href="/static/icons.svg?v=HASH#file-text">
-</use>
+<div id="stack-menu" role="menu" aria-labelledby="stack-menu-trigger" popover="auto" class="cn-menu">
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/1/compose" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+<path d="M14 2v5a1 1 0 0 0 1 1h5" />
+<path d="M10 9H8" />
+<path d="M16 13H8" />
+<path d="M16 17H8" />
 </svg>Compose file</a>
-<a href="/teams/1/projects/1/stacks/1/logs" class="ui-menu-item">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
-<use href="/static/icons.svg?v=HASH#terminal">
-</use>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/1/logs" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 19h8" />
+<path d="m4 17 6-6-6-6" />
 </svg>Logs</a>
-<a href="/teams/1/projects/1/stacks/1/env" class="ui-menu-item">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/1/env" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
 </svg>Environment</a>
-<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/1/stop')" data-attr:disabled="$_acting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
-<use href="/static/icons.svg?v=HASH#square">
-</use>
+<button type="button" role="menuitem" tabindex="-1" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/1/stop')" data-attr:disabled="$_acting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="18" height="18" x="3" y="3" rx="2" />
 </svg>Stop</button>
-<hr>
-<a href="/teams/1/projects/1/stacks/1/advanced" class="ui-menu-item ui-menu-item-danger">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<div class="cn-menu-line" role="separator">
+</div>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/1/advanced" class="cn-menu-item cn-menu-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>Remove stack</a>
 </div>
 </div>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<nav aria-label="Stack sections" class="ui-tabs">
-<a href="/teams/1/projects/1/stacks/1" class="ui-tab">Services</a>
-<a href="/teams/1/projects/1/stacks/1/compose" class="ui-tab">Compose</a>
-<a href="/teams/1/projects/1/stacks/1/env" class="ui-tab">Env</a>
-<a href="/teams/1/projects/1/stacks/1/domains" class="ui-tab">Domains</a>
-<a href="/teams/1/projects/1/stacks/1/volumes" class="ui-tab ui-tab-on" aria-current="page">Volumes</a>
-<a href="/teams/1/projects/1/stacks/1/deployments" class="ui-tab">Deployments</a>
-<a href="/teams/1/projects/1/stacks/1/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/stacks/1/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/stacks/1/networks" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Stack sections" class="cn-tabs">
+<a href="/teams/1/projects/1/stacks/1" class="cn-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/1/compose" class="cn-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="cn-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/1/domains" class="cn-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/1/volumes" aria-current="page" class="cn-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/1/deployments" class="cn-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/1/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/1/networks" class="cn-tab">Settings</a>
 </nav>
 <div class="flex flex-col gap-6" data-signals="{&quot;_vb_close&quot;:&quot;&quot;,&quot;_vb_error&quot;:&quot;&quot;,&quot;_vb_note&quot;:&quot;&quot;,&quot;vb_backup&quot;:&quot;&quot;,&quot;vb_confirm&quot;:&quot;&quot;,&quot;vb_consistency&quot;:&quot;live&quot;,&quot;vb_keep&quot;:&quot;&quot;,&quot;vb_label&quot;:&quot;&quot;,&quot;vb_mode&quot;:&quot;same&quot;,&quot;vb_new&quot;:&quot;&quot;,&quot;vb_schedule&quot;:&quot;&quot;,&quot;vb_target&quot;:&quot;&quot;,&quot;vb_url&quot;:&quot;&quot;,&quot;vb_when&quot;:&quot;&quot;}">
-<p class="text-sm text-destructive" role="alert" data-show="$_vb_note" data-text="$_vb_note" style="display: none">
+<p class="cn-error" role="alert" data-show="$_vb_note" data-text="$_vb_note" style="display: none">
 </p>
 <div id="vb-data">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Backups · data</h2>
+<h2 class="cn-card-title">Backups · data</h2>
 </div>
-<div class="ui-card-action">
 <div class="flex flex-wrap items-center gap-2">
-<p class="ui-hint ui-card-why">choose a destination first.</p>
-<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="vb-settings-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/stacks/1/volumes/data/backups'; $vb_target = ''; $vb_schedule = ''; $vb_keep = '7'; $vb_consistency = 'live'; $_vb_error = ''; @post('/teams/1/projects/1/stacks/1/volumes/data/backups/schedule'); el.commandForElement || document.getElementById('vb-settings-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="settings">
-<use href="/static/icons.svg?v=HASH#settings">
-</use>
-</svg>Settings</button>
+<p class="cn-help ui-card-why">choose a destination first.</p>
+<button data-ui="button" type="button" command="show-modal" commandfor="vb-settings-dialog" aria-haspopup="dialog" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$vb_url = '/teams/1/projects/1/stacks/1/volumes/data/backups'; $vb_target = ''; $vb_schedule = ''; $vb_keep = '7'; $vb_consistency = 'live'; $_vb_error = ''; @post('/teams/1/projects/1/stacks/1/volumes/data/backups/schedule'); el.commandForElement || document.getElementById('vb-settings-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
+<circle cx="12" cy="12" r="3" />
+</svg>
+<span>Settings</span>
+</button>
 </div>
 </div>
-</div>
-<div class="ui-card-b">
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <dl class="ui-facts ui-vb-facts">
 <div>
 <dt>Destination</dt>
@@ -127,174 +141,244 @@
 <dd>Live: it keeps running</dd>
 </div>
 </dl>
-</div>
-<div class="ui-card-b">
-<div class="ui-empty">
-<div class="ui-empty-ic">
+<div data-ui="empty-state" class="cn-empty">
+<span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
 <use href="/static/icons.svg?v=HASH#archive">
 </use>
 </svg>
-</div>
-<h2 class="ui-empty-title">No backups yet.</h2>
-<p class="ui-empty-text">A backup is a compressed copy of this volume's files, stored in the destination. Back one up now or set a schedule.</p>
-</div>
-</div>
+</span>
+<h2>No backups yet.</h2>
+<p>A backup is a compressed copy of this volume's files, stored in the destination. Back one up now or set a schedule.</p>
 </div>
 </div>
-<dialog id="vb-settings-dialog" class="ui-dialog" closedby="any" aria-labelledby="vb-settings-dialog-title" aria-describedby="vb-settings-dialog-description">
-<div class="ui-dialog-head">
+</div>
+</div>
+</div>
+<dialog data-ui="dialog" id="vb-settings-dialog" closedby="any" aria-labelledby="vb-settings-dialog-title" aria-describedby="vb-settings-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="vb-settings-dialog-title" class="ui-dialog-title">Volume backups</h2>
-<p id="vb-settings-dialog-description" class="ui-dialog-desc">Where this volume is backed up, when, and how many copies are kept.</p>
+<h2 id="vb-settings-dialog-title" class="cn-dialog-title">Volume backups</h2>
+<p id="vb-settings-dialog-description" class="cn-dialog-text">Where this volume is backed up, when, and how many copies are kept.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="vb-settings-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <span hidden data-effect="if ($_vb_close === 'vb-settings-dialog') { el.closest('dialog').close(); $_vb_close = '' }">
 </span>
-<form id="vb-settings-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post($vb_url + '/settings')">
-<label class="ui-label">Destination<select class="ui-field ui-select" autofocus data-bind:vb_target>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<form id="vb-settings-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post($vb_url + '/settings')">
+<div data-ui="select" class="cn-field">
+<label for="vb_target" class="cn-label">Destination</label>
+<div class="cn-select">
+<select id="vb_target" name="vb_target" aria-describedby="vb_target-help" class="cn-input" autofocus data-bind:vb_target>
 <option value="">None</option>
 <option value="1">offsite</option>
 </select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="vb_target-help" class="cn-help">
 <a class="ui-link" href="/teams/1/backup-targets">Add an S3 destination</a>
-</label>
-<label class="ui-label">Schedule (cron, UTC)<input class="ui-field font-mono" type="text" autocomplete="off" spellcheck="false" placeholder="0 3 * * *" data-bind:vb_schedule data-on:input__debounce.400ms="@post($vb_url + '/schedule')">
+</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="vb_schedule" class="cn-label">Schedule (cron, UTC)</label>
+<input id="vb_schedule" name="vb_schedule" type="text" placeholder="0 3 * * *" autocomplete="off" class="cn-input font-mono" spellcheck="false" data-bind:vb_schedule data-on:input__debounce.400ms="@post($vb_url + '/schedule')">
+</div>
 <div id="schedule-hint" class="text-sm font-normal" role="status">
 <p class="text-muted-foreground">No schedule: backups run only when you start them.</p>
 </div>
-</label>
 <div class="ui-chips" role="group" aria-label="Schedule presets">
-<button type="button" class="ui-chip" data-on:click="$vb_schedule = '0\u0020*\u0020*\u0020*\u0020*'; @post($vb_url + '/schedule')">Every hour</button>
-<button type="button" class="ui-chip" data-on:click="$vb_schedule = '0\u00203\u0020*\u0020*\u0020*'; @post($vb_url + '/schedule')">Daily at 03:00</button>
-<button type="button" class="ui-chip" data-on:click="$vb_schedule = '0\u00203\u0020*\u0020*\u00200'; @post($vb_url + '/schedule')">Weekly, Sunday 03:00</button>
-</div>
-<label class="ui-label">Backups to keep<input class="ui-field" type="text" inputmode="numeric" placeholder="7" autocomplete="off" data-bind:vb_keep>
-</label>
-<label class="ui-label">While backing up<select class="ui-field ui-select" data-bind:vb_consistency>
-<button>
-<selectedcontent>
-</selectedcontent>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$vb_schedule = '0\u0020*\u0020*\u0020*\u0020*'; @post($vb_url + '/schedule')">
+<span>Every hour</span>
 </button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$vb_schedule = '0\u00203\u0020*\u0020*\u0020*'; @post($vb_url + '/schedule')">
+<span>Daily at 03:00</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$vb_schedule = '0\u00203\u0020*\u0020*\u00200'; @post($vb_url + '/schedule')">
+<span>Weekly, Sunday 03:00</span>
+</button>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="vb_keep" class="cn-label">Backups to keep</label>
+<input id="vb_keep" name="vb_keep" type="text" placeholder="7" autocomplete="off" class="cn-input" inputmode="numeric" data-bind:vb_keep>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="vb_consistency" class="cn-label">While backing up</label>
+<div class="cn-select">
+<select id="vb_consistency" name="vb_consistency" aria-describedby="vb_consistency-help" class="cn-input" data-bind:vb_consistency>
 <option value="live">Live: keep it running (default)</option>
 <option value="stop">Stop it during the backup</option>
 </select>
-<span class="text-xs font-normal text-muted-foreground">Live reads the files as they are, so something that writes while it is read can end up inconsistent in the copy; the backup says when that may have happened. Stopping takes a short downtime for a consistent copy.</span>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_vb_error" data-text="$_vb_error" style="display: none">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="vb_consistency-help" class="cn-help">Live reads the files as they are, so something that writes while it is read can end up inconsistent in the copy; the backup says when that may have happened. Stopping takes a short downtime for a consistent copy.</p>
+</div>
+<p class="cn-error" role="alert" data-show="$_vb_error" data-text="$_vb_error" style="display: none">
 </p>
 </form>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline">Cancel</button>
-</form>
-<button type="submit" form="vb-settings-form" class="ui-button ui-button-default" data-indicator:_vb_saving data-attr:disabled="$_vb_saving">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="save">
-<use href="/static/icons.svg?v=HASH#save">
-</use>
-</svg>Save</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="vb-restore-dialog" class="ui-dialog" closedby="any" aria-labelledby="vb-restore-dialog-title">
-<div class="ui-dialog-head">
-<div>
-<h2 id="vb-restore-dialog-title" class="ui-dialog-title">Restore this backup?</h2>
-</div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="vb-settings-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="vb-settings-form" data-indicator:_vb_saving data-attr:disabled="$_vb_saving">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+<path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" />
+<path d="M7 3v4a1 1 0 0 0 1 1h7" />
 </svg>
+<span>Save</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="vb-settings-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="vb-settings-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
+</div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="vb-restore-dialog" closedby="any" aria-labelledby="vb-restore-dialog-title" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="vb-restore-dialog-title" class="cn-dialog-title">Restore this backup?</h2>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="vb-restore-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <span hidden data-effect="if ($_vb_close === 'vb-restore-dialog') { el.closest('dialog').close(); $_vb_close = '' }">
 </span>
 <div class="flex flex-col gap-3">
 <p>Restoring the backup from <strong data-text="$vb_when">
 </strong> writes its files back.</p>
-<label class="ui-label">Restore<select class="ui-field ui-select" data-bind:vb_mode>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="vb_mode" class="cn-label">Restore</label>
+<div class="cn-select">
+<select id="vb_mode" name="vb_mode" class="cn-input" data-bind:vb_mode>
 <option value="same">Into this volume, replacing its files</option>
 <option value="new">Into a new volume, leaving this one alone</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <p class="font-medium text-destructive" data-show="$vb_mode === 'same'">Everything in this volume now is deleted first. The stack is stopped while the files are written and started again after.</p>
-<label class="ui-label" data-show="$vb_mode === 'new'" style="display: none">Name of the new volume<input class="ui-field font-mono" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="restored-data" data-bind:vb_new>
-</label>
+<div data-show="$vb_mode === 'new'" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="vb_new" class="cn-label">Name of the new volume</label>
+<input id="vb_new" name="vb_new" type="text" placeholder="restored-data" autocomplete="off" class="cn-input font-mono" spellcheck="false" autocapitalize="off" data-bind:vb_new>
+</div>
+</div>
 <p>Type <strong class="break-all" data-text="$vb_label">
 </strong> to confirm.</p>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Volume name" data-bind:vb_confirm>
-<p class="text-sm text-destructive" role="alert" data-show="$_vb_error" data-text="$_vb_error" style="display: none">
+<div class="ui-bare">
+<div data-ui="input" class="cn-field">
+<label for="vb_confirm" class="cn-label">Volume name</label>
+<input id="vb_confirm" name="vb_confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" data-bind:vb_confirm>
+</div>
+</div>
+<p class="cn-error" role="alert" data-show="$_vb_error" data-text="$_vb_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-danger" data-on:click="@post($vb_url + '/' + $vb_backup + '/restore')" data-indicator:_vb_restoring data-attr:disabled="$_vb_restoring || $vb_confirm !== $vb_label || ($vb_mode === 'new' &amp;&amp; $vb_new.trim() === '')" disabled>Restore</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="vb-delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="vb-delete-dialog-title" aria-describedby="vb-delete-dialog-description">
-<div class="ui-dialog-head">
+<button type="button" class="cn-button cn-button-danger" data-on:click="@post($vb_url + '/' + $vb_backup + '/restore')" data-indicator:_vb_restoring data-attr:disabled="$_vb_restoring || $vb_confirm !== $vb_label || ($vb_mode === 'new' &amp;&amp; $vb_new.trim() === '')" disabled>Restore</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="vb-restore-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="vb-delete-dialog-title" class="ui-dialog-title">Delete this backup?</h2>
-<p id="vb-delete-dialog-description" class="ui-dialog-desc">Its file is removed from the destination. This can't be undone.</p>
+<h2 id="vb-restore-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="vb-delete-dialog" closedby="any" aria-labelledby="vb-delete-dialog-title" aria-describedby="vb-delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="vb-delete-dialog-title" class="cn-dialog-title">Delete this backup?</h2>
+<p id="vb-delete-dialog-description" class="cn-dialog-text">Its file is removed from the destination. This can't be undone.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="vb-delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <span hidden data-effect="if ($_vb_close === 'vb-delete-dialog') { el.closest('dialog').close(); $_vb_close = '' }">
 </span>
 <p>The backup from <strong data-text="$vb_when">
 </strong>.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_vb_error" data-text="$_vb_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_vb_error" data-text="$_vb_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+<button class="cn-button cn-button-secondary" autofocus>Keep it</button>
 </form>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post($vb_url + '/' + $vb_backup + '/delete')" data-indicator:_vb_deleting data-attr:disabled="$_vb_deleting">Delete backup</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post($vb_url + '/' + $vb_backup + '/delete')" data-indicator:_vb_deleting data-attr:disabled="$_vb_deleting">Delete backup</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="vb-delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="vb-delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </div>
 </main>
 <!-- viewer: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6">
 <div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
 <div class="ui-head ui-reshead">
@@ -310,11 +394,7 @@
 <p class="ui-reshead-kind">Compose stack</p>
 <div class="ui-reshead-title">
 <h1>observability</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>1 service</span>
@@ -324,35 +404,34 @@
 <div class="ui-app-actions">
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<nav aria-label="Stack sections" class="ui-tabs">
-<a href="/teams/1/projects/1/stacks/1" class="ui-tab">Services</a>
-<a href="/teams/1/projects/1/stacks/1/compose" class="ui-tab">Compose</a>
-<a href="/teams/1/projects/1/stacks/1/env" class="ui-tab">Env</a>
-<a href="/teams/1/projects/1/stacks/1/domains" class="ui-tab">Domains</a>
-<a href="/teams/1/projects/1/stacks/1/volumes" class="ui-tab ui-tab-on" aria-current="page">Volumes</a>
-<a href="/teams/1/projects/1/stacks/1/deployments" class="ui-tab">Deployments</a>
-<a href="/teams/1/projects/1/stacks/1/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/stacks/1/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/stacks/1/networks" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Stack sections" class="cn-tabs">
+<a href="/teams/1/projects/1/stacks/1" class="cn-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/1/compose" class="cn-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="cn-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/1/domains" class="cn-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/1/volumes" aria-current="page" class="cn-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/1/deployments" class="cn-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/1/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/1/networks" class="cn-tab">Settings</a>
 </nav>
 <div class="flex flex-col gap-6" data-signals="{&quot;_vb_close&quot;:&quot;&quot;,&quot;_vb_error&quot;:&quot;&quot;,&quot;_vb_note&quot;:&quot;&quot;,&quot;vb_backup&quot;:&quot;&quot;,&quot;vb_confirm&quot;:&quot;&quot;,&quot;vb_consistency&quot;:&quot;live&quot;,&quot;vb_keep&quot;:&quot;&quot;,&quot;vb_label&quot;:&quot;&quot;,&quot;vb_mode&quot;:&quot;same&quot;,&quot;vb_new&quot;:&quot;&quot;,&quot;vb_schedule&quot;:&quot;&quot;,&quot;vb_target&quot;:&quot;&quot;,&quot;vb_url&quot;:&quot;&quot;,&quot;vb_when&quot;:&quot;&quot;}">
-<p class="text-sm text-destructive" role="alert" data-show="$_vb_note" data-text="$_vb_note" style="display: none">
+<p class="cn-error" role="alert" data-show="$_vb_note" data-text="$_vb_note" style="display: none">
 </p>
 <div id="vb-data">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Backups · data</h2>
+<h2 class="cn-card-title">Backups · data</h2>
 </div>
-<div class="ui-card-action">
 <div class="flex flex-wrap items-center gap-2">
 </div>
 </div>
-</div>
-<div class="ui-card-b">
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <dl class="ui-facts ui-vb-facts">
 <div>
 <dt>Destination</dt>
@@ -371,17 +450,17 @@
 <dd>Live: it keeps running</dd>
 </div>
 </dl>
-</div>
-<div class="ui-card-b">
-<div class="ui-empty">
-<div class="ui-empty-ic">
+<div data-ui="empty-state" class="cn-empty">
+<span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
 <use href="/static/icons.svg?v=HASH#archive">
 </use>
 </svg>
+</span>
+<h2>No backups yet.</h2>
+<p>A backup is a compressed copy of this volume's files, stored in the destination. Back one up now or set a schedule.</p>
 </div>
-<h2 class="ui-empty-title">No backups yet.</h2>
-<p class="ui-empty-text">A backup is a compressed copy of this volume's files, stored in the destination. Back one up now or set a schedule.</p>
+</div>
 </div>
 </div>
 </div>
@@ -390,7 +469,8 @@
 </div>
 </main>
 <!-- stack_id 2: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6">
 <div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
 <div class="ui-head ui-reshead">
@@ -406,11 +486,7 @@
 <p class="ui-reshead-kind">Compose stack</p>
 <div class="ui-reshead-title">
 <h1>broken</h1>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </div>
 <div class="ui-head-sub">
 <span>1 service</span>
@@ -418,94 +494,115 @@
 </div>
 </div>
 <div class="ui-app-actions">
-<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/stacks/2/compose">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
-<use href="/static/icons.svg?v=HASH#file-text">
-</use>
-</svg>Edit compose</a>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/2/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
-<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for broken" command="toggle-popover" commandfor="stack-menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<a data-ui="button" href="/teams/1/projects/1/stacks/2/compose" class="cn-button cn-button-secondary ui-app-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+<path d="M14 2v5a1 1 0 0 0 1 1h5" />
+<path d="M10 9H8" />
+<path d="M16 13H8" />
+<path d="M16 17H8" />
+</svg>
+<span>Edit compose</span>
+</a>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/stacks/2/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
+</svg>
+<span>Deploy</span>
+</button>
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="stack-menu-trigger" popovertarget="stack-menu" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for broken" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1" />
+<circle cx="19" cy="12" r="1" />
+<circle cx="5" cy="12" r="1" />
 </svg>
 </button>
-<div id="stack-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
-<a href="/teams/1/projects/1/stacks/2/compose" class="ui-menu-item">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
-<use href="/static/icons.svg?v=HASH#file-text">
-</use>
+<div id="stack-menu" role="menu" aria-labelledby="stack-menu-trigger" popover="auto" class="cn-menu">
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/2/compose" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+<path d="M14 2v5a1 1 0 0 0 1 1h5" />
+<path d="M10 9H8" />
+<path d="M16 13H8" />
+<path d="M16 17H8" />
 </svg>Compose file</a>
-<a href="/teams/1/projects/1/stacks/2/logs" class="ui-menu-item">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
-<use href="/static/icons.svg?v=HASH#terminal">
-</use>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/2/logs" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 19h8" />
+<path d="m4 17 6-6-6-6" />
 </svg>Logs</a>
-<a href="/teams/1/projects/1/stacks/2/env" class="ui-menu-item">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/2/env" class="cn-menu-item">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
 </svg>Environment</a>
-<button type="button" class="ui-menu-item" disabled data-on:click="@post('/teams/1/projects/1/stacks/2/stop')" data-attr:disabled="$_acting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
-<use href="/static/icons.svg?v=HASH#square">
-</use>
+<button type="button" role="menuitem" tabindex="-1" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/2/stop')" data-attr:disabled="$_acting" disabled>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="18" height="18" x="3" y="3" rx="2" />
 </svg>Stop</button>
-<hr>
-<a href="/teams/1/projects/1/stacks/2/advanced" class="ui-menu-item ui-menu-item-danger">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<div class="cn-menu-line" role="separator">
+</div>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/stacks/2/advanced" class="cn-menu-item cn-menu-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>Remove stack</a>
 </div>
 </div>
 </div>
 </div>
 <div data-status-message>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>This stack failed.</b> port already in use</div>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<nav aria-label="Stack sections" class="ui-tabs">
-<a href="/teams/1/projects/1/stacks/2" class="ui-tab">Services</a>
-<a href="/teams/1/projects/1/stacks/2/compose" class="ui-tab">Compose</a>
-<a href="/teams/1/projects/1/stacks/2/env" class="ui-tab">Env</a>
-<a href="/teams/1/projects/1/stacks/2/domains" class="ui-tab">Domains</a>
-<a href="/teams/1/projects/1/stacks/2/volumes" class="ui-tab ui-tab-on" aria-current="page">Volumes</a>
-<a href="/teams/1/projects/1/stacks/2/deployments" class="ui-tab">Deployments</a>
-<a href="/teams/1/projects/1/stacks/2/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/stacks/2/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/stacks/2/networks" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Stack sections" class="cn-tabs">
+<a href="/teams/1/projects/1/stacks/2" class="cn-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/2/compose" class="cn-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/2/env" class="cn-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/2/domains" class="cn-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/2/volumes" aria-current="page" class="cn-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/2/deployments" class="cn-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/2/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/2/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/2/networks" class="cn-tab">Settings</a>
 </nav>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Volumes</h2>
-<p class="ui-card-sub">The named volumes of the compose file, and their backups.</p>
+<h2 class="cn-card-title">Volumes</h2>
+<p class="cn-card-text">The named volumes of the compose file, and their backups.</p>
 </div>
 </div>
-<div class="ui-empty">
-<div class="ui-empty-ic">
+<div class="cn-card-body">
+<div data-ui="empty-state" class="cn-empty">
+<span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
 <use href="/static/icons.svg?v=HASH#hard-drive">
 </use>
 </svg>
+</span>
+<h2>No volumes in this stack.</h2>
+<p>A named volume in the compose file keeps its files across deploys, and shows up here to be backed up.</p>
 </div>
-<h2 class="ui-empty-title">No volumes in this stack.</h2>
-<p class="ui-empty-text">A named volume in the compose file keeps its files across deploys, and shows up here to be backed up.</p>
+</div>
 </div>
 </div>
 </div>

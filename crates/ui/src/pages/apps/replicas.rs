@@ -9,18 +9,19 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Label};
+use chadcn_components::disclosure::Disclosure;
+use chadcn_components::field::{Input, SelectField};
+use maud::Render;
 use maud::{Markup, html};
 use serde_json::{Map, Value, json};
 
-use super::form::{AppSignals, HELP};
+use super::form::AppSignals;
 use super::{
-	AppPath, Tab, app_url, chrome, forbid_unless_allowed, load, page, replica_list, saved_slot,
-	switch_row, toast_ok,
+	AppPath, Tab, app_url, bleed_card, chrome, field_card, forbid_unless_allowed, load, page,
+	replica_list, saved_slot, switch_row, titled, toast_ok,
 };
-use crate::components::{
-	INPUT, LABEL, SELECT, card, card_content, card_section, save_bar, save_bar_saved, soon_tag,
-	table,
-};
+use crate::components::{save_bar, save_bar_saved, soon_tag, table};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -66,20 +67,20 @@ fn running_card(server: &str, live: &Live, refresh: &str) -> Markup {
 	let verdict = live.rollup.label();
 	html! {
 		div id="replicas" "data-on-interval__duration.30s"=(on_interval) {
-			(card(&html! {
-				(card_section(RUNNING, Some(&verdict), None))
-				@if rows.is_empty() {
-					(card_content(&html! {
-						p class="text-sm text-muted-foreground" {
-							"No replica is running yet. They appear here once a deploy has started them."
-						}
-					}))
-				} @else {
+			@if rows.is_empty() {
+				(titled(RUNNING, Some(&verdict), html! {
+					p class="text-sm text-muted-foreground" {
+						"No replica is running yet. They appear here once a deploy has started them."
+					}
+				}))
+			} @else {
+				(bleed_card(RUNNING, html! {
 					div class="ui-card-table" {
 						(table("replicas-table", "Replicas of this application", &["Replica", "Server", "Status", "Restarts", "CPU", "Memory"], &rows))
 					}
-				}
-			}))
+				})
+				.description(&verdict))
+			}
 		}
 	}
 }
@@ -140,18 +141,12 @@ async fn replicas_page(
 		div class="flex flex-col gap-6" data-signals=(Value::Object(signals).to_string()) {
 			(saved_slot(&ctx, &base, false))
 			@if can_update {
-				form class="flex flex-col gap-6" "data-on:submit"=(post) {
-					(card(&html! {
-						(card_section("Replicas", Some(lead), None))
-						(card_content(&html! { div class="flex flex-col gap-4" { (fields(&settings, &app.server_name)) } }))
-					}))
+				form class="flex flex-col gap-6" method="post" "data-on:submit"=(post) {
+					(field_card("Replicas", Some(lead), &fields(&settings, &app.server_name)))
 					(save_bar(FIELDS))
 				}
 			} @else {
-				(card(&html! {
-					(card_section("Replicas", None, None))
-					(card_content(&summary(&settings.config)))
-				}))
+				(titled("Replicas", None, summary(&settings.config)))
 			}
 			@if let Some(live) = &live {
 				(running_card(&app.server_name, live, &format!("{base}/replicas/running")))
@@ -223,18 +218,34 @@ pub(super) fn input(sig: &AppSignals) -> Option<ReplicaInput> {
 }
 
 fn number(label: &str, signal: &str, help: &str) -> Markup {
-	html! {
-		label class=(LABEL) {
-			(label)
-			input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off"
-				required enterkeyhint="next" "data-bind"=(signal);
-			span class=(HELP) { (help) }
-		}
-	}
+	Input::new(Label(label), signal)
+		.required()
+		.autocomplete("off")
+		.help(help)
+		.attr("inputmode", "numeric")
+		.attr("pattern", "[0-9]{1,2}")
+		.attr("enterkeyhint", "next")
+		.attr("data-bind", signal)
+		.render()
 }
 
 /// The fields. The rollout limits only show while there is more than one replica to roll.
 fn fields(settings: &Settings, server: &str) -> Markup {
+	let only = format!("{server} only");
+	let rollout = html! {
+		div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+			(number(
+				"Extra replicas during an update",
+				"rp_surge",
+				"Started next to the old ones, then the old ones go.",
+			))
+			(number(
+				"Replicas that may be down",
+				"rp_unavail",
+				"Used when the extra is 0: old replicas stop first.",
+			))
+		}
+	};
 	html! {
 		div class="ui-field-pair" {
 			(number(
@@ -242,11 +253,10 @@ fn fields(settings: &Settings, server: &str) -> Markup {
 				"rp_count",
 				"1 to 10.",
 			))
-			label class=(LABEL) {
-				span class="flex items-center gap-2" { "Spread across" (soon_tag()) }
-				select class=(SELECT) disabled { option { (server) " only" } }
-				span class=(HELP) { "Traefik shares requests between the copies, round robin. Spreading them over servers is coming later." }
-			}
+			(SelectField::new(Label("Spread across"), "rp_spread")
+				.disabled(true)
+				.option("", &only)
+				.help(html! { "Traefik shares requests between the copies, round robin. Spreading them over servers is coming later. " (soon_tag()) }))
 		}
 		div class="flex flex-col gap-4" "data-show"="Number($rp_count) > 1" {
 			(switch_row("rp-sticky", "rp_sticky", "Keep a visitor on one replica (cookie)", None, false))
@@ -255,22 +265,8 @@ fn fields(settings: &Settings, server: &str) -> Markup {
 				(switch_row("rp-shared", "rp_shared", "This application's volumes are safe to share between replicas",
 					Some(&format!("It has {count}. Replicas write the same files, so more than one is refused until you vouch for them.")), false))
 			}
-			p class="ui-hint" { "Deploys are rolling: a new copy starts, it is waited for, then an old one goes." }
-			details class="ui-disclosure" {
-				summary { "Rollout" }
-				div class="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2" {
-					(number(
-						"Extra replicas during an update",
-						"rp_surge",
-						"Started next to the old ones, then the old ones go.",
-					))
-					(number(
-						"Replicas that may be down",
-						"rp_unavail",
-						"Used when the extra is 0: old replicas stop first.",
-					))
-				}
-			}
+			p class="cn-help" { "Deploys are rolling: a new copy starts, it is waited for, then an old one goes." }
+			(Disclosure::new(Label("Rollout"), rollout))
 		}
 	}
 }

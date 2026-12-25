@@ -10,17 +10,18 @@ use axum::Router;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Switch;
+use chadcn_components::field::Input;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 use tower_cookies::Cookies;
 
 use super::frame::settings_page;
-use crate::components::{
-	INPUT, LABEL, Tone, badge, card, card_content, card_heading, save_bar, save_bar_in,
-	save_bar_saved, save_bar_saved_in,
-};
+use crate::components::{Tone, badge, save_bar, save_bar_in, save_bar_saved};
 use crate::extract::TeamCtx;
 use crate::sse::{self, js_string};
 use crate::{error, shell};
@@ -92,30 +93,31 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 		.await
 		.map_err(|e| error::page(&ctx, &e.into()))?;
 	let (name, tone, value, text) = describe(policy);
+	let sign_ups = html! {
+		div class="flex flex-col gap-4" {
+			(policies(policy))
+			div class="flex items-center gap-3" {
+				(badge(tone, name))
+				span class="text-sm text-muted-foreground" {
+					@if open_now { "The sign-up page is open right now." } @else { "The sign-up page is closed right now." }
+				}
+			}
+			p class="text-sm" { (text) }
+			p class="text-sm text-muted-foreground" {
+				"This is set for the whole instance, not for this team. Change it with "
+				code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs" { "REGISTRATION=" (value) }
+				" (or " code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs" { "registration" }
+				" in " code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs" { "config.toml" }
+				") and restart podkit."
+			}
+		}
+	};
 	let content = html! {
 		div class="flex flex-col gap-6" {
-			(card(&html! {
-				(card_heading("Sign-ups on this instance", Some("Who may create an account.")))
-				(card_content(&html! {
-					div class="flex flex-col gap-4" {
-						(policies(policy))
-						div class="flex items-center gap-3" {
-							(badge(tone, name))
-							span class="text-sm text-muted-foreground" {
-								@if open_now { "The sign-up page is open right now." } @else { "The sign-up page is closed right now." }
-							}
-						}
-						p class="text-sm" { (text) }
-						p class="text-sm text-muted-foreground" {
-							"This is set for the whole instance, not for this team. Change it with "
-							code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs" { "REGISTRATION=" (value) }
-							" (or " code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs" { "registration" }
-							" in " code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs" { "config.toml" }
-							") and restart podkit."
-						}
-					}
-				}))
-			}))
+			(Card::new()
+				.title("Sign-ups on this instance")
+				.description("Who may create an account.")
+				.body(sign_ups))
 			(outbound_card(&ctx, outbound, admin))
 			(uploads_card(&ctx, upload_mb, admin))
 			@if let Some(page) = &backup { (super::instance_backup::section(&ctx, page)) }
@@ -147,9 +149,7 @@ fn outbound_card(ctx: &TeamCtx, status: net::Status, admin: bool) -> Markup {
 	let on = status.allow_private;
 	let pinned = status.source == Source::Env;
 	let code = "rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs";
-	card(&html! {
-		(card_heading("Requests to private networks", Some("Whether podkit may reach addresses on your own network when you point it at one.")))
-		(card_content(&html! {
+	let body = html! {
 			div class="flex flex-col gap-4" {
 				div class="flex items-center gap-3" {
 					(badge(if on { Tone::Warning } else { Tone::Neutral }, if on { "Allowed" } else { "Blocked" }))
@@ -173,15 +173,12 @@ fn outbound_card(ctx: &TeamCtx, status: net::Status, admin: bool) -> Markup {
 					}
 				}
 				@if admin && !pinned {
-					form "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url(ctx.team.id))) ")" }
+					form method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url(ctx.team.id))) ")" }
 						"data-signals"=(json!({ "outbound": on, "_error": "" }).to_string()) {
-						div class="ui-check-row" {
-							input id="outbound-private" type="checkbox" switch role="switch" class="ui-switch" "data-bind:outbound" aria-describedby="outbound-private-help";
-							div {
-								label for="outbound-private" class="ui-check-title" { "Allow requests to private network addresses" }
-								small id="outbound-private-help" { "Applies at once to every team on this instance." }
-							}
-						}
+						(Switch::new(Label("Allow requests to private network addresses"), "outbound")
+							.id("outbound-private")
+							.help("Applies at once to every team on this instance.")
+							.flag("data-bind:outbound"))
 						(save_bar(&["outbound"]))
 					}
 				} @else if pinned {
@@ -193,30 +190,39 @@ fn outbound_card(ctx: &TeamCtx, status: net::Status, admin: bool) -> Markup {
 					p class="text-sm text-muted-foreground" { "Only the administrator of this podkit instance can change it." }
 				}
 			}
-		}))
-	})
+	};
+	Card::new()
+		.title("Requests to private networks")
+		.description(
+			"Whether podkit may reach addresses on your own network when you point it at one.",
+		)
+		.body(body)
+		.render()
 }
 
 fn uploads_card(ctx: &TeamCtx, max_mb: i64, admin: bool) -> Markup {
 	let save = format!("{}/uploads", url(ctx.team.id));
-	card(&html! {
-		(card_heading("Uploads", Some("The largest directory `podkit up` may send, compressed.")))
-		(card_content(&html! {
-			@if admin {
-				form class="flex flex-col gap-4" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&save)) ")" }
-					"data-signals"=(json!({ "uploadmb": max_mb.to_string(), "_uploads_error": "" }).to_string()) {
-					label class=(LABEL) {
-						"Largest archive (MB)"
-						input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" "data-bind:uploadmb";
-					}
-					(save_bar_in("uploads", &["uploadmb"]))
-				}
-			} @else {
-				p class="text-sm" { (max_mb) " MB" }
-				p class="text-sm text-muted-foreground" { "Only the administrator of this podkit instance can change it." }
+	let body = html! {
+		@if admin {
+			form class="flex flex-col gap-4" method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&save)) ")" }
+				"data-signals"=(json!({ "uploadmb": max_mb.to_string(), "_uploads_error": "" }).to_string()) {
+				(Input::new(Label("Largest archive (MB)"), "uploadmb")
+					.autocomplete("off")
+					.attr("inputmode", "numeric")
+					.attr("pattern", "[0-9]*")
+					.flag("data-bind:uploadmb"))
+				(save_bar_in("uploads", &["uploadmb"]))
 			}
-		}))
-	})
+		} @else {
+			p class="text-sm" { (max_mb) " MB" }
+			p class="text-sm text-muted-foreground" { "Only the administrator of this podkit instance can change it." }
+		}
+	};
+	Card::new()
+		.title("Uploads")
+		.description("The largest directory `podkit up` may send, compressed.")
+		.body(body)
+		.render()
 }
 
 #[derive(Deserialize, Default)]
@@ -241,7 +247,7 @@ async fn save_uploads(
 		Ok(()) => {
 			shell::flash(&cookies, Tone::Success, "Saved.");
 			sse::signals(&json!({ "_uploads_error": "" }))
-				.and(save_bar_saved_in("uploads"))
+				.and(save_bar_saved())
 				.and(sse::redirect(&url(ctx.team.id)))
 				.into_response()
 		}

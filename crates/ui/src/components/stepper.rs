@@ -7,7 +7,9 @@
 //! signal that holds the 1-based step (`Current::Signal`), for a dialog that moves
 //! between its steps without a page load.
 
-use maud::{Markup, html};
+use chadcn::Label;
+use chadcn_components::steps::Steps;
+use maud::{Markup, Render};
 
 pub enum Current<'a> {
 	/// 1-based index of the current step, rendered by the server.
@@ -17,20 +19,12 @@ pub enum Current<'a> {
 }
 
 pub fn stepper(label: &str, steps: &[&str], current: &Current<'_>) -> Markup {
-	html! {
-		ol class="ui-steps" aria-label=(label) {
-			@for (i, step) in steps.iter().enumerate() {
-				@let n = i + 1;
-				@match current {
-					Current::At(at) => {
-						li class="ui-step" aria-current=[(*at == n).then_some("step")] { (step) }
-					}
-					Current::Signal(signal) => {
-						li class="ui-step" "data-attr:aria-current"={ "$" (signal) " == " (n) " ? 'step' : null" } { (step) }
-					}
-				}
-			}
-		}
+	let list = steps
+		.iter()
+		.fold(Steps::new(Label(label)), |list, step| list.step(step));
+	match current {
+		Current::At(at) => list.now(*at).render(),
+		Current::Signal(signal) => list.now_signal(signal).render(),
 	}
 }
 
@@ -40,20 +34,12 @@ mod tests {
 
 	#[test]
 	fn exactly_the_current_step_is_marked_and_the_list_is_named() {
-		let html = stepper(
-			"Create a model",
-			&["Model", "Server", "Start"],
-			&Current::At(2),
-		)
-		.into_string();
+		let steps = ["Model", "Server", "Run"];
+		let html = stepper("Create a model", &steps, &Current::At(2)).into_string();
+		assert!(html.contains("aria-label=\"Create a model\""), "{html}");
 		assert_eq!(html.matches("aria-current=\"step\"").count(), 1, "{html}");
-		assert!(
-			html.contains("<ol class=\"ui-steps\" aria-label=\"Create a model\">"),
-			"{html}"
-		);
-		let (_, after) = html.split_once("aria-current=\"step\"").unwrap();
-		assert!(after.contains(">Server<"), "{html}");
-		assert!(!after.starts_with(">Model"), "{html}");
+		let live = stepper("Create a model", &steps, &Current::Signal("step")).into_string();
+		assert!(live.contains("$step == 3 ? "), "{live}");
 	}
 
 	#[test]

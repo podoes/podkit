@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <header class="ui-page-head">
 <div class="ui-page-title">
 <h1>Profile</h1>
@@ -7,62 +8,76 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pname&quot;:&quot;alice&quot;}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">You</h2>
-<p class="ui-card-sub">Teammates see your picture and name in the sidebar and the members list.</p>
+<h2 class="cn-card-title">You</h2>
+<p class="cn-card-text">Teammates see your picture and name in the sidebar and the members list.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form class="ui-avatar-field" method="post" action="/teams/1/account/avatar" enctype="multipart/form-data" data-signals="{_preview: '', _big: false}">
 <div class="ui-avatar-field-pic">
-<span class="ui-avatar ui-avatar-pic-host ui-avatar-lg" data-h="1" role="img" aria-label="alice">A</span>
-<img class="ui-avatar-pic ui-avatar-preview" alt="Preview of the new account picture" data-show="$_preview" data-attr:src="$_preview" style="display: none">
+<span data-ui="avatar" role="img" aria-label="alice" class="cn-avatar cn-avatar-lg" data-h="1">A</span>
+<img class="cn-avatar-pic ui-avatar-preview" alt="Preview of the new account picture" data-show="$_preview" data-attr:src="$_preview" style="display: none">
 </div>
 <div class="ui-avatar-field-body">
-<div class="ui-field-group">
-<label class="ui-label" for="account-picture">Image file</label>
+<div class="cn-field">
+<label class="cn-field cn-label" for="account-picture">Image file</label>
 <input id="account-picture" class="ui-file" type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required aria-describedby="account-picture-hint" data-on:change="const f = el.files[0]; $_big = !!f &amp;&amp; f.size &gt; 2097152; el.setCustomValidity($_big ? 'The picture is over 2 MB.' : ''); $_preview = f &amp;&amp; !$_big ? URL.createObjectURL(f) : ''">
-<p id="account-picture-hint" class="ui-hint">PNG, JPEG, WebP or GIF, up to 2 MB. It is cropped to a square.</p>
+<p id="account-picture-hint" class="cn-help">PNG, JPEG, WebP or GIF, up to 2 MB. It is cropped to a square.</p>
 </div>
 <div class="ui-form-actions">
-<button type="submit" class="ui-button ui-button-outline">Upload picture</button>
+<button type="submit" class="cn-button cn-button-secondary">Upload picture</button>
 </div>
 </div>
 </form>
-<form class="ui-pref-list" data-on:submit="evt.preventDefault(); @post('/teams/1/account')">
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="name" data-bind:pname>
-</label>
-<div class="ui-field-group">
-<label class="ui-label" for="account-email">Email</label>
-<input id="account-email" class="ui-field" type="email" readonly value="alice@example.com" aria-describedby="account-email-why">
-<p id="account-email-why" class="ui-hint">It is how you sign in. podkit cannot change it yet, because it has no way to confirm that a new address is yours.</p>
+<form class="ui-pref-list" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/account')">
+<div data-ui="input" class="cn-field">
+<label for="account-name" class="cn-label">Name</label>
+<input id="account-name" name="pname" type="text" autocomplete="name" required class="cn-input" maxlength="60" data-bind:pname>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {pname: $pname})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($pname !== $_initial.pname)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$pname !== $_initial.pname].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="account-email" class="cn-label">Email</label>
+<input id="account-email" name="email" type="email" value="alice@example.com" aria-describedby="account-email-help" class="cn-input" readonly>
+<p id="account-email-help" class="cn-help">It is how you sign in. podkit cannot change it yet, because it has no way to confirm that a new address is yours.</p>
+</div>
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$pname]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$pname = $_initial.pname; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$pname] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Appearance</h2>
-<p class="ui-card-sub">Follows your system by default. The choices are kept in this browser.</p>
+<h2 class="cn-card-title">Appearance</h2>
+<p class="cn-card-text">Follows your system by default. The choices are kept in this browser.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="ui-pref-list">
 <form method="post" action="/theme" class="ui-theme-opts" aria-label="Color theme">
 <button type="submit" name="theme" value="system" aria-pressed="true" class="ui-theme-opt">
@@ -80,22 +95,28 @@
 </form>
 <form method="post" action="/teams/1/account/preferences" class="ui-pref-list">
 <input type="hidden" name="back" value="account">
-<div class="ui-check-row">
-<input id="pref-motion" name="motion" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-motion-hint" data-on:change="el.form.submit()">
-<div>
-<label for="pref-motion" class="ui-check-title">Reduce motion</label>
-<small id="pref-motion-hint">On top of your system setting.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="pref-motion" name="motion" type="checkbox" role="switch" value="on" aria-describedby="pref-motion-help" class="cn-switch" data-on:change="el.form.submit()">
+<div class="cn-toggle-text">
+<label for="pref-motion" class="cn-label">Reduce motion</label>
+<p id="pref-motion-help" class="cn-help">On top of your system setting.</p>
 </div>
 </div>
-<div class="ui-check-row">
-<input id="pref-folded" name="folded" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-folded-hint" data-on:change="el.form.submit()">
-<div>
-<label for="pref-folded" class="ui-check-title">Start with the sidebar folded</label>
-<small id="pref-folded-hint">The sidebar's own button changes it too.</small>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="pref-folded" name="folded" type="checkbox" role="switch" value="on" aria-describedby="pref-folded-help" class="cn-switch" data-on:change="el.form.submit()">
+<div class="cn-toggle-text">
+<label for="pref-folded" class="cn-label">Start with the sidebar folded</label>
+<p id="pref-folded-help" class="cn-help">The sidebar's own button changes it too.</p>
+</div>
 </div>
 </div>
 <noscript>
-<button type="submit" class="ui-button ui-button-outline">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Save</span>
+</button>
 </noscript>
 </form>
 </div>
@@ -103,9 +124,11 @@
 </div>
 </div>
 </div>
+</div>
 </main>
 <!-- viewer: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <header class="ui-page-head">
 <div class="ui-page-title">
 <h1>Profile</h1>
@@ -114,62 +137,76 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pname&quot;:&quot;vera&quot;}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">You</h2>
-<p class="ui-card-sub">Teammates see your picture and name in the sidebar and the members list.</p>
+<h2 class="cn-card-title">You</h2>
+<p class="cn-card-text">Teammates see your picture and name in the sidebar and the members list.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form class="ui-avatar-field" method="post" action="/teams/1/account/avatar" enctype="multipart/form-data" data-signals="{_preview: '', _big: false}">
 <div class="ui-avatar-field-pic">
-<span class="ui-avatar ui-avatar-pic-host ui-avatar-lg" data-h="5" role="img" aria-label="vera">V</span>
-<img class="ui-avatar-pic ui-avatar-preview" alt="Preview of the new account picture" data-show="$_preview" data-attr:src="$_preview" style="display: none">
+<span data-ui="avatar" role="img" aria-label="vera" class="cn-avatar cn-avatar-lg" data-h="5">V</span>
+<img class="cn-avatar-pic ui-avatar-preview" alt="Preview of the new account picture" data-show="$_preview" data-attr:src="$_preview" style="display: none">
 </div>
 <div class="ui-avatar-field-body">
-<div class="ui-field-group">
-<label class="ui-label" for="account-picture">Image file</label>
+<div class="cn-field">
+<label class="cn-field cn-label" for="account-picture">Image file</label>
 <input id="account-picture" class="ui-file" type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required aria-describedby="account-picture-hint" data-on:change="const f = el.files[0]; $_big = !!f &amp;&amp; f.size &gt; 2097152; el.setCustomValidity($_big ? 'The picture is over 2 MB.' : ''); $_preview = f &amp;&amp; !$_big ? URL.createObjectURL(f) : ''">
-<p id="account-picture-hint" class="ui-hint">PNG, JPEG, WebP or GIF, up to 2 MB. It is cropped to a square.</p>
+<p id="account-picture-hint" class="cn-help">PNG, JPEG, WebP or GIF, up to 2 MB. It is cropped to a square.</p>
 </div>
 <div class="ui-form-actions">
-<button type="submit" class="ui-button ui-button-outline">Upload picture</button>
+<button type="submit" class="cn-button cn-button-secondary">Upload picture</button>
 </div>
 </div>
 </form>
-<form class="ui-pref-list" data-on:submit="evt.preventDefault(); @post('/teams/1/account')">
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="name" data-bind:pname>
-</label>
-<div class="ui-field-group">
-<label class="ui-label" for="account-email">Email</label>
-<input id="account-email" class="ui-field" type="email" readonly value="vera@example.com" aria-describedby="account-email-why">
-<p id="account-email-why" class="ui-hint">It is how you sign in. podkit cannot change it yet, because it has no way to confirm that a new address is yours.</p>
+<form class="ui-pref-list" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/account')">
+<div data-ui="input" class="cn-field">
+<label for="account-name" class="cn-label">Name</label>
+<input id="account-name" name="pname" type="text" autocomplete="name" required class="cn-input" maxlength="60" data-bind:pname>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {pname: $pname})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($pname !== $_initial.pname)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$pname !== $_initial.pname].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="account-email" class="cn-label">Email</label>
+<input id="account-email" name="email" type="email" value="vera@example.com" aria-describedby="account-email-help" class="cn-input" readonly>
+<p id="account-email-help" class="cn-help">It is how you sign in. podkit cannot change it yet, because it has no way to confirm that a new address is yours.</p>
+</div>
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$pname]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$pname = $_initial.pname; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$pname] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Appearance</h2>
-<p class="ui-card-sub">Follows your system by default. The choices are kept in this browser.</p>
+<h2 class="cn-card-title">Appearance</h2>
+<p class="cn-card-text">Follows your system by default. The choices are kept in this browser.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="ui-pref-list">
 <form method="post" action="/theme" class="ui-theme-opts" aria-label="Color theme">
 <button type="submit" name="theme" value="system" aria-pressed="true" class="ui-theme-opt">
@@ -187,22 +224,28 @@
 </form>
 <form method="post" action="/teams/1/account/preferences" class="ui-pref-list">
 <input type="hidden" name="back" value="account">
-<div class="ui-check-row">
-<input id="pref-motion" name="motion" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-motion-hint" data-on:change="el.form.submit()">
-<div>
-<label for="pref-motion" class="ui-check-title">Reduce motion</label>
-<small id="pref-motion-hint">On top of your system setting.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="pref-motion" name="motion" type="checkbox" role="switch" value="on" aria-describedby="pref-motion-help" class="cn-switch" data-on:change="el.form.submit()">
+<div class="cn-toggle-text">
+<label for="pref-motion" class="cn-label">Reduce motion</label>
+<p id="pref-motion-help" class="cn-help">On top of your system setting.</p>
 </div>
 </div>
-<div class="ui-check-row">
-<input id="pref-folded" name="folded" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-folded-hint" data-on:change="el.form.submit()">
-<div>
-<label for="pref-folded" class="ui-check-title">Start with the sidebar folded</label>
-<small id="pref-folded-hint">The sidebar's own button changes it too.</small>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="pref-folded" name="folded" type="checkbox" role="switch" value="on" aria-describedby="pref-folded-help" class="cn-switch" data-on:change="el.form.submit()">
+<div class="cn-toggle-text">
+<label for="pref-folded" class="cn-label">Start with the sidebar folded</label>
+<p id="pref-folded-help" class="cn-help">The sidebar's own button changes it too.</p>
+</div>
 </div>
 </div>
 <noscript>
-<button type="submit" class="ui-button ui-button-outline">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Save</span>
+</button>
 </noscript>
 </form>
 </div>
@@ -210,9 +253,11 @@
 </div>
 </div>
 </div>
+</div>
 </main>
 <!-- empty team: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <header class="ui-page-head">
 <div class="ui-page-title">
 <h1>Profile</h1>
@@ -221,62 +266,76 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pname&quot;:&quot;alice&quot;}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">You</h2>
-<p class="ui-card-sub">Teammates see your picture and name in the sidebar and the members list.</p>
+<h2 class="cn-card-title">You</h2>
+<p class="cn-card-text">Teammates see your picture and name in the sidebar and the members list.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form class="ui-avatar-field" method="post" action="/teams/4/account/avatar" enctype="multipart/form-data" data-signals="{_preview: '', _big: false}">
 <div class="ui-avatar-field-pic">
-<span class="ui-avatar ui-avatar-pic-host ui-avatar-lg" data-h="1" role="img" aria-label="alice">A</span>
-<img class="ui-avatar-pic ui-avatar-preview" alt="Preview of the new account picture" data-show="$_preview" data-attr:src="$_preview" style="display: none">
+<span data-ui="avatar" role="img" aria-label="alice" class="cn-avatar cn-avatar-lg" data-h="1">A</span>
+<img class="cn-avatar-pic ui-avatar-preview" alt="Preview of the new account picture" data-show="$_preview" data-attr:src="$_preview" style="display: none">
 </div>
 <div class="ui-avatar-field-body">
-<div class="ui-field-group">
-<label class="ui-label" for="account-picture">Image file</label>
+<div class="cn-field">
+<label class="cn-field cn-label" for="account-picture">Image file</label>
 <input id="account-picture" class="ui-file" type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required aria-describedby="account-picture-hint" data-on:change="const f = el.files[0]; $_big = !!f &amp;&amp; f.size &gt; 2097152; el.setCustomValidity($_big ? 'The picture is over 2 MB.' : ''); $_preview = f &amp;&amp; !$_big ? URL.createObjectURL(f) : ''">
-<p id="account-picture-hint" class="ui-hint">PNG, JPEG, WebP or GIF, up to 2 MB. It is cropped to a square.</p>
+<p id="account-picture-hint" class="cn-help">PNG, JPEG, WebP or GIF, up to 2 MB. It is cropped to a square.</p>
 </div>
 <div class="ui-form-actions">
-<button type="submit" class="ui-button ui-button-outline">Upload picture</button>
+<button type="submit" class="cn-button cn-button-secondary">Upload picture</button>
 </div>
 </div>
 </form>
-<form class="ui-pref-list" data-on:submit="evt.preventDefault(); @post('/teams/4/account')">
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="name" data-bind:pname>
-</label>
-<div class="ui-field-group">
-<label class="ui-label" for="account-email">Email</label>
-<input id="account-email" class="ui-field" type="email" readonly value="alice@example.com" aria-describedby="account-email-why">
-<p id="account-email-why" class="ui-hint">It is how you sign in. podkit cannot change it yet, because it has no way to confirm that a new address is yours.</p>
+<form class="ui-pref-list" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/account')">
+<div data-ui="input" class="cn-field">
+<label for="account-name" class="cn-label">Name</label>
+<input id="account-name" name="pname" type="text" autocomplete="name" required class="cn-input" maxlength="60" data-bind:pname>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {pname: $pname})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($pname !== $_initial.pname)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$pname !== $_initial.pname].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="account-email" class="cn-label">Email</label>
+<input id="account-email" name="email" type="email" value="alice@example.com" aria-describedby="account-email-help" class="cn-input" readonly>
+<p id="account-email-help" class="cn-help">It is how you sign in. podkit cannot change it yet, because it has no way to confirm that a new address is yours.</p>
+</div>
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$pname]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$pname = $_initial.pname; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$pname] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Appearance</h2>
-<p class="ui-card-sub">Follows your system by default. The choices are kept in this browser.</p>
+<h2 class="cn-card-title">Appearance</h2>
+<p class="cn-card-text">Follows your system by default. The choices are kept in this browser.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="ui-pref-list">
 <form method="post" action="/theme" class="ui-theme-opts" aria-label="Color theme">
 <button type="submit" name="theme" value="system" aria-pressed="true" class="ui-theme-opt">
@@ -294,24 +353,31 @@
 </form>
 <form method="post" action="/teams/4/account/preferences" class="ui-pref-list">
 <input type="hidden" name="back" value="account">
-<div class="ui-check-row">
-<input id="pref-motion" name="motion" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-motion-hint" data-on:change="el.form.submit()">
-<div>
-<label for="pref-motion" class="ui-check-title">Reduce motion</label>
-<small id="pref-motion-hint">On top of your system setting.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="pref-motion" name="motion" type="checkbox" role="switch" value="on" aria-describedby="pref-motion-help" class="cn-switch" data-on:change="el.form.submit()">
+<div class="cn-toggle-text">
+<label for="pref-motion" class="cn-label">Reduce motion</label>
+<p id="pref-motion-help" class="cn-help">On top of your system setting.</p>
 </div>
 </div>
-<div class="ui-check-row">
-<input id="pref-folded" name="folded" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-folded-hint" data-on:change="el.form.submit()">
-<div>
-<label for="pref-folded" class="ui-check-title">Start with the sidebar folded</label>
-<small id="pref-folded-hint">The sidebar's own button changes it too.</small>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="pref-folded" name="folded" type="checkbox" role="switch" value="on" aria-describedby="pref-folded-help" class="cn-switch" data-on:change="el.form.submit()">
+<div class="cn-toggle-text">
+<label for="pref-folded" class="cn-label">Start with the sidebar folded</label>
+<p id="pref-folded-help" class="cn-help">The sidebar's own button changes it too.</p>
+</div>
 </div>
 </div>
 <noscript>
-<button type="submit" class="ui-button ui-button-outline">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Save</span>
+</button>
 </noscript>
 </form>
+</div>
 </div>
 </div>
 </div>

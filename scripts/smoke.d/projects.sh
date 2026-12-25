@@ -38,7 +38,7 @@ section_applications() {
 	expect_page "$base/apps/$app" "Smoke app"
 	expect_page "$base/apps/$app" "$slug"
 	expect_absent "$secret" BEGIN "$keymark" "Webhook secret"
-	expect_page "$base/apps/$app/settings" "data-save-bar"
+	expect_page "$base/apps/$app/settings" 'data-ui="save-bar"'
 	expect_absent "$secret" BEGIN "$keymark"
 	expect_page "$base/apps/$app/settings" "Uses the key"
 

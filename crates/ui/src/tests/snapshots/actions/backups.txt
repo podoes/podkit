@@ -23,25 +23,27 @@ data: signals {"_error":"","_test":"You don't have permission to do that.","_tes
 ## back up now: /teams/1/projects/1/databases/1/backups -> 200
 event: datastar-patch-elements
 data: elements <div id="backup-section">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Backups</h2>
+<h2 class="cn-card-title">Backups</h2>
 </div>
-<div class="ui-card-action">
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups')" data-indicator:_starting data-attr:disabled="$_starting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
-<use href="/static/icons.svg?v=HASH#archive">
-</use>
-</svg>Back up now</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups')" data-indicator:_starting data-attr:disabled="$_starting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="20" height="5" x="2" y="3" rx="1" />
+<path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+<path d="M10 12h4" />
+</svg>
+<span>Back up now</span>
+</button>
 </div>
-</div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="backup-table-caption" id="backup-table">
-<table class="ui-table">
-<caption id="backup-table-caption" class="ui-visually-hidden">Backups of this database</caption>
+<div data-ui="table" id="backup-table" role="region" aria-label="Backups of this database" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Backups of this database</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -63,14 +65,10 @@ data: elements <div id="backup-section">
 </td>
 <td data-label="Status">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued</span>
 </div>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -83,27 +81,27 @@ data: elements <div id="backup-section">
 </td>
 <td data-label="Status">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 <p class="ui-cell-err">upload failed: 403</p>
 </div>
 </td>
-<td class="ui-table-act">
-<button id="backup-menu-2-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" command="toggle-popover" commandfor="backup-menu-2">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<td class="cn-table-act">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="backup-menu-2-trigger" popovertarget="backup-menu-2" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1" />
+<circle cx="19" cy="12" r="1" />
+<circle cx="5" cy="12" r="1" />
 </svg>
 </button>
-<div id="backup-menu-2" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="backup-menu-2-trigger">
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-backup-dialog" aria-haspopup="dialog" data-on:click="$backup_id = '2'; $_delete_label = 'DATE\u0020TIME UTC'; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<div id="backup-menu-2" role="menu" aria-labelledby="backup-menu-2-trigger" popover="auto" class="cn-menu">
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="delete-backup-dialog" class="cn-menu-item cn-menu-danger" aria-haspopup="dialog" data-on:click="$backup_id = '2'; $_delete_label = 'DATE\u0020TIME UTC'; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>Delete</button>
 </div>
 </div>
@@ -119,31 +117,31 @@ data: elements <div id="backup-section">
 </td>
 <td data-label="Status">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Succeeded</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Succeeded</span>
 </div>
 </td>
-<td class="ui-table-act">
-<button id="backup-menu-1-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" command="toggle-popover" commandfor="backup-menu-1">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<td class="cn-table-act">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="backup-menu-1-trigger" popovertarget="backup-menu-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1" />
+<circle cx="19" cy="12" r="1" />
+<circle cx="5" cy="12" r="1" />
 </svg>
 </button>
-<div id="backup-menu-1" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="backup-menu-1-trigger">
-<button type="button" class="ui-menu-item" command="show-modal" commandfor="restore-dialog" aria-haspopup="dialog" data-on:click="$restore_id = '1'; $confirm = ''; $_dialog_error = ''; $_restore_label = 'DATE\u0020TIME UTC'; el.commandForElement || document.getElementById('restore-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
-<use href="/static/icons.svg?v=HASH#rotate-ccw">
-</use>
+<div id="backup-menu-1" role="menu" aria-labelledby="backup-menu-1-trigger" popover="auto" class="cn-menu">
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="restore-dialog" class="cn-menu-item" aria-haspopup="dialog" data-on:click="$restore_id = '1'; $confirm = ''; $_dialog_error = ''; $_restore_label = 'DATE\u0020TIME UTC'; el.commandForElement || document.getElementById('restore-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+<path d="M3 3v5h5" />
 </svg>Restore</button>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-backup-dialog" aria-haspopup="dialog" data-on:click="$backup_id = '1'; $_delete_label = 'DATE\u0020TIME UTC,\uVERSION.0\u0020MB'; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="delete-backup-dialog" class="cn-menu-item cn-menu-danger" aria-haspopup="dialog" data-on:click="$backup_id = '1'; $_delete_label = 'DATE\u0020TIME UTC,\u00201.0\u0020MB'; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>Delete</button>
 </div>
 </div>
@@ -152,8 +150,9 @@ data: elements <div id="backup-section">
 </tbody>
 </table>
 </div>
-</div>
 <div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/databases/1/backups/list')">
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -170,25 +169,27 @@ data: signals {"_error":"redis backups are not supported"}
 ## history poll: /teams/1/projects/1/databases/1/backups/list -> 200
 event: datastar-patch-elements
 data: elements <div id="backup-section">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Backups</h2>
+<h2 class="cn-card-title">Backups</h2>
 </div>
-<div class="ui-card-action">
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups')" data-indicator:_starting data-attr:disabled="$_starting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
-<use href="/static/icons.svg?v=HASH#archive">
-</use>
-</svg>Back up now</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups')" data-indicator:_starting data-attr:disabled="$_starting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="20" height="5" x="2" y="3" rx="1" />
+<path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+<path d="M10 12h4" />
+</svg>
+<span>Back up now</span>
+</button>
 </div>
-</div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="backup-table-caption" id="backup-table">
-<table class="ui-table">
-<caption id="backup-table-caption" class="ui-visually-hidden">Backups of this database</caption>
+<div data-ui="table" id="backup-table" role="region" aria-label="Backups of this database" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Backups of this database</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -210,14 +211,10 @@ data: elements <div id="backup-section">
 </td>
 <td data-label="Status">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued</span>
 </div>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -230,27 +227,27 @@ data: elements <div id="backup-section">
 </td>
 <td data-label="Status">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 <p class="ui-cell-err">upload failed: 403</p>
 </div>
 </td>
-<td class="ui-table-act">
-<button id="backup-menu-2-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" command="toggle-popover" commandfor="backup-menu-2">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<td class="cn-table-act">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="backup-menu-2-trigger" popovertarget="backup-menu-2" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1" />
+<circle cx="19" cy="12" r="1" />
+<circle cx="5" cy="12" r="1" />
 </svg>
 </button>
-<div id="backup-menu-2" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="backup-menu-2-trigger">
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-backup-dialog" aria-haspopup="dialog" data-on:click="$backup_id = '2'; $_delete_label = 'DATE\u0020TIME UTC'; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<div id="backup-menu-2" role="menu" aria-labelledby="backup-menu-2-trigger" popover="auto" class="cn-menu">
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="delete-backup-dialog" class="cn-menu-item cn-menu-danger" aria-haspopup="dialog" data-on:click="$backup_id = '2'; $_delete_label = 'DATE\u0020TIME UTC'; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>Delete</button>
 </div>
 </div>
@@ -266,31 +263,31 @@ data: elements <div id="backup-section">
 </td>
 <td data-label="Status">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Succeeded</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Succeeded</span>
 </div>
 </td>
-<td class="ui-table-act">
-<button id="backup-menu-1-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" command="toggle-popover" commandfor="backup-menu-1">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<td class="cn-table-act">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="backup-menu-1-trigger" popovertarget="backup-menu-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1" />
+<circle cx="19" cy="12" r="1" />
+<circle cx="5" cy="12" r="1" />
 </svg>
 </button>
-<div id="backup-menu-1" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="backup-menu-1-trigger">
-<button type="button" class="ui-menu-item" command="show-modal" commandfor="restore-dialog" aria-haspopup="dialog" data-on:click="$restore_id = '1'; $confirm = ''; $_dialog_error = ''; $_restore_label = 'DATE\u0020TIME UTC'; el.commandForElement || document.getElementById('restore-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
-<use href="/static/icons.svg?v=HASH#rotate-ccw">
-</use>
+<div id="backup-menu-1" role="menu" aria-labelledby="backup-menu-1-trigger" popover="auto" class="cn-menu">
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="restore-dialog" class="cn-menu-item" aria-haspopup="dialog" data-on:click="$restore_id = '1'; $confirm = ''; $_dialog_error = ''; $_restore_label = 'DATE\u0020TIME UTC'; el.commandForElement || document.getElementById('restore-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+<path d="M3 3v5h5" />
 </svg>Restore</button>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-backup-dialog" aria-haspopup="dialog" data-on:click="$backup_id = '1'; $_delete_label = 'DATE\u0020TIME UTC,\uVERSION.0\u0020MB'; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="delete-backup-dialog" class="cn-menu-item cn-menu-danger" aria-haspopup="dialog" data-on:click="$backup_id = '1'; $_delete_label = 'DATE\u0020TIME UTC,\u00201.0\u0020MB'; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>Delete</button>
 </div>
 </div>
@@ -299,8 +296,9 @@ data: elements <div id="backup-section">
 </tbody>
 </table>
 </div>
-</div>
 <div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/databases/1/backups/list')">
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -355,20 +353,18 @@ data: signals {"_close":"restore-dialog","_dialog_error":"","confirm":"","restor
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast>
-<span class="ui-toast-ic ui-toast-ic-ok">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
+data: elements <div data-ui="toast" role="status" data-cn-timeout="6000" class="cn-toast cn-toast-success">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="m16 9-5.5 5.5L8 12"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">Restore queued. The database is overwritten when it runs.</p>
+<div class="cn-toast-text">
+<strong>Restore queued. The database is overwritten when it runs.</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>
@@ -382,25 +378,27 @@ data: signals {"_dialog_error":"You don't have permission to do that."}
 ## delete: /teams/1/projects/1/databases/1/backups/2/delete -> 200
 event: datastar-patch-elements
 data: elements <div id="backup-section">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Backups</h2>
+<h2 class="cn-card-title">Backups</h2>
 </div>
-<div class="ui-card-action">
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups')" data-indicator:_starting data-attr:disabled="$_starting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
-<use href="/static/icons.svg?v=HASH#archive">
-</use>
-</svg>Back up now</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups')" data-indicator:_starting data-attr:disabled="$_starting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="20" height="5" x="2" y="3" rx="1" />
+<path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+<path d="M10 12h4" />
+</svg>
+<span>Back up now</span>
+</button>
 </div>
-</div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="backup-table-caption" id="backup-table">
-<table class="ui-table">
-<caption id="backup-table-caption" class="ui-visually-hidden">Backups of this database</caption>
+<div data-ui="table" id="backup-table" role="region" aria-label="Backups of this database" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Backups of this database</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -422,14 +420,10 @@ data: elements <div id="backup-section">
 </td>
 <td data-label="Status">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued</span>
 </div>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -442,31 +436,31 @@ data: elements <div id="backup-section">
 </td>
 <td data-label="Status">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Succeeded</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Succeeded</span>
 </div>
 </td>
-<td class="ui-table-act">
-<button id="backup-menu-1-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" command="toggle-popover" commandfor="backup-menu-1">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<td class="cn-table-act">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="backup-menu-1-trigger" popovertarget="backup-menu-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1" />
+<circle cx="19" cy="12" r="1" />
+<circle cx="5" cy="12" r="1" />
 </svg>
 </button>
-<div id="backup-menu-1" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="backup-menu-1-trigger">
-<button type="button" class="ui-menu-item" command="show-modal" commandfor="restore-dialog" aria-haspopup="dialog" data-on:click="$restore_id = '1'; $confirm = ''; $_dialog_error = ''; $_restore_label = 'DATE\u0020TIME UTC'; el.commandForElement || document.getElementById('restore-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
-<use href="/static/icons.svg?v=HASH#rotate-ccw">
-</use>
+<div id="backup-menu-1" role="menu" aria-labelledby="backup-menu-1-trigger" popover="auto" class="cn-menu">
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="restore-dialog" class="cn-menu-item" aria-haspopup="dialog" data-on:click="$restore_id = '1'; $confirm = ''; $_dialog_error = ''; $_restore_label = 'DATE\u0020TIME UTC'; el.commandForElement || document.getElementById('restore-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+<path d="M3 3v5h5" />
 </svg>Restore</button>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-backup-dialog" aria-haspopup="dialog" data-on:click="$backup_id = '1'; $_delete_label = 'DATE\u0020TIME UTC,\uVERSION.0\u0020MB'; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="delete-backup-dialog" class="cn-menu-item cn-menu-danger" aria-haspopup="dialog" data-on:click="$backup_id = '1'; $_delete_label = 'DATE\u0020TIME UTC,\u00201.0\u0020MB'; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>Delete</button>
 </div>
 </div>
@@ -475,8 +469,9 @@ data: elements <div id="backup-section">
 </tbody>
 </table>
 </div>
-</div>
 <div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/databases/1/backups/list')">
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -487,20 +482,18 @@ data: signals {"_close":"delete-backup-dialog","_dialog_error":"","backup_id":""
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast>
-<span class="ui-toast-ic ui-toast-ic-ok">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
+data: elements <div data-ui="toast" role="status" data-cn-timeout="6000" class="cn-toast cn-toast-success">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="m16 9-5.5 5.5L8 12"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">Backup deleted</p>
+<div class="cn-toast-text">
+<strong>Backup deleted</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>
@@ -509,33 +502,30 @@ data: elements <div class="ui-toast" data-toast>
 ## drill run: /teams/1/projects/1/databases/1/backups/drills -> 200
 event: datastar-patch-elements
 data: elements <div id="drill-section">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Restore drills</h2>
-<p class="ui-card-sub">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
+<h2 class="cn-card-title">Restore drills</h2>
+<p class="cn-card-text">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
 </div>
-<div class="ui-card-action">
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups/drills')" data-indicator:_drilling data-attr:disabled="$_drilling || true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
-<use href="/static/icons.svg?v=HASH#rotate-ccw">
-</use>
-</svg>Run drill now</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups/drills')" data-indicator:_drilling data-attr:disabled="$_drilling || true">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+<path d="M3 3v5h5" />
+</svg>
+<span>Run drill now</span>
+</button>
 </div>
-</div>
-<p class="text-sm text-destructive" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
-<div class="ui-card-b">
 <dl class="ui-facts ui-facts-col" id="drill-last">
 <div>
 <dt>Last drill</dt>
 <dd>
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued</span>
 </div>
 </dd>
 </div>
@@ -552,9 +542,9 @@ data: elements <div id="drill-section">
 <dd>—</dd>
 </div>
 </dl>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="drill-table-caption" id="drill-table">
-<table class="ui-table">
-<caption id="drill-table-caption" class="ui-visually-hidden">Restore drills of this database</caption>
+<div data-ui="table" id="drill-table" role="region" aria-label="Restore drills of this database" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Restore drills of this database</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -580,11 +570,7 @@ data: elements <div id="drill-section">
 </td>
 <td data-label="Result">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued</span>
 </div>
 </td>
 </tr>
@@ -602,19 +588,16 @@ data: elements <div id="drill-section">
 </td>
 <td data-label="Result">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Passed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Passed</span>
 </div>
 </td>
 </tr>
 </tbody>
 </table>
 </div>
-</div>
 <div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/databases/1/backups/drills/list')">
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -625,20 +608,18 @@ data: signals {"_drill_error":""}
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast>
-<span class="ui-toast-ic ui-toast-ic-ok">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
+data: elements <div data-ui="toast" role="status" data-cn-timeout="6000" class="cn-toast cn-toast-success">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="m16 9-5.5 5.5L8 12"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">Restore drill queued. The database itself is not touched.</p>
+<div class="cn-toast-text">
+<strong>Restore drill queued. The database itself is not touched.</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>
@@ -652,33 +633,30 @@ data: signals {"_drill_error":"You don't have permission to do that."}
 ## drill poll: /teams/1/projects/1/databases/1/backups/drills/list -> 200
 event: datastar-patch-elements
 data: elements <div id="drill-section">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Restore drills</h2>
-<p class="ui-card-sub">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
+<h2 class="cn-card-title">Restore drills</h2>
+<p class="cn-card-text">A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched.</p>
 </div>
-<div class="ui-card-action">
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups/drills')" data-indicator:_drilling data-attr:disabled="$_drilling || true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
-<use href="/static/icons.svg?v=HASH#rotate-ccw">
-</use>
-</svg>Run drill now</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/databases/1/backups/drills')" data-indicator:_drilling data-attr:disabled="$_drilling || true">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+<path d="M3 3v5h5" />
+</svg>
+<span>Run drill now</span>
+</button>
 </div>
-</div>
-<p class="text-sm text-destructive" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<p class="cn-error" role="alert" data-show="$_drill_error" data-text="$_drill_error" style="display: none">
 </p>
-<div class="ui-card-b">
 <dl class="ui-facts ui-facts-col" id="drill-last">
 <div>
 <dt>Last drill</dt>
 <dd>
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued</span>
 </div>
 </dd>
 </div>
@@ -695,9 +673,9 @@ data: elements <div id="drill-section">
 <dd>—</dd>
 </div>
 </dl>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="drill-table-caption" id="drill-table">
-<table class="ui-table">
-<caption id="drill-table-caption" class="ui-visually-hidden">Restore drills of this database</caption>
+<div data-ui="table" id="drill-table" role="region" aria-label="Restore drills of this database" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Restore drills of this database</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -723,11 +701,7 @@ data: elements <div id="drill-section">
 </td>
 <td data-label="Result">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued</span>
 </div>
 </td>
 </tr>
@@ -745,19 +719,16 @@ data: elements <div id="drill-section">
 </td>
 <td data-label="Result">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Passed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Passed</span>
 </div>
 </td>
 </tr>
 </tbody>
 </table>
 </div>
-</div>
 <div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/databases/1/backups/drills/list')">
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -778,20 +749,18 @@ data: signals {"_drill_error":""}
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast>
-<span class="ui-toast-ic ui-toast-ic-ok">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
+data: elements <div data-ui="toast" role="status" data-cn-timeout="6000" class="cn-toast cn-toast-success">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="m16 9-5.5 5.5L8 12"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">Drill schedule saved</p>
+<div class="cn-toast-text">
+<strong>Drill schedule saved</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>

@@ -244,7 +244,7 @@ async fn the_sidebar_section_lists_only_what_the_role_reads(db: PgPool) {
 	revoke_permission(&db, role, "read", "ssh_key").await;
 	revoke_permission(&db, role, "read", "registry").await;
 	let listed = |body: &str, name: &str| {
-		body.contains(&format!("<span class=\"ui-nav-label\">{name}</span>"))
+		body.contains(&format!("<span class=\"cn-nav-text\">{name}</span>"))
 	};
 	// The server pages are tabs of Servers; the accounts they use are in the settings.
 	let (_, _, servers) = get_html(&app, &format!("/teams/{team}/servers"), Some(&cookie)).await;
@@ -584,8 +584,9 @@ async fn every_setup_step_renders_with_its_live_state(db: PgPool) {
 		assert_eq!(body.matches("<h1").count(), 1, "{slug}");
 		assert_eq!(body.matches("aria-current=\"step\"").count(), 1, "{slug}");
 		let main = page_main(&body);
-		assert_contains(main, "ui-steps");
-		assert_contains(main, &format!("{label}<span class=\"ui-tag"));
+		assert_contains(main, "cn-steps");
+		assert_contains(main, &format!("<h2 class=\"cn-card-title\">{label}</h2>"));
+		assert_contains(main, "data-ui=\"badge\"");
 		assert!(main.contains("Done") || main.contains("To do"), "{slug}");
 	}
 	let (_, _, body) = get_html(
@@ -624,7 +625,7 @@ async fn every_setup_step_renders_with_its_live_state(db: PgPool) {
 	assert_eq!(s, StatusCode::NOT_FOUND);
 	// With no step asked for, the first one still to do opens.
 	let (_, _, body) = get_html(&app, &setup_url(team), Some(&cookie)).await;
-	assert_contains(&body, "Proxy<span class=\"ui-tag");
+	assert_contains(&body, "<h2 class=\"cn-card-title\">Proxy</h2>");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]

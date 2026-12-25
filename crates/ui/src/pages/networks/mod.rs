@@ -15,19 +15,24 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, IconButton, Variant};
+use chadcn_components::choice::Switch;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::Input;
+use chadcn_components::icon as chad;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
+use super::servers::kit::{region_card, while_busy};
 use super::servers::{ServerTab, header as server_header};
-use crate::components::{
-	BUTTON_DANGER, BUTTON_OUTLINE, INPUT, LABEL, Size, Tone, Variant, badge, button_class, dialog,
-	dialog_cancel, dialog_open_button, empty_state, icon, table,
-};
+use crate::act;
+use crate::components::{Confirm, Tone, badge, empty_state, glyph, table};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
-use crate::sse::{self, js_string};
+use crate::sse;
 use crate::{error, pages::servers as server_pages};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{NetworkId, ServerId, TeamId};
@@ -36,9 +41,9 @@ use podkit_core::networks::{Member, ResourceKind};
 use podkit_core::servers::service as servers;
 use podkit_core::state::AppState;
 
-const NEW_DIALOG: &str = "new-network";
-const IMPORT_DIALOG: &str = "import-network";
-const MIGRATE_DIALOG: &str = "migrate-networks";
+const NEW_DIALOG: Id<'static> = Id::new("new-network");
+const IMPORT_DIALOG: Id<'static> = Id::new("import-network");
+const MIGRATE_DIALOG: Id<'static> = Id::new("migrate-networks");
 const SUGGESTIONS: &str = "importable-networks";
 
 pub fn router() -> Router<AppState> {
@@ -113,33 +118,38 @@ fn delete_dialog_id(network: NetworkId) -> String {
 
 fn delete_dialog(base: &str, view: &NetworkView) -> Markup {
 	let n = &view.network;
-	let post = format!("@post({})", js_string(&format!("{base}/{}/delete", n.id)));
-	dialog(
-		&delete_dialog_id(n.id),
-		&format!("Delete {}?", n.name),
-		None,
-		&html! {
-			div class="flex flex-col gap-3" {
-				@if view.members.is_empty() {
-					p {
-						@if n.imported {
-							"podkit forgets this network. The network itself stays on the server."
-						} @else {
-							"The network is removed from the server."
-						}
+	let id = delete_dialog_id(n.id);
+	let title = format!("Delete {}?", n.name);
+	let post = act::post(&format!("{base}/{}/delete", n.id));
+	Confirm::new(&id, &title, "Delete network", post)
+		.keep("Cancel")
+		.quiet()
+		.busy("_busy")
+		.stacked()
+		.body(html! {
+			@if view.members.is_empty() {
+				p {
+					@if n.imported {
+						"podkit forgets this network. The network itself stays on the server."
+					} @else {
+						"The network is removed from the server."
 					}
-				} @else {
-					p { "Detach the resources on it first: " (view.members.len()) " still " @if view.members.len() == 1 { "is" } @else { "are" } " on this network." }
 				}
-				p class="text-sm text-destructive" role="alert" "data-show"="$_error" "data-text"="$_error" style="display: none" {}
+			} @else {
+				p { "Detach the resources on it first: " (view.members.len()) " still " @if view.members.len() == 1 { "is" } @else { "are" } " on this network." }
 			}
-		},
-		&html! {
-			form method="dialog" { button class=(BUTTON_OUTLINE) autofocus { "Cancel" } }
-			button type="button" class=(BUTTON_DANGER) "data-on:click"=(post)
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Delete network" }
-		},
-	)
+		})
+		.error("_error")
+		.render()
+}
+
+fn delete_button(view: &NetworkView) -> Markup {
+	let id = delete_dialog_id(view.network.id);
+	let label = format!("Delete {}", view.network.name);
+	IconButton::new(Label(&label), chad::TRASH)
+		.variant(Variant::Ghost)
+		.opens(Id::new(&id))
+		.render()
 }
 
 fn list(ctx: &TeamCtx, base: &str, views: &[NetworkView], can_update: bool) -> Markup {
@@ -158,33 +168,30 @@ fn list(ctx: &TeamCtx, base: &str, views: &[NetworkView], can_update: bool) -> M
 				kind_tag(v),
 				egress_tag(n.internal),
 				members_cell(team, v),
-				html! {
-					@if can_update && n.is_user() {
-						(dialog_open_button(
-							&delete_dialog_id(n.id),
-							&button_class(Variant::Ghost, Size::Icon),
-							&html! { (icon("trash-2")) span class="sr-only" { "Delete " (n.name) } },
-						))
-					}
-				},
+				html! { @if can_update && n.is_user() { (delete_button(v)) } },
 			]
 		})
 		.collect();
+	let body = if views.is_empty() {
+		empty_state(
+			"network",
+			"No networks on this server yet.",
+			Some(
+				"A network appears here with the first deploy of an environment, or when you create one.",
+			),
+			None,
+		)
+	} else {
+		table(
+			"networks-table",
+			"Networks on this server",
+			&["Network", "Kind", "Outbound", "Used by", ""],
+			&rows,
+		)
+	};
 	html! {
-		section id="network-list" class="ui-card" aria-labelledby="networks-title" {
-			div class="ui-card-h" { h2 id="networks-title" class="ui-card-title" { "Networks" } }
-			@if views.is_empty() {
-				(empty_state(
-					"network",
-					"No networks on this server yet.",
-					Some("A network appears here with the first deploy of an environment, or when you create one."),
-					None,
-				))
-			} @else {
-				div class="ui-card-b" {
-					(table("networks-table", "Networks on this server", &["Network", "Kind", "Outbound", "Used by", ""], &rows))
-				}
-			}
+		div id="network-list" {
+			(region_card("Networks").body(body))
 			@if can_update {
 				@for v in views.iter().filter(|v| v.network.is_user()) { (delete_dialog(base, v)) }
 			}
@@ -193,87 +200,88 @@ fn list(ctx: &TeamCtx, base: &str, views: &[NetworkView], can_update: bool) -> M
 }
 
 fn new_dialog(base: &str) -> Markup {
-	let create = format!("evt.preventDefault(); @post({})", js_string(base));
-	dialog(
-		NEW_DIALOG,
-		"New network",
-		Some("Resources you attach to it reach each other by name, across environments."),
-		&html! {
-			form id="new-network-form" class="flex flex-col gap-4" "data-on:submit"=(create) {
-				div class="ui-field-group" {
-					label for="net-name" class=(LABEL) { "Name" }
-					input id="net-name" class=(INPUT) type="text" required maxlength="60" autocomplete="off" autofocus "data-bind:net_name";
-				}
-				div class="ui-check-row" {
-					input id="net-internal" type="checkbox" switch role="switch" class="ui-switch" "data-bind:net_internal";
-					div {
-						label for="net-internal" class="ui-check-title" { "No outbound access" }
-						small { "Containers on it can reach each other and nothing outside the server." }
-					}
-				}
+	let create = act::submit(base);
+	Dialog::new(NEW_DIALOG, "New network")
+		.description("Resources you attach to it reach each other by name, across environments.")
+		.body(html! {
+			form id="new-network-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(create) {
+				(Input::new(Label("Name"), "net_name")
+					.id("net-name")
+					.required()
+					.autocomplete("off")
+					.attr("maxlength", 60)
+					.flag("autofocus")
+					.flag("data-bind:net_name"))
+				(Switch::new(Label("No outbound access"), "net_internal")
+					.id("net-internal")
+					.help("Containers on it can reach each other and nothing outside the server.")
+					.flag("data-bind:net_internal"))
 				(form_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="new-network-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create network" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(NEW_DIALOG))
+			(while_busy(Button::new("Create network")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "new-network-form")))
+		})
+		.render()
 }
 
 fn import_dialog(base: &str, suggestions: &[String]) -> Markup {
-	let import = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/import"))
-	);
-	dialog(
-		IMPORT_DIALOG,
-		"Import a network",
-		Some("Use a Podman network that already exists on this server. podkit never removes it."),
-		&html! {
-			form id="import-network-form" class="flex flex-col gap-4" "data-on:submit"=(import) {
-				div class="ui-field-group" {
-					label for="import-name" class=(LABEL) { "Podman network name" }
-					input id="import-name" class=(INPUT) type="text" required autocomplete="off" spellcheck="false"
-						list=(SUGGESTIONS) autofocus "data-bind:import_name";
-					datalist id=(SUGGESTIONS) {
-						@for name in suggestions { option value=(name) {} }
-					}
-					@if suggestions.is_empty() {
-						small class="text-xs text-muted-foreground" { "No unmanaged networks were found. Type a name to check one." }
-					}
+	let import = act::submit(&format!("{base}/import"));
+	let mut name = Input::new(Label("Podman network name"), "import_name")
+		.id("import-name")
+		.required()
+		.autocomplete("off")
+		.attr("spellcheck", "false")
+		.attr("list", SUGGESTIONS)
+		.flag("autofocus")
+		.flag("data-bind:import_name");
+	if suggestions.is_empty() {
+		name = name.help("No unmanaged networks were found. Type a name to check one.");
+	}
+	Dialog::new(IMPORT_DIALOG, "Import a network")
+		.description(
+			"Use a Podman network that already exists on this server. podkit never removes it.",
+		)
+		.body(html! {
+			form id="import-network-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(import) {
+				(name)
+				datalist id=(SUGGESTIONS) {
+					@for name in suggestions { option value=(name) {} }
 				}
 				(form_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="import-network-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Import network" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(IMPORT_DIALOG))
+			(while_busy(Button::new("Import network")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "import-network-form")))
+		})
+		.render()
 }
 
 fn migrate_dialog(base: &str) -> Markup {
-	let post = format!("@post({})", js_string(&format!("{base}/migrate")));
-	dialog(
-		MIGRATE_DIALOG,
-		"Migrate this server's networks?",
-		None,
-		&html! {
+	let post = act::post(&format!("{base}/migrate"));
+	Dialog::new(MIGRATE_DIALOG, "Migrate this server's networks?")
+		.body(html! {
 			div class="flex flex-col gap-3" {
 				p { "Moves every running app, database and model from the shared " code { "podkit" } " network onto its environment's own network, without restarting it. Compose stacks move on their next deploy." }
 				p class="text-sm text-muted-foreground" { "Do this once after upgrading. Anything left behind moves on its next deploy anyway." }
 				(form_error())
 			}
-		},
-		&html! {
-			form method="dialog" { button class=(BUTTON_OUTLINE) autofocus { "Cancel" } }
-			button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Migrate networks" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(MIGRATE_DIALOG).flag("autofocus"))
+			(while_busy(Button::new("Migrate networks")
+				.variant(Variant::Primary)
+				.attr("data-on:click", &post)))
+		})
+		.render()
 }
 
 async fn page(
@@ -311,9 +319,9 @@ async fn page(
 
 	let actions = html! {
 		@if can_update {
-			(dialog_open_button(MIGRATE_DIALOG, &button_class(Variant::Outline, Size::Md), &html! { (icon("refresh-cw")) "Migrate" }))
-			(dialog_open_button(IMPORT_DIALOG, &button_class(Variant::Outline, Size::Md), &html! { (icon("download")) "Import" }))
-			(dialog_open_button(NEW_DIALOG, &button_class(Variant::Default, Size::Md), &html! { (icon("plus")) "New network" }))
+			(Button::new("Migrate").icon(glyph("refresh-cw")).opens(MIGRATE_DIALOG))
+			(Button::new("Import").icon(glyph("download")).opens(IMPORT_DIALOG))
+			(Button::new("New network").variant(Variant::Primary).icon(chad::PLUS).opens(NEW_DIALOG))
 		}
 	};
 	let mut crumbs = server_pages::crumbs(&ctx);

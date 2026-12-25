@@ -9,8 +9,13 @@ use axum::extract::{DefaultBodyLimit, Multipart, Path, Query, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::{Input, InputKind, SelectField};
+use chadcn_components::file_drop::FileDrop;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use proto::bucket::MAX_OBJECT_BYTES;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -18,8 +23,7 @@ use time::OffsetDateTime;
 
 use super::in_env::InEnv;
 use crate::components::{
-	BannerKind, INPUT, LABEL, SELECT, Size, Variant, button_class, card, card_content,
-	card_section, copy_field, icon, notice, progress, radio_card, radio_cards, table,
+	BannerKind, copy_field, glyph, icon, notice, progress, radio_card, radio_cards, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -98,44 +102,51 @@ pub(crate) fn rows(team: TeamId, project: ProjectId, shown: &[&Bucket]) -> Marku
 	}
 }
 
+/// A one-line text field bound to `signal`, with nothing completed or corrected.
+fn text_input<'a>(label: &'a str, signal: &'a str) -> Input<'a> {
+	Input::new(Label(label), signal)
+		.autocomplete("off")
+		.attr("spellcheck", "false")
+		.attr("data-bind", signal)
+}
+
 /// Where the bucket's data goes: a new volume, or one that nothing mounts.
 fn data_fields(offers: &[Offer], servers: &[Server], free: &[volumes::Summary]) -> Markup {
+	let sources: Vec<(String, String)> = offers
+		.iter()
+		.filter(|o| !o.read_only)
+		.map(|o| (o.id.to_string(), format!("{} on {}", o.name, o.server)))
+		.collect();
+	let source = sources.iter().fold(
+		SelectField::new(Label("Volume source"), "bk_source")
+			.option("", "Podman volumes on the server")
+			.help("Optional. Sources an admin registered."),
+		|select, (value, text)| select.option(value, text),
+	);
+	let server_ids: Vec<String> = servers.iter().map(|x| x.id.0.to_string()).collect();
+	let server = server_ids.iter().zip(servers).fold(
+		SelectField::new(Label("Server"), "bk_server"),
+		|select, (value, x)| select.option(value, &x.name),
+	);
+	let volume_ids: Vec<String> = free.iter().map(|v| v.volume.id.to_string()).collect();
+	let volume = volume_ids.iter().zip(free).fold(
+		SelectField::new(Label("Volume"), "bk_volume").option("", "Choose a volume"),
+		|select, (value, v)| select.option(value, &v.volume.label),
+	);
 	html! {
 		(radio_cards("Data lives on", &html! {
 			(radio_card("data", "new", "A new volume", Some("Created with the bucket."), true, Some("bk_data")))
 			(radio_card("data", "existing", "An existing volume", Some("One that nothing else mounts."), false, Some("bk_data")))
 		}))
 		div class="flex flex-col gap-4" data-show="$bk_data === 'new'" {
-			label class=(LABEL) {
-				"Volume source"
-				select class=(SELECT) "data-bind"="bk_source" {
-					button type="button" { selectedcontent {} }
-					option value="" { "Podman volumes on the server" }
-					@for o in offers {
-						@if !o.read_only { option value=(o.id.to_string()) { (o.name) " on " (o.server) } }
-					}
-				}
-				span class="ui-hint" { "Optional. Sources an admin registered." }
-			}
-			label class=(LABEL) data-show="$bk_source === ''" {
-				"Server"
-				select class=(SELECT) "data-bind"="bk_server" {
-					button type="button" { selectedcontent {} }
-					@for server in servers { option value=(server.id.0.to_string()) { (server.name) } }
-				}
-			}
-			label class=(LABEL) data-show="$bk_source !== ''" style="display: none" {
-				"Folder in the source"
-				input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" "data-bind"="bk_subpath";
+			(source.attr("data-bind", "bk_source"))
+			div data-show="$bk_source === ''" { (server.attr("data-bind", "bk_server")) }
+			div data-show="$bk_source !== ''" style="display: none" {
+				(text_input("Folder in the source", "bk_subpath").class("font-mono"))
 			}
 		}
-		label class=(LABEL) data-show="$bk_data === 'existing'" style="display: none" {
-			"Volume"
-			select class=(SELECT) "data-bind"="bk_volume" {
-				button type="button" { selectedcontent {} }
-				option value="" { "Choose a volume" }
-				@for v in free { option value=(v.volume.id.to_string()) { (v.volume.label) } }
-			}
+		div data-show="$bk_data === 'existing'" style="display: none" {
+			(volume.attr("data-bind", "bk_volume"))
 		}
 	}
 }
@@ -186,43 +197,58 @@ async fn new_page(
 		"bk_server": servers.first().map(|x| x.id.0.to_string()).unwrap_or_default(),
 		"bk_source": "", "bk_subpath": "", "bk_volume": "",
 	});
+	let form = html! {
+		form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
+			(text_input("Name", "bk_name")
+				.required()
+				.placeholder("media")
+				.help(html! { "Lowercase letters, digits and hyphens. Also the bucket name applications see in " code { "S3_BUCKET" } "." })
+				.attr("minlength", 3)
+				.attr("maxlength", 63)
+				.attr("pattern", "[a-z0-9][a-z0-9\\-]*[a-z0-9]")
+				.attr("autocapitalize", "off"))
+			fieldset class="ui-later-size" {
+				legend { "Size limit" }
+				div class="ui-bare" {
+					(Input::new(Label("Size limit"), "bk_size")
+						.kind(InputKind::Number)
+						.required()
+						.attr("min", 1)
+						.attr("data-bind", "bk_size"))
+				}
+				div class="ui-bare" {
+					(SelectField::new(Label("Unit"), "bk_unit")
+						.option("MB", "MB")
+						.option("GB", "GB")
+						.option("TB", "TB")
+						.selected("GB")
+						.attr("data-bind", "bk_unit"))
+				}
+				p class="cn-help" { "The engine refuses uploads beyond it. It counts in full against the team's disk quota." }
+			}
+			(data_fields(&offers, &servers, &free))
+			(notice(
+				BannerKind::Info,
+				&html! { "Private by default: reachable only on the network of " (at.env.name) ". Public access is turned on later, from the bucket's page." },
+				None,
+			))
+			(form_error())
+			div class="flex justify-end gap-2" {
+				(Button::link("Cancel", &base))
+				(Button::new("Create bucket")
+					.variant(Variant::Primary)
+					.submit()
+					.flag("data-indicator:_busy")
+					.attr("data-attr:disabled", "$_busy"))
+			}
+		}
+	};
 	let body = html! {
 		div class="ui-later-sheet" data-signals=(signals.to_string()) {
-			(card(&html! {
-				(card_section("New storage bucket", Some("S3-compatible storage in a container of its own, with its data on a volume."), None))
-				(card_content(&html! {
-					form class="flex flex-col gap-4" "data-on:submit"=(post) {
-						label class=(LABEL) {
-							"Name"
-							input class=(INPUT) type="text" required minlength="3" maxlength="63" pattern="[a-z0-9][a-z0-9\\-]*[a-z0-9]" placeholder="media" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind"="bk_name";
-							span class="ui-hint" { "Lowercase letters, digits and hyphens. Also the bucket name applications see in " code { "S3_BUCKET" } "." }
-						}
-						fieldset class="ui-later-size" {
-							legend { "Size limit" }
-							input class=(INPUT) type="number" required min="1" aria-label="Size limit" "data-bind"="bk_size";
-							select class=(SELECT) aria-label="Unit" "data-bind"="bk_unit" {
-								button type="button" { selectedcontent {} }
-								option value="MB" { "MB" }
-								option value="GB" { "GB" }
-								option value="TB" { "TB" }
-							}
-							span class="ui-hint" { "The engine refuses uploads beyond it. It counts in full against the team's disk quota." }
-						}
-						(data_fields(&offers, &servers, &free))
-						(notice(
-							BannerKind::Info,
-							&html! { "Private by default: reachable only on the network of " (at.env.name) ". Public access is turned on later, from the bucket's page." },
-							None,
-						))
-						(form_error())
-						div class="flex justify-end gap-2" {
-							a class=(button_class(Variant::Outline, Size::Md)) href=(base) { "Cancel" }
-							button type="submit" class=(button_class(Variant::Default, Size::Md))
-								"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create bucket" }
-						}
-					}
-				}))
-			}))
+			(Card::new()
+				.title("New storage bucket")
+				.description("S3-compatible storage in a container of its own, with its data on a volume.")
+				.body(form))
 		}
 	};
 	Ok(at.page(&ctx, "New storage bucket", "New bucket", &body))
@@ -314,17 +340,21 @@ async fn load(
 	Ok((project, found))
 }
 
-fn action_button(label: &str, icon_name: &str, post: &str, confirm: Option<&str>) -> Markup {
+fn action_button(
+	label: &str,
+	icon_name: &'static str,
+	post: &str,
+	confirm: Option<&str>,
+) -> Markup {
 	let send = format!("@post({})", js_string(post));
 	let click = match confirm {
 		Some(ask) => format!("if (confirm({})) {send}", js_string(ask)),
 		None => send,
 	};
-	html! {
-		button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(click) {
-			(icon(icon_name)) (label)
-		}
-	}
+	Button::new(label)
+		.icon(glyph(icon_name))
+		.attr("data-on:click", click)
+		.render()
 }
 
 /// The head, the status message and the space used: what moves while a job runs.
@@ -343,7 +373,7 @@ fn status_region(ctx: &TeamCtx, project: ProjectId, detail: &Detail) -> Markup {
 			}
 		}
 		@if ctx.perms.can(Action::Create, Resource::Backup) && ctx.perms.can(Action::Update, Resource::Bucket) {
-			a class=(button_class(Variant::Outline, Size::Md)) href="#bk-backup" { (icon("download")) "Use as backup target" }
+			(Button::link("Use as backup target", "#bk-backup").icon(glyph("download")))
 		}
 	};
 	let limit = i64::from(bucket.size_limit_mb) * 1024 * 1024;
@@ -378,16 +408,16 @@ fn status_region(ctx: &TeamCtx, project: ProjectId, detail: &Detail) -> Markup {
 			@if !detail.needs_redeploy.is_empty() {
 				(notice(BannerKind::Warning, &html! { "Redeploy " (detail.needs_redeploy.join(", ")) ": the running deployment does not have the current values." }, None))
 			}
-			(card(&html! {
-				(card_section("Space", Some("The limit is enforced by the engine and counts in full against the team's disk quota."), None))
-				(card_content(&html! {
+			(Card::new()
+				.title("Space")
+				.description("The limit is enforced by the engine and counts in full against the team's disk quota.")
+				.body(html! {
 					@if bucket.used_bytes.is_some() {
 						(progress("Space used", percent, &format!("{} used", bucket.space())))
 					} @else {
-						p class="ui-hint" { "Limit " (bucket.space()) ". The use shows once the bucket has been asked." }
+						p class="cn-help" { "Limit " (bucket.space()) ". The use shows once the bucket has been asked." }
 					}
 				}))
-			}))
 			(crate::status::poll(&format!("{base}/status"), in_flight))
 		}
 	}
@@ -410,12 +440,11 @@ async fn status(
 
 /// `#bk-vars`: the variables, with the keys only when `revealed` holds them.
 fn variables_table(
-	ctx: &TeamCtx,
+	can: bool,
 	base: &str,
 	bucket: &Bucket,
 	revealed: Option<&[(&str, String)]>,
 ) -> Markup {
-	let can = ctx.perms.can(Action::Update, Resource::Bucket);
 	let shown = |field: &str| -> Option<String> {
 		if let Some(all) = revealed {
 			return all
@@ -437,22 +466,26 @@ fn variables_table(
 				@if let Some(value) = shown(field) {
 					(copy_field(&format!("bk-{field}"), field, &value))
 				} @else {
-					div class="ui-field-group" {
-						span class=(LABEL) { (field) }
+					div class="cn-field" {
+						span class="text-sm font-medium" { (field) }
 						span class="ui-mono" { "••••••••••••••••" span class="ui-visually-hidden" { " hidden" } }
 					}
 				}
 			}
-			p class="ui-hint" {
+			p class="cn-help" {
 				"Applications of the environment read these with " code { "${{bucket." (bucket.name) ".<NAME>}}" }
 				", over a Variable link on the canvas. " (FIELDS.iter().filter(|f| is_secret(f)).count()) " of them are secret."
 			}
 			@if can {
 				div {
 					@if revealed.is_some() {
-						button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(format!("@get({})", js_string(&format!("{base}/hide")))) { (icon("eye-off")) "Hide keys" }
+						(Button::new("Hide keys")
+							.icon(glyph("eye-off"))
+							.attr("data-on:click", format_args!("@get({})", js_string(&format!("{base}/hide")))))
 					} @else {
-						button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(format!("@post({})", js_string(&format!("{base}/reveal")))) { (icon("eye")) "Reveal keys" }
+						(Button::new("Reveal keys")
+							.icon(glyph("eye"))
+							.attr("data-on:click", format_args!("@post({})", js_string(&format!("{base}/reveal")))))
 					}
 				}
 			}
@@ -470,7 +503,7 @@ async fn reveal(
 		let values = buckets::reveal(&s, user, team, project, id).await?;
 		let detail = buckets::get(&s, user, team, project, id).await?;
 		Ok::<_, ServerError>(variables_table(
-			&ctx,
+			ctx.perms.can(Action::Update, Resource::Bucket),
 			&url(team, project, id),
 			&detail.bucket,
 			Some(&values),
@@ -491,7 +524,7 @@ async fn hide(
 ) -> Response {
 	match buckets::get(&s, ctx.user.id, ctx.team.id, project, id).await {
 		Ok(detail) => sse::patch(&variables_table(
-			&ctx,
+			ctx.perms.can(Action::Update, Resource::Bucket),
 			&url(ctx.team.id, project, id),
 			&detail.bucket,
 			None,
@@ -518,18 +551,20 @@ fn keys_card(ctx: &TeamCtx, base: &str, project: ProjectId, detail: &Detail) -> 
 		html! { (relative_text(detail.bucket.keys_at, OffsetDateTime::now_utc())) },
 		users,
 	]];
-	card(&html! {
-		(card_section("Keys", Some("One pair per bucket, generated by podkit."), None))
-		(card_content(&html! {
-			div class="flex flex-col gap-4" {
-				(table("bucket-keys", "Keys of this bucket", &["Key pair", "Created", "Used by"], &rows))
-				p class="ui-hint" { "Rotating makes a new pair. The old pair stops working at once; applications that refer to the keys get the new ones when you redeploy them." }
-				@if ctx.perms.can(Action::Update, Resource::Bucket) {
-					div { (action_button("Rotate keys", "refresh-cw", &format!("{base}/rotate"), Some("Rotate the keys? The old pair stops working at once, and applications fail until they are redeployed."))) }
-				}
+	let body = html! {
+		div class="flex flex-col gap-4" {
+			(table("bucket-keys", "Keys of this bucket", &["Key pair", "Created", "Used by"], &rows))
+			p class="cn-help" { "Rotating makes a new pair. The old pair stops working at once; applications that refer to the keys get the new ones when you redeploy them." }
+			@if ctx.perms.can(Action::Update, Resource::Bucket) {
+				div { (action_button("Rotate keys", "refresh-cw", &format!("{base}/rotate"), Some("Rotate the keys? The old pair stops working at once, and applications fail until they are redeployed."))) }
 			}
-		}))
-	})
+		}
+	};
+	Card::new()
+		.title("Keys")
+		.description("One pair per bucket, generated by podkit.")
+		.body(body)
+		.render()
 }
 
 fn public_card(ctx: &TeamCtx, base: &str, bucket: &Bucket) -> Markup {
@@ -539,9 +574,7 @@ fn public_card(ctx: &TeamCtx, base: &str, bucket: &Bucket) -> Markup {
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/public"))
 	);
-	card(&html! {
-		(card_section("Public access", None, None))
-		(card_content(&html! {
+	let body = html! {
 			div class="flex flex-col gap-4" {
 				(notice(
 					BannerKind::Warning,
@@ -549,26 +582,27 @@ fn public_card(ctx: &TeamCtx, base: &str, bucket: &Bucket) -> Markup {
 					None,
 				))
 				@if can {
-					form class="flex flex-col gap-4" "data-on:submit"=(save) {
+					form class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
 						(radio_cards("What is public", &html! {
 							(radio_card("public", "off", "Nothing", Some("Only the environment's applications reach it."), bucket.public == Public::Off, Some("bk_public")))
 							(radio_card("public", "read", "Anonymous read on a prefix", Some("Everything else stays private."), bucket.public == Public::Read, Some("bk_public")))
 							(radio_card("public", "api", "The whole S3 API", Some("Clients outside podkit use the keys."), bucket.public == Public::Api, Some("bk_public")))
 						}))
 						div class="ui-later-row" data-show="$bk_public !== 'off'" {
-							label class=(LABEL) data-show="$bk_public === 'read'" {
-								"Prefix"
-								input class={ (INPUT) " font-mono" } type="text" maxlength="128" placeholder="public/" autocomplete="off" spellcheck="false" "data-bind"="bk_prefix";
+							div data-show="$bk_public === 'read'" {
+								(text_input("Prefix", "bk_prefix")
+									.placeholder("public/")
+									.class("font-mono")
+									.attr("maxlength", 128))
 							}
-							label class=(LABEL) {
-								"Domain"
-								input class=(INPUT) type="text" maxlength="253" placeholder="files.example.com" autocomplete="off" spellcheck="false" "data-bind"="bk_domain";
-							}
+							(text_input("Domain", "bk_domain")
+								.placeholder("files.example.com")
+								.attr("maxlength", 253))
 						}
-						div class="flex justify-end" { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Save" } }
+						div class="flex justify-end" { (Button::new("Save").submit()) }
 					}
 				} @else {
-					p class="ui-hint" {
+					p class="cn-help" {
 						@match bucket.public {
 							Public::Off => "Off.",
 							Public::Api => "The whole S3 API is public.",
@@ -577,8 +611,8 @@ fn public_card(ctx: &TeamCtx, base: &str, bucket: &Bucket) -> Markup {
 					}
 				}
 			}
-		}))
-	})
+	};
+	Card::new().title("Public access").body(body).render()
 }
 
 fn objects_card(ctx: &TeamCtx, base: &str, bucket: &Bucket) -> Markup {
@@ -587,35 +621,42 @@ fn objects_card(ctx: &TeamCtx, base: &str, bucket: &Bucket) -> Markup {
 		"evt.preventDefault(); @get({})",
 		js_string(&format!("{base}/objects"))
 	);
-	card(&html! {
-		(card_section("Objects", Some("Small files only, up to 25 MB. Large transfers need an S3 client."), None))
-		(card_content(&html! {
+	let body = html! {
 			@if running {
 				div class="flex flex-col gap-4" {
 					@if ctx.perms.can(Action::Update, Resource::Bucket) {
-						form class="ui-later-inline ui-later-inline-wrap" method="post" action={ (base) "/objects/upload" } enctype="multipart/form-data" {
-							label class=(LABEL) {
-								"Into folder"
-								input class={ (INPUT) " font-mono" } type="text" name="folder" placeholder="public" autocomplete="off" spellcheck="false";
-							}
-							label class=(LABEL) { "File" input class=(INPUT) type="file" name="file" required; }
-							button type="submit" class=(button_class(Variant::Outline, Size::Md)) { (icon("upload")) "Upload" }
+						form class="flex flex-col gap-3" method="post" action={ (base) "/objects/upload" } enctype="multipart/form-data" {
+							(Input::new(Label("Into folder"), "folder")
+								.autocomplete("off")
+								.placeholder("public")
+								.class("font-mono")
+								.attr("spellcheck", "false"))
+							(FileDrop::new(Label("Drop a file here"), "file").required())
+							div class="flex justify-end" { (Button::new("Upload").icon(glyph("upload")).submit()) }
 						}
 					}
-					form class="ui-later-inline" "data-on:submit"=(list) {
-						input class={ (INPUT) " font-mono" } type="text" aria-label="Keys that start with" placeholder="Keys that start with" autocomplete="off" spellcheck="false" "data-bind"="bk_list";
-						button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "List" }
+					form class="ui-later-inline" method="post" "data-on:submit"=(list) {
+						div class="ui-bare" {
+							(text_input("Keys that start with", "bk_list")
+								.placeholder("Keys that start with")
+								.class("font-mono"))
+						}
+						(Button::new("List").submit())
 					}
 					(form_error())
 					div id="bk-objects" "data-init"=(format!("@get({})", js_string(&format!("{base}/objects")))) {
-						p class="ui-hint" { "Asking the bucket…" }
+						p class="cn-help" { "Asking the bucket…" }
 					}
 				}
 			} @else {
 				p class="ui-lede" { "Objects are listed while the bucket runs." }
 			}
-		}))
-	})
+	};
+	Card::new()
+		.title("Objects")
+		.description("Small files only, up to 25 MB. Large transfers need an S3 client.")
+		.body(body)
+		.render()
 }
 
 fn size_text(bytes: u64) -> String {
@@ -637,20 +678,22 @@ fn with_key(path: &str, key: &str) -> String {
 	format!("{path}?key={query}")
 }
 
-fn objects_list(ctx: &TeamCtx, base: &str, page: &Page) -> Markup {
-	let can = ctx.perms.can(Action::Update, Resource::Bucket);
+fn objects_list(can: bool, base: &str, page: &Page) -> Markup {
 	let now = OffsetDateTime::now_utc();
 	let rows: Vec<Vec<Markup>> = page
 		.objects
 		.iter()
 		.map(|o| {
-			let modified = OffsetDateTime::parse(&o.modified, &time::format_description::well_known::Rfc3339)
-				.map_or_else(|_| o.modified.clone(), |at| relative_text(at, now));
+			let modified =
+				OffsetDateTime::parse(&o.modified, &time::format_description::well_known::Rfc3339)
+					.map_or_else(|_| o.modified.clone(), |at| relative_text(at, now));
 			let delete = format!(
 				"if (confirm({})) @post({})",
 				js_string(&format!("Delete {}?", o.key)),
 				js_string(&with_key(&format!("{base}/objects/delete"), &o.key))
 			);
+			let download = with_key(&format!("{base}/objects/download"), &o.key);
+			let hidden_key = || html! { span class="sr-only" { " " (o.key) } };
 			vec![
 				html! { span class="ui-mono break-all" { (o.key) } },
 				html! { (size_text(o.size)) },
@@ -658,16 +701,20 @@ fn objects_list(ctx: &TeamCtx, base: &str, page: &Page) -> Markup {
 				html! {
 					div class="flex gap-1 justify-end" {
 						@if usize::try_from(o.size).is_ok_and(|n| n <= MAX_OBJECT_BYTES) {
-							a class=(button_class(Variant::Ghost, Size::Sm)) href=(with_key(&format!("{base}/objects/download"), &o.key)) download {
-								"Download" span class="sr-only" { " " (o.key) }
-							}
+							(Button::link("Download", &download)
+								.variant(Variant::Ghost)
+								.size(Size::Small)
+								.flag("download")
+								.trailing(hidden_key()))
 						} @else {
-							span class="ui-hint" { "Too large here, use an S3 client" }
+							span class="cn-help" { "Too large here, use an S3 client" }
 						}
 						@if can {
-							button type="button" class=(button_class(Variant::Ghost, Size::Sm)) "data-on:click"=(delete) {
-								"Delete" span class="sr-only" { " " (o.key) }
-							}
+							(Button::new("Delete")
+								.variant(Variant::Ghost)
+								.size(Size::Small)
+								.attr("data-on:click", delete)
+								.trailing(hidden_key()))
 						}
 					}
 				},
@@ -683,7 +730,11 @@ fn objects_list(ctx: &TeamCtx, base: &str, page: &Page) -> Markup {
 			}
 			@if let Some(next) = &page.next {
 				@let query: String = url::form_urlencoded::byte_serialize(next.as_bytes()).collect();
-				div { button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(format!("@get({})", js_string(&format!("{base}/objects?after={query}")))) { "Next page" } }
+				div {
+					(Button::new("Next page")
+						.size(Size::Small)
+						.attr("data-on:click", format_args!("@get({})", js_string(&format!("{base}/objects?after={query}")))))
+				}
 			}
 		}
 	}
@@ -719,11 +770,15 @@ async fn objects(
 	)
 	.await
 	{
-		Ok(page) => sse::patch(&objects_list(&ctx, &url(ctx.team.id, project, id), &page))
-			.and(sse::signals(&json!({ "_error": "" })))
-			.into_response(),
+		Ok(page) => sse::patch(&objects_list(
+			ctx.perms.can(Action::Update, Resource::Bucket),
+			&url(ctx.team.id, project, id),
+			&page,
+		))
+		.and(sse::signals(&json!({ "_error": "" })))
+		.into_response(),
 		Err(e) => sse::patch(&html! {
-			div id="bk-objects" { p class="ui-error" role="alert" { (error::message(&e)) } }
+			div id="bk-objects" { p class="cn-error" role="alert" { (error::message(&e)) } }
 		})
 		.into_response(),
 	}
@@ -807,9 +862,7 @@ fn backup_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/backup-target"))
 	);
-	card(&html! {
-		(card_section("Use as backup target", Some("An S3 destination pointing at the bucket, with a key of its own, ready for backup schedules."), None))
-		(card_content(&html! {
+	let body = html! {
 			div class="flex flex-col gap-4" id="bk-backup" {
 				@for target in &detail.backup_targets {
 					p {
@@ -826,20 +879,29 @@ fn backup_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 					None,
 				))
 				@if can && bucket.public == Public::Api {
-					form class="ui-later-inline ui-later-inline-wrap" "data-on:submit"=(create) {
-						label class=(LABEL) {
-							"Target name"
-							input class=(INPUT) type="text" required maxlength="60" autocomplete="off" "data-bind"="bk_target";
-						}
-						button type="submit" class=(button_class(Variant::Outline, Size::Md))
-							"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create target" }
+					form class="ui-later-inline ui-later-inline-wrap" method="post" "data-on:submit"=(create) {
+						(Input::new(Label("Target name"), "bk_target")
+							.required()
+							.autocomplete("off")
+							.attr("maxlength", 60)
+							.attr("data-bind", "bk_target"))
+						(Button::new("Create target")
+							.submit()
+							.flag("data-indicator:_busy")
+							.attr("data-attr:disabled", "$_busy"))
 					}
 				} @else if can {
-					p class="ui-hint" { "podkit reaches storage at an address outside this machine. Turn on public access to the whole S3 API first." }
+					p class="cn-help" { "podkit reaches storage at an address outside this machine. Turn on public access to the whole S3 API first." }
 				}
 			}
-		}))
-	})
+	};
+	Card::new()
+		.title("Use as backup target")
+		.description(
+			"An S3 destination pointing at the bucket, with a key of its own, ready for backup schedules.",
+		)
+		.body(body)
+		.render()
 }
 
 fn danger_card(base: &str, detail: &Detail) -> Markup {
@@ -854,30 +916,26 @@ fn danger_card(base: &str, detail: &Detail) -> Markup {
 		js_string(&format!("Delete the bucket {name} AND all its data?")),
 		js_string(&format!("{base}/delete"))
 	);
-	html! {
-		div class="ui-danger-zone" {
-			(card(&html! {
-				(card_section("Danger zone", None, None))
-				(card_content(&html! {
-					form class="flex flex-col gap-4" "data-on:submit"=(delete) {
-						p class="max-w-prose text-sm text-muted-foreground" {
-							"Deleting removes the bucket, its container and its keys. The data volume "
-							b { (detail.volume) } " is kept as a standalone volume."
-							@if kept { " It cannot be deleted while something refers to it." }
-						}
-						label class=(LABEL) {
-							"Also delete the data: type " (name)
-							input class=(INPUT) type="text" autocomplete="off" spellcheck="false" "data-bind"="bk_confirm";
-						}
-						div {
-							button type="submit" class=(button_class(Variant::Destructive, Size::Md)) disabled[kept] {
-								(icon("trash-2")) "Delete bucket"
-							}
-						}
-					}
-				}))
-			}))
+	let confirm = format!("Also delete the data: type {name}");
+	let form = html! {
+		form class="flex flex-col gap-4" method="post" "data-on:submit"=(delete) {
+			p class="max-w-prose text-sm text-muted-foreground" {
+				"Deleting removes the bucket, its container and its keys. The data volume "
+				b { (detail.volume) } " is kept as a standalone volume."
+				@if kept { " It cannot be deleted while something refers to it." }
+			}
+			(text_input(&confirm, "bk_confirm"))
+			div {
+				(Button::new("Delete bucket")
+					.variant(Variant::DangerSolid)
+					.icon(glyph("trash-2"))
+					.submit()
+					.disabled(kept))
+			}
 		}
+	};
+	html! {
+		div class="ui-danger-zone" { (Card::new().title("Danger zone").body(form)) }
 	}
 }
 
@@ -901,10 +959,10 @@ async fn page(
 	let body = html! {
 		div class="ui-wide flex flex-col gap-6" data-signals=(signals.to_string()) {
 			(status_region(&ctx, project.id, &detail))
-			(card(&html! {
-				(card_section("Connection variables", Some("Keys are shown only after Reveal."), None))
-				(card_content(&variables_table(&ctx, &base, bucket, None)))
-			}))
+			(Card::new()
+				.title("Connection variables")
+				.description("Keys are shown only after Reveal.")
+				.body(variables_table(ctx.perms.can(Action::Update, Resource::Bucket), &base, bucket, None)))
 			div class="ui-grid-2" {
 				(keys_card(&ctx, &base, project.id, &detail))
 				(public_card(&ctx, &base, bucket))

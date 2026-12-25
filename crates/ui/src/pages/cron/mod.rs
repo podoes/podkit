@@ -85,10 +85,7 @@ pub(super) fn run_dot(status: RunStatus) -> Markup {
 fn last_cell(task: &TaskView, now: OffsetDateTime) -> Markup {
 	html! {
 		@if !task.task.enabled {
-			span class="ui-badge" data-status="stopped" {
-				span class="ui-dot" aria-hidden="true" {}
-				span { "Paused" }
-			}
+			(crate::components::keyed_mark("stopped", "Paused"))
 		} @else if let Some(run) = &task.last_run {
 			@if let (RunStatus::Running, Some(start)) = (run.status, run.started_at) {
 				(chrome::dot(shape(run.status), &format!("Running {}", duration_text((now - start).whole_seconds().max(0)))))
@@ -173,11 +170,11 @@ pub(super) fn task_table<'a>(
 				html! { a class="ui-link font-medium" href=(href) { (t.task.name) } },
 				html! {
 					(app_cell(ctx.team.id, t))
-					@if let Some(project) = project { p class="ui-hint" { (project) } }
+					@if let Some(project) = project { p class="cn-help" { (project) } }
 				},
 				html! {
 					code { (t.task.schedule) }
-					p class="ui-hint" { (t.task.timezone) }
+					p class="cn-help" { (t.task.timezone) }
 				},
 				last_cell(t, now),
 				next_cell(t, now),

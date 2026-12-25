@@ -7,9 +7,7 @@ const podkit = (window.podkit ||= {});
 
 /* ---- Toasts ---------------------------------------------------------------------------------------- */
 
-const SHOWN_FOR = 6000;
 const region = d.getElementById("toasts");
-const timers = new WeakMap();
 
 /* A modal dialog makes everything outside it inert, so while one is open the region lives inside it.
    It is a manual popover, shown after the dialog, so it is above it in the top layer. */
@@ -27,50 +25,16 @@ const place = (again) => {
 /* The stack never covers a save bar: it sits above one that is at the bottom of the window. */
 const lift = () => {
 	if (!region?.childElementCount) return;
-	const bar = d.querySelector(".ui-save-bar[data-dirty]")?.getBoundingClientRect();
+	const bar = d.querySelector(".cn-save-bar[data-dirty]")?.getBoundingClientRect();
 	region.style.bottom = bar && bar.top < innerHeight && bar.bottom > innerHeight / 2 ? `${innerHeight - bar.top + 8}px` : "";
 };
 
-const leave = (toast) => {
-	const t = timers.get(toast);
-	clearTimeout(t?.id);
-	toast.remove();
-};
-const run = (toast) => {
-	const t = timers.get(toast);
-	if (!t || toast.matches(":hover, :focus-within")) return;
-	clearTimeout(t.id);
-	t.from = Date.now();
-	t.id = setTimeout(() => leave(toast), t.left);
-};
-const pause = (toast) => {
-	const t = timers.get(toast);
-	if (!t?.id) return;
-	clearTimeout(t.id);
-	t.left = Math.max(1000, t.left - (Date.now() - t.from));
-	t.id = 0;
-};
-/* An error stays until it is dismissed. */
-const watch = (toast) => {
-	if (timers.has(toast) || toast.getAttribute("role") === "alert") return;
-	timers.set(toast, { left: SHOWN_FOR, from: 0, id: 0 });
-	run(toast);
-};
-const toastOf = (e) => (e.target instanceof Element ? e.target.closest("#toasts [data-toast]") : null);
-for (const [on, off] of [["pointerover", "pointerout"], ["focusin", "focusout"]]) {
-	d.addEventListener(on, (e) => toastOf(e) && pause(toastOf(e)));
-	d.addEventListener(off, (e) => {
-		const toast = toastOf(e);
-		if (toast && !toast.contains(e.relatedTarget)) setTimeout(() => run(toast));
-	});
-}
-
+/* How long a toast stays is chadcn's `toast.js`. */
 if (region) {
 	new MutationObserver((records) => {
-		const added = records.flatMap((r) => [...r.addedNodes]).filter((n) => n instanceof HTMLElement && n.matches("[data-toast]"));
+		const added = records.flatMap((r) => [...r.addedNodes]).filter((n) => n instanceof HTMLElement && n.matches(".cn-toast"));
 		if (!added.length) return;
-		added.forEach(watch);
-		while (region.childElementCount > 4) leave(region.firstElementChild);
+		while (region.childElementCount > 4) region.firstElementChild.remove();
 		place(true);
 		lift();
 	}).observe(region, { childList: true });
@@ -78,7 +42,6 @@ if (region) {
 	const carried = sessionStorage.getItem("podkit:toasts");
 	sessionStorage.removeItem("podkit:toasts");
 	if (carried && !region.childElementCount) region.innerHTML = carried;
-	[...region.children].forEach(watch);
 	place();
 
 	new MutationObserver((records) => {
@@ -93,7 +56,7 @@ if (region) {
 
 /* A toast made here, for what only the browser knows. Same markup as components::toast. */
 const failed = (title, text) => {
-	if (!region || [...region.querySelectorAll(".ui-toast-text")].some((p) => p.textContent === text)) return;
+	if (!region || [...region.querySelectorAll(".cn-toast-text span")].some((p) => p.textContent === text)) return;
 	const sprite = d.querySelector('svg use[href*="/static/icons.svg"]')?.getAttribute("href").split("#")[0];
 	const el = (tag, cls, ...kids) => {
 		const e = d.createElement(tag);
@@ -103,22 +66,22 @@ const failed = (title, text) => {
 	};
 	const icon = (name) => {
 		const ns = "http://www.w3.org/2000/svg", svg = d.createElementNS(ns, "svg"), use = d.createElementNS(ns, "use");
-		svg.setAttribute("class", "ui-icon");
+		svg.setAttribute("class", "cn-icon");
 		svg.setAttribute("aria-hidden", "true");
 		if (sprite) use.setAttribute("href", `${sprite}#${name}`);
 		svg.append(use);
 		return svg;
 	};
-	const x = el("button", "ui-toast-x", icon("x"));
+	const x = el("button", "cn-button cn-button-ghost cn-button-square cn-button-sm", icon("x"));
+	x.dataset.cnDismiss = "";
 	x.type = "button";
 	x.setAttribute("aria-label", "Dismiss");
-	const toast = el("div", "ui-toast",
-		el("span", "ui-toast-ic ui-toast-ic-err", icon("triangle-alert")),
-		el("div", "ui-toast-body", el("p", "ui-toast-title", title), el("p", "ui-toast-text", text)),
+	const toast = el("div", "cn-toast cn-toast-danger",
+		icon("circle-alert"),
+		el("div", "cn-toast-text", el("strong", "", title), el("span", "", text)),
 		x);
-	toast.dataset.toast = "";
+	toast.dataset.ui = "toast";
 	toast.setAttribute("role", "alert");
-	x.onclick = () => toast.remove();
 	region.append(toast);
 	return toast;
 };
@@ -205,7 +168,7 @@ window.fetch = async (input, init) => {
 
 /* ---- A control that is working --------------------------------------------------------------------- */
 
-const CONTROL = 'button, [role="button"], a.ui-button';
+const CONTROL = 'button, [role="button"], a.cn-button';
 const working = new Map();
 let submitted = null;
 addEventListener("submit", (e) => (submitted = e.submitter), true);
@@ -218,7 +181,10 @@ const control = (el) => {
 };
 /* The label in the present tense, where the button gives one. */
 const relabel = (b) => {
-	const text = [...b.childNodes].reverse().find((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+	const words = (n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim();
+	// chadcn's button keeps its label in a span of its own.
+	const label = b.matches(".cn-button") && b.querySelector(":scope > span");
+	const text = [...(label || b).childNodes].reverse().find(words);
 	if (!b.dataset.busyLabel || !text) return () => {};
 	const was = text.textContent;
 	text.textContent = b.dataset.busyLabel;

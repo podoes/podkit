@@ -9,14 +9,16 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
-use maud::{Markup, html};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, IconButton};
+use chadcn_components::card::Card;
+use chadcn_components::disclosure::Disclosure;
+use chadcn_components::field::Input;
+use maud::{Markup, Render, html};
 use serde_json::json;
 
 use super::{Tab, copy_row, database_url, engine_label, forbid_unless_allowed};
-use crate::components::{
-	BUTTON_OUTLINE, INPUT, LABEL, Size, Variant, button_class, card, card_content, card_section,
-	icon,
-};
+use crate::components::{glyph, signal_error};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -40,15 +42,18 @@ pub fn router() -> Router<AppState> {
 fn masked(base: &str) -> Markup {
 	let reveal = format!("@post({})", js_string(&format!("{base}/reveal")));
 	html! {
-		div id="db-secret" class="ui-field-group" {
-			label for="db-password" class=(LABEL) { "Password" }
+		div id="db-secret" class="cn-field" {
 			div class="ui-copy" {
-				input id="db-password" class=(INPUT) type="text" readonly value="••••••••••••••••" tabindex="-1";
-				button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(reveal)
-					aria-label="Reveal password and URLs"
-					"data-indicator:_revealing" "data-attr:disabled"="$_revealing" { (icon("eye")) }
+				(Input::new(Label("Password"), "db-password")
+					.value("••••••••••••••••")
+					.flag("readonly")
+					.attr("tabindex", -1))
+				(IconButton::new(Label("Reveal password and URLs"), glyph("eye"))
+					.attr("data-on:click", reveal)
+					.flag("data-indicator:_revealing")
+					.attr("data-attr:disabled", "$_revealing"))
 			}
-			p class="ui-error" role="alert" "data-show"="$_reveal_error" "data-text"="$_reveal_error" style="display: none" {}
+			(signal_error("_reveal_error"))
 		}
 	}
 }
@@ -57,9 +62,12 @@ fn masked(base: &str) -> Markup {
 /// into the page.
 fn urls_masked() -> Markup {
 	html! {
-		div id="db-urls" class="ui-field-group" {
-			input class=(INPUT) type="text" readonly value="••••••••••••••••••••••••" tabindex="-1" aria-label="Connection string (hidden)";
-			p class="ui-hint" { "The connection strings carry the password, so they appear only after you reveal it." }
+		div id="db-urls" class="ui-bare" {
+			(Input::new(Label("Connection string (hidden)"), "db-url")
+				.value("••••••••••••••••••••••••")
+				.help("The connection strings carry the password, so they appear only after you reveal it.")
+				.flag("readonly")
+				.attr("tabindex", -1))
 		}
 	}
 }
@@ -84,49 +92,48 @@ async fn connection_page(
 pub(super) fn card_of(info: Option<&ConnectionInfo>, database: &Database, base: &str) -> Markup {
 	let engine = database.engine;
 	let keyed = engine != EngineKind::Redis;
-	card(&html! {
-		(card_section("Connection strings", None, None))
-		(card_content(&html! {
-			div class="ui-field-group" {
+	let body = html! {
+		div class="flex flex-col gap-5" {
+			div class="cn-field" {
 				p class="text-sm font-medium" { "Direct (apps, migrations, admin)" }
 				(urls_masked())
 				@if let Some(info) = info {
-					p class="ui-hint" { "Straight to " (engine_label(engine)) ", port " (info.port) "." }
+					p class="cn-help" { "Straight to " (engine_label(engine)) ", port " (info.port) "." }
 				}
 			}
 			(masked(base))
 			@if engine == EngineKind::Postgres {
-				div class="ui-field-group" {
+				div class="cn-field" {
 					p class="text-sm font-medium" { "Pooled (apps)" }
 					@if let Some((_, port)) = info.and_then(|i| i.pooled.as_ref()) {
-						p class="ui-hint" {
+						p class="cn-help" {
 							"Through PgBouncer, port " (port) ". Reference it as "
 							code { "${{db." (database.name) ".pooled_url}}" } "."
 						}
 					} @else {
-						p class="ui-hint" { "Turn connection pooling on to get a second string." }
+						p class="cn-help" { "Turn connection pooling on to get a second string." }
 					}
 				}
 			}
 			@if let Some(info) = info {
-				details class="ui-disclosure" {
-					summary { "Host, port and user" }
-					div class="ui-field-group mt-3" {
+				(Disclosure::new(Label("Host, port and user"), html! {
+					div class="cn-field" {
 						(internal_rows(info, keyed))
 						@if let Some((host, port)) = &info.public {
 							(copy_row("Public address", &format!("{host}:{port}")))
 						} @else {
-							p class="ui-hint" {
+							p class="cn-help" {
 								"Not published. Set a public port under "
 								a class="ui-link" href={ (base) "/settings" } { "Settings" }
 								" to reach it from outside the server."
 							}
 						}
 					}
-				}
+				}))
 			}
-		}))
-	})
+		}
+	};
+	Card::new().title("Connection strings").body(body).render()
 }
 
 fn internal_rows(info: &ConnectionInfo, keyed: bool) -> Markup {
@@ -180,15 +187,13 @@ async fn reveal(
 		))
 	);
 	let secret = html! {
-		div id="db-secret" class="ui-field-group" {
+		div id="db-secret" class="cn-field" {
 			(copy_row("Password", &connection.password))
-			div {
-				button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(hide) { (icon("eye-off")) "Hide" }
-			}
+			div { (Button::new("Hide").icon(glyph("eye-off")).attr("data-on:click", hide)) }
 		}
 	};
 	let urls = html! {
-		div id="db-urls" class="ui-field-group" {
+		div id="db-urls" class="cn-field" {
 			(copy_row("Internal URL", &connection.internal_url))
 			@if let Some(public) = &connection.public_url {
 				(copy_row("Public URL", public))

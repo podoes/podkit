@@ -6,16 +6,17 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::choice::Switch;
+use chadcn_components::field::SelectField;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{AppPath, app_url, refusals, saved_slot};
-use crate::components::{
-	LABEL, SELECT, Size, Variant, card, card_content, card_section, later_controls, link_button,
-	save_bar_in, save_bar_saved_in, soon_tag,
-};
+use super::{AppPath, app_url, refusals, saved_slot, titled};
+use crate::components::{later_controls, save_bar_in, save_bar_saved, soon_tag};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -41,14 +42,13 @@ fn card_for(base: &str, view: &View, server: &str, can_update: bool) -> Markup {
 	// Empty, not `off`: that is what an unchecked box with a value sends.
 	let mode = if view.mode == Mode::Auto { "auto" } else { "" };
 	let signals = json!({ "failover_mode": mode, "_failover_error": "" }).to_string();
+	let switch_label = format!("Start it on another server if {server} goes down");
 	let body = html! {
-		(card_content(&html! {
 			div class="flex flex-col gap-4" {
 				@if can_update {
-					div class="ui-check-row" {
-						input id="failover-on" type="checkbox" switch role="switch" class="ui-switch" value="auto" "data-bind:failover_mode";
-						label for="failover-on" class="ui-check-title" { "Start it on another server if " (server) " goes down" }
-					}
+					(Switch::new(Label(&switch_label), "failover-on")
+						.value("auto")
+						.flag("data-bind:failover_mode"))
 				} @else {
 					p class="text-sm" {
 						@if view.mode == Mode::Auto { "It starts on another server when its server is down." }
@@ -56,15 +56,14 @@ fn card_for(base: &str, view: &View, server: &str, can_update: bool) -> Markup {
 					}
 				}
 				(later_controls("standby", &html! {
-					label class=(LABEL) {
-						span class="flex items-center gap-2" { "Standby server" (soon_tag()) }
-						select class=(SELECT) { option { "Any healthy server of the environment's pool" } }
-					}
+					(SelectField::new(Label("Standby server"), "standby_server")
+						.option("", "Any healthy server of the environment's pool")
+						.help(soon_tag()))
 				}))
 				@if view.mode == Mode::Off {
 					(refusals("It cannot be turned on yet", &view.refusals))
 					@if view.refusals.iter().any(|r| r.contains("volume")) {
-						div { (link_button(Variant::Outline, Size::Sm, &format!("{base}/volumes"), &html! { "Volumes" })) }
+						div { (Button::link("Volumes", &format!("{base}/volumes")).size(Size::Small)) }
 					}
 				}
 				@if let Some(attempt) = &view.attempt {
@@ -82,23 +81,22 @@ fn card_for(base: &str, view: &View, server: &str, can_update: bool) -> Markup {
 					 Databases and applications with volumes are never moved."
 				}
 			}
-		}))
 	};
-	let head = card_section(
+	let card = titled(
 		"Failover",
 		Some(
 			"Start the application on another server of the environment's pool when its server is down.",
 		),
-		None,
+		body,
 	);
 	html! {
 		@if can_update {
-			form class="flex flex-col gap-6" data-signals=(signals) "data-on:submit"=(save) {
-				(card(&html! { (head) (body) }))
+			form class="flex flex-col gap-6" data-signals=(signals) method="post" "data-on:submit"=(save) {
+				(card)
 				(save_bar_in("failover", &["failover_mode"]))
 			}
 		} @else {
-			(card(&html! { (head) (body) }))
+			(card)
 		}
 	}
 }
@@ -138,7 +136,7 @@ async fn set(
 	match podkit_core::failover::set(&s, ctx.user.id, ctx.team.id, project, app, mode).await {
 		Ok(_) => sse::patch(&saved_slot(&ctx, &app_url(ctx.team.id, project, app), true))
 			.and(sse::signals(&json!({ "_failover_error": "" })))
-			.and(save_bar_saved_in("failover"))
+			.and(save_bar_saved())
 			.and(sse::toast("Settings saved"))
 			.into_response(),
 		Err(e) => sse::signals(&json!({ "_failover_error": error::message(&e) })).into_response(),

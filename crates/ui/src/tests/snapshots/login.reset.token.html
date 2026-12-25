@@ -37,23 +37,25 @@
 <h1 id="auth-t">Choose a new password</h1>
 <p class="ui-lede">For alice@example.com. You will be signed out everywhere.</p>
 </div>
-<form class="ui-auth-form" data-show="!$_done" data-on:submit="evt.preventDefault(); @post(window.location.pathname)">
-<div class="ui-field-group">
-<label class="ui-label" for="rp-pw">New password</label>
-<div class="ui-pw">
-<input id="rp-pw" class="ui-field" type="password" autocomplete="new-password" required autofocus minlength="8" data-bind:password>
-<button type="button" class="ui-pw-btn" aria-label="Show password" aria-pressed="false" data-on:click="const i = el.previousElementSibling; const show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.setAttribute('aria-pressed', show); el.setAttribute('aria-label', show ? 'Hide password' : 'Show password')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
-<use href="/static/icons.svg?v=HASH#eye">
-</use>
+<form class="ui-auth-form" method="post" data-show="!$_done" data-on:submit="evt.preventDefault(); @post(window.location.pathname)">
+<div data-ui="password" class="cn-field">
+<label for="rp-pw" class="cn-label">New password</label>
+<div class="cn-password">
+<input id="rp-pw" name="password" type="password" autocomplete="new-password" aria-describedby="rp-pw-help" required class="cn-input" minlength="8" autofocus data-bind:password>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
 </svg>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye-off">
-<use href="/static/icons.svg?v=HASH#eye-off">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
 </svg>
 </button>
 </div>
-<p class="ui-hint">At least 8 characters. A passphrase works well.</p>
+<p id="rp-pw-help" class="cn-help">At least 8 characters. A passphrase works well.</p>
 </div>
 <div class="ui-strength">
 <div class="ui-strength-head">
@@ -66,20 +68,24 @@
 </span>
 </div>
 </div>
-<div class="ui-field-group">
-<label class="ui-label" for="rp-confirm">Repeat it</label>
-<div class="ui-pw">
-<input id="rp-confirm" class="ui-field" type="password" autocomplete="new-password" required minlength="8" data-bind:confirm>
-<button type="button" class="ui-pw-btn" aria-label="Show password" aria-pressed="false" data-on:click="const i = el.previousElementSibling; const show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.setAttribute('aria-pressed', show); el.setAttribute('aria-label', show ? 'Hide password' : 'Show password')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
-<use href="/static/icons.svg?v=HASH#eye">
-</use>
+<div>
+<div data-ui="password" class="cn-field">
+<label for="rp-confirm" class="cn-label">Repeat it</label>
+<div class="cn-password">
+<input id="rp-confirm" name="confirm" type="password" autocomplete="new-password" required class="cn-input" minlength="8" data-bind:confirm>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
 </svg>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye-off">
-<use href="/static/icons.svg?v=HASH#eye-off">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
 </svg>
 </button>
+</div>
 </div>
 <p class="ui-field-error" role="alert" style="display: none" data-show="$confirm !== '' &amp;&amp; $password !== $confirm">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
@@ -89,23 +95,23 @@
 <span>The passwords don't match.</span>
 </p>
 </div>
-<div class="ui-banner" role="alert" data-show="$_error" style="display: none">
+<div class="cn-notice cn-notice-danger" role="alert" data-show="$_error" style="display: none">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
 <use href="/static/icons.svg?v=HASH#circle-alert">
 </use>
 </svg>
-<span class="ui-banner-body" data-text="$_error">
+<span class="cn-notice-text" data-text="$_error">
 </span>
 </div>
-<button type="submit" class="ui-button ui-button-default ui-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
+<button data-ui="button" type="submit" class="cn-button cn-button-primary cn-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
 <span>Change password</span>
 </button>
 <p class="ui-auth-foot">Two-step verification, if you use it, still applies the next time you sign in. API tokens, passkeys and linked sign-ins are not removed.</p>
 </form>
 <div class="ui-auth-form" data-show="$_done" style="display: none" role="status">
 <p class="ui-lede">Your password is changed and every session was signed out. Sign in with the new one.</p>
-<p class="ui-hint">A reset does not remove API tokens, passkeys or linked identity-provider sign-ins; if you think someone else had access to your account, check Account, Security and the API tokens of each of your teams.</p>
-<a class="ui-button ui-button-default ui-button-lg ui-button-block" href="/login">
+<p class="cn-help">A reset does not remove API tokens, passkeys or linked identity-provider sign-ins; if you think someone else had access to your account, check Account, Security and the API tokens of each of your teams.</p>
+<a data-ui="button" href="/login" class="cn-button cn-button-primary cn-button-lg ui-button-block">
 <span>Sign in</span>
 </a>
 </div>

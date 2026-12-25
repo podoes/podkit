@@ -6,15 +6,17 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use maud::{Markup, html};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::Input;
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::{Tab, action_error, database_url, forbid_unless_allowed, load, page};
-use crate::components::{
-	BUTTON, BUTTON_DANGER, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, Size, Variant, button_class,
-	card, card_content, card_section, dialog, dialog_cancel, dialog_open_button, empty_state, icon,
-};
+use crate::components::{dialog, empty_state, glyph, icon};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::sse;
@@ -39,6 +41,9 @@ pub fn router() -> Router<AppState> {
 		.route(&format!("{DB}/upgrade/rollback"), post(roll_back))
 		.route(&format!("{DB}/upgrade/delete-copy"), post(delete_copy))
 }
+
+const ROLLBACK: Id<'static> = Id::new("rollback-dialog");
+const DELETE_COPY: Id<'static> = Id::new("delete-copy-dialog");
 
 type DbPath = Path<(TeamId, ProjectId, DatabaseId)>;
 
@@ -86,7 +91,7 @@ fn not_run() -> Markup {
 					span class="ui-check-state" { "Not run" }
 					span {
 						b { (title) }
-						span class="ui-hint" { (what) }
+						span class="cn-help" { (what) }
 					}
 				}
 			}
@@ -99,12 +104,17 @@ fn run_button(base: &str, version: &str, again: bool) -> Markup {
 		"@post({})",
 		js_string(&format!("{base}/upgrade/preflight?version={version}"))
 	);
-	html! {
-		button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(post)
-			"data-indicator:_checking" "data-attr:disabled"="$_checking" data-busy-label="Checking\u{2026}" {
-			(icon("refresh-cw")) @if again { "Run preflight again" } @else { "Run preflight" }
-		}
-	}
+	Button::new(if again {
+		"Run preflight again"
+	} else {
+		"Run preflight"
+	})
+	.icon(glyph("refresh-cw"))
+	.attr("data-on:click", post)
+	.flag("data-indicator:_checking")
+	.attr("data-attr:disabled", "$_checking")
+	.attr("data-busy-label", "Checking\u{2026}")
+	.render()
 }
 
 /// The findings, and the button that starts the upgrade when nothing blocks it.
@@ -115,6 +125,17 @@ fn findings(base: &str, report: &Report, consumers: &[String]) -> Markup {
 	);
 	let blocked = report.has(Level::Block);
 	let warned = report.has(Level::Warning);
+	let label = format!("Upgrade to {}", report.to_version);
+	let mut upgrade = Button::new(&label)
+		.variant(Variant::Primary)
+		.disabled(blocked)
+		.flag("data-indicator:_acting");
+	if !blocked {
+		upgrade = upgrade.attr("data-on:click", start);
+		if warned {
+			upgrade = upgrade.attr("data-attr:disabled", "!$upgrade_ack || $_acting");
+		}
+	}
 	html! {
 		div id="db-preflight" class="flex flex-col gap-4" {
 			ul class="ui-preflight" {
@@ -127,28 +148,20 @@ fn findings(base: &str, report: &Report, consumers: &[String]) -> Markup {
 						}
 						span {
 							b { (f.title) }
-							span class="ui-hint" { (f.detail) }
+							span class="cn-help" { (f.detail) }
 						}
 					}
 				}
 			}
 			@if !consumers.is_empty() {
-				p class="ui-hint" { "Applications that connect: " (consumers.join(", ")) "." }
+				p class="cn-help" { "Applications that connect: " (consumers.join(", ")) "." }
 			}
 			@if warned && !blocked {
-				label class="flex items-center gap-2 text-sm" {
-					input type="checkbox" class=(CHECKBOX) "data-bind:upgrade_ack";
-					"I have read the warnings"
-				}
+				(Checkbox::new(Label("I have read the warnings"), "upgrade_ack").flag("data-bind:upgrade_ack"))
 			}
 			div class="flex flex-wrap justify-end gap-3" {
 				(run_button(base, &report.to_version, true))
-				button type="button" class=(BUTTON) disabled[blocked]
-					"data-on:click"=[(!blocked).then_some(start)]
-					"data-attr:disabled"=[(warned && !blocked).then_some("!$upgrade_ack || $_acting")]
-					"data-indicator:_acting" {
-					"Upgrade to " (report.to_version)
-				}
+				(upgrade)
 			}
 		}
 	}
@@ -157,9 +170,7 @@ fn findings(base: &str, report: &Report, consumers: &[String]) -> Markup {
 /// The last upgrade: how it went, and what can still be done with the copy that is kept.
 fn last_upgrade(ctx: &TeamCtx, database: &Database, base: &str, last: Option<&Upgrade>) -> Markup {
 	let can = |action| ctx.perms.can(action, Resource::DatabaseUpgrade);
-	card(&html! {
-		(card_section("Last upgrade", Some(&format!("After an upgrade the old data directory is kept for {RETENTION_DAYS} days.")), None))
-		(card_content(&html! {
+	let body = html! {
 			@if let Some(u) = last {
 				div class="flex flex-col gap-3" {
 					p {
@@ -172,21 +183,22 @@ fn last_upgrade(ctx: &TeamCtx, database: &Database, base: &str, last: Option<&Up
 					}
 					@if let (Some(version), Some(until)) = (u.kept_version(), u.kept_until) {
 						@if !u.phase.open() && until > time::OffsetDateTime::now_utc() {
-							p class="ui-hint" { "The PostgreSQL " (version) " data is kept until " (fmt::utc(until)) "." }
+							p class="cn-help" { "The PostgreSQL " (version) " data is kept until " (fmt::utc(until)) "." }
 						}
 					}
 					div class="flex flex-wrap gap-3" {
 						@if u.can_roll_back() && can(Action::Update) {
-							(dialog_open_button("rollback-dialog", BUTTON_OUTLINE, &html! {
-								(icon("rotate-ccw")) "Roll back to " (u.from_version)
-							}))
+							(Button::new(&format!("Roll back to {}", u.from_version))
+								.icon(glyph("rotate-ccw"))
+								.opens(ROLLBACK))
 							(roll_back_dialog(database, base, u))
 						}
 						@if let Some(version) = u.kept_version() {
 							@if !u.phase.open() && u.kept_until.is_some_and(|t| t > time::OffsetDateTime::now_utc()) && can(Action::Delete) {
-								(dialog_open_button("delete-copy-dialog", BUTTON_DANGER, &html! {
-									(icon("trash-2")) "Delete " (version) " data now"
-								}))
+								(Button::new(&format!("Delete {version} data now"))
+									.variant(Variant::Danger)
+									.icon(glyph("trash-2"))
+									.opens(DELETE_COPY))
 								(delete_dialog(base, version))
 							}
 						}
@@ -195,29 +207,36 @@ fn last_upgrade(ctx: &TeamCtx, database: &Database, base: &str, last: Option<&Up
 			} @else {
 				(empty_state("rotate-ccw", "No upgrade yet", Some("Roll back is available while the old data directory exists."), None))
 			}
-		}))
-	})
+	};
+	let kept =
+		format!("After an upgrade the old data directory is kept for {RETENTION_DAYS} days.");
+	Card::new()
+		.title("Last upgrade")
+		.description(&kept)
+		.body(body)
+		.render()
 }
 
 fn roll_back_dialog(database: &Database, base: &str, u: &Upgrade) -> Markup {
 	let post = format!("@post({})", js_string(&format!("{base}/upgrade/rollback")));
 	dialog(
-		"rollback-dialog",
+		ROLLBACK.as_str(),
 		&format!("Roll back to PostgreSQL {}?", u.from_version),
 		Some("Everything written since the upgrade is lost. The database is offline meanwhile."),
+		&Input::new(
+			Label(&format!("Type {} to confirm", database.name)),
+			"upgrade_confirm",
+		)
+		.autocomplete("off")
+		.flag("data-bind:upgrade_confirm")
+		.render(),
 		&html! {
-			label class=(LABEL) {
-				"Type " b { (database.name) } " to confirm"
-				input type="text" class=(INPUT) autocomplete="off" "data-bind:upgrade_confirm";
-			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="button" class=(button_class(Variant::Destructive, Size::Md))
-				"data-on:click"=(post) "data-indicator:_acting"
-				"data-attr:disabled"=(format!("$_acting || $upgrade_confirm !== {}", js_string(&database.name))) {
-				"Roll back"
-			}
+			(Button::new("Cancel").closes(ROLLBACK))
+			(Button::new("Roll back")
+				.variant(Variant::DangerSolid)
+				.attr("data-on:click", post)
+				.flag("data-indicator:_acting")
+				.attr("data-attr:disabled", format_args!("$_acting || $upgrade_confirm !== {}", js_string(&database.name))))
 		},
 	)
 }
@@ -228,16 +247,17 @@ fn delete_dialog(base: &str, version: &str) -> Markup {
 		js_string(&format!("{base}/upgrade/delete-copy"))
 	);
 	dialog(
-		"delete-copy-dialog",
+		DELETE_COPY.as_str(),
 		&format!("Delete the PostgreSQL {version} data?"),
 		Some("It cannot be brought back, and there is no rolling back afterwards."),
 		&html! {},
 		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Keep it" }))
-			button type="button" class=(button_class(Variant::Destructive, Size::Md))
-				"data-on:click"=(post) "data-indicator:_acting" "data-attr:disabled"="$_acting" {
-				"Delete"
-			}
+			(Button::new("Keep it").closes(DELETE_COPY))
+			(Button::new("Delete")
+				.variant(Variant::DangerSolid)
+				.attr("data-on:click", post)
+				.flag("data-indicator:_acting")
+				.attr("data-attr:disabled", "$_acting"))
 		},
 	)
 }
@@ -254,17 +274,19 @@ fn content(ctx: &TeamCtx, database: &Database, base: &str, last: Option<&Upgrade
 		div id="db-upgrade" class="flex flex-col gap-6"
 			data-signals=(json!({ "upgrade_ack": false, "upgrade_confirm": "" }).to_string()) {
 			(poll(&format!("{base}/upgrade/state"), open.is_some()))
-			(card(&html! {
-				(card_section("Major version upgrade", Some("The data is copied into a new volume. Nothing changes until you start."), None))
-				(card_content(&html! {
+			(Card::new()
+				.title("Major version upgrade")
+				.description("The data is copied into a new volume. Nothing changes until you start.")
+				.body(html! {
+					div class="flex flex-col gap-4" {
 					div class="ui-upgrade-path" {
 						div {
-							span class="ui-hint" { "From" }
+							span class="cn-help" { "From" }
 							b { "PostgreSQL " (open.map_or(database.version.as_str(), |u| u.from_version.as_str())) }
 						}
 						(icon("chevron-right"))
 						div {
-							span class="ui-hint" { "To" }
+							span class="cn-help" { "To" }
 							b {
 								@if let Some(to) = to { "PostgreSQL " (to) } @else { "No newer version yet" }
 							}
@@ -283,8 +305,8 @@ fn content(ctx: &TeamCtx, database: &Database, base: &str, last: Option<&Upgrade
 							}
 						}
 					}
+				}
 				}))
-			}))
 			(last_upgrade(ctx, database, base, last))
 		}
 	}
@@ -422,4 +444,46 @@ async fn delete_copy(
 	Path((_, project, database)): DbPath,
 ) -> Response {
 	done(upgrade::delete_kept(&s, ctx.user.id, ctx.team.id, project, database).await)
+}
+
+#[cfg(test)]
+mod unit {
+	use podkit_core::databases::upgrade::preflight::Finding;
+
+	use super::*;
+
+	fn button(levels: &[Level]) -> String {
+		let report = Report {
+			from_version: "17".to_owned(),
+			to_version: "18".to_owned(),
+			findings: levels
+				.iter()
+				.map(|level| Finding {
+					title: "Extensions",
+					level: *level,
+					detail: "pgvector".to_owned(),
+				})
+				.collect(),
+			bytes: 0,
+			downtime_secs: 0,
+		};
+		let html = findings("/d", &report, &[]).into_string();
+		let end = html.find("<span>Upgrade to 18</span>").unwrap();
+		html[html[..end].rfind("<button").unwrap()..end].to_owned()
+	}
+
+	#[test]
+	fn the_upgrade_button_is_guarded_by_what_the_preflight_found() {
+		let blocked = button(&[Level::Block]);
+		assert!(blocked.contains(" disabled"), "{blocked}");
+		assert!(!blocked.contains("data-on:click"), "{blocked}");
+		let warned = button(&[Level::Warning]);
+		assert!(
+			warned.contains("data-attr:disabled=\"!$upgrade_ack || $_acting\""),
+			"{warned}"
+		);
+		let clean = button(&[Level::Pass]);
+		assert!(clean.contains("/d/upgrade?version=18"), "{clean}");
+		assert!(!clean.contains("disabled"), "{clean}");
+	}
 }

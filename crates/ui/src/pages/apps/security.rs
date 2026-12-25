@@ -5,10 +5,14 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::routing::get;
+use chadcn::Label;
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use maud::Render;
 use maud::{Markup, html};
 
 use super::{Tab, access, app_url, forbid_unless_allowed, load, page};
-use crate::components::{CHECKBOX, card, card_content, card_section, later_controls, soon_tag};
+use crate::components::{later_controls, soon_tag};
 use crate::extract::TeamCtx;
 use crate::pages::security::{self, TabQuery};
 use podkit_core::auth::permission::{Action, Resource};
@@ -25,27 +29,35 @@ pub fn router() -> Router<AppState> {
 /// What the container could be held to. Designed, with no setting behind it yet, so nothing
 /// is ticked: a tick would claim a protection nobody applied from here.
 fn hardening_card() -> Markup {
-	card(&html! {
-		(card_section("Container hardening", None, Some(&soon_tag())))
-		(card_content(&later_controls("hardening", &html! {
+	let body = later_controls(
+		"hardening",
+		&html! {
 			div class="flex flex-col gap-4" {
-				@for (title, help) in [
-					("Rootless container", None),
-					("Read-only root filesystem", Some("Turn on if the app writes only to volumes and /tmp.")),
-					("Drop all Linux capabilities", None),
-					("No new privileges", None),
+				@for (name, title, help) in [
+					("rootless", "Rootless container", None),
+					("read_only_root", "Read-only root filesystem", Some("Turn on if the app writes only to volumes and /tmp.")),
+					("drop_capabilities", "Drop all Linux capabilities", None),
+					("no_new_privileges", "No new privileges", None),
 				] {
-					label class="flex items-start gap-3 text-sm" {
-						input type="checkbox" class=(CHECKBOX);
-						span class="flex flex-col gap-1" {
-							span class="font-medium" { (title) }
-							@if let Some(help) = help { span class="ui-hint" { (help) } }
-						}
-					}
+					(hardening(name, title, help))
 				}
 			}
-		})))
-	})
+		},
+	);
+	Card::new()
+		.flush()
+		.title("Container hardening")
+		.action(soon_tag())
+		.body(body)
+		.render()
+}
+
+fn hardening(name: &str, title: &str, help: Option<&str>) -> Markup {
+	let mut check = Checkbox::new(Label(title), name);
+	if let Some(help) = help {
+		check = check.help(help);
+	}
+	check.render()
 }
 
 async fn security_page(

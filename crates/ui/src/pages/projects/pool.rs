@@ -7,12 +7,15 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::Button;
+use chadcn_components::choice::Checkbox;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::components::{BUTTON_OUTLINE, CHECKBOX};
+use crate::components::signal_error;
 use crate::extract::TeamCtx;
 use crate::pages::server_pick::Picks;
 use crate::sse::js_string;
@@ -21,6 +24,7 @@ use podkit_core::applications::service::servers_for_create;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{EnvironmentId, ProjectId, ServerId, TeamId};
 use podkit_core::placement::{DEFAULT_CPU, DEFAULT_MEMORY_MB, pool};
+use podkit_core::servers::Server;
 use podkit_core::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -83,22 +87,20 @@ pub(super) async fn section(
 				"Auto placement picks among these servers when you create an application, database or stack here. "
 				"With none ticked there is no Auto, and you pick a server each time."
 			}
-			p class="ui-hint" {
+			p class="cn-help" {
 				"A server's room is what its resources reserve through their limits. A resource without limits counts as "
 				(DEFAULT_MEMORY_MB) " MB and " (DEFAULT_CPU) " core."
 			}
 			@if editable {
-				form class="flex max-w-md flex-col gap-3" "data-on:submit"=(post) {
-					@for server in picks.servers() {
-						@let id = format!("pool-{}", server.id.0);
-						div class="ui-check" {
-							input id=(id) type="checkbox" class=(CHECKBOX) "data-bind"=(signal(server.id));
-							label for=(id) class="cursor-pointer" { (server.name) (picks.lent_note(server)) }
-						}
-					}
-					p class="text-sm text-destructive" role="alert" "data-show"="$_pool_error" "data-text"="$_pool_error" style="display: none" {}
+				form class="flex max-w-md flex-col gap-3" method="post" "data-on:submit"=(post) {
+					@for server in picks.servers() { (server_box(&picks, server)) }
+					(signal_error("_pool_error"))
 					div {
-						button type="submit" class=(BUTTON_OUTLINE) data-busy-label="Saving\u{2026}" "data-indicator:_pool_busy" "data-attr:disabled"="$_pool_busy" { "Save servers" }
+						(Button::new("Save servers")
+							.submit()
+							.attr("data-busy-label", "Saving\u{2026}")
+							.flag("data-indicator:_pool_busy")
+							.attr("data-attr:disabled", "$_pool_busy"))
 					}
 				}
 			} @else if picks.pool().is_empty() {
@@ -112,6 +114,16 @@ pub(super) async fn section(
 			}
 		}
 	}
+}
+
+/// A server's checkbox; a lent one says whose it is after its name.
+fn server_box(picks: &Picks, server: &Server) -> Markup {
+	let (id, signal) = (format!("pool-{}", server.id.0), signal(server.id));
+	let label = format!("{}{}", server.name, picks.lent_note(server));
+	Checkbox::new(Label(&label), &signal)
+		.id(&id)
+		.attr("data-bind", &signal)
+		.render()
 }
 
 #[derive(Deserialize, Default)]

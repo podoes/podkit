@@ -8,7 +8,7 @@ use axum::response::{IntoResponse, Response};
 use maud::{Markup, html};
 use serde_json::{Map, Value, json};
 
-use super::components::{BUTTON, BUTTON_OUTLINE, dialog_open_button, icon, kbd};
+use super::components::{icon, kbd};
 use super::extract::{TeamCtx, UiUser};
 use super::{layout, sse};
 use podkit_core::error::ServerError;
@@ -188,19 +188,21 @@ fn body(v: &View, path: Option<&str>, back: (&str, &str), search: bool) -> Marku
 				(v.message)
 			}
 			div class="ui-page-actions" {
-				a class={ (BUTTON) } href=(back.0) {
+				a class="cn-button cn-button-primary" href=(back.0) {
 					span { (back.1) }
 				}
-				button type="button" class=(BUTTON_OUTLINE) "data-on:click"="history.back()" {
+				button type="button" class="cn-button cn-button-secondary" "data-on:click"="history.back()" {
 					(icon("arrow-left"))
 					span { "Go back" }
 				}
 				@if search {
-					(dialog_open_button("palette", BUTTON_OUTLINE, &html! {
+					button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog"
+						// For a browser without invoker commands.
+						"data-on:click"="el.commandForElement || document.getElementById('palette').showModal()" {
 						(icon("search"))
 						span { "Search" }
 						(kbd("Ctrl K"))
-					}))
+					}
 				}
 			}
 		}

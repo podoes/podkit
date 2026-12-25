@@ -10,16 +10,17 @@
 
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::icon as icons;
+use chadcn_components::search_field::SearchField;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::Place;
-use crate::components::{
-	INPUT, LogoSize, Priority, Size, Tone, Variant, badge, button_class, empty_state, icon,
-	image_logo, link_button,
-};
+use crate::components::{LogoSize, Priority, Tone, badge, empty_state, glyph, image_logo};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
@@ -184,8 +185,8 @@ fn card(place: Place, l: &Loaded, index: usize) -> Markup {
 				}
 			}
 			div class="ui-tpl-meta" {
-				span class="ui-tag ui-tag-neutral" { (category_label(&t.category)) }
-				@if let Some(database) = database_of(l) { span class="ui-tag ui-tag-neutral" { (database) } }
+				(badge(Tone::Neutral, category_label(&t.category)))
+				@if let Some(database) = database_of(l) { (badge(Tone::Neutral, database)) }
 				@if let Some((tone, label)) = status_tag(t.status) { (badge(tone, label)) }
 				@if !t.version.is_empty() { span class="ui-tpl-ver" { (version_label(&t.version)) } }
 			}
@@ -229,13 +230,14 @@ fn pager(place: Place, view: &View, page: usize, pages: usize) -> Markup {
 		@if pages > 1 {
 			nav aria-label="Pages" class="ui-tpl-pager" {
 				@if page > 1 {
-					(link_button(Variant::Outline, Size::Md, &href(place, view, page - 1), &html! { (icon("chevron-left")) "Previous" }))
+					(Button::link("Previous", &href(place, view, page - 1)).icon(icons::CHEVRON_LEFT))
 				} @else {
 					span {}
 				}
-				span class="ui-hint" { "Page " (page) " of " (pages) }
+				span class="cn-help" { "Page " (page) " of " (pages) }
 				@if page < pages {
-					(link_button(Variant::Outline, Size::Md, &href(place, view, page + 1), &html! { "Next" (icon("chevron-right")) }))
+					(Button::link("Next", &href(place, view, page + 1))
+						.trailing(icons::CHEVRON_RIGHT.render()))
 				} @else {
 					span {}
 				}
@@ -304,9 +306,7 @@ pub(super) fn browser(place: Place, view: &View) -> Markup {
 					"search",
 					"No template matches",
 					Some("Try another word, or look in all categories."),
-					Some(&html! {
-						a class=(button_class(Variant::Outline, Size::Md)) href=(href(place, &clear, 1)) { "Clear the search" }
-					}),
+					Some(&Button::link("Clear the search", &href(place, &clear, 1)).render()),
 				))
 			} @else {
 				ul class="ui-tpl-list" data-grid-nav {
@@ -326,19 +326,20 @@ fn search_form(place: Place, view: &View) -> Markup {
 	html! {
 		form method="get" action=(place.base()) role="search" class="ui-tpl-search"
 			"data-on:submit"=(format!("evt.preventDefault(); {get}")) {
-			div class="ui-field-icon" {
-				(icon("search"))
-				input type="search" name="q" value=(view.q) class=(INPUT) autocomplete="off" maxlength=(MAX_QUERY)
-					aria-label="Search templates" placeholder="Search templates"
-					"data-bind:q" "data-on:input__debounce.300ms"=(get);
-			}
+			(SearchField::new(Label("Search templates"), "q")
+				.value(&view.q)
+				.placeholder("Search templates")
+				.attr("autocomplete", "off")
+				.attr("maxlength", MAX_QUERY)
+				.flag("data-bind:q")
+				.attr("data-on:input__debounce.300ms", &get))
 			@if let Some(category) = view.category {
 				input type="hidden" name="category" value=(category);
 			}
 			@if let Some(env) = place.environment {
 				input type="hidden" name="environment" value=(env);
 			}
-			noscript { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Search" } }
+			noscript { (Button::new("Search").submit()) }
 		}
 	}
 }
@@ -397,10 +398,11 @@ fn catalog_line(ctx: &TeamCtx, admin: bool) -> Markup {
 				(registry.errors.len()) " of its templates cannot be read by this podkit and are left out: it may need an update. "
 			}
 			@if admin {
-				button type="button" class=(button_class(Variant::Outline, Size::Sm))
-					"data-on:click"=(refresh) "data-indicator:refreshing" "data-attr:disabled"="$refreshing" {
-					"Refresh the catalog"
-				}
+				(Button::new("Refresh the catalog")
+					.size(Size::Small)
+					.attr("data-on:click", &refresh)
+					.flag("data-indicator:refreshing")
+					.attr("data-attr:disabled", "$refreshing"))
 			}
 		}
 	}
@@ -414,14 +416,15 @@ fn no_catalog(ctx: &TeamCtx, admin: bool) -> Markup {
 	);
 	let action = html! {
 		@if admin {
-			button type="button" class=(button_class(Variant::Default, Size::Md))
-				"data-on:click"=(refresh) "data-indicator:refreshing" "data-attr:disabled"="$refreshing" {
-				"Download the catalog"
-			}
+			(Button::new("Download the catalog")
+				.variant(Variant::Primary)
+				.attr("data-on:click", &refresh)
+				.flag("data-indicator:refreshing")
+				.attr("data-attr:disabled", "$refreshing"))
 		}
-		a class=(button_class(Variant::Outline, Size::Md)) href=(CATALOG_SITE) rel="noopener" target="_blank" {
-			"Browse the catalog online"
-		}
+		(Button::link("Browse the catalog online", CATALOG_SITE)
+			.attr("rel", "noopener")
+			.attr("target", "_blank"))
 	};
 	let lede = if admin {
 		"podkit downloads its templates once and then works without a connection. This needs internet access."
@@ -452,9 +455,8 @@ fn render(
 				}
 				@if project.is_none() {
 					div class="ui-page-actions" {
-						a class=(button_class(Variant::Outline, Size::Md)) href={ "/teams/" (ctx.team.id) "/presets" } {
-							(icon("layers")) "Presets"
-						}
+						(Button::link("Presets", &format!("/teams/{}/presets", ctx.team.id))
+							.icon(glyph("layers")))
 					}
 				}
 			}

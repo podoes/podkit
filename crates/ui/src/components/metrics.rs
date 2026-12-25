@@ -21,7 +21,6 @@
 
 use maud::{Markup, html};
 
-use super::button::{Size, Variant, button_class};
 use crate::charts::{Chart, Marker, Series, Unit, line_chart_with};
 use crate::sse::js_string;
 use podkit_core::metrics::{Range, ResourcePoint};
@@ -108,7 +107,7 @@ pub fn metrics_section(section: &MetricsSection<'_>, body: &Markup) -> Markup {
 							}
 						}
 					}
-					button type="button" class=(button_class(Variant::Outline, Size::Sm)) aria-pressed="false"
+					button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-pressed="false"
 						"data-on:click"="$_tables = !$_tables"
 						"data-attr:aria-pressed"="$_tables ? 'true' : 'false'" {
 						"Data tables"

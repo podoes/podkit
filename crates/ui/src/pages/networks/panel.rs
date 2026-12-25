@@ -10,19 +10,24 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, SelectField};
+use chadcn_components::icon as chad;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::components::{
-	INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_section, dialog,
-	dialog_cancel, dialog_open_button, empty_state, icon, table,
-};
+use crate::act;
+use crate::components::{BannerKind, Tone, badge, banner, empty_state, table};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
-use crate::sse::{self, js_string};
+use crate::pages::servers::kit::while_busy;
+use crate::sse;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{NetworkId, ProjectId, TeamId};
@@ -79,15 +84,17 @@ fn kind_tag(network: &Network) -> Markup {
 }
 
 fn saved_slot(redeploy: Option<&str>, saved: bool) -> Markup {
+	let action = redeploy.map(|url| {
+		Button::new("Redeploy now")
+			.size(Size::Small)
+			.attr("data-on:click", act::post(url))
+			.render()
+	});
 	html! {
 		div id="networks-saved" {
 			@if saved {
-				div class="flex flex-wrap items-center justify-between gap-3 rounded-[length:var(--r-md)] border border-success/30 bg-success/15 px-4 py-3 text-sm" role="status" {
-					span { "Saved. Changes apply on the next deploy." }
-					@if let Some(url) = redeploy {
-						button type="button" class=(button_class(Variant::Outline, Size::Sm))
-							"data-on:click"={ "@post(" (js_string(url)) ")" } { "Redeploy now" }
-					}
+				div role="status" {
+					(banner(BannerKind::Success, None, "Saved. Changes apply on the next deploy.", action.as_ref()))
 				}
 			}
 		}
@@ -162,13 +169,15 @@ fn joined_table(
 					}
 				});
 			}
+			let detach = format!("Detach {}", network.name);
 			row.push(html! {
 				@if removable {
-					button type="button" class=(button_class(Variant::Ghost, Size::Sm))
-						"data-on:click"={ "@post(" (js_string(&format!("{base}/detach/{}", network.id))) ")" }
-						"data-attr:disabled"="$_busy" {
-						"Detach" span class="sr-only" { " " (network.name) }
-					}
+					(Button::new("Detach")
+						.variant(Variant::Ghost)
+						.size(Size::Small)
+						.attr("aria-label", &detach)
+						.attr("data-on:click", act::post(&format!("{base}/detach/{}", network.id)))
+						.attr("data-attr:disabled", "$_busy"))
 				}
 			});
 			row
@@ -179,57 +188,61 @@ fn joined_table(
 	} else {
 		&["Network", "Kind", "Answers to", ""]
 	};
-	html! {
-		div class="ui-card-table" {
-			(table("networks-table", "Networks this resource is on", headers, &rows))
-		}
-	}
+	table(
+		"networks-table",
+		"Networks this resource is on",
+		headers,
+		&rows,
+	)
 }
 
 fn attach_dialog(base: &str, view: &ResourceNetworks) -> Markup {
-	let submit = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/attach"))
-	);
+	let submit = act::submit(&format!("{base}/attach"));
 	let close =
 		format!("if ($_close === '{ATTACH}') {{ el.closest('dialog').close(); $_close = '' }}");
-	dialog(
-		ATTACH,
-		"Attach a network",
-		Some(
+	let options: Vec<(String, &str)> = view
+		.available
+		.iter()
+		.map(|n| (n.id.to_string(), n.name.as_str()))
+		.collect();
+	let network = options
+		.iter()
+		.fold(
+			SelectField::new(Label("Network"), "net_id")
+				.id("attach-network")
+				.required()
+				.option("", "Choose a network"),
+			|select, (value, name)| select.option(value, name),
+		)
+		.flag("autofocus")
+		.flag("data-bind:net_id");
+	let dialog = Id::new(ATTACH);
+	Dialog::new(dialog, "Attach a network")
+		.description(
 			"The resource answers to these names on it. Leave them empty to use the resource's own name.",
-		),
-		&html! {
-			form id="network-attach-form" class="flex flex-col gap-4" "data-on:submit"=(submit) {
+		)
+		.body(html! {
+			form id="network-attach-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(submit) {
 				span hidden "data-effect"=(close) {}
-				div class="ui-field-group" {
-					label for="attach-network" class=(LABEL) { "Network" }
-					div class="ui-select-wrap" {
-						select id="attach-network" class=(SELECT) required autofocus "data-bind:net_id" {
-							button { selectedcontent {} }
-							option value="" { "Choose a network" }
-							@for n in &view.available {
-								option value=(n.id) { (n.name) }
-							}
-						}
-						(icon("chevron-down"))
-					}
-				}
-				div class="ui-field-group" {
-					label for="attach-aliases" class=(LABEL) { "Names on this network" }
-					input id="attach-aliases" class=(INPUT) type="text" autocomplete="off" spellcheck="false"
-						placeholder="api, backend" "data-bind:net_aliases";
-					small class="text-xs text-muted-foreground" { "Comma separated; lowercase letters, digits, dots, hyphens and underscores." }
-				}
+				(network)
+				(Input::new(Label("Names on this network"), "net_aliases")
+					.id("attach-aliases")
+					.autocomplete("off")
+					.placeholder("api, backend")
+					.help("Comma separated; lowercase letters, digits, dots, hyphens and underscores.")
+					.attr("spellcheck", "false")
+					.flag("data-bind:net_aliases"))
 				(form_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="network-attach-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Attach network" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(dialog))
+			(while_busy(Button::new("Attach network")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "network-attach-form")))
+		})
+		.render()
 }
 
 /// The panel: what the resource is on, and the way to attach more.
@@ -251,31 +264,32 @@ fn panel(
 	let attach = can && !view.available.is_empty();
 	let redeploy = redeploy(ctx, project, kind, id);
 	let join = attach.then(|| {
-		dialog_open_button(
-			ATTACH,
-			&button_class(Variant::Outline, Size::Sm),
-			&html! { (icon("plus")) "Join network" },
-		)
+		Button::new("Join network")
+			.size(Size::Small)
+			.icon(chad::PLUS)
+			.opens(Id::new(ATTACH))
+			.render()
 	});
+	let body = html! {
+		(form_error())
+		@if view.joined.is_empty() {
+			(empty_state("network", "Not on any network yet.", Some("It joins its environment's network with its first deploy."), None))
+		} @else {
+			(joined_table(&base, view, others, can))
+		}
+	};
+	let mut card = Card::new().flush()
+		.title("Networks")
+		.description("Containers on the same network reach each other by name. A resource is always on its environment's network; attach others to connect it to resources elsewhere.")
+		.body(body);
+	if let Some(join) = join {
+		card = card.action(join);
+	}
 	html! {
 		div id=(PANEL) class="flex flex-col gap-6"
 			data-signals=(json!({ "net_id": "", "net_aliases": "", "_error": "", "_busy": false, "_close": "" }).to_string()) {
 			(saved_slot(redeploy.as_deref(), saved))
-			(card(&html! {
-				(card_section(
-					"Networks",
-					Some("Containers on the same network reach each other by name. A resource is always on its environment's network; attach others to connect it to resources elsewhere."),
-					join.as_ref(),
-				))
-				div class="ui-card-list" {
-					div class="ui-card-slot" { (form_error()) }
-					@if view.joined.is_empty() {
-						(empty_state("network", "Not on any network yet.", Some("It joins its environment's network with its first deploy."), None))
-					} @else {
-						(joined_table(&base, view, others, can))
-					}
-				}
-			}))
+			(card)
 			@if attach { (attach_dialog(&base, view)) }
 		}
 	}

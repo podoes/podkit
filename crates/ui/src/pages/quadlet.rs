@@ -11,12 +11,17 @@ use axum::extract::{Path, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Form, Router};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::SelectField;
+use chadcn_components::icon as icons;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 
-use crate::components::{
-	BUTTON_OUTLINE, CHECKBOX, LABEL, SELECT, card, card_content, card_heading, empty_state, icon,
-};
+use crate::components::{empty_state, glyph};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
@@ -92,12 +97,16 @@ pub(crate) fn tab(
 ) -> Result<Markup, Response> {
 	match view {
 		Ok(view) => Ok(content(ctx, project, &view)),
-		Err(ServerError::Conflict(message)) => Ok(card(&card_content(&empty_state(
-			"package",
-			"No Quadlet units",
-			Some(&message),
-			None,
-		)))),
+		Err(ServerError::Conflict(message)) => Ok(Card::new()
+			.flush()
+			.class("ui-card-bleed")
+			.body(empty_state(
+				"package",
+				"No Quadlet units",
+				Some(&message),
+				None,
+			))
+			.render()),
 		Err(e) => Err(error::page(ctx, &e)),
 	}
 }
@@ -133,10 +142,10 @@ fn unit(index: usize, name: &str, path: &str, content: &str) -> Markup {
 					}
 					div class="ui-logbar-end" {
 						span class="font-mono text-xs text-muted-foreground" { (path) }
-						button type="button" class="ui-button ui-button-outline ui-button-sm" "data-on:click"=(copy_script(&id)) {
-							(icon("copy"))
-							span { "Copy" }
-						}
+						(Button::new("Copy")
+							.size(Size::Small)
+							.icon(icons::COPY)
+							.attr("data-on:click", copy_script(&id)))
 					}
 				}
 			}
@@ -165,12 +174,11 @@ fn content(ctx: &TeamCtx, project: ProjectId, view: &View) -> Markup {
 		.collect();
 	html! {
 		div class="flex flex-col gap-6" {
-			(card(&html! {
-				(card_heading(
-					"Quadlet units",
-					Some("What podkit runs, as Podman Quadlet units for systemd. Read-only: podkit does not use them. They are the way out if you ever run these containers without podkit."),
-				))
-				(card_content(&html! {
+			(Card::new()
+				.flush()
+				.title("Quadlet units")
+				.description("What podkit runs, as Podman Quadlet units for systemd. Read-only: podkit does not use them. They are the way out if you ever run these containers without podkit.")
+				.body(html! {
 					dl class="grid gap-3 text-sm" {
 						div {
 							dt class="text-muted-foreground" { "Install to" }
@@ -219,7 +227,6 @@ fn content(ctx: &TeamCtx, project: ProjectId, view: &View) -> Markup {
 						}
 					}
 				}))
-			}))
 			@for (i, file) in files.iter().enumerate() {
 				(unit(i, &file.name, &quadlet::target_path(&file.name), &file.content))
 			}
@@ -248,45 +255,45 @@ const STOPS: [&str; 5] = [
 ];
 
 fn export_form(action: &str, environments: &[(EnvironmentId, String)], secrets: bool) -> Markup {
+	let options: Vec<(String, &str)> = environments
+		.iter()
+		.map(|(id, name)| (id.0.to_string(), name.as_str()))
+		.collect();
+	let environment = options.iter().fold(
+		SelectField::new(Label("Environment"), "environment")
+			.option("", "All environments")
+			.class("max-w-md"),
+		|select, (id, name)| select.option(id, name),
+	);
 	html! {
 		form method="post" action=(action) class="flex flex-col gap-4" {
-			@if !environments.is_empty() {
-				label class=(LABEL) {
-					"Environment"
-					select class={ (SELECT) " max-w-md" } name="environment" {
-						option value="" { "All environments" }
-						@for (id, name) in environments {
-							option value=(id.0) { (name) }
-						}
-					}
-				}
-			}
+			@if !environments.is_empty() { (environment) }
 			@if secrets {
-				label class="ui-check text-sm" {
-					input type="checkbox" class=(CHECKBOX) name="secrets" value="on";
-					"Include the env files, with their secret values. This is recorded in the audit log."
-				}
+				(Checkbox::new(Label("Include the env files, with their secret values. This is recorded in the audit log."), "secrets")
+					.value("on"))
 			} @else {
 				p class="text-sm text-muted-foreground" {
 					"The archive has no env files: putting secrets in it needs update rights on variables, databases, models and stacks."
 				}
 			}
 			div {
-				button type="submit" class=(BUTTON_OUTLINE) { (icon("download")) "Download .tar.gz" }
+				(Button::new("Download .tar.gz").icon(glyph("download")).submit())
 			}
 		}
 	}
 }
 
 fn stops_card() -> Markup {
-	card(&html! {
-		(card_heading("What stops working", Some("Containers started from the units run on their own. podkit no longer does any of this for them:")))
-		(card_content(&html! {
+	Card::new()
+		.flush()
+		.title("What stops working")
+		.description("Containers started from the units run on their own. podkit no longer does any of this for them:")
+		.body(html! {
 			ul class="flex list-disc flex-col gap-1 pl-5 text-sm" {
 				@for line in STOPS { li { (line) } }
 			}
-		}))
-	})
+		})
+		.render()
 }
 
 async fn project_page(
@@ -320,10 +327,11 @@ async fn project_page(
 					}
 				}
 			}
-			(card(&html! {
-				(card_heading("Export units", Some("One folder per server, each with its units and a README.")))
-				(card_content(&export_form(&format!("{base}/export"), &environments, can_export_secrets(&ctx))))
-			}))
+			(Card::new()
+				.flush()
+				.title("Export units")
+				.description("One folder per server, each with its units and a README.")
+				.body(export_form(&format!("{base}/export"), &environments, can_export_secrets(&ctx))))
 			(stops_card())
 		}
 	};
@@ -383,17 +391,16 @@ async fn team_export(
 /// The team settings card: every project of the team in one archive.
 pub(crate) fn team_card(ctx: &TeamCtx) -> Option<Markup> {
 	can_export(ctx).then(|| {
-		card(&html! {
-			(card_heading(
-				"Eject to Quadlet",
-				Some("Every container of every project as Podman Quadlet units, one folder per server, with a README on installing them and what podkit then stops doing."),
-			))
-			(card_content(&export_form(
+		Card::new()
+			.flush()
+			.title("Eject to Quadlet")
+			.description("Every container of every project as Podman Quadlet units, one folder per server, with a README on installing them and what podkit then stops doing.")
+			.body(export_form(
 				&format!("/teams/{}/settings/quadlet/export", ctx.team.id),
 				&[],
 				can_export_secrets(ctx),
-			)))
-		})
+			))
+			.render()
 	})
 }
 

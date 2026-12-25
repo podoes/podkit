@@ -46,10 +46,10 @@ pub fn later_controls(id: &str, content: &Markup) -> Markup {
 /// An empty list or panel of a later feature: what would be listed, never sample rows.
 pub fn later_empty(icon_name: &str, title: &str, what: &str) -> Markup {
 	html! {
-		div class="ui-empty" {
-			div class="ui-empty-ic" { (icon_with(icon_name, "")) }
-			h2 class="ui-empty-title" { (title) }
-			p class="ui-empty-text" { (what) }
+		div class="cn-empty" {
+			div class="cn-empty-icon" { (icon_with(icon_name, "")) }
+			h2 { (title) }
+			p { (what) }
 			(soon_tag())
 		}
 	}
@@ -59,8 +59,8 @@ pub fn later_empty(icon_name: &str, title: &str, what: &str) -> Markup {
 /// `caption` names it for assistive technology.
 pub fn later_table(caption: &str, headers: &[&str], empty: &str) -> Markup {
 	html! {
-		div class="ui-table-wrap" {
-			table class="ui-table" {
+		div class="cn-table cn-table-stacked" {
+			table {
 				caption class="ui-visually-hidden" { (caption) " (coming later)" }
 				thead { tr { @for header in headers { th scope="col" { (header) } } } }
 				tbody { tr { td colspan=(headers.len()) { (empty) } } }

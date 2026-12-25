@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <header class="ui-page-head">
 <div class="ui-page-title">
 <h1>Import</h1>
@@ -8,172 +9,242 @@
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{&quot;_applying&quot;:false,&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;imp_deploy&quot;:false,&quot;imp_id&quot;:&quot;&quot;,&quot;imp_server&quot;:&quot;local&quot;,&quot;imp_source&quot;:&quot;coolify&quot;,&quot;imp_token&quot;:&quot;&quot;,&quot;imp_url&quot;:&quot;&quot;}">
 <ul class="ui-import-cards" aria-label="Import from">
-<li class="ui-card ui-import-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-import-card">
+<div class="cn-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="2">Co</span>
 <div>
 <h2>Coolify</h2>
 <p>v4, with an API token</p>
 </div>
-<button type="button" class="ui-button ui-button-outline" aria-label="Start with Coolify" data-on:click="$imp_source = 'coolify'; const f = document.getElementById('imp-url'); f?.scrollIntoView({ block: 'center' }); f?.focus()">Start</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" aria-label="Start with Coolify" data-on:click="$imp_source = 'coolify'; const f = document.getElementById('imp-url'); f?.scrollIntoView({ block: 'center' }); f?.focus()">
+<span>Start</span>
+</button>
+</div>
+</div>
 </li>
-<li class="ui-card ui-import-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-import-card">
+<div class="cn-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="3">Do</span>
 <div>
 <h2>Dokploy</h2>
 <p>with an API key</p>
 </div>
-<button type="button" class="ui-button ui-button-outline" aria-label="Start with Dokploy" data-on:click="$imp_source = 'dokploy'; const f = document.getElementById('imp-url'); f?.scrollIntoView({ block: 'center' }); f?.focus()">Start</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" aria-label="Start with Dokploy" data-on:click="$imp_source = 'dokploy'; const f = document.getElementById('imp-url'); f?.scrollIntoView({ block: 'center' }); f?.focus()">
+<span>Start</span>
+</button>
+</div>
+</div>
 </li>
-<li class="ui-card ui-import-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-import-card">
+<div class="cn-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="3">Ca</span>
 <div>
 <h2>CapRover</h2>
 <p>with the dashboard password</p>
 </div>
-<button type="button" class="ui-button ui-button-outline" aria-label="Start with CapRover" data-on:click="$imp_source = 'caprover'; const f = document.getElementById('imp-url'); f?.scrollIntoView({ block: 'center' }); f?.focus()">Start</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" aria-label="Start with CapRover" data-on:click="$imp_source = 'caprover'; const f = document.getElementById('imp-url'); f?.scrollIntoView({ block: 'center' }); f?.focus()">
+<span>Start</span>
+</button>
+</div>
+</div>
 </li>
-<li class="ui-card ui-import-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-import-card">
+<div class="cn-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="1">Co</span>
 <div>
 <h2>Compose file</h2>
 <p>Paste it into a project</p>
 </div>
-<a class="ui-button ui-button-outline" href="/teams/1/projects" aria-label="Start with a Compose file">Start</a>
+<a data-ui="button" href="/teams/1/projects" class="cn-button cn-button-secondary" aria-label="Start with a Compose file">
+<span>Start</span>
+</a>
+</div>
+</div>
 </li>
-<li class="ui-card ui-import-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-import-card">
+<div class="cn-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Po</span>
 <div>
 <h2>podkit export</h2>
 <p>A podkit.toml from another podkit</p>
 </div>
-<a class="ui-button ui-button-outline" href="/teams/1/import" aria-label="Start with a podkit export">Start</a>
+<a data-ui="button" href="/teams/1/import" class="cn-button cn-button-secondary" aria-label="Start with a podkit export">
+<span>Start</span>
+</a>
+</div>
+</div>
 </li>
 </ul>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Import from another platform</h2>
-<p class="ui-card-sub">podkit reads the instance, shows what it would make and what it cannot, then imports. The source is only read.</p>
+<h2 class="cn-card-title">Import from another platform</h2>
+<p class="cn-card-text">podkit reads the instance, shows what it would make and what it cannot, then imports. The source is only read.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<form id="import-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/import/plan')" data-indicator:_busy>
-<fieldset class="ui-choice-grid">
-<legend class="ui-visually-hidden">Import from</legend>
-<label class="ui-choice">
-<input type="radio" name="source" value="coolify" data-bind:imp_source>
-<span class="text-sm font-medium">Coolify</span>
-</label>
-<label class="ui-choice">
-<input type="radio" name="source" value="dokploy" data-bind:imp_source>
-<span class="text-sm font-medium">Dokploy</span>
-</label>
-<label class="ui-choice">
-<input type="radio" name="source" value="caprover" data-bind:imp_source>
-<span class="text-sm font-medium">CapRover</span>
-</label>
-</fieldset>
-<div class="ui-field-group">
-<label for="imp-url" class="ui-label">Address</label>
-<input id="imp-url" name="url" class="ui-field" type="url" required inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="https://coolify.example.com" aria-describedby="imp-url-help" data-bind:imp_url>
-<span id="imp-url-help" class="ui-hint">Where you open the platform in a browser.</span>
-</div>
-<div class="ui-field-group">
-<label for="imp-token" class="ui-label">Credential</label>
-<input id="imp-token" name="token" class="ui-field" type="password" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="imp-token-help" data-bind:imp_token>
-<span id="imp-token-help" class="ui-hint">
-<span class="ui-hint" data-show="$imp_source == 'coolify'" style="display: none">A token with the read and read:sensitive abilities; without read:sensitive the variables come over without values.</span>
-<span class="ui-hint" data-show="$imp_source == 'dokploy'" style="display: none">An API key from the profile page of a user who can read the projects.</span>
-<span class="ui-hint" data-show="$imp_source == 'caprover'" style="display: none">The dashboard password. It is used to log in once; podkit only reads.</span>
-<span class="ui-hint"> It is used for this read only and is never stored.</span>
+<div class="cn-card-body">
+<form id="import-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/import/plan')" data-indicator:_busy>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-sr">Import from</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="source" value="coolify" class="cn-radio" data-bind="imp_source">
+<span class="cn-radio-title">Coolify</span>
+<span class="cn-radio-text">
 </span>
+</label>
+<label class="cn-radio-card">
+<input type="radio" name="source" value="dokploy" class="cn-radio" data-bind="imp_source">
+<span class="cn-radio-title">Dokploy</span>
+<span class="cn-radio-text">
+</span>
+</label>
+<label class="cn-radio-card">
+<input type="radio" name="source" value="caprover" class="cn-radio" data-bind="imp_source">
+<span class="cn-radio-title">CapRover</span>
+<span class="cn-radio-text">
+</span>
+</label>
 </div>
-<div class="ui-field-group">
-<label for="imp-server" class="ui-label">Put everything on</label>
-<div class="ui-select-wrap">
-<select id="imp-server" name="server" class="ui-field ui-select" required aria-describedby="imp-server-help" data-bind:imp_server>
-<button>
-<selectedcontent>
-</selectedcontent>
+</fieldset>
+<div data-ui="input" class="cn-field">
+<label for="imp-url" class="cn-label">Address</label>
+<input id="imp-url" name="url" type="url" placeholder="https://coolify.example.com" autocomplete="off" aria-describedby="imp-url-help" required class="cn-input" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:imp_url>
+<p id="imp-url-help" class="cn-help">Where you open the platform in a browser.</p>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="imp-token" class="cn-label">Credential</label>
+<div class="cn-password">
+<input id="imp-token" name="token" type="password" autocomplete="new-password" aria-describedby="imp-token-help" required class="cn-input" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:imp_token>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
 </button>
+</div>
+<p id="imp-token-help" class="cn-help">
+<span data-show="$imp_source == 'coolify'" style="display: none">A token with the read and read:sensitive abilities; without read:sensitive the variables come over without values.</span>
+<span data-show="$imp_source == 'dokploy'" style="display: none">An API key from the profile page of a user who can read the projects.</span>
+<span data-show="$imp_source == 'caprover'" style="display: none">The dashboard password. It is used to log in once; podkit only reads.</span>
+<span> It is used for this read only and is never stored.</span>
+</p>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="imp-server" class="cn-label">Put everything on</label>
+<div class="cn-select">
+<select id="imp-server" name="server" aria-describedby="imp-server-help" required class="cn-input" data-bind:imp_server>
 <option value="local">local</option>
 </select>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
-<use href="/static/icons.svg?v=HASH#chevron-down">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
 </svg>
 </div>
-<span id="imp-server-help" class="ui-hint">The server the applications and databases run on. Move them later if you need to.</span>
+<p id="imp-server-help" class="cn-help">The server the applications and databases run on. Move them later if you need to.</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end">
-<button type="submit" class="ui-button ui-button-default" data-busy-label="Reading…" data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="upload">
-<use href="/static/icons.svg?v=HASH#upload">
-</use>
-</svg>Read and plan</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-busy-label="Reading…" data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 3v12"/>
+<path d="m17 8-5-5-5 5"/>
+<path d="M5 21h14"/>
+</svg>
+<span>Read and plan</span>
+</button>
 </div>
 </form>
 </div>
 </div>
 <div id="import-result" aria-live="polite">
 </div>
-<dialog id="import-apply" class="ui-dialog" closedby="any" aria-labelledby="import-apply-title" aria-describedby="import-apply-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="import-apply" closedby="any" aria-labelledby="import-apply-title" aria-describedby="import-apply-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="import-apply-title" class="ui-dialog-title">Import into this team?</h2>
-<p id="import-apply-description" class="ui-dialog-desc">What the plan shows is made; nothing on the source is changed.</p>
+<h2 id="import-apply-title" class="cn-dialog-title">Import into this team?</h2>
+<p id="import-apply-description" class="cn-dialog-text">What the plan shows is made; nothing on the source is changed.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="import-apply" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p class="text-sm">Variables are stored encrypted, like the ones you type in. Databases start empty: dump the data on the source and restore it here.</p>
-<div class="ui-check">
-<input id="imp-deploy" name="deploy" type="checkbox" class="ui-checkbox" aria-describedby="imp-deploy-help" data-bind:imp_deploy>
-<label for="imp-deploy" class="cursor-pointer">Deploy after importing</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="imp-deploy" name="deploy" type="checkbox" aria-describedby="imp-deploy-help" class="cn-checkbox" data-bind:imp_deploy>
+<div class="cn-toggle-text">
+<label for="imp-deploy" class="cn-label">Deploy after importing</label>
+<p id="imp-deploy-help" class="cn-help">Queue a deploy of every application and stack that is made. Leave it off to look first.</p>
 </div>
-<p id="imp-deploy-help" class="ui-hint pl-6">Queue a deploy of every application and stack that is made. Leave it off to look first.</p>
 </div>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Not yet</button>
+</div>
+</div>
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="import-apply" class="cn-button cn-button-secondary" autofocus>
+<span>Not yet</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/settings/import/apply')" data-busy-label="Importing…" data-indicator:_applying data-attr:disabled="$_applying">
+<span>Import</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="import-apply-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="import-apply-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
+</div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/settings/import/apply')" data-busy-label="Importing…" data-indicator:_applying data-attr:disabled="$_applying">Import</button>
-</div>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </div>
 </main>
 <!-- viewer: 403 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <section class="ui-nf" aria-labelledby="nf-t">
 <p class="ui-nf-code">403</p>
 <h1 id="nf-t">You don’t have access to this</h1>
 <p class="ui-lede ui-nf-path">You don't have permission to do that.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>
@@ -183,9 +254,11 @@
 </button>
 </div>
 </section>
+</div>
 </main>
 <!-- empty team: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <header class="ui-page-head">
 <div class="ui-page-title">
 <h1>Import</h1>
@@ -195,94 +268,143 @@
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{&quot;_applying&quot;:false,&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;imp_deploy&quot;:false,&quot;imp_id&quot;:&quot;&quot;,&quot;imp_server&quot;:&quot;&quot;,&quot;imp_source&quot;:&quot;coolify&quot;,&quot;imp_token&quot;:&quot;&quot;,&quot;imp_url&quot;:&quot;&quot;}">
 <ul class="ui-import-cards" aria-label="Import from">
-<li class="ui-card ui-import-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-import-card">
+<div class="cn-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="2">Co</span>
 <div>
 <h2>Coolify</h2>
 <p>v4, with an API token</p>
 </div>
-<button type="button" class="ui-button ui-button-outline" disabled aria-label="Start with Coolify" data-on:click="$imp_source = 'coolify'; const f = document.getElementById('imp-url'); f?.scrollIntoView({ block: 'center' }); f?.focus()">Start</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" aria-label="Start with Coolify" data-on:click="$imp_source = 'coolify'; const f = document.getElementById('imp-url'); f?.scrollIntoView({ block: 'center' }); f?.focus()">
+<span>Start</span>
+</button>
+</div>
+</div>
 </li>
-<li class="ui-card ui-import-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-import-card">
+<div class="cn-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="3">Do</span>
 <div>
 <h2>Dokploy</h2>
 <p>with an API key</p>
 </div>
-<button type="button" class="ui-button ui-button-outline" disabled aria-label="Start with Dokploy" data-on:click="$imp_source = 'dokploy'; const f = document.getElementById('imp-url'); f?.scrollIntoView({ block: 'center' }); f?.focus()">Start</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" aria-label="Start with Dokploy" data-on:click="$imp_source = 'dokploy'; const f = document.getElementById('imp-url'); f?.scrollIntoView({ block: 'center' }); f?.focus()">
+<span>Start</span>
+</button>
+</div>
+</div>
 </li>
-<li class="ui-card ui-import-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-import-card">
+<div class="cn-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="3">Ca</span>
 <div>
 <h2>CapRover</h2>
 <p>with the dashboard password</p>
 </div>
-<button type="button" class="ui-button ui-button-outline" disabled aria-label="Start with CapRover" data-on:click="$imp_source = 'caprover'; const f = document.getElementById('imp-url'); f?.scrollIntoView({ block: 'center' }); f?.focus()">Start</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" aria-label="Start with CapRover" data-on:click="$imp_source = 'caprover'; const f = document.getElementById('imp-url'); f?.scrollIntoView({ block: 'center' }); f?.focus()">
+<span>Start</span>
+</button>
+</div>
+</div>
 </li>
-<li class="ui-card ui-import-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-import-card">
+<div class="cn-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="1">Co</span>
 <div>
 <h2>Compose file</h2>
 <p>Paste it into a project</p>
 </div>
-<a class="ui-button ui-button-outline" href="/teams/4/projects" aria-label="Start with a Compose file">Start</a>
+<a data-ui="button" href="/teams/4/projects" class="cn-button cn-button-secondary" aria-label="Start with a Compose file">
+<span>Start</span>
+</a>
+</div>
+</div>
 </li>
-<li class="ui-card ui-import-card">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-import-card">
+<div class="cn-card-body">
 <span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="4">Po</span>
 <div>
 <h2>podkit export</h2>
 <p>A podkit.toml from another podkit</p>
 </div>
-<a class="ui-button ui-button-outline" href="/teams/4/import" aria-label="Start with a podkit export">Start</a>
+<a data-ui="button" href="/teams/4/import" class="cn-button cn-button-secondary" aria-label="Start with a podkit export">
+<span>Start</span>
+</a>
+</div>
+</div>
 </li>
 </ul>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Import from another platform</h2>
-<p class="ui-card-sub">podkit reads the instance, shows what it would make and what it cannot, then imports. The source is only read.</p>
+<h2 class="cn-card-title">Import from another platform</h2>
+<p class="cn-card-text">podkit reads the instance, shows what it would make and what it cannot, then imports. The source is only read.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="text-sm">No server is ready yet. Add one under Servers, or wait until it answers.</p>
 </div>
 </div>
 <div id="import-result" aria-live="polite">
 </div>
-<dialog id="import-apply" class="ui-dialog" closedby="any" aria-labelledby="import-apply-title" aria-describedby="import-apply-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="import-apply" closedby="any" aria-labelledby="import-apply-title" aria-describedby="import-apply-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="import-apply-title" class="ui-dialog-title">Import into this team?</h2>
-<p id="import-apply-description" class="ui-dialog-desc">What the plan shows is made; nothing on the source is changed.</p>
+<h2 id="import-apply-title" class="cn-dialog-title">Import into this team?</h2>
+<p id="import-apply-description" class="cn-dialog-text">What the plan shows is made; nothing on the source is changed.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="import-apply" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p class="text-sm">Variables are stored encrypted, like the ones you type in. Databases start empty: dump the data on the source and restore it here.</p>
-<div class="ui-check">
-<input id="imp-deploy" name="deploy" type="checkbox" class="ui-checkbox" aria-describedby="imp-deploy-help" data-bind:imp_deploy>
-<label for="imp-deploy" class="cursor-pointer">Deploy after importing</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="imp-deploy" name="deploy" type="checkbox" aria-describedby="imp-deploy-help" class="cn-checkbox" data-bind:imp_deploy>
+<div class="cn-toggle-text">
+<label for="imp-deploy" class="cn-label">Deploy after importing</label>
+<p id="imp-deploy-help" class="cn-help">Queue a deploy of every application and stack that is made. Leave it off to look first.</p>
 </div>
-<p id="imp-deploy-help" class="ui-hint pl-6">Queue a deploy of every application and stack that is made. Leave it off to look first.</p>
 </div>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Not yet</button>
+</div>
+</div>
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="import-apply" class="cn-button cn-button-secondary" autofocus>
+<span>Not yet</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/4/settings/import/apply')" data-busy-label="Importing…" data-indicator:_applying data-attr:disabled="$_applying">
+<span>Import</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="import-apply-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="import-apply-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
+</div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/4/settings/import/apply')" data-busy-label="Importing…" data-indicator:_applying data-attr:disabled="$_applying">Import</button>
-</div>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </div>
 </main>

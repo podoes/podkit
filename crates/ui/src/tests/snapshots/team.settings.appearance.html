@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <header class="ui-page-head">
 <div class="ui-page-title">
 <h1>Appearance</h1>
@@ -6,14 +7,14 @@
 </div>
 </header>
 <div class="ui-settings-main">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Appearance</h2>
-<p class="ui-card-sub">Follows your system by default. The choices are kept in this browser.</p>
+<h2 class="cn-card-title">Appearance</h2>
+<p class="cn-card-text">Follows your system by default. The choices are kept in this browser.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="ui-pref-list">
 <form method="post" action="/theme" class="ui-theme-opts" aria-label="Color theme">
 <button type="submit" name="theme" value="system" aria-pressed="true" class="ui-theme-opt">
@@ -31,31 +32,39 @@
 </form>
 <form method="post" action="/teams/1/account/preferences" class="ui-pref-list">
 <input type="hidden" name="back" value="appearance">
-<div class="ui-check-row">
-<input id="pref-motion" name="motion" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-motion-hint" data-on:change="el.form.submit()">
-<div>
-<label for="pref-motion" class="ui-check-title">Reduce motion</label>
-<small id="pref-motion-hint">On top of your system setting.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="pref-motion" name="motion" type="checkbox" role="switch" value="on" aria-describedby="pref-motion-help" class="cn-switch" data-on:change="el.form.submit()">
+<div class="cn-toggle-text">
+<label for="pref-motion" class="cn-label">Reduce motion</label>
+<p id="pref-motion-help" class="cn-help">On top of your system setting.</p>
 </div>
 </div>
-<div class="ui-check-row">
-<input id="pref-folded" name="folded" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-folded-hint" data-on:change="el.form.submit()">
-<div>
-<label for="pref-folded" class="ui-check-title">Start with the sidebar folded</label>
-<small id="pref-folded-hint">The sidebar's own button changes it too.</small>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="pref-folded" name="folded" type="checkbox" role="switch" value="on" aria-describedby="pref-folded-help" class="cn-switch" data-on:change="el.form.submit()">
+<div class="cn-toggle-text">
+<label for="pref-folded" class="cn-label">Start with the sidebar folded</label>
+<p id="pref-folded-help" class="cn-help">The sidebar's own button changes it too.</p>
+</div>
 </div>
 </div>
 <noscript>
-<button type="submit" class="ui-button ui-button-outline">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Save</span>
+</button>
 </noscript>
 </form>
 </div>
 </div>
 </div>
 </div>
+</div>
 </main>
 <!-- empty team: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <header class="ui-page-head">
 <div class="ui-page-title">
 <h1>Appearance</h1>
@@ -63,14 +72,14 @@
 </div>
 </header>
 <div class="ui-settings-main">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Appearance</h2>
-<p class="ui-card-sub">Follows your system by default. The choices are kept in this browser.</p>
+<h2 class="cn-card-title">Appearance</h2>
+<p class="cn-card-text">Follows your system by default. The choices are kept in this browser.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="ui-pref-list">
 <form method="post" action="/theme" class="ui-theme-opts" aria-label="Color theme">
 <button type="submit" name="theme" value="system" aria-pressed="true" class="ui-theme-opt">
@@ -88,24 +97,31 @@
 </form>
 <form method="post" action="/teams/4/account/preferences" class="ui-pref-list">
 <input type="hidden" name="back" value="appearance">
-<div class="ui-check-row">
-<input id="pref-motion" name="motion" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-motion-hint" data-on:change="el.form.submit()">
-<div>
-<label for="pref-motion" class="ui-check-title">Reduce motion</label>
-<small id="pref-motion-hint">On top of your system setting.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="pref-motion" name="motion" type="checkbox" role="switch" value="on" aria-describedby="pref-motion-help" class="cn-switch" data-on:change="el.form.submit()">
+<div class="cn-toggle-text">
+<label for="pref-motion" class="cn-label">Reduce motion</label>
+<p id="pref-motion-help" class="cn-help">On top of your system setting.</p>
 </div>
 </div>
-<div class="ui-check-row">
-<input id="pref-folded" name="folded" value="on" type="checkbox" switch role="switch" class="ui-switch" aria-describedby="pref-folded-hint" data-on:change="el.form.submit()">
-<div>
-<label for="pref-folded" class="ui-check-title">Start with the sidebar folded</label>
-<small id="pref-folded-hint">The sidebar's own button changes it too.</small>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="pref-folded" name="folded" type="checkbox" role="switch" value="on" aria-describedby="pref-folded-help" class="cn-switch" data-on:change="el.form.submit()">
+<div class="cn-toggle-text">
+<label for="pref-folded" class="cn-label">Start with the sidebar folded</label>
+<p id="pref-folded-help" class="cn-help">The sidebar's own button changes it too.</p>
+</div>
 </div>
 </div>
 <noscript>
-<button type="submit" class="ui-button ui-button-outline">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Save</span>
+</button>
 </noscript>
 </form>
+</div>
 </div>
 </div>
 </div>

@@ -11,16 +11,21 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, IconButton, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::Input;
+use chadcn_components::icon;
+use chadcn_components::table::Table;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::frame::{settings_body, settings_crumbs};
-use crate::components::{
-	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, Size, Variant, button_class, card,
-	card_content, card_footer, card_heading, dialog, icon,
-};
+use crate::act;
+use crate::components::{Confirm, table};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -43,6 +48,8 @@ pub fn router() -> Router<AppState> {
 			post(delete),
 		)
 }
+
+const DELETE_DIALOG: Id<'static> = Id::new("delete-role-dialog");
 
 fn base(team: TeamId) -> String {
 	format!("/teams/{team}/settings/roles")
@@ -90,44 +97,42 @@ fn matrix(
 		.iter()
 		.map(|g| (g.action.as_str(), g.resource.as_str()))
 		.collect();
-	html! {
-		table class="ui-table ui-role-matrix" {
-			caption class="ui-visually-hidden" { "Permissions" }
-			thead {
-				tr {
-					th scope="col" { "Resource" }
-					@for (_, label) in COLUMNS {
-						th scope="col" { (label) }
-					}
+	let table = COLUMNS.into_iter().fold(
+		Table::new(Label("Permissions"))
+			.column("Resource")
+			.row_headers()
+			.stacked()
+			.class("ui-role-matrix ui-label-hidden"),
+		|table, (_, label)| table.column(label),
+	);
+	Resource::ALL
+		.into_iter()
+		.filter(|r| grantable.iter().any(|g| g.resource == r.as_str()))
+		.fold(table, |table, resource| {
+			let cells = COLUMNS.into_iter().map(|(action, _)| {
+				if !offered.contains(&(action.as_str(), resource.as_str())) {
+					return html! { span aria-hidden="true" { "–" } };
 				}
-			}
-			tbody {
-				@for resource in Resource::ALL {
-					@if grantable.iter().any(|g| g.resource == resource.as_str()) {
-						tr {
-							th scope="row" { (resource.noun()) }
-							@for (action, label) in COLUMNS {
-								td data-label=(label) {
-									@if offered.contains(&(action.as_str(), resource.as_str())) {
-										@let id = format!("perm-{}", signal(action.as_str(), resource.as_str()));
-										@let held = ctx.perms.can(action, resource);
-										input id=(id) type="checkbox" class=(CHECKBOX)
-											"data-bind"=(signal(action.as_str(), resource.as_str()))
-											checked[on.contains(&(action.as_str(), resource.as_str()))]
-											disabled[!editable || !held]
-											title=[(editable && !held).then_some("You don't hold this permission, so you can't give it to a role.")]
-											aria-label=(describe(action, resource));
-									} @else {
-										span aria-hidden="true" { "–" }
-									}
-								}
-							}
-						}
-					}
+				let name = signal(action.as_str(), resource.as_str());
+				let id = format!("perm-{name}");
+				let held = ctx.perms.can(action, resource);
+				let label = describe(action, resource);
+				let mut tick = Checkbox::new(Label(&label), &name)
+					.id(&id)
+					.checked(on.contains(&(action.as_str(), resource.as_str())))
+					.disabled(!editable || !held)
+					.attr("data-bind", &name);
+				if editable && !held {
+					tick = tick.attr(
+						"title",
+						"You don't hold this permission, so you can't give it to a role.",
+					);
 				}
-			}
-		}
-	}
+				tick.render()
+			});
+			table.row(std::iter::once(html! { (resource.noun()) }).chain(cells))
+		})
+		.render()
 }
 
 fn form(
@@ -153,115 +158,95 @@ fn form(
 			"Create role",
 		),
 	};
-	card(&html! {
-		form id="role-form" "data-on:submit"=(post) {
-			(card_heading(title, Some(text)))
-			(card_content(&html! {
-				label class=(LABEL) {
-					"Name"
-					input class=(INPUT) type="text" required maxlength="30" autocomplete="off"
-						placeholder="Support" disabled[!editable] "data-bind:name";
-				}
-				(matrix(ctx, grantable, role, editable))
-				(form_error())
-			}))
-			@if editable {
-				(card_footer(&html! {
-					button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-						@if role.is_none() { (icon("plus")) }
-						span { (submit) }
-					}
-				}))
-			}
+	let mut name = Input::new(Label("Name"), "name")
+		.id("role-name")
+		.autocomplete("off")
+		.placeholder("Support")
+		.required()
+		.disabled(!editable)
+		.attr("maxlength", 30)
+		.flag("data-bind:name");
+	if let Some(r) = role {
+		name = name.value(&r.name);
+	}
+	let body = html! {
+		form id="role-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
+			(name)
+			(matrix(ctx, grantable, role, editable))
+			(form_error())
 		}
-	})
+	};
+	let mut card = Card::new().title(title).description(text).body(body);
+	if editable {
+		let mut save = Button::new(submit)
+			.variant(Variant::Primary)
+			.submit()
+			.attr("form", "role-form")
+			.flag("data-indicator:_busy")
+			.attr("data-attr:disabled", "$_busy");
+		if role.is_none() {
+			save = save.icon(icon::PLUS);
+		}
+		card = card.footer(save.render());
+	}
+	card.render()
 }
 
 fn role_list(ctx: &TeamCtx, roles: &[RoleDetail]) -> Markup {
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Role);
 	let can_edit = ctx.perms.can(Action::Update, Resource::Role);
+	let rows: Vec<Vec<Markup>> = roles
+		.iter()
+		.map(|r| {
+			let open = format!(
+				"$_del_id = {}; $_del_name = {}; $_del_error = ''; el.commandForElement || document.getElementById('delete-role-dialog').showModal()",
+				js_string(&r.id.0.to_string()),
+				js_string(&r.name)
+			);
+			let href = format!("{}/{}", base(ctx.team.id), r.id.0);
+			let see = if can_edit && !r.is_builtin() { "Edit" } else { "View" };
+			vec![
+				html! { (r.name) },
+				html! { @if r.is_builtin() { "Built-in" } @else { "This team" } },
+				html! { (r.members) },
+				html! { (r.permissions.len()) },
+				html! {
+					(Button::link(see, &href))
+					@if can_delete && !r.is_builtin() {
+						" "
+						(IconButton::new(Label(&format!("Delete {}", r.name)), icon::TRASH)
+							.variant(Variant::Ghost)
+							.opens(DELETE_DIALOG)
+							.attr("data-on:click", &open))
+					}
+				},
+			]
+		})
+		.collect();
 	html! {
-		div id="role-list" {
-			(card(&html! {
-				div class="ui-card-h" {
-					div {
-						h2 class="ui-card-title" { "Roles" span class="ui-count" { (roles.len()) } }
-						p class="ui-card-sub" {
-							"Built-in roles are the same in every team and can't be changed. "
-							"The team's own roles are yours to shape."
-						}
-					}
-				}
-				table class="ui-table" {
-					caption class="ui-visually-hidden" { "Roles" }
-					thead {
-						tr {
-							th scope="col" { "Role" }
-							th scope="col" { "Kind" }
-							th scope="col" { "Members" }
-							th scope="col" { "Permissions" }
-							th scope="col" { span class="ui-visually-hidden" { "Actions" } }
-						}
-					}
-					tbody {
-						@for r in roles {
-							@let open = format!(
-								"$_del_id = {}; $_del_name = {}; $_del_error = ''; el.commandForElement || document.getElementById('delete-role-dialog').showModal()",
-								js_string(&r.id.0.to_string()),
-								js_string(&r.name)
-							);
-							tr {
-								th scope="row" { (r.name) }
-								td data-label="Kind" { @if r.is_builtin() { "Built-in" } @else { "This team" } }
-								td data-label="Members" { (r.members) }
-								td data-label="Permissions" { (r.permissions.len()) }
-								td class="ui-table-act" {
-									a class=(BUTTON_OUTLINE) href={ (base(ctx.team.id)) "/" (r.id.0) } {
-										@if can_edit && !r.is_builtin() { "Edit" } @else { "View" }
-									}
-									@if can_delete && !r.is_builtin() {
-										" "
-										button type="button" class=(button_class(Variant::Ghost, Size::Icon))
-											aria-label={ "Delete " (r.name) } command="show-modal" commandfor="delete-role-dialog"
-											aria-haspopup="dialog" "data-on:click"=(open) {
-											(icon("trash-2"))
-										}
-									}
-								}
-							}
-						}
-					}
-				}
-			}))
+			div id="role-list" {
+				(Card::new()
+					.title("Roles")
+	.class("ui-counted")
+					.description("Built-in roles are the same in every team and can't be changed. The team's own roles are yours to shape.")
+					.action(html! { span class="ui-count" { (roles.len()) } })
+					.body(table("role-table", "Roles", &["Role", "Kind", "Members", "Permissions", ""], &rows)))
+			}
 		}
-	}
 }
 
 fn delete_dialog(team: TeamId) -> Markup {
-	let action = format!(
-		"@post({} + $_del_id + '/delete')",
-		js_string(&format!("{}/", base(team)))
-	);
-	dialog(
-		"delete-role-dialog",
+	Confirm::new(
+		DELETE_DIALOG.as_str(),
 		"Delete this role?",
-		Some(
-			"Nobody can hold it any more. A role with members or open invites is not deleted: give them another role first.",
-		),
-		&html! {
-			div class="flex flex-col gap-3" {
-				p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" }
-				p class="text-sm text-destructive" role="alert" "data-show"="$_del_error" "data-text"="$_del_error" style="display: none" {}
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" { "Delete role" }
-		},
+		"Delete role",
+		act::post_row(&base(team), "_del_id", "delete"),
 	)
+	.description("Nobody can hold it any more. A role with members or open invites is not deleted: give them another role first.")
+	.stacked()
+	.body(html! { p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" } })
+	.error("_del_error")
+	.render()
 }
 
 async fn load(s: &AppState, ctx: &TeamCtx) -> AppResult<(Vec<RoleDetail>, Vec<Grantable>)> {
@@ -301,7 +286,7 @@ async fn edit_page(
 	let editable = ctx.perms.can(Action::Update, Resource::Role) && !role.is_builtin() && !beyond;
 	let body = html! {
 		div class="ui-settings-roles" "data-signals"=(signals(&grantable, &role.permissions, &role.name).to_string()) {
-			p class="ui-hint" {
+			p class="cn-help" {
 				@if role.is_builtin() {
 					"This is a built-in role. It is the same in every team and can't be changed."
 				} @else if beyond {
@@ -501,8 +486,8 @@ mod tests {
 		assert_contains(main, "<th scope=\"row\">Support</th>");
 		assert_not_contains(main, "Create a role");
 		assert_not_contains(main, "Delete Support");
-		assert_not_contains(main, "Edit</a>");
-		assert_contains(main, "View</a>");
+		assert_not_contains(main, "<span>Edit</span></a>");
+		assert_contains(main, "<span>View</span></a>");
 
 		// The edit page is read-only: boxes disabled, no save button.
 		let (s, _, body) = get_html(&app, &format!("{}/900", page(team)), Some(&bob)).await;

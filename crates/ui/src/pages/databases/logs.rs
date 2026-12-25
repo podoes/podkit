@@ -6,10 +6,11 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::Response;
 use axum::routing::get;
+use chadcn_components::card::Card;
 use maud::{Markup, html};
 
 use super::{Tab, database_url, load, page};
-use crate::components::{card, card_content, card_section, empty_state, log_viewer};
+use crate::components::{empty_state, log_viewer};
 use crate::extract::TeamCtx;
 use crate::live::{container_log, log_failure};
 use podkit_core::auth::SessionToken;
@@ -38,19 +39,20 @@ async fn logs_page(
 ) -> Result<Markup, Response> {
 	let (project, d) = load(&s, &ctx, project, database).await?;
 	let base = database_url(ctx.team.id, project.id, d.database.id);
-	let job = card(&html! {
-		(card_section("Latest job", Some("What podkit did most recently to this database."), None))
-		(card_content(&html! {
+	let job = Card::new()
+		.title("Latest job")
+		.description("What podkit did most recently to this database.")
+		.body(html! {
 			@if d.job.is_some() {
 				(log_viewer("job-log", "Job log", &format!("{base}/job-log")))
 			} @else {
-				p class="ui-hint" { "No jobs have run yet. Provisioning, starting and backing up show their output here." }
+				p class="cn-help" { "No jobs have run yet. Provisioning, starting and backing up show their output here." }
 			}
-		}))
-	});
-	let container = card(&html! {
-		(card_section("Container log", Some("The database engine's own output, newest last."), None))
-		(card_content(&html! {
+		});
+	let container = Card::new()
+		.title("Container log")
+		.description("The database engine's own output, newest last.")
+		.body(html! {
 			@if d.database.container_id.is_some() {
 				(log_viewer("container-log", "Container log", &format!("{base}/logs/stream")))
 			} @else {
@@ -61,8 +63,7 @@ async fn logs_page(
 					None,
 				))
 			}
-		}))
-	});
+		});
 	let content = html! { div class="flex flex-col gap-6" { (container) (job) } };
 	Ok(page(&s, &ctx, &project, &d, Tab::Logs, &content).await)
 }

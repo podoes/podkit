@@ -8,14 +8,15 @@ use crate::pages::public_link;
 use crate::sse::Events;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
-use maud::{Markup, html};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::menu::{Item, Menu};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 
 use super::frame::{self, Loaded, Tab};
-use crate::components::{
-	MENU_ITEM, Size, Variant, button_class, card, card_content, card_section, dropdown_menu,
-	empty_state, icon, table,
-};
+use crate::components::{empty_state, glyph, icon, table};
 use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
 use crate::sse;
@@ -75,20 +76,20 @@ fn row(s: &AppState, ctx: &TeamCtx, l: &Loaded, svc: &StackService) -> Vec<Marku
 		html! {
 			div class="flex items-center justify-end gap-2" {
 				@if has_logs {
-					a class=(button_class(Variant::Ghost, Size::Sm)) href={ (base) "/logs?service=" (svc.name) }
-						aria-label={ "Logs of " (svc.name) } { "Logs" }
+					(Button::link("Logs", &format!("{base}/logs?service={}", svc.name))
+						.variant(Variant::Ghost)
+						.size(Size::Small)
+						.attr("aria-label", format_args!("Logs of {}", svc.name)))
 				}
 				@if can_restart {
-					(dropdown_menu(
-						&format!("svc-{}", svc.name),
-						&button_class(Variant::Outline, Size::Icon),
-						&format!("Actions for {}", svc.name),
-						&icon("ellipsis"),
-						&html! {
-							button type="button" class=(MENU_ITEM) "data-on:click"=(restart)
-								"data-attr:disabled"="$_acting" "data-indicator:_acting" { (icon("refresh-cw")) "Restart" }
-						},
-					))
+					(Menu::new(Id::new(&format!("svc-{}", svc.name)), Label(&format!("Actions for {}", svc.name)))
+						.icon_only(glyph("ellipsis"))
+						.class("ui-menu-trigger")
+						.item(Item::button("Restart")
+							.icon(glyph("refresh-cw"))
+							.attr("data-on:click", &restart)
+							.attr("data-attr:disabled", "$_acting")
+							.flag("data-indicator:_acting")))
 				}
 			}
 		},
@@ -102,14 +103,16 @@ fn compose_preview(ctx: &TeamCtx, l: &Loaded) -> Markup {
 	} else {
 		"Open"
 	};
-	card(&html! {
-		(card_section("Compose file", None, Some(&html! {
-			a class=(button_class(Variant::Outline, Size::Sm)) href={ (l.base(ctx.team.id)) "/compose" } { (edit) }
-		})))
-		(card_content(&html! {
+	let open = Button::link(edit, &format!("{}/compose", l.base(ctx.team.id)))
+		.size(Size::Small)
+		.render();
+	Card::new()
+		.title("Compose file")
+		.action(open)
+		.body(html! {
 			pre class="ui-compose" tabindex="0" aria-label="Compose file" { code { (l.stack().compose_yaml) } }
-		}))
-	})
+		})
+		.render()
 }
 
 pub(super) fn services_card(s: &AppState, ctx: &TeamCtx, l: &Loaded) -> Markup {
@@ -128,20 +131,13 @@ pub(super) fn services_card(s: &AppState, ctx: &TeamCtx, l: &Loaded) -> Markup {
 		.iter()
 		.filter(|svc| svc.status == ServiceStatus::Running)
 		.count();
-	html! {
-		div id="stack-services" {
-			(card(&html! {
-				(card_section(
-					"Services",
-					None,
-					Some(&html! {
-						span class="text-xs text-muted-foreground" {
-							@if failed > 0 { (failed) " failed \u{b7} " }
-							(running) " running"
-						}
-					}),
-				))
-				(card_content(&html! {
+	let count = html! {
+		span class="text-xs text-muted-foreground" {
+			@if failed > 0 { (failed) " failed \u{b7} " }
+			(running) " running"
+		}
+	};
+	let body = html! {
 					@if services.is_empty() {
 						(empty_state("layers", "No services", Some("The compose file defines none."), None))
 					} @else {
@@ -158,8 +154,10 @@ pub(super) fn services_card(s: &AppState, ctx: &TeamCtx, l: &Loaded) -> Markup {
 							a class="underline" href={ (l.base(ctx.team.id)) "/env" } { "Environment" } "."
 						}
 					}
-				}))
-			}))
+	};
+	html! {
+		div id="stack-services" {
+			(Card::new().title("Services").action(count).body(body))
 		}
 	}
 }

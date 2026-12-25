@@ -15,8 +15,16 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, SelectField};
+use chadcn_components::icon as icons;
+use chadcn_components::menu::{Item, Menu};
+use chadcn_components::search_field::SearchField;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 use time::OffsetDateTime;
@@ -25,12 +33,11 @@ use tower_cookies::Cookies;
 use super::cards::{
 	card_logo, in_flight, in_flight_badge, in_flight_key, relative_time, status_badge, status_data,
 };
+use super::list::submit_button;
 use super::{activity, picker};
 use crate::charts::{sparkline, trend};
 use crate::components::{
-	BUTTON_DANGER, Current, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size, Tone, Variant,
-	button_class, dialog, dialog_cancel, dropdown_menu, empty_state, icon, menu_label,
-	menu_separator, security_badge, skeleton_row, stepper,
+	Current, Tone, empty_state, glyph, icon, security_badge, skeleton_row, stepper,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
@@ -56,6 +63,10 @@ use podkit_core::projects::trends::{self, Trends};
 use podkit_core::scanning::{Badge, BadgeState, Subject};
 use podkit_core::state::AppState;
 use podkit_core::volumes::service::{self as volumes, Summary};
+
+const CREATE_ENV: Id<'static> = Id::new("environment-create");
+const RENAME_ENV: Id<'static> = Id::new("environment-rename");
+const DELETE_ENV: Id<'static> = Id::new("environment-delete");
 
 pub fn router() -> Router<AppState> {
 	Router::new()
@@ -452,8 +463,8 @@ fn volumes_panel(list: &Listing<'_>, filter: &Filter) -> Markup {
 	let base = project_url(list.ctx.team.id, list.view.project.id);
 	html! {
 		@if !shown.is_empty() {
-			section class="ui-card ui-res-panel" aria-label="Volumes" {
-				div class="ui-res-panel-h" { h2 class="ui-card-title" { "Volumes" } }
+			(region_card("ui-res-panel", "aria-label", "Volumes", html! {
+				div class="ui-res-panel-h" { h2 class="cn-card-title" { "Volumes" } }
 				ul class="ui-res-rows" {
 					@for v in shown {
 						@let (word, tile) = crate::pages::backups::volume_kind(v.volume.kind, v.volume.source_id.is_some());
@@ -483,7 +494,7 @@ fn volumes_panel(list: &Listing<'_>, filter: &Filter) -> Markup {
 						}
 					}
 				}
-			}
+			}))
 		}
 	}
 }
@@ -612,9 +623,9 @@ fn rows_panel(
 ) -> Markup {
 	html! {
 		@if !cards.is_empty() || extra.is_some() {
-			section class="ui-card ui-res-panel" aria-label=(title) {
+			(region_card("ui-res-panel", "aria-label", title, html! {
 				div class="ui-res-panel-h" {
-					h2 class="ui-card-title" { (title) }
+					h2 class="cn-card-title" { (title) }
 					@if let Some(note) = note { p { (note) } }
 				}
 				ul class="ui-res-rows" {
@@ -623,7 +634,7 @@ fn rows_panel(
 					}
 					@if let Some(extra) = extra { (extra) }
 				}
-			}
+			}))
 		}
 	}
 }
@@ -676,10 +687,8 @@ fn grid(list: &Listing<'_>, filter: &Filter) -> Markup {
 					"Nothing matches",
 					Some("No resource in this environment fits the search and the type you picked."),
 					Some(&html! {
-						button type="button" class=(button_class(Variant::Outline, Size::Md))
-							"data-on:click"=(format!("$q = ''; $type = 'all'; @get({})", js_string(&fragment))) {
-							"Clear the filter"
-						}
+						(Button::new("Clear the filter")
+							.attr("data-on:click", format_args!("$q = ''; $type = 'all'; @get({})", js_string(&fragment))))
 					}),
 				))
 			} @else {
@@ -814,12 +823,15 @@ fn compact(n: f64) -> String {
 fn requests_card(list: &Listing<'_>, records: &[DeploymentRecord]) -> Markup {
 	let requests = &list.trends.requests;
 	if requests.is_empty() {
-		return html! {
-			section class="ui-card ui-res-chart" aria-label="Requests" {
-				h2 class="ui-card-title" { "Requests" }
+		return region_card(
+			"ui-res-chart",
+			"aria-label",
+			"Requests",
+			html! {
+				h2 class="cn-card-title" { "Requests" }
 				p class="ui-res-nodata" { "No requests recorded in the last 24 hours. They appear once a public address is visited." }
-			}
-		};
+			},
+		);
 	}
 	let total = compact(trends::request_total(requests, list.now));
 	let (xs, values): (Vec<i64>, Vec<Option<f64>>) =
@@ -832,26 +844,29 @@ fn requests_card(list: &Listing<'_>, records: &[DeploymentRecord]) -> Markup {
 		.filter(|at| (from..=to).contains(at))
 		.collect();
 	let clock = |at: OffsetDateTime| format!("{:02}:{:02}", at.hour(), at.minute());
-	html! {
-		section class="ui-card ui-res-chart" aria-label="Requests" {
-			div class="ui-res-chart-h" {
-				h2 class="ui-card-title" { (total) " requests in the last 24 hours" }
-				@if !marks.is_empty() {
-					p class="ui-res-deploys" { span aria-hidden="true" {} "Deploys" }
+	region_card(
+		"ui-res-chart",
+		"aria-label",
+		"Requests",
+		html! {
+				div class="ui-res-chart-h" {
+					h2 class="cn-card-title" { (total) " requests in the last 24 hours" }
+					@if !marks.is_empty() {
+						p class="ui-res-deploys" { span aria-hidden="true" {} "Deploys" }
+					}
 				}
-			}
-			(trend(&xs, &values, from, to, &marks))
-			p class="ui-res-axis" aria-hidden="true" {
-				span { "yesterday " (clock(list.now - trends::WINDOW)) }
-				span { (clock(list.now - trends::WINDOW / 2)) }
-				span { "now" }
-			}
-			p class="ui-visually-hidden" {
-				"Requests over the last 24 hours, times in UTC. Deployments started in that time: "
-				(marks.len()) "."
-			}
-		}
-	}
+				(trend(&xs, &values, from, to, &marks))
+				p class="ui-res-axis" aria-hidden="true" {
+					span { "yesterday " (clock(list.now - trends::WINDOW)) }
+					span { (clock(list.now - trends::WINDOW / 2)) }
+					span { "now" }
+				}
+				p class="ui-visually-hidden" {
+					"Requests over the last 24 hours, times in UTC. Deployments started in that time: "
+					(marks.len()) "."
+				}
+		},
+	)
 }
 
 /// Who holds the memory right now: one bar cut by resource, largest first, and the figures.
@@ -864,12 +879,15 @@ fn memory_card(list: &Listing<'_>) -> Markup {
 		.filter(|(_, mem)| *mem > 0)
 		.collect();
 	if parts.is_empty() {
-		return html! {
-			section class="ui-card ui-res-mem" aria-label="Memory" {
-				h2 class="ui-card-title" { "Memory" }
+		return region_card(
+			"ui-res-mem",
+			"aria-label",
+			"Memory",
+			html! {
+				h2 class="cn-card-title" { "Memory" }
 				p class="ui-res-nodata" { "No memory readings yet. podkit samples what is running every 30 seconds." }
-			}
-		};
+			},
+		);
 	}
 	parts.sort_unstable_by_key(|p| std::cmp::Reverse(p.1));
 	if parts.len() > 5 {
@@ -877,32 +895,47 @@ fn memory_card(list: &Listing<'_>) -> Markup {
 		parts.push(("everything else", rest));
 	}
 	let used = parts.iter().map(|p| p.1).sum();
-	html! {
-		section class="ui-card ui-res-mem" aria-labelledby="env-mem-h" {
-			div class="ui-res-mem-h" {
-				h2 id="env-mem-h" class="ui-card-title" { (format_memory(used)) " in use" }
-				@if !list.trends.servers.is_empty() {
-					p { "on " (list.trends.servers.join(", ")) }
-				}
-			}
-			div class="ui-mem-bar" aria-hidden="true" {
-				@for (i, (name, bytes)) in parts.iter().enumerate() {
-					span data-n=(i + 1) style={ "flex-grow:" (bytes) } title={ (name) " " (format_memory(*bytes)) } {
-						@if i < 3 { (name) }
+	region_card(
+		"ui-res-mem",
+		"aria-labelledby",
+		"env-mem-h",
+		html! {
+				div class="ui-res-mem-h" {
+					h2 id="env-mem-h" class="cn-card-title" { (format_memory(used)) " in use" }
+					@if !list.trends.servers.is_empty() {
+						p { "on " (list.trends.servers.join(", ")) }
 					}
 				}
-			}
-			ul class="ui-res-legend" {
-				@for (i, (name, bytes)) in parts.iter().enumerate() {
-					li {
-						span class="ui-res-key" data-n=(i + 1) aria-hidden="true" {}
-						span { (name) }
-						span { (format_memory(*bytes)) }
+				div class="ui-mem-bar" aria-hidden="true" {
+					@for (i, (name, bytes)) in parts.iter().enumerate() {
+						span data-n=(i + 1) style={ "flex-grow:" (bytes) } title={ (name) " " (format_memory(*bytes)) } {
+							@if i < 3 { (name) }
+						}
 					}
 				}
-			}
-		}
-	}
+				ul class="ui-res-legend" {
+					@for (i, (name, bytes)) in parts.iter().enumerate() {
+						li {
+							span class="ui-res-key" data-n=(i + 1) aria-hidden="true" {}
+							span { (name) }
+							span { (format_memory(*bytes)) }
+						}
+					}
+				}
+		},
+	)
+}
+
+/// A card that is a landmark: `attr` names it (`aria-label` or `aria-labelledby`) and `class`
+/// lays out what is in it.
+fn region_card(class: &str, attr: &'static str, name: &str, body: Markup) -> Markup {
+	Card::new()
+		.flush()
+		.class(class)
+		.attr("role", "region")
+		.attr(attr, name)
+		.body(body)
+		.render()
 }
 
 fn fragment_url(team: TeamId, project: ProjectId, slug: &str) -> String {
@@ -918,25 +951,38 @@ fn filter_bar(view: &EnvironmentView, ctx: &TeamCtx, filter: &Filter) -> Markup 
 	let fragment = fragment_url(ctx.team.id, view.project.id, &view.environment.slug);
 	let get = format!("@get({})", js_string(&fragment));
 	let kind = filter.kind.map_or("all", ResourceKind::slug);
+	let type_select = [
+		("all", "All types"),
+		("application", "Applications"),
+		("database", "Databases"),
+		("model", "Models"),
+		("stack", "Stacks"),
+	]
+	.into_iter()
+	.fold(
+		SelectField::new(Label("Filter by type"), "type").id("resource-type"),
+		|select, (value, label)| select.option(value, label),
+	);
 	html! {
 		details class="ui-res-find" open[filter.is_active()] {
 		summary { (icon("search")) "Search and filter" }
 		form method="get" action=(page) role="search" class="ui-res-filter"
 			"data-on:submit"=(format!("evt.preventDefault(); {get}")) {
-			div class="ui-res-search" {
-				span class="ui-res-search-ic" { (icon("search")) }
-				input type="search" name="q" value=(filter.q) class=(INPUT) autocomplete="off"
-					aria-label="Search resources" placeholder="Search resources"
-					"data-bind:q" "data-indicator:_filtering" "data-on:input__debounce.250ms"=(get);
+			(SearchField::new(Label("Search resources"), "q")
+				.value(&filter.q)
+				.placeholder("Search resources")
+				.attr("autocomplete", "off")
+				.flag("data-bind:q")
+				.flag("data-indicator:_filtering")
+				.attr("data-on:input__debounce.250ms", &get))
+			div class="ui-res-type" {
+				(type_select
+					.selected(kind)
+					.flag("data-bind:type")
+					.flag("data-indicator:_filtering")
+					.attr("data-on:change", &get))
 			}
-			select name="type" class={ (SELECT) " ui-res-type" } aria-label="Filter by type"
-				"data-bind:type" "data-indicator:_filtering" "data-on:change"=(get) {
-				button { selectedcontent {} }
-				@for (value, label) in [("all", "All types"), ("application", "Applications"), ("database", "Databases"), ("model", "Models"), ("stack", "Stacks")] {
-					option value=(value) selected[value == kind] { (label) }
-				}
-			}
-			noscript { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Filter" } }
+			noscript { (Button::new("Filter").submit()) }
 		}
 		}
 	}
@@ -944,17 +990,13 @@ fn filter_bar(view: &EnvironmentView, ctx: &TeamCtx, filter: &Filter) -> Markup 
 
 // --- menus, dialogs -------------------------------------------------------------------
 
-/// An item that opens the dialog `id`.
-fn dialog_item(class: &str, id: &str, label: &Markup) -> Markup {
+/// A menu item that opens the dialog `id`.
+fn dialog_item(label: &'static str, id: Id<'static>) -> Item<'static> {
 	let open = format!(
 		"$_error = ''; el.commandForElement || document.getElementById({}).showModal()",
-		js_string(id)
+		js_string(id.as_str())
 	);
-	html! {
-		button type="button" class=(class) command="show-modal" commandfor=(id) "data-on:click"=(open) {
-			(label)
-		}
-	}
+	Item::button(label).opens(id).attr("data-on:click", open)
 }
 
 /// The environment in view, beside the project's name: a menu of the project's environments
@@ -963,65 +1005,74 @@ fn env_menu(ctx: &TeamCtx, view: &EnvironmentView, previews: &HashSet<Environmen
 	let can_create = ctx.perms.can(Action::Create, Resource::Project);
 	let can_update = ctx.perms.can(Action::Update, Resource::Project);
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Project);
-	dropdown_menu(
-		"environment-menu",
-		&button_class(Variant::Outline, Size::Md),
-		&format!("Environment: {}. Switch or change", view.environment.name),
-		&html! {
-			span { (view.environment.name) }
-			(icon("chevron-down"))
-		},
-		&html! {
-			(menu_label("Environments"))
-			@for e in &view.environments {
-				@let current = e.id == view.environment.id;
-				a href=(env_url(ctx.team.id, view.project.id, &e.slug)) class=(MENU_ITEM)
-					aria-current=[current.then_some("page")] {
-					span class="ui-menu-grow" { (e.name) }
-					@if previews.contains(&e.id) { span class="ui-tag ui-tag-neutral" { "preview" } }
-					@if current { (icon("check")) }
-				}
-			}
-			@if can_create || can_update || can_delete {
-				(menu_separator())
-			}
-			@if can_create {
-				(dialog_item(MENU_ITEM, "environment-create", &html! { (icon("plus")) "New environment" }))
-				(super::clone::menu_item(MENU_ITEM))
-			}
-			@if can_update {
-				(dialog_item(MENU_ITEM, "environment-rename", &html! { (icon("pencil")) "Rename" }))
-			}
-			@if can_delete {
-				(dialog_item(MENU_ITEM_DANGER, "environment-delete", &html! { (icon("trash-2")) "Delete" }))
-			}
-		},
-	)
+	let environments: Vec<(String, String, bool)> = view
+		.environments
+		.iter()
+		.map(|e| {
+			let name = if previews.contains(&e.id) {
+				format!("preview · {}", e.name)
+			} else {
+				e.name.clone()
+			};
+			let href = env_url(ctx.team.id, view.project.id, &e.slug);
+			(name, href, e.id == view.environment.id)
+		})
+		.collect();
+	let label = format!("Environment: {}. Switch or change", view.environment.name);
+	// The button draws the label it is given; its accessible name says what it does.
+	let mut menu = Menu::new(Id::new("environment-menu"), Label(&view.environment.name))
+		.attr("aria-label", label)
+		.heading("Environments");
+	for (name, href, current) in &environments {
+		let mut item = Item::link(name, href);
+		if *current {
+			item = item.icon(icons::CHECK).attr("aria-current", "page");
+		}
+		menu = menu.item(item);
+	}
+	if can_create || can_update || can_delete {
+		menu = menu.separator();
+	}
+	if can_create {
+		menu = menu
+			.item(dialog_item("New environment", CREATE_ENV).icon(icons::PLUS))
+			.item(super::clone::menu_item());
+	}
+	if can_update {
+		menu = menu.item(dialog_item("Rename", RENAME_ENV).icon(glyph("pencil")));
+	}
+	if can_delete {
+		menu = menu.item(
+			dialog_item("Delete", DELETE_ENV)
+				.danger()
+				.icon(icons::TRASH),
+		);
+	}
+	menu.render()
 }
 
 /// The project's other pages.
 fn project_menu(ctx: &TeamCtx, view: &EnvironmentView) -> Markup {
 	let base = project_url(ctx.team.id, view.project.id);
-	dropdown_menu(
-		"project-menu",
-		&button_class(Variant::Outline, Size::Icon),
-		&format!("More for {}", view.project.name),
-		&icon("ellipsis"),
-		&html! {
-			(menu_label("Project"))
-			@if ctx.perms.can(Action::Read, Resource::Cron) {
-				a href={ (base) "/cron" } class=(MENU_ITEM) { (icon("clock")) "Scheduled tasks" }
-			}
-			@if ctx.perms.can(Action::Read, Resource::EnvVar) {
-				a href={ (base) "/shared-variables" } class=(MENU_ITEM) { (icon("layers")) "Shared variables" }
-			}
-			a href={ (base) "/iac" } class=(MENU_ITEM) { (icon("file-text")) "Infrastructure as code" }
-			a href={ (base) "/iac/bundle" } class=(MENU_ITEM) { (icon("download")) "Export and import" }
-			a href=(crate::pages::quadlet::export_url(ctx.team.id, view.project.id)) class=(MENU_ITEM) {
-				(icon("package")) "Eject to Quadlet"
-			}
-		},
-	)
+	let label = format!("More for {}", view.project.name);
+	let cron = format!("{base}/cron");
+	let variables = format!("{base}/shared-variables");
+	let iac = format!("{base}/iac");
+	let bundle = format!("{base}/iac/bundle");
+	let quadlet = crate::pages::quadlet::export_url(ctx.team.id, view.project.id);
+	let mut menu = Menu::new(Id::new("project-menu"), Label(&label))
+		.icon_only(icons::ELLIPSIS)
+		.heading("Project");
+	if ctx.perms.can(Action::Read, Resource::Cron) {
+		menu = menu.item(Item::link("Scheduled tasks", &cron).icon(glyph("clock")));
+	}
+	if ctx.perms.can(Action::Read, Resource::EnvVar) {
+		menu = menu.item(Item::link("Shared variables", &variables).icon(glyph("layers")));
+	}
+	menu.item(Item::link("Infrastructure as code", &iac).icon(glyph("file-text")))
+		.item(Item::link("Export and import", &bundle).icon(glyph("download")))
+		.item(Item::link("Eject to Quadlet", &quadlet).icon(glyph("package")))
+		.render()
 }
 
 fn actions_url(team: TeamId, project: ProjectId, action: &str) -> String {
@@ -1033,34 +1084,35 @@ fn create_env_dialog(team: TeamId, project: ProjectId) -> Markup {
 		"evt.preventDefault(); @post({})",
 		js_string(&actions_url(team, project, ""))
 	);
-	dialog(
-		"environment-create",
-		"New environment",
-		Some(
+	Dialog::new(CREATE_ENV, "New environment")
+		.description(
 			"An environment holds its own applications, databases and models, such as staging next to production.",
-		),
-		&html! {
-			form id="environment-create-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
-				label class=(LABEL) {
-					"Name"
-					input class=(INPUT) type="text" required maxlength="60" autocomplete="off" autofocus
-						placeholder="e.g. Staging" "data-bind"="newName"
-						"data-on:input"="$newSlug = $newName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)";
-				}
-				label class=(LABEL) {
-					"Slug"
-					input class={ (INPUT) " font-mono" } type="text" required maxlength="60" autocomplete="off"
-						placeholder="e.g. staging" "data-bind"="newSlug";
-				}
+		)
+		.body(html! {
+			form id="environment-create-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
+				(Input::new(Label("Name"), "newName")
+					.required()
+					.autocomplete("off")
+					.placeholder("e.g. Staging")
+					.attr("maxlength", 60)
+					.flag("autofocus")
+					.attr("data-bind", "newName")
+					.attr("data-on:input", "$newSlug = $newName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)"))
+				(Input::new(Label("Slug"), "newSlug")
+					.required()
+					.autocomplete("off")
+					.placeholder("e.g. staging")
+					.class("font-mono")
+					.attr("maxlength", 60)
+					.attr("data-bind", "newSlug"))
 				(form_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="environment-create-form" class=(button_class(Variant::Default, Size::Md))
-				data-busy-label="Creating\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create environment" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(CREATE_ENV))
+			(submit_button("Create environment", "Creating\u{2026}", "environment-create-form"))
+		})
+		.render()
 }
 
 fn rename_env_dialog(team: TeamId, project: ProjectId) -> Markup {
@@ -1068,25 +1120,24 @@ fn rename_env_dialog(team: TeamId, project: ProjectId) -> Markup {
 		"evt.preventDefault(); @post({})",
 		js_string(&actions_url(team, project, "/rename"))
 	);
-	dialog(
-		"environment-rename",
-		"Rename environment",
-		Some("Its slug and the links to it stay the same."),
-		&html! {
-			form id="environment-rename-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
-				label class=(LABEL) {
-					"Name"
-					input class=(INPUT) type="text" required maxlength="60" autocomplete="off" autofocus "data-bind"="envName";
-				}
+	Dialog::new(RENAME_ENV, "Rename environment")
+		.description("Its slug and the links to it stay the same.")
+		.body(html! {
+			form id="environment-rename-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
+				(Input::new(Label("Name"), "envName")
+					.required()
+					.autocomplete("off")
+					.attr("maxlength", 60)
+					.flag("autofocus")
+					.attr("data-bind", "envName"))
 				(form_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="environment-rename-form" class=(button_class(Variant::Default, Size::Md))
-				data-busy-label="Saving\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save name" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(RENAME_ENV))
+			(submit_button("Save name", "Saving\u{2026}", "environment-rename-form"))
+		})
+		.render()
 }
 
 fn delete_env_dialog(team: TeamId, project: ProjectId, name: &str) -> Markup {
@@ -1094,26 +1145,26 @@ fn delete_env_dialog(team: TeamId, project: ProjectId, name: &str) -> Markup {
 		"evt.preventDefault(); @post({})",
 		js_string(&actions_url(team, project, "/delete"))
 	);
-	dialog(
-		"environment-delete",
-		"Delete environment",
-		None,
-		&html! {
-			form id="environment-delete-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
+	Dialog::new(DELETE_ENV, "Delete environment")
+		.body(html! {
+			form id="environment-delete-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 				p {
 					"Delete the " strong { (name) } " environment? An environment can only be deleted once it is empty, and a project keeps at least one."
 				}
 				(form_error())
 			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" }
-			}
-			button type="submit" form="environment-delete-form" class=(BUTTON_DANGER)
-				data-busy-label="Deleting\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Delete environment" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(DELETE_ENV).flag("autofocus"))
+			(Button::new("Delete environment")
+				.variant(Variant::Danger)
+				.submit()
+				.attr("form", "environment-delete-form")
+				.attr("data-busy-label", "Deleting\u{2026}")
+				.flag("data-indicator:_busy")
+				.attr("data-attr:disabled", "$_busy"))
+		})
+		.render()
 }
 
 // --- pages ---------------------------------------------------------------------------
@@ -1145,11 +1196,9 @@ fn page_head(ctx: &TeamCtx, view: &EnvironmentView, previews: &HashSet<Environme
 				}
 				(project_menu(ctx, view))
 				@if ctx.perms.can(Action::Create, Resource::Volume) {
-					(crate::components::dialog_open_button(
-						crate::pages::new_volume::ID,
-						&crate::components::button_class(crate::components::Variant::Outline, crate::components::Size::Md),
-						&html! { (icon("hard-drive")) "New volume" },
-					))
+					(Button::new("New volume")
+						.icon(glyph("hard-drive"))
+						.opens(Id::new(crate::pages::new_volume::ID)))
 				}
 				@if picker::can_create_any(ctx) {
 					(picker::open_button(&create_url(ctx.team.id, view.project.id, &view.environment.slug)))

@@ -6,7 +6,9 @@
 //! below, it is a drawer the header's menu button opens, so nothing is out of reach on a
 //! phone, and the tab bar holds the main places.
 
-use maud::{Markup, html};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::sidebar::{NavFolder, NavGroup, NavItem as Link, Sidebar};
+use maud::{Markup, Render, html};
 use podkit_core::projects::nav::NavState;
 use podkit_core::projects::overview::ResourceKind;
 
@@ -15,8 +17,8 @@ use super::nav::{self, NavItem, PlaceGroup};
 use super::view::View;
 use super::{foot, resources};
 use crate::components::{
-	MENU_ITEM, MarkSize, dropdown_menu, icon, kbd, menu_label, menu_link, menu_separator,
-	team_mark, user_avatar,
+	MarkSize, dropdown_menu, icon, kbd, menu_label, menu_link, menu_separator, team_mark,
+	user_avatar,
 };
 use crate::extract::TeamCtx;
 use crate::theme::{self, Theme};
@@ -58,7 +60,7 @@ pub fn brand(href: &str) -> Markup {
 	}
 }
 
-/// Rail tooltips: every link of the sidebar gets one (they only open while it is folded).
+/// Rail tooltips: every entry of the sidebar gets one (they only open while it is folded).
 struct Tips(usize);
 
 impl Tips {
@@ -72,17 +74,24 @@ fn tip(id: &str, label: &str) -> Markup {
 	html! { div id=(id) popover="hint" class="ui-tip ui-tip-side" { (label) } }
 }
 
-/// One place of the sidebar; `extra` sits at its end (a count, or "Soon").
-fn link(item: &NavItem, current: bool, tips: &mut Tips, extra: &Markup) -> Markup {
-	let id = tips.next();
-	html! {
-		a href=(item.href) class="ui-nav-link" aria-current=[current.then_some("page")] interestfor=(id) {
-			(icon(item.icon))
-			span class="ui-nav-label" { (item.label) }
-			(extra)
-		}
-		(tip(&id, item.label))
+/// The sprite's icon, unless the entry has none.
+fn mark(name: &str) -> Markup {
+	if name.is_empty() {
+		html! {}
+	} else {
+		icon(name)
 	}
+}
+
+/// One place of the sidebar; `extra` sits at its end (a count, or "Soon").
+fn link<'a>(item: &'a NavItem, current: bool, tips: &mut Tips, extra: &Markup) -> Link<'a> {
+	let id = tips.next();
+	let link = Link::new(item.label, &item.href)
+		.mark(mark(item.icon))
+		.badge(extra.clone())
+		.actions(tip(&id, item.label))
+		.attr("interestfor", &id);
+	if current { link.current() } else { link }
 }
 
 /// The teams, then "New team" and the team's settings.
@@ -90,7 +99,7 @@ pub fn team_items(ctx: &TeamCtx) -> Markup {
 	html! {
 		(menu_label("Teams"))
 		@for team in &ctx.teams {
-			a href={ "/teams/" (team.id.0) "/projects" } class=(MENU_ITEM)
+			a href={ "/teams/" (team.id.0) "/projects" } class="cn-menu-item"
 				aria-current=[(team.id == ctx.team.id).then_some("true")] {
 				(team_mark(team, MarkSize::Small))
 				span class="ui-menu-grow" { (team.name) }
@@ -112,7 +121,7 @@ pub fn user_menu(ctx: &TeamCtx, id: &str) -> Markup {
 	let trigger = user_avatar(&ctx.user.name, ctx.user.id, ctx.user.avatar.as_deref());
 	let theme_item = |choice: Theme, label: &str, icon_name: &str| {
 		html! {
-			button type="submit" name="theme" value=(choice.as_str()) class=(MENU_ITEM) {
+			button type="submit" name="theme" value=(choice.as_str()) class="cn-menu-item" {
 				(icon(icon_name))
 				span class="ui-menu-grow" { (label) }
 				@if choice == current { (icon("check")) }
@@ -133,7 +142,7 @@ pub fn user_menu(ctx: &TeamCtx, id: &str) -> Markup {
 		}
 		(menu_separator())
 		form method="post" action="/logout" class="contents" {
-			button type="submit" class=(MENU_ITEM) {
+			button type="submit" class="cn-menu-item" {
 				(icon("log-out"))
 				span class="ui-menu-grow" { "Sign out" }
 			}
@@ -200,30 +209,34 @@ pub fn main_nav(ctx: &TeamCtx, view: &View) -> Markup {
 	let inside = view.at != projects && view.current_project(ctx).is_some();
 	let current = current.filter(|href| !(inside && *href == projects));
 	let away = ctx.agents.as_ref().map_or(0, |a| a.total - a.connected);
-	html! {
-		nav id="side-places" class="ui-nav" aria-label="Primary" {
-			ul class="ui-nav-list" {
-				@for item in &items {
-					@let extra = match item.label {
-						"Servers" => badge(away, "need attention"),
-						"Monitoring" => badge(ctx.wrong.total(), "things wrong"),
-						_ => html! {},
-					};
-					li {
-						@if item.label == "Monitoring" {
-							(place_group(&PlaceGroup {
-								label: item.label,
-								icon: item.icon,
-								items: nav::monitoring_items(ctx),
-							}, page.as_deref(), &mut tips, &extra))
-						} @else {
-							(link(item, current.as_deref() == Some(item.href.as_str()), &mut tips, &extra))
-						}
-					}
-				}
+	let monitoring = items
+		.iter()
+		.find(|i| i.label == "Monitoring")
+		.map(|item| PlaceGroup {
+			label: item.label,
+			icon: item.icon,
+			items: nav::monitoring_items(ctx),
+		});
+	let mut group = NavGroup::new().attr("id", "side-places");
+	for item in &items {
+		let extra = match item.label {
+			"Servers" => badge(away, "need attention"),
+			"Monitoring" => badge(ctx.wrong.total(), "things wrong"),
+			_ => html! {},
+		};
+		group = match &monitoring {
+			Some(of) if item.label == "Monitoring" => {
+				place_group(group, of, page.as_deref(), &mut tips, &extra)
 			}
-		}
+			_ => group.item(link(
+				item,
+				current.as_deref() == Some(item.href.as_str()),
+				&mut tips,
+				&extra,
+			)),
+		};
 	}
+	group.render()
 }
 
 /// The word beside a resource that wants attention; a quiet one has none.
@@ -265,81 +278,73 @@ fn place_head(place: &Place, tips: &mut Tips) -> Markup {
 	let id = tips.next();
 	let (label, href) = &place.back;
 	html! {
-		a class="ui-nav-link ui-side-back" href=(href) interestfor=(id) {
-			(icon("chevron-left"))
-			span class="ui-nav-label" { (label) }
-		}
-		(tip(&id, label))
+		(Link::new(label, href)
+			.mark(icon("chevron-left"))
+			.actions(tip(&id, label))
+			.class("ui-side-back")
+			.attr("interestfor", &id))
 		div class="ui-side-head" { (place.head) }
 	}
 }
 
-/// The place's pages, then its groups as disclosures; the group holding the current page is
-/// open. Folded to the rail, a group is one icon that opens its first page.
-fn place_nav(place: &Place, tips: &mut Tips) -> Markup {
-	let current = place.current.as_deref();
-	let is_current = |item: &NavItem| current == Some(item.href.as_str());
-	html! {
-		nav class="ui-nav" aria-label=(place.label) {
-			@if !place.top.is_empty() {
-				ul class="ui-nav-list" {
-					@for item in &place.top {
-						li { (link(item, is_current(item), tips, &html! {})) }
-					}
-				}
-			}
-			ul class="ui-nav-list ui-place-groups" {
-				@for group in &place.groups {
-					li { (place_group(group, current, tips, &html! {})) }
-				}
-			}
-		}
-	}
-}
-
-/// A group of pages; `extra` sits beside its name. A group of one page is that page's link:
-/// there is nothing to unfold. What the person opened stays open when the list is patched.
-fn place_group(
-	group: &PlaceGroup,
+/// A group of pages added to `into`; `extra` sits beside its name. A group of one page is that
+/// page's link: there is nothing to unfold. What the person opened stays open when the list is
+/// patched. Folded to the rail, a group is one icon that opens its first page.
+fn place_group<'a>(
+	into: NavGroup<'a>,
+	group: &'a PlaceGroup,
 	current: Option<&str>,
 	tips: &mut Tips,
 	extra: &Markup,
-) -> Markup {
-	if let [only] = &group.items[..] {
-		let item = NavItem {
-			icon: group.icon,
-			..only.clone()
-		};
-		return link(&item, current == Some(only.href.as_str()), tips, extra);
-	}
-	let holds = group.items.iter().any(|i| current == Some(i.href.as_str()));
+) -> NavGroup<'a> {
+	let is_current = |i: &NavItem| current == Some(i.href.as_str());
 	let id = tips.next();
-	html! {
-		@if let Some(first) = group.items.first() {
-			a class="ui-nav-link ui-rail-only" href=(first.href) aria-current=[holds.then_some("true")]
-				interestfor=(id) {
-				(icon(group.icon))
-				span class="ui-visually-hidden" { (group.label) }
-				(extra)
-			}
-			(tip(&id, group.label))
+	match &group.items[..] {
+		[] => into,
+		[only] => {
+			let link = Link::new(only.label, &only.href)
+				.mark(icon(group.icon))
+				.badge(extra.clone())
+				.actions(tip(&id, only.label))
+				.attr("interestfor", &id);
+			into.item(if is_current(only) {
+				link.current()
+			} else {
+				link
+			})
 		}
-		details class="ui-place-group" open[holds] data-preserve-attr="open" {
-			summary class="ui-nav-link" {
-				(icon(group.icon))
-				span class="ui-nav-label" { (group.label) }
-				(extra)
-				span class="ui-place-chev" { (icon("chevron-right")) }
-			}
-			ul class="ui-nav-sub" {
-				@for item in &group.items {
-					li {
-						a href=(item.href) class="ui-nav-link" aria-current=[(current == Some(item.href.as_str())).then_some("page")] {
-							span class="ui-nav-label" { (item.label) }
-						}
-					}
-				}
-			}
+		[first, ..] => {
+			let holds = group.items.iter().any(is_current);
+			let rail = Link::new(group.label, &first.href)
+				.mark(icon(group.icon))
+				.badge(extra.clone())
+				.actions(tip(&id, group.label))
+				.class("ui-rail-only")
+				.attr("interestfor", &id);
+			let rail = if holds {
+				rail.attr("aria-current", "true")
+			} else {
+				rail
+			};
+			let folder = group.items.iter().fold(
+				NavFolder::new(Id::new(group.label), group.label)
+					.mark(icon(group.icon))
+					.badge(extra.clone())
+					.uncounted()
+					.listed_once()
+					.open(holds)
+					.class("ui-place-group")
+					.attr("data-preserve-attr", "open"),
+				|folder, item| {
+					let link = Link::new(item.label, &item.href);
+					folder.item(if is_current(item) {
+						link.current()
+					} else {
+						link
+					})
+				},
+			);
+			into.item(rail).folder(folder)
 		}
 	}
 }
@@ -347,45 +352,61 @@ fn place_group(
 // --- the frame --------------------------------------------------------------------------
 
 /// The sidebar. `place` replaces the team's places with an application's or the settings' own.
-/// It is a popover so that a phone can open it as a drawer; on a wide screen CSS shows it
-/// whether or not it was opened.
 pub fn aside(ctx: &TeamCtx, place: Option<&Place>, view: &View) -> Markup {
 	let collapsed = super::sidebar_collapsed();
 	let settings = nav::settings_entry(ctx);
 	let in_settings = nav::location(ctx).is_some_and(|(_, settings)| settings);
 	let mut tips = Tips(0);
-	html! {
-		aside id="side" popover class="ui-sidebar ui-vt-chrome" aria-label="Application" {
-			div class="ui-side-top" {
-				(brand(&format!("/teams/{}/projects", ctx.team.id)))
-				(collapse_toggle(collapsed))
-				button type="button" class="ui-side-close" aria-label="Close menu" command="toggle-popover" commandfor="side" {
-					(icon("x"))
-				}
-			}
-			div class="ui-side-scroll" {
-				@if let Some(place) = place {
-					(place_head(place, &mut tips))
-					(place_nav(place, &mut tips))
-				} @else {
-					(resources::favourites(ctx, view))
-					(main_nav(ctx, view))
-					(resources::project_section(ctx, view))
-				}
-			}
-			div class="ui-chrome-foot" {
-				(foot::card(ctx, view))
-				div class="ui-side-foot" {
-					(user_menu(ctx, "side-user-menu"))
-					@if place.is_none() { (foot::project_letters(ctx, view)) }
-					a class="ui-icon-btn ui-side-settings" href=(settings.href) aria-label=(settings.label)
-						title=(settings.label) aria-current=[in_settings.then_some("page")] {
-						(icon(settings.icon))
-					}
+	let brand = brand(&format!("/teams/{}/projects", ctx.team.id));
+	let header = html! {
+		(brand)
+		(collapse_toggle(collapsed))
+	};
+	let footer = html! {
+		div class="ui-chrome-foot" {
+			(foot::card(ctx, view))
+			div class="ui-side-foot" {
+				(user_menu(ctx, "side-user-menu"))
+				@if place.is_none() { (foot::project_letters(ctx, view)) }
+				a class="ui-icon-btn ui-side-settings" href=(settings.href) aria-label=(settings.label)
+					title=(settings.label) aria-current=[in_settings.then_some("page")] {
+					(icon(settings.icon))
 				}
 			}
 		}
+	};
+	let Some(place) = place else {
+		return Sidebar::new(Label("Primary"))
+			.class("ui-sidebar ui-vt-chrome")
+			.header(header)
+			.lead(html! {
+				(resources::favourites(ctx, view))
+				(main_nav(ctx, view))
+				(resources::project_section(ctx, view))
+			})
+			.footer(footer)
+			.render();
+	};
+	let current = place.current.as_deref();
+	let head = place_head(place, &mut tips);
+	let mut sidebar = Sidebar::new(Label(place.label))
+		.class("ui-sidebar ui-vt-chrome")
+		.header(header)
+		.lead(head)
+		.footer(footer);
+	if !place.top.is_empty() {
+		sidebar = sidebar.group(place.top.iter().fold(NavGroup::new(), |group, item| {
+			let is_current = current == Some(item.href.as_str());
+			group.item(link(item, is_current, &mut tips, &html! {}))
+		}));
 	}
+	let groups = place
+		.groups
+		.iter()
+		.fold(NavGroup::new().class("ui-place-groups"), |list, group| {
+			place_group(list, group, current, &mut tips, &html! {})
+		});
+	sidebar.group(groups).render()
 }
 
 /// The bottom tab bar of a small screen.

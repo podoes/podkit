@@ -6,8 +6,14 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::disclosure::Disclosure;
+use chadcn_components::field::{Input, InputKind, SelectField};
+use chadcn_components::icon as chad;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 
 use super::index::progress_bar;
@@ -23,13 +29,12 @@ use podkit_core::model_files::hf::Selection;
 use podkit_core::model_files::service::{self as files_service, CreateFile};
 use podkit_core::model_files::{ModelFile, ModelFileStatus};
 
-use crate::components::{
-	BUTTON_DANGER, Current, INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class, card,
-	card_content, card_section, icon, logo, stepper,
-};
+use crate::act;
+use crate::components::{Current, LogoSize, glyph, logo, stepper};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::live::{job_log, log_view};
+use crate::pages::servers::kit::while_busy;
 use crate::sse::js_string;
 use crate::status::{Status, poll, status_badge};
 use crate::{error, sse};
@@ -288,6 +293,51 @@ fn region_url(team: TeamId, file: ModelFileId, defaults: &Defaults) -> String {
 	format!("{}/progress{}", download_url(team, file), defaults.query())
 }
 
+/// How far the weights are, and what can be done about them.
+fn download_card(ctx: &TeamCtx, file: &ModelFile, defaults: &Defaults) -> Markup {
+	let base = download_url(ctx.team.id, file.id);
+	let can_update = ctx.perms.can(Action::Update, Resource::ModelFile);
+	let can_delete = ctx.perms.can(Action::Delete, Resource::ModelFile);
+	let retry = format!("{base}/retry{}", defaults.query());
+	Card::new()
+		.flush()
+		.title("Download")
+		.description("Weights are fetched from Hugging Face onto the server. An interrupted download resumes.")
+		.body(html! {
+			div class="flex flex-col gap-4" {
+				div class="flex flex-wrap items-center justify-between gap-3" {
+					span class="flex min-w-0 items-center gap-3" {
+						(logo("huggingface", LogoSize::Sm))
+						span class="text-sm font-medium break-all" { (file.repo) " @ " (file.revision.chars().take(8).collect::<String>()) }
+					}
+					(status_badge(file.status))
+				}
+				(progress_bar(file))
+				@if let Some(error) = &file.error {
+					p class="text-sm text-destructive" role="alert" { (error) }
+				}
+				div class="flex flex-wrap gap-3" {
+					@if can_update && file.status.in_flight() {
+						(Button::new("Cancel").attr("data-on:click", act::post(&format!("{base}/cancel"))))
+					}
+					@if can_update && file.status == ModelFileStatus::Failed {
+						(Button::new("Retry")
+							.variant(Variant::Primary)
+							.icon(glyph("refresh-cw"))
+							.attr("data-on:click", act::post(&retry)))
+					}
+					@if can_delete && !file.status.in_flight() {
+						(Button::new("Delete files")
+							.variant(Variant::Danger)
+							.icon(chad::TRASH)
+							.attr("data-on:click", act::post(&format!("{base}/delete"))))
+					}
+				}
+			}
+		})
+		.render()
+}
+
 /// The part of the page that changes while the download runs and when it
 /// ends; polling replaces it as a whole.
 async fn region(
@@ -296,53 +346,24 @@ async fn region(
 	file: &ModelFile,
 	defaults: &Defaults,
 ) -> Result<Markup, ServerError> {
-	let base = download_url(ctx.team.id, file.id);
-	let can_update = ctx.perms.can(Action::Update, Resource::ModelFile);
-	let can_delete = ctx.perms.can(Action::Delete, Resource::ModelFile);
 	let ready = file.status == ModelFileStatus::Ready;
 	let form = if ready && ctx.perms.can(Action::Create, Resource::Model) {
 		Some(start_form(s, ctx, file, defaults).await?)
 	} else {
 		None
 	};
+	let download = download_card(ctx, file, defaults);
 	Ok(html! {
 		div id="download" class="flex flex-col gap-6" {
 			(stepper("Create a model", &flow_steps(), &Current::At(if ready { 6 } else { 5 })))
-			(card(&html! {
-				(card_section("Download", Some("Weights are fetched from Hugging Face onto the server. An interrupted download resumes."), None))
-				(card_content(&html! {
-					div class="flex flex-col gap-4" {
-						div class="flex flex-wrap items-center justify-between gap-3" {
-							span class="flex min-w-0 items-center gap-3" {
-								(logo("huggingface", LogoSize::Sm))
-								span class="text-sm font-medium break-all" { (file.repo) " @ " (file.revision.chars().take(8).collect::<String>()) }
-							}
-							(status_badge(file.status))
-						}
-						(progress_bar(file))
-						@if let Some(error) = &file.error {
-							p class="text-sm text-destructive" role="alert" { (error) }
-						}
-						div class="flex flex-wrap gap-3" {
-							@if can_update && file.status.in_flight() {
-								button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"={ "@post(" (js_string(&format!("{base}/cancel"))) ")" } { "Cancel" }
-							}
-							@if can_update && file.status == ModelFileStatus::Failed {
-								button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"={ "@post(" (js_string(&format!("{base}/retry{}", defaults.query()))) ")" } { (icon("refresh-cw")) "Retry" }
-							}
-							@if can_delete && !file.status.in_flight() {
-								button type="button" class=(BUTTON_DANGER) "data-on:click"={ "@post(" (js_string(&format!("{base}/delete"))) ")" } { (icon("trash-2")) "Delete files" }
-							}
-						}
-					}
-				}))
-			}))
+			(download)
 			@if let Some(form) = form { (form) }
 			(poll(&region_url(ctx.team.id, file.id, defaults), file.status.in_flight()))
 		}
 	})
 }
 
+#[allow(clippy::too_many_lines, reason = "one form, written top to bottom")]
 async fn start_form(
 	s: &AppState,
 	ctx: &TeamCtx,
@@ -378,60 +399,78 @@ async fn start_form(
 		js_string(defaults.ctx.as_deref().unwrap_or("8192")),
 		js_string(defaults.served.as_deref().unwrap_or_default()),
 	);
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{}/start", download_url(ctx.team.id, file.id)))
-	);
-	Ok(html! {
-		div data-signals=(signals) {
-			(card(&html! {
-				(card_section("Start", Some("The files are on the server. Choose how to run them."), None))
-				(card_content(&html! {
-					form class="flex flex-col gap-4" "data-on:submit"=(post) {
-						label class=(LABEL) {
-							"Project"
-							select class=(SELECT) required "data-bind:project" {
-								@for p in &projects { option value=(p.project.id.0) { (p.project.name) } }
-							}
-						}
-						label class=(LABEL) {
-							"Name"
-							input class=(INPUT) type="text" required maxlength="60" "data-bind:name";
-						}
-						label class=(LABEL) {
-							"Engine"
-							select class=(SELECT) required "data-bind:engine" {
-								@for spec in engines::all().iter().filter(|e| e.kind != EngineKind::Custom) {
-									option value=(engine_key(spec.kind)) { (spec.label) }
-								}
-							}
-						}
-						details class="ui-disclosure" {
-							summary { "Overrides" }
-							div class="flex flex-col gap-4" {
-								label class=(LABEL) {
-									"File or directory inside the download"
-									input class=(INPUT) type="text" maxlength="500" placeholder="found from the files" "data-bind:path";
-								}
-								label class=(LABEL) {
-									"Context size (tokens)"
-									input class=(INPUT) type="number" min="256" max="1048576" "data-bind:ctx";
-								}
-								label class=(LABEL) {
-									"Name clients send as the model"
-									input class=(INPUT) type="text" maxlength="100" placeholder="defaults to the slug" "data-bind:served";
-								}
-							}
-						}
-						(form_error())
-						div {
-							button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { (icon("play")) "Start the model" }
-						}
-					}
-				}))
-			}))
+	let post = act::submit(&format!("{}/start", download_url(ctx.team.id, file.id)));
+	let project_options: Vec<(String, &str)> = projects
+		.iter()
+		.map(|p| (p.project.id.0.to_string(), p.project.name.as_str()))
+		.collect();
+	let project = project_options
+		.iter()
+		.fold(
+			SelectField::new(Label("Project"), "project")
+				.id("start-project")
+				.required(),
+			|select, (value, name)| select.option(value, name),
+		)
+		.flag("data-bind:project");
+	let engines: Vec<(String, &str)> = engines::all()
+		.iter()
+		.filter(|e| e.kind != EngineKind::Custom)
+		.map(|e| (engine_key(e.kind), e.label))
+		.collect();
+	let engine = engines
+		.iter()
+		.fold(
+			SelectField::new(Label("Engine"), "engine")
+				.id("start-engine")
+				.required(),
+			|select, (value, label)| select.option(value, label),
+		)
+		.flag("data-bind:engine");
+	let overrides = html! {
+		div class="flex flex-col gap-4" {
+			(Input::new(Label("File or directory inside the download"), "path")
+				.id("start-path")
+				.placeholder("found from the files")
+				.attr("maxlength", 500)
+				.flag("data-bind:path"))
+			(Input::new(Label("Context size (tokens)"), "ctx")
+				.id("start-ctx")
+				.kind(InputKind::Number)
+				.attr("min", 256)
+				.attr("max", 1_048_576)
+				.flag("data-bind:ctx"))
+			(Input::new(Label("Name clients send as the model"), "served")
+				.id("start-served")
+				.placeholder("defaults to the slug")
+				.attr("maxlength", 100)
+				.flag("data-bind:served"))
 		}
-	})
+	};
+	let card = Card::new()
+		.flush()
+		.title("Start")
+		.description("The files are on the server. Choose how to run them.")
+		.body(html! {
+			form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
+				(project)
+				(Input::new(Label("Name"), "name")
+					.id("start-name")
+					.required()
+					.attr("maxlength", 60)
+					.flag("data-bind:name"))
+				(engine)
+				(Disclosure::new(Label("Overrides"), overrides))
+				(form_error())
+				div {
+					(while_busy(Button::new("Start the model")
+						.variant(Variant::Primary)
+						.submit()
+						.icon(glyph("play"))))
+				}
+			}
+		});
+	Ok(html! { div data-signals=(signals) { (card) } })
 }
 
 async fn page(
@@ -456,10 +495,7 @@ async fn page(
 				}
 			}
 			(body_region)
-			(card(&html! {
-				(card_section("Log", None, None))
-				(card_content(&log_view("download-log", &log_url)))
-			}))
+			(Card::new().flush().title("Log").body(log_view("download-log", &log_url)))
 		}
 	};
 	Ok(app_page(

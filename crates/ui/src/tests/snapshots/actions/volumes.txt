@@ -2,20 +2,18 @@
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast>
-<span class="ui-toast-ic ui-toast-ic-ok">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
+data: elements <div data-ui="toast" role="status" data-cn-timeout="6000" class="cn-toast cn-toast-success">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="m16 9-5.5 5.5L8 12"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">Volume created</p>
+<div class="cn-toast-text">
+<strong>Volume created</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>
@@ -30,20 +28,18 @@ data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podk
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast>
-<span class="ui-toast-ic ui-toast-ic-ok">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
+data: elements <div data-ui="toast" role="status" data-cn-timeout="6000" class="cn-toast cn-toast-success">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="m16 9-5.5 5.5L8 12"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">Volume created</p>
+<div class="cn-toast-text">
+<strong>Volume created</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>
@@ -81,20 +77,18 @@ data: signals {"_error":""}
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast>
-<span class="ui-toast-ic ui-toast-ic-ok">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
+data: elements <div data-ui="toast" role="status" data-cn-timeout="6000" class="cn-toast cn-toast-success">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="m16 9-5.5 5.5L8 12"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">Saved. Apps write it on their next deploy.</p>
+<div class="cn-toast-text">
+<strong>Saved. Apps write it on their next deploy.</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>
@@ -112,20 +106,18 @@ data: signals {"_error":""}
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast>
-<span class="ui-toast-ic ui-toast-ic-ok">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
+data: elements <div data-ui="toast" role="status" data-cn-timeout="6000" class="cn-toast cn-toast-success">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="m16 9-5.5 5.5L8 12"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">Saved. Redeploying 1 app.</p>
+<div class="cn-toast-text">
+<strong>Saved. Redeploying 1 app.</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>
@@ -140,20 +132,18 @@ data: signals {"_error":"a data volume has no content"}
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast>
-<span class="ui-toast-ic ui-toast-ic-ok">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
+data: elements <div data-ui="toast" role="status" data-cn-timeout="6000" class="cn-toast cn-toast-success">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="m16 9-5.5 5.5L8 12"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">File volume created</p>
+<div class="cn-toast-text">
+<strong>File volume created</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>
@@ -173,20 +163,18 @@ data: signals {"_error":"a volume name has 1 to 60 characters and no /"}
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast>
-<span class="ui-toast-ic ui-toast-ic-ok">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
+data: elements <div data-ui="toast" role="status" data-cn-timeout="6000" class="cn-toast cn-toast-success">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="m16 9-5.5 5.5L8 12"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">Saved</p>
+<div class="cn-toast-text">
+<strong>Saved</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>
@@ -206,20 +194,18 @@ data: signals {"_error":"a volume name has 1 to 60 characters and no /"}
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast>
-<span class="ui-toast-ic ui-toast-ic-ok">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
+data: elements <div data-ui="toast" role="status" data-cn-timeout="6000" class="cn-toast cn-toast-success">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="m16 9-5.5 5.5L8 12"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">Volume attached</p>
+<div class="cn-toast-text">
+<strong>Volume attached</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>
@@ -239,20 +225,18 @@ data: signals {"_error":"Choose an app."}
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast>
-<span class="ui-toast-ic ui-toast-ic-ok">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
+data: elements <div data-ui="toast" role="status" data-cn-timeout="6000" class="cn-toast cn-toast-success">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="m16 9-5.5 5.5L8 12"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">Volume detached</p>
+<div class="cn-toast-text">
+<strong>Volume detached</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>
@@ -277,20 +261,18 @@ data: signals {"_error":"media is mounted by storefront. Detach it first."}
 event: datastar-patch-elements
 data: selector #toasts
 data: mode append
-data: elements <div class="ui-toast" data-toast>
-<span class="ui-toast-ic ui-toast-ic-ok">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
+data: elements <div data-ui="toast" role="status" data-cn-timeout="6000" class="cn-toast cn-toast-success">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="m16 9-5.5 5.5L8 12"/>
 </svg>
-</span>
-<div class="ui-toast-body">
-<p class="ui-toast-title">Volume detached</p>
+<div class="cn-toast-text">
+<strong>Volume detached</strong>
 </div>
-<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Dismiss" class="cn-button cn-button-square cn-button-ghost cn-button-sm" data-cn-dismiss>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
 </div>

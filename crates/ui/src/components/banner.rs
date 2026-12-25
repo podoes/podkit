@@ -6,9 +6,8 @@
 //! Use it for something about the whole page or form (a failed load, a failed service). A
 //! message about one field is `error_text`; the result of an action is a toast.
 
-use maud::{Markup, html};
-
-use super::icon::icon;
+use chadcn_components::notice::{Notice, Tone};
+use maud::{Markup, Render, html};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BannerKind {
@@ -19,55 +18,32 @@ pub enum BannerKind {
 }
 
 impl BannerKind {
-	const fn class(self) -> &'static str {
+	const fn tone(self) -> Tone {
 		match self {
-			Self::Error => "ui-banner",
-			Self::Warning => "ui-banner ui-banner-warn",
-			Self::Info => "ui-banner ui-banner-info",
-			Self::Success => "ui-banner ui-banner-ok",
-		}
-	}
-
-	const fn icon(self) -> &'static str {
-		match self {
-			Self::Error => "circle-alert",
-			Self::Warning => "triangle-alert",
-			Self::Info => "info",
-			Self::Success => "circle-check",
-		}
-	}
-
-	const fn role(self) -> &'static str {
-		match self {
-			Self::Error => "alert",
-			_ => "status",
+			Self::Error => Tone::Danger,
+			Self::Warning => Tone::Warning,
+			Self::Info => Tone::Info,
+			Self::Success => Tone::Success,
 		}
 	}
 }
 
 /// `lead` is the bold first sentence, `text` the rest; `action` is a button or link.
 pub fn banner(kind: BannerKind, lead: Option<&str>, text: &str, action: Option<&Markup>) -> Markup {
-	html! {
-		div class=(kind.class()) role=(kind.role()) {
-			(icon(kind.icon()))
-			div class="ui-banner-body" {
-				@if let Some(lead) = lead { b { (lead) } " " }
-				(text)
-			}
-			@if let Some(action) = action { (action) }
-		}
-	}
+	let body = html! {
+		@if let Some(lead) = lead { b { (lead) } " " }
+		(text)
+	};
+	notice(kind, &body, action)
 }
 
 /// A `banner` whose text is markup: a link in the sentence, a `code` span, a list. Start it
 /// with `b class="ui-banner-title" { .. }` for a title line. `action` sits at the end.
 pub fn notice(kind: BannerKind, body: &Markup, action: Option<&Markup>) -> Markup {
-	html! {
-		div class=(kind.class()) role=(kind.role()) {
-			(icon(kind.icon()))
-			div class="ui-banner-body" { (body) }
-			@if let Some(action) = action { (action) }
-		}
+	let notice = Notice::markup(body.clone()).tone(kind.tone());
+	match action {
+		Some(action) => notice.action(action.clone()).render(),
+		None => notice.render(),
 	}
 }
 
@@ -99,8 +75,7 @@ mod tests {
 		];
 		for (i, a) in kinds.iter().enumerate() {
 			for b in &kinds[i + 1..] {
-				assert_ne!(a.class(), b.class());
-				assert_ne!(a.icon(), b.icon());
+				assert_ne!(a.tone(), b.tone());
 			}
 		}
 	}

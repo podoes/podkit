@@ -6,7 +6,9 @@
 use crate::pages::project_url;
 use std::collections::{HashMap, HashSet};
 
-use maud::{Markup, html};
+use chadcn::{Attributes, Attrs, Id};
+use chadcn_components::sidebar::{NavFolder, NavGroup, NavItem};
+use maud::{Markup, Render, html};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::projects::nav::{NavProject, NavResource, NavState};
 use podkit_core::projects::overview::ResourceKind;
@@ -14,9 +16,7 @@ use podkit_core::sidebar::{Folder, ResourceRef};
 
 use super::sidebar::{state_mark, state_word};
 use super::view::{self, View};
-use crate::components::{
-	MENU_ITEM, MENU_ITEM_DANGER, dropdown_menu, icon, menu_link, menu_separator,
-};
+use crate::components::{dropdown_menu, icon, menu_link, menu_separator};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 
@@ -39,6 +39,38 @@ fn reference_value(r: ResourceRef) -> String {
 fn tile(resource: &NavResource, letters: &str) -> Markup {
 	let kind = resource.engine.as_deref().unwrap_or(resource.kind.slug());
 	html! { span class="ui-tile" data-k=(kind) aria-hidden="true" { (letters) } }
+}
+
+/// What a resource's line in the sidebar says.
+struct Link {
+	name: String,
+	url: String,
+	tile: Markup,
+	extra: Markup,
+	menu: Markup,
+	row: Attrs,
+	current: bool,
+	/// Busy or broken: it shows in a folder that is closed.
+	speaks: bool,
+}
+
+impl Link {
+	fn item(&self) -> NavItem<'_> {
+		let mut item = NavItem::new(&self.name, &self.url)
+			.mark(self.tile.clone())
+			.badge(self.extra.clone())
+			.actions(self.menu.clone())
+			.row(self.row.clone())
+			.class("ui-side-res")
+			.attr("draggable", "true");
+		if self.current {
+			item = item.current();
+		}
+		if self.speaks {
+			item = item.stays();
+		}
+		item
+	}
 }
 
 /// Everything a row's menu and markup need, read once.
@@ -89,7 +121,7 @@ impl<'a> Rows<'a> {
 			.flatten();
 		let command = |action: &str, drop: &str, icon_name: &str, label: &str| {
 			html! {
-				button type="button" class=(MENU_ITEM) data-side-drop=[(!drop.is_empty()).then_some(drop)]
+				button type="button" class="cn-menu-item" data-side-drop=[(!drop.is_empty()).then_some(drop)]
 					"data-on:click"=(post(self.ctx, self.view, action)) {
 					(icon(icon_name)) (label)
 				}
@@ -97,7 +129,7 @@ impl<'a> Rows<'a> {
 		};
 		let items = html! {
 			@if can_deploy {
-				button type="button" class=(MENU_ITEM) "data-on:click"={ "@post(" (js_string(&format!("{url}/deploy"))) ")" } {
+				button type="button" class="cn-menu-item" "data-on:click"={ "@post(" (js_string(&format!("{url}/deploy"))) ")" } {
 					(icon("rocket")) "Deploy"
 				}
 			}
@@ -134,25 +166,30 @@ impl<'a> Rows<'a> {
 	}
 
 	/// One resource as a line: its tile, name, state and menu.
-	fn row(&self, section: &str, project: &NavProject, resource: &NavResource) -> Markup {
+	fn row(&self, section: &str, project: &NavProject, resource: &NavResource) -> Link {
 		let r = view::reference(resource);
 		let url = view::resource_url(self.ctx, project, resource);
 		let current = crate::shell::nav::is_on(&self.view.at, &url);
-		let id = format!("side-row-{section}-{}-{}", r.kind.slug(), r.id);
 		// Under its project's name a row needs no more than its own.
 		let place = self.places.get(&r).filter(|_| section != "p");
-		html! {
-			li id=(id) class="ui-side-item" data-side-item {
-				a href=(url) class="ui-nav-link ui-side-res" draggable="true" aria-current=[current.then_some("page")] {
-					(tile(resource, self.letters(resource)))
-					span class="ui-nav-label" {
-						(resource.name)
-						@if let Some(place) = place { small class="ui-side-where" { (place) } }
-					}
-					(state_mark(resource.kind, resource.state))
-				}
-				(self.menu(section, project, resource))
-			}
+		let mut row = Attrs::default();
+		row.set(
+			"id",
+			format_args!("side-row-{section}-{}-{}", r.kind.slug(), r.id),
+		);
+		row.set_flag("data-side-item");
+		Link {
+			tile: tile(resource, self.letters(resource)),
+			extra: html! {
+				@if let Some(place) = place { small class="ui-side-where" { (place) } }
+				(state_mark(resource.kind, resource.state))
+			},
+			menu: self.menu(section, project, resource),
+			name: resource.name.clone(),
+			url,
+			row,
+			current,
+			speaks: resource.state != NavState::Quiet,
 		}
 	}
 
@@ -238,39 +275,29 @@ fn name_form(
 	let input = format!("{id}-name");
 	html! {
 		div id=(id) popover class="ui-side-form" {
-			form "data-on:submit"=(submit) {
+			form method="post" "data-on:submit"=(submit) {
 				label for=(input) { (title) }
 				input id=(input) name="name" type="text" value=(value) required maxlength="40" autocomplete="off" autofocus;
-				button type="submit" class="ui-button ui-button-secondary ui-button-sm" { "Save" }
+				button type="submit" class="cn-button cn-button-secondary cn-button-sm" { "Save" }
 			}
 		}
 	}
 }
 
-fn folder(rows: &Rows<'_>, project: &NavProject, f: &Folder, resources: &[&NavResource]) -> Markup {
+fn folder<'a>(
+	rows: &Rows<'_>,
+	project: &NavProject,
+	f: &'a Folder,
+	id: &'a str,
+	members: &'a [Link],
+) -> NavFolder<'a> {
 	let ctx = rows.ctx;
 	let view = rows.view;
-	let members: Vec<&&NavResource> = resources
-		.iter()
-		.filter(|r| f.members.contains(&view::reference(r)))
-		.collect();
-	// A closed folder still shows what is current, busy or broken.
-	let speaks = |r: &NavResource| {
-		r.state != NavState::Quiet
-			|| crate::shell::nav::is_on(&view.at, &view::resource_url(ctx, project, r))
-	};
-	let shown: Vec<&&&NavResource> = members.iter().filter(|r| f.open || speaks(r)).collect();
-	let hidden = members.len() - shown.len();
-	let count = match (hidden, shown.len()) {
-		(0, _) => String::new(),
-		(n, 0) => n.to_string(),
-		(n, _) => format!("{n} more"),
-	};
 	let op = format!("folder/{}?project={}", f.id, project.id.0);
-	let toggle = post(
-		ctx,
-		view,
-		&format!("{op}&op={}", if f.open { "close" } else { "open" }),
+	let toggle = format!(
+		"evt.detail.open ? {} : {}",
+		post(ctx, view, &format!("{op}&op=open")),
+		post(ctx, view, &format!("{op}&op=close"))
 	);
 	let rename = format!("side-rename-{}", f.id.unsigned_abs());
 	let rename = if f.id < 0 {
@@ -279,37 +306,35 @@ fn folder(rows: &Rows<'_>, project: &NavProject, f: &Folder, resources: &[&NavRe
 		rename
 	};
 	let noun = if f.name == "Data" { "data" } else { "apps" };
-	html! {
-		li class="ui-side-folder" data-side-target={ "f" (f.id) } {
-			div class="ui-side-item" data-side-item {
-				button type="button" class="ui-nav-link ui-side-folder-name" aria-expanded=(f.open.to_string()) "data-on:click"=(toggle) {
-					(icon(if f.open { "folder-open" } else { "folder" }))
-					span class="ui-nav-label" { (f.name) }
-					@if !count.is_empty() { span class="ui-side-count" { (count) } }
+	let mut row = Attrs::default();
+	row.set("data-side-target", format_args!("f{}", f.id));
+	row.set_flag("data-side-item");
+	let actions = html! {
+		(dropdown_menu(
+			&format!("side-folder-menu-{rename}"),
+			MORE,
+			&format!("Actions for folder {}", f.name),
+			&icon("ellipsis"),
+			&html! {
+				button type="button" class="cn-menu-item" command="toggle-popover" commandfor=(rename) {
+					(icon("pencil")) "Rename"
 				}
-				(dropdown_menu(
-					&format!("side-folder-menu-{rename}"),
-					MORE,
-					&format!("Actions for folder {}", f.name),
-					&icon("ellipsis"),
-					&html! {
-						button type="button" class=(MENU_ITEM) command="toggle-popover" commandfor=(rename) {
-							(icon("pencil")) "Rename"
-						}
-						button type="button" class=(MENU_ITEM_DANGER) "data-on:click"=(post(ctx, view, &format!("{op}&op=delete"))) {
-							(icon("x")) "Remove folder, keep " (noun)
-						}
-					},
-				))
-			}
-			(name_form(ctx, view, &rename, "Folder name", &f.name, &format!("{op}&op=rename")))
-			@if !shown.is_empty() {
-				ul class="ui-side-folder-list" aria-label=(f.name) {
-					@for r in shown { (rows.row("p", project, r)) }
+				button type="button" class="cn-menu-item cn-menu-danger" "data-on:click"=(post(ctx, view, &format!("{op}&op=delete"))) {
+					(icon("x")) "Remove folder, keep " (noun)
 				}
-			}
-		}
-	}
+			},
+		))
+		(name_form(ctx, view, &rename, "Folder name", &f.name, &format!("{op}&op=rename")))
+	};
+	members.iter().fold(
+		NavFolder::new(Id::new(id), &f.name)
+			.open(f.open)
+			.listed_once()
+			.actions(actions)
+			.row(row)
+			.attr("data-on:cn-fold", &toggle),
+		|folder, link| folder.item(link.item()),
+	)
 }
 
 fn project_part(rows: &Rows<'_>, project: &NavProject) -> Markup {
@@ -341,24 +366,48 @@ fn project_part(rows: &Rows<'_>, project: &NavProject) -> Markup {
 		.environment_name
 		.as_ref()
 		.map_or_else(|| project.name.clone(), Clone::clone);
+	let list = format!("Resources in {list}");
+	let members: Vec<(String, Vec<Link>)> = rows
+		.folders
+		.iter()
+		.map(|f| {
+			let links = resources
+				.iter()
+				.filter(|r| f.members.contains(&view::reference(r)))
+				.map(|r| rows.row("p", project, r))
+				.collect();
+			(format!("side-folder-{}", f.id), links)
+		})
+		.collect();
+	let loose: Vec<Link> = resources
+		.iter()
+		.filter(|r| !foldered.contains(&view::reference(r)))
+		.map(|r| rows.row("p", project, r))
+		.collect();
+	let mut target = Attrs::default();
+	target.set("data-side-target", "loose");
+	let name = NavItem::new(&project.name, &url)
+		.row(target)
+		.class("ui-side-project-name")
+		.actions(html! {
+			button type="button" class="ui-side-more" aria-label="New folder" title="New folder"
+				command="toggle-popover" commandfor="side-folder-new" { (icon("folder-plus")) }
+		});
+	let name = if on_project { name.current() } else { name };
+	let group = rows.folders.iter().zip(&members).fold(
+		NavGroup::new()
+			.attr("role", "group")
+			.attr("aria-label", &list),
+		|group, (f, (id, links))| group.folder(folder(rows, project, f, id, links)),
+	);
+	let group = loose
+		.iter()
+		.fold(group, |group, link| group.item(link.item()));
 	html! {
-		nav class="ui-side-project" aria-label={ "Project " (project.name) } data-init=[cookie] {
-			div class="ui-side-project-row" data-side-target="loose" {
-				a href=(url) class="ui-nav-link ui-side-project-name" aria-current=[on_project.then_some("page")] {
-					span class="ui-nav-label" { (project.name) }
-				}
-				button type="button" class="ui-side-more" aria-label="New folder" title="New folder"
-					command="toggle-popover" commandfor="side-folder-new" { (icon("folder-plus")) }
-			}
+		div class="ui-side-project" role="group" aria-label={ "Project " (project.name) } data-init=[cookie] {
+			(name)
 			(name_form(ctx, view, "side-folder-new", "New folder", "New folder", &format!("folder?project={}", project.id.0)))
-			ul class="ui-nav-list" aria-label={ "Resources in " (list) } {
-				@for f in &rows.folders {
-					(folder(rows, project, f, &resources))
-				}
-				@for r in resources.iter().filter(|r| !foldered.contains(&view::reference(r))) {
-					(rows.row("p", project, r))
-				}
-			}
+			(group)
 		}
 	}
 }
@@ -368,29 +417,31 @@ fn recents(rows: &Rows<'_>) -> Markup {
 	let ctx = rows.ctx;
 	let view = rows.view;
 	let index = view::index(ctx);
-	let found: Vec<_> = ctx
+	let found: Vec<Link> = ctx
 		.side
 		.recents
 		.iter()
 		.filter_map(|r| index.get(r))
 		.filter(|(p, _)| Some(p.id.0) != view.project)
 		.take(RECENTS)
+		.map(|(project, resource)| rows.row("recent", project, resource))
 		.collect();
-	html! {
-		@if !found.is_empty() {
-			section aria-label="Recent" {
-				div class="ui-recent-head" {
-					h2 { "Recent" }
-					button type="button" "data-on:click"=(post(ctx, view, "recents/clear")) aria-label="Clear recent" { "Clear" }
-				}
-				ul class="ui-nav-list" {
-					@for (project, resource) in found {
-						(rows.row("recent", project, resource))
-					}
-				}
-			}
-		}
+	if found.is_empty() {
+		return html! {};
 	}
+	found
+		.iter()
+		.fold(
+			NavGroup::new()
+				.title("Recent")
+				.actions(html! {
+					button type="button" class="ui-recent-clear" "data-on:click"=(post(ctx, view, "recents/clear")) aria-label="Clear recent" { "Clear" }
+				})
+				.attr("role", "group")
+				.attr("aria-label", "Recent"),
+			|group, link| group.item(link.item()),
+		)
+		.render()
 }
 
 /// The project in hand and the recent resources.

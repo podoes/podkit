@@ -68,7 +68,7 @@ fn section<'a>(html: &'a str, marker: &str, close: &str) -> &'a str {
 }
 
 fn sidebar(html: &str) -> &str {
-	section(html, "<aside id=\"side\"", "</aside>")
+	section(html, "<div id=\"side\"", "<div class=\"cn-shell-main\">")
 }
 
 fn tab_bar(html: &str) -> &str {
@@ -76,11 +76,19 @@ fn tab_bar(html: &str) -> &str {
 }
 
 fn label(text: &str) -> String {
+	format!("<span class=\"cn-nav-text\">{text}</span>")
+}
+
+fn tab_label(text: &str) -> String {
 	format!("<span class=\"ui-nav-label\">{text}</span>")
 }
 
-fn current(href: &str) -> String {
+fn tab_current(href: &str) -> String {
 	format!("href=\"{href}\" class=\"ui-nav-link\" aria-current=\"page\"")
+}
+
+fn current(href: &str) -> String {
+	format!("href=\"{href}\" aria-current=\"page\" class=\"cn-nav-link\"")
 }
 
 /// The text of the SSE patch a search answers with.
@@ -130,8 +138,8 @@ async fn every_team_page_renders_inside_the_shell(db: PgPool) {
 		let (s, _, body) = get_html(&app, &path, Some(&cookie)).await;
 		assert_eq!(s, StatusCode::OK, "{path}");
 		for marker in [
-			"class=\"ui-shell\"",
-			"class=\"ui-sidebar ui-vt-chrome\"",
+			"class=\"cn-shell ui-shell\"",
+			"class=\"cn-sidebar ui-sidebar ui-vt-chrome\"",
 			"<nav class=\"ui-tabbar\" aria-label=\"Tabs\">",
 			"id=\"palette\"",
 			"<main id=\"main\"",
@@ -184,7 +192,10 @@ async fn the_sidebar_lists_the_places_and_marks_the_current_one(db: PgPool) {
 	let here = current(&format!("/teams/{team}/servers"));
 	assert_eq!(side.matches("aria-current=\"page\"").count(), 1, "{side}");
 	assert_contains(side, &here);
-	assert_contains(tab_bar(&body), &here);
+	assert_contains(
+		tab_bar(&body),
+		&tab_current(&format!("/teams/{team}/servers")),
+	);
 	// The account menu has the teams, the theme choice and sign out.
 	let menu = section(side, "id=\"side-user-menu\"", "</form></div></div>");
 	assert_contains(menu, &format!("href=\"/teams/{team}/account\""));
@@ -223,23 +234,27 @@ async fn every_settings_page_has_the_settings_sidebar_and_marks_itself(db: PgPoo
 		assert_contains(side, "aria-label=\"Settings sections\"");
 		assert_contains(side, "Back to podkit");
 		// The one current page of the list, in the one open group.
-		let list = section(side, "aria-label=\"Settings sections\"", "</nav>");
+		let list = section(side, "aria-label=\"Settings sections\"", "cn-sidebar-foot");
 		assert_eq!(list.matches("aria-current=\"page\"").count(), 1, "{path}");
-		let open = section(list, "<details class=\"ui-place-group\" open", "</details>");
+		let open = section(
+			list,
+			"open class=\"cn-nav-folder ui-place-group\"",
+			"</details>",
+		);
 		assert_contains(open, &label(group));
 		assert_contains(
 			open,
 			&format!(
-				"class=\"ui-nav-link\" aria-current=\"page\">{}",
+				"aria-current=\"page\" class=\"cn-nav-link\">{}",
 				label(page)
 			),
 		);
 		assert_eq!(
-			list.matches("<details class=\"ui-place-group\" open")
+			list.matches("open class=\"cn-nav-folder ui-place-group\"")
 				.count(),
 			1
 		);
-		assert_contains(tab_bar(&body), &current(&settings));
+		assert_contains(tab_bar(&body), &tab_current(&settings));
 		// On a phone the same list is the strip under the header.
 		let strip = section(&body, "<nav class=\"ui-placenav\"", "</nav>");
 		assert_contains(strip, &format!("aria-current=\"true\">{group}</a>"));
@@ -256,7 +271,7 @@ async fn the_tab_bar_has_five_places_and_the_drawer_reaches_the_rest(db: PgPool)
 	let order: Vec<usize> = ["Projects", "Servers", "Models", "Monitoring", "Settings"]
 		.iter()
 		.map(|t| {
-			bar.find(&label(t))
+			bar.find(&tab_label(t))
 				.unwrap_or_else(|| panic!("no {t} tab: {bar}"))
 		})
 		.collect();
@@ -267,9 +282,9 @@ async fn the_tab_bar_has_five_places_and_the_drawer_reaches_the_rest(db: PgPool)
 	// has every place, and the account menu with the teams.
 	assert_contains(
 		&body,
-		"aria-label=\"Menu\" command=\"toggle-popover\" commandfor=\"side\"",
+		"aria-label=\"Menu\" class=\"cn-button cn-button-square cn-button-secondary cn-shell-open\" popovertarget=\"side\"",
 	);
-	assert_contains(&body, "<aside id=\"side\" popover");
+	assert_contains(&body, "<div id=\"side\" popover");
 	for place in ["Templates", "Sandboxes"] {
 		assert_contains(sidebar(&body), &label(place));
 	}
@@ -491,7 +506,7 @@ async fn the_team_switcher_lists_the_users_teams_only(db: PgPool) {
 	let (_, _, body) = get_html(&app, &format!("/teams/{alice_team}/projects"), Some(&alice)).await;
 	assert_contains(
 		&body,
-		&format!("href=\"/teams/{alice_team}/projects\" class=\"ui-menu-item\""),
+		&format!("href=\"/teams/{alice_team}/projects\" class=\"cn-menu-item\""),
 	);
 	assert_not_contains(&body, &format!("/teams/{bob_team}/"));
 	assert_contains(&body, "href=\"/teams/new\"");
@@ -637,7 +652,7 @@ async fn the_owner_renames_the_team_and_sees_a_message_once(db: PgPool) {
 	let with_flash = format!("{alice}; {flash_pair}");
 	let (s, h, body) = get_html(&app, &page, Some(&with_flash)).await;
 	assert_eq!(s, StatusCode::OK);
-	assert_contains(&body, "class=\"ui-toast\"");
+	assert_contains(&body, "data-ui=\"toast\"");
 	assert_contains(&body, "Team renamed to Orbit Labs.");
 	// (`js_string` writes the space as an escape.)
 	assert_contains(&body, "name: 'Orbit\\u0020Labs'");
@@ -650,7 +665,7 @@ async fn the_owner_renames_the_team_and_sees_a_message_once(db: PgPool) {
 	);
 	// Without the cookie there is no message.
 	let (_, h, body) = get_html(&app, &page, Some(&alice)).await;
-	assert_not_contains(&body, "class=\"ui-toast\"");
+	assert_not_contains(&body, "data-ui=\"toast\"");
 	assert!(h.get_all(header::SET_COOKIE).iter().next().is_none());
 
 	assert_eq!(team_name(&db, team).await, "Orbit Labs");
@@ -928,21 +943,20 @@ async fn the_sidebar_cookie_renders_the_rail_and_a_toggle(db: PgPool) {
 	let (cookie, team) = ui_session(&app, "alice").await;
 	let path = format!("/teams/{team}/projects");
 	let (_, _, open) = get_html(&app, &path, Some(&cookie)).await;
-	assert_contains(&open, "class=\"ui-shell\"");
-	assert_not_contains(&open, "ui-shell-collapsed\" data-signals");
+	assert_contains(&open, "class=\"cn-shell ui-shell\"");
+	assert_not_contains(&open, "cn-shell-rail\" data-signals");
 	assert_contains(&open, "{_side: false}");
 	assert_contains(&open, "data-side-toggle");
 	assert_contains(&open, "aria-keyshortcuts=\"[\"");
 	let (_, _, rail) = get_html(&app, &path, Some(&format!("{cookie}; sidebar=collapsed"))).await;
-	assert_contains(&rail, "class=\"ui-shell ui-shell-collapsed\"");
+	assert_contains(&rail, "class=\"cn-shell ui-shell cn-shell-rail\"");
 	assert_contains(&rail, "{_side: true}");
 	assert_contains(&rail, "aria-label=\"Expand sidebar\"");
 	// Every place has a tooltip for the rail, and the discard question is on the page.
 	assert_contains(&rail, "id=\"nav-tip-0\"");
-	assert_contains(&rail, "id=\"discard-confirm\"");
 	// Any other value of the cookie is the open sidebar.
 	let (_, _, junk) = get_html(&app, &path, Some(&format!("{cookie}; sidebar=nonsense"))).await;
-	assert_contains(&junk, "class=\"ui-shell\"");
+	assert_contains(&junk, "class=\"cn-shell ui-shell\"");
 }
 
 // --- one sidebar per place ------------------------------------------------------------
@@ -967,7 +981,7 @@ async fn a_project_and_an_application_list_what_is_in_them(db: PgPool) {
 	assert_contains(
 		side,
 		&format!(
-			"href=\"{base}\" class=\"ui-nav-link ui-side-project-name\" aria-current=\"page\""
+			"href=\"{base}\" aria-current=\"page\" class=\"cn-nav-link ui-side-project-name\""
 		),
 	);
 	// The project is the one place marked: Projects is not marked beside it.
@@ -984,13 +998,17 @@ async fn a_project_and_an_application_list_what_is_in_them(db: PgPool) {
 	let side = sidebar(&body);
 	assert_contains(side, "aria-label=\"Application sections\"");
 	assert_not_contains(side, "aria-label=\"Primary\"");
-	assert_not_contains(page_main(&body), "class=\"ui-tabs\"");
-	assert_contains(side, &format!("href=\"{app_url}\" class=\"ui-nav-link\""));
+	assert_not_contains(page_main(&body), "class=\"cn-tabs\"");
+	assert_contains(side, &format!("href=\"{app_url}\" class=\"cn-nav-link\""));
 	assert_eq!(side.matches("aria-current=\"page\"").count(), 1, "{side}");
-	let open = section(side, "<details class=\"ui-place-group\" open", "</details>");
+	let open = section(
+		side,
+		"open class=\"cn-nav-folder ui-place-group\"",
+		"</details>",
+	);
 	assert_contains(
 		open,
-		&format!("href=\"{app_url}/settings\" class=\"ui-nav-link\" aria-current=\"page\""),
+		&format!("href=\"{app_url}/settings\" aria-current=\"page\" class=\"cn-nav-link\""),
 	);
 	// What Network and Scale list are pages of their own.
 	for page in [

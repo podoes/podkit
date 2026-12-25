@@ -1,23 +1,28 @@
 event: datastar-patch-elements
-data: elements <div id="db-secret" class="ui-field-group">
-<label for="db-password" class="ui-label">Password</label>
+data: elements <div id="db-secret" class="cn-field">
 <div class="ui-copy">
-<input id="db-password" class="ui-field" type="text" readonly value="••••••••••••••••" tabindex="-1">
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/databases/1/reveal')" aria-label="Reveal password and URLs" data-indicator:_revealing data-attr:disabled="$_revealing">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
-<use href="/static/icons.svg?v=HASH#eye">
-</use>
+<div data-ui="input" class="cn-field">
+<label for="db-password" class="cn-label">Password</label>
+<input id="db-password" name="db-password" type="text" value="••••••••••••••••" class="cn-input" readonly tabindex="-1">
+</div>
+<button data-ui="icon-button" type="button" aria-label="Reveal password and URLs" class="cn-button cn-button-square cn-button-secondary" data-on:click="@post('/teams/1/projects/1/databases/1/reveal')" data-indicator:_revealing data-attr:disabled="$_revealing">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+<circle cx="12" cy="12" r="3" />
 </svg>
 </button>
 </div>
-<p class="ui-error" role="alert" data-show="$_reveal_error" data-text="$_reveal_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_reveal_error" data-text="$_reveal_error" style="display: none">
 </p>
 </div>
 
 event: datastar-patch-elements
-data: elements <div id="db-urls" class="ui-field-group">
-<input class="ui-field" type="text" readonly value="••••••••••••••••••••••••" tabindex="-1" aria-label="Connection string (hidden)">
-<p class="ui-hint">The connection strings carry the password, so they appear only after you reveal it.</p>
+data: elements <div id="db-urls" class="ui-bare">
+<div data-ui="input" class="cn-field">
+<label for="db-url" class="cn-label">Connection string (hidden)</label>
+<input id="db-url" name="db-url" type="text" value="••••••••••••••••••••••••" aria-describedby="db-url-help" class="cn-input" readonly tabindex="-1">
+<p id="db-url-help" class="cn-help">The connection strings carry the password, so they appear only after you reveal it.</p>
+</div>
 </div>
 
 event: datastar-patch-signals
@@ -26,25 +31,30 @@ data: signals {"_reveal_error":""}
 
 <!-- database_id 2: 200 -->
 event: datastar-patch-elements
-data: elements <div id="db-secret" class="ui-field-group">
-<label for="db-password" class="ui-label">Password</label>
+data: elements <div id="db-secret" class="cn-field">
 <div class="ui-copy">
-<input id="db-password" class="ui-field" type="text" readonly value="••••••••••••••••" tabindex="-1">
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/databases/2/reveal')" aria-label="Reveal password and URLs" data-indicator:_revealing data-attr:disabled="$_revealing">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
-<use href="/static/icons.svg?v=HASH#eye">
-</use>
+<div data-ui="input" class="cn-field">
+<label for="db-password" class="cn-label">Password</label>
+<input id="db-password" name="db-password" type="text" value="••••••••••••••••" class="cn-input" readonly tabindex="-1">
+</div>
+<button data-ui="icon-button" type="button" aria-label="Reveal password and URLs" class="cn-button cn-button-square cn-button-secondary" data-on:click="@post('/teams/1/projects/1/databases/2/reveal')" data-indicator:_revealing data-attr:disabled="$_revealing">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+<circle cx="12" cy="12" r="3" />
 </svg>
 </button>
 </div>
-<p class="ui-error" role="alert" data-show="$_reveal_error" data-text="$_reveal_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_reveal_error" data-text="$_reveal_error" style="display: none">
 </p>
 </div>
 
 event: datastar-patch-elements
-data: elements <div id="db-urls" class="ui-field-group">
-<input class="ui-field" type="text" readonly value="••••••••••••••••••••••••" tabindex="-1" aria-label="Connection string (hidden)">
-<p class="ui-hint">The connection strings carry the password, so they appear only after you reveal it.</p>
+data: elements <div id="db-urls" class="ui-bare">
+<div data-ui="input" class="cn-field">
+<label for="db-url" class="cn-label">Connection string (hidden)</label>
+<input id="db-url" name="db-url" type="text" value="••••••••••••••••••••••••" aria-describedby="db-url-help" class="cn-input" readonly tabindex="-1">
+<p id="db-url-help" class="cn-help">The connection strings carry the password, so they appear only after you reveal it.</p>
+</div>
 </div>
 
 event: datastar-patch-signals
@@ -53,25 +63,30 @@ data: signals {"_reveal_error":""}
 
 <!-- database_id 3: 200 -->
 event: datastar-patch-elements
-data: elements <div id="db-secret" class="ui-field-group">
-<label for="db-password" class="ui-label">Password</label>
+data: elements <div id="db-secret" class="cn-field">
 <div class="ui-copy">
-<input id="db-password" class="ui-field" type="text" readonly value="••••••••••••••••" tabindex="-1">
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/databases/3/reveal')" aria-label="Reveal password and URLs" data-indicator:_revealing data-attr:disabled="$_revealing">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
-<use href="/static/icons.svg?v=HASH#eye">
-</use>
+<div data-ui="input" class="cn-field">
+<label for="db-password" class="cn-label">Password</label>
+<input id="db-password" name="db-password" type="text" value="••••••••••••••••" class="cn-input" readonly tabindex="-1">
+</div>
+<button data-ui="icon-button" type="button" aria-label="Reveal password and URLs" class="cn-button cn-button-square cn-button-secondary" data-on:click="@post('/teams/1/projects/1/databases/3/reveal')" data-indicator:_revealing data-attr:disabled="$_revealing">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+<circle cx="12" cy="12" r="3" />
 </svg>
 </button>
 </div>
-<p class="ui-error" role="alert" data-show="$_reveal_error" data-text="$_reveal_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_reveal_error" data-text="$_reveal_error" style="display: none">
 </p>
 </div>
 
 event: datastar-patch-elements
-data: elements <div id="db-urls" class="ui-field-group">
-<input class="ui-field" type="text" readonly value="••••••••••••••••••••••••" tabindex="-1" aria-label="Connection string (hidden)">
-<p class="ui-hint">The connection strings carry the password, so they appear only after you reveal it.</p>
+data: elements <div id="db-urls" class="ui-bare">
+<div data-ui="input" class="cn-field">
+<label for="db-url" class="cn-label">Connection string (hidden)</label>
+<input id="db-url" name="db-url" type="text" value="••••••••••••••••••••••••" aria-describedby="db-url-help" class="cn-input" readonly tabindex="-1">
+<p id="db-url-help" class="cn-help">The connection strings carry the password, so they appear only after you reveal it.</p>
+</div>
 </div>
 
 event: datastar-patch-signals

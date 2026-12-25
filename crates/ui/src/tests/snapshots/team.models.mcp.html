@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body" data-signals="{_rev_id: '', _rev_name: '', _rev_error: ''}">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -6,25 +7,27 @@
 <p class="ui-lede">Give AI clients tools that act on your podkit, or on one app, with tokens you control.</p>
 </div>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/settings/api-tokens">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>New token</a>
+<a data-ui="button" href="/teams/1/settings/api-tokens" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>
+<span>New token</span>
+</a>
 </div>
 </header>
-<nav aria-label="Models sections" class="ui-tabs">
-<a href="/teams/1/models" class="ui-tab">Models</a>
-<a href="/teams/1/models/mcp" class="ui-tab ui-tab-on" aria-current="page">MCP</a>
+<nav data-ui="link-tabs" aria-label="Models sections" class="cn-tabs">
+<a href="/teams/1/models" class="cn-tab">Models</a>
+<a href="/teams/1/models/mcp" aria-current="page" class="cn-tab">MCP</a>
 </nav>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Team MCP server</h2>
-<p class="ui-card-sub">Built into podkit. Point an AI client at the address and give it a token.</p>
+<h2 class="cn-card-title">Team MCP server</h2>
+<p class="cn-card-text">Built into podkit. Point an AI client at the address and give it a token.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-mcp-facts">
 <div>
 <dt>podkit MCP endpoint</dt>
@@ -39,26 +42,27 @@
 </dd>
 </div>
 </dl>
-<div class="ui-banner ui-banner-info" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
-<use href="/static/icons.svg?v=HASH#info">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-info">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="M12 16v-4"/>
+<path d="M12 8h.01"/>
 </svg>
-<div class="ui-banner-body">A token can only do what its scopes allow: with read alone it changes nothing. Secrets are never returned.</div>
+<div class="cn-notice-text">A token can only do what its scopes allow: with read alone it changes nothing. Secrets are never returned.</div>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Tokens</h2>
-<p class="ui-card-sub">Your API tokens in this team. Each of them works at the address above.</p>
+<h2 class="cn-card-title">Tokens</h2>
+<p class="cn-card-text">Your API tokens in this team. Each of them works at the address above.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="mcp-tokens-caption" id="mcp-tokens">
-<table class="ui-table">
-<caption id="mcp-tokens-caption" class="ui-visually-hidden">Your API tokens</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="mcp-tokens" role="region" aria-label="Your API tokens" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Your API tokens</caption>
 <thead>
 <tr>
 <th scope="col">Token</th>
@@ -77,13 +81,15 @@
 <td data-label="Name">ci</td>
 <td data-label="Scope">
 <span class="ui-chips">
-<span class="ui-tag ui-tag-neutral">read</span>
-<span class="ui-tag ui-tag-neutral">deploy</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">read</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">deploy</span>
 </span>
 </td>
 <td data-label="Last used">Never</td>
-<td class="ui-table-act">
-<button type="button" class="ui-button ui-button-danger ui-button-sm" aria-label="Revoke ci" command="show-modal" commandfor="revoke-token-dialog" aria-haspopup="dialog" data-on:click="$_rev_id = '1'; $_rev_name = 'ci'; $_rev_error = ''; el.commandForElement || document.getElementById('revoke-token-dialog').showModal()">Revoke</button>
+<td class="cn-table-act">
+<button data-ui="button" type="button" command="show-modal" commandfor="revoke-token-dialog" aria-haspopup="dialog" class="cn-button cn-button-danger cn-button-sm" aria-label="Revoke ci" data-on:click="$_rev_id = '1'; $_rev_name = 'ci'; $_rev_error = ''; el.commandForElement || document.getElementById('revoke-token-dialog').showModal()">
+<span>Revoke</span>
+</button>
 </td>
 </tr>
 </tbody>
@@ -91,17 +97,17 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Apps that serve MCP</h2>
-<p class="ui-card-sub">Reached only by the apps linked to them, never from the internet.</p>
+<h2 class="cn-card-title">Apps that serve MCP</h2>
+<p class="cn-card-text">Reached only by the apps linked to them, never from the internet.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="mcp-apps-caption" id="mcp-apps">
-<table class="ui-table">
-<caption id="mcp-apps-caption" class="ui-visually-hidden">Apps that serve MCP</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="mcp-apps" role="region" aria-label="Apps that serve MCP" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Apps that serve MCP</caption>
 <thead>
 <tr>
 <th scope="col">App</th>
@@ -126,42 +132,56 @@
 </div>
 </div>
 </div>
-<dialog id="revoke-token-dialog" class="ui-dialog" closedby="any" aria-labelledby="revoke-token-dialog-title" aria-describedby="revoke-token-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="revoke-token-dialog" closedby="any" aria-labelledby="revoke-token-dialog-title" aria-describedby="revoke-token-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="revoke-token-dialog-title" class="ui-dialog-title">Revoke this token?</h2>
-<p id="revoke-token-dialog-description" class="ui-dialog-desc">Anything that uses it stops working at once. This cannot be undone.</p>
+<h2 id="revoke-token-dialog-title" class="cn-dialog-title">Revoke this token?</h2>
+<p id="revoke-token-dialog-description" class="cn-dialog-text">Anything that uses it stops working at once. This cannot be undone.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="revoke-token-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Revoke <strong class="break-all" data-text="$_rev_name">
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+<button class="cn-button cn-button-secondary" autofocus>Keep it</button>
 </form>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/settings/api-tokens/' + $_rev_id + '/revoke?reload=1')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke token</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/settings/api-tokens/' + $_rev_id + '/revoke?reload=1')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke token</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="revoke-token-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="revoke-token-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </main>
 <!-- viewer: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body" data-signals="{_rev_id: '', _rev_name: '', _rev_error: ''}">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -169,25 +189,27 @@
 <p class="ui-lede">Give AI clients tools that act on your podkit, or on one app, with tokens you control.</p>
 </div>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/settings/api-tokens">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>New token</a>
+<a data-ui="button" href="/teams/1/settings/api-tokens" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>
+<span>New token</span>
+</a>
 </div>
 </header>
-<nav aria-label="Models sections" class="ui-tabs">
-<a href="/teams/1/models" class="ui-tab">Models</a>
-<a href="/teams/1/models/mcp" class="ui-tab ui-tab-on" aria-current="page">MCP</a>
+<nav data-ui="link-tabs" aria-label="Models sections" class="cn-tabs">
+<a href="/teams/1/models" class="cn-tab">Models</a>
+<a href="/teams/1/models/mcp" aria-current="page" class="cn-tab">MCP</a>
 </nav>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Team MCP server</h2>
-<p class="ui-card-sub">Built into podkit. Point an AI client at the address and give it a token.</p>
+<h2 class="cn-card-title">Team MCP server</h2>
+<p class="cn-card-text">Built into podkit. Point an AI client at the address and give it a token.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-mcp-facts">
 <div>
 <dt>podkit MCP endpoint</dt>
@@ -202,37 +224,38 @@
 </dd>
 </div>
 </dl>
-<div class="ui-banner ui-banner-info" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
-<use href="/static/icons.svg?v=HASH#info">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-info">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="M12 16v-4"/>
+<path d="M12 8h.01"/>
 </svg>
-<div class="ui-banner-body">A token can only do what its scopes allow: with read alone it changes nothing. Secrets are never returned.</div>
+<div class="cn-notice-text">A token can only do what its scopes allow: with read alone it changes nothing. Secrets are never returned.</div>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Tokens</h2>
-<p class="ui-card-sub">Your API tokens in this team. Each of them works at the address above.</p>
+<h2 class="cn-card-title">Tokens</h2>
+<p class="cn-card-text">Your API tokens in this team. Each of them works at the address above.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="text-sm text-muted-foreground">No token yet. An AI client signs in with one.</p>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Apps that serve MCP</h2>
-<p class="ui-card-sub">Reached only by the apps linked to them, never from the internet.</p>
+<h2 class="cn-card-title">Apps that serve MCP</h2>
+<p class="cn-card-text">Reached only by the apps linked to them, never from the internet.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="mcp-apps-caption" id="mcp-apps">
-<table class="ui-table">
-<caption id="mcp-apps-caption" class="ui-visually-hidden">Apps that serve MCP</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="mcp-apps" role="region" aria-label="Apps that serve MCP" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Apps that serve MCP</caption>
 <thead>
 <tr>
 <th scope="col">App</th>
@@ -257,42 +280,56 @@
 </div>
 </div>
 </div>
-<dialog id="revoke-token-dialog" class="ui-dialog" closedby="any" aria-labelledby="revoke-token-dialog-title" aria-describedby="revoke-token-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="revoke-token-dialog" closedby="any" aria-labelledby="revoke-token-dialog-title" aria-describedby="revoke-token-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="revoke-token-dialog-title" class="ui-dialog-title">Revoke this token?</h2>
-<p id="revoke-token-dialog-description" class="ui-dialog-desc">Anything that uses it stops working at once. This cannot be undone.</p>
+<h2 id="revoke-token-dialog-title" class="cn-dialog-title">Revoke this token?</h2>
+<p id="revoke-token-dialog-description" class="cn-dialog-text">Anything that uses it stops working at once. This cannot be undone.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="revoke-token-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Revoke <strong class="break-all" data-text="$_rev_name">
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+<button class="cn-button cn-button-secondary" autofocus>Keep it</button>
 </form>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/settings/api-tokens/' + $_rev_id + '/revoke?reload=1')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke token</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/settings/api-tokens/' + $_rev_id + '/revoke?reload=1')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke token</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="revoke-token-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="revoke-token-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </main>
 <!-- empty team: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-page-body" data-signals="{_rev_id: '', _rev_name: '', _rev_error: ''}">
 <header class="ui-page-head">
 <div class="ui-page-title">
@@ -300,25 +337,27 @@
 <p class="ui-lede">Give AI clients tools that act on your podkit, or on one app, with tokens you control.</p>
 </div>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/4/settings/api-tokens">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>New token</a>
+<a data-ui="button" href="/teams/4/settings/api-tokens" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>
+<span>New token</span>
+</a>
 </div>
 </header>
-<nav aria-label="Models sections" class="ui-tabs">
-<a href="/teams/4/models" class="ui-tab">Models</a>
-<a href="/teams/4/models/mcp" class="ui-tab ui-tab-on" aria-current="page">MCP</a>
+<nav data-ui="link-tabs" aria-label="Models sections" class="cn-tabs">
+<a href="/teams/4/models" class="cn-tab">Models</a>
+<a href="/teams/4/models/mcp" aria-current="page" class="cn-tab">MCP</a>
 </nav>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Team MCP server</h2>
-<p class="ui-card-sub">Built into podkit. Point an AI client at the address and give it a token.</p>
+<h2 class="cn-card-title">Team MCP server</h2>
+<p class="cn-card-text">Built into podkit. Point an AI client at the address and give it a token.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-mcp-facts">
 <div>
 <dt>podkit MCP endpoint</dt>
@@ -333,68 +372,82 @@
 </dd>
 </div>
 </dl>
-<div class="ui-banner ui-banner-info" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
-<use href="/static/icons.svg?v=HASH#info">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-info">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="M12 16v-4"/>
+<path d="M12 8h.01"/>
 </svg>
-<div class="ui-banner-body">A token can only do what its scopes allow: with read alone it changes nothing. Secrets are never returned.</div>
+<div class="cn-notice-text">A token can only do what its scopes allow: with read alone it changes nothing. Secrets are never returned.</div>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Tokens</h2>
-<p class="ui-card-sub">Your API tokens in this team. Each of them works at the address above.</p>
+<h2 class="cn-card-title">Tokens</h2>
+<p class="cn-card-text">Your API tokens in this team. Each of them works at the address above.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="text-sm text-muted-foreground">No token yet. An AI client signs in with one.</p>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Apps that serve MCP</h2>
-<p class="ui-card-sub">Reached only by the apps linked to them, never from the internet.</p>
+<h2 class="cn-card-title">Apps that serve MCP</h2>
+<p class="cn-card-text">Reached only by the apps linked to them, never from the internet.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="text-sm text-muted-foreground">No project runs an MCP server yet. Make one from a project's new resource page.</p>
 </div>
 </div>
-<dialog id="revoke-token-dialog" class="ui-dialog" closedby="any" aria-labelledby="revoke-token-dialog-title" aria-describedby="revoke-token-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="revoke-token-dialog" closedby="any" aria-labelledby="revoke-token-dialog-title" aria-describedby="revoke-token-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="revoke-token-dialog-title" class="ui-dialog-title">Revoke this token?</h2>
-<p id="revoke-token-dialog-description" class="ui-dialog-desc">Anything that uses it stops working at once. This cannot be undone.</p>
+<h2 id="revoke-token-dialog-title" class="cn-dialog-title">Revoke this token?</h2>
+<p id="revoke-token-dialog-description" class="cn-dialog-text">Anything that uses it stops working at once. This cannot be undone.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="revoke-token-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Revoke <strong class="break-all" data-text="$_rev_name">
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+<button class="cn-button cn-button-secondary" autofocus>Keep it</button>
 </form>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/4/settings/api-tokens/' + $_rev_id + '/revoke?reload=1')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke token</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/4/settings/api-tokens/' + $_rev_id + '/revoke?reload=1')" data-indicator:_revoking data-attr:disabled="$_revoking">Revoke token</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="revoke-token-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="revoke-token-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </main>

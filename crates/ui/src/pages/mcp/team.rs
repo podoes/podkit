@@ -10,14 +10,14 @@ use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::get;
-use maud::{Markup, html};
+use chadcn::{Attributes, Id};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use maud::{Markup, Render, html};
 use time::OffsetDateTime;
 
 use super::mcp_url;
-use crate::components::{
-	BUTTON_DANGER, BannerKind, Size, Tone, Variant, badge, banner, button_class, card,
-	card_content, card_section, icon, table,
-};
+use crate::components::{BannerKind, Tone, badge, banner, glyph, table};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
@@ -38,50 +38,49 @@ pub fn router() -> Router<AppState> {
 
 fn endpoint_card(endpoint: &str) -> Markup {
 	let tools = podkit_core::mcp::tool_names();
-	html! {
-		(card(&html! {
-			(card_section("Team MCP server", Some("Built into podkit. Point an AI client at the address and give it a token."), None))
-			(card_content(&html! {
-				dl class="ui-mcp-facts" {
-					div {
-						dt { "podkit MCP endpoint" }
-						dd { code { (endpoint) } }
-					}
-					div {
-						dt { "Tools" }
-						dd {
-							code {
-								@for (i, (name, _)) in tools.iter().enumerate() {
-									@if i > 0 { ", " }
-									(name)
-								}
-							}
+	let body = html! {
+		dl class="ui-mcp-facts" {
+			div {
+				dt { "podkit MCP endpoint" }
+				dd { code { (endpoint) } }
+			}
+			div {
+				dt { "Tools" }
+				dd {
+					code {
+						@for (i, (name, _)) in tools.iter().enumerate() {
+							@if i > 0 { ", " }
+							(name)
 						}
 					}
 				}
-				(banner(
-					BannerKind::Info,
-					None,
-					"A token can only do what its scopes allow: with read alone it changes nothing. Secrets are never returned.",
-					None,
-				))
-			}))
-		}))
-	}
+			}
+		}
+		(banner(
+			BannerKind::Info,
+			None,
+			"A token can only do what its scopes allow: with read alone it changes nothing. Secrets are never returned.",
+			None,
+		))
+	};
+	Card::new()
+		.flush()
+		.title("Team MCP server")
+		.description("Built into podkit. Point an AI client at the address and give it a token.")
+		.body(body)
+		.render()
 }
 
 fn scope_cell(token: &ApiToken, names: &[(ProjectId, String)]) -> Markup {
 	html! {
 		span class="ui-chips" {
 			@for scope in &token.scopes {
-				span class="ui-tag ui-tag-neutral" { (scope.as_str()) }
+				(badge(Tone::Neutral, scope.as_str()))
 			}
 			@for id in &token.project_ids {
-				span class="ui-tag ui-tag-neutral" {
-					@match names.iter().find(|(p, _)| p == id) {
-						Some((_, name)) => { (name) }
-						None => { "Project " (id.0) }
-					}
+				@match names.iter().find(|(p, _)| p == id) {
+					Some((_, name)) => (badge(Tone::Neutral, name)),
+					None => (badge(Tone::Neutral, &format!("Project {}", id.0))),
 				}
 			}
 		}
@@ -93,6 +92,7 @@ fn tokens_card(tokens: &[ApiToken], names: &[(ProjectId, String)]) -> Markup {
 	let rows: Vec<Vec<Markup>> = tokens
 		.iter()
 		.map(|t| {
+			let revoke = format!("Revoke {}", t.name);
 			vec![
 				html! { code class="ui-mono" { (PREFIX) (t.prefix) "_…" } },
 				html! {
@@ -106,26 +106,32 @@ fn tokens_card(tokens: &[ApiToken], names: &[(ProjectId, String)]) -> Markup {
 						None => { "Never" }
 					}
 				},
-				html! {
-					button type="button" class={ (BUTTON_DANGER) " ui-button-sm" }
-						aria-label={ "Revoke " (t.name) } command="show-modal" commandfor="revoke-token-dialog"
-						aria-haspopup="dialog" "data-on:click"=(revoke_open(t)) {
-						"Revoke"
-					}
-				},
+				Button::new("Revoke")
+					.variant(Variant::Danger)
+					.size(Size::Small)
+					.opens(Id::new("revoke-token-dialog"))
+					.attr("aria-label", &revoke)
+					.attr("data-on:click", revoke_open(t))
+					.render(),
 			]
 		})
 		.collect();
-	card(&html! {
-		(card_section("Tokens", Some("Your API tokens in this team. Each of them works at the address above."), None))
-		(card_content(&html! {
-			@if rows.is_empty() {
-				p class="text-sm text-muted-foreground" { "No token yet. An AI client signs in with one." }
-			} @else {
-				(table("mcp-tokens", "Your API tokens", &["Token", "Name", "Scope", "Last used", ""], &rows))
-			}
-		}))
-	})
+	let body = if rows.is_empty() {
+		html! { p class="text-sm text-muted-foreground" { "No token yet. An AI client signs in with one." } }
+	} else {
+		table(
+			"mcp-tokens",
+			"Your API tokens",
+			&["Token", "Name", "Scope", "Last used", ""],
+			&rows,
+		)
+	};
+	Card::new()
+		.flush()
+		.title("Tokens")
+		.description("Your API tokens in this team. Each of them works at the address above.")
+		.body(body)
+		.render()
 }
 
 fn apps_card(ctx: &TeamCtx, servers: &[TeamListed]) -> Markup {
@@ -140,18 +146,26 @@ fn apps_card(ctx: &TeamCtx, servers: &[TeamListed]) -> Markup {
 			]
 		})
 		.collect();
-	card(&html! {
-		(card_section("Apps that serve MCP", Some("Reached only by the apps linked to them, never from the internet."), None))
-		(card_content(&html! {
-			@if rows.is_empty() {
-				p class="text-sm text-muted-foreground" {
-					"No project runs an MCP server yet. Make one from a project's new resource page."
-				}
-			} @else {
-				(table("mcp-apps", "Apps that serve MCP", &["App", "Project", "Endpoint", "Linked apps"], &rows))
+	let body = if rows.is_empty() {
+		html! {
+			p class="text-sm text-muted-foreground" {
+				"No project runs an MCP server yet. Make one from a project's new resource page."
 			}
-		}))
-	})
+		}
+	} else {
+		table(
+			"mcp-apps",
+			"Apps that serve MCP",
+			&["App", "Project", "Endpoint", "Linked apps"],
+			&rows,
+		)
+	};
+	Card::new()
+		.flush()
+		.title("Apps that serve MCP")
+		.description("Reached only by the apps linked to them, never from the internet.")
+		.body(body)
+		.render()
 }
 
 async fn page(
@@ -191,9 +205,7 @@ async fn page(
 					}
 				}
 				div class="ui-page-actions" {
-					a class=(button_class(Variant::Default, Size::Md)) href=(new_token) {
-						(icon("key-round")) "New token"
-					}
+					(Button::link("New token", &new_token).variant(Variant::Primary).icon(glyph("key-round")))
 				}
 			}
 			(section_tabs(&ctx, true))

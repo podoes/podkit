@@ -63,19 +63,17 @@ pub struct Prefs {
 /// of both to be worth grouping. Models stay loose. Nothing is stored until a change.
 #[must_use]
 pub fn default_folders(project: ProjectId, resources: &[ResourceRef]) -> Vec<Folder> {
-	let of = |kinds: &[ResourceKind]| -> Vec<ResourceRef> {
-		resources
-			.iter()
-			.copied()
-			.filter(|r| kinds.contains(&r.kind))
-			.collect()
-	};
-	let apps = of(&[ResourceKind::Application, ResourceKind::Stack]);
-	let data = of(&[
-		ResourceKind::Database,
-		ResourceKind::Volume,
-		ResourceKind::External,
-	]);
+	let (mut apps, mut data) = (Vec::new(), Vec::new());
+	for r in resources {
+		match r.kind {
+			ResourceKind::Application | ResourceKind::Stack => apps.push(*r),
+			ResourceKind::Database
+			| ResourceKind::Volume
+			| ResourceKind::External
+			| ResourceKind::Bucket => data.push(*r),
+			ResourceKind::Model | ResourceKind::Domain => {}
+		}
+	}
 	if resources.len() < DEFAULT_FOLDERS_FROM || apps.is_empty() || data.is_empty() {
 		return Vec::new();
 	}

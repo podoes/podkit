@@ -13,15 +13,21 @@ use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use base64::Engine;
+use chadcn::{Attributes, Icon, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input as TextInput, PasswordField};
+use chadcn_components::file_drop::FileDrop;
+use chadcn_components::icon as icons;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::components::{
-	BUTTON, CHECKBOX, INPUT, LABEL, Size, Variant, button_class, card, card_content, card_section,
-	dialog, icon, later_notice, page_head,
-};
+use crate::act;
+use crate::components::{glyph, later_notice, page_head};
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
 use crate::sse::js_string;
@@ -41,7 +47,7 @@ mod tests;
 /// The largest file taken from the form: a podkit.toml is text of a few kilobytes.
 const MAX_FILE: usize = 2 * 1024 * 1024;
 
-const APPLY_DIALOG: &str = "iac-apply";
+const APPLY_DIALOG: Id<'static> = Id::new("iac-apply");
 
 pub fn router() -> Router<AppState> {
 	Router::new()
@@ -145,62 +151,45 @@ fn signals() -> String {
 
 /// The two file pickers and the options: the same on both pages.
 fn form_fields(prune_hint: &str) -> Markup {
+	let file = |label: &'static str, name: &'static str, id: &'static str| {
+		FileDrop::new(Label(label), name)
+			.id(id)
+			.accept(".toml,application/toml,text/plain")
+	};
 	html! {
-		label class=(LABEL) for="iac-file" {
-			"File"
-			input id="iac-file" name="file" class="ui-field" type="file" required
-				accept=".toml,application/toml,text/plain" aria-describedby="iac-file-help"
-				"data-bind:iac_file";
-			span id="iac-file-help" class="ui-hint" { "A podkit.toml, for instance one you exported and edited." }
-		}
-		label class=(LABEL) for="iac-secrets" {
-			"Secrets file (optional)"
-			input id="iac-secrets" name="secrets" class="ui-field" type="file"
-				accept=".toml,application/toml,text/plain" aria-describedby="iac-secrets-help"
-				"data-bind:iac_secrets";
-			span id="iac-secrets-help" class="ui-hint" {
-				"A flat TOML table of NAME = \"value\" for the ${secret:NAME} placeholders. It is read once and never stored."
-			}
-		}
+		(file("File", "file", "iac-file")
+			.required()
+			.help("A podkit.toml, for instance one you exported and edited.")
+			.flag("data-bind:iac_file"))
+		(file("Secrets file (optional)", "secrets", "iac-secrets")
+			.help("A flat TOML table of NAME = \"value\" for the ${secret:NAME} placeholders. It is read once and never stored.")
+			.flag("data-bind:iac_secrets"))
 		fieldset class="ui-iac-options" {
 			legend { "Options" }
-			div class="ui-check" {
-				input id="iac-prune" name="prune" type="checkbox" class=(CHECKBOX) aria-describedby="iac-prune-help"
-					"data-bind:iac_prune";
-				label for="iac-prune" class="cursor-pointer" { "Prune" }
-			}
-			p id="iac-prune-help" class="ui-hint pl-6" { (prune_hint) }
-			div class="ui-check" {
-				input id="iac-deploy" name="deploy" type="checkbox" class=(CHECKBOX) aria-describedby="iac-deploy-help"
-					"data-bind:iac_deploy";
-				label for="iac-deploy" class="cursor-pointer" { "Deploy after applying" }
-			}
-			p id="iac-deploy-help" class="ui-hint pl-6" {
-				"Queue a deploy of every application and stack the apply creates or changes."
-			}
+			(Checkbox::new(Label("Prune"), "prune")
+				.id("iac-prune")
+				.help(prune_hint)
+				.flag("data-bind:iac_prune"))
+			(Checkbox::new(Label("Deploy after applying"), "deploy")
+				.id("iac-deploy")
+				.help("Queue a deploy of every application and stack the apply creates or changes.")
+				.flag("data-bind:iac_deploy"))
 		}
 	}
 }
 
 fn apply_button() -> Markup {
-	html! {
-		button type="button" class=(BUTTON) command="show-modal" commandfor=(APPLY_DIALOG)
-			aria-haspopup="dialog"
-			"data-on:click"=(format!("el.commandForElement || document.getElementById({}).showModal()", js_string(APPLY_DIALOG))) {
-			(icon("check")) "Apply\u{2026}"
-		}
-	}
+	Button::new("Apply\u{2026}")
+		.variant(Variant::Primary)
+		.icon(icons::CHECK)
+		.opens(APPLY_DIALOG)
+		.render()
 }
 
 fn apply_dialog(post_to: &str, what: &str) -> Markup {
-	let post = format!("@post({})", js_string(post_to));
-	dialog(
-		APPLY_DIALOG,
-		&format!("Apply this file to {what}?"),
-		Some(
-			"The file is planned again against what exists now, then applied. A change that fails stops the rest.",
-		),
-		&html! {
+	Dialog::new(APPLY_DIALOG, &format!("Apply this file to {what}?"))
+		.description("The file is planned again against what exists now, then applied. A change that fails stops the rest.")
+		.body(html! {
 			div class="flex flex-col gap-3" {
 				p class="text-sm" { "Changes go through the same checks as the pages do, so anything you may not do is refused before it starts." }
 				p class="text-sm text-destructive" "data-show"="$iac_prune" style="display: none" {
@@ -210,15 +199,28 @@ fn apply_dialog(post_to: &str, what: &str) -> Markup {
 					"Deploy is on: applications and stacks that change are deployed."
 				}
 			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Not yet" }
-			}
-			button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post)
-				data-busy-label="Applying\u{2026}" "data-indicator:_applying" "data-attr:disabled"="$_applying" { "Apply" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Not yet").closes(APPLY_DIALOG).flag("autofocus"))
+			(Button::new("Apply")
+				.variant(Variant::Primary)
+				.attr("data-on:click", act::post(post_to))
+				.attr("data-busy-label", "Applying\u{2026}")
+				.flag("data-indicator:_applying")
+				.attr("data-attr:disabled", "$_applying"))
+		})
+		.render()
+}
+
+/// A form's submit, off while the request runs and saying what it does meanwhile.
+fn plan_button(icon: Icon, busy: &str) -> Markup {
+	Button::new("Plan")
+		.variant(Variant::Primary)
+		.submit()
+		.icon(icon)
+		.attr("data-busy-label", busy)
+		.attr("data-attr:disabled", "$_busy")
+		.render()
 }
 
 fn crumbs<'a>(ctx: &TeamCtx, project: Option<(&'a str, String)>) -> Vec<Crumb<'a>> {
@@ -247,43 +249,34 @@ async fn project_page(
 		.await
 		.ok();
 	let base = iac_url(ctx.team.id, project.id);
-	let plan_post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/plan"))
-	);
+	let plan_post = act::submit(&format!("{base}/plan"));
 	let body = html! {
 		div class="ui-wide ui-page-body" data-signals=(signals()) {
 			(page_head(
 				"Infrastructure as code",
 				Some("Describe this project in a podkit.toml you can keep in git. Plan a file to see what it would change, then apply it."),
-				Some(&html! {
-					a class=(button_class(Variant::Outline, Size::Md)) href=(format!("{base}/export")) download="podkit.toml" {
-						(icon("download")) "Download podkit.toml"
-					}
-				}),
+				Some(&download_button(&base)),
 			))
 			div class="ui-two" {
 				@if let Some(text) = &current {
-					(card(&html! {
-						(card_section("podkit.toml", Some(&format!("What {} looks like as a file now.", project.name)), None))
-						(card_content(&html! { pre class="ui-compose" tabindex="0" { (text) } }))
-					}))
+					(Card::new()
+						.flush()
+						.title("podkit.toml")
+						.description(&format!("What {} looks like as a file now.", project.name))
+						.body(html! { pre class="ui-compose" tabindex="0" { (text) } }))
 				}
-				(card(&html! {
-					(card_section("Plan a file", Some("Nothing changes until you apply."), None))
-					(card_content(&html! {
-						form id="iac-form" class="flex flex-col gap-4" "data-on:submit"=(plan_post) "data-indicator:_busy" {
+				(Card::new()
+					.flush()
+					.title("Plan a file")
+					.description("Nothing changes until you apply.")
+					.body(html! {
+						form id="iac-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(plan_post) "data-indicator:_busy" {
 							(form_fields("Delete what the file leaves out. Without it nothing is ever deleted."))
 							(form_error())
-							div class="flex justify-end" {
-								button type="submit" class=(BUTTON) data-busy-label="Planning\u{2026}" "data-attr:disabled"="$_busy" {
-									(icon("file-text")) "Plan"
-								}
-							}
+							div class="flex justify-end" { (plan_button(glyph("file-text"), "Planning\u{2026}")) }
 						}
 						(plan_view::empty())
 					}))
-				}))
 			}
 			(later_notice(
 				"Planning and applying the file in your repository on every push.",
@@ -372,7 +365,7 @@ fn closing(events: sse::Events) -> Response {
 	events
 		.and(sse::script(&format!(
 			"document.getElementById({})?.close()",
-			js_string(APPLY_DIALOG)
+			js_string(APPLY_DIALOG.as_str())
 		)))
 		.into_response()
 }
@@ -381,6 +374,7 @@ fn closing(events: sse::Events) -> Response {
 
 /// The bundle export: a plain form, so the browser writes the download straight to disk.
 fn bundle_form(action: &str, can_stop: bool, buckets: &[String]) -> Markup {
+	let passphrase = format!("Passphrase, at least {} characters", bundle::MIN_PASSPHRASE);
 	html! {
 		form method="post" action=(action) class="flex flex-col gap-4" {
 			p {
@@ -389,25 +383,33 @@ fn bundle_form(action: &str, can_stop: bool, buckets: &[String]) -> Markup {
 			@if !buckets.is_empty() {
 				p { "Left out: the buckets " (buckets.join(", ")) " and their objects. Make them again where you import." }
 			}
-			label class=(LABEL) {
-				"Passphrase, at least " (bundle::MIN_PASSPHRASE) " characters"
-				input class=(INPUT) type="password" name="passphrase" minlength=(bundle::MIN_PASSPHRASE) autocomplete="new-password";
-			}
-			label class=(LABEL) {
-				"Or an age public key"
-				input class=(INPUT) type="text" name="recipient" autocomplete="off" spellcheck="false" placeholder="age1…";
-			}
+			(PasswordField::new(Label(&passphrase), "passphrase")
+				.new_password()
+				.attr("minlength", bundle::MIN_PASSPHRASE))
+			(TextInput::new(Label("Or an age public key"), "recipient")
+				.autocomplete("off")
+				.placeholder("age1…")
+				.attr("spellcheck", "false"))
 			@if can_stop {
-				label class="ui-check text-sm" {
-					input type="checkbox" class=(CHECKBOX) name="stop" value="on";
-					"Stop the applications and stacks while their data is read"
-				}
+				(Checkbox::new(Label("Stop the applications and stacks while their data is read"), "stop")
+					.value("on"))
 			}
 			div class="flex justify-end" {
-				button type="submit" class=(button_class(Variant::Default, Size::Md)) { (icon("download")) "Export bundle" }
+				(Button::new("Export bundle")
+					.variant(Variant::Primary)
+					.submit()
+					.icon(glyph("download")))
 			}
 		}
 	}
+}
+
+/// The project's file, as the browser downloads it.
+fn download_button(base: &str) -> Markup {
+	Button::link("Download podkit.toml", &format!("{base}/export"))
+		.icon(glyph("download"))
+		.attr("download", "podkit.toml")
+		.render()
 }
 
 #[derive(Deserialize, Default)]
@@ -480,49 +482,40 @@ async fn bundle_page(
 				None,
 			))
 			div class="ui-two" {
-				(card(&html! {
-					(card_section("Export", None, None))
-					(card_content(&html! {
-						div class="flex flex-col gap-4" {
-							@if can_bundle {
-								(bundle_form(&format!("{base}/bundle"), can_stop, &buckets))
-							}
-							@if can_export {
-								p { "Without data: the project as a podkit.toml, with secrets left as placeholders, or as Podman Quadlet units." }
-								div class="flex flex-wrap gap-3" {
-									a class=(button_class(Variant::Outline, Size::Md)) href=(format!("{base}/export")) download="podkit.toml" {
-										(icon("download")) "Download podkit.toml"
-									}
-									a class=(button_class(Variant::Outline, Size::Md)) href=(crate::pages::quadlet::export_url(ctx.team.id, project.id)) {
-										(icon("package")) "Eject to Quadlet"
-									}
-								}
-							} @else {
-								p { "Your role cannot export this project." }
-							}
+				(Card::new().flush().title("Export").body(html! {
+					div class="flex flex-col gap-4" {
+						@if can_bundle {
+							(bundle_form(&format!("{base}/bundle"), can_stop, &buckets))
 						}
-					}))
+						@if can_export {
+							p { "Without data: the project as a podkit.toml, with secrets left as placeholders, or as Podman Quadlet units." }
+							div class="flex flex-wrap gap-3" {
+								(download_button(&base))
+								(Button::link("Eject to Quadlet", &crate::pages::quadlet::export_url(ctx.team.id, project.id))
+									.icon(glyph("package")))
+							}
+						} @else {
+							p { "Your role cannot export this project." }
+						}
+					}
 				}))
-				(card(&html! {
-					(card_section("Import", None, None))
-					(card_content(&html! {
-						div class="flex flex-col gap-4" {
-							@if ctx.perms.can(Action::Create, Resource::Project) {
-								p { "Bundles are imported on the command line, which shows the plan first and makes a new project only with --apply:" }
-								pre class="whitespace-pre-wrap break-words text-sm" {
-									code { "podkit project import " (project.slug) ".podkit --map-server local=local\n" }
-									code { "podkit project import " (project.slug) ".podkit --map-server local=local --apply --deploy" }
-								}
-								p {
-									"A podkit.toml alone: "
-									a class="ui-link" href={ "/teams/" (ctx.team.id) "/import" } { "make new projects from it" }
-									"."
-								}
-							} @else {
-								p { "Your role cannot create projects." }
+				(Card::new().flush().title("Import").body(html! {
+					div class="flex flex-col gap-4" {
+						@if ctx.perms.can(Action::Create, Resource::Project) {
+							p { "Bundles are imported on the command line, which shows the plan first and makes a new project only with --apply:" }
+							pre class="whitespace-pre-wrap break-words text-sm" {
+								code { "podkit project import " (project.slug) ".podkit --map-server local=local\n" }
+								code { "podkit project import " (project.slug) ".podkit --map-server local=local --apply --deploy" }
 							}
+							p {
+								"A podkit.toml alone: "
+								a class="ui-link" href={ "/teams/" (ctx.team.id) "/import" } { "make new projects from it" }
+								"."
+							}
+						} @else {
+							p { "Your role cannot create projects." }
 						}
-					}))
+					}
 				}))
 			}
 		}
@@ -543,10 +536,7 @@ async fn import_page(State(_s): State<AppState>, ctx: TeamCtx) -> Result<Markup,
 		return Err(error::page(&ctx, &ServerError::Forbidden));
 	}
 	let base = format!("/teams/{}/import", ctx.team.id);
-	let plan_post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/plan"))
-	);
+	let plan_post = act::submit(&format!("{base}/plan"));
 	let body = html! {
 		div class="ui-page-body" data-signals=(signals()) {
 			(page_head(
@@ -554,20 +544,17 @@ async fn import_page(State(_s): State<AppState>, ctx: TeamCtx) -> Result<Markup,
 				Some("Make new projects from a podkit.toml. A project whose slug already exists is not touched: open it and apply the file there."),
 				None,
 			))
-			(card(&html! {
-				(card_section("Plan an import", Some("Nothing is made until you import."), None))
-				(card_content(&html! {
-					form id="iac-form" class="flex flex-col gap-4" "data-on:submit"=(plan_post) "data-indicator:_busy" {
+			(Card::new()
+				.flush()
+				.title("Plan an import")
+				.description("Nothing is made until you import.")
+				.body(html! {
+					form id="iac-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(plan_post) "data-indicator:_busy" {
 						(form_fields("Not used for new projects. An import still removes the empty production environment a new project starts with, if the file has none."))
 						(form_error())
-						div class="flex justify-end" {
-							button type="submit" class=(BUTTON) data-busy-label="Planning\u{2026}" "data-attr:disabled"="$_busy" {
-								(icon("upload")) "Plan"
-							}
-						}
+						div class="flex justify-end" { (plan_button(icons::UPLOAD, "Planning\u{2026}")) }
 					}
 				}))
-			}))
 			(plan_view::empty())
 			(apply_dialog(&format!("{base}/apply"), "this team"))
 		}

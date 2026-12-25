@@ -10,22 +10,24 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, IconButton, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, TextArea};
+use chadcn_components::icon as icons;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::components::{
-	CHECKBOX, INPUT, LABEL, Size, TEXTAREA, TabItem, Tone, Variant, badge, button_class, card,
-	card_content, card_section, empty_state, icon, tabs,
-};
+use crate::components::{TabItem, Tone, badge, empty_state, tabs};
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
 use crate::pages::apps::app_url;
 use crate::pages::settings::secret_providers;
 use crate::pages::settings::{settings_body, settings_crumbs};
-use crate::sse::js_string;
-use crate::{error, sse};
+use crate::{act, error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{EnvironmentId, ProjectId, SharedVarId, TeamId};
@@ -126,16 +128,14 @@ fn var_list(base: &str, vars: &[SharedVarView], can_delete: bool, can_mark: bool
 								@if var.is_secret { (badge(Tone::Neutral, "Secret")) }
 								@if var.is_secret && var.preview { (badge(Tone::Neutral, "In previews")) }
 								@if var.is_secret && can_mark {
-									button type="button" class=(button_class(Variant::Outline, Size::Sm))
-										"data-on:click"={ "@post(" (js_string(&format!("{base}/{}/preview/{}", var.id, if var.preview { "off" } else { "on" }))) ")" } {
-										@if var.preview { "Withhold from previews" } @else { "Allow in previews" }
-									}
+									(Button::new(if var.preview { "Withhold from previews" } else { "Allow in previews" })
+										.size(Size::Small)
+										.attr("data-on:click", act::post(&format!("{base}/{}/preview/{}", var.id, if var.preview { "off" } else { "on" }))))
 								}
 								@if can_delete {
-									button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Delete " (var.key) }
-										"data-on:click"={ "@post(" (js_string(&format!("{base}/{}/delete", var.id))) ")" } {
-										(icon("trash-2"))
-									}
+									(IconButton::new(Label(&format!("Delete {}", var.key)), icons::TRASH)
+										.variant(Variant::Ghost)
+										.attr("data-on:click", act::post(&format!("{base}/{}/delete", var.id))))
 								}
 							}
 						}
@@ -185,10 +185,9 @@ fn changed_slot(
 						}
 						@if can_redeploy {
 							div {
-								button type="button" class=(button_class(Variant::Outline, Size::Sm))
-									"data-on:click"={ "@post(" (js_string(&format!("{base}/redeploy/{key}"))) ")" } {
-									"Redeploy affected"
-								}
+								(Button::new("Redeploy affected")
+									.size(Size::Small)
+									.attr("data-on:click", act::post(&format!("{base}/redeploy/{key}"))))
 							}
 						}
 					}
@@ -229,7 +228,7 @@ async fn render(s: &AppState, ctx: &TeamCtx, scope: Scope) -> Result<Markup, Res
 			"Every application and stack in this environment inherits these.",
 		),
 	};
-	let set = format!("evt.preventDefault(); @post({})", js_string(&base));
+	let set = act::submit(&base);
 	let (suggest, suggestions) =
 		secret_providers::suggestions(ctx.team.id, "sv-value", "sv_value", None);
 	let content = html! {
@@ -237,41 +236,45 @@ async fn render(s: &AppState, ctx: &TeamCtx, scope: Scope) -> Result<Markup, Res
 			"sv_key": "", "sv_value": "", "sv_secret": true, "_error": "",
 		}).to_string()) {
 			(changed_slot(&base, ctx.team.id, None, can_redeploy))
-			(card(&html! {
-				(card_section(
-					&format!("Shared variables ({what})"),
-					Some(&format!("{inherits} Precedence, lowest first: team, project, environment, then the application's own. Reference one inside a value with ${{{{shared.NAME}}}}; a value may hold ${{{{secret.…}}}} references.")),
-					None,
-				))
-				div class="ui-card-list" {
-					div class="ui-card-slot" { (form_error()) }
-					(var_list(&base, &vars, can_delete, can_mark))
-				}
-			}))
+			(Card::new()
+				.flush()
+				.title(&format!("Shared variables ({what})"))
+				.description(&format!("{inherits} Precedence, lowest first: team, project, environment, then the application's own. Reference one inside a value with ${{{{shared.NAME}}}}; a value may hold ${{{{secret.…}}}} references."))
+				.body(html! {
+					div class="ui-card-list" {
+						div class="ui-card-slot" { (form_error()) }
+						(var_list(&base, &vars, can_delete, can_mark))
+					}
+				}))
 			@if can_create {
-				(card(&html! {
-					(card_section("Add or update a variable", None, None))
-					(card_content(&html! {
-						form class="flex flex-col gap-4" "data-on:submit"=(set) {
-							label class=(LABEL) {
-								"Name"
-								input class={ (INPUT) " font-mono" } type="text" required maxlength="255" placeholder="STRIPE_KEY" autocomplete="off" spellcheck="false" "data-bind:sv_key";
-							}
-							label class=(LABEL) {
-								"Value"
-								textarea id="sv-value" class=(TEXTAREA) rows="3" autocomplete="off" spellcheck="false"
-									"data-bind:sv_value" "data-on:input__debounce.300ms"=(suggest) {}
-							}
-							(suggestions)
-							label class="ui-check" {
-								input type="checkbox" class=(CHECKBOX) "data-bind:sv_secret";
-								"Secret: hide the value once saved"
-							}
-							div {
-								button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save variable" }
-							}
+				(Card::new().flush().title("Add or update a variable").body(html! {
+					form class="flex flex-col gap-4" method="post" "data-on:submit"=(set) {
+						(Input::new(Label("Name"), "sv_key")
+							.id("sv-key")
+							.required()
+							.autocomplete("off")
+							.placeholder("STRIPE_KEY")
+							.class("font-mono")
+							.attr("maxlength", 255)
+							.attr("spellcheck", "false")
+							.flag("data-bind:sv_key"))
+						(TextArea::new(Label("Value"), "sv-value")
+							.rows(3)
+							.attr("autocomplete", "off")
+							.attr("spellcheck", "false")
+							.flag("data-bind:sv_value")
+							.attr("data-on:input__debounce.300ms", &suggest))
+						(suggestions)
+						(Checkbox::new(Label("Secret: hide the value once saved"), "sv-secret")
+							.flag("data-bind:sv_secret"))
+						div {
+							(Button::new("Save variable")
+								.variant(Variant::Primary)
+								.submit()
+								.flag("data-indicator:_busy")
+								.attr("data-attr:disabled", "$_busy"))
 						}
-					}))
+					}
 				}))
 			}
 		}

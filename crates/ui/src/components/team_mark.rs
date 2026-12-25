@@ -20,9 +20,9 @@ pub enum MarkSize {
 impl MarkSize {
 	const fn class(self) -> &'static str {
 		match self {
-			Self::Small => "ui-team-mark ui-team-mark-sm ui-avatar-pic-host",
-			Self::Medium => "ui-team-mark ui-avatar-pic-host",
-			Self::Large => "ui-team-mark ui-team-mark-lg ui-avatar-pic-host",
+			Self::Small => "ui-team-mark ui-team-mark-sm ",
+			Self::Medium => "ui-team-mark ",
+			Self::Large => "ui-team-mark ui-team-mark-lg ",
 		}
 	}
 }
@@ -38,7 +38,7 @@ pub fn team_mark(team: &Team, size: MarkSize) -> Markup {
 		span class=(size.class()) aria-hidden="true" {
 			(initial(&team.name))
 			@if let Some(hash) = &team.avatar {
-				img class="ui-avatar-pic" src=(avatars::team_url(team.id, hash)) alt="" width="64" height="64"
+				img class="cn-avatar-pic" src=(avatars::team_url(team.id, hash)) alt="" width="64" height="64"
 					decoding="async";
 			}
 		}

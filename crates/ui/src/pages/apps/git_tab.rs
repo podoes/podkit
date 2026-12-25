@@ -16,7 +16,14 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Segmented;
+use chadcn_components::disclosure::Disclosure;
+use chadcn_components::field::{Input, InputKind, SelectField, TextArea};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -24,12 +31,11 @@ use time::OffsetDateTime;
 
 use super::chrome::dot;
 use super::{
-	AppPath, Tab, app_url, forbid_unless_allowed, header, load, page, previews_card, switch_row,
-	toast_ok,
+	AppPath, Tab, app_url, bleed_card, field_card, forbid_unless_allowed, header, load, page,
+	previews_card, switch_row, titled, toast_ok,
 };
 use crate::components::{
-	INPUT, LABEL, LogoSize, SELECT, Size, Status as Shape, TEXTAREA, Tone, Variant, badge,
-	button_class, card, card_content, card_section, empty_state, icon, link_button, logo, save_bar,
+	BannerKind, LogoSize, Status as Shape, Tone, badge, banner, empty_state, logo, save_bar,
 	save_bar_saved, soon_tag, table,
 };
 use crate::error;
@@ -50,7 +56,7 @@ use podkit_core::projects::overview::application_mark;
 use podkit_core::state::AppState;
 
 const APP: &str = "/teams/{team_id}/projects/{project_id}/apps/{app_id}/git";
-const HELP: &str = "ui-hint";
+const HELP: &str = "cn-help";
 
 /// The signals of the rules form; the save bar watches all of them.
 const RULE_FIELDS: &[&str] = &[
@@ -226,44 +232,54 @@ fn rules_fields(has_provider: bool, git_ref: &str) -> Markup {
 				(switch_row("ad-status", "ad_status", "Post the deploy result as a commit status", None, false))
 			}
 			p class=(HELP) { "A commit with [skip deploy], [skip ci] or [ci skip] in its message never deploys." }
-			label class=(LABEL) {
-				"Watch paths"
-				textarea class={ (TEXTAREA) " font-mono" } rows="3" placeholder="api/**\n!docs/**" autocomplete="off" autocapitalize="none"
-					autocorrect="off" spellcheck="false" "data-bind:ad_paths" {}
-				span class=(HELP) {
-					"Only pushes that touch these paths deploy. Empty means everything. One pattern per line, "
-					code class="font-mono" { "!" } " in front to leave files out."
+			(patterns("Watch paths", "ad_paths", 3, "api/**\n!docs/**", html! {
+				"Only pushes that touch these paths deploy. Empty means everything. One pattern per line, "
+				code class="font-mono" { "!" } " in front to leave files out."
+			}))
+			(Disclosure::new(Label("Branches, tags and checks"), checks_fields(has_provider)))
+		}
+	}
+}
+
+/// A list of patterns, one to a line.
+fn patterns(label: &str, signal: &str, rows: u8, placeholder: &str, help: Markup) -> Markup {
+	TextArea::new(Label(label), signal)
+		.rows(rows)
+		.help(help)
+		.class("font-mono text-sm")
+		.attr("placeholder", placeholder)
+		.attr("autocomplete", "off")
+		.attr("autocapitalize", "none")
+		.attr("autocorrect", "off")
+		.attr("spellcheck", "false")
+		.attr("data-bind", signal)
+		.render()
+}
+
+/// Which pushes count, and whether their checks are waited for.
+fn checks_fields(has_provider: bool) -> Markup {
+	html! {
+		div class="flex flex-col gap-4" {
+			(patterns("Branches", "ad_branches", 2, "main\nrelease/*", html! {
+				"One pattern per line; " code class="font-mono" { "*" } " stays in one path segment, " code class="font-mono" { "**" }
+				" crosses them. Empty means the branch this application follows. A push to one of these deploys the application's own ref."
+			}))
+			(switch_row("ad-tags", "ad_tags", "Tag pushes count too", Some("Tags are matched against the same patterns."), false))
+			@if has_provider {
+				(switch_row("ad-wait", "ad_wait", "Wait for the commit's checks to pass", Some("GitHub check suites and statuses, GitLab pipelines, Gitea and Bitbucket statuses. A failed check means nothing deploys and the team is told."), false))
+				div class="flex flex-col gap-3" "data-show"="$ad_wait" {
+					(Input::new(Label("Wait up to (minutes)"), "ad_timeout")
+						.autocomplete("off")
+						.attr("inputmode", "numeric")
+						.attr("pattern", "[0-9]{1,4}")
+						.attr("enterkeyhint", "done")
+						.flag("data-bind:ad_timeout"))
+					(switch_row("ad-anyway", "ad_anyway", "When the wait runs out, deploy anyway", Some("Off: the push is dropped and the team is told."), false))
 				}
-			}
-			details class="ui-disclosure" {
-				summary { "Branches, tags and checks" }
-				div class="flex flex-col gap-4 pt-4" {
-					label class=(LABEL) {
-						"Branches"
-						textarea class={ (TEXTAREA) " font-mono" } rows="2" placeholder="main\nrelease/*" autocomplete="off" autocapitalize="none"
-							autocorrect="off" spellcheck="false" "data-bind:ad_branches" {}
-						span class=(HELP) {
-							"One pattern per line; " code class="font-mono" { "*" } " stays in one path segment, " code class="font-mono" { "**" }
-							" crosses them. Empty means the branch this application follows. A push to one of these deploys the application's own ref."
-						}
-					}
-					(switch_row("ad-tags", "ad_tags", "Tag pushes count too", Some("Tags are matched against the same patterns."), false))
-					@if has_provider {
-						(switch_row("ad-wait", "ad_wait", "Wait for the commit's checks to pass", Some("GitHub check suites and statuses, GitLab pipelines, Gitea and Bitbucket statuses. A failed check means nothing deploys and the team is told."), false))
-						div class="flex flex-col gap-3" "data-show"="$ad_wait" {
-							label class=(LABEL) {
-								"Wait up to (minutes)"
-								input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]{1,4}" autocomplete="off" enterkeyhint="done"
-									"data-bind:ad_timeout";
-							}
-							(switch_row("ad-anyway", "ad_anyway", "When the wait runs out, deploy anyway", Some("Off: the push is dropped and the team is told."), false))
-						}
-					} @else {
-						p class="text-sm text-muted-foreground" {
-							"This application is not cloned through a git provider, so podkit can't read checks or post a status. "
-							"Connect a provider under Git providers and create the application from it."
-						}
-					}
+			} @else {
+				p class="text-sm text-muted-foreground" {
+					"This application is not cloned through a git provider, so podkit can't read checks or post a status. "
+					"Connect a provider under Git providers and create the application from it."
 				}
 			}
 		}
@@ -308,78 +324,75 @@ fn freeze_form(base: &str) -> Markup {
 		"evt.preventDefault(); @post({})",
 		js_string(&format!("{base}/freezes"))
 	);
-	html! {
-		details class="ui-disclosure" {
-			summary { "Add a freeze" }
-			form class="flex flex-col gap-4 pt-4" "data-on:submit"=(submit) {
-			fieldset class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" {
-				legend class="sr-only" { "How often" }
-				div class="flex flex-wrap gap-x-6 gap-y-2" {
-					label class="flex items-center gap-2 text-sm font-normal" {
-						input type="radio" name="fz_kind" value="recurring" "data-bind:fz_kind";
-						"Every week"
-					}
-					label class="flex items-center gap-2 text-sm font-normal" {
-						input type="radio" name="fz_kind" value="once" "data-bind:fz_kind";
-						"Once"
-					}
-				}
-			}
+	let form = html! {
+		form class="flex flex-col gap-4" method="post" "data-on:submit"=(submit) {
+			(Segmented::new(Label("How often"), "fz_kind")
+				.hide_label()
+				.option("recurring", "Every week")
+				.option("once", "Once")
+				.flag("data-bind:fz_kind"))
 			div class="flex flex-col gap-4" "data-show"="$fz_kind === 'recurring'" {
 				div class="ui-pair" {
-					label class=(LABEL) {
-						"From"
-						select class=(SELECT) "data-bind:fz_sday" {
-							@for (i, d) in DAYS.iter().enumerate() { option value=(i) { (d) } }
-						}
-					}
-					label class=(LABEL) {
-						"at"
-						input class=(INPUT) type="time" "data-bind:fz_stime";
-					}
+					(day_select("From", "fz_sday"))
+					(moment("at", "fz_stime", InputKind::Time))
 				}
 				div class="ui-pair" {
-					label class=(LABEL) {
-						"Until"
-						select class=(SELECT) "data-bind:fz_eday" {
-							@for (i, d) in DAYS.iter().enumerate() { option value=(i) { (d) } }
-						}
-					}
-					label class=(LABEL) {
-						"at"
-						input class=(INPUT) type="time" "data-bind:fz_etime";
-					}
+					(day_select("Until", "fz_eday"))
+					(moment("at", "fz_etime", InputKind::Time))
 				}
 				span class=(HELP) { "Friday 16:00 until Monday 08:00 wraps over the weekend." }
 			}
 			div class="ui-pair" "data-show"="$fz_kind === 'once'" {
-				label class=(LABEL) {
-					"Starts"
-					input class=(INPUT) type="datetime-local" "data-bind:fz_from";
-				}
-				label class=(LABEL) {
-					"Ends"
-					input class=(INPUT) type="datetime-local" "data-bind:fz_to";
-				}
+				(moment("Starts", "fz_from", InputKind::DateTime))
+				(moment("Ends", "fz_to", InputKind::DateTime))
 			}
 			div class="ui-pair" {
-				label class=(LABEL) {
-					"Clock"
-					select class=(SELECT) "data-bind:fz_offset" {
-						@for m in (-24..=28).map(|h| h * 30) { option value=(m) { (fmt::utc_offset(m)) } }
-					}
-					span class=(HELP) { "A fixed offset from UTC: it does not follow daylight saving." }
-				}
-				label class=(LABEL) {
-					"Note (optional)"
-					input class=(INPUT) type="text" maxlength="120" autocomplete="off" "data-bind:fz_note";
-				}
+				(clock_select())
+				(Input::new(Label("Note (optional)"), "fz_note")
+					.autocomplete("off")
+					.attr("maxlength", 120)
+					.flag("data-bind:fz_note"))
 			}
 			(form_error())
-			div { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Add freeze" } }
+			div { (Button::new("Add freeze").submit()) }
 		}
-		}
-	}
+	};
+	Disclosure::new(Label("Add a freeze"), form).render()
+}
+
+fn moment(label: &str, signal: &str, kind: InputKind) -> Markup {
+	Input::new(Label(label), signal)
+		.kind(kind)
+		.attr("data-bind", signal)
+		.render()
+}
+
+fn day_select(label: &str, signal: &str) -> Markup {
+	let values: Vec<String> = (0..DAYS.len()).map(|i| i.to_string()).collect();
+	values
+		.iter()
+		.zip(DAYS)
+		.fold(
+			SelectField::new(Label(label), signal).attr("data-bind", signal),
+			|select, (value, day)| select.option(value, day),
+		)
+		.render()
+}
+
+/// The offset from UTC a freeze's times are read at.
+fn clock_select() -> Markup {
+	let offsets: Vec<(String, String)> = (-24..=28)
+		.map(|h| ((h * 30).to_string(), fmt::utc_offset(h * 30)))
+		.collect();
+	offsets
+		.iter()
+		.fold(
+			SelectField::new(Label("Clock"), "fz_offset")
+				.help("A fixed offset from UTC: it does not follow daylight saving.")
+				.flag("data-bind:fz_offset"),
+			|select, (value, text)| select.option(value, text),
+		)
+		.render()
 }
 
 /// The freeze card. Its id is what the handlers patch.
@@ -392,19 +405,10 @@ pub(super) fn freeze_card(
 	let now = OffsetDateTime::now_utc();
 	html! {
 		div id="autodeploy-freezes" {
-			(card(&html! {
-				(card_section(
-					"Freeze windows",
-					Some("A push or an image auto-update during a freeze waits and deploys when the freeze ends, unless someone with deploy rights sends it sooner."),
-					None,
-				))
-				(card_content(&html! {
+			(titled("Freeze windows", Some("A push or an image auto-update during a freeze waits and deploys when the freeze ends, unless someone with deploy rights sends it sooner."), html! {
 					div class="flex flex-col gap-4" {
 						@if frozen_now {
-							div class="ui-banner ui-banner-warn" role="status" {
-								(icon("triangle-alert"))
-								div class="ui-banner-body" { "A freeze is open now. Pushes and auto-updates wait." }
-							}
+							(banner(BannerKind::Warning, None, "A freeze is open now. Pushes and auto-updates wait.", None))
 						}
 						@if freezes.is_empty() {
 							p class="text-sm text-muted-foreground" { "No freezes. Deploys from pushes and auto-update start at once." }
@@ -419,8 +423,9 @@ pub(super) fn freeze_card(
 										span class="flex items-center gap-3" {
 											@if f.window().is_some_and(|w| w.open_at(now)) { (badge(Tone::Warning, "Open now")) }
 											@if can_edit {
-												button type="button" class=(button_class(Variant::Outline, Size::Sm))
-													"data-on:click"=(format!("@post({})", js_string(&format!("{base}/freezes/{}/remove", f.id)))) { "Remove" }
+												(Button::new("Remove")
+													.size(Size::Small)
+													.attr("data-on:click", format!("@post({})", js_string(&format!("{base}/freezes/{}/remove", f.id)))))
 											}
 										}
 									}
@@ -429,7 +434,6 @@ pub(super) fn freeze_card(
 						}
 						@if can_edit { (freeze_form(base)) }
 					}
-				}))
 			}))
 		}
 	}
@@ -470,8 +474,9 @@ fn pushes_card(base: &str, pushes: &[PushRow], can_deploy: bool) -> Markup {
 				html! { time datetime=(fmt::utc(p.created_at)) { (fmt::utc(p.created_at)) } },
 				html! {
 					@if waiting && can_deploy {
-						button type="button" class=(button_class(Variant::Outline, Size::Sm))
-							"data-on:click"=(format!("@post({})", js_string(&format!("{base}/pushes/{}/deploy", p.id)))) { "Deploy now" }
+						(Button::new("Deploy now")
+							.size(Size::Small)
+							.attr("data-on:click", format!("@post({})", js_string(&format!("{base}/pushes/{}/deploy", p.id)))))
 					}
 				},
 			]
@@ -479,8 +484,7 @@ fn pushes_card(base: &str, pushes: &[PushRow], can_deploy: bool) -> Markup {
 		.collect();
 	html! {
 		div id="autodeploy-pushes" {
-			(card(&html! {
-				(card_section("Recent pushes", Some("What became of the latest pushes to this repository."), None))
+			(bleed_card("Recent pushes", html! {
 				@if rows.is_empty() {
 					(empty_state("git-branch", "No pushes yet", Some("Pushes that reach this application show up here with what was done about them."), None))
 				} @else {
@@ -488,7 +492,8 @@ fn pushes_card(base: &str, pushes: &[PushRow], can_deploy: bool) -> Markup {
 						(table("autodeploy-pushes-table", "Recent pushes", &["Commit", "Message", "Branch", "Deployed", "When", ""], &rows))
 					}
 				}
-			}))
+			})
+			.description("What became of the latest pushes to this repository."))
 		}
 	}
 }
@@ -502,37 +507,40 @@ fn repository(app: &ApplicationView, provider: Option<&str>, change: Option<&str
 			(logo(mark.unwrap_or(&app.name), LogoSize::Md))
 			div class="min-w-0 flex-1" {
 				p class="font-medium break-all" { (repo) }
-				p class="ui-hint" { (provider.unwrap_or("Cloned by URL")) }
+				p class="cn-help" { (provider.unwrap_or("Cloned by URL")) }
 			}
 			@if let Some(href) = change {
-				(link_button(Variant::Outline, Size::Sm, href, &html! { "Change" }))
+				(Button::link("Change", href).size(Size::Small))
 			}
 		}
 		div class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2" {
-			label class=(LABEL) {
-				"Branch"
-				input class={ (INPUT) " font-mono" } type="text" readonly value=(branch.unwrap_or_default());
-				span class=(HELP) { "Which ref is built is set with Change." }
-			}
-			label class=(LABEL) {
-				span class="flex items-center gap-2" { "Base directory" (soon_tag()) }
-				input class={ (INPUT) " font-mono" } type="text" disabled value="/";
-				span class=(HELP) { "The repository's root is built. Building a folder inside it is coming later." }
-			}
+			(Input::new(Label("Branch"), "branch")
+				.value(branch.unwrap_or_default())
+				.help("Which ref is built is set with Change.")
+				.class("font-mono")
+				.flag("readonly"))
+			(Input::new(Label("Base directory"), "base_directory")
+				.value("/")
+				.disabled(true)
+				.help(html! { "The repository's root is built. Building a folder inside it is coming later. " (soon_tag()) })
+				.class("font-mono"))
 		}
 	}
 }
 
 /// What the Git and Previews pages say for an application that has no repository.
 pub(super) fn no_repository(base: &str, what: &str) -> Markup {
-	card(&html! {
-		(card_content(&empty_state(
+	let see = Button::link("See its source", &format!("{base}/build")).render();
+	Card::new()
+		.flush()
+		.class("ui-card-bleed")
+		.body(empty_state(
 			"git-branch",
 			"No repository",
 			Some(&format!("This application runs a registry image, so there {what}. An application created from a Git repository has this page.")),
-			Some(&link_button(Variant::Outline, Size::Md, &format!("{base}/build"), &html! { "See its source" })),
-		)))
-	})
+			Some(&see),
+		))
+		.render()
 }
 
 fn rules_card(
@@ -548,18 +556,12 @@ fn rules_card(
 	let lead = "What a push to the repository does. Without these rules a push to the followed branch deploys at once.";
 	html! {
 		@if can_edit {
-			form class="flex flex-col gap-6" "data-signals"=(initial.to_string()) "data-on:submit"=(save) {
-				(card(&html! {
-					(card_section("Repository", Some(lead), None))
-					(card_content(&html! { div class="flex flex-col gap-4" { (repository) (rules_fields(has_provider, git_ref)) } }))
-				}))
+			form class="flex flex-col gap-6" "data-signals"=(initial.to_string()) method="post" "data-on:submit"=(save) {
+				(field_card("Repository", Some(lead), &html! { (repository) (rules_fields(has_provider, git_ref)) }))
 				(save_bar(RULE_FIELDS))
 			}
 		} @else {
-			(card(&html! {
-				(card_section("Repository", None, None))
-				(card_content(&html! { div class="flex flex-col gap-4" { (repository) (rules_summary(view.settings.as_ref())) } }))
-			}))
+			(field_card("Repository", None, &html! { (repository) (rules_summary(view.settings.as_ref())) }))
 		}
 	}
 }

@@ -12,6 +12,12 @@ use std::collections::BTreeMap;
 
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, SelectField, TextArea};
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -19,14 +25,11 @@ use serde_json::json;
 
 use super::issues::{IssueRow, issues_of, placeholder, problems, valid};
 use super::stack_url;
-use crate::components::{
-	BUTTON, CHECKBOX, INPUT, LABEL, SELECT, Size, TEXTAREA, Variant, button_class, card,
-	card_content, card_header, registry_choice, registry_select,
-};
+use crate::components::{registry_choice, registry_select};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, crumbs, form_error};
-use crate::pages::server_pick::{Picks, parse};
+use crate::pages::server_pick::{Picks, parse, with_servers};
 use crate::sse;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
@@ -86,60 +89,65 @@ pub(super) async fn new_page(
 		"environment": q.environment.map(|e| e.to_string()).unwrap_or_default(),
 		"_error": "",
 	});
+	let choices = picks.choices();
+	let form = html! {
+		form class="flex flex-col gap-5" method="post" "data-on:submit"=(act::submit(&url(""))) {
+			div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
+				(Input::new(Label("Name"), "name")
+					.id("stack-name")
+					.required()
+					.autocomplete("off")
+					.attr("maxlength", 60)
+					.flag("autofocus")
+					.flag("data-bind:name"))
+				(with_servers(SelectField::new(Label("Server"), "server"), &choices)
+					.required()
+					.flag("data-bind:server"))
+			}
+			@if picks.servers().is_empty() {
+				p class="text-sm text-destructive" { "No server is active, so nothing can be deployed yet. Check the Servers page." }
+			}
+			@if can_pick {
+				(registry_select(&saved, ctx.team.id))
+			}
+			(TextArea::new(Label("docker-compose.yml"), "compose")
+				.required()
+				.class("min-h-80 font-mono text-sm")
+				.attr("spellcheck", "false")
+				.attr("autocomplete", "off")
+				.attr("wrap", "off")
+				.attr("placeholder", "services:\n  web:\n    image: nginx:1.27\n    ports:\n      - \"8080:80\"")
+				.flag("data-bind:compose"))
+			(placeholder(PANEL))
+			(TextArea::new(Label("Variables (optional)"), "envText")
+				.help(html! { "One NAME=value per line, for the " code class="font-mono" { "${NAME}" } " the file uses. Values are encrypted and never shown again." })
+				.class("font-mono text-sm")
+				.attr("spellcheck", "false")
+				.attr("autocomplete", "off")
+				.attr("wrap", "off")
+				.attr("placeholder", "DB_PASSWORD=change-me")
+				.attr("data-bind", "envText"))
+			(Checkbox::new(Label("Deploy as soon as it is created"), "deploy").flag("data-bind:deploy"))
+			(form_error())
+			div class="flex flex-wrap items-center gap-2" {
+				(Button::new("Create stack")
+					.variant(Variant::Primary)
+					.submit()
+					.disabled(picks.servers().is_empty())
+					.flag("data-indicator:_busy")
+					.attr("data-attr:disabled", "$_busy"))
+				(Button::new("Check file")
+					.attr("data-on:click", act::post(&url("/validate")))
+					.flag("data-indicator:_checking")
+					.attr("data-attr:disabled", "$_checking"))
+			}
+		}
+	};
 	let body = html! {
 		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
-			(card(&html! {
-				(card_header("New compose stack", Some("Paste a docker-compose.yml. podkit runs every service on one private network of the server you pick.")))
-				(card_content(&html! {
-					form class="flex flex-col gap-5" "data-on:submit"=(act::submit(&url(""))) {
-						div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
-							label class=(LABEL) {
-								"Name"
-								input class=(INPUT) type="text" required maxlength="60" autocomplete="off" autofocus "data-bind:name";
-							}
-							label class=(LABEL) {
-								"Server"
-								select class=(SELECT) required "data-bind:server" {
-									button { selectedcontent {} }
-									(picks.options())
-								}
-							}
-						}
-						@if picks.servers().is_empty() {
-							p class="text-sm text-destructive" { "No server is active, so nothing can be deployed yet. Check the Servers page." }
-						}
-						@if can_pick {
-							(registry_select(&saved, ctx.team.id))
-						}
-						label class=(LABEL) {
-							"docker-compose.yml"
-							textarea class={ (TEXTAREA) " min-h-80" } required spellcheck="false" autocomplete="off" wrap="off"
-								placeholder="services:\n  web:\n    image: nginx:1.27\n    ports:\n      - \"8080:80\"" "data-bind:compose" {}
-						}
-						(placeholder(PANEL))
-						label class=(LABEL) {
-							span { "Variables " span class="font-normal text-muted-foreground" { "(optional)" } }
-							textarea class=(TEXTAREA) spellcheck="false" autocomplete="off" wrap="off"
-								placeholder="DB_PASSWORD=change-me" "data-bind"="envText" {}
-							span class="text-sm leading-normal font-normal text-muted-foreground" {
-								"One NAME=value per line, for the " code class="font-mono" { "${NAME}" } " the file uses. Values are encrypted and never shown again."
-							}
-						}
-						label class="flex cursor-pointer items-center gap-3 text-sm font-medium" {
-							input type="checkbox" class=(CHECKBOX) "data-bind:deploy";
-							"Deploy as soon as it is created"
-						}
-						(form_error())
-						div class="flex flex-wrap items-center gap-2" {
-							button type="submit" class=(BUTTON) disabled[picks.servers().is_empty()]
-								"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create stack" }
-							button type="button" class=(button_class(Variant::Outline, Size::Md))
-								"data-on:click"=(act::post(&url("/validate")))
-								"data-indicator:_checking" "data-attr:disabled"="$_checking" { "Check file" }
-						}
-					}
-				}))
-			}))
+			(PageHead::new("New compose stack")
+				.description("Paste a docker-compose.yml. podkit runs every service on one private network of the server you pick."))
+			(Card::new().body(form))
 		}
 	};
 	Ok(app_page(

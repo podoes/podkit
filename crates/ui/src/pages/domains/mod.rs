@@ -3,6 +3,11 @@
 //! holds nor checks DNS, so those say so; the expiry appears only when an uptime check of the
 //! same host has seen it. Moving a route to another application is designed and not built.
 
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::SelectField;
+use chadcn_components::icon as glyph;
 use std::net::IpAddr;
 
 use axum::Router;
@@ -16,9 +21,8 @@ use tower_cookies::Cookies;
 
 use super::apps::app_url;
 use crate::components::{
-	BUTTON_DANGER, BannerKind, SELECT, Size, Status, Tone, Variant, button_class, card,
-	card_content, card_section, dialog, dialog_cancel, dialog_open_button, icon, later_controls,
-	later_notice, later_table, notice, state_mark, table, unchecked_mark,
+	BannerKind, Status, Tone, dialog, icon, later_controls, later_notice, later_table, notice,
+	state_mark, table, unchecked_mark,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
@@ -47,7 +51,7 @@ pub fn router() -> Router<AppState> {
 type DomainPath = Path<(TeamId, ProjectId, ApplicationId, DomainId)>;
 
 /// The remove dialog's id.
-const REMOVE: &str = "domain-remove";
+const REMOVE: Id<'static> = Id::new("domain-remove");
 
 struct Found {
 	project: Project,
@@ -163,7 +167,7 @@ fn facts(rows: &[(&str, Markup)]) -> Markup {
 fn dns_record(domain: &Domain, server_host: &str) -> Markup {
 	if domain.via_tunnel {
 		return html! {
-			p class="ui-hint" { "podkit made the record that points at the Cloudflare Tunnel. There is nothing to set." }
+			p class="cn-help" { "podkit made the record that points at the Cloudflare Tunnel. There is nothing to set." }
 		};
 	}
 	let kind = match server_host.parse::<IpAddr>() {
@@ -178,9 +182,9 @@ fn dns_record(domain: &Domain, server_host: &str) -> Markup {
 			("Value", html! { code { (server_host) } }),
 		]))
 		@if kind == "CNAME" {
-			p class="ui-hint" { "A bare domain such as example.com can't have a CNAME; use an A record with the server's IP address instead." }
+			p class="cn-help" { "A bare domain such as example.com can't have a CNAME; use an A record with the server's IP address instead." }
 		}
-		p class="ui-hint" { "The domain starts to answer after the next deploy, once the record has propagated." }
+		p class="cn-help" { "The domain starts to answer after the next deploy, once the record has propagated." }
 	}
 }
 
@@ -222,7 +226,7 @@ fn remove_dialog(domain: &Domain, app: &str, base: &str) -> Markup {
 	);
 	let address = domain.address();
 	dialog(
-		REMOVE,
+		REMOVE.as_str(),
 		&format!("Remove {address}?"),
 		None,
 		&html! {
@@ -230,46 +234,35 @@ fn remove_dialog(domain: &Domain, app: &str, base: &str) -> Markup {
 			(form_error())
 		},
 		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action) { "Remove domain" }
+			(Button::new("Cancel").closes(REMOVE))
+			(Button::new("Remove domain").variant(Variant::DangerSolid).attr("data-on:click", action))
 		},
 	)
 }
 
 /// What is designed and not built: the DNS check, renewing on demand and moving a route.
 fn coming(app: &str) -> Markup {
+	let check = html! {
+		(later_table("DNS check", &["Result", "Record", "Points to"], "Not checked."))
+		(later_controls("domain-renew", &html! {
+			div class="ui-later-foot" { (Button::new("Renew certificate")) }
+		}))
+	};
+	let elsewhere = later_controls(
+		"domain-move",
+		&html! {
+			(SelectField::new(Label("Application"), "move_to").option("", app))
+			div class="ui-later-foot" { (Button::new("Move route")) }
+		},
+	);
 	html! {
 		(later_notice(
 			"podkit will check the DNS records of a domain, renew its certificate on demand and move a route to another application.",
 			Some(&html! { "check the record with your DNS tool, and move a route by removing it and adding it to the other application." }),
 		))
 		div class="ui-grid-2" {
-			(card(&html! {
-				(card_section("DNS check", None, None))
-				(card_content(&html! {
-					(later_table("DNS check", &["Result", "Record", "Points to"], "Not checked."))
-					(later_controls("domain-renew", &html! {
-						div class="ui-later-foot" {
-							button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Renew certificate" }
-						}
-					}))
-				}))
-			}))
-			(card(&html! {
-				(card_section("Point elsewhere", None, None))
-				(card_content(&later_controls("domain-move", &html! {
-					label class="ui-label" {
-						"Application"
-						select class=(SELECT) {
-							button type="button" { selectedcontent {} }
-							option { (app) }
-						}
-					}
-					div class="ui-later-foot" {
-						button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Move route" }
-					}
-				})))
-			}))
+			(Card::new().flush().title("DNS check").body(check))
+			(Card::new().flush().title("Point elsewhere").body(elsewhere))
 		}
 	}
 }
@@ -289,10 +282,10 @@ fn head(ctx: &TeamCtx, domain: &Domain, cert: &Certificate, list_url: &str) -> M
 			}
 			div class="ui-later-acts ui-later-foot" {
 				@if ctx.perms.can(Action::Create, Resource::Domain) {
-					a class=(button_class(Variant::Outline, Size::Md)) href=(list_url) { (icon("plus")) "Add route" }
+					(Button::link("Add route", list_url).icon(glyph::PLUS))
 				}
 				@if ctx.perms.can(Action::Delete, Resource::Domain) {
-					(dialog_open_button(REMOVE, BUTTON_DANGER, &html! { "Remove domain" }))
+					(Button::new("Remove domain").variant(Variant::Danger).opens(REMOVE))
 				}
 			}
 		}
@@ -356,14 +349,14 @@ async fn page(
 					None,
 				))
 			}
-			(card(&html! {
-				(card_section("Routes", Some("The longest matching path answers a request."), None))
-				div class="ui-card-table" { (routes_table(ctx.team.id, &routes, domain.id)) }
-			}))
+			(Card::new()
+				.flush()
+				.class("ui-card-bleed")
+				.title("Routes")
+				.description("The longest matching path answers a request.")
+				.body(html! { div class="ui-card-table" { (routes_table(ctx.team.id, &routes, domain.id)) } }))
 			div class="ui-grid-2" {
-				(card(&html! {
-					(card_section("Certificate", None, None))
-					(card_content(&html! {
+				(Card::new().flush().title("Certificate").body(html! {
 						(facts(&[
 							("Served over", html! { (cert.served) }),
 							("Challenge", html! { (cert.challenge) }),
@@ -371,23 +364,23 @@ async fn page(
 							("Valid until", expiry),
 						]))
 						@if end.is_none() && !http_only && !domain.via_tunnel && ctx.perms.can(Action::Read, Resource::Uptime) {
-							p class="ui-hint" {
+							p class="cn-help" {
 								"An " a class="underline" href={ "/teams/" (ctx.team.id) "/uptime" } { "uptime check" }
 								" of https://" (domain.hostname) " reads the expiry and warns before it."
 							}
 						}
-					}))
 				}))
-				(card(&html! {
-					(card_section("DNS record", Some("Set this at your DNS provider."), None))
-					(card_content(&dns_record(&domain, &list.server_host)))
-				}))
+				(Card::new()
+					.flush()
+					.title("DNS record")
+					.description("Set this at your DNS provider.")
+					.body(dns_record(&domain, &list.server_host)))
 			}
 			(coming(&app.name))
 			@if can_delete {
 				(remove_dialog(&domain, &app.name, &base))
 				@if q.delete.is_some() {
-					span hidden "data-init"={ "document.getElementById(" (js_string(REMOVE)) ").showModal()" } {}
+					span hidden "data-init"={ "document.getElementById(" (js_string(REMOVE.as_str())) ").showModal()" } {}
 				}
 			}
 		}

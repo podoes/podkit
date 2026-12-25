@@ -10,15 +10,17 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::choice::Switch;
+use chadcn_components::field::Input;
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 
-use super::{AppPath, app_url, moved_to};
-use crate::components::{
-	BannerKind, INPUT, LABEL, Size, Tone, Variant, badge, banner, button_class, card, card_content,
-	card_section, dialog, dialog_cancel, icon, link_button,
-};
+use super::{AppPath, app_url, moved_to, titled};
+use crate::components::{BannerKind, Tone, badge, banner, dialog, icon, signal_error};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse, status};
@@ -73,25 +75,19 @@ fn in_flight(exposure: &Exposure) -> bool {
 	)
 }
 
-fn error_line() -> Markup {
-	html! {
-		p class="text-sm text-destructive" role="alert" "data-show"="$_tn_error" "data-text"="$_tn_error" style="display: none" {}
-	}
-}
-
 /// The switch row at the top of the card. Turning it on only opens the form below it; nothing
 /// is changed until the form is sent.
 fn expose_row(on: bool, disabled: bool, on_change: Option<&str>) -> Markup {
-	html! {
-		div class="ui-check-row" {
-			input id="tn-expose" type="checkbox" switch role="switch" class="ui-switch" checked[on] disabled[disabled]
-				"data-on:change"=[on_change];
-			div class="min-w-0" {
-				label for="tn-expose" class="ui-check-title" { "Expose on the tailnet" }
-				small { "Reachable at an https address from your devices on Tailscale, with no public route." }
-			}
-		}
+	let mut switch = Switch::new(Label("Expose on the tailnet"), "tn-expose")
+		.checked(on)
+		.disabled(disabled)
+		.help(
+			"Reachable at an https address from your devices on Tailscale, with no public route.",
+		);
+	if let Some(on_change) = on_change {
+		switch = switch.attr("data-on:change", on_change);
 	}
+	switch.render()
 }
 
 /// The node's address, its tags and how it is doing.
@@ -141,9 +137,7 @@ fn tailnet_card(
 	let remove = format!("@post({})", js_string(&format!("{base}/tailnet/remove")));
 	html! {
 		div id="tailnet-card" {
-			(card(&html! {
-				(card_section("Tailscale", None, None))
-				(card_content(&html! {
+			(titled("Tailscale", None, html! {
 					div class="flex flex-col gap-4" {
 						@if let Some(exposure) = &view.exposure {
 							(status::poll(&poll_url, in_flight(exposure)))
@@ -161,11 +155,17 @@ fn tailnet_card(
 							@if exposure.status == ExposureStatus::Starting {
 								p class="text-sm text-muted-foreground" { "The sidecar is starting and joining the tailnet. This can take a minute while its image is pulled." }
 							}
-							(error_line())
+							(signal_error("_tn_error"))
 							@if exposure.status == ExposureStatus::Failed && can_create {
 								div {
-									button type="button" class=(button_class(Variant::Default, Size::Md))
-										"data-on:click"={ "$tn_hostname = " (js_string(&exposure.hostname)) "; @post(" (js_string(&format!("{base}/tailnet"))) ")" } { "Try again" }
+									(Button::new("Try again").variant(Variant::Primary).attr(
+										"data-on:click",
+										format!(
+											"$tn_hostname = {}; @post({})",
+											js_string(&exposure.hostname),
+											js_string(&format!("{base}/tailnet"))
+										),
+									))
 								}
 							}
 							@if can_delete {
@@ -178,10 +178,11 @@ fn tailnet_card(
 									)),
 									&html! {},
 									&html! {
-										(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Keep it" }))
-										form method="dialog" {
-											button class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(remove) { "Turn off" }
-										}
+										(Button::new("Keep it").closes(Id::new("tailnet-off")))
+										(Button::new("Turn off")
+											.variant(Variant::DangerSolid)
+											.closes(Id::new("tailnet-off"))
+											.attr("data-on:click", &remove))
 									},
 								))
 							}
@@ -191,22 +192,29 @@ fn tailnet_card(
 								BannerKind::Warning,
 								None,
 								"No auth key is stored yet. Add one in Settings, then come back here.",
-								Some(&link_button(Variant::Outline, Size::Sm, settings_url, &html! { "Settings \u{2192} Tailscale" })),
+								Some(&Button::link("Settings \u{2192} Tailscale", settings_url).size(Size::Small).render()),
 							))
 						} @else if can_create {
 							(expose_row(false, false, Some("$_tn_want = el.checked")))
-							form class="flex flex-col gap-4" "data-on:submit"=(enable) "data-show"="$_tn_want" style="display: none" {
-								label class=(LABEL) for="tn-hostname" {
-									"Node name"
-								}
-								input id="tn-hostname" class={ (INPUT) " font-mono" } type="text" required maxlength="63" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off"
-									aria-describedby="tn-hostname-help" "data-bind:tn_hostname";
-								p id="tn-hostname-help" class="text-sm text-muted-foreground" {
-									"It becomes the first part of the address: " code class="font-mono" { "<name>.<your tailnet>.ts.net" } ". Turning it on restarts the running application once, so the tailnet can reach it."
-								}
-								(error_line())
+							form class="flex flex-col gap-4" method="post" "data-on:submit"=(enable) "data-show"="$_tn_want" style="display: none" {
+								(Input::new(Label("Node name"), "tn_hostname")
+									.id("tn-hostname")
+									.required()
+									.autocomplete("off")
+									.help(html! { "It becomes the first part of the address: " code class="font-mono" { "<name>.<your tailnet>.ts.net" } ". Turning it on restarts the running application once, so the tailnet can reach it." })
+									.class("font-mono")
+									.attr("maxlength", 63)
+									.attr("spellcheck", "false")
+									.attr("autocapitalize", "off")
+									.attr("autocorrect", "off")
+									.flag("data-bind:tn_hostname"))
+								(signal_error("_tn_error"))
 								div {
-									button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Turn on" }
+									(Button::new("Turn on")
+										.variant(Variant::Primary)
+										.submit()
+										.flag("data-indicator:_busy")
+										.attr("data-attr:disabled", "$_busy"))
 								}
 							}
 						} @else {
@@ -214,7 +222,6 @@ fn tailnet_card(
 							p class="text-sm text-muted-foreground" { "This application is not on the tailnet." }
 						}
 					}
-				}))
 			}))
 		}
 	}

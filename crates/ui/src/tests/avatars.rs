@@ -46,7 +46,7 @@ async fn avatars_the_pages_show_the_monogram_until_there_is_a_picture(db: PgPool
 		assert_eq!(status, StatusCode::OK, "{uri}");
 		assert_not_contains(&page, "/avatars/");
 		assert_contains(&page, "ui-team-mark");
-		assert_contains(&page, "ui-avatar");
+		assert_contains(&page, "cn-avatar");
 		// The one-letter team mark and the two-letter name: the fallback text is there.
 		assert_contains(&page, ">A</span>");
 	}
@@ -79,7 +79,7 @@ async fn avatars_the_pages_show_the_monogram_until_there_is_a_picture(db: PgPool
 	let (_, _, page) = get_html(&app, &settings, Some(&cookie)).await;
 	assert_contains(&page, &format!("/avatars/team/{team}?v="));
 	assert_contains(&page, &format!("/avatars/user/{alice}?v="));
-	assert_contains(&page, "ui-avatar-pic");
+	assert_contains(&page, "cn-avatar-pic");
 	// The image is decoration: its name is the monogram's, and the picture has no alt text.
 	assert_contains(&page, "alt=\"\"");
 

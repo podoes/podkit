@@ -1,45 +1,54 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-wide ui-page-body" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;application_id&quot;:&quot;1&quot;,&quot;command&quot;:&quot;bin/report&quot;,&quot;concurrency&quot;:&quot;skip&quot;,&quot;enabled&quot;:true,&quot;environment&quot;:&quot;1&quot;,&quot;image&quot;:&quot;&quot;,&quot;kind&quot;:&quot;exec&quot;,&quot;max_retries&quot;:&quot;2&quot;,&quot;name&quot;:&quot;nightly-report&quot;,&quot;retry_backoff_s&quot;:&quot;30&quot;,&quot;schedule&quot;:&quot;0 2 * * *&quot;,&quot;server_id&quot;:&quot;1&quot;,&quot;timeout_s&quot;:&quot;300&quot;,&quot;timezone&quot;:&quot;UTC&quot;}">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<p class="ui-eyebrow">Shop · Run in the app</p>
-<h1>nightly-report</h1>
-<p class="ui-lede">
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<p class="cn-page-eyebrow">Shop · Run in the app</p>
+<h1 class="cn-page-title">nightly-report</h1>
+<p class="cn-page-text">
 <code>bin/report</code>
 </p>
 </div>
-<div class="ui-page-actions">
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/cron/1/pause')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="pause">
-<use href="/static/icons.svg?v=HASH#pause">
-</use>
-</svg>Pause</button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="delete-cron-dialog" aria-haspopup="dialog">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete</button>
+<div class="cn-page-actions">
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/cron/1/pause')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect x="14" y="3" width="5" height="18" rx="1" />
+<rect x="5" y="3" width="5" height="18" rx="1" />
+</svg>
+<span>Pause</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="delete-cron-dialog" aria-haspopup="dialog" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+</svg>
+<span>Delete</span>
+</button>
+</div>
 </div>
 </header>
 <div id="cron-runs">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Runs</h2>
-<p class="ui-card-sub">The newest first. Old runs are removed after a while.</p>
+<h2 class="cn-card-title">Runs</h2>
+<p class="cn-card-text">The newest first. Old runs are removed after a while.</p>
 </div>
-<div class="ui-card-action">
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/cron/1/run')" data-indicator:_starting data-attr:disabled="$_starting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
-<use href="/static/icons.svg?v=HASH#play">
-</use>
-</svg>Run now</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/cron/1/run')" data-indicator:_starting data-attr:disabled="$_starting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+</svg>
+<span>Run now</span>
+</button>
 </div>
-</div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="cron-run-table-caption" id="cron-run-table">
-<table class="ui-table">
-<caption id="cron-run-table-caption" class="ui-visually-hidden">Runs of this task</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="cron-run-table" role="region" aria-label="Runs of this task" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Runs of this task</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -61,14 +70,10 @@
 </td>
 <td data-label="Result">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Succeeded</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Succeeded</span>
 </div>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 <div class="flex items-center gap-2">
 </div>
 </td>
@@ -79,37 +84,49 @@
 </div>
 </div>
 </div>
-<form id="cron-settings" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/cron/1')" aria-label="Task settings">
-<div class="ui-card">
-<div class="ui-card-h">
+<form id="cron-settings" class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/cron/1')" aria-label="Task settings">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Settings</h2>
-<p class="ui-card-sub">Saved changes apply from the next run.</p>
+<h2 class="cn-card-title">Settings</h2>
+<p class="cn-card-text">Saved changes apply from the next run.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="ui-pair">
-<label class="ui-label">Name<input class="ui-field" type="text" name="name" required maxlength="100" autocomplete="off" placeholder="Laravel scheduler" data-bind:name>
-</label>
-<label class="ui-label">Application<select class="ui-field ui-select" name="application_id" disabled data-bind:application_id>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="input" class="cn-field">
+<label for="cron-name" class="cn-label">Name</label>
+<input id="cron-name" name="name" type="text" placeholder="Laravel scheduler" autocomplete="off" required class="cn-input" maxlength="100" data-bind:name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="cron-application_id" class="cn-label">Application</label>
+<div class="cn-select">
+<select id="cron-application_id" name="application_id" disabled class="cn-input" data-bind:application_id>
 <option value="1">storefront</option>
 <option value="2">worker</option>
 <option value="4">tools</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<label class="ui-label">Command, run in the app's container<textarea class="ui-field ui-textarea font-mono text-sm" name="command" required rows="2" maxlength="4000" spellcheck="false" autocapitalize="none" placeholder="php artisan schedule:run" data-bind:command>
+</div>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="cron-command" class="cn-label">Command, run in the app's container</label>
+<textarea id="cron-command" name="command" rows="2" aria-describedby="cron-command-help" required class="cn-input cn-textarea font-mono text-sm" maxlength="4000" spellcheck="false" autocapitalize="none" placeholder="php artisan schedule:run" data-bind:command>
 </textarea>
-<span class="ui-hint">Split on spaces. Quotes group words; there is no shell, so pipes and &amp;&amp; do nothing. Run sh -c '…' for those.</span>
-</label>
+<p id="cron-command-help" class="cn-help">Split on spaces. Quotes group words; there is no shell, so pipes and &amp;&amp; do nothing. Run sh -c '…' for those.</p>
+</div>
 <div class="ui-pair">
-<label class="ui-label">Schedule (cron, five fields)<input class="ui-field font-mono" type="text" name="schedule" required autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="*/5 * * * *" data-bind:schedule data-on:input__debounce.400ms="@post('/teams/1/projects/1/cron/preview')">
-</label>
-<label class="ui-label">Time zone<input class="ui-field" type="text" name="timezone" required list="cron-zones" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="UTC" data-bind:timezone data-on:input__debounce.400ms="@post('/teams/1/projects/1/cron/preview')">
+<div data-ui="input" class="cn-field">
+<label for="cron-schedule" class="cn-label">Schedule (cron, five fields)</label>
+<input id="cron-schedule" name="schedule" type="text" placeholder="*/5 * * * *" autocomplete="off" required class="cn-input font-mono" spellcheck="false" autocapitalize="none" data-bind:schedule data-on:input__debounce.400ms="@post('/teams/1/projects/1/cron/preview')">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="cron-timezone" class="cn-label">Time zone</label>
+<input id="cron-timezone" name="timezone" type="text" placeholder="UTC" autocomplete="off" required class="cn-input" spellcheck="false" autocapitalize="none" list="cron-zones" data-bind:timezone data-on:input__debounce.400ms="@post('/teams/1/projects/1/cron/preview')">
+</div>
 <datalist id="cron-zones">
 <option value="UTC">
 </option>
@@ -160,7 +177,6 @@
 <option value="Pacific/Auckland">
 </option>
 </datalist>
-</label>
 </div>
 <div id="cron-hint" class="text-sm font-normal" role="status">
 <p class="text-xs text-muted-foreground">Next runs, in UTC</p>
@@ -179,118 +195,148 @@
 <button type="button" class="ui-chip" data-on:click="$schedule = '0\u00203\u0020*\u0020*\u0020*'; @post('/teams/1/projects/1/cron/preview')">Daily at 03:00</button>
 <button type="button" class="ui-chip" data-on:click="$schedule = '0\u00203\u0020*\u0020*\u00200'; @post('/teams/1/projects/1/cron/preview')">Weekly, Sunday 03:00</button>
 </div>
-<fieldset class="ui-cron-policy">
-<legend>If the previous run is still going</legend>
-<div class="ui-choice-grid">
-<label class="ui-choice">
-<input type="radio" name="concurrency" value="skip" data-bind:concurrency>
-<span class="flex flex-col gap-0.5">
-<span class="text-sm font-medium">Skip it</span>
-<span class="text-xs text-muted-foreground">The new run is recorded as skipped.</span>
-</span>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-label">If the previous run is still going</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="concurrency" value="skip" class="cn-radio" data-bind:concurrency>
+<span class="cn-radio-title">Skip it</span>
+<span class="cn-radio-text">The new run is recorded as skipped.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="concurrency" value="queue" data-bind:concurrency>
-<span class="flex flex-col gap-0.5">
-<span class="text-sm font-medium">Queue it</span>
-<span class="text-xs text-muted-foreground">The new run waits until the old one ends.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="concurrency" value="queue" class="cn-radio" data-bind:concurrency>
+<span class="cn-radio-title">Queue it</span>
+<span class="cn-radio-text">The new run waits until the old one ends.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="concurrency" value="allow" data-bind:concurrency>
-<span class="flex flex-col gap-0.5">
-<span class="text-sm font-medium">Run both</span>
-<span class="text-xs text-muted-foreground">Both run at the same time.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="concurrency" value="allow" class="cn-radio" data-bind:concurrency>
+<span class="cn-radio-title">Run both</span>
+<span class="cn-radio-text">Both run at the same time.</span>
 </label>
 </div>
 </fieldset>
 <div class="ui-pair">
-<label class="ui-label">Timeout (seconds)<input class="ui-field" type="text" name="timeout_s" required inputmode="numeric" autocomplete="off" data-bind:timeout_s>
-<span class="ui-hint">The run is killed after this long. At most 86400.</span>
-</label>
-<label class="ui-label">Retries<input class="ui-field" type="text" name="max_retries" required inputmode="numeric" autocomplete="off" data-bind:max_retries>
-<span class="ui-hint">Extra attempts after a failure, 0 to 10.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="timeout_s" class="cn-label">Timeout (seconds)</label>
+<input id="timeout_s" name="timeout_s" type="text" autocomplete="off" aria-describedby="timeout_s-help" required class="cn-input" inputmode="numeric" data-bind:timeout_s>
+<p id="timeout_s-help" class="cn-help">The run is killed after this long. At most 86400.</p>
 </div>
-<label class="ui-label">Delay before a retry (seconds)<input class="ui-field" type="text" name="retry_backoff_s" required inputmode="numeric" autocomplete="off" data-bind:retry_backoff_s>
-<span class="ui-hint">It doubles with every attempt.</span>
-</label>
-<label class="ui-check">
-<input type="checkbox" class="ui-checkbox" name="enabled" data-bind:enabled>Enabled. A paused task keeps its history and does not run.</label>
+<div data-ui="input" class="cn-field">
+<label for="max_retries" class="cn-label">Retries</label>
+<input id="max_retries" name="max_retries" type="text" autocomplete="off" aria-describedby="max_retries-help" required class="cn-input" inputmode="numeric" data-bind:max_retries>
+<p id="max_retries-help" class="cn-help">Extra attempts after a failure, 0 to 10.</p>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {enabled: $enabled, name: $name, application_id: $application_id, server_id: $server_id, image: $image, command: $command, schedule: $schedule, timezone: $timezone, timeout_s: $timeout_s, concurrency: $concurrency, max_retries: $max_retries, retry_backoff_s: $retry_backoff_s})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($enabled !== $_initial.enabled || $name !== $_initial.name || $application_id !== $_initial.application_id || $server_id !== $_initial.server_id || $image !== $_initial.image || $command !== $_initial.command || $schedule !== $_initial.schedule || $timezone !== $_initial.timezone || $timeout_s !== $_initial.timeout_s || $concurrency !== $_initial.concurrency || $max_retries !== $_initial.max_retries || $retry_backoff_s !== $_initial.retry_backoff_s)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$enabled !== $_initial.enabled, $name !== $_initial.name, $application_id !== $_initial.application_id, $server_id !== $_initial.server_id, $image !== $_initial.image, $command !== $_initial.command, $schedule !== $_initial.schedule, $timezone !== $_initial.timezone, $timeout_s !== $_initial.timeout_s, $concurrency !== $_initial.concurrency, $max_retries !== $_initial.max_retries, $retry_backoff_s !== $_initial.retry_backoff_s].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="retry_backoff_s" class="cn-label">Delay before a retry (seconds)</label>
+<input id="retry_backoff_s" name="retry_backoff_s" type="text" autocomplete="off" aria-describedby="retry_backoff_s-help" required class="cn-input" inputmode="numeric" data-bind:retry_backoff_s>
+<p id="retry_backoff_s-help" class="cn-help">It doubles with every attempt.</p>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="cron-enabled" name="enabled" type="checkbox" class="cn-checkbox" data-bind:enabled>
+<div class="cn-toggle-text">
+<label for="cron-enabled" class="cn-label">Enabled. A paused task keeps its history and does not run.</label>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$enabled, $name, $application_id, $server_id, $image, $command, $schedule, $timezone, $timeout_s, $concurrency, $max_retries, $retry_backoff_s]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$enabled = $_initial.enabled; $name = $_initial.name; $application_id = $_initial.application_id; $server_id = $_initial.server_id; $image = $_initial.image; $command = $_initial.command; $schedule = $_initial.schedule; $timezone = $_initial.timezone; $timeout_s = $_initial.timeout_s; $concurrency = $_initial.concurrency; $max_retries = $_initial.max_retries; $retry_backoff_s = $_initial.retry_backoff_s; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$enabled, $name, $application_id, $server_id, $image, $command, $schedule, $timezone, $timeout_s, $concurrency, $max_retries, $retry_backoff_s] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
 </div>
 </div>
 </div>
 </form>
-<dialog id="delete-cron-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-cron-dialog-title" aria-describedby="delete-cron-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="delete-cron-dialog" closedby="any" aria-labelledby="delete-cron-dialog-title" aria-describedby="delete-cron-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-cron-dialog-title" class="ui-dialog-title">Delete this task?</h2>
-<p id="delete-cron-dialog-description" class="ui-dialog-desc">A run that is going is cancelled. The history and its logs go with it.</p>
+<h2 id="delete-cron-dialog-title" class="cn-dialog-title">Delete this task?</h2>
+<p id="delete-cron-dialog-description" class="cn-dialog-text">A run that is going is cancelled. The history and its logs go with it.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-cron-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <p>Delete <strong class="break-all">nightly-report</strong>?</p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+<button class="cn-button cn-button-secondary" autofocus>Keep it</button>
 </form>
-<button type="button" class="ui-button ui-button-danger" data-on:click="@post('/teams/1/projects/1/cron/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting">Delete task</button>
+<button type="button" class="cn-button cn-button-danger" data-on:click="@post('/teams/1/projects/1/cron/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting">Delete task</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-cron-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-cron-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </main>
 <!-- viewer: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-wide ui-page-body" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;application_id&quot;:&quot;1&quot;,&quot;command&quot;:&quot;bin/report&quot;,&quot;concurrency&quot;:&quot;skip&quot;,&quot;enabled&quot;:true,&quot;environment&quot;:&quot;1&quot;,&quot;image&quot;:&quot;&quot;,&quot;kind&quot;:&quot;exec&quot;,&quot;max_retries&quot;:&quot;2&quot;,&quot;name&quot;:&quot;nightly-report&quot;,&quot;retry_backoff_s&quot;:&quot;30&quot;,&quot;schedule&quot;:&quot;0 2 * * *&quot;,&quot;server_id&quot;:&quot;1&quot;,&quot;timeout_s&quot;:&quot;300&quot;,&quot;timezone&quot;:&quot;UTC&quot;}">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<p class="ui-eyebrow">Shop · Run in the app</p>
-<h1>nightly-report</h1>
-<p class="ui-lede">
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<p class="cn-page-eyebrow">Shop · Run in the app</p>
+<h1 class="cn-page-title">nightly-report</h1>
+<p class="cn-page-text">
 <code>bin/report</code>
 </p>
 </div>
-<div class="ui-page-actions">
 </div>
 </header>
 <div id="cron-runs">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Runs</h2>
-<p class="ui-card-sub">The newest first. Old runs are removed after a while.</p>
-</div>
-<div class="ui-card-action">
+<h2 class="cn-card-title">Runs</h2>
+<p class="cn-card-text">The newest first. Old runs are removed after a while.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="cron-run-table-caption" id="cron-run-table">
-<table class="ui-table">
-<caption id="cron-run-table-caption" class="ui-visually-hidden">Runs of this task</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="cron-run-table" role="region" aria-label="Runs of this task" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Runs of this task</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -312,14 +358,10 @@
 </td>
 <td data-label="Result">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Succeeded</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Succeeded</span>
 </div>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 <div class="flex items-center gap-2">
 </div>
 </td>
@@ -330,13 +372,13 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Settings</h2>
+<h2 class="cn-card-title">Settings</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-facts ui-facts-col">
 <div>
 <dt>Runs in</dt>
@@ -367,8 +409,6 @@
 <dd>2, first after 30 s</dd>
 </div>
 </dl>
-</div>
-<div class="ui-card-b">
 <div id="cron-hint" class="text-sm font-normal" role="status">
 <p class="text-xs text-muted-foreground">Next runs, in UTC</p>
 <ol class="mt-1 flex flex-col gap-0.5 font-mono text-xs text-muted-foreground">
@@ -382,50 +422,59 @@
 </div>
 </div>
 </div>
+</div>
 </main>
 <!-- task_id 2: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="ui-wide ui-page-body" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;application_id&quot;:&quot;&quot;,&quot;command&quot;:&quot;true&quot;,&quot;concurrency&quot;:&quot;queue&quot;,&quot;enabled&quot;:false,&quot;environment&quot;:&quot;1&quot;,&quot;image&quot;:&quot;alpine:3&quot;,&quot;kind&quot;:&quot;container&quot;,&quot;max_retries&quot;:&quot;0&quot;,&quot;name&quot;:&quot;cleanup&quot;,&quot;retry_backoff_s&quot;:&quot;30&quot;,&quot;schedule&quot;:&quot;*/5 * * * *&quot;,&quot;server_id&quot;:&quot;1&quot;,&quot;timeout_s&quot;:&quot;60&quot;,&quot;timezone&quot;:&quot;UTC&quot;}">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<p class="ui-eyebrow">Shop · One-shot container</p>
-<h1>cleanup</h1>
-<p class="ui-lede">
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<p class="cn-page-eyebrow">Shop · One-shot container</p>
+<h1 class="cn-page-title">cleanup</h1>
+<p class="cn-page-text">
 <code>true</code>
 </p>
 </div>
-<div class="ui-page-actions">
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/cron/2/resume')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
-<use href="/static/icons.svg?v=HASH#play">
-</use>
-</svg>Resume</button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="delete-cron-dialog" aria-haspopup="dialog">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete</button>
+<div class="cn-page-actions">
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/cron/2/resume')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+</svg>
+<span>Resume</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="delete-cron-dialog" aria-haspopup="dialog" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+</svg>
+<span>Delete</span>
+</button>
+</div>
 </div>
 </header>
 <div id="cron-runs">
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Runs</h2>
-<p class="ui-card-sub">The newest first. Old runs are removed after a while.</p>
+<h2 class="cn-card-title">Runs</h2>
+<p class="cn-card-text">The newest first. Old runs are removed after a while.</p>
 </div>
-<div class="ui-card-action">
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/cron/2/run')" data-indicator:_starting data-attr:disabled="$_starting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
-<use href="/static/icons.svg?v=HASH#play">
-</use>
-</svg>Run now</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/cron/2/run')" data-indicator:_starting data-attr:disabled="$_starting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+</svg>
+<span>Run now</span>
+</button>
 </div>
-</div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="cron-run-table-caption" id="cron-run-table">
-<table class="ui-table">
-<caption id="cron-run-table-caption" class="ui-visually-hidden">Runs of this task</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="cron-run-table" role="region" aria-label="Runs of this task" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Runs of this task</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -447,16 +496,12 @@
 </td>
 <td data-label="Result">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
-<p class="ui-hint">exit code 1</p>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
+<p class="cn-help">exit code 1</p>
 <p class="ui-cell-err">exit status 1</p>
 </div>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 <div class="flex items-center gap-2">
 </div>
 </td>
@@ -467,55 +512,72 @@
 </div>
 </div>
 </div>
-<form id="cron-settings" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/cron/2')" aria-label="Task settings">
-<div class="ui-card">
-<div class="ui-card-h">
+<form id="cron-settings" class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/cron/2')" aria-label="Task settings">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Settings</h2>
-<p class="ui-card-sub">Saved changes apply from the next run.</p>
+<h2 class="cn-card-title">Settings</h2>
+<p class="cn-card-text">Saved changes apply from the next run.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="ui-pair">
-<label class="ui-label">Name<input class="ui-field" type="text" name="name" required maxlength="100" autocomplete="off" placeholder="Nightly cleanup" data-bind:name>
-</label>
-<label class="ui-label">Based on an application (optional)<select class="ui-field ui-select" name="application_id" disabled data-bind:application_id>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="input" class="cn-field">
+<label for="cron-name" class="cn-label">Name</label>
+<input id="cron-name" name="name" type="text" placeholder="Nightly cleanup" autocomplete="off" required class="cn-input" maxlength="100" data-bind:name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="cron-application_id" class="cn-label">Based on an application (optional)</label>
+<div class="cn-select">
+<select id="cron-application_id" name="application_id" aria-describedby="cron-application_id-help" disabled class="cn-input" data-bind:application_id>
 <option value="">None</option>
 <option value="1">storefront</option>
 <option value="2">worker</option>
 <option value="4">tools</option>
 </select>
-<span class="ui-hint">The task inherits the app's environment variables, networks and server.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="cron-application_id-help" class="cn-help">The task inherits the app's environment variables, networks and server.</p>
+</div>
 </div>
 <div class="ui-pair">
-<label class="ui-label">Image<input class="ui-field" type="text" name="image" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="docker.io/library/busybox" data-bind:image>
-<span class="ui-hint">Leave empty to use the application's current image.</span>
-</label>
-<label class="ui-label">Server<select class="ui-field ui-select" name="server_id" data-bind:server_id>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="input" class="cn-field">
+<label for="cron-image" class="cn-label">Image</label>
+<input id="cron-image" name="image" type="text" placeholder="docker.io/library/busybox" autocomplete="off" aria-describedby="cron-image-help" class="cn-input" spellcheck="false" autocapitalize="none" data-bind:image>
+<p id="cron-image-help" class="cn-help">Leave empty to use the application's current image.</p>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="cron-server_id" class="cn-label">Server</label>
+<div class="cn-select">
+<select id="cron-server_id" name="server_id" aria-describedby="cron-server_id-help" class="cn-input" data-bind:server_id>
 <option value="10">edge-fra</option>
 <option value="1">local</option>
 <option value="11">new-box</option>
 </select>
-<span class="ui-hint">Only used when no application is picked.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<label class="ui-label">Command<textarea class="ui-field ui-textarea font-mono text-sm" name="command" required rows="2" maxlength="4000" spellcheck="false" autocapitalize="none" placeholder="date" data-bind:command>
+<p id="cron-server_id-help" class="cn-help">Only used when no application is picked.</p>
+</div>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="cron-command" class="cn-label">Command</label>
+<textarea id="cron-command" name="command" rows="2" aria-describedby="cron-command-help" required class="cn-input cn-textarea font-mono text-sm" maxlength="4000" spellcheck="false" autocapitalize="none" placeholder="date" data-bind:command>
 </textarea>
-<span class="ui-hint">Split on spaces. Quotes group words; there is no shell, so pipes and &amp;&amp; do nothing. Run sh -c '…' for those.</span>
-</label>
+<p id="cron-command-help" class="cn-help">Split on spaces. Quotes group words; there is no shell, so pipes and &amp;&amp; do nothing. Run sh -c '…' for those.</p>
+</div>
 <div class="ui-pair">
-<label class="ui-label">Schedule (cron, five fields)<input class="ui-field font-mono" type="text" name="schedule" required autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="*/5 * * * *" data-bind:schedule data-on:input__debounce.400ms="@post('/teams/1/projects/1/cron/preview')">
-</label>
-<label class="ui-label">Time zone<input class="ui-field" type="text" name="timezone" required list="cron-zones" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="UTC" data-bind:timezone data-on:input__debounce.400ms="@post('/teams/1/projects/1/cron/preview')">
+<div data-ui="input" class="cn-field">
+<label for="cron-schedule" class="cn-label">Schedule (cron, five fields)</label>
+<input id="cron-schedule" name="schedule" type="text" placeholder="*/5 * * * *" autocomplete="off" required class="cn-input font-mono" spellcheck="false" autocapitalize="none" data-bind:schedule data-on:input__debounce.400ms="@post('/teams/1/projects/1/cron/preview')">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="cron-timezone" class="cn-label">Time zone</label>
+<input id="cron-timezone" name="timezone" type="text" placeholder="UTC" autocomplete="off" required class="cn-input" spellcheck="false" autocapitalize="none" list="cron-zones" data-bind:timezone data-on:input__debounce.400ms="@post('/teams/1/projects/1/cron/preview')">
+</div>
 <datalist id="cron-zones">
 <option value="UTC">
 </option>
@@ -566,7 +628,6 @@
 <option value="Pacific/Auckland">
 </option>
 </datalist>
-</label>
 </div>
 <div id="cron-hint" class="text-sm font-normal" role="status">
 <p class="text-xs text-muted-foreground">Next runs, in UTC</p>
@@ -585,87 +646,118 @@
 <button type="button" class="ui-chip" data-on:click="$schedule = '0\u00203\u0020*\u0020*\u0020*'; @post('/teams/1/projects/1/cron/preview')">Daily at 03:00</button>
 <button type="button" class="ui-chip" data-on:click="$schedule = '0\u00203\u0020*\u0020*\u00200'; @post('/teams/1/projects/1/cron/preview')">Weekly, Sunday 03:00</button>
 </div>
-<fieldset class="ui-cron-policy">
-<legend>If the previous run is still going</legend>
-<div class="ui-choice-grid">
-<label class="ui-choice">
-<input type="radio" name="concurrency" value="skip" data-bind:concurrency>
-<span class="flex flex-col gap-0.5">
-<span class="text-sm font-medium">Skip it</span>
-<span class="text-xs text-muted-foreground">The new run is recorded as skipped.</span>
-</span>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-label">If the previous run is still going</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="concurrency" value="skip" class="cn-radio" data-bind:concurrency>
+<span class="cn-radio-title">Skip it</span>
+<span class="cn-radio-text">The new run is recorded as skipped.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="concurrency" value="queue" data-bind:concurrency>
-<span class="flex flex-col gap-0.5">
-<span class="text-sm font-medium">Queue it</span>
-<span class="text-xs text-muted-foreground">The new run waits until the old one ends.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="concurrency" value="queue" class="cn-radio" data-bind:concurrency>
+<span class="cn-radio-title">Queue it</span>
+<span class="cn-radio-text">The new run waits until the old one ends.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="concurrency" value="allow" data-bind:concurrency>
-<span class="flex flex-col gap-0.5">
-<span class="text-sm font-medium">Run both</span>
-<span class="text-xs text-muted-foreground">Both run at the same time.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="concurrency" value="allow" class="cn-radio" data-bind:concurrency>
+<span class="cn-radio-title">Run both</span>
+<span class="cn-radio-text">Both run at the same time.</span>
 </label>
 </div>
 </fieldset>
 <div class="ui-pair">
-<label class="ui-label">Timeout (seconds)<input class="ui-field" type="text" name="timeout_s" required inputmode="numeric" autocomplete="off" data-bind:timeout_s>
-<span class="ui-hint">The run is killed after this long. At most 86400.</span>
-</label>
-<label class="ui-label">Retries<input class="ui-field" type="text" name="max_retries" required inputmode="numeric" autocomplete="off" data-bind:max_retries>
-<span class="ui-hint">Extra attempts after a failure, 0 to 10.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="timeout_s" class="cn-label">Timeout (seconds)</label>
+<input id="timeout_s" name="timeout_s" type="text" autocomplete="off" aria-describedby="timeout_s-help" required class="cn-input" inputmode="numeric" data-bind:timeout_s>
+<p id="timeout_s-help" class="cn-help">The run is killed after this long. At most 86400.</p>
 </div>
-<label class="ui-label">Delay before a retry (seconds)<input class="ui-field" type="text" name="retry_backoff_s" required inputmode="numeric" autocomplete="off" data-bind:retry_backoff_s>
-<span class="ui-hint">It doubles with every attempt.</span>
-</label>
-<label class="ui-check">
-<input type="checkbox" class="ui-checkbox" name="enabled" data-bind:enabled>Enabled. A paused task keeps its history and does not run.</label>
+<div data-ui="input" class="cn-field">
+<label for="max_retries" class="cn-label">Retries</label>
+<input id="max_retries" name="max_retries" type="text" autocomplete="off" aria-describedby="max_retries-help" required class="cn-input" inputmode="numeric" data-bind:max_retries>
+<p id="max_retries-help" class="cn-help">Extra attempts after a failure, 0 to 10.</p>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {enabled: $enabled, name: $name, application_id: $application_id, server_id: $server_id, image: $image, command: $command, schedule: $schedule, timezone: $timezone, timeout_s: $timeout_s, concurrency: $concurrency, max_retries: $max_retries, retry_backoff_s: $retry_backoff_s})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($enabled !== $_initial.enabled || $name !== $_initial.name || $application_id !== $_initial.application_id || $server_id !== $_initial.server_id || $image !== $_initial.image || $command !== $_initial.command || $schedule !== $_initial.schedule || $timezone !== $_initial.timezone || $timeout_s !== $_initial.timeout_s || $concurrency !== $_initial.concurrency || $max_retries !== $_initial.max_retries || $retry_backoff_s !== $_initial.retry_backoff_s)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$enabled !== $_initial.enabled, $name !== $_initial.name, $application_id !== $_initial.application_id, $server_id !== $_initial.server_id, $image !== $_initial.image, $command !== $_initial.command, $schedule !== $_initial.schedule, $timezone !== $_initial.timezone, $timeout_s !== $_initial.timeout_s, $concurrency !== $_initial.concurrency, $max_retries !== $_initial.max_retries, $retry_backoff_s !== $_initial.retry_backoff_s].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="retry_backoff_s" class="cn-label">Delay before a retry (seconds)</label>
+<input id="retry_backoff_s" name="retry_backoff_s" type="text" autocomplete="off" aria-describedby="retry_backoff_s-help" required class="cn-input" inputmode="numeric" data-bind:retry_backoff_s>
+<p id="retry_backoff_s-help" class="cn-help">It doubles with every attempt.</p>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="cron-enabled" name="enabled" type="checkbox" class="cn-checkbox" data-bind:enabled>
+<div class="cn-toggle-text">
+<label for="cron-enabled" class="cn-label">Enabled. A paused task keeps its history and does not run.</label>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$enabled, $name, $application_id, $server_id, $image, $command, $schedule, $timezone, $timeout_s, $concurrency, $max_retries, $retry_backoff_s]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$enabled = $_initial.enabled; $name = $_initial.name; $application_id = $_initial.application_id; $server_id = $_initial.server_id; $image = $_initial.image; $command = $_initial.command; $schedule = $_initial.schedule; $timezone = $_initial.timezone; $timeout_s = $_initial.timeout_s; $concurrency = $_initial.concurrency; $max_retries = $_initial.max_retries; $retry_backoff_s = $_initial.retry_backoff_s; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$enabled, $name, $application_id, $server_id, $image, $command, $schedule, $timezone, $timeout_s, $concurrency, $max_retries, $retry_backoff_s] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
 </div>
 </div>
 </div>
 </form>
-<dialog id="delete-cron-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-cron-dialog-title" aria-describedby="delete-cron-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="delete-cron-dialog" closedby="any" aria-labelledby="delete-cron-dialog-title" aria-describedby="delete-cron-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-cron-dialog-title" class="ui-dialog-title">Delete this task?</h2>
-<p id="delete-cron-dialog-description" class="ui-dialog-desc">A run that is going is cancelled. The history and its logs go with it.</p>
+<h2 id="delete-cron-dialog-title" class="cn-dialog-title">Delete this task?</h2>
+<p id="delete-cron-dialog-description" class="cn-dialog-text">A run that is going is cancelled. The history and its logs go with it.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-cron-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <p>Delete <strong class="break-all">cleanup</strong>?</p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+<button class="cn-button cn-button-secondary" autofocus>Keep it</button>
 </form>
-<button type="button" class="ui-button ui-button-danger" data-on:click="@post('/teams/1/projects/1/cron/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting">Delete task</button>
+<button type="button" class="cn-button cn-button-danger" data-on:click="@post('/teams/1/projects/1/cron/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting">Delete task</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-cron-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-cron-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </main>

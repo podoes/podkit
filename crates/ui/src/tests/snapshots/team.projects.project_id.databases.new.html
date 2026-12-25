@@ -1,17 +1,22 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;engine&quot;:&quot;postgres&quot;,&quot;environment&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;&quot;,&quot;name&quot;:&quot;&quot;,&quot;public_port&quot;:&quot;&quot;,&quot;server_id&quot;:&quot;1&quot;,&quot;version&quot;:&quot;&quot;}">
-<div class="flex flex-col gap-1">
-<h1 class="text-[length:var(--fs-3xl)] font-semibold">New database</h1>
-<p class="text-sm text-muted-foreground">A container on one of your servers, with generated credentials.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">New database</h1>
+<p class="cn-page-text">A container on one of your servers, with generated credentials.</p>
 </div>
-<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/databases')">
-<div class="ui-card">
-<div class="ui-card-h">
+</div>
+</header>
+<form class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/databases')">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Engine</h2>
+<h2 class="cn-card-title">Engine</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <fieldset class="ui-choice-grid">
 <legend class="ui-visually-hidden">Engine</legend>
 <label class="ui-choice">
@@ -49,22 +54,28 @@
 </fieldset>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Database</h2>
+<h2 class="cn-card-title">Database</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" data-bind:name autofocus>
-</label>
-<label class="ui-label">Version (optional)<input class="ui-field" type="text" autocomplete="off" placeholder="Engine default" data-bind:version data-attr:list="'versions-' + $engine">
-<p class="text-xs font-normal text-muted-foreground" data-show="$engine === 'postgres'" style="display: none">Default <strong>18</strong>. Available: 18, 17.</p>
-<p class="text-xs font-normal text-muted-foreground" data-show="$engine === 'mysql'" style="display: none">Default <strong>9.7</strong>. Available: 9.7.</p>
-<p class="text-xs font-normal text-muted-foreground" data-show="$engine === 'mongodb'" style="display: none">Default <strong>9.0</strong>. Available: 9.0, 8.0.</p>
-<p class="text-xs font-normal text-muted-foreground" data-show="$engine === 'redis'" style="display: none">Default <strong>8</strong>. Available: 8.</p>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="db-name" class="cn-label">Name</label>
+<input id="db-name" name="name" type="text" autocomplete="off" required class="cn-input" maxlength="60" data-bind:name autofocus>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="db-version" class="cn-label">Version (optional)</label>
+<input id="db-version" name="version" type="text" placeholder="Engine default" autocomplete="off" aria-describedby="db-version-help" class="cn-input" data-bind:version data-attr:list="'versions-' + $engine">
+<p id="db-version-help" class="cn-help">
+<span data-show="$engine === 'postgres'" style="display: none">Default <strong>18</strong>. Available: 18, 17.</span>
+<span data-show="$engine === 'mysql'" style="display: none">Default <strong>9.7</strong>. Available: 9.7.</span>
+<span data-show="$engine === 'mongodb'" style="display: none">Default <strong>9.0</strong>. Available: 9.0, 8.0.</span>
+<span data-show="$engine === 'redis'" style="display: none">Default <strong>8</strong>. Available: 8.</span>
+</p>
+</div>
 <datalist id="versions-postgres">
 <option value="18">
 </option>
@@ -85,65 +96,80 @@
 <option value="8">
 </option>
 </datalist>
-<label class="ui-label">Server<select class="ui-field ui-select" data-bind:server_id>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="server_id" class="cn-label">Server</label>
+<div class="cn-select">
+<select id="server_id" name="server_id" class="cn-input" data-bind:server_id>
 <option value="1">local</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+</div>
+</div>
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Network and limits</h2>
-<p class="ui-card-sub">All optional. You can change them later; the container is recreated and its data is kept.</p>
+<h2 class="cn-card-title">Network and limits</h2>
+<p class="cn-card-text">All optional. You can change them later; the container is recreated and its data is kept.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<label class="ui-label">Public port<input class="ui-field" type="text" inputmode="numeric" placeholder="Not published" data-bind:public_port>
-<span class="text-xs font-normal text-muted-foreground">Publish the database on the server's host at this port, 1024 to 65535. Leave empty to keep it reachable only by your applications.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="public_port" class="cn-label">Public port</label>
+<input id="public_port" name="public_port" type="text" placeholder="Not published" aria-describedby="public_port-help" class="cn-input" inputmode="numeric" data-bind:public_port>
+<p id="public_port-help" class="cn-help">Publish the database on the server's host at this port, 1024 to 65535. Leave empty to keep it reachable only by your applications.</p>
+</div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="ui-label">Memory limit in MB<input class="ui-field" type="text" inputmode="numeric" placeholder="No limit" data-bind:memory_limit_mb>
-</label>
-<label class="ui-label">CPU limit in cores<input class="ui-field" type="text" inputmode="decimal" placeholder="No limit" data-bind:cpu_limit>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="memory_limit_mb" class="cn-label">Memory limit in MB</label>
+<input id="memory_limit_mb" name="memory_limit_mb" type="text" placeholder="No limit" class="cn-input" inputmode="numeric" data-bind:memory_limit_mb>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="cpu_limit" class="cn-label">CPU limit in cores</label>
+<input id="cpu_limit" name="cpu_limit" type="text" placeholder="No limit" class="cn-input" inputmode="decimal" data-bind:cpu_limit>
 </div>
 </div>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</div>
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex flex-wrap items-center justify-end gap-2">
-<a href="/teams/1/projects/1" class="ui-button ui-button-outline">Cancel</a>
-<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Create database</button>
+<a data-ui="button" href="/teams/1/projects/1" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</a>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Create database</span>
+</button>
 </div>
 </form>
 </div>
+</div>
 </main>
 <!-- viewer: 403 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <section class="ui-nf" aria-labelledby="nf-t">
 <p class="ui-nf-code">403</p>
 <h1 id="nf-t">You don’t have access to this</h1>
 <p class="ui-lede ui-nf-path">You don't have permission to do that.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>
@@ -153,4 +179,5 @@
 </button>
 </div>
 </section>
+</div>
 </main>

@@ -7,8 +7,15 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, IconButton, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::{Checkbox, Switch};
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, InputKind, PasswordField, SelectField};
+use chadcn_components::icon as icons;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -16,16 +23,14 @@ use tower_cookies::Cookies;
 
 use super::history::local;
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, SELECT, SWITCH, Size, Tone, Variant, badge,
-	button_class, card, card_content, card_footer, card_section, dialog, dialog_cancel,
-	dialog_open_button, empty_state, icon, link_button, save_bar_in, save_bar_saved_in, table,
+	Confirm, Tone, badge, empty_state, icon, save_bar_in, save_bar_saved, signal_error, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::Crumb;
 use crate::pages::projects::cards::relative_time;
 use crate::pages::settings::settings_crumbs;
 use crate::sse::js_string;
-use crate::{error, shell, sse};
+use crate::{act, error, shell, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{
@@ -41,7 +46,8 @@ use podkit_core::notifications::{EventKind, Severity};
 use podkit_core::state::AppState;
 
 const BASE: &str = "/teams/{team_id}/settings/notifications";
-const ADD_CHANNEL: &str = "add-channel-dialog";
+const ADD_CHANNEL: Id<'static> = Id::new("add-channel-dialog");
+const DELETE_DIALOG: Id<'static> = Id::new("delete-note-dialog");
 
 pub fn router() -> Router<AppState> {
 	let p = |suffix: &str| format!("{BASE}{suffix}");
@@ -75,12 +81,6 @@ fn post_to(team: TeamId, suffix: &str) -> String {
 		"@post({})",
 		js_string(&format!("{}{suffix}", page_url(team)))
 	)
-}
-
-fn err_line(signal: &str) -> Markup {
-	html! {
-		p class="text-sm text-destructive" role="alert" "data-show"={ "$" (signal) } "data-text"={ "$" (signal) } style="display: none" {}
-	}
 }
 
 fn tone(severity: Severity) -> Tone {
@@ -183,92 +183,110 @@ fn only_for(kinds: &[&str], content: &Markup) -> Markup {
 	}
 }
 
-fn kind_options() -> Markup {
-	html! {
-		@for kind in ChannelKind::ALL {
-			option value=(kind.as_str()) { (kind.label()) }
-		}
-	}
+/// A text field bound to `signal`, with nothing corrected or suggested.
+fn typed<'a>(label: &'a str, signal: &'static str) -> Input<'a> {
+	Input::new(Label(label), signal)
+		.autocomplete("off")
+		.attr("spellcheck", "false")
+		.attr("data-bind", signal)
+}
+
+fn url_field<'a>(label: &'a str, signal: &'static str) -> Input<'a> {
+	typed(label, signal)
+		.kind(InputKind::Url)
+		.attr("inputmode", "url")
+}
+
+/// A secret bound to `signal`: write-only, so it never has a value.
+fn secret<'a>(label: &'a str, signal: &'static str) -> PasswordField<'a> {
+	PasswordField::new(Label(label), signal)
+		.new_password()
+		.attr("spellcheck", "false")
+		.attr("data-bind", signal)
 }
 
 fn add_channel_dialog(team: TeamId) -> Markup {
 	let post = format!("evt.preventDefault(); {}", post_to(team, "/channels"));
+	let kinds = ChannelKind::ALL.into_iter().fold(
+		SelectField::new(Label("Type"), "ch_kind").flag("data-bind:ch_kind"),
+		|select, kind| select.option(kind.as_str(), kind.label()),
+	);
 	let body = html! {
-		form id="add-channel" class="flex flex-col gap-4" aria-label="Add a channel" "data-on:submit"=(post) "data-indicator:_ch_busy" {
+		form id="add-channel" class="flex flex-col gap-4" aria-label="Add a channel" method="post" "data-on:submit"=(post) "data-indicator:_ch_busy" {
 			div class="ui-pair" {
-				label class=(LABEL) {
-					"Name"
-					input class=(INPUT) type="text" required maxlength="60" autocomplete="off" placeholder="Team chat" "data-bind:ch_name";
-				}
-				label class=(LABEL) {
-					"Type"
-					select class=(SELECT) "data-bind:ch_kind" { (kind_options()) }
-				}
+				(Input::new(Label("Name"), "ch_name")
+					.required()
+					.autocomplete("off")
+					.placeholder("Team chat")
+					.attr("maxlength", 60)
+					.flag("data-bind:ch_name"))
+				(kinds)
 			}
 			(only_for(&["discord", "slack", "webhook"], &html! {
-				label class=(LABEL) {
-					"Webhook URL"
-					input class=(INPUT) type="url" autocomplete="off" spellcheck="false" inputmode="url" "data-bind:ch_url";
-					span class="ui-hint" { "It carries a token, so it is stored encrypted like a password." }
-				}
+				(url_field("Webhook URL", "ch_url")
+					.help("It carries a token, so it is stored encrypted like a password."))
 			}))
 			(only_for(&["webhook"], &html! {
-				label class=(LABEL) {
-					"Signing secret"
-					input class=(INPUT) type="password" autocomplete="new-password" spellcheck="false" "data-bind:ch_signing";
-					span class="ui-hint" { "Each call carries X-Podkit-Signature: sha256=…, an HMAC-SHA256 of the body made with this secret. At least 8 characters." }
-				}
+				(secret("Signing secret", "ch_signing")
+					.help("Each call carries X-Podkit-Signature: sha256=…, an HMAC-SHA256 of the body made with this secret. At least 8 characters."))
 			}))
 			(only_for(&["telegram"], &html! {
 				div class="ui-pair" {
-					label class=(LABEL) {
-						"Bot token"
-						input class=(INPUT) type="password" autocomplete="new-password" spellcheck="false" "data-bind:ch_token";
-					}
-					label class=(LABEL) {
-						"Chat ID"
-						input class=(INPUT) type="text" autocomplete="off" spellcheck="false" placeholder="-1001234567890" "data-bind:ch_chat";
-					}
+					(secret("Bot token", "ch_token").id("ch-token-telegram"))
+					(typed("Chat ID", "ch_chat").placeholder("-1001234567890"))
 				}
 			}))
 			(only_for(&["ntfy"], &html! {
 				div class="ui-pair" {
-					label class=(LABEL) {
-						"Server"
-						input class=(INPUT) type="url" autocomplete="off" spellcheck="false" inputmode="url" placeholder="https://ntfy.sh" "data-bind:ch_server";
-					}
-					label class=(LABEL) {
-						"Topic"
-						input class=(INPUT) type="text" autocomplete="off" spellcheck="false" "data-bind:ch_topic";
-					}
+					(url_field("Server", "ch_server").placeholder("https://ntfy.sh"))
+					(typed("Topic", "ch_topic"))
 				}
-				label class=(LABEL) {
-					"Access token (optional)"
-					input class=(INPUT) type="password" autocomplete="new-password" spellcheck="false" "data-bind:ch_token";
-					span class="ui-hint" { "Only for a topic that needs a login. Anyone who knows an open topic's name can read it." }
-				}
+				(secret("Access token (optional)", "ch_token")
+					.id("ch-token-ntfy")
+					.help("Only for a topic that needs a login. Anyone who knows an open topic's name can read it."))
 			}))
 			(only_for(&["email"], &html! {
-				label class=(LABEL) {
-					"Send to"
-					input class=(INPUT) type="email" autocomplete="off" "data-bind:ch_to";
-					span class="ui-hint" { "Uses the team's email server, further down this page." }
-				}
+				(Input::new(Label("Send to"), "ch_to")
+					.kind(InputKind::Email)
+					.autocomplete("off")
+					.help("Uses the team's email server, further down this page.")
+					.flag("data-bind:ch_to"))
 			}))
-			(err_line("_ch_error"))
+			(signal_error("_ch_error"))
 		}
 	};
-	let footer = html! {
-		(dialog_cancel(BUTTON_OUTLINE, &html! { "Cancel" }))
-		button type="submit" form="add-channel" class=(BUTTON) "data-attr:disabled"="$_ch_busy" { "Add channel" }
-	};
-	dialog(
-		ADD_CHANNEL,
-		"Add a channel",
-		Some("Secrets are stored encrypted and never shown again."),
-		&body,
-		&footer,
-	)
+	Dialog::new(ADD_CHANNEL, "Add a channel")
+		.description("Secrets are stored encrypted and never shown again.")
+		.body(body)
+		.footer(html! {
+			(Button::new("Cancel").closes(ADD_CHANNEL))
+			(Button::new("Add channel")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "add-channel")
+				.attr("data-attr:disabled", "$_ch_busy"))
+		})
+		.render()
+}
+
+/// A button that posts to `suffix` under the settings page.
+fn post_button<'a>(label: &'a str, team: TeamId, suffix: &str) -> Button<'a> {
+	Button::new(label).attr("data-on:click", post_to(team, suffix))
+}
+
+/// The bin of a row: fills the delete dialog's signals and opens it.
+fn delete_button(label: &str, url: &str, name: &str) -> Markup {
+	let open = format!(
+		"$_del_url = {}; $_del_name = {}; $_del_error = ''; el.commandForElement || document.getElementById('{}').showModal()",
+		js_string(url),
+		js_string(name),
+		DELETE_DIALOG.as_str()
+	);
+	IconButton::new(Label(label), icons::TRASH)
+		.variant(Variant::Ghost)
+		.opens(DELETE_DIALOG)
+		.attr("data-on:click", open)
+		.render()
 }
 
 /// The last test of a channel, which the Send test button patches by its id.
@@ -325,11 +343,6 @@ fn channel_row(
 	now: OffsetDateTime,
 ) -> Vec<Markup> {
 	let id = channel.id;
-	let open_delete = format!(
-		"$_del_url = {}; $_del_name = {}; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()",
-		js_string(&format!("{}/channels/{id}/delete", page_url(team))),
-		js_string(&channel.name)
-	);
 	let no_smtp = channel.kind == ChannelKind::Email && data.smtp.is_none();
 	let (ok, message) = match (channel.last_test_ok, &channel.last_test_error) {
 		_ if no_smtp => (Some(false), Some("SMTP not set up".to_owned())),
@@ -348,36 +361,43 @@ fn channel_row(
 			span class="font-medium" { (channel.name) }
 			" "
 			@if !channel.enabled { (badge(Tone::Neutral, "Off")) }
-			p class="ui-hint ui-mono" { (channel.hint) }
+			p class="cn-help ui-mono" { (channel.hint) }
 		},
 		html! { (badge(Tone::Neutral, channel.kind.label())) },
 		html! { (sends(channel, &data.rules)) },
 		html! {
 			(test_line(id, ok, message.as_deref()))
 			@if let Some(at) = channel.last_test_at.filter(|_| !no_smtp) {
-				p class="ui-hint" { (relative_time(at, now)) }
+				p class="cn-help" { (relative_time(at, now)) }
 			}
 		},
 		html! {
 			div class="ui-notif-act" {
 				@if can_edit {
 					@if no_smtp {
-						a class=(button_class(Variant::Outline, Size::Sm)) href="#smtp" { "Set up SMTP" }
+						(Button::link("Set up SMTP", "#smtp").size(Size::Small))
 					} @else {
-						button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(post_to(team, &format!("/channels/{id}/test")))
-							"data-indicator:_testing" "data-attr:disabled"="$_testing" { "Send test" }
+						(post_button("Send test", team, &format!("/channels/{id}/test"))
+							.size(Size::Small)
+							.flag("data-indicator:_testing")
+							.attr("data-attr:disabled", "$_testing"))
 					}
 					@if channel.enabled {
-						button type="button" class=(button_class(Variant::Ghost, Size::Sm)) "data-on:click"=(post_to(team, &format!("/channels/{id}/disable"))) { "Turn off" }
+						(post_button("Turn off", team, &format!("/channels/{id}/disable"))
+							.variant(Variant::Ghost)
+							.size(Size::Small))
 					} @else {
-						button type="button" class=(button_class(Variant::Ghost, Size::Sm)) "data-on:click"=(post_to(team, &format!("/channels/{id}/enable"))) { "Turn on" }
+						(post_button("Turn on", team, &format!("/channels/{id}/enable"))
+							.variant(Variant::Ghost)
+							.size(Size::Small))
 					}
 				}
 				@if can_delete {
-					button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Delete " (channel.name) }
-						command="show-modal" commandfor="delete-note-dialog" aria-haspopup="dialog" "data-on:click"=(open_delete) {
-						(icon("trash-2"))
-					}
+					(delete_button(
+						&format!("Delete {}", channel.name),
+						&format!("{}/channels/{id}/delete", page_url(team)),
+						&channel.name,
+					))
 				}
 			}
 		},
@@ -393,18 +413,32 @@ fn channels_card(ctx: &TeamCtx, data: &Data, now: OffsetDateTime) -> Markup {
 		.iter()
 		.map(|c| channel_row(ctx.team.id, c, data, can_edit, can_delete, now))
 		.collect();
+	let list = if rows.is_empty() {
+		empty_state(
+			"bell",
+			"No channels yet.",
+			Some(if can_create {
+				"Press Add channel, then Send test, then point a rule at it."
+			} else {
+				"Ask someone who can manage notifications to add one."
+			}),
+			None,
+		)
+	} else {
+		table(
+			"channels-table",
+			"Notification channels",
+			&["Channel", "Kind", "Sends", "Last test", ""],
+			&rows,
+		)
+	};
 	html! {
 		section id="channels" aria-label="Channels" {
-			(card(&html! {
-				(card_section("Channels", Some("Where a message can go: Discord, Slack, Telegram, ntfy, email or a webhook of your own."), None))
-				@if rows.is_empty() {
-					(empty_state("bell", "No channels yet.",
-						Some(if can_create { "Press Add channel, then Send test, then point a rule at it." } else { "Ask someone who can manage notifications to add one." }),
-						None))
-				} @else {
-					(card_content(&table("channels-table", "Notification channels", &["Channel", "Kind", "Sends", "Last test", ""], &rows)))
-				}
-			}))
+			(Card::new()
+				.flush()
+				.title("Channels")
+				.description("Where a message can go: Discord, Slack, Telegram, ntfy, email or a webhook of your own.")
+				.body(list))
 		}
 	}
 }
@@ -452,22 +486,29 @@ fn routes_card(data: &Data) -> Markup {
 				.collect()
 		})
 		.collect();
-	card(&html! {
-		(card_section("What goes where", Some("By the rules below. An event no rule sends still shows in the bell."), None))
-		(card_content(&table("routes-table", "Which channels each event reaches", &headers, &rows)))
-	})
+	Card::new()
+		.flush()
+		.title("What goes where")
+		.description("By the rules below. An event no rule sends still shows in the bell.")
+		.body(table(
+			"routes-table",
+			"Which channels each event reaches",
+			&headers,
+			&rows,
+		))
+		.render()
 }
 
 fn bell_card(team: TeamId, feed: &[FeedItem], now: OffsetDateTime) -> Markup {
-	let all = link_button(
-		Variant::Outline,
-		Size::Sm,
-		&format!("/teams/{team}/notifications"),
-		&html! { "See all" },
-	);
-	card(&html! {
-		(card_section("In the bell", Some("The newest five, read and unread."), Some(&all)))
-		(card_content(&html! {
+	let all = Button::link("See all", &format!("/teams/{team}/notifications"))
+		.size(Size::Small)
+		.render();
+	Card::new()
+		.flush()
+		.title("In the bell")
+		.description("The newest five, read and unread.")
+		.action(all)
+		.body(html! {
 			@if feed.is_empty() {
 				p class="text-sm text-muted-foreground" { "Nothing yet." }
 			} @else {
@@ -482,14 +523,14 @@ fn bell_card(team: TeamId, feed: &[FeedItem], now: OffsetDateTime) -> Markup {
 								} @else {
 									span class="font-medium" { (note.title) }
 								}
-								p class="ui-hint" { (relative_time(note.last_at, now)) }
+								p class="cn-help" { (relative_time(note.last_at, now)) }
 							}
 						}
 					}
 				}
 			}
-		}))
-	})
+		})
+		.render()
 }
 
 /// The signals the two edit forms of the page are bound to; their save bars watch them.
@@ -503,93 +544,93 @@ const SMTP_FIELDS: &[&str] = &[
 ];
 const NOISE_FIELDS: &[&str] = &["nz_dedup", "nz_quiet", "nz_start", "nz_end", "nz_offset"];
 
-fn smtp_section(ctx: &TeamCtx, data: &Data) -> Markup {
-	let can_update = ctx.perms.can(Action::Update, Resource::Notification);
-	let post = format!("evt.preventDefault(); {}", post_to(ctx.team.id, "/smtp"));
+fn smtp_fields(data: &Data, can_update: bool) -> Markup {
 	let has_password = data.smtp.as_ref().is_some_and(|m| m.password.is_some());
+	let security = [Security::StartTls, Security::Tls, Security::None]
+		.into_iter()
+		.fold(
+			SelectField::new(Label("Security"), "smtp_security").flag("data-bind:smtp_security"),
+			|select, mode| {
+				let text = match mode {
+					Security::StartTls => "STARTTLS (587)",
+					Security::Tls => "TLS (465)",
+					Security::None => "None (trusted network only)",
+				};
+				select.option(mode.as_str(), text)
+			},
+		);
 	html! {
-		section class="ui-stack" aria-labelledby="smtp-title" id="smtp" {
-			h2 id="smtp-title" class="ui-sec-h" { "Email server" }
-			p class="ui-lede" { "Email channels send through this SMTP server. Without one they cannot send." }
-			(card(&html! {
-				form id="smtp-form" aria-label="Email server" "data-on:submit"=(post) {
-					(card_content(&html! {
-						fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
-							legend class="ui-visually-hidden" { "Email server" }
-							div class="ui-pair" {
-								label class=(LABEL) {
-									"Host"
-									input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" placeholder="smtp.example.com" "data-bind:smtp_host";
-								}
-								div class="ui-pair" {
-									label class=(LABEL) {
-										"Port"
-										input class=(INPUT) type="number" min="1" max="65535" required inputmode="numeric" "data-bind:smtp_port";
-									}
-									label class=(LABEL) {
-										"Security"
-										select class=(SELECT) "data-bind:smtp_security" {
-											@for mode in [Security::StartTls, Security::Tls, Security::None] {
-												option value=(mode.as_str()) {
-													@match mode {
-														Security::StartTls => { "STARTTLS (587)" }
-														Security::Tls => { "TLS (465)" }
-														Security::None => { "None (trusted network only)" }
-													}
-												}
-											}
-										}
-									}
-								}
-							}
-							div class="ui-pair" {
-								label class=(LABEL) {
-									"Username"
-									input class=(INPUT) type="text" autocomplete="off" spellcheck="false" "data-bind:smtp_user";
-								}
-								label class=(LABEL) {
-									"Password"
-									input class=(INPUT) type="password" autocomplete="new-password" spellcheck="false"
-										placeholder=(if has_password { "Leave empty to keep the stored one" } else { "" }) "data-bind:smtp_password";
-									span class="ui-hint" { "Stored encrypted and never shown again." }
-								}
-							}
-							label class=(LABEL) {
-								"From"
-								input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" placeholder="podkit <podkit@example.com>" "data-bind:smtp_from";
-							}
-						}
-					}))
-					@if can_update {
-						(save_bar_in("smtp", SMTP_FIELDS))
-						@if data.smtp.is_some() {
-							(card_footer(&html! {
-								button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(post_to(ctx.team.id, "/smtp/delete")) { "Remove" }
-							}))
-						}
-					}
+		fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
+			legend class="ui-visually-hidden" { "Email server" }
+			div class="ui-pair" {
+				(typed("Host", "smtp_host").required().placeholder("smtp.example.com"))
+				div class="ui-pair" {
+					(number_field("Port", "smtp_port", "1", "65535").attr("inputmode", "numeric"))
+					(security)
 				}
-			}))
+			}
+			div class="ui-pair" {
+				(typed("Username", "smtp_user"))
+				(secret("Password", "smtp_password")
+					.help("Stored encrypted and never shown again.")
+					.attr("placeholder", if has_password { "Leave empty to keep the stored one" } else { "" }))
+			}
+			(typed("From", "smtp_from")
+				.required()
+				.placeholder("podkit <podkit@example.com>"))
 		}
 	}
 }
 
-fn scope_options(data: &Data) -> Markup {
+/// A required number bound to `signal`.
+fn number_field<'a>(label: &'a str, signal: &'static str, min: &str, max: &str) -> Input<'a> {
+	Input::new(Label(label), signal)
+		.kind(InputKind::Number)
+		.required()
+		.attr("min", min)
+		.attr("max", max)
+		.attr("data-bind", signal)
+}
+
+fn smtp_section(ctx: &TeamCtx, data: &Data) -> Markup {
+	let can_update = ctx.perms.can(Action::Update, Resource::Notification);
+	let post = format!("evt.preventDefault(); {}", post_to(ctx.team.id, "/smtp"));
+	let mut card = Card::new().flush().body(smtp_fields(data, can_update));
+	if can_update && data.smtp.is_some() {
+		card = card.footer(post_button("Remove", ctx.team.id, "/smtp/delete").render());
+	}
 	html! {
-		option value="" { "Everything in the team" }
-		@for (project, name, envs) in &data.scopes {
-			option value={ "p:" (project) } { (name) " (every environment)" }
-			@for (env, env_name) in envs {
-				option value={ "e:" (project) ":" (env) } { (name) " · " (env_name) }
+		section class="ui-stack" aria-labelledby="smtp-title" id="smtp" {
+			h2 id="smtp-title" class="ui-sec-h" { "Email server" }
+			p class="ui-lede" { "Email channels send through this SMTP server. Without one they cannot send." }
+			form id="smtp-form" class="flex flex-col gap-6" aria-label="Email server" method="post" "data-on:submit"=(post) {
+				(card)
+				@if can_update { (save_bar_in("smtp", SMTP_FIELDS)) }
 			}
 		}
 	}
 }
 
-fn severity_options() -> Markup {
-	html! {
-		@for sev in Severity::ALL { option value=(sev.as_str()) { (sev.label()) } }
+/// Who a rule is for: the whole team, a project or one of its environments.
+fn scope_options(data: &Data) -> Vec<(String, String)> {
+	let mut out = vec![(String::new(), "Everything in the team".to_owned())];
+	for (project, name, envs) in &data.scopes {
+		out.push((
+			format!("p:{project}"),
+			format!("{name} (every environment)"),
+		));
+		for (env, env_name) in envs {
+			out.push((format!("e:{project}:{env}"), format!("{name} · {env_name}")));
+		}
 	}
+	out
+}
+
+fn severities<'a>(label: &'a str, signal: &'static str) -> SelectField<'a> {
+	Severity::ALL.into_iter().fold(
+		SelectField::new(Label(label), signal).attr("data-bind", signal),
+		|select, sev| select.option(sev.as_str(), sev.label()),
+	)
 }
 
 fn scope_text(data: &Data, rule: &Rule) -> String {
@@ -622,11 +663,6 @@ fn rule_row(ctx: &TeamCtx, data: &Data, rule: &Rule, can_edit: bool, can_delete:
 		.map(|c| c.name.as_str())
 		.collect();
 	let team = ctx.team.id;
-	let open_delete = format!(
-		"$_del_url = {}; $_del_name = {}; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()",
-		js_string(&format!("{}/rules/{}/delete", page_url(team), rule.id)),
-		js_string(&rule.name)
-	);
 	let severity = Severity::from_rank(rule.min_severity);
 	html! {
 		li class="ui-list-row" {
@@ -639,16 +675,17 @@ fn rule_row(ctx: &TeamCtx, data: &Data, rule: &Rule, can_edit: bool, can_delete:
 			@if rule.enabled { (badge(Tone::Success, "On")) } @else { (badge(Tone::Neutral, "Off")) }
 			@if can_edit {
 				@if rule.enabled {
-					button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(post_to(team, &format!("/rules/{}/disable", rule.id))) { "Turn off" }
+					(post_button("Turn off", team, &format!("/rules/{}/disable", rule.id)))
 				} @else {
-					button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(post_to(team, &format!("/rules/{}/enable", rule.id))) { "Turn on" }
+					(post_button("Turn on", team, &format!("/rules/{}/enable", rule.id)))
 				}
 			}
 			@if can_delete {
-				button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Delete rule " (rule.name) }
-					command="show-modal" commandfor="delete-note-dialog" aria-haspopup="dialog" "data-on:click"=(open_delete) {
-					(icon("trash-2"))
-				}
+				(delete_button(
+					&format!("Delete rule {}", rule.name),
+					&format!("{}/rules/{}/delete", page_url(team), rule.id),
+					&rule.name,
+				))
 			}
 		}
 	}
@@ -663,55 +700,79 @@ fn add_rule_card(ctx: &TeamCtx, data: &Data) -> Markup {
 			None => groups.push((kind.group(), vec![kind])),
 		}
 	}
-	card(&html! {
-		form id="add-rule" aria-label="Add a rule" "data-on:submit"=(post) {
-			(card_section("Add a rule", Some("When one of the events below happens, send it to the channels you tick."), None))
-			(card_content(&html! {
-				label class=(LABEL) {
-					"Name"
-					input class=(INPUT) type="text" required maxlength="60" autocomplete="off" placeholder="Failures to chat" "data-bind:rule_name";
-				}
-				@for (group, kinds) in &groups {
-					fieldset class="ui-checks" {
-						legend { (group) }
-						@for kind in kinds {
-							div class="ui-check" {
-								input id={ "ev-" (kind.as_str()) } type="checkbox" class=(CHECKBOX) "data-bind"={ "ev_" (kind.as_str()) };
-								label for={ "ev-" (kind.as_str()) } class="cursor-pointer" { (kind.label()) }
-							}
-						}
-					}
-				}
-				@if data.channels.is_empty() {
-					p class="text-sm text-muted-foreground" { "Add a channel first: a rule needs somewhere to send to." }
-				} @else {
-					fieldset class="ui-checks" {
-						legend { "Send to" }
-						@for channel in &data.channels {
-							div class="ui-check" {
-								input id={ "rch-" (channel.id) } type="checkbox" class=(CHECKBOX) "data-bind"={ "rch_" (channel.id) };
-								label for={ "rch-" (channel.id) } class="cursor-pointer" { (channel.name) " (" (channel.kind.label()) ")" }
-							}
-						}
-					}
-				}
-				div class="ui-pair" {
-					label class=(LABEL) {
-						"Only for"
-						select class=(SELECT) "data-bind:rule_scope" { (scope_options(data)) }
-					}
-					label class=(LABEL) {
-						"Minimum severity"
-						select class=(SELECT) "data-bind:rule_min" { (severity_options()) }
-					}
-				}
-				(err_line("_rule_error"))
-			}))
-			(card_footer(&html! {
-				button type="submit" class=(BUTTON) "data-indicator:_rule_busy" "data-attr:disabled"="$_rule_busy" { "Add rule" }
-			}))
+	let event = |kind: EventKind| {
+		let (id, signal) = (
+			format!("ev-{}", kind.as_str()),
+			format!("ev_{}", kind.as_str()),
+		);
+		Checkbox::new(Label(kind.label()), &signal)
+			.id(&id)
+			.attr("data-bind", &signal)
+			.render()
+	};
+	let channel = |channel: &Channel| {
+		let (id, signal) = (format!("rch-{}", channel.id), format!("rch_{}", channel.id));
+		let label = format!("{} ({})", channel.name, channel.kind.label());
+		Checkbox::new(Label(&label), &signal)
+			.id(&id)
+			.attr("data-bind", &signal)
+			.render()
+	};
+	let scopes = scope_options(data);
+	let scope = scopes.iter().fold(
+		SelectField::new(Label("Only for"), "rule_scope").flag("data-bind:rule_scope"),
+		|select, (value, text)| select.option(value, text),
+	);
+	let body = html! {
+		(Input::new(Label("Name"), "rule_name")
+			.required()
+			.autocomplete("off")
+			.placeholder("Failures to chat")
+			.attr("maxlength", 60)
+			.flag("data-bind:rule_name"))
+		@for (group, kinds) in &groups {
+			fieldset class="ui-checks" {
+				legend { (group) }
+				@for kind in kinds { (event(*kind)) }
+			}
 		}
-	})
+		@if data.channels.is_empty() {
+			p class="text-sm text-muted-foreground" { "Add a channel first: a rule needs somewhere to send to." }
+		} @else {
+			fieldset class="ui-checks" {
+				legend { "Send to" }
+				@for c in &data.channels { (channel(c)) }
+			}
+		}
+		div class="ui-pair" {
+			(scope)
+			(severities("Minimum severity", "rule_min"))
+		}
+		(signal_error("_rule_error"))
+	};
+	html! {
+		form id="add-rule" aria-label="Add a rule" method="post" "data-on:submit"=(post) {
+			(Card::new()
+				.flush()
+				.title("Add a rule")
+				.description("When one of the events below happens, send it to the channels you tick.")
+				.body(body)
+				.footer(add_button("Add rule", "_rule_busy")))
+		}
+	}
+}
+
+/// The submit button of an "add" form, off while `$busy` is true.
+fn add_button(label: &str, busy: &'static str) -> Markup {
+	let button = Button::new(label)
+		.variant(Variant::Primary)
+		.submit()
+		.attr("data-attr:disabled", format_args!("${busy}"));
+	match busy {
+		"_rule_busy" => button.flag("data-indicator:_rule_busy"),
+		_ => button.flag("data-indicator:_al_busy"),
+	}
+	.render()
 }
 
 fn rules_section(ctx: &TeamCtx, data: &Data) -> Markup {
@@ -725,8 +786,8 @@ fn rules_section(ctx: &TeamCtx, data: &Data) -> Markup {
 			@if data.rules.is_empty() {
 				(empty_state("inbox", "No rules yet.", Some("Without a rule an event only shows up in the bell."), None))
 			} @else {
-				(card(&html! {
-					ul class="m-0 list-none p-4" {
+				(Card::new().flush().body(html! {
+					ul class="m-0 list-none p-0" {
 						@for rule in &data.rules { (rule_row(ctx, data, rule, can_edit, can_delete)) }
 					}
 				}))
@@ -769,11 +830,6 @@ fn alert_row(
 ) -> Markup {
 	let team = ctx.team.id;
 	let metric = Metric::parse(&alert.metric);
-	let open_delete = format!(
-		"$_del_url = {}; $_del_name = {}; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()",
-		js_string(&format!("{}/alerts/{}/delete", page_url(team), alert.id)),
-		js_string(&alert.name)
-	);
 	html! {
 		li class="ui-list-row" {
 			div class="ui-list-main" {
@@ -790,88 +846,104 @@ fn alert_row(
 			@else { (badge(Tone::Neutral, "Off")) }
 			@if can_edit {
 				@if alert.enabled {
-					button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(post_to(team, &format!("/alerts/{}/disable", alert.id))) { "Turn off" }
+					(post_button("Turn off", team, &format!("/alerts/{}/disable", alert.id)))
 				} @else {
-					button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(post_to(team, &format!("/alerts/{}/enable", alert.id))) { "Turn on" }
+					(post_button("Turn on", team, &format!("/alerts/{}/enable", alert.id)))
 				}
 			}
 			@if can_delete {
-				button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label={ "Delete alert " (alert.name) }
-					command="show-modal" commandfor="delete-note-dialog" aria-haspopup="dialog" "data-on:click"=(open_delete) {
-					(icon("trash-2"))
-				}
+				(delete_button(
+					&format!("Delete alert {}", alert.name),
+					&format!("{}/alerts/{}/delete", page_url(team), alert.id),
+					&alert.name,
+				))
 			}
 		}
 	}
 }
 
+/// What a metric alert can watch. The first few stand alone, the rest are grouped.
+fn metric_select<'a>() -> SelectField<'a> {
+	SelectField::new(Label("Metric"), "al_metric")
+		.flag("data-bind:al_metric")
+		.option("cpu", "CPU (%)")
+		.option("mem", "Memory (% of the server)")
+		.option("disk", "Disk (% of the server)")
+		.option("gpu", "GPU (% of the server)")
+		.option(
+			"mem_mb",
+			"Memory (MiB, for an app, database, model or stack)",
+		)
+		.group("Apps and stacks")
+		.option("rps", "Requests per second")
+		.option("err_5xx", "5xx responses (% of requests)")
+		.option("p95_ms", "p95 response time (ms)")
+		.group("Any resource")
+		.option("restarts", "Crashes and restarts in the last hour")
+		.option("vol_mb", "Volume use (MiB)")
+		.option("vram_mb", "GPU memory (MiB)")
+		.group("Databases and models")
+		.option("db_conns", "Database connections")
+		.option("tok_s", "Model tokens per second")
+}
+
 fn add_alert_card(ctx: &TeamCtx, data: &Data) -> Markup {
 	let post = format!("evt.preventDefault(); {}", post_to(ctx.team.id, "/alerts"));
-	card(&html! {
-		form id="add-alert" aria-label="Add a metric alert" "data-on:submit"=(post) {
-			(card_section("Add a metric alert", Some("Fires when a value stays over the threshold for the whole time, and says so when it is back under."), None))
-			(card_content(&html! {
-				div class="ui-pair" {
-					label class=(LABEL) {
-						"Name"
-						input class=(INPUT) type="text" required maxlength="60" autocomplete="off" placeholder="Disk almost full" "data-bind:al_name";
-					}
-					label class=(LABEL) {
-						"Watch"
-						select class=(SELECT) required "data-bind:al_target" {
-							option value="" { "Choose…" }
-							@for (id, name) in &data.targets.servers { option value={ "server:" (id) } { "Server · " (name) } }
-							@for (kind, id, name) in &data.targets.resources { option value={ (kind) ":" (id) } { (kind) " · " (name) } }
-						}
-					}
-				}
-				div class="ui-pair" {
-					label class=(LABEL) {
-						"Metric"
-						select class=(SELECT) "data-bind:al_metric" {
-							option value="cpu" { "CPU (%)" }
-							option value="mem" { "Memory (% of the server)" }
-							option value="disk" { "Disk (% of the server)" }
-							option value="gpu" { "GPU (% of the server)" }
-							option value="mem_mb" { "Memory (MiB, for an app, database, model or stack)" }
-							optgroup label="Apps and stacks" {
-								option value="rps" { "Requests per second" }
-								option value="err_5xx" { "5xx responses (% of requests)" }
-								option value="p95_ms" { "p95 response time (ms)" }
-							}
-							optgroup label="Any resource" {
-								option value="restarts" { "Crashes and restarts in the last hour" }
-								option value="vol_mb" { "Volume use (MiB)" }
-								option value="vram_mb" { "GPU memory (MiB)" }
-							}
-							optgroup label="Databases and models" {
-								option value="db_conns" { "Database connections" }
-								option value="tok_s" { "Model tokens per second" }
-							}
-						}
-					}
-					div class="ui-pair" {
-						label class=(LABEL) {
-							"Over"
-							input class=(INPUT) type="number" min="1" step="any" required inputmode="decimal" "data-bind:al_threshold";
-						}
-						label class=(LABEL) {
-							"For (minutes)"
-							input class=(INPUT) type="number" min="1" max="1440" required inputmode="numeric" "data-bind:al_minutes";
-						}
-					}
-				}
-				label class=(LABEL) {
-					"Severity"
-					select class=(SELECT) "data-bind:al_severity" { (severity_options()) }
-				}
-				(err_line("_al_error"))
-			}))
-			(card_footer(&html! {
-				button type="submit" class=(BUTTON) "data-indicator:_al_busy" "data-attr:disabled"="$_al_busy" { "Add alert" }
-			}))
+	let targets: Vec<(String, String)> = data
+		.targets
+		.servers
+		.iter()
+		.map(|(id, name)| (format!("server:{id}"), format!("Server · {name}")))
+		.chain(
+			data.targets
+				.resources
+				.iter()
+				.map(|(kind, id, name)| (format!("{kind}:{id}"), format!("{kind} · {name}"))),
+		)
+		.collect();
+	let watch = targets.iter().fold(
+		SelectField::new(Label("Watch"), "al_target")
+			.required()
+			.option("", "Choose…")
+			.flag("data-bind:al_target"),
+		|select, (value, text)| select.option(value, text),
+	);
+	let body = html! {
+		div class="ui-pair" {
+			(Input::new(Label("Name"), "al_name")
+				.required()
+				.autocomplete("off")
+				.placeholder("Disk almost full")
+				.attr("maxlength", 60)
+				.flag("data-bind:al_name"))
+			(watch)
 		}
-	})
+		div class="ui-pair" {
+			(metric_select())
+			div class="ui-pair" {
+				(Input::new(Label("Over"), "al_threshold")
+					.kind(InputKind::Number)
+					.required()
+					.attr("min", 1)
+					.attr("step", "any")
+					.attr("inputmode", "decimal")
+					.flag("data-bind:al_threshold"))
+				(number_field("For (minutes)", "al_minutes", "1", "1440").attr("inputmode", "numeric"))
+			}
+		}
+		(severities("Severity", "al_severity"))
+		(signal_error("_al_error"))
+	};
+	html! {
+		form id="add-alert" aria-label="Add a metric alert" method="post" "data-on:submit"=(post) {
+			(Card::new()
+				.flush()
+				.title("Add a metric alert")
+				.description("Fires when a value stays over the threshold for the whole time, and says so when it is back under.")
+				.body(body)
+				.footer(add_button("Add alert", "_al_busy")))
+		}
+	}
 }
 
 fn alerts_section(ctx: &TeamCtx, data: &Data) -> Markup {
@@ -885,8 +957,8 @@ fn alerts_section(ctx: &TeamCtx, data: &Data) -> Markup {
 			@if data.alerts.is_empty() {
 				(empty_state("activity", "No metric alerts.", Some("Try “Disk over 90% for 10 minutes” on your main server."), None))
 			} @else {
-				(card(&html! {
-					ul class="m-0 list-none p-4" {
+				(Card::new().flush().body(html! {
+					ul class="m-0 list-none p-0" {
 						@for alert in &data.alerts { (alert_row(ctx, data, alert, can_edit, can_delete)) }
 					}
 				}))
@@ -899,40 +971,39 @@ fn alerts_section(ctx: &TeamCtx, data: &Data) -> Markup {
 fn noise_section(ctx: &TeamCtx) -> Markup {
 	let can_update = ctx.perms.can(Action::Update, Resource::Notification);
 	let post = format!("evt.preventDefault(); {}", post_to(ctx.team.id, "/noise"));
+	let time = |label: &'static str, signal: &'static str| {
+		Input::new(Label(label), signal)
+			.kind(InputKind::Time)
+			.required()
+			.attr("data-bind", signal)
+	};
+	let fields = html! {
+		fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
+			legend class="ui-visually-hidden" { "Noise control" }
+			(number_field("Collapse repeats within (minutes)", "nz_dedup", "1", "1440")
+				.help("The same event inside this time is sent once; a follow-up says how many times it happened.")
+				.attr("inputmode", "numeric"))
+			(Switch::new(Label("Quiet hours"), "nz_quiet")
+				.id("nz-quiet")
+				.help("Between these times only critical events are sent at once; the rest arrive as one digest when they end.")
+				.flag("data-bind:nz_quiet"))
+			div class="ui-pair" {
+				(time("From", "nz_start"))
+				(time("Until", "nz_end"))
+			}
+			(number_field("Your time zone, in hours from UTC", "nz_offset", "-14", "14")
+				.help("Quiet hours follow this offset all year; change it when the clocks change.")
+				.attr("step", "0.25")
+				.attr("inputmode", "decimal"))
+		}
+	};
 	html! {
 		section class="ui-stack" aria-labelledby="noise-title" id="noise" {
 			h2 id="noise-title" class="ui-sec-h" { "Noise control" }
-			(card(&html! {
-				form id="noise-form" aria-label="Noise control" "data-on:submit"=(post) {
-					(card_content(&html! {
-						fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
-							legend class="ui-visually-hidden" { "Noise control" }
-							label class=(LABEL) {
-								"Collapse repeats within (minutes)"
-								input class=(INPUT) type="number" min="1" max="1440" required inputmode="numeric" "data-bind:nz_dedup";
-								span class="ui-hint" { "The same event inside this time is sent once; a follow-up says how many times it happened." }
-							}
-							div class="ui-check-row" {
-								input id="nz-quiet" type="checkbox" switch role="switch" class=(SWITCH) "data-bind:nz_quiet" aria-describedby="nz-quiet-help";
-								div {
-									label for="nz-quiet" class="ui-check-title" { "Quiet hours" }
-									small id="nz-quiet-help" { "Between these times only critical events are sent at once; the rest arrive as one digest when they end." }
-								}
-							}
-							div class="ui-pair" {
-								label class=(LABEL) { "From" input class=(INPUT) type="time" required "data-bind:nz_start"; }
-								label class=(LABEL) { "Until" input class=(INPUT) type="time" required "data-bind:nz_end"; }
-							}
-							label class=(LABEL) {
-								"Your time zone, in hours from UTC"
-								input class=(INPUT) type="number" min="-14" max="14" step="0.25" required inputmode="decimal" "data-bind:nz_offset";
-								span class="ui-hint" { "Quiet hours follow this offset all year; change it when the clocks change." }
-							}
-						}
-					}))
-					@if can_update { (save_bar_in("nz", NOISE_FIELDS)) }
-				}
-			}))
+			form id="noise-form" class="flex flex-col gap-6" aria-label="Noise control" method="post" "data-on:submit"=(post) {
+				(Card::new().flush().body(fields))
+				@if can_update { (save_bar_in("nz", NOISE_FIELDS)) }
+			}
 		}
 	}
 }
@@ -972,10 +1043,15 @@ fn delivery_cells(
 		html! { (relative_time(row.created_at, now)) },
 		html! {
 			@if retry {
-				button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(post_to(team, &format!("/deliveries/{}/retry", row.id))) { "Retry" }
+				(post_button("Retry", team, &format!("/deliveries/{}/retry", row.id)))
 			}
 		},
 	]
+}
+
+/// A table that reaches the edges of its card.
+fn edge_table(id: &str, caption: &str, head: &[&str], rows: &[Vec<Markup>]) -> Markup {
+	html! { div class="ui-card-table" { (table(id, caption, head, rows)) } }
 }
 
 fn log_section(ctx: &TeamCtx, data: &Data, now: OffsetDateTime) -> Markup {
@@ -1004,44 +1080,39 @@ fn log_section(ctx: &TeamCtx, data: &Data, now: OffsetDateTime) -> Markup {
 			h2 id="log-title" class="ui-sec-h" { "Delivery log" }
 			p class="ui-lede" { "A failed send is retried after 30 s, 1, 2, 4 and 8 minutes. After that it waits here until you retry it." }
 			@if !dead.is_empty() {
-				(card(&html! {
-					(card_section("Failed for good", Some("These ran out of retries."), None))
-					(table("dead-letters", "Deliveries that failed for good", &head, &dead))
-				}))
+				(Card::new()
+					.flush()
+					.title("Failed for good")
+					.description("These ran out of retries.")
+					.body(edge_table("dead-letters", "Deliveries that failed for good", &head, &dead)))
 			}
 			@if recent.is_empty() {
 				(empty_state("history", "Nothing sent yet.", Some("Messages appear here as rules send them."), None))
 			} @else {
-				(card(&html! {
-					(card_section("Latest", Some("The newest 30 messages."), None))
-					(table("deliveries-table", "The newest deliveries", &head, &recent))
-				}))
+				(Card::new()
+					.flush()
+					.title("Latest")
+					.description("The newest 30 messages.")
+					.body(edge_table("deliveries-table", "The newest deliveries", &head, &recent)))
 			}
 		}
 	}
 }
 
 fn delete_dialog() -> Markup {
-	dialog(
-		"delete-note-dialog",
+	Confirm::new(
+		DELETE_DIALOG.as_str(),
 		"Delete this?",
-		Some(
-			"A channel's queued messages go with it; rules that used only that channel stop sending.",
-		),
-		&html! {
-			div class="flex flex-col gap-3" {
-				p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" }
-				p class="text-sm text-destructive" role="alert" "data-show"="$_del_error" "data-text"="$_del_error" style="display: none" {}
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"="@post($_del_url)"
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" { "Delete" }
-		},
+		"Delete",
+		act::fixed("@post($_del_url)"),
 	)
+	.description(
+		"A channel's queued messages go with it; rules that used only that channel stop sending.",
+	)
+	.stacked()
+	.body(html! { p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" } })
+	.error("_del_error")
+	.render()
 }
 
 async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
@@ -1057,7 +1128,10 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				}
 				@if can_create {
 					div class="ui-page-actions" {
-						(dialog_open_button(ADD_CHANNEL, &button_class(Variant::Default, Size::Md), &html! { (icon("plus")) "Add channel" }))
+						(Button::new("Add channel")
+							.variant(Variant::Primary)
+							.icon(icons::PLUS)
+							.opens(ADD_CHANNEL))
 					}
 				}
 			}
@@ -1091,9 +1165,9 @@ fn done(cookies: &Cookies, team: TeamId, message: &str) -> Response {
 
 /// A save from a form with a save bar: the bar's baseline is cleared before the page reloads, so
 /// leaving the page does not ask about changes that were just saved.
-fn saved(cookies: &Cookies, team: TeamId, scope: &str, message: &str) -> Response {
+fn saved(cookies: &Cookies, team: TeamId, message: &str) -> Response {
 	shell::flash(cookies, Tone::Success, message);
-	save_bar_saved_in(scope)
+	save_bar_saved()
 		.and(sse::redirect(&page_url(team)))
 		.into_response()
 }
@@ -1296,11 +1370,11 @@ async fn save_smtp(
 					Tone::Warning,
 					"Email server saved. The saved password was removed because the server changed; type it again to keep sending it there.",
 				);
-				save_bar_saved_in("smtp")
+				save_bar_saved()
 					.and(sse::redirect(&page_url(ctx.team.id)))
 					.into_response()
 			} else {
-				saved(&cookies, ctx.team.id, "smtp", "Email server saved.")
+				saved(&cookies, ctx.team.id, "Email server saved.")
 			}
 		}
 		Err(e) => refused("_smtp_error", &e),
@@ -1569,7 +1643,7 @@ async fn save_noise(
 		utc_offset_min: (offset * 60.0).round() as i32,
 	};
 	match service::save_settings(&s.db, ctx.user.id, ctx.team.id, &new).await {
-		Ok(()) => saved(&cookies, ctx.team.id, "nz", "Noise control saved."),
+		Ok(()) => saved(&cookies, ctx.team.id, "Noise control saved."),
 		Err(e) => refused("_nz_error", &e),
 	}
 }

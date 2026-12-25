@@ -6,15 +6,16 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::Attributes;
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::icon as icons;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 use time::OffsetDateTime;
 
-use crate::components::{
-	BUTTON_OUTLINE, Size, Status, Variant, card, card_section, chip, chip_group, empty_state, icon,
-	link_button, state_mark,
-};
+use crate::components::{Status, Tone, badge, chip, chip_group, empty_state, glyph, state_mark};
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
 use crate::pages::projects::cards::relative_time;
@@ -114,7 +115,7 @@ fn item(team: TeamId, note: &FeedItem, now: OffsetDateTime) -> Markup {
 			div class="ui-note-main" {
 				h2 class="ui-note-title" {
 					(note.title)
-					@if note.unread { span class="ui-tag ui-tag-progress" { "New" } }
+					@if note.unread { (badge(Tone::Warning, "New")) }
 				}
 				@if !note.body.is_empty() { p class="ui-note-body" { (note.body) } }
 				div class="ui-note-meta" {
@@ -124,12 +125,13 @@ fn item(team: TeamId, note: &FeedItem, now: OffsetDateTime) -> Markup {
 			}
 			div class="ui-note-act" {
 				@if let Some(link) = local(note.link.as_deref()) {
-					a class=(crate::components::button_class(Variant::Outline, Size::Sm)) href=(link) { "Open" }
+					(Button::link("Open", link).size(Size::Small))
 				}
 				@if note.unread {
-					button type="button" class=(crate::components::button_class(Variant::Ghost, Size::Sm)) "data-on:click"=(read) {
-						"Mark read"
-					}
+					(Button::new("Mark read")
+						.variant(Variant::Ghost)
+						.size(Size::Small)
+						.attr("data-on:click", &read))
 				}
 			}
 		}
@@ -163,14 +165,13 @@ async fn page(
 				}
 				div class="flex flex-wrap gap-2" {
 					@if unread > 0 {
-						button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(read_all) {
-							(icon("check")) "Mark all as read"
-						}
+						(Button::new("Mark all as read")
+							.icon(icons::CHECK)
+							.attr("data-on:click", &read_all))
 					}
 					@if manage {
-						(link_button(Variant::Outline, Size::Md,
-							&format!("/teams/{}/settings/notifications", ctx.team.id),
-							&html! { (icon("settings")) "Channels and rules" }))
+						(Button::link("Channels and rules", &format!("/teams/{}/settings/notifications", ctx.team.id))
+							.icon(glyph("settings")))
 					}
 				}
 			}
@@ -183,15 +184,20 @@ async fn page(
 				))
 			} @else {
 				(filters(ctx.team.id, show))
-				(card(&html! {
-					(card_section("In the bell", Some("The newest 100 events, read and unread."), None))
-					ul class="ui-notes" {
-						@for note in items.iter().filter(|i| show.keeps(i)) { (item(ctx.team.id, note, now)) }
-					}
-					@if !items.iter().any(|i| show.keeps(i)) {
-						p class="ui-note-none" { "Nothing matches this filter." }
-					}
-				}))
+				(Card::new()
+					.flush()
+					.title("In the bell")
+					.description("The newest 100 events, read and unread.")
+					.body(html! {
+						div class="ui-card-table" {
+							ul class="ui-notes" {
+								@for note in items.iter().filter(|i| show.keeps(i)) { (item(ctx.team.id, note, now)) }
+							}
+							@if !items.iter().any(|i| show.keeps(i)) {
+								p class="ui-note-none" { "Nothing matches this filter." }
+							}
+						}
+					}))
 			}
 		}
 	};

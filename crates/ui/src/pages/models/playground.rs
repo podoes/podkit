@@ -16,17 +16,19 @@ use axum::extract::{Path, State};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use chadcn::Attributes;
+use chadcn_components::button::{Button, Variant};
 use datastar::axum::ReadSignals;
 use datastar::consts::ElementPatchMode;
 use datastar::prelude::*;
 use futures_util::StreamExt;
 use futures_util::stream::{self, BoxStream};
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::model_url;
-use crate::components::{Size, Variant, button_class, empty_state, icon};
+use crate::components::{empty_state, glyph, icon};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -112,6 +114,7 @@ pub fn chat_panel(ctx: &TeamCtx, model: &Model) -> Markup {
 			model_url(ctx.team.id, model.project_id, model.id)
 		))
 	);
+	let clear = "$chat = []; $prompt = ''; document.getElementById('pg-thread').replaceChildren(); document.getElementById('pg-live').textContent = ''; document.getElementById('pg-stats').querySelectorAll('dd').forEach(d => d.textContent = '—')";
 	// The textarea is not `required`: an empty box is refused in the handler above, so
 	// Clear and a sent message leave nothing for `:user-invalid` to paint red.
 	html! {
@@ -119,25 +122,29 @@ pub fn chat_panel(ctx: &TeamCtx, model: &Model) -> Markup {
 			section class="ui-chat" aria-label="Conversation" {
 				div id="pg-thread" class="ui-msgs" {}
 				(live(""))
-				form class="ui-composer" "data-on:submit"=(post) {
+				form class="ui-composer" method="post" "data-on:submit"=(post) {
 					label for="pg-input" class="ui-visually-hidden" { "Message" }
 					textarea id="pg-input" name="message" class="ui-composer-input" rows="2" maxlength="8000"
 						placeholder="Message the model…  (Shift+Enter for a new line)" aria-describedby="pg-hint"
 						"data-bind:prompt" "data-on:keydown"=(ENTER_SENDS) {}
 					div class="ui-composer-actions" {
-						button type="button" class=(button_class(Variant::Ghost, Size::Md))
-							"data-on:click"="$chat = []; $prompt = ''; document.getElementById('pg-thread').replaceChildren(); document.getElementById('pg-live').textContent = ''; document.getElementById('pg-stats').querySelectorAll('dd').forEach(d => d.textContent = '—')" { "Clear" }
-						button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Send" (icon("arrow-right")) }
+						(Button::new("Clear").variant(Variant::Ghost).attr("data-on:click", clear))
+						(Button::new("Send")
+							.variant(Variant::Primary)
+							.submit()
+							.trailing(glyph("arrow-right").render())
+							.flag("data-indicator:_busy")
+							.attr("data-attr:disabled", "$_busy"))
 					}
 				}
-				p id="pg-hint" class="ui-hint" { "Enter sends. Shift+Enter adds a line." }
+				p id="pg-hint" class="cn-help" { "Enter sends. Shift+Enter adds a line." }
 				(form_error())
 			}
 			aside class="ui-side" aria-label="Session" {
 				section class="ui-side-sec" {
 					h2 class="ui-sec-h" { "Usage" }
 					(usage_stats(None))
-					p class="ui-hint" { "Chats through the gateway with a key of its own, so it shows up in the usage table as Playground. Nothing is saved." }
+					p class="cn-help" { "Chats through the gateway with a key of its own, so it shows up in the usage table as Playground. Nothing is saved." }
 				}
 			}
 		}

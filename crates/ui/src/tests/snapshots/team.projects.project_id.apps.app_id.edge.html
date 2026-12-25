@@ -1,161 +1,214 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
 <div class="ui-apphead ui-apphead-view">
 <h1>Edge</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_edge_error&quot;:&quot;&quot;,&quot;edge_server&quot;:&quot;&quot;}">
 <div id="saved">
 </div>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;acc_body&quot;:&quot;&quot;,&quot;acc_burst&quot;:&quot;&quot;,&quot;acc_headers&quot;:true,&quot;acc_rate&quot;:&quot;&quot;,&quot;acc_raw&quot;:&quot;&quot;,&quot;acc_redirect_https&quot;:true,&quot;acc_redirect_permanent&quot;:true,&quot;acc_redirect_www&quot;:false,&quot;acc_redirects&quot;:&quot;&quot;,&quot;acc_req_headers&quot;:&quot;&quot;,&quot;acc_resp_headers&quot;:&quot;&quot;}">
-<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/access')" aria-label="Proxy rules">
-<div class="ui-card">
-<div class="ui-card-h">
+<form class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/access')" aria-label="Proxy rules">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Proxy</h2>
-<p class="ui-card-sub">What the proxy does in front of this application. Applies from the next deploy.</p>
+<h2 class="cn-card-title">Proxy</h2>
+<p class="cn-card-text">What the proxy does in front of this application. Applies from the next deploy.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="sr-only">Limits and headers</legend>
-<div class="ui-check-row">
-<input id="acc-headers" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_headers">
-<div class="min-w-0">
-<label for="acc-headers" class="ui-check-title">Security headers</label>
-<small>HSTS for a year, no framing, no content sniffing, a strict referrer policy. On for new applications; turn it off if the app embeds itself or sets its own.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-headers" name="acc-headers" type="checkbox" role="switch" aria-describedby="acc-headers-help" class="cn-switch" data-bind="acc_headers">
+<div class="cn-toggle-text">
+<label for="acc-headers" class="cn-label">Security headers</label>
+<p id="acc-headers-help" class="cn-help">HSTS for a year, no framing, no content sniffing, a strict referrer policy. On for new applications; turn it off if the app embeds itself or sets its own.</p>
+</div>
 </div>
 </div>
 <fieldset class="ui-later-set" id="proxy-protocol" disabled aria-describedby="proxy-protocol-why">
 <p id="proxy-protocol-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div class="flex flex-col gap-4">
-<label class="ui-switch-line">
-<span class="flex items-center gap-2">Compress responses<span class="ui-later-tag">Soon</span>
-</span>
-<input type="checkbox" switch role="switch" class="ui-switch">
-</label>
-<label class="ui-switch-line">
-<span class="flex items-center gap-2">HTTP/3<span class="ui-later-tag">Soon</span>
-</span>
-<input type="checkbox" switch role="switch" class="ui-switch">
-</label>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="compress" name="compress" type="checkbox" role="switch" aria-describedby="compress-help" class="cn-switch">
+<div class="cn-toggle-text">
+<label for="compress" class="cn-label">Compress responses</label>
+<p id="compress-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
+</div>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="http3" name="http3" type="checkbox" role="switch" aria-describedby="http3-help" class="cn-switch">
+<div class="cn-toggle-text">
+<label for="http3" class="cn-label">HTTP/3</label>
+<p id="http3-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
+</div>
+</div>
 </div>
 </fieldset>
 <div data-show="$acc_rate.trim()" style="display: none">
-<div class="ui-banner ui-banner-warn" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+<path d="M12 9v4"/>
+<path d="M12 17h.01"/>
 </svg>
-<div class="ui-banner-body">This server runs rootless Podman, where the proxy cannot see the caller's address: allowlists match nobody and rate limits are shared by all callers. Use rootful Podman, or Podman 6 with the setting the server's page names.</div>
+<div class="cn-notice-text">
+<span class="cn-sr">Warning: </span>This server runs rootless Podman, where the proxy cannot see the caller's address: allowlists match nobody and rate limits are shared by all callers. Use rootful Podman, or Podman 6 with the setting the server's page names.</div>
 </div>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-<label class="ui-label">Requests per second<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" placeholder="No limit" enterkeyhint="next" data-bind="acc_rate">
-</label>
-<label class="ui-label">Burst<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" placeholder="1" enterkeyhint="next" data-bind="acc_burst">
-</label>
-<label class="ui-label">Largest request body (MB)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" placeholder="No limit" enterkeyhint="next" data-bind="acc_body">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="acc_rate" class="cn-label">Requests per second</label>
+<input id="acc_rate" name="acc_rate" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="numeric" pattern="[0-9]{1,6}" enterkeyhint="next" data-bind="acc_rate">
 </div>
-<span class="ui-hint">The rate is per client address. A burst is how many requests above it are let through at once; it needs a rate.</span>
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_req_headers">Request headers</label>
-<textarea id="acc_req_headers" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="X-Forwarded-Team: blue" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-req-headers-help" data-bind="acc_req_headers">
-</textarea>
-<span id="acc-req-headers-help" class="ui-hint">One per line: Name: value. Added to every request on its way to the application. A name with no value removes the header.</span>
+<div data-ui="input" class="cn-field">
+<label for="acc_burst" class="cn-label">Burst</label>
+<input id="acc_burst" name="acc_burst" type="text" placeholder="1" autocomplete="off" class="cn-input" inputmode="numeric" pattern="[0-9]{1,6}" enterkeyhint="next" data-bind="acc_burst">
 </div>
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_resp_headers">Extra response headers</label>
-<textarea id="acc_resp_headers" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="X-Robots-Tag: noindex" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-resp-headers-help" data-bind="acc_resp_headers">
+<div data-ui="input" class="cn-field">
+<label for="acc_body" class="cn-label">Largest request body (MB)</label>
+<input id="acc_body" name="acc_body" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="numeric" pattern="[0-9]{1,6}" enterkeyhint="next" data-bind="acc_body">
+</div>
+</div>
+<span class="cn-help">The rate is per client address. A burst is how many requests above it are let through at once; it needs a rate.</span>
+<div data-ui="textarea" class="cn-field">
+<label for="acc_req_headers" class="cn-label">Request headers</label>
+<textarea id="acc_req_headers" name="acc_req_headers" rows="3" aria-describedby="acc_req_headers-help" class="cn-input cn-textarea font-mono text-sm" placeholder="X-Forwarded-Team: blue" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_req_headers">
 </textarea>
-<span id="acc-resp-headers-help" class="ui-hint">One per line: Name: value. Added to every response. A name with no value removes the header, so Server: removes the Server header.</span>
+<p id="acc_req_headers-help" class="cn-help">One per line: Name: value. Added to every request on its way to the application. A name with no value removes the header.</p>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="acc_resp_headers" class="cn-label">Extra response headers</label>
+<textarea id="acc_resp_headers" name="acc_resp_headers" rows="3" aria-describedby="acc_resp_headers-help" class="cn-input cn-textarea font-mono text-sm" placeholder="X-Robots-Tag: noindex" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_resp_headers">
+</textarea>
+<p id="acc_resp_headers-help" class="cn-help">One per line: Name: value. Added to every response. A name with no value removes the header, so Server: removes the Server header.</p>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Redirects</h2>
+<h2 class="cn-card-title">Redirects</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="sr-only">Redirects</legend>
-<div class="ui-check-row">
-<input id="acc-redirect-https" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_redirect_https">
-<div class="min-w-0">
-<label for="acc-redirect-https" class="ui-check-title">Send HTTP to HTTPS</label>
-<small>On by default. Plain HTTP requests for the custom domains go to HTTPS. The default address stays on HTTP.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-redirect-https" name="acc-redirect-https" type="checkbox" role="switch" aria-describedby="acc-redirect-https-help" class="cn-switch" data-bind="acc_redirect_https">
+<div class="cn-toggle-text">
+<label for="acc-redirect-https" class="cn-label">Send HTTP to HTTPS</label>
+<p id="acc-redirect-https-help" class="cn-help">On by default. Plain HTTP requests for the custom domains go to HTTPS. The default address stays on HTTP.</p>
 </div>
 </div>
-<div class="ui-check-row">
-<input id="acc-redirect-www" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_redirect_www">
-<div class="min-w-0">
-<label for="acc-redirect-www" class="ui-check-title">Canonical www</label>
-<small>The other spelling of each custom domain (www. added or removed) goes to the domain. Each needs its own DNS record: a certificate is ordered for it.</small>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-redirect-www" name="acc-redirect-www" type="checkbox" role="switch" aria-describedby="acc-redirect-www-help" class="cn-switch" data-bind="acc_redirect_www">
+<div class="cn-toggle-text">
+<label for="acc-redirect-www" class="cn-label">Canonical www</label>
+<p id="acc-redirect-www-help" class="cn-help">The other spelling of each custom domain (www. added or removed) goes to the domain. Each needs its own DNS record: a certificate is ordered for it.</p>
 </div>
 </div>
-<div class="ui-check-row">
-<input id="acc-redirect-permanent" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_redirect_permanent">
-<div class="min-w-0">
-<label for="acc-redirect-permanent" class="ui-check-title">Permanent redirects</label>
-<small>301 instead of 302, for the redirects here. Browsers remember a 301.</small>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-redirect-permanent" name="acc-redirect-permanent" type="checkbox" role="switch" aria-describedby="acc-redirect-permanent-help" class="cn-switch" data-bind="acc_redirect_permanent">
+<div class="cn-toggle-text">
+<label for="acc-redirect-permanent" class="cn-label">Permanent redirects</label>
+<p id="acc-redirect-permanent-help" class="cn-help">301 instead of 302, for the redirects here. Browsers remember a 301.</p>
 </div>
 </div>
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_redirects">Redirect by expression</label>
-<textarea id="acc_redirects" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="^https://example.com/old/(.*) =&gt; https://example.com/new/${1}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-redirects-help" data-bind="acc_redirects">
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="acc_redirects" class="cn-label">Redirect by expression</label>
+<textarea id="acc_redirects" name="acc_redirects" rows="3" aria-describedby="acc_redirects-help" class="cn-input cn-textarea font-mono text-sm" placeholder="^https://example.com/old/(.*) =&gt; https://example.com/new/${1}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_redirects">
 </textarea>
-<span id="acc-redirects-help" class="ui-hint">One per line: expression =&gt; target. The expression matches the whole URL (https://host/path?query) in Go syntax; ${1} is the first group. They run first, on the default address and every domain.</span>
+<p id="acc_redirects-help" class="cn-help">One per line: expression =&gt; target. The expression matches the whole URL (https://host/path?query) in Go syntax; ${1} is the first group. They run first, on the default address and every domain.</p>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {acc_rate: $acc_rate, acc_burst: $acc_burst, acc_body: $acc_body, acc_headers: $acc_headers, acc_redirect_https: $acc_redirect_https, acc_redirect_www: $acc_redirect_www, acc_redirect_permanent: $acc_redirect_permanent, acc_redirects: $acc_redirects, acc_req_headers: $acc_req_headers, acc_resp_headers: $acc_resp_headers})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($acc_rate !== $_initial.acc_rate || $acc_burst !== $_initial.acc_burst || $acc_body !== $_initial.acc_body || $acc_headers !== $_initial.acc_headers || $acc_redirect_https !== $_initial.acc_redirect_https || $acc_redirect_www !== $_initial.acc_redirect_www || $acc_redirect_permanent !== $_initial.acc_redirect_permanent || $acc_redirects !== $_initial.acc_redirects || $acc_req_headers !== $_initial.acc_req_headers || $acc_resp_headers !== $_initial.acc_resp_headers)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$acc_rate !== $_initial.acc_rate, $acc_burst !== $_initial.acc_burst, $acc_body !== $_initial.acc_body, $acc_headers !== $_initial.acc_headers, $acc_redirect_https !== $_initial.acc_redirect_https, $acc_redirect_www !== $_initial.acc_redirect_www, $acc_redirect_permanent !== $_initial.acc_redirect_permanent, $acc_redirects !== $_initial.acc_redirects, $acc_req_headers !== $_initial.acc_req_headers, $acc_resp_headers !== $_initial.acc_resp_headers].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$acc_rate, $acc_burst, $acc_body, $acc_headers, $acc_redirect_https, $acc_redirect_www, $acc_redirect_permanent, $acc_redirects, $acc_req_headers, $acc_resp_headers]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$acc_rate = $_initial.acc_rate; $acc_burst = $_initial.acc_burst; $acc_body = $_initial.acc_body; $acc_headers = $_initial.acc_headers; $acc_redirect_https = $_initial.acc_redirect_https; $acc_redirect_www = $_initial.acc_redirect_www; $acc_redirect_permanent = $_initial.acc_redirect_permanent; $acc_redirects = $_initial.acc_redirects; $acc_req_headers = $_initial.acc_req_headers; $acc_resp_headers = $_initial.acc_resp_headers; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$acc_rate, $acc_burst, $acc_body, $acc_headers, $acc_redirect_https, $acc_redirect_www, $acc_redirect_permanent, $acc_redirects, $acc_req_headers, $acc_resp_headers] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 <div id="access-raw">
-<form data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/access/raw')" aria-label="Raw Traefik labels">
-<div class="ui-card">
-<div class="ui-card-h">
+<form method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/access/raw')" aria-label="Raw Traefik labels">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Raw Traefik labels</h2>
-<p class="ui-card-sub">For what the settings above do not cover. Only an administrator can set them; each save is in the audit log.</p>
+<h2 class="cn-card-title">Raw Traefik labels</h2>
+<p class="cn-card-text">For what the settings above do not cover. Only an administrator can set them; each save is in the audit log.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_raw">Labels</label>
-<textarea id="acc_raw" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="traefik.http.middlewares.app-1-raw-cors.headers.accesscontrolalloworiginlist=https://example.com" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-raw-help" data-bind="acc_raw">
+<div data-ui="textarea" class="cn-field">
+<label for="acc_raw" class="cn-label">Labels</label>
+<textarea id="acc_raw" name="acc_raw" rows="3" aria-describedby="acc_raw-help" class="cn-input cn-textarea font-mono text-sm" placeholder="traefik.http.middlewares.app-1-raw-cors.headers.accesscontrolalloworiginlist=https://example.com" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_raw">
 </textarea>
-<span id="acc-raw-help" class="ui-hint">One key=value per line. Only a middleware named app-&lt;id&gt;-raw-&lt;name&gt;, the middlewares of this application's routers and the options of its load balancer (not its servers) are accepted. The rule, entrypoints, TLS and servers are managed by podkit. Not applied on a podgate server.</span>
+<p id="acc_raw-help" class="cn-help">One key=value per line. Only a middleware named app-&lt;id&gt;-raw-&lt;name&gt;, the middlewares of this application's routers and the options of its load balancer (not its servers) are accepted. The rule, entrypoints, TLS and servers are managed by podkit. Not applied on a podgate server.</p>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial_raw: ''}" data-effect="$_initial_raw === '' &amp;&amp; ($_initial_raw = {acc_raw: $acc_raw})" data-attr:data-dirty="$_initial_raw !== '' &amp;&amp; ($acc_raw !== $_initial_raw.acc_raw)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_raw === '' ? 0 : [$acc_raw !== $_initial_raw.acc_raw].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_raw_error" data-text="$_raw_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$acc_raw]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_raw_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_raw_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$acc_raw = $_initial_raw.acc_raw; $_raw_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_raw_busy" data-attr:disabled="$_raw_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$acc_raw] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_raw_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_raw_busy" data-attr:disabled="$_raw_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </div>
@@ -164,495 +217,668 @@
 </form>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Edge server</h2>
-<p class="ui-card-sub">The server whose proxy answers the custom domains. Point their DNS at it.</p>
+<h2 class="cn-card-title">Edge server</h2>
+<p class="cn-card-text">The server whose proxy answers the custom domains. Point their DNS at it.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/edge')">
-<label class="ui-label">Served from<select class="ui-field ui-select" data-bind:edge_server>
+<div class="cn-card-body">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/edge')">
+<div data-ui="select" class="cn-field">
+<label for="edge_server" class="cn-label">Served from</label>
+<div class="cn-select">
+<select id="edge_server" name="edge_server" class="cn-input" data-bind:edge_server>
 <option value="">local (where it runs)</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <p class="text-xs text-muted-foreground">Another server needs Traefik on both and a private address on local: the edge sends requests to it over that address, to a port bound to nothing else. Saving redeploys the application.</p>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial_edge: ''}" data-effect="$_initial_edge === '' &amp;&amp; ($_initial_edge = {edge_server: $edge_server})" data-attr:data-dirty="$_initial_edge !== '' &amp;&amp; ($edge_server !== $_initial_edge.edge_server)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_edge === '' ? 0 : [$edge_server !== $_initial_edge.edge_server].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_edge_error" data-text="$_edge_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$edge_server]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_edge_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_edge_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$edge_server = $_initial_edge.edge_server; $_edge_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_edge_busy" data-attr:disabled="$_edge_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$edge_server] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_edge_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_edge_busy" data-attr:disabled="$_edge_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
 </div>
 </div>
-<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="promote-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
-<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+<h2 id="promote-dialog-title" class="cn-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="cn-dialog-text">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="promote-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
-</form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
-<div class="ui-dialog-head">
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
-<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+<h2 id="promote-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="move-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="cn-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="cn-dialog-text">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="move-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Close</button>
-</form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
-<div class="ui-dialog-head">
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+<h2 id="move-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="deploy-dialog" closedby="any" aria-labelledby="deploy-dialog-title" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="cn-dialog-title">Deploy this application?</h2>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="deploy-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
-</form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
-<div class="ui-dialog-head">
-<div>
-<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
-<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
-</div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
 </svg>
+<span>Deploy</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="deploy-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
+</div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="rollback-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="cn-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="cn-dialog-text">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="rollback-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+<h2 id="rollback-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="ui-label">
-<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type storefront to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </main>
 <!-- viewer: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
 <div class="ui-apphead ui-apphead-view">
 <h1>Edge</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_edge_error&quot;:&quot;&quot;,&quot;edge_server&quot;:&quot;&quot;}">
 <div id="saved">
 </div>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;acc_body&quot;:&quot;&quot;,&quot;acc_burst&quot;:&quot;&quot;,&quot;acc_headers&quot;:true,&quot;acc_rate&quot;:&quot;&quot;,&quot;acc_redirect_https&quot;:true,&quot;acc_redirect_permanent&quot;:true,&quot;acc_redirect_www&quot;:false,&quot;acc_redirects&quot;:&quot;&quot;,&quot;acc_req_headers&quot;:&quot;&quot;,&quot;acc_resp_headers&quot;:&quot;&quot;}">
-<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/access')" aria-label="Proxy rules">
-<div class="ui-card">
-<div class="ui-card-h">
+<form class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/access')" aria-label="Proxy rules">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Proxy</h2>
-<p class="ui-card-sub">What the proxy does in front of this application. Applies from the next deploy.</p>
+<h2 class="cn-card-title">Proxy</h2>
+<p class="cn-card-text">What the proxy does in front of this application. Applies from the next deploy.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="text-sm text-muted-foreground">You can read these rules but not change them.</p>
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
 <legend class="sr-only">Limits and headers</legend>
-<div class="ui-check-row">
-<input id="acc-headers" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_headers" disabled>
-<div class="min-w-0">
-<label for="acc-headers" class="ui-check-title">Security headers</label>
-<small>HSTS for a year, no framing, no content sniffing, a strict referrer policy. On for new applications; turn it off if the app embeds itself or sets its own.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-headers" name="acc-headers" type="checkbox" role="switch" aria-describedby="acc-headers-help" disabled class="cn-switch" data-bind="acc_headers">
+<div class="cn-toggle-text">
+<label for="acc-headers" class="cn-label">Security headers</label>
+<p id="acc-headers-help" class="cn-help">HSTS for a year, no framing, no content sniffing, a strict referrer policy. On for new applications; turn it off if the app embeds itself or sets its own.</p>
+</div>
 </div>
 </div>
 <fieldset class="ui-later-set" id="proxy-protocol" disabled aria-describedby="proxy-protocol-why">
 <p id="proxy-protocol-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div class="flex flex-col gap-4">
-<label class="ui-switch-line">
-<span class="flex items-center gap-2">Compress responses<span class="ui-later-tag">Soon</span>
-</span>
-<input type="checkbox" switch role="switch" class="ui-switch">
-</label>
-<label class="ui-switch-line">
-<span class="flex items-center gap-2">HTTP/3<span class="ui-later-tag">Soon</span>
-</span>
-<input type="checkbox" switch role="switch" class="ui-switch">
-</label>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="compress" name="compress" type="checkbox" role="switch" aria-describedby="compress-help" class="cn-switch">
+<div class="cn-toggle-text">
+<label for="compress" class="cn-label">Compress responses</label>
+<p id="compress-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
+</div>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="http3" name="http3" type="checkbox" role="switch" aria-describedby="http3-help" class="cn-switch">
+<div class="cn-toggle-text">
+<label for="http3" class="cn-label">HTTP/3</label>
+<p id="http3-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
+</div>
+</div>
 </div>
 </fieldset>
 <div data-show="$acc_rate.trim()" style="display: none">
-<div class="ui-banner ui-banner-warn" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+<path d="M12 9v4"/>
+<path d="M12 17h.01"/>
 </svg>
-<div class="ui-banner-body">This server runs rootless Podman, where the proxy cannot see the caller's address: allowlists match nobody and rate limits are shared by all callers. Use rootful Podman, or Podman 6 with the setting the server's page names.</div>
+<div class="cn-notice-text">
+<span class="cn-sr">Warning: </span>This server runs rootless Podman, where the proxy cannot see the caller's address: allowlists match nobody and rate limits are shared by all callers. Use rootful Podman, or Podman 6 with the setting the server's page names.</div>
 </div>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-<label class="ui-label">Requests per second<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" placeholder="No limit" enterkeyhint="next" data-bind="acc_rate">
-</label>
-<label class="ui-label">Burst<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" placeholder="1" enterkeyhint="next" data-bind="acc_burst">
-</label>
-<label class="ui-label">Largest request body (MB)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" placeholder="No limit" enterkeyhint="next" data-bind="acc_body">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="acc_rate" class="cn-label">Requests per second</label>
+<input id="acc_rate" name="acc_rate" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="numeric" pattern="[0-9]{1,6}" enterkeyhint="next" data-bind="acc_rate">
 </div>
-<span class="ui-hint">The rate is per client address. A burst is how many requests above it are let through at once; it needs a rate.</span>
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_req_headers">Request headers</label>
-<textarea id="acc_req_headers" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="X-Forwarded-Team: blue" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-req-headers-help" data-bind="acc_req_headers">
-</textarea>
-<span id="acc-req-headers-help" class="ui-hint">One per line: Name: value. Added to every request on its way to the application. A name with no value removes the header.</span>
+<div data-ui="input" class="cn-field">
+<label for="acc_burst" class="cn-label">Burst</label>
+<input id="acc_burst" name="acc_burst" type="text" placeholder="1" autocomplete="off" class="cn-input" inputmode="numeric" pattern="[0-9]{1,6}" enterkeyhint="next" data-bind="acc_burst">
 </div>
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_resp_headers">Extra response headers</label>
-<textarea id="acc_resp_headers" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="X-Robots-Tag: noindex" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-resp-headers-help" data-bind="acc_resp_headers">
+<div data-ui="input" class="cn-field">
+<label for="acc_body" class="cn-label">Largest request body (MB)</label>
+<input id="acc_body" name="acc_body" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="numeric" pattern="[0-9]{1,6}" enterkeyhint="next" data-bind="acc_body">
+</div>
+</div>
+<span class="cn-help">The rate is per client address. A burst is how many requests above it are let through at once; it needs a rate.</span>
+<div data-ui="textarea" class="cn-field">
+<label for="acc_req_headers" class="cn-label">Request headers</label>
+<textarea id="acc_req_headers" name="acc_req_headers" rows="3" aria-describedby="acc_req_headers-help" class="cn-input cn-textarea font-mono text-sm" placeholder="X-Forwarded-Team: blue" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_req_headers">
 </textarea>
-<span id="acc-resp-headers-help" class="ui-hint">One per line: Name: value. Added to every response. A name with no value removes the header, so Server: removes the Server header.</span>
+<p id="acc_req_headers-help" class="cn-help">One per line: Name: value. Added to every request on its way to the application. A name with no value removes the header.</p>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="acc_resp_headers" class="cn-label">Extra response headers</label>
+<textarea id="acc_resp_headers" name="acc_resp_headers" rows="3" aria-describedby="acc_resp_headers-help" class="cn-input cn-textarea font-mono text-sm" placeholder="X-Robots-Tag: noindex" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_resp_headers">
+</textarea>
+<p id="acc_resp_headers-help" class="cn-help">One per line: Name: value. Added to every response. A name with no value removes the header, so Server: removes the Server header.</p>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Redirects</h2>
+<h2 class="cn-card-title">Redirects</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
 <legend class="sr-only">Redirects</legend>
-<div class="ui-check-row">
-<input id="acc-redirect-https" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_redirect_https" disabled>
-<div class="min-w-0">
-<label for="acc-redirect-https" class="ui-check-title">Send HTTP to HTTPS</label>
-<small>On by default. Plain HTTP requests for the custom domains go to HTTPS. The default address stays on HTTP.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-redirect-https" name="acc-redirect-https" type="checkbox" role="switch" aria-describedby="acc-redirect-https-help" disabled class="cn-switch" data-bind="acc_redirect_https">
+<div class="cn-toggle-text">
+<label for="acc-redirect-https" class="cn-label">Send HTTP to HTTPS</label>
+<p id="acc-redirect-https-help" class="cn-help">On by default. Plain HTTP requests for the custom domains go to HTTPS. The default address stays on HTTP.</p>
 </div>
 </div>
-<div class="ui-check-row">
-<input id="acc-redirect-www" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_redirect_www" disabled>
-<div class="min-w-0">
-<label for="acc-redirect-www" class="ui-check-title">Canonical www</label>
-<small>The other spelling of each custom domain (www. added or removed) goes to the domain. Each needs its own DNS record: a certificate is ordered for it.</small>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-redirect-www" name="acc-redirect-www" type="checkbox" role="switch" aria-describedby="acc-redirect-www-help" disabled class="cn-switch" data-bind="acc_redirect_www">
+<div class="cn-toggle-text">
+<label for="acc-redirect-www" class="cn-label">Canonical www</label>
+<p id="acc-redirect-www-help" class="cn-help">The other spelling of each custom domain (www. added or removed) goes to the domain. Each needs its own DNS record: a certificate is ordered for it.</p>
 </div>
 </div>
-<div class="ui-check-row">
-<input id="acc-redirect-permanent" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_redirect_permanent" disabled>
-<div class="min-w-0">
-<label for="acc-redirect-permanent" class="ui-check-title">Permanent redirects</label>
-<small>301 instead of 302, for the redirects here. Browsers remember a 301.</small>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-redirect-permanent" name="acc-redirect-permanent" type="checkbox" role="switch" aria-describedby="acc-redirect-permanent-help" disabled class="cn-switch" data-bind="acc_redirect_permanent">
+<div class="cn-toggle-text">
+<label for="acc-redirect-permanent" class="cn-label">Permanent redirects</label>
+<p id="acc-redirect-permanent-help" class="cn-help">301 instead of 302, for the redirects here. Browsers remember a 301.</p>
 </div>
 </div>
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_redirects">Redirect by expression</label>
-<textarea id="acc_redirects" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="^https://example.com/old/(.*) =&gt; https://example.com/new/${1}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-redirects-help" data-bind="acc_redirects">
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="acc_redirects" class="cn-label">Redirect by expression</label>
+<textarea id="acc_redirects" name="acc_redirects" rows="3" aria-describedby="acc_redirects-help" class="cn-input cn-textarea font-mono text-sm" placeholder="^https://example.com/old/(.*) =&gt; https://example.com/new/${1}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_redirects">
 </textarea>
-<span id="acc-redirects-help" class="ui-hint">One per line: expression =&gt; target. The expression matches the whole URL (https://host/path?query) in Go syntax; ${1} is the first group. They run first, on the default address and every domain.</span>
+<p id="acc_redirects-help" class="cn-help">One per line: expression =&gt; target. The expression matches the whole URL (https://host/path?query) in Go syntax; ${1} is the first group. They run first, on the default address and every domain.</p>
 </div>
 </fieldset>
 </div>
 </div>
 </form>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Edge server</h2>
-<p class="ui-card-sub">The server whose proxy answers the custom domains. Point their DNS at it.</p>
+<h2 class="cn-card-title">Edge server</h2>
+<p class="cn-card-text">The server whose proxy answers the custom domains. Point their DNS at it.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="text-sm">Custom domains are answered by <strong>local</strong>.</p>
+</div>
 </div>
 </div>
 </div>
 </div>
 </main>
 <!-- app_id 2: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
 <div class="ui-apphead ui-apphead-view">
 <h1>Edge</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_edge_error&quot;:&quot;&quot;,&quot;edge_server&quot;:&quot;&quot;}">
 <div id="saved">
 </div>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;acc_body&quot;:&quot;&quot;,&quot;acc_burst&quot;:&quot;&quot;,&quot;acc_headers&quot;:true,&quot;acc_rate&quot;:&quot;&quot;,&quot;acc_raw&quot;:&quot;&quot;,&quot;acc_redirect_https&quot;:true,&quot;acc_redirect_permanent&quot;:true,&quot;acc_redirect_www&quot;:false,&quot;acc_redirects&quot;:&quot;&quot;,&quot;acc_req_headers&quot;:&quot;&quot;,&quot;acc_resp_headers&quot;:&quot;&quot;}">
-<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/access')" aria-label="Proxy rules">
-<div class="ui-card">
-<div class="ui-card-h">
+<form class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/access')" aria-label="Proxy rules">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Proxy</h2>
-<p class="ui-card-sub">What the proxy does in front of this application. Applies from the next deploy.</p>
+<h2 class="cn-card-title">Proxy</h2>
+<p class="cn-card-text">What the proxy does in front of this application. Applies from the next deploy.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="sr-only">Limits and headers</legend>
-<div class="ui-check-row">
-<input id="acc-headers" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_headers">
-<div class="min-w-0">
-<label for="acc-headers" class="ui-check-title">Security headers</label>
-<small>HSTS for a year, no framing, no content sniffing, a strict referrer policy. On for new applications; turn it off if the app embeds itself or sets its own.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-headers" name="acc-headers" type="checkbox" role="switch" aria-describedby="acc-headers-help" class="cn-switch" data-bind="acc_headers">
+<div class="cn-toggle-text">
+<label for="acc-headers" class="cn-label">Security headers</label>
+<p id="acc-headers-help" class="cn-help">HSTS for a year, no framing, no content sniffing, a strict referrer policy. On for new applications; turn it off if the app embeds itself or sets its own.</p>
+</div>
 </div>
 </div>
 <fieldset class="ui-later-set" id="proxy-protocol" disabled aria-describedby="proxy-protocol-why">
 <p id="proxy-protocol-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div class="flex flex-col gap-4">
-<label class="ui-switch-line">
-<span class="flex items-center gap-2">Compress responses<span class="ui-later-tag">Soon</span>
-</span>
-<input type="checkbox" switch role="switch" class="ui-switch">
-</label>
-<label class="ui-switch-line">
-<span class="flex items-center gap-2">HTTP/3<span class="ui-later-tag">Soon</span>
-</span>
-<input type="checkbox" switch role="switch" class="ui-switch">
-</label>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="compress" name="compress" type="checkbox" role="switch" aria-describedby="compress-help" class="cn-switch">
+<div class="cn-toggle-text">
+<label for="compress" class="cn-label">Compress responses</label>
+<p id="compress-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
+</div>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="http3" name="http3" type="checkbox" role="switch" aria-describedby="http3-help" class="cn-switch">
+<div class="cn-toggle-text">
+<label for="http3" class="cn-label">HTTP/3</label>
+<p id="http3-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
+</div>
+</div>
 </div>
 </fieldset>
 <div data-show="$acc_rate.trim()" style="display: none">
-<div class="ui-banner ui-banner-warn" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+<path d="M12 9v4"/>
+<path d="M12 17h.01"/>
 </svg>
-<div class="ui-banner-body">This server runs rootless Podman, where the proxy cannot see the caller's address: allowlists match nobody and rate limits are shared by all callers. Use rootful Podman, or Podman 6 with the setting the server's page names.</div>
+<div class="cn-notice-text">
+<span class="cn-sr">Warning: </span>This server runs rootless Podman, where the proxy cannot see the caller's address: allowlists match nobody and rate limits are shared by all callers. Use rootful Podman, or Podman 6 with the setting the server's page names.</div>
 </div>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-<label class="ui-label">Requests per second<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" placeholder="No limit" enterkeyhint="next" data-bind="acc_rate">
-</label>
-<label class="ui-label">Burst<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" placeholder="1" enterkeyhint="next" data-bind="acc_burst">
-</label>
-<label class="ui-label">Largest request body (MB)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" placeholder="No limit" enterkeyhint="next" data-bind="acc_body">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="acc_rate" class="cn-label">Requests per second</label>
+<input id="acc_rate" name="acc_rate" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="numeric" pattern="[0-9]{1,6}" enterkeyhint="next" data-bind="acc_rate">
 </div>
-<span class="ui-hint">The rate is per client address. A burst is how many requests above it are let through at once; it needs a rate.</span>
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_req_headers">Request headers</label>
-<textarea id="acc_req_headers" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="X-Forwarded-Team: blue" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-req-headers-help" data-bind="acc_req_headers">
-</textarea>
-<span id="acc-req-headers-help" class="ui-hint">One per line: Name: value. Added to every request on its way to the application. A name with no value removes the header.</span>
+<div data-ui="input" class="cn-field">
+<label for="acc_burst" class="cn-label">Burst</label>
+<input id="acc_burst" name="acc_burst" type="text" placeholder="1" autocomplete="off" class="cn-input" inputmode="numeric" pattern="[0-9]{1,6}" enterkeyhint="next" data-bind="acc_burst">
 </div>
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_resp_headers">Extra response headers</label>
-<textarea id="acc_resp_headers" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="X-Robots-Tag: noindex" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-resp-headers-help" data-bind="acc_resp_headers">
+<div data-ui="input" class="cn-field">
+<label for="acc_body" class="cn-label">Largest request body (MB)</label>
+<input id="acc_body" name="acc_body" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="numeric" pattern="[0-9]{1,6}" enterkeyhint="next" data-bind="acc_body">
+</div>
+</div>
+<span class="cn-help">The rate is per client address. A burst is how many requests above it are let through at once; it needs a rate.</span>
+<div data-ui="textarea" class="cn-field">
+<label for="acc_req_headers" class="cn-label">Request headers</label>
+<textarea id="acc_req_headers" name="acc_req_headers" rows="3" aria-describedby="acc_req_headers-help" class="cn-input cn-textarea font-mono text-sm" placeholder="X-Forwarded-Team: blue" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_req_headers">
 </textarea>
-<span id="acc-resp-headers-help" class="ui-hint">One per line: Name: value. Added to every response. A name with no value removes the header, so Server: removes the Server header.</span>
+<p id="acc_req_headers-help" class="cn-help">One per line: Name: value. Added to every request on its way to the application. A name with no value removes the header.</p>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="acc_resp_headers" class="cn-label">Extra response headers</label>
+<textarea id="acc_resp_headers" name="acc_resp_headers" rows="3" aria-describedby="acc_resp_headers-help" class="cn-input cn-textarea font-mono text-sm" placeholder="X-Robots-Tag: noindex" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_resp_headers">
+</textarea>
+<p id="acc_resp_headers-help" class="cn-help">One per line: Name: value. Added to every response. A name with no value removes the header, so Server: removes the Server header.</p>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Redirects</h2>
+<h2 class="cn-card-title">Redirects</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="sr-only">Redirects</legend>
-<div class="ui-check-row">
-<input id="acc-redirect-https" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_redirect_https">
-<div class="min-w-0">
-<label for="acc-redirect-https" class="ui-check-title">Send HTTP to HTTPS</label>
-<small>On by default. Plain HTTP requests for the custom domains go to HTTPS. The default address stays on HTTP.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-redirect-https" name="acc-redirect-https" type="checkbox" role="switch" aria-describedby="acc-redirect-https-help" class="cn-switch" data-bind="acc_redirect_https">
+<div class="cn-toggle-text">
+<label for="acc-redirect-https" class="cn-label">Send HTTP to HTTPS</label>
+<p id="acc-redirect-https-help" class="cn-help">On by default. Plain HTTP requests for the custom domains go to HTTPS. The default address stays on HTTP.</p>
 </div>
 </div>
-<div class="ui-check-row">
-<input id="acc-redirect-www" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_redirect_www">
-<div class="min-w-0">
-<label for="acc-redirect-www" class="ui-check-title">Canonical www</label>
-<small>The other spelling of each custom domain (www. added or removed) goes to the domain. Each needs its own DNS record: a certificate is ordered for it.</small>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-redirect-www" name="acc-redirect-www" type="checkbox" role="switch" aria-describedby="acc-redirect-www-help" class="cn-switch" data-bind="acc_redirect_www">
+<div class="cn-toggle-text">
+<label for="acc-redirect-www" class="cn-label">Canonical www</label>
+<p id="acc-redirect-www-help" class="cn-help">The other spelling of each custom domain (www. added or removed) goes to the domain. Each needs its own DNS record: a certificate is ordered for it.</p>
 </div>
 </div>
-<div class="ui-check-row">
-<input id="acc-redirect-permanent" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_redirect_permanent">
-<div class="min-w-0">
-<label for="acc-redirect-permanent" class="ui-check-title">Permanent redirects</label>
-<small>301 instead of 302, for the redirects here. Browsers remember a 301.</small>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-redirect-permanent" name="acc-redirect-permanent" type="checkbox" role="switch" aria-describedby="acc-redirect-permanent-help" class="cn-switch" data-bind="acc_redirect_permanent">
+<div class="cn-toggle-text">
+<label for="acc-redirect-permanent" class="cn-label">Permanent redirects</label>
+<p id="acc-redirect-permanent-help" class="cn-help">301 instead of 302, for the redirects here. Browsers remember a 301.</p>
 </div>
 </div>
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_redirects">Redirect by expression</label>
-<textarea id="acc_redirects" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="^https://example.com/old/(.*) =&gt; https://example.com/new/${1}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-redirects-help" data-bind="acc_redirects">
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="acc_redirects" class="cn-label">Redirect by expression</label>
+<textarea id="acc_redirects" name="acc_redirects" rows="3" aria-describedby="acc_redirects-help" class="cn-input cn-textarea font-mono text-sm" placeholder="^https://example.com/old/(.*) =&gt; https://example.com/new/${1}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_redirects">
 </textarea>
-<span id="acc-redirects-help" class="ui-hint">One per line: expression =&gt; target. The expression matches the whole URL (https://host/path?query) in Go syntax; ${1} is the first group. They run first, on the default address and every domain.</span>
+<p id="acc_redirects-help" class="cn-help">One per line: expression =&gt; target. The expression matches the whole URL (https://host/path?query) in Go syntax; ${1} is the first group. They run first, on the default address and every domain.</p>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {acc_rate: $acc_rate, acc_burst: $acc_burst, acc_body: $acc_body, acc_headers: $acc_headers, acc_redirect_https: $acc_redirect_https, acc_redirect_www: $acc_redirect_www, acc_redirect_permanent: $acc_redirect_permanent, acc_redirects: $acc_redirects, acc_req_headers: $acc_req_headers, acc_resp_headers: $acc_resp_headers})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($acc_rate !== $_initial.acc_rate || $acc_burst !== $_initial.acc_burst || $acc_body !== $_initial.acc_body || $acc_headers !== $_initial.acc_headers || $acc_redirect_https !== $_initial.acc_redirect_https || $acc_redirect_www !== $_initial.acc_redirect_www || $acc_redirect_permanent !== $_initial.acc_redirect_permanent || $acc_redirects !== $_initial.acc_redirects || $acc_req_headers !== $_initial.acc_req_headers || $acc_resp_headers !== $_initial.acc_resp_headers)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$acc_rate !== $_initial.acc_rate, $acc_burst !== $_initial.acc_burst, $acc_body !== $_initial.acc_body, $acc_headers !== $_initial.acc_headers, $acc_redirect_https !== $_initial.acc_redirect_https, $acc_redirect_www !== $_initial.acc_redirect_www, $acc_redirect_permanent !== $_initial.acc_redirect_permanent, $acc_redirects !== $_initial.acc_redirects, $acc_req_headers !== $_initial.acc_req_headers, $acc_resp_headers !== $_initial.acc_resp_headers].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$acc_rate, $acc_burst, $acc_body, $acc_headers, $acc_redirect_https, $acc_redirect_www, $acc_redirect_permanent, $acc_redirects, $acc_req_headers, $acc_resp_headers]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$acc_rate = $_initial.acc_rate; $acc_burst = $_initial.acc_burst; $acc_body = $_initial.acc_body; $acc_headers = $_initial.acc_headers; $acc_redirect_https = $_initial.acc_redirect_https; $acc_redirect_www = $_initial.acc_redirect_www; $acc_redirect_permanent = $_initial.acc_redirect_permanent; $acc_redirects = $_initial.acc_redirects; $acc_req_headers = $_initial.acc_req_headers; $acc_resp_headers = $_initial.acc_resp_headers; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$acc_rate, $acc_burst, $acc_body, $acc_headers, $acc_redirect_https, $acc_redirect_www, $acc_redirect_permanent, $acc_redirects, $acc_req_headers, $acc_resp_headers] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 <div id="access-raw">
-<form data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/access/raw')" aria-label="Raw Traefik labels">
-<div class="ui-card">
-<div class="ui-card-h">
+<form method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/access/raw')" aria-label="Raw Traefik labels">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Raw Traefik labels</h2>
-<p class="ui-card-sub">For what the settings above do not cover. Only an administrator can set them; each save is in the audit log.</p>
+<h2 class="cn-card-title">Raw Traefik labels</h2>
+<p class="cn-card-text">For what the settings above do not cover. Only an administrator can set them; each save is in the audit log.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_raw">Labels</label>
-<textarea id="acc_raw" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="traefik.http.middlewares.app-1-raw-cors.headers.accesscontrolalloworiginlist=https://example.com" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-raw-help" data-bind="acc_raw">
+<div data-ui="textarea" class="cn-field">
+<label for="acc_raw" class="cn-label">Labels</label>
+<textarea id="acc_raw" name="acc_raw" rows="3" aria-describedby="acc_raw-help" class="cn-input cn-textarea font-mono text-sm" placeholder="traefik.http.middlewares.app-1-raw-cors.headers.accesscontrolalloworiginlist=https://example.com" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_raw">
 </textarea>
-<span id="acc-raw-help" class="ui-hint">One key=value per line. Only a middleware named app-&lt;id&gt;-raw-&lt;name&gt;, the middlewares of this application's routers and the options of its load balancer (not its servers) are accepted. The rule, entrypoints, TLS and servers are managed by podkit. Not applied on a podgate server.</span>
+<p id="acc_raw-help" class="cn-help">One key=value per line. Only a middleware named app-&lt;id&gt;-raw-&lt;name&gt;, the middlewares of this application's routers and the options of its load balancer (not its servers) are accepted. The rule, entrypoints, TLS and servers are managed by podkit. Not applied on a podgate server.</p>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial_raw: ''}" data-effect="$_initial_raw === '' &amp;&amp; ($_initial_raw = {acc_raw: $acc_raw})" data-attr:data-dirty="$_initial_raw !== '' &amp;&amp; ($acc_raw !== $_initial_raw.acc_raw)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_raw === '' ? 0 : [$acc_raw !== $_initial_raw.acc_raw].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_raw_error" data-text="$_raw_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$acc_raw]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_raw_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_raw_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$acc_raw = $_initial_raw.acc_raw; $_raw_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_raw_busy" data-attr:disabled="$_raw_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$acc_raw] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_raw_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_raw_busy" data-attr:disabled="$_raw_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </div>
@@ -661,352 +887,493 @@
 </form>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Edge server</h2>
-<p class="ui-card-sub">The server whose proxy answers the custom domains. Point their DNS at it.</p>
+<h2 class="cn-card-title">Edge server</h2>
+<p class="cn-card-text">The server whose proxy answers the custom domains. Point their DNS at it.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/edge')">
-<label class="ui-label">Served from<select class="ui-field ui-select" data-bind:edge_server>
+<div class="cn-card-body">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/edge')">
+<div data-ui="select" class="cn-field">
+<label for="edge_server" class="cn-label">Served from</label>
+<div class="cn-select">
+<select id="edge_server" name="edge_server" class="cn-input" data-bind:edge_server>
 <option value="">local (where it runs)</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <p class="text-xs text-muted-foreground">Another server needs Traefik on both and a private address on local: the edge sends requests to it over that address, to a port bound to nothing else. Saving redeploys the application.</p>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial_edge: ''}" data-effect="$_initial_edge === '' &amp;&amp; ($_initial_edge = {edge_server: $edge_server})" data-attr:data-dirty="$_initial_edge !== '' &amp;&amp; ($edge_server !== $_initial_edge.edge_server)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_edge === '' ? 0 : [$edge_server !== $_initial_edge.edge_server].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_edge_error" data-text="$_edge_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$edge_server]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_edge_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_edge_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$edge_server = $_initial_edge.edge_server; $_edge_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_edge_busy" data-attr:disabled="$_edge_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$edge_server] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_edge_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_edge_busy" data-attr:disabled="$_edge_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
 </div>
 </div>
-<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="promote-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
-<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+<h2 id="promote-dialog-title" class="cn-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="cn-dialog-text">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="promote-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
-</form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
-<div class="ui-dialog-head">
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
-<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+<h2 id="promote-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="move-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="cn-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="cn-dialog-text">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="move-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Close</button>
-</form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
-<div class="ui-dialog-head">
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+<h2 id="move-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="deploy-dialog" closedby="any" aria-labelledby="deploy-dialog-title" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="cn-dialog-title">Deploy this application?</h2>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="deploy-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
-</form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
-<div class="ui-dialog-head">
-<div>
-<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
-<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
-</div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
 </svg>
+<span>Deploy</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="deploy-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
+</div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="rollback-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="cn-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="cn-dialog-text">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="rollback-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+<h2 id="rollback-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="ui-label">
-<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type worker to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </main>
 <!-- app_id 3: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
 <div class="ui-apphead ui-apphead-view">
 <h1>Edge</h1>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 <div class="flex flex-col gap-6" data-signals="{&quot;_edge_error&quot;:&quot;&quot;,&quot;edge_server&quot;:&quot;&quot;}">
 <div id="saved">
 </div>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;acc_body&quot;:&quot;&quot;,&quot;acc_burst&quot;:&quot;&quot;,&quot;acc_headers&quot;:true,&quot;acc_rate&quot;:&quot;&quot;,&quot;acc_raw&quot;:&quot;&quot;,&quot;acc_redirect_https&quot;:true,&quot;acc_redirect_permanent&quot;:true,&quot;acc_redirect_www&quot;:false,&quot;acc_redirects&quot;:&quot;&quot;,&quot;acc_req_headers&quot;:&quot;&quot;,&quot;acc_resp_headers&quot;:&quot;&quot;}">
-<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/access')" aria-label="Proxy rules">
-<div class="ui-card">
-<div class="ui-card-h">
+<form class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/access')" aria-label="Proxy rules">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Proxy</h2>
-<p class="ui-card-sub">What the proxy does in front of this application. Applies from the next deploy.</p>
+<h2 class="cn-card-title">Proxy</h2>
+<p class="cn-card-text">What the proxy does in front of this application. Applies from the next deploy.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="sr-only">Limits and headers</legend>
-<div class="ui-check-row">
-<input id="acc-headers" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_headers">
-<div class="min-w-0">
-<label for="acc-headers" class="ui-check-title">Security headers</label>
-<small>HSTS for a year, no framing, no content sniffing, a strict referrer policy. On for new applications; turn it off if the app embeds itself or sets its own.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-headers" name="acc-headers" type="checkbox" role="switch" aria-describedby="acc-headers-help" class="cn-switch" data-bind="acc_headers">
+<div class="cn-toggle-text">
+<label for="acc-headers" class="cn-label">Security headers</label>
+<p id="acc-headers-help" class="cn-help">HSTS for a year, no framing, no content sniffing, a strict referrer policy. On for new applications; turn it off if the app embeds itself or sets its own.</p>
+</div>
 </div>
 </div>
 <fieldset class="ui-later-set" id="proxy-protocol" disabled aria-describedby="proxy-protocol-why">
 <p id="proxy-protocol-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div class="flex flex-col gap-4">
-<label class="ui-switch-line">
-<span class="flex items-center gap-2">Compress responses<span class="ui-later-tag">Soon</span>
-</span>
-<input type="checkbox" switch role="switch" class="ui-switch">
-</label>
-<label class="ui-switch-line">
-<span class="flex items-center gap-2">HTTP/3<span class="ui-later-tag">Soon</span>
-</span>
-<input type="checkbox" switch role="switch" class="ui-switch">
-</label>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="compress" name="compress" type="checkbox" role="switch" aria-describedby="compress-help" class="cn-switch">
+<div class="cn-toggle-text">
+<label for="compress" class="cn-label">Compress responses</label>
+<p id="compress-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
+</div>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="http3" name="http3" type="checkbox" role="switch" aria-describedby="http3-help" class="cn-switch">
+<div class="cn-toggle-text">
+<label for="http3" class="cn-label">HTTP/3</label>
+<p id="http3-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
+</div>
+</div>
 </div>
 </fieldset>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-<label class="ui-label">Requests per second<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" placeholder="No limit" enterkeyhint="next" data-bind="acc_rate">
-</label>
-<label class="ui-label">Burst<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" placeholder="1" enterkeyhint="next" data-bind="acc_burst">
-</label>
-<label class="ui-label">Largest request body (MB)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,6}" autocomplete="off" placeholder="No limit" enterkeyhint="next" data-bind="acc_body">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="acc_rate" class="cn-label">Requests per second</label>
+<input id="acc_rate" name="acc_rate" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="numeric" pattern="[0-9]{1,6}" enterkeyhint="next" data-bind="acc_rate">
 </div>
-<span class="ui-hint">The rate is per client address. A burst is how many requests above it are let through at once; it needs a rate.</span>
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_req_headers">Request headers</label>
-<textarea id="acc_req_headers" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="X-Forwarded-Team: blue" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-req-headers-help" data-bind="acc_req_headers">
-</textarea>
-<span id="acc-req-headers-help" class="ui-hint">One per line: Name: value. Added to every request on its way to the application. A name with no value removes the header.</span>
+<div data-ui="input" class="cn-field">
+<label for="acc_burst" class="cn-label">Burst</label>
+<input id="acc_burst" name="acc_burst" type="text" placeholder="1" autocomplete="off" class="cn-input" inputmode="numeric" pattern="[0-9]{1,6}" enterkeyhint="next" data-bind="acc_burst">
 </div>
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_resp_headers">Extra response headers</label>
-<textarea id="acc_resp_headers" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="X-Robots-Tag: noindex" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-resp-headers-help" data-bind="acc_resp_headers">
+<div data-ui="input" class="cn-field">
+<label for="acc_body" class="cn-label">Largest request body (MB)</label>
+<input id="acc_body" name="acc_body" type="text" placeholder="No limit" autocomplete="off" class="cn-input" inputmode="numeric" pattern="[0-9]{1,6}" enterkeyhint="next" data-bind="acc_body">
+</div>
+</div>
+<span class="cn-help">The rate is per client address. A burst is how many requests above it are let through at once; it needs a rate.</span>
+<div data-ui="textarea" class="cn-field">
+<label for="acc_req_headers" class="cn-label">Request headers</label>
+<textarea id="acc_req_headers" name="acc_req_headers" rows="3" aria-describedby="acc_req_headers-help" class="cn-input cn-textarea font-mono text-sm" placeholder="X-Forwarded-Team: blue" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_req_headers">
 </textarea>
-<span id="acc-resp-headers-help" class="ui-hint">One per line: Name: value. Added to every response. A name with no value removes the header, so Server: removes the Server header.</span>
+<p id="acc_req_headers-help" class="cn-help">One per line: Name: value. Added to every request on its way to the application. A name with no value removes the header.</p>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="acc_resp_headers" class="cn-label">Extra response headers</label>
+<textarea id="acc_resp_headers" name="acc_resp_headers" rows="3" aria-describedby="acc_resp_headers-help" class="cn-input cn-textarea font-mono text-sm" placeholder="X-Robots-Tag: noindex" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_resp_headers">
+</textarea>
+<p id="acc_resp_headers-help" class="cn-help">One per line: Name: value. Added to every response. A name with no value removes the header, so Server: removes the Server header.</p>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Redirects</h2>
+<h2 class="cn-card-title">Redirects</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="sr-only">Redirects</legend>
-<div class="ui-check-row">
-<input id="acc-redirect-https" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_redirect_https">
-<div class="min-w-0">
-<label for="acc-redirect-https" class="ui-check-title">Send HTTP to HTTPS</label>
-<small>On by default. Plain HTTP requests for the custom domains go to HTTPS. The default address stays on HTTP.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-redirect-https" name="acc-redirect-https" type="checkbox" role="switch" aria-describedby="acc-redirect-https-help" class="cn-switch" data-bind="acc_redirect_https">
+<div class="cn-toggle-text">
+<label for="acc-redirect-https" class="cn-label">Send HTTP to HTTPS</label>
+<p id="acc-redirect-https-help" class="cn-help">On by default. Plain HTTP requests for the custom domains go to HTTPS. The default address stays on HTTP.</p>
 </div>
 </div>
-<div class="ui-check-row">
-<input id="acc-redirect-www" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_redirect_www">
-<div class="min-w-0">
-<label for="acc-redirect-www" class="ui-check-title">Canonical www</label>
-<small>The other spelling of each custom domain (www. added or removed) goes to the domain. Each needs its own DNS record: a certificate is ordered for it.</small>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-redirect-www" name="acc-redirect-www" type="checkbox" role="switch" aria-describedby="acc-redirect-www-help" class="cn-switch" data-bind="acc_redirect_www">
+<div class="cn-toggle-text">
+<label for="acc-redirect-www" class="cn-label">Canonical www</label>
+<p id="acc-redirect-www-help" class="cn-help">The other spelling of each custom domain (www. added or removed) goes to the domain. Each needs its own DNS record: a certificate is ordered for it.</p>
 </div>
 </div>
-<div class="ui-check-row">
-<input id="acc-redirect-permanent" type="checkbox" switch role="switch" class="ui-switch" data-bind="acc_redirect_permanent">
-<div class="min-w-0">
-<label for="acc-redirect-permanent" class="ui-check-title">Permanent redirects</label>
-<small>301 instead of 302, for the redirects here. Browsers remember a 301.</small>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="acc-redirect-permanent" name="acc-redirect-permanent" type="checkbox" role="switch" aria-describedby="acc-redirect-permanent-help" class="cn-switch" data-bind="acc_redirect_permanent">
+<div class="cn-toggle-text">
+<label for="acc-redirect-permanent" class="cn-label">Permanent redirects</label>
+<p id="acc-redirect-permanent-help" class="cn-help">301 instead of 302, for the redirects here. Browsers remember a 301.</p>
 </div>
 </div>
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_redirects">Redirect by expression</label>
-<textarea id="acc_redirects" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="^https://example.com/old/(.*) =&gt; https://example.com/new/${1}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-redirects-help" data-bind="acc_redirects">
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="acc_redirects" class="cn-label">Redirect by expression</label>
+<textarea id="acc_redirects" name="acc_redirects" rows="3" aria-describedby="acc_redirects-help" class="cn-input cn-textarea font-mono text-sm" placeholder="^https://example.com/old/(.*) =&gt; https://example.com/new/${1}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_redirects">
 </textarea>
-<span id="acc-redirects-help" class="ui-hint">One per line: expression =&gt; target. The expression matches the whole URL (https://host/path?query) in Go syntax; ${1} is the first group. They run first, on the default address and every domain.</span>
+<p id="acc_redirects-help" class="cn-help">One per line: expression =&gt; target. The expression matches the whole URL (https://host/path?query) in Go syntax; ${1} is the first group. They run first, on the default address and every domain.</p>
 </div>
 </fieldset>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {acc_rate: $acc_rate, acc_burst: $acc_burst, acc_body: $acc_body, acc_headers: $acc_headers, acc_redirect_https: $acc_redirect_https, acc_redirect_www: $acc_redirect_www, acc_redirect_permanent: $acc_redirect_permanent, acc_redirects: $acc_redirects, acc_req_headers: $acc_req_headers, acc_resp_headers: $acc_resp_headers})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($acc_rate !== $_initial.acc_rate || $acc_burst !== $_initial.acc_burst || $acc_body !== $_initial.acc_body || $acc_headers !== $_initial.acc_headers || $acc_redirect_https !== $_initial.acc_redirect_https || $acc_redirect_www !== $_initial.acc_redirect_www || $acc_redirect_permanent !== $_initial.acc_redirect_permanent || $acc_redirects !== $_initial.acc_redirects || $acc_req_headers !== $_initial.acc_req_headers || $acc_resp_headers !== $_initial.acc_resp_headers)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$acc_rate !== $_initial.acc_rate, $acc_burst !== $_initial.acc_burst, $acc_body !== $_initial.acc_body, $acc_headers !== $_initial.acc_headers, $acc_redirect_https !== $_initial.acc_redirect_https, $acc_redirect_www !== $_initial.acc_redirect_www, $acc_redirect_permanent !== $_initial.acc_redirect_permanent, $acc_redirects !== $_initial.acc_redirects, $acc_req_headers !== $_initial.acc_req_headers, $acc_resp_headers !== $_initial.acc_resp_headers].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$acc_rate, $acc_burst, $acc_body, $acc_headers, $acc_redirect_https, $acc_redirect_www, $acc_redirect_permanent, $acc_redirects, $acc_req_headers, $acc_resp_headers]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$acc_rate = $_initial.acc_rate; $acc_burst = $_initial.acc_burst; $acc_body = $_initial.acc_body; $acc_headers = $_initial.acc_headers; $acc_redirect_https = $_initial.acc_redirect_https; $acc_redirect_www = $_initial.acc_redirect_www; $acc_redirect_permanent = $_initial.acc_redirect_permanent; $acc_redirects = $_initial.acc_redirects; $acc_req_headers = $_initial.acc_req_headers; $acc_resp_headers = $_initial.acc_resp_headers; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$acc_rate, $acc_burst, $acc_body, $acc_headers, $acc_redirect_https, $acc_redirect_www, $acc_redirect_permanent, $acc_redirects, $acc_req_headers, $acc_resp_headers] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 <div id="access-raw">
-<form data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/access/raw')" aria-label="Raw Traefik labels">
-<div class="ui-card">
-<div class="ui-card-h">
+<form method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/access/raw')" aria-label="Raw Traefik labels">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Raw Traefik labels</h2>
-<p class="ui-card-sub">For what the settings above do not cover. Only an administrator can set them; each save is in the audit log.</p>
+<h2 class="cn-card-title">Raw Traefik labels</h2>
+<p class="cn-card-text">For what the settings above do not cover. Only an administrator can set them; each save is in the audit log.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<div class="flex flex-col gap-1">
-<label class="ui-label" for="acc_raw">Labels</label>
-<textarea id="acc_raw" class="ui-field ui-textarea font-mono text-sm" rows="3" placeholder="traefik.http.middlewares.app-1-raw-cors.headers.accesscontrolalloworiginlist=https://example.com" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="acc-raw-help" data-bind="acc_raw">
+<div data-ui="textarea" class="cn-field">
+<label for="acc_raw" class="cn-label">Labels</label>
+<textarea id="acc_raw" name="acc_raw" rows="3" aria-describedby="acc_raw-help" class="cn-input cn-textarea font-mono text-sm" placeholder="traefik.http.middlewares.app-1-raw-cors.headers.accesscontrolalloworiginlist=https://example.com" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind="acc_raw">
 </textarea>
-<span id="acc-raw-help" class="ui-hint">One key=value per line. Only a middleware named app-&lt;id&gt;-raw-&lt;name&gt;, the middlewares of this application's routers and the options of its load balancer (not its servers) are accepted. The rule, entrypoints, TLS and servers are managed by podkit. Not applied on a podgate server.</span>
+<p id="acc_raw-help" class="cn-help">One key=value per line. Only a middleware named app-&lt;id&gt;-raw-&lt;name&gt;, the middlewares of this application's routers and the options of its load balancer (not its servers) are accepted. The rule, entrypoints, TLS and servers are managed by podkit. Not applied on a podgate server.</p>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial_raw: ''}" data-effect="$_initial_raw === '' &amp;&amp; ($_initial_raw = {acc_raw: $acc_raw})" data-attr:data-dirty="$_initial_raw !== '' &amp;&amp; ($acc_raw !== $_initial_raw.acc_raw)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_raw === '' ? 0 : [$acc_raw !== $_initial_raw.acc_raw].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_raw_error" data-text="$_raw_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$acc_raw]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_raw_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_raw_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$acc_raw = $_initial_raw.acc_raw; $_raw_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_raw_busy" data-attr:disabled="$_raw_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$acc_raw] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_raw_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_raw_busy" data-attr:disabled="$_raw_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </div>
@@ -1015,200 +1382,290 @@
 </form>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Edge server</h2>
-<p class="ui-card-sub">The server whose proxy answers the custom domains. Point their DNS at it.</p>
+<h2 class="cn-card-title">Edge server</h2>
+<p class="cn-card-text">The server whose proxy answers the custom domains. Point their DNS at it.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/edge')">
-<label class="ui-label">Served from<select class="ui-field ui-select" data-bind:edge_server>
+<div class="cn-card-body">
+<form class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/edge')">
+<div data-ui="select" class="cn-field">
+<label for="edge_server" class="cn-label">Served from</label>
+<div class="cn-select">
+<select id="edge_server" name="edge_server" class="cn-input" data-bind:edge_server>
 <option value="">edge-fra (where it runs)</option>
 <option value="1">local</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <p class="text-xs text-muted-foreground">Another server needs Traefik on both and a private address on edge-fra: the edge sends requests to it over that address, to a port bound to nothing else. Saving redeploys the application.</p>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial_edge: ''}" data-effect="$_initial_edge === '' &amp;&amp; ($_initial_edge = {edge_server: $edge_server})" data-attr:data-dirty="$_initial_edge !== '' &amp;&amp; ($edge_server !== $_initial_edge.edge_server)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_edge === '' ? 0 : [$edge_server !== $_initial_edge.edge_server].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_edge_error" data-text="$_edge_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$edge_server]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_edge_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_edge_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$edge_server = $_initial_edge.edge_server; $_edge_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_edge_busy" data-attr:disabled="$_edge_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$edge_server] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_edge_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_edge_busy" data-attr:disabled="$_edge_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
 </div>
 </div>
-<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="promote-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
-<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+<h2 id="promote-dialog-title" class="cn-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="cn-dialog-text">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="promote-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
-</form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
-<div class="ui-dialog-head">
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="promote-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
-<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+<h2 id="promote-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="move-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="cn-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="cn-dialog-text">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="move-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Close</button>
-</form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
-<div class="ui-dialog-head">
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="move-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Close</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+<h2 id="move-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="deploy-dialog" closedby="any" aria-labelledby="deploy-dialog-title" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="cn-dialog-title">Deploy this application?</h2>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="deploy-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
-</form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
-<use href="/static/icons.svg?v=HASH#rocket">
-</use>
-</svg>Deploy</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
-<div class="ui-dialog-head">
-<div>
-<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
-<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
-</div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="deploy-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />
+<path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z" />
+<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05" />
 </svg>
+<span>Deploy</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="deploy-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
+</div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="rollback-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="cn-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="cn-dialog-text">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="rollback-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
-</form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="rollback-dialog" class="cn-button cn-button-secondary" autofocus>
+<span>Keep the current build</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">
+<span>Roll back</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+<h2 id="rollback-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="ui-label">
-<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type preview to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
-</form>
-<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'">
+<span>Delete anyway</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…">
+<span>Delete application</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </main>

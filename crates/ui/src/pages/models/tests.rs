@@ -908,7 +908,7 @@ async fn the_model_page_has_a_monitoring_section_that_pauses_when_hidden(db: PgP
 
 	let (status, page) = s.get(&format!("{url}?tab=monitoring")).await;
 	assert_eq!(status, StatusCode::OK);
-	assert_contains(&page, "aria-current=\"page\">Monitoring");
+	assert_contains(&page, "aria-current=\"page\" class=\"cn-tab\">Monitoring");
 	assert_contains(&page, "id=\"metrics-title\"");
 	for range in ["range=1h", "range=24h", "range=7d"] {
 		assert_contains(&page, range);
@@ -1139,11 +1139,11 @@ async fn a_read_only_member_sees_no_actions_and_forged_posts_fail(db: PgPool) {
 	)
 	.await;
 	assert_contains(&body, "Qwen3 4B");
-	assert_not_contains(&body, "Download</button>");
+	assert_not_contains(&body, "Download</span></button>");
 	let (_, owner_setup) = s
 		.get(&format!("/teams/{}/models/catalog/qwen3-4b", s.team))
 		.await;
-	assert_contains(&owner_setup, "Download</button>");
+	assert_contains(&owner_setup, "Download</span></button>");
 	// The dialog's content is withheld the same way.
 	let (_, _, dialog) = get_html(
 		&s.app,
@@ -1152,7 +1152,7 @@ async fn a_read_only_member_sees_no_actions_and_forged_posts_fail(db: PgPool) {
 	)
 	.await;
 	assert_contains(&dialog, "setup-body");
-	assert_not_contains(&dialog, "Download</button>");
+	assert_not_contains(&dialog, "Download</span></button>");
 	let (_, _, settings) = get_html(
 		&s.app,
 		&format!("/teams/{}/models/settings", s.team),
@@ -1282,7 +1282,7 @@ async fn the_create_dialog_is_one_stepped_form_and_the_page_is_its_fallback(db: 
 	assert_contains(&dialog, "step: 3");
 	assert_contains(&dialog, "data-attr:aria-current");
 	assert_contains(&dialog, "Set up Qwen3 4B");
-	assert_contains(&dialog, "Download</button>");
+	assert_contains(&dialog, "Download</span></button>");
 	assert_contains(&dialog, "showModal()");
 	// Changing the server asks for the recipe step again with the new server.
 	assert_contains(&dialog, "dialog=1&amp;step=3");

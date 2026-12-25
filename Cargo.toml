@@ -24,7 +24,7 @@ strip = true
 panic = "abort"
 
 [workspace.package]
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 authors = ["chikof"]
 license = "AGPL-3.0-or-later"
@@ -67,6 +67,9 @@ dirs = "=7.0.0"
 maud = { version = "=0.27.0", features = ["axum"] }
 datastar = { version = "=0.4.3", features = ["axum"] }
 encre-css = "=0.21.1"
+# Path while the library grows here; the pinned git revision in the last commit.
+chadcn = { git = "https://github.com/podoes/chadcn", rev = "c9c5d5dafe82ea31a3ef06f12a8ce39b00e86b07" }
+chadcn-components = { git = "https://github.com/podoes/chadcn", rev = "c9c5d5dafe82ea31a3ef06f12a8ce39b00e86b07" }
 futures-util = "=0.3.34"
 tempfile = "=3.27.0"
 rustix = { version = "=1.1.6", default-features = false, features = ["std", "process", "fs"] }

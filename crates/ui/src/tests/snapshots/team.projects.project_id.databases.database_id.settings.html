@@ -1,4 +1,5 @@
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{&quot;_acting&quot;:false,&quot;_action_error&quot;:&quot;&quot;,&quot;_close&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_delete_label&quot;:&quot;&quot;,&quot;_dialog_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_pitr_error&quot;:&quot;&quot;,&quot;_restore_label&quot;:&quot;&quot;,&quot;_reveal_error&quot;:&quot;&quot;,&quot;backup_id&quot;:&quot;&quot;,&quot;backup_keep&quot;:&quot;7&quot;,&quot;backup_schedule&quot;:&quot;0 3 * * *&quot;,&quot;backup_target_id&quot;:&quot;1&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;1024&quot;,&quot;pitr_base_schedule&quot;:&quot;0 3 * * *&quot;,&quot;pitr_enabled&quot;:false,&quot;pitr_name&quot;:&quot;&quot;,&quot;pitr_time&quot;:&quot;&quot;,&quot;public_port&quot;:&quot;15432&quot;,&quot;purge&quot;:false,&quot;restore_id&quot;:&quot;&quot;}">
 <div id="db-header" class="flex flex-col gap-5">
 <div class="ui-head ui-reshead">
@@ -9,11 +10,7 @@
 <p class="ui-reshead-kind">Database · PostgreSQL 17</p>
 <div class="ui-reshead-title">
 <h1>orders</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span class="ui-head-ref">podkit-db-1:5432</span>
@@ -21,63 +18,75 @@
 </div>
 </div>
 <div class="ui-app-actions ui-app-compact">
-<button type="button" class="ui-button ui-button-outline ui-app-secondary" data-on:click="@post('/teams/1/projects/1/databases/1/restart')" data-busy-label="Restarting…" data-indicator:_acting data-attr:disabled="$_acting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
-</svg>Restart</button>
-<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/databases/1/terminal">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
-<use href="/static/icons.svg?v=HASH#terminal">
-</use>
-</svg>Open console</a>
-<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for orders" command="toggle-popover" commandfor="db-menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary ui-app-secondary" data-on:click="@post('/teams/1/projects/1/databases/1/restart')" data-busy-label="Restarting…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
+</svg>
+<span>Restart</span>
+</button>
+<a data-ui="button" href="/teams/1/projects/1/databases/1/terminal" class="cn-button cn-button-secondary ui-app-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 19h8" />
+<path d="m4 17 6-6-6-6" />
+</svg>
+<span>Open console</span>
+</a>
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="db-menu-trigger" popovertarget="db-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for orders" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1" />
+<circle cx="19" cy="12" r="1" />
+<circle cx="5" cy="12" r="1" />
 </svg>
 </button>
-<div id="db-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
-<div class="ui-menu-label">Database</div>
-<a class="ui-menu-item ui-app-collapsed" href="/teams/1/projects/1/databases/1/terminal">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
-<use href="/static/icons.svg?v=HASH#terminal">
-</use>
+<div id="db-menu" role="menu" aria-labelledby="db-menu-trigger" popover="auto" class="cn-menu">
+<div class="cn-menu-heading" role="presentation">Database</div>
+<a role="menuitem" tabindex="-1" href="/teams/1/projects/1/databases/1/terminal" class="cn-menu-item ui-app-collapsed">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 19h8" />
+<path d="m4 17 6-6-6-6" />
 </svg>Open console</a>
-<button type="button" class="ui-menu-item ui-app-collapsed" data-on:click="@post('/teams/1/projects/1/databases/1/restart')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
+<button type="button" role="menuitem" tabindex="-1" class="cn-menu-item ui-app-collapsed" data-on:click="@post('/teams/1/projects/1/databases/1/restart')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
 </svg>Restart</button>
-<button type="button" class="ui-menu-item ui-menu-item-danger" data-on:click="@post('/teams/1/projects/1/databases/1/stop')" data-attr:disabled="$_acting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
-<use href="/static/icons.svg?v=HASH#square">
-</use>
+<button type="button" role="menuitem" tabindex="-1" class="cn-menu-item cn-menu-danger" data-on:click="@post('/teams/1/projects/1/databases/1/stop')" data-attr:disabled="$_acting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="18" height="18" x="3" y="3" rx="2" />
 </svg>Stop</button>
-<hr>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<div class="cn-menu-line" role="separator">
+</div>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="delete-dialog" class="cn-menu-item cn-menu-danger" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>Delete</button>
 </div>
 </div>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <div id="db-redeploy">
 </div>
-<nav aria-label="Database sections" class="ui-tabs">
-<a href="/teams/1/projects/1/databases/1" class="ui-tab">Overview</a>
-<a href="/teams/1/projects/1/databases/1/data" class="ui-tab">Data</a>
-<a href="/teams/1/projects/1/databases/1/backups" class="ui-tab">Backups</a>
-<a href="/teams/1/projects/1/databases/1/upgrade" class="ui-tab">Upgrade</a>
-<a href="/teams/1/projects/1/databases/1/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/databases/1/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/databases/1/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+<nav data-ui="link-tabs" aria-label="Database sections" class="cn-tabs">
+<a href="/teams/1/projects/1/databases/1" class="cn-tab">Overview</a>
+<a href="/teams/1/projects/1/databases/1/data" class="cn-tab">Data</a>
+<a href="/teams/1/projects/1/databases/1/backups" class="cn-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/1/upgrade" class="cn-tab">Upgrade</a>
+<a href="/teams/1/projects/1/databases/1/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/1/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/1/settings" aria-current="page" class="cn-tab">Settings</a>
 </nav>
 <nav class="ui-range ui-subnav" aria-label="Database settings">
 <a class="ui-range-link" href="/teams/1/projects/1/databases/1/settings" aria-current="page">General</a>
@@ -88,47 +97,67 @@
 <a class="ui-range-link" href="/teams/1/projects/1/databases/1/advanced">Advanced</a>
 </nav>
 <div class="ui-two">
-<form data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/databases/1/settings')">
-<div class="ui-card">
-<div class="ui-card-h">
+<form method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/databases/1/settings')">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Network and limits</h2>
-<p class="ui-card-sub">Changing the public port or a limit recreates the container; its data is kept.</p>
+<h2 class="cn-card-title">Network and limits</h2>
+<p class="cn-card-text">Changing the public port or a limit recreates the container; its data is kept.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<label class="ui-label">Public port<input class="ui-field" type="text" inputmode="numeric" placeholder="Not published" data-bind:public_port>
-<span class="ui-hint">Publishes the database on the server's host, 1024 to 65535. Leave empty to keep it reachable only by your applications.</span>
-</label>
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<div data-ui="input" class="cn-field">
+<label for="public_port" class="cn-label">Public port</label>
+<input id="public_port" name="public_port" type="text" placeholder="Not published" aria-describedby="public_port-help" class="cn-input" inputmode="numeric" data-bind="public_port">
+<p id="public_port-help" class="cn-help">Publishes the database on the server's host, 1024 to 65535. Leave empty to keep it reachable only by your applications.</p>
+</div>
 <div class="ui-pair">
-<label class="ui-label">Memory limit in MB<input class="ui-field" type="text" inputmode="numeric" placeholder="No limit" data-bind:memory_limit_mb>
-</label>
-<label class="ui-label">CPU limit in cores<input class="ui-field" type="text" inputmode="decimal" placeholder="No limit" data-bind:cpu_limit>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="memory_limit_mb" class="cn-label">Memory limit in MB</label>
+<input id="memory_limit_mb" name="memory_limit_mb" type="text" placeholder="No limit" class="cn-input" inputmode="numeric" data-bind="memory_limit_mb">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="cpu_limit" class="cn-label">CPU limit in cores</label>
+<input id="cpu_limit" name="cpu_limit" type="text" placeholder="No limit" class="cn-input" inputmode="decimal" data-bind:cpu_limit>
 </div>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {public_port: $public_port, memory_limit_mb: $memory_limit_mb, cpu_limit: $cpu_limit})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($public_port !== $_initial.public_port || $memory_limit_mb !== $_initial.memory_limit_mb || $cpu_limit !== $_initial.cpu_limit)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$public_port !== $_initial.public_port, $memory_limit_mb !== $_initial.memory_limit_mb, $cpu_limit !== $_initial.cpu_limit].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</div>
+</div>
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$public_port, $memory_limit_mb, $cpu_limit]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$public_port = $_initial.public_port; $memory_limit_mb = $_initial.memory_limit_mb; $cpu_limit = $_initial.cpu_limit; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$public_port, $memory_limit_mb, $cpu_limit] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Details</h2>
+<h2 class="cn-card-title">Details</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-facts ui-facts-col">
 <div>
 <dt>Engine</dt>
@@ -158,49 +187,71 @@
 </div>
 </div>
 </div>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this database?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the database's container.</p>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this database?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the database's container.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">podkit forgets its backups and restore drills, so they can no longer be restored from here. The files already in the destination stay there.</p>
-<label class="ui-label">
-<span class="leading-normal">Type <strong class="font-mono break-all">orders</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
-</label>
-<label class="flex cursor-pointer items-center gap-2 text-sm">
-<input type="checkbox" class="ui-checkbox" data-bind:purge>Also delete the data</label>
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type orders to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="purge" name="purge" type="checkbox" class="cn-checkbox" data-bind:purge>
+<div class="cn-toggle-text">
+<label for="purge" class="cn-label">Also delete the data</label>
+</div>
+</div>
+</div>
 <p class="text-sm text-destructive" data-show="$purge" style="display: none">The data volume is deleted too. This can't be undone.</p>
 <p class="text-sm text-muted-foreground" data-show="!$purge">Without this, the data volume stays on the server.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
-</form>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'orders'" disabled>Delete database</button>
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'orders'">
+<span>Delete database</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </main>
 <!-- viewer: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{&quot;_acting&quot;:false,&quot;_action_error&quot;:&quot;&quot;,&quot;_close&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_delete_label&quot;:&quot;&quot;,&quot;_dialog_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_pitr_error&quot;:&quot;&quot;,&quot;_restore_label&quot;:&quot;&quot;,&quot;_reveal_error&quot;:&quot;&quot;,&quot;backup_id&quot;:&quot;&quot;,&quot;backup_keep&quot;:&quot;7&quot;,&quot;backup_schedule&quot;:&quot;0 3 * * *&quot;,&quot;backup_target_id&quot;:&quot;1&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;1024&quot;,&quot;pitr_base_schedule&quot;:&quot;0 3 * * *&quot;,&quot;pitr_enabled&quot;:false,&quot;pitr_name&quot;:&quot;&quot;,&quot;pitr_time&quot;:&quot;&quot;,&quot;public_port&quot;:&quot;15432&quot;,&quot;purge&quot;:false,&quot;restore_id&quot;:&quot;&quot;}">
 <div id="db-header" class="flex flex-col gap-5">
 <div class="ui-head ui-reshead">
@@ -211,11 +262,7 @@
 <p class="ui-reshead-kind">Database · PostgreSQL 17</p>
 <div class="ui-reshead-title">
 <h1>orders</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>local</span>
@@ -224,19 +271,19 @@
 <div class="ui-app-actions ui-app-compact">
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <div id="db-redeploy">
 </div>
-<nav aria-label="Database sections" class="ui-tabs">
-<a href="/teams/1/projects/1/databases/1" class="ui-tab">Overview</a>
-<a href="/teams/1/projects/1/databases/1/data" class="ui-tab">Data</a>
-<a href="/teams/1/projects/1/databases/1/backups" class="ui-tab">Backups</a>
-<a href="/teams/1/projects/1/databases/1/upgrade" class="ui-tab">Upgrade</a>
-<a href="/teams/1/projects/1/databases/1/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/databases/1/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/databases/1/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+<nav data-ui="link-tabs" aria-label="Database sections" class="cn-tabs">
+<a href="/teams/1/projects/1/databases/1" class="cn-tab">Overview</a>
+<a href="/teams/1/projects/1/databases/1/data" class="cn-tab">Data</a>
+<a href="/teams/1/projects/1/databases/1/backups" class="cn-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/1/upgrade" class="cn-tab">Upgrade</a>
+<a href="/teams/1/projects/1/databases/1/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/1/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/1/settings" aria-current="page" class="cn-tab">Settings</a>
 </nav>
 <nav class="ui-range ui-subnav" aria-label="Database settings">
 <a class="ui-range-link" href="/teams/1/projects/1/databases/1/settings" aria-current="page">General</a>
@@ -244,13 +291,13 @@
 <a class="ui-range-link" href="/teams/1/projects/1/databases/1/security">Security</a>
 <a class="ui-range-link" href="/teams/1/projects/1/databases/1/quadlet">Quadlet</a>
 </nav>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Details</h2>
+<h2 class="cn-card-title">Details</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-facts ui-facts-col">
 <div>
 <dt>Engine</dt>
@@ -280,9 +327,11 @@
 </div>
 </div>
 </div>
+</div>
 </main>
 <!-- database_id 2: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{&quot;_acting&quot;:false,&quot;_action_error&quot;:&quot;&quot;,&quot;_close&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_delete_label&quot;:&quot;&quot;,&quot;_dialog_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_pitr_error&quot;:&quot;&quot;,&quot;_restore_label&quot;:&quot;&quot;,&quot;_reveal_error&quot;:&quot;&quot;,&quot;backup_id&quot;:&quot;&quot;,&quot;backup_keep&quot;:&quot;7&quot;,&quot;backup_schedule&quot;:&quot;&quot;,&quot;backup_target_id&quot;:&quot;&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;&quot;,&quot;pitr_base_schedule&quot;:&quot;0 3 * * *&quot;,&quot;pitr_enabled&quot;:false,&quot;pitr_name&quot;:&quot;&quot;,&quot;pitr_time&quot;:&quot;&quot;,&quot;public_port&quot;:&quot;&quot;,&quot;purge&quot;:false,&quot;restore_id&quot;:&quot;&quot;}">
 <div id="db-header" class="flex flex-col gap-5">
 <div class="ui-head ui-reshead">
@@ -293,11 +342,7 @@
 <p class="ui-reshead-kind">Database · Redis 8</p>
 <div class="ui-reshead-title">
 <h1>cache</h1>
-<span class="ui-badge" data-status="stopped">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Stopped</span>
-</span>
+<span data-ui="badge" class="cn-badge" data-status="stopped">Stopped</span>
 </div>
 <div class="ui-head-sub">
 <span class="ui-head-ref">podkit-db-2:6379</span>
@@ -305,41 +350,47 @@
 </div>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/databases/2/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
-<use href="/static/icons.svg?v=HASH#play">
-</use>
-</svg>Start</button>
-<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for cache" command="toggle-popover" commandfor="db-menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/databases/2/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+</svg>
+<span>Start</span>
+</button>
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="db-menu-trigger" popovertarget="db-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for cache" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1" />
+<circle cx="19" cy="12" r="1" />
+<circle cx="5" cy="12" r="1" />
 </svg>
 </button>
-<div id="db-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
-<div class="ui-menu-label">Database</div>
-<hr>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<div id="db-menu" role="menu" aria-labelledby="db-menu-trigger" popover="auto" class="cn-menu">
+<div class="cn-menu-heading" role="presentation">Database</div>
+<div class="cn-menu-line" role="separator">
+</div>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="delete-dialog" class="cn-menu-item cn-menu-danger" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>Delete</button>
 </div>
 </div>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <div id="db-redeploy">
 </div>
-<nav aria-label="Database sections" class="ui-tabs">
-<a href="/teams/1/projects/1/databases/2" class="ui-tab">Overview</a>
-<a href="/teams/1/projects/1/databases/2/backups" class="ui-tab">Backups</a>
-<a href="/teams/1/projects/1/databases/2/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/databases/2/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/databases/2/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+<nav data-ui="link-tabs" aria-label="Database sections" class="cn-tabs">
+<a href="/teams/1/projects/1/databases/2" class="cn-tab">Overview</a>
+<a href="/teams/1/projects/1/databases/2/backups" class="cn-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/2/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/2/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/2/settings" aria-current="page" class="cn-tab">Settings</a>
 </nav>
 <nav class="ui-range ui-subnav" aria-label="Database settings">
 <a class="ui-range-link" href="/teams/1/projects/1/databases/2/settings" aria-current="page">General</a>
@@ -350,47 +401,67 @@
 <a class="ui-range-link" href="/teams/1/projects/1/databases/2/advanced">Advanced</a>
 </nav>
 <div class="ui-two">
-<form data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/databases/2/settings')">
-<div class="ui-card">
-<div class="ui-card-h">
+<form method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/databases/2/settings')">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Network and limits</h2>
-<p class="ui-card-sub">Changing the public port or a limit recreates the container; its data is kept.</p>
+<h2 class="cn-card-title">Network and limits</h2>
+<p class="cn-card-text">Changing the public port or a limit recreates the container; its data is kept.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<label class="ui-label">Public port<input class="ui-field" type="text" inputmode="numeric" placeholder="Not published" data-bind:public_port>
-<span class="ui-hint">Publishes the database on the server's host, 1024 to 65535. Leave empty to keep it reachable only by your applications.</span>
-</label>
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<div data-ui="input" class="cn-field">
+<label for="public_port" class="cn-label">Public port</label>
+<input id="public_port" name="public_port" type="text" placeholder="Not published" aria-describedby="public_port-help" class="cn-input" inputmode="numeric" data-bind="public_port">
+<p id="public_port-help" class="cn-help">Publishes the database on the server's host, 1024 to 65535. Leave empty to keep it reachable only by your applications.</p>
+</div>
 <div class="ui-pair">
-<label class="ui-label">Memory limit in MB<input class="ui-field" type="text" inputmode="numeric" placeholder="No limit" data-bind:memory_limit_mb>
-</label>
-<label class="ui-label">CPU limit in cores<input class="ui-field" type="text" inputmode="decimal" placeholder="No limit" data-bind:cpu_limit>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="memory_limit_mb" class="cn-label">Memory limit in MB</label>
+<input id="memory_limit_mb" name="memory_limit_mb" type="text" placeholder="No limit" class="cn-input" inputmode="numeric" data-bind="memory_limit_mb">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="cpu_limit" class="cn-label">CPU limit in cores</label>
+<input id="cpu_limit" name="cpu_limit" type="text" placeholder="No limit" class="cn-input" inputmode="decimal" data-bind:cpu_limit>
 </div>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {public_port: $public_port, memory_limit_mb: $memory_limit_mb, cpu_limit: $cpu_limit})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($public_port !== $_initial.public_port || $memory_limit_mb !== $_initial.memory_limit_mb || $cpu_limit !== $_initial.cpu_limit)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$public_port !== $_initial.public_port, $memory_limit_mb !== $_initial.memory_limit_mb, $cpu_limit !== $_initial.cpu_limit].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</div>
+</div>
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$public_port, $memory_limit_mb, $cpu_limit]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$public_port = $_initial.public_port; $memory_limit_mb = $_initial.memory_limit_mb; $cpu_limit = $_initial.cpu_limit; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$public_port, $memory_limit_mb, $cpu_limit] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Details</h2>
+<h2 class="cn-card-title">Details</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-facts ui-facts-col">
 <div>
 <dt>Engine</dt>
@@ -420,49 +491,71 @@
 </div>
 </div>
 </div>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this database?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the database's container.</p>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this database?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the database's container.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">podkit forgets its backups and restore drills, so they can no longer be restored from here. The files already in the destination stay there.</p>
-<label class="ui-label">
-<span class="leading-normal">Type <strong class="font-mono break-all">cache</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
-</label>
-<label class="flex cursor-pointer items-center gap-2 text-sm">
-<input type="checkbox" class="ui-checkbox" data-bind:purge>Also delete the data</label>
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type cache to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="purge" name="purge" type="checkbox" class="cn-checkbox" data-bind:purge>
+<div class="cn-toggle-text">
+<label for="purge" class="cn-label">Also delete the data</label>
+</div>
+</div>
+</div>
 <p class="text-sm text-destructive" data-show="$purge" style="display: none">The data volume is deleted too. This can't be undone.</p>
 <p class="text-sm text-muted-foreground" data-show="!$purge">Without this, the data volume stays on the server.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
-</form>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'cache'" disabled>Delete database</button>
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'cache'">
+<span>Delete database</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </main>
 <!-- database_id 3: 200 -->
-<main id="main" tabindex="-1" class="ui-page">
+<main id="main" tabindex="-1" class="cn-shell-content">
+<div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{&quot;_acting&quot;:false,&quot;_action_error&quot;:&quot;&quot;,&quot;_close&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_delete_label&quot;:&quot;&quot;,&quot;_dialog_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_pitr_error&quot;:&quot;&quot;,&quot;_restore_label&quot;:&quot;&quot;,&quot;_reveal_error&quot;:&quot;&quot;,&quot;backup_id&quot;:&quot;&quot;,&quot;backup_keep&quot;:&quot;7&quot;,&quot;backup_schedule&quot;:&quot;&quot;,&quot;backup_target_id&quot;:&quot;&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;&quot;,&quot;pitr_base_schedule&quot;:&quot;0 3 * * *&quot;,&quot;pitr_enabled&quot;:false,&quot;pitr_name&quot;:&quot;&quot;,&quot;pitr_time&quot;:&quot;&quot;,&quot;public_port&quot;:&quot;&quot;,&quot;purge&quot;:false,&quot;restore_id&quot;:&quot;&quot;}">
 <div id="db-header" class="flex flex-col gap-5">
 <div class="ui-head ui-reshead">
@@ -473,11 +566,7 @@
 <p class="ui-reshead-kind">Database · MySQL 8.4</p>
 <div class="ui-reshead-title">
 <h1>legacy</h1>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </div>
 <div class="ui-head-sub">
 <span class="ui-head-ref">podkit-db-3:3306</span>
@@ -492,42 +581,48 @@
 </p>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/databases/3/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
-<use href="/static/icons.svg?v=HASH#play">
-</use>
-</svg>Start</button>
-<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for legacy" command="toggle-popover" commandfor="db-menu">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/databases/3/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+</svg>
+<span>Start</span>
+</button>
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="db-menu-trigger" popovertarget="db-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for legacy" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1" />
+<circle cx="19" cy="12" r="1" />
+<circle cx="5" cy="12" r="1" />
 </svg>
 </button>
-<div id="db-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
-<div class="ui-menu-label">Database</div>
-<hr>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<div id="db-menu" role="menu" aria-labelledby="db-menu-trigger" popover="auto" class="cn-menu">
+<div class="cn-menu-heading" role="presentation">Database</div>
+<div class="cn-menu-line" role="separator">
+</div>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="delete-dialog" class="cn-menu-item cn-menu-danger" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>Delete</button>
 </div>
 </div>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 <div id="db-redeploy">
 </div>
-<nav aria-label="Database sections" class="ui-tabs">
-<a href="/teams/1/projects/1/databases/3" class="ui-tab">Overview</a>
-<a href="/teams/1/projects/1/databases/3/data" class="ui-tab">Data</a>
-<a href="/teams/1/projects/1/databases/3/backups" class="ui-tab">Backups</a>
-<a href="/teams/1/projects/1/databases/3/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/databases/3/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/databases/3/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+<nav data-ui="link-tabs" aria-label="Database sections" class="cn-tabs">
+<a href="/teams/1/projects/1/databases/3" class="cn-tab">Overview</a>
+<a href="/teams/1/projects/1/databases/3/data" class="cn-tab">Data</a>
+<a href="/teams/1/projects/1/databases/3/backups" class="cn-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/3/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/3/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/3/settings" aria-current="page" class="cn-tab">Settings</a>
 </nav>
 <nav class="ui-range ui-subnav" aria-label="Database settings">
 <a class="ui-range-link" href="/teams/1/projects/1/databases/3/settings" aria-current="page">General</a>
@@ -538,47 +633,67 @@
 <a class="ui-range-link" href="/teams/1/projects/1/databases/3/advanced">Advanced</a>
 </nav>
 <div class="ui-two">
-<form data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/databases/3/settings')">
-<div class="ui-card">
-<div class="ui-card-h">
+<form method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/databases/3/settings')">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Network and limits</h2>
-<p class="ui-card-sub">Changing the public port or a limit recreates the container; its data is kept.</p>
+<h2 class="cn-card-title">Network and limits</h2>
+<p class="cn-card-text">Changing the public port or a limit recreates the container; its data is kept.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<label class="ui-label">Public port<input class="ui-field" type="text" inputmode="numeric" placeholder="Not published" data-bind:public_port>
-<span class="ui-hint">Publishes the database on the server's host, 1024 to 65535. Leave empty to keep it reachable only by your applications.</span>
-</label>
+<div class="cn-card-body">
+<div class="flex flex-col gap-4">
+<div data-ui="input" class="cn-field">
+<label for="public_port" class="cn-label">Public port</label>
+<input id="public_port" name="public_port" type="text" placeholder="Not published" aria-describedby="public_port-help" class="cn-input" inputmode="numeric" data-bind="public_port">
+<p id="public_port-help" class="cn-help">Publishes the database on the server's host, 1024 to 65535. Leave empty to keep it reachable only by your applications.</p>
+</div>
 <div class="ui-pair">
-<label class="ui-label">Memory limit in MB<input class="ui-field" type="text" inputmode="numeric" placeholder="No limit" data-bind:memory_limit_mb>
-</label>
-<label class="ui-label">CPU limit in cores<input class="ui-field" type="text" inputmode="decimal" placeholder="No limit" data-bind:cpu_limit>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="memory_limit_mb" class="cn-label">Memory limit in MB</label>
+<input id="memory_limit_mb" name="memory_limit_mb" type="text" placeholder="No limit" class="cn-input" inputmode="numeric" data-bind="memory_limit_mb">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="cpu_limit" class="cn-label">CPU limit in cores</label>
+<input id="cpu_limit" name="cpu_limit" type="text" placeholder="No limit" class="cn-input" inputmode="decimal" data-bind:cpu_limit>
 </div>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {public_port: $public_port, memory_limit_mb: $memory_limit_mb, cpu_limit: $cpu_limit})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($public_port !== $_initial.public_port || $memory_limit_mb !== $_initial.memory_limit_mb || $cpu_limit !== $_initial.cpu_limit)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$public_port !== $_initial.public_port, $memory_limit_mb !== $_initial.memory_limit_mb, $cpu_limit !== $_initial.cpu_limit].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</div>
+</div>
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$public_port, $memory_limit_mb, $cpu_limit]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$public_port = $_initial.public_port; $memory_limit_mb = $_initial.memory_limit_mb; $cpu_limit = $_initial.cpu_limit; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$public_port, $memory_limit_mb, $cpu_limit] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
-<div class="ui-card">
-<div class="ui-card-h">
+<div data-ui="card" class="cn-card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Details</h2>
+<h2 class="cn-card-title">Details</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-facts ui-facts-col">
 <div>
 <dt>Engine</dt>
@@ -608,44 +723,65 @@
 </div>
 </div>
 </div>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this database?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the database's container.</p>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this database?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the database's container.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">podkit forgets its backups and restore drills, so they can no longer be restored from here. The files already in the destination stay there.</p>
-<label class="ui-label">
-<span class="leading-normal">Type <strong class="font-mono break-all">legacy</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
-</label>
-<label class="flex cursor-pointer items-center gap-2 text-sm">
-<input type="checkbox" class="ui-checkbox" data-bind:purge>Also delete the data</label>
+<div data-ui="input" class="cn-field">
+<label for="delete-confirm" class="cn-label">Type legacy to confirm</label>
+<input id="delete-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="purge" name="purge" type="checkbox" class="cn-checkbox" data-bind:purge>
+<div class="cn-toggle-text">
+<label for="purge" class="cn-label">Also delete the data</label>
+</div>
+</div>
+</div>
 <p class="text-sm text-destructive" data-show="$purge" style="display: none">The data volume is deleted too. This can't be undone.</p>
 <p class="text-sm text-muted-foreground" data-show="!$purge">Without this, the data volume stays on the server.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
-<form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
-</form>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'legacy'" disabled>Delete database</button>
+<footer class="cn-dialog-foot">
+<button data-ui="button" type="button" command="close" commandfor="delete-dialog" class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" disabled class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'legacy'">
+<span>Delete database</span>
+</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
+</div>
 </div>
 </main>

@@ -4,11 +4,14 @@ use axum::Router;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::field::Input;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 
-use crate::components::{BUTTON, INPUT, LABEL, card, card_content};
 use crate::extract::UiUser;
 use crate::layout::{self, form_error};
 use crate::{error, shell, sse};
@@ -44,6 +47,37 @@ pub async fn no_team_page(s: &AppState, user: &UiUser) -> Response {
 
 /// The create-team form, as a page body.
 fn create_form(intro: &str) -> Markup {
+	let form = html! {
+		form class="ui-auth-form" method="post" "data-on:submit"="evt.preventDefault(); @post('/teams/new')" {
+			(Input::new(Label("Name"), "name")
+				.id("team-name")
+				.autocomplete("off")
+				.required()
+				.attr("maxlength", 60)
+				.flag("autofocus")
+				.flag("data-bind:name")
+				.attr("data-effect", SLUG_FROM_NAME))
+			(Input::new(Label("Slug"), "slug")
+				.id("team-slug")
+				.autocomplete("off")
+				.placeholder("my-team")
+				.required()
+				.help("Lower-case letters, digits and dashes. It is filled in from the name until you change it.")
+				.class("font-mono")
+				.attr("maxlength", 60)
+				.attr("pattern", "[a-z0-9]([a-z0-9\\-]*[a-z0-9])?")
+				.flag("data-bind:slug")
+				.attr("data-on:input", "$_slugEdited = true"))
+			(form_error())
+			div class="ui-form-actions" {
+				(Button::new("Create team")
+					.variant(Variant::Primary)
+					.submit()
+					.flag("data-indicator:_busy")
+					.attr("data-attr:disabled", "$_busy"))
+			}
+		}
+	};
 	html! {
 		div class="ui-create-team" data-signals="{name: '', slug: '', _slugEdited: false, _error: ''}" {
 			header class="ui-page-head" {
@@ -52,25 +86,7 @@ fn create_form(intro: &str) -> Markup {
 					p class="ui-lede" { (intro) }
 				}
 			}
-			(card(&html! {
-				(card_content(&html! {
-					form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/teams/new')" {
-						div class="ui-field-group" {
-							label class=(LABEL) for="team-name" { "Name" }
-							input id="team-name" class=(INPUT) type="text" required maxlength="60" autofocus autocomplete="off" "data-bind:name" "data-effect"=(SLUG_FROM_NAME);
-						}
-						div class="ui-field-group" {
-							label class=(LABEL) for="team-slug" { "Slug" }
-							input id="team-slug" class={ (INPUT) " font-mono" } type="text" required maxlength="60" pattern="[a-z0-9]([a-z0-9\\-]*[a-z0-9])?" placeholder="my-team" autocomplete="off" "data-bind:slug" "data-on:input"="$_slugEdited = true";
-							p class="ui-hint" { "Lower-case letters, digits and dashes. It is filled in from the name until you change it." }
-						}
-						(form_error())
-						div class="ui-form-actions" {
-							button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create team" }
-						}
-					}
-				}))
-			}))
+			(Card::new().body(form))
 		}
 	}
 }

@@ -10,22 +10,25 @@ data: elements <div id="move-body" class="flex flex-col gap-4">
 <dd>1</dd>
 </div>
 </dl>
-<label class="flex flex-col gap-2 text-sm">Copy the volume data through<select class="ui-field ui-select" data-bind:move_backup>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="move_backup" class="cn-label">Copy the volume data through</label>
+<div class="cn-select">
+<select id="move_backup" name="move_backup" aria-describedby="move_backup-help" class="cn-input" data-bind:move_backup>
 <option value="">Pick a destination</option>
 <option value="1">offsite</option>
 </select>
-<span class="ui-hint">The application is stopped, each volume archived there and restored on the new server, and it is started there.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="move_backup-help" class="cn-help">The application is stopped, each volume archived there and restored on the new server, and it is started there.</p>
+</div>
 <ul class="flex flex-col gap-2" aria-label="Servers to move to">
 <li class="flex flex-col gap-2 rounded-[length:var(--r-md)] border border-border px-4 py-3">
 <div class="flex flex-wrap items-center justify-between gap-3">
 <div class="flex min-w-0 items-center gap-2">
 <span class="text-sm font-medium">edge-fra</span>
-<span class="ui-tag ui-tag-danger">Unreachable</span>
+<span class="cn-badge cn-badge-danger cn-badge-plain">Unreachable</span>
 </div>
 </div>
 <ul class="flex flex-col gap-1" aria-label="Why not edge-fra">
@@ -39,7 +42,7 @@ data: elements <div id="move-body" class="flex flex-col gap-4">
 <div class="flex flex-wrap items-center justify-between gap-3">
 <div class="flex min-w-0 items-center gap-2">
 <span class="text-sm font-medium">new-box</span>
-<span class="ui-tag ui-tag-progress">Pending</span>
+<span class="cn-badge cn-badge-warning cn-badge-plain">Pending</span>
 </div>
 </div>
 <ul class="flex flex-col gap-1" aria-label="Why not new-box">
@@ -74,7 +77,7 @@ data: elements <div id="move-body" class="flex flex-col gap-4">
 <div class="flex flex-wrap items-center justify-between gap-3">
 <div class="flex min-w-0 items-center gap-2">
 <span class="text-sm font-medium">edge-fra</span>
-<span class="ui-tag ui-tag-danger">Unreachable</span>
+<span class="cn-badge cn-badge-danger cn-badge-plain">Unreachable</span>
 </div>
 </div>
 <ul class="flex flex-col gap-1" aria-label="Why not edge-fra">
@@ -85,7 +88,7 @@ data: elements <div id="move-body" class="flex flex-col gap-4">
 <div class="flex flex-wrap items-center justify-between gap-3">
 <div class="flex min-w-0 items-center gap-2">
 <span class="text-sm font-medium">new-box</span>
-<span class="ui-tag ui-tag-progress">Pending</span>
+<span class="cn-badge cn-badge-warning cn-badge-plain">Pending</span>
 </div>
 </div>
 <ul class="flex flex-col gap-1" aria-label="Why not new-box">
@@ -117,7 +120,7 @@ data: elements <div id="move-body" class="flex flex-col gap-4">
 <div class="flex flex-wrap items-center justify-between gap-3">
 <div class="flex min-w-0 items-center gap-2">
 <span class="text-sm font-medium">local</span>
-<span class="ui-tag ui-tag-success">Active</span>
+<span class="cn-badge cn-badge-success cn-badge-plain">Active</span>
 </div>
 </div>
 <ul class="flex flex-col gap-1" aria-label="Why not local">
@@ -128,7 +131,7 @@ data: elements <div id="move-body" class="flex flex-col gap-4">
 <div class="flex flex-wrap items-center justify-between gap-3">
 <div class="flex min-w-0 items-center gap-2">
 <span class="text-sm font-medium">new-box</span>
-<span class="ui-tag ui-tag-progress">Pending</span>
+<span class="cn-badge cn-badge-warning cn-badge-plain">Pending</span>
 </div>
 </div>
 <ul class="flex flex-col gap-1" aria-label="Why not new-box">
