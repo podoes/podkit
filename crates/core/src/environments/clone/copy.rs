@@ -18,6 +18,7 @@ use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, DatabaseId, ModelId, ProjectId, StackId, TeamId, UserId};
 use crate::models::{self, ModelStatus, NewModel};
 use crate::networks::{self, ResourceKind};
+use crate::policies::Cleared;
 use crate::projects::graph::positions;
 use crate::projects::overview;
 use crate::quotas::required::Required;
@@ -61,6 +62,7 @@ pub async fn apply(
 	slug: &str,
 	options: &Options,
 	required: Required,
+	cleared: Cleared,
 ) -> AppResult<(Environment, Vec<Pair>)> {
 	let blank = options.secrets == Secrets::Blank;
 	let empty = if blank {
@@ -115,6 +117,7 @@ pub async fn apply(
 		let new = applications::insert(
 			&mut *conn,
 			NewApplication {
+				cleared,
 				id: ApplicationId::generate(),
 				project_id: project,
 				environment_id: env.id,
@@ -205,6 +208,7 @@ pub async fn apply(
 		let new = databases::insert(
 			&mut *conn,
 			NewDatabase {
+				cleared,
 				id: DatabaseId::generate(),
 				project_id: project,
 				environment_id: env.id,
@@ -256,6 +260,7 @@ pub async fn apply(
 		let new = stacks::insert(
 			&mut *conn,
 			NewStack {
+				cleared,
 				id: StackId::generate(),
 				project_id: project,
 				environment_id: env.id,
@@ -285,6 +290,7 @@ pub async fn apply(
 		let new = models::insert(
 			&mut *conn,
 			NewModel {
+				cleared,
 				id: ModelId::generate(),
 				project_id: project,
 				environment_id: env.id,

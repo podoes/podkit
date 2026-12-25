@@ -151,9 +151,20 @@ pub(crate) async fn provision(
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the database's project no longer exists"))?;
-	let admitted = crate::quotas::guard::deploy(&state.db, team, &spec)
-		.await
-		.map_err(|e| failed(e.to_string()))?;
+	// One that has run is put back up whatever the rules say now; they were judged when it
+	// was made and are judged again when it is changed.
+	let ran = database.container_id.is_some()
+		|| database.status == DatabaseStatus::Upgrading
+		|| crate::databases::generation(&state.db, database.id)
+			.await
+			.map_err(|e| db_failure(&e))?
+			> 0;
+	let admitted = if ran {
+		crate::quotas::guard::rerun(&state.db, team, &spec).await
+	} else {
+		crate::quotas::guard::deploy(&state.db, team, &spec).await
+	};
+	let admitted = admitted.map_err(|e| failed(e.to_string()))?;
 	let mut events = client.deploy(admitted).await.map_err(|e| {
 		warn!(server = %database.server_id, "failed to start database deploy stream: {e}");
 		failed("server agent unavailable")

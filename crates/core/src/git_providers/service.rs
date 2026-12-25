@@ -220,6 +220,13 @@ pub async fn create_token(
 			"The access token is required.".to_owned(),
 		));
 	}
+	let _cleared = crate::policies::check(
+		&s.db,
+		team,
+		None,
+		&[crate::policies::Fact::GitRepo(&base_url)],
+	)
+	.await?;
 	// Resolved now, so a typo or an address podkit will not use is refused when it is typed.
 	s.outbound
 		.vet_url(&base_url)
@@ -283,6 +290,13 @@ pub(super) async fn create_github(
 	app: &github::Converted,
 ) -> AppResult<ProviderView> {
 	authorize(&s.db, user, team, Action::Create, Resource::GitProvider).await?;
+	let _cleared = crate::policies::check(
+		&s.db,
+		team,
+		None,
+		&[crate::policies::Fact::GitRepo(base_url)],
+	)
+	.await?;
 	let credentials = Credentials::GithubApp {
 		app_id: app.app_id,
 		slug: app.slug.clone(),

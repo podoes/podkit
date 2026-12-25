@@ -412,12 +412,14 @@ pub async fn create(
 		.encrypt(&credentials)
 		.map_err(|e| ServerError::Validation(format!("failed to encrypt credentials: {e}")))?;
 
+	let cleared = check_port(s, team, None, body.public_port).await?;
 	let mut tx = s.db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
 	crate::quotas::service::lock_and_check(s, &mut tx, team, &quota_needs).await?;
 	let database = databases::insert(
 		&mut *tx,
 		NewDatabase {
+			cleared,
 			id: DatabaseId::generate(),
 			project_id: project,
 			environment_id: environment,
@@ -688,6 +690,19 @@ fn validate_pitr(database: &Database, body: &SettingsInput, enabled: bool) -> Ap
 	Ok(schedule)
 }
 
+/// The policy rules on publishing a database, or its pooler, on a port of the server.
+pub(super) async fn check_port(
+	s: &AppState,
+	team: TeamId,
+	database: Option<DatabaseId>,
+	port: Option<i32>,
+) -> AppResult<crate::policies::Cleared> {
+	let resource =
+		database.map(|id| crate::policies::Resource::new(crate::policies::Kind::Database, id.0));
+	let fact = port.map(|p| crate::policies::Fact::DatabasePort(p.into()));
+	crate::policies::check(&s.db, team, resource, fact.as_slice()).await
+}
+
 /// Replaces the database's settings. A changed public port or resource limit
 /// reprovisions the container; the flag says whether it was queued. Caller
 /// must hold `update database`.
@@ -751,6 +766,7 @@ pub async fn update_settings(
 		|| database.cpu_limit != cpu_limit
 		|| database.pitr_enabled != pitr_enabled;
 
+	let cleared = check_port(s, team, Some(database.id), body.public_port).await?;
 	let mut tx = s.db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
 	crate::quotas::service::lock_and_check(s, &mut tx, team, &quota_needs).await?;
@@ -758,6 +774,7 @@ pub async fn update_settings(
 		&mut *tx,
 		database.id,
 		SettingsUpdate {
+			cleared,
 			public_port: body.public_port,
 			memory_limit_mb: body.memory_limit_mb,
 			cpu_limit,

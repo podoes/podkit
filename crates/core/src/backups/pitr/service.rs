@@ -245,12 +245,15 @@ pub async fn restore(
 	);
 	crate::quotas::service::check_create(s, team, "database", &quota_needs).await?;
 
+	// Nothing of a copy is published.
+	let cleared = crate::policies::check(&s.db, team, None, &[]).await?;
 	let mut tx = s.db.begin().await?;
 	crate::teams::hold(&mut tx, team).await?;
 	crate::quotas::service::lock_and_check(s, &mut tx, team, &quota_needs).await?;
 	let copy = databases::insert(
 		&mut *tx,
 		NewDatabase {
+			cleared,
 			id: DatabaseId::generate(),
 			project_id: source.project_id,
 			environment_id: source.environment_id,

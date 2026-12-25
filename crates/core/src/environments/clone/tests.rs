@@ -154,9 +154,13 @@ impl Fx {
 		.unwrap();
 
 		let stack_env = BTreeMap::from([("TOKEN".to_owned(), SECRET.to_owned())]);
+		let cleared = crate::policies::check(db, crate::ids::TeamId(0), None, &[])
+			.await
+			.unwrap();
 		stacks::insert(
 			db,
 			NewStack {
+				cleared,
 				id: StackId(7001),
 				project_id: ProjectId(self.project),
 				environment_id: self.source,

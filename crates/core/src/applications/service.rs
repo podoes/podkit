@@ -455,6 +455,18 @@ fn split_source(
 	}
 }
 
+/// What the policy rules see of where an application comes from.
+fn source_facts<'a>(
+	repo_url: Option<&'a str>,
+	image: Option<&'a str>,
+) -> Vec<crate::policies::Fact<'a>> {
+	repo_url
+		.map(crate::policies::Fact::GitRepo)
+		.into_iter()
+		.chain(image.map(crate::policies::Fact::Image))
+		.collect()
+}
+
 #[allow(clippy::cast_possible_truncation)]
 fn cpu_to_f32(cpu: Option<f64>) -> Option<f32> {
 	cpu.map(|c| c as f32)
@@ -581,6 +593,13 @@ pub async fn create(
 	let source_kind = source.kind();
 	let (repo_url, image, registry_auth) = split_source(s, source)?;
 	let registry = choose_registry(&s.db, team, &body, image.as_deref(), None).await?;
+	let cleared = crate::policies::check(
+		&s.db,
+		team,
+		None,
+		&source_facts(repo_url.as_deref(), image.as_deref()),
+	)
+	.await?;
 
 	let webhook_secret_plain = crypto::generate_token(24);
 	let webhook_secret = s
@@ -595,6 +614,7 @@ pub async fn create(
 		let app = super::insert(
 			&mut *tx,
 			NewApplication {
+				cleared,
 				id: ApplicationId::generate(),
 				project_id: project,
 				environment_id: environment,
@@ -785,6 +805,16 @@ pub async fn update(
 	let git_token = seal(s, body.git_token.as_deref(), "git token")?;
 	let (repo_url, image, registry_auth) = split_source(s, source)?;
 	let registry = choose_registry(&s.db, team, &body, image.as_deref(), Some(&app)).await?;
+	let cleared = crate::policies::check(
+		&s.db,
+		team,
+		Some(crate::policies::Resource::new(
+			crate::policies::Kind::Application,
+			app.id.0,
+		)),
+		&source_facts(repo_url.as_deref(), image.as_deref()),
+	)
+	.await?;
 	// The stored git token and registry login go to the server of the repository and of the
 	// image: another server needs them typed again (net::destination).
 	let drop_git_token = git_token.is_none()
@@ -813,6 +843,7 @@ pub async fn update(
 			&mut *tx,
 			app.id,
 			ApplicationUpdate {
+				cleared,
 				name: body.name.trim().to_owned(),
 				slug: body.slug,
 				repo_url,

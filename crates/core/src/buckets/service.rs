@@ -401,6 +401,7 @@ pub async fn create(
 			"a storage bucket with that name already exists in this environment",
 		));
 	}
+	crate::policies::check_mount(db, team, None, new.source_id, new.volume_id).await?;
 	let server = data_server(s, team, project, &new).await?;
 	let made = match new.volume_id {
 		Some(_) => None,
@@ -754,6 +755,14 @@ pub async fn expose(
 				Public::Read => check_prefix(&exposure.prefix)?,
 				_ => String::new(),
 			};
+			let resource = crate::policies::Resource::new(crate::policies::Kind::Bucket, id.0);
+			let _cleared = crate::policies::check(
+				&s.db,
+				team,
+				Some(resource),
+				&[crate::policies::Fact::PublicBucket],
+			)
+			.await?;
 			check_domain(s, &bucket, &domain).await?;
 			(Some(domain), prefix)
 		}

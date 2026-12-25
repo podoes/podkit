@@ -13,6 +13,7 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, ProjectId, TeamId, UserId};
+use crate::policies::service::{Exposure, check_exposure};
 use crate::scope;
 
 /// What an application's Access section shows. The users are names only.
@@ -195,6 +196,11 @@ pub async fn save(
 			crate::cloudflare::ADDRESS_RULES_REFUSED.to_owned(),
 		));
 	}
+	let exposure = Exposure {
+		allow_cidrs: Some(new.allow_cidrs.len()),
+		..Default::default()
+	};
+	check_exposure(db, team, app.id, exposure).await?;
 	super::save_rules(db, app.id, &new).await?;
 	let count = |l: &[String]| i64::try_from(l.len()).unwrap_or(i64::MAX);
 	audit::log(
@@ -304,6 +310,11 @@ pub async fn set_internal(
 ) -> AppResult<()> {
 	authorize(db, user, team, Action::Update, Resource::Domain).await?;
 	let app = scope::application(db, team, project, app).await?;
+	let exposure = Exposure {
+		internal_only: Some(internal),
+		..Default::default()
+	};
+	check_exposure(db, team, app.id, exposure).await?;
 	super::set_internal(db, app.id, internal).await?;
 	audit::log(
 		db,
@@ -378,6 +389,17 @@ pub async fn remove_user(
 ) -> AppResult<()> {
 	authorize(db, user, team, Action::Update, Resource::Domain).await?;
 	let app = scope::application(db, team, project, app).await?;
+	if super::usernames(db, app.id)
+		.await?
+		.iter()
+		.any(|u| u == username)
+	{
+		let exposure = Exposure {
+			users: -1,
+			..Default::default()
+		};
+		check_exposure(db, team, app.id, exposure).await?;
+	}
 	if !super::delete_user(db, app.id, username).await? {
 		return Err(ServerError::Validation("There is no such user".to_owned()));
 	}

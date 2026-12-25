@@ -471,7 +471,14 @@ async fn deploy(
 	let team = crate::quotas::service::team_of_project(&s.db, database.project_id)
 		.await?
 		.ok_or(ServerError::NotFound)?;
-	let admitted = crate::quotas::guard::deploy(&s.db, team, &spec).await?;
+	// As the database's own container: one that has run is put back up.
+	let admitted = if pooler.container_id.is_some()
+		|| crate::databases::generation(&s.db, database.id).await? > 0
+	{
+		crate::quotas::guard::rerun(&s.db, team, &spec).await?
+	} else {
+		crate::quotas::guard::deploy(&s.db, team, &spec).await?
+	};
 	let mut events = client.deploy(admitted).await?;
 	while let Some(event) = events.next().await {
 		match event? {
@@ -679,6 +686,7 @@ pub async fn configure(
 ) -> AppResult<PoolerView> {
 	let database = writable(s, user, team, project, id).await?;
 	super::service::validate_public_port(s, input.public_port)?;
+	let _cleared = super::service::check_port(s, team, Some(id), input.public_port).await?;
 	let existing = find(&s.db, id).await?;
 	let was_enabled = existing.as_ref().is_some_and(|p| p.enabled);
 	let needs = if was_enabled {

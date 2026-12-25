@@ -38,6 +38,20 @@ pub(super) fn db_failure(e: &sqlx::Error) -> JobFailure {
 	failed("database error")
 }
 
+/// Whether `deployment` puts back what this application already ran.
+async fn is_rerun(db: &sqlx::PgPool, deployment: &Deployment) -> Result<bool, sqlx::Error> {
+	sqlx::query_scalar(
+		"SELECT d.predeploy IS NOT DISTINCT FROM 'skip' OR EXISTS (SELECT 1 FROM deployments e
+				WHERE e.application_id = d.application_id AND e.image_tag = d.image_tag
+					AND e.id <> d.id
+					AND (e.status IN ('running', 'stopped') OR e.deployed_config IS NOT NULL))
+		FROM deployments d WHERE d.id = $1",
+	)
+	.bind(deployment.id.0)
+	.fetch_one(db)
+	.await
+}
+
 /// Runs one Deploy job. Every `Err` is mapped onto the deployment row by
 /// the worker (`jobs::fail_target`), so this only moves the row through
 /// `building -> deploying -> running` on the way to success.
@@ -98,6 +112,11 @@ pub async fn run(
 		));
 	}
 
+	// Putting back what already ran is admitted without the policy rules: an image that ran
+	// here before, or a move or failover. Decided before the build, which names an image.
+	let rerun = is_rerun(&state.db, &deployment)
+		.await
+		.map_err(|e| db_failure(&e))?;
 	// Decided before the build, which names an image for a deployment that had none.
 	let runs_predeploy = predeploy::applies(
 		&state.db,
@@ -131,6 +150,7 @@ pub async fn run(
 				&plan,
 				cancel,
 				log,
+				rerun,
 			)
 			.await?;
 		} else {
@@ -191,9 +211,12 @@ pub async fn run(
 		*path = at;
 		_staged = Some(guard);
 	}
-	let admitted = crate::quotas::guard::deploy(&state.db, team, &spec)
-		.await
-		.map_err(|e| failed(e.to_string()))?;
+	let admitted = if rerun {
+		crate::quotas::guard::rerun(&state.db, team, &spec).await
+	} else {
+		crate::quotas::guard::deploy(&state.db, team, &spec).await
+	};
+	let admitted = admitted.map_err(|e| failed(e.to_string()))?;
 	let mut events = client.deploy(admitted).await.map_err(|e| {
 		warn!(server = %server.id, "failed to start deploy stream: {e}");
 		match e {
@@ -411,6 +434,7 @@ async fn build_elsewhere(
 	plan: &builds::Plan,
 	cancel: &CancellationToken,
 	log: &mut JobLog,
+	rerun: bool,
 ) -> Result<(), JobFailure> {
 	let builder = scope::server(&state.db, team, plan.server)
 		.await
@@ -475,9 +499,12 @@ async fn build_elsewhere(
 		},
 		upload,
 	};
-	let admitted = crate::quotas::guard::build(&state.db, team, &request)
-		.await
-		.map_err(|e| failed(e.to_string()))?;
+	let admitted = if rerun {
+		crate::quotas::guard::rebuild(&state.db, team, &request).await
+	} else {
+		crate::quotas::guard::build(&state.db, team, &request).await
+	};
+	let admitted = admitted.map_err(|e| failed(e.to_string()))?;
 	let (image, commit_sha) =
 		builds::delivery::build(&builder_client, admitted, cancel, log).await?;
 	drop(slot);

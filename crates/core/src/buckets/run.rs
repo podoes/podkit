@@ -287,9 +287,12 @@ async fn deploy(
 	.fetch_one(&s.db)
 	.await
 	.map_err(|e| db_failure(&e))?;
-	let admitted = crate::quotas::guard::deploy(&s.db, team, &spec)
-		.await
-		.map_err(|e| failed(e.to_string()))?;
+	let admitted = if bucket.container_id.is_some() {
+		crate::quotas::guard::rerun(&s.db, team, &spec).await
+	} else {
+		crate::quotas::guard::deploy(&s.db, team, &spec).await
+	};
+	let admitted = admitted.map_err(|e| failed(e.to_string()))?;
 	let mut events = client.deploy(admitted).await.map_err(agent_failure)?;
 	let container = loop {
 		let event = tokio::select! {

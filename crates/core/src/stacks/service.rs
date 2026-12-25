@@ -117,6 +117,33 @@ fn domains_of(services: &[StackService]) -> BTreeMap<String, Domain> {
 		.collect()
 }
 
+/// What a deploy of the stored stack would start.
+///
+/// # Errors
+/// As [`check`], or a variable that is missing.
+pub(crate) async fn planned(s: &AppState, stack: &Stack) -> AppResult<translate::Plan> {
+	let env = effective_env(s, stack).await?;
+	let services = stacks::list_services(&s.db, stack.id).await?;
+	let files = files_of(s, stack)?;
+	let (_, plan) = check(
+		s,
+		stack.id,
+		&stack.compose_yaml,
+		&env,
+		&files,
+		&domains_of(&services),
+	)?;
+	Ok(plan)
+}
+
+/// What the rules see of a plan.
+fn facts_of(plan: &translate::Plan) -> Vec<crate::policies::Fact<'_>> {
+	plan.services
+		.iter()
+		.flat_map(|p| crate::policies::spec_facts(&p.spec, crate::policies::Kind::Stack, true))
+		.collect()
+}
+
 /// Parses `yaml` against `env` and translates it for `stack`, so a request
 /// that could never deploy is refused with the offending keys instead of
 /// failing a job later.
@@ -407,6 +434,7 @@ pub async fn create(
 		&BTreeMap::new(),
 	)?;
 	let reserved = reserve_check(s, team, id, &mut plan).await?;
+	let cleared = crate::policies::check(&s.db, team, None, &facts_of(&plan)).await?;
 	let source = body.source.unwrap_or_else(|| "raw".to_string());
 	if source.len() > 120 {
 		return Err(ServerError::Validation("source is too long".to_string()));
@@ -437,6 +465,7 @@ pub async fn create(
 			},
 			source,
 			registry_id: body.registry,
+			cleared,
 		},
 	)
 	.await
@@ -687,6 +716,8 @@ pub async fn update(
 	let files = files_of(s, &stack)?;
 	let (compose, mut plan) = check(s, stack.id, &yaml, &env, &files, &domains_of(&services))?;
 	let reserved = reserve_check(s, team, stack.id, &mut plan).await?;
+	let resource = crate::policies::Resource::new(crate::policies::Kind::Stack, stack.id.0);
+	let cleared = crate::policies::check(&s.db, team, Some(resource), &facts_of(&plan)).await?;
 
 	// What the new compose file reserves is counted against the limits in the transaction that
 	// writes it, beside what another request of the team reserves meanwhile.
@@ -707,6 +738,7 @@ pub async fn update(
 		&yaml,
 		&stacks::encrypt_env(&s.secrets, &env)?,
 		body.registry,
+		cleared,
 	)
 	.await
 	.map_err(unique_conflict)?;
@@ -760,17 +792,11 @@ pub async fn deploy(
 	if stack.status == StackStatus::Deleting {
 		return Err(ServerError::Conflict("stack is being deleted".to_string()));
 	}
-	let env = effective_env(s, &stack).await?;
-	let services = stacks::list_services(&s.db, stack.id).await?;
-	let files = files_of(s, &stack)?;
-	let (_, mut plan) = check(
-		s,
-		stack.id,
-		&stack.compose_yaml,
-		&env,
-		&files,
-		&domains_of(&services),
-	)?;
+	let mut plan = planned(s, &stack).await?;
+	// Refused as a whole, before the job replaces the services ahead of the one that breaks a
+	// rule.
+	let resource = crate::policies::Resource::new(crate::policies::Kind::Stack, stack.id.0);
+	let _cleared = crate::policies::check(&s.db, team, Some(resource), &facts_of(&plan)).await?;
 	let reserved = reserve_check(s, team, stack.id, &mut plan).await?;
 	crate::quotas::service::check_deploy(s, team, "stack").await?;
 	stacks::set_reserved(&s.db, stack.id, &reserved).await?;

@@ -177,6 +177,8 @@ pub async fn create(
 	let image = clean_image(input.image)?;
 	check_numbers(input.timeout_s, input.max_retries, input.retry_backoff_s)?;
 	schedule::validate(&input.schedule, &input.timezone).map_err(invalid)?;
+	let own_image = image.as_deref().map(crate::policies::Fact::Image);
+	let _cleared = crate::policies::check(db, team, None, own_image.as_slice()).await?;
 
 	let application = match input.application {
 		Some(id) => {
@@ -433,6 +435,9 @@ pub async fn update(
 	check_numbers(task.timeout_s, task.max_retries, task.retry_backoff_s)?;
 	schedule::validate(&task.schedule, &task.timezone).map_err(invalid)?;
 	task.next_run_at = next_slot(&task, OffsetDateTime::now_utc())?;
+	let resource = crate::policies::Resource::new(crate::policies::Kind::CronTask, task.id.0);
+	let own_image = task.image.as_deref().map(crate::policies::Fact::Image);
+	let _cleared = crate::policies::check(db, team, Some(resource), own_image.as_slice()).await?;
 	let updated = store::update_task(db, &task).await.map_err(name_taken)?;
 	audit::log(
 		db,

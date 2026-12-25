@@ -273,6 +273,7 @@ pub async fn make(
 		backup_target_id: None,
 		deploy: false,
 	};
+	let cleared = crate::policies::service::check_copy(s, team, &snap).await?;
 	// Read before the transaction: it must not ask the pool for a second connection.
 	let required = crate::quotas::required::required(&s.db, team).await?;
 	let mut tx = s.db.begin().await?;
@@ -305,6 +306,7 @@ pub async fn make(
 		&plan.env_slug,
 		&options,
 		required,
+		cleared,
 	)
 	.await
 	.map_err(|e| {

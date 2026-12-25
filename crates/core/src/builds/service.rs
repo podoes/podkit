@@ -420,6 +420,24 @@ fn parse_strategy(raw: &str, current: BuildStrategy) -> AppResult<BuildStrategy>
 	})
 }
 
+/// The policy rules on the image a static site is built in.
+async fn check_builder(
+	s: &AppState,
+	team: TeamId,
+	app: ApplicationId,
+	image: &str,
+) -> AppResult<()> {
+	let resource = crate::policies::Resource::new(crate::policies::Kind::Application, app.0);
+	let _cleared = crate::policies::check(
+		&s.db,
+		team,
+		Some(resource),
+		&[crate::policies::Fact::Image(image)],
+	)
+	.await?;
+	Ok(())
+}
+
 /// Saves the Build tab: the strategy, whether builds reuse layers, and the server it builds
 /// on; needs `update application`. Applies from the next deploy.
 pub async fn save_app(
@@ -461,6 +479,9 @@ pub async fn save_app(
 		return Err(ServerError::Validation(
 			"The Dockerfile path must be relative to the repository, without \"..\".".to_owned(),
 		));
+	}
+	if new_static.is_some() {
+		check_builder(s, team, application.id, &static_site.builder_image).await?;
 	}
 	let before = super::app_settings(&s.db, application.id).await?;
 	let settings = AppSettings {
