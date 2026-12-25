@@ -66,7 +66,7 @@ fn header(ctx: &TeamCtx, project_name: &str, detail: &Detail) -> Markup {
 
 fn connection_card(detail: &Detail) -> Markup {
 	let mcp = &detail.mcp;
-	Card::new()
+	Card::new().flush()
 		.title("Connection")
 		.description("Linked applications reach the server through the gateway with a key of their own. It is never routed to the internet.")
 		.body(facts(&[
@@ -123,7 +123,7 @@ fn tools_card(ctx: &TeamCtx, detail: &Detail, project: ProjectId) -> Markup {
 		"{}/tools",
 		mcp_url(ctx.team.id, project, detail.app.id)
 	));
-	Card::new()
+	Card::new().flush()
 		.title("Tools")
 		.description("Asked from the running server, through the gateway, when you press the button.")
 		.body(html! {
@@ -172,7 +172,7 @@ fn links_card(ctx: &TeamCtx, detail: &Detail, project: ProjectId, linked: &[Link
 	};
 	html! {
 		div id="mcp-links" {
-			(Card::new()
+			(Card::new().flush()
 				.title("Linked applications")
 				.description("Link an application from its MCP page. It gets the URL and its key on its next deploy.")
 				.body(body))
@@ -207,6 +207,7 @@ fn usage_card(rows: &[KeyUsage]) -> Markup {
 		)
 	};
 	Card::new()
+		.flush()
 		.title("Usage")
 		.description("Requests the gateway forwarded in the last 7 days, per key.")
 		.body(body)
@@ -229,6 +230,7 @@ fn log_card(ctx: &TeamCtx, detail: &Detail, project: ProjectId) -> Markup {
 		)
 	};
 	Card::new()
+		.flush()
 		.title("Log")
 		.description("The server's own output.")
 		.body(body)

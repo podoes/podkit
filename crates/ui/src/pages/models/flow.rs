@@ -311,7 +311,7 @@ async fn region(
 		None
 	};
 	let retry = format!("{base}/retry{}", defaults.query());
-	let download = Card::new()
+	let download = Card::new().flush()
 		.title("Download")
 		.description("Weights are fetched from Hugging Face onto the server. An interrupted download resumes.")
 		.body(html! {
@@ -440,6 +440,7 @@ async fn start_form(
 		}
 	};
 	let card = Card::new()
+		.flush()
 		.title("Start")
 		.description("The files are on the server. Choose how to run them.")
 		.body(html! {
@@ -486,7 +487,7 @@ async fn page(
 				}
 			}
 			(body_region)
-			(Card::new().title("Log").body(log_view("download-log", &log_url)))
+			(Card::new().flush().title("Log").body(log_view("download-log", &log_url)))
 		}
 	};
 	Ok(app_page(

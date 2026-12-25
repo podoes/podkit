@@ -155,6 +155,7 @@ fn gpu_row(server: &Server, latest: Option<&ServerPoint>) -> Markup {
 fn gpu_card(ctx: &TeamCtx, gpus: &[(&Server, Option<ServerPoint>)]) -> Markup {
 	let servers = format!("/teams/{}/servers", ctx.team.id);
 	Card::new()
+		.flush()
 		.title("GPU servers")
 		.action(Button::link("Servers", &servers).size(Size::Small).render())
 		.body(html! {
@@ -186,7 +187,7 @@ fn models_card(
 			]
 		})
 		.collect();
-	Card::new()
+	Card::new().flush()
 		.title("Deployed models")
 		.body(if rows.is_empty() {
 			html! { p class="text-sm text-muted-foreground" { "No model is set up yet. Downloaded weights below can start one." } }
@@ -214,6 +215,7 @@ fn downloads_card(ctx: &TeamCtx, files: &[ModelFile]) -> Markup {
 		})
 		.collect();
 	Card::new()
+		.flush()
 		.title("Downloads")
 		.description(
 			"Weights fetched from Hugging Face onto a server. A model serves one of these.",
@@ -236,7 +238,7 @@ fn endpoint_card(served_name: &str) -> Markup {
 	let example = format!(
 		"curl \"$OPENAI_BASE_URL/chat/completions\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{{\"model\": \"{served_name}\", \"messages\": [{{\"role\": \"user\", \"content\": \"hi\"}}]}}'"
 	);
-	Card::new()
+	Card::new().flush()
 		.title("OpenAI-compatible endpoint")
 		.body(html! {
 			pre class="ui-model-curl" tabindex="0" aria-label="Example request" { (example) }
@@ -249,7 +251,7 @@ fn settings_card(ctx: &TeamCtx, configured: bool) -> Markup {
 	let idle = Switch::new(Label("Unload models idle for 15 minutes"), "idle_unload")
 		.help(soon_tag())
 		.disabled(true);
-	Card::new()
+	Card::new().flush()
 		.title("Settings")
 		.body(html! {
 			div class="flex flex-col gap-1" {

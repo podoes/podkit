@@ -18,3 +18,6 @@
 .ui-infra-where > summary { min-height: 44px; cursor: pointer; }
 .ui-infra-where:not([open]) > summary { padding-bottom: 20px; }
 .ui-infra-where > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--r-lg); }
+/* chadcn's menu trigger is always secondary; the page's one "New network" button is primary. */
+.cn-button-secondary.cn-button-primary { border-color: var(--cn-action); background: var(--cn-action); color: var(--cn-on-action); font-weight: 600; }
+.cn-button-secondary.cn-button-primary:hover { border-color: var(--cn-action-hover); background: var(--cn-action-hover); }

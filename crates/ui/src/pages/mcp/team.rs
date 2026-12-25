@@ -64,6 +64,7 @@ fn endpoint_card(endpoint: &str) -> Markup {
 		))
 	};
 	Card::new()
+		.flush()
 		.title("Team MCP server")
 		.description("Built into podkit. Point an AI client at the address and give it a token.")
 		.body(body)
@@ -126,6 +127,7 @@ fn tokens_card(tokens: &[ApiToken], names: &[(ProjectId, String)]) -> Markup {
 		)
 	};
 	Card::new()
+		.flush()
 		.title("Tokens")
 		.description("Your API tokens in this team. Each of them works at the address above.")
 		.body(body)
@@ -159,6 +161,7 @@ fn apps_card(ctx: &TeamCtx, servers: &[TeamListed]) -> Markup {
 		)
 	};
 	Card::new()
+		.flush()
 		.title("Apps that serve MCP")
 		.description("Reached only by the apps linked to them, never from the internet.")
 		.body(body)

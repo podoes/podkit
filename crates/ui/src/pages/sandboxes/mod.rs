@@ -334,13 +334,13 @@ async fn list_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Re
 				Some("Short-lived containers for code you don't trust: something an AI wrote, a script from an issue. No network by default, gone when time runs out."),
 				None,
 			))
-			(Card::new().title("Sandboxes").body(if sandboxes.is_empty() {
+			(Card::new().flush().title("Sandboxes").body(if sandboxes.is_empty() {
 				empty_state("terminal", "No sandboxes", Some("Start one here, or let an MCP client make one with sandbox_create."), None)
 			} else {
 				sandbox_table(ctx.team.id, &sandboxes)
 			}))
 			@if let Some(form) = form {
-				(Card::new().title("New sandbox").body(form))
+				(Card::new().flush().title("New sandbox").body(form))
 			}
 		}
 	};
@@ -502,7 +502,7 @@ fn run_card(base: &str) -> Markup {
 		.class("font-mono")
 		.attr("spellcheck", "false")
 		.attr("data-bind", "sb_cmd");
-	Card::new()
+	Card::new().flush()
 		.title("Run a command")
 		.description("Runs with sh -c as the sandbox's user. A command ends after 60 seconds.")
 		.body(html! {
@@ -529,7 +529,7 @@ fn files_card(base: &str, directory: &str) -> Markup {
 		.class("font-mono")
 		.attr("spellcheck", "false")
 		.attr("data-bind", "sb_dir");
-	Card::new()
+	Card::new().flush()
 		.title("Files")
 		.body(html! {
 			form class="ui-later-inline" "data-on:submit"=(list) {
@@ -650,7 +650,7 @@ async fn page(
 			}
 			@if let Some(network) = &network { (network) }
 			@if let Some(shell) = &shell {
-				(Card::new().title("Terminal").body(shell.clone()))
+				(Card::new().flush().title("Terminal").body(shell.clone()))
 			}
 			@if let Some(history) = &history { (history) }
 		}
@@ -724,6 +724,7 @@ fn network_card(base: &str, seen: &service::Network, edit: bool) -> Markup {
 		(form_error())
 	};
 	Card::new()
+		.flush()
 		.title("Network")
 		.description("Reaches the hosts below through its proxy, and nothing else.")
 		.body(body)

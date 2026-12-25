@@ -452,7 +452,7 @@ fn huggingface_tab(ctx: &TeamCtx, view: &View) -> Markup {
 				.collect::<Vec<_>>()
 		))
 	);
-	Card::new()
+	Card::new().flush()
 		.title("Search Hugging Face")
 		.description("Any repo with GGUF files. Pick a quantization and podkit rates it against the server like a catalog model.")
 		.body(html! {

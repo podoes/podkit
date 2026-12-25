@@ -320,7 +320,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				"Testing " strong "data-text"="$_testing_name" {} ": this publishes a TXT record, looks for it and removes it. It takes a few seconds."
 			}
 			div id="dns-test-result" {}
-			(Card::new()
+			(Card::new().flush()
 				.title("Providers")
 				.attr("role", "region")
 				.attr("aria-label", "Providers")
@@ -356,6 +356,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 fn cloudflare_card(team: TeamId) -> Markup {
 	let setup = format!("/teams/{team}/cloudflare");
 	Card::new()
+		.flush()
 		.title("Cloudflare")
 		.description(
 			"podkit can publish an app through a Cloudflare Tunnel, so the server needs no open ports.",
@@ -502,33 +503,37 @@ fn result_card(name: &str, tested: &Tested) -> Markup {
 	let verdict = if report.ok() { "passed" } else { "failed" };
 	let title = format!("Test of {name}: {verdict}");
 	let run = format!("Run on {} in the zone {}.", tested.server, tested.zone);
-	let card = Card::new().title(&title).description(&run).body(html! {
-		ol class="flex flex-col gap-2 text-sm" role="status" {
-			@for step in &report.steps {
-				li {
-					strong {
-						(step_label(step.step)) ": "
-						@match step.status {
-							proto::DnsTestStatus::Ok => { "passed" }
-							proto::DnsTestStatus::Warning => { span class="text-warning" { "warning" } }
-							proto::DnsTestStatus::Failed => { span class="text-destructive" { "failed" } }
-							proto::DnsTestStatus::Skipped => { "not checked" }
-							proto::DnsTestStatus::Unknown => { span class="text-warning" { "unknown" } }
+	let card = Card::new()
+		.flush()
+		.title(&title)
+		.description(&run)
+		.body(html! {
+			ol class="flex flex-col gap-2 text-sm" role="status" {
+				@for step in &report.steps {
+					li {
+						strong {
+							(step_label(step.step)) ": "
+							@match step.status {
+								proto::DnsTestStatus::Ok => { "passed" }
+								proto::DnsTestStatus::Warning => { span class="text-warning" { "warning" } }
+								proto::DnsTestStatus::Failed => { span class="text-destructive" { "failed" } }
+								proto::DnsTestStatus::Skipped => { "not checked" }
+								proto::DnsTestStatus::Unknown => { span class="text-warning" { "unknown" } }
+							}
 						}
+						br;
+						span class="text-muted-foreground" { (step.detail) }
 					}
-					br;
-					span class="text-muted-foreground" { (step.detail) }
 				}
 			}
-		}
-		@if report.left_behind {
-			p class="mt-3 text-sm text-destructive" role="alert" {
-				"The record may still be in the zone. Remove the TXT record "
-				span class="ui-mono" { (report.record) } " with the value "
-				span class="ui-mono break-all" { (report.value) } " by hand."
+			@if report.left_behind {
+				p class="mt-3 text-sm text-destructive" role="alert" {
+					"The record may still be in the zone. Remove the TXT record "
+					span class="ui-mono" { (report.record) } " with the value "
+					span class="ui-mono break-all" { (report.value) } " by hand."
+				}
 			}
-		}
-	});
+		});
 	html! { div id="dns-test-result" { (card) } }
 }
 

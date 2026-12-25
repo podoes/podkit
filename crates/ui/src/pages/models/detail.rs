@@ -246,6 +246,7 @@ fn header(
 fn general_tab(model: &Model, files: Option<&ModelFile>) -> Markup {
 	let spec = engines::spec(model.engine);
 	Card::new()
+		.flush()
 		.title("How it runs")
 		.description(
 			"What this model is served with. Other containers on the server reach it at the internal URL.",
@@ -291,12 +292,12 @@ fn advanced_tab(ctx: &TeamCtx, model: &Model) -> Markup {
 	let dialog_id = Id::new("remove-dialog");
 	html! {
 		div class="flex flex-col gap-6" {
-			(Card::new()
+			(Card::new().flush()
 				.title("Engine settings")
 				.description("Read only. The model's container is built from these when it starts.")
 				.body(engine))
 			@if can_delete && !removing {
-				(Card::new()
+				(Card::new().flush()
 					.title("Remove this model")
 					.description("Stops it and removes its container. The downloaded files stay on the server.")
 					.body(html! {
@@ -324,7 +325,7 @@ fn logs_tab(ctx: &TeamCtx, model: &Model) -> Markup {
 	let logs_url = url(ctx, model.project_id, model.id, "/logs");
 	html! {
 		div id="model-log-card" {
-			(Card::new()
+			(Card::new().flush()
 				.title("Log")
 				.description(if model.container_id.is_some() { "The engine's own output." } else { "The deploy, until the engine has a container." })
 				.body(log_view("model-log", &logs_url)))
@@ -415,7 +416,7 @@ fn links_card(ctx: &TeamCtx, model: &Model, links: &ModelLinks) -> Markup {
 	};
 	html! {
 		div id="model-links" {
-			(Card::new()
+			(Card::new().flush()
 				.title("Linked applications")
 				.description("A linked application reaches this model through the gateway with its own key. Changes apply on the application's next deploy.")
 				.body(body))
@@ -446,6 +447,7 @@ fn usage_tab(rows: &[podkit_core::links::KeyUsage]) -> Markup {
 		})
 		.collect();
 	Card::new()
+		.flush()
 		.title("Usage")
 		.description("Requests and tokens that went through the gateway, per key.")
 		.body(table(

@@ -81,7 +81,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Response, Respo
 	let body = html! {
 		div class="contents" data-signals="{_error: ''}" {
 			(crate::pages::settings::settings_body(&ctx, &html! {
-				(Card::new()
+				(Card::new().flush()
 					.title("Hugging Face token")
 					.description("Needed for gated models and to avoid rate limits. It is stored encrypted, sent only to the downloader, and can't be read back.")
 					.body(status_region(&ctx, configured)))

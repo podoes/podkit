@@ -124,6 +124,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 			.render()
 	});
 	let list = Card::new()
+		.flush()
 		.title("Accounts")
 		.attr("role", "region")
 		.attr("aria-label", "Accounts")

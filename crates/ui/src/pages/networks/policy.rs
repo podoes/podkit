@@ -66,7 +66,7 @@ fn network_card(team: TeamId, n: &NetworkPolicy) -> Markup {
 	} else {
 		format!("These {count} resources reach each other by name.")
 	};
-	Card::new()
+	Card::new().flush()
 		.title(&n.network.name)
 		.description(&text)
 		.body(html! {

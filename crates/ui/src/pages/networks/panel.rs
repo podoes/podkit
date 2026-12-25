@@ -278,7 +278,7 @@ fn panel(
 			(joined_table(&base, view, others, can))
 		}
 	};
-	let mut card = Card::new()
+	let mut card = Card::new().flush()
 		.title("Networks")
 		.description("Containers on the same network reach each other by name. A resource is always on its environment's network; attach others to connect it to resources elsewhere.")
 		.body(body);

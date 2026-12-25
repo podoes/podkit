@@ -34,6 +34,7 @@ pub fn router() -> Router<AppState> {
 /// A card of the form: its title and the fields stacked under it.
 fn fields(title: &str, description: Option<&str>, fields: &Markup) -> Markup {
 	let mut card = Card::new()
+		.flush()
 		.title(title)
 		.body(html! { div class="flex flex-col gap-4" { (fields) } });
 	if let Some(description) = description {
