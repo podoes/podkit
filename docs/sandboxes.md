@@ -29,7 +29,7 @@ The request answers once the sandbox runs. Pulling a large image can take minute
 | `allow` | none | The hosts of an `allowlist` sandbox |
 | `runtime` | the server's default | `crun`, `runc` or `runsc`, as the server reports them |
 | `cpu` | `0.5` | Cores, at least 0.1 |
-| `memory_mb` | `512` | No swap beyond it |
+| `memory_mb` | `512` | No swap beyond it. A command that needs more is killed (exit code 137), and the sandbox stays |
 | `pids_limit` | `256` | Processes and threads |
 | `lifetime_s` | `3600` | At most 86400. Cannot be changed later |
 | `idle_timeout_s` | `300` | See [Time limits](#time-limits) |
@@ -211,6 +211,8 @@ A starting or running sandbox counts against the team's `Sandboxes` limit and it
 | `crun` | The server's, shared | Code can leave the sandbox and control the server | Yes, on rootless Podman |
 | `runc` | The server's, shared | The same | No |
 | `runsc` (gVisor) | A kernel in user space between the sandbox and the server's | Meant to stop it. **podkit has not proved this class**, so treat it as `crun` | No |
+
+Podman before 6.0 cannot choose a class: it ignores the choice and uses its default. podkit checks the class of every container it makes and refuses one that got another, so on Podman 5 a server offers only its default class.
 
 `krun` is not offered: it has no `exec`, so nothing could be run in the sandbox.
 

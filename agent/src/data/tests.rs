@@ -69,6 +69,9 @@ impl Box {
 			args.extend(["-e", e]);
 		}
 		args.push(image);
+		if tag == "mysql" {
+			args.extend(["mysqld", "--socket=/var/run/mysqld/mysqld.sock"]);
+		}
 		let out = podman(&socket, &args);
 		assert!(
 			out.status.success(),
@@ -403,8 +406,9 @@ async fn data_live_mysql_refuses_every_write() {
 		"MYSQL_PASSWORD=secret",
 		"MYSQL_DATABASE=podkit",
 	];
-	// The image's first server listens on no TCP port; the second one is the real one.
-	let ready = "MYSQL_PWD=secret mysql -h127.0.0.1 -uroot -e 'SELECT 1'";
+	// The image's first server listens on no TCP port; the second one is the real one, and opens
+	// its socket, which the test uses, a moment after its port.
+	let ready = "export MYSQL_PWD=secret; mysql -h127.0.0.1 -uroot -e 'SELECT 1' && mysql -uroot -e 'SELECT 1'";
 	let Some(db) = Box::start("docker.io/library/mysql:9.7", &env, ready, "mysql").await else {
 		eprintln!("skipping: set PODKIT_LIVE_PODMAN_SOCKET");
 		return;

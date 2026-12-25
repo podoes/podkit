@@ -919,6 +919,7 @@
 <div class="ui-log-line" data-lv="INFO">AutoUpdate=registry</div>
 <div class="ui-log-line" data-lv="INFO">ContainerName=podkit-db-3</div>
 <div class="ui-log-line" data-lv="DEBUG"># podkit labels the container podkit.service=db-3; left out so podkit-agent does not take it for its own.</div>
+<div class="ui-log-line" data-lv="INFO">Exec=mysqld --socket=/var/run/mysqld/mysqld.sock</div>
 <div class="ui-log-line" data-lv="DEBUG"># Variables, their values in podkit-db-3.env: REGION, MYSQL_ROOT_PASSWORD, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE</div>
 <div class="ui-log-line" data-lv="INFO">EnvironmentFile=podkit-db-3.env</div>
 <div class="ui-log-line" data-lv="INFO">Network=podkit-env-3.network:alias=podkit-db-3</div>

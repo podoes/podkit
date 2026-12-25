@@ -54,7 +54,13 @@ const FIRST_LINE_WAIT: Duration = Duration::from_secs(5);
 
 /// Writes the start time of its own process as the first line of stderr, then becomes the
 /// command, so everything the command starts is at least that old.
-const WRAPPER: &str = r#"read -r s </proc/$$/stat; printf '%s\n' "$s" >&2; exec "$@""#;
+///
+/// The command then offers itself to the kernel first. One that outgrows the memory limit is
+/// killed, but the kernel may go on before that memory is free, and could end the sandbox's own
+/// first process too.
+const WRAPPER: &str = r#"read -r s </proc/$$/stat; printf '%s\n' "$s" >&2
+{ echo 1000 >/proc/$$/oom_score_adj; } 2>/dev/null
+exec "$@""#;
 
 /// Stops, then kills, every process of the sandbox's user that started at or after `$1`, again
 /// until there is none new: a stopped process cannot fork, and `setsid` or a second fork changes
@@ -1058,6 +1064,9 @@ mod tests {
 					Method::POST if path.ends_with("/libpod/containers/create") => {
 						json(serde_json::json!({ "Id": "abc" }))
 					}
+					Method::GET if path.ends_with("/libpod/containers/abc/json") => {
+						json(serde_json::json!({ "Id": "abc", "OCIRuntime": "crun" }))
+					}
 					Method::GET
 						if path.ends_with("/json") && path.contains("/containers/podkit") =>
 					{
@@ -1115,6 +1124,26 @@ mod tests {
 				.any(|c| c.ends_with("/containers/create"));
 			assert_eq!(created, builtin);
 		}
+	}
+
+	#[tokio::test]
+	async fn a_sandbox_that_got_another_runtime_is_removed_and_never_started() {
+		let dir = tempfile::tempdir().unwrap();
+		let (podman, calls) = fake_podman(dir.path(), "", 200);
+		let spec = SandboxSpec {
+			runtime: "runsc".to_owned(),
+			..spec()
+		};
+		let failed = create(&podman, dir.path(), &spec).await.unwrap_err();
+		assert!(failed.to_string().contains("needs Podman 6"), "{failed}");
+		let calls = calls.lock().unwrap();
+		assert!(
+			calls
+				.iter()
+				.any(|c| c.starts_with("DELETE") && c.ends_with("/containers/abc")),
+			"{calls:?}"
+		);
+		assert!(!calls.iter().any(|c| c.ends_with("/start")), "{calls:?}");
 	}
 
 	#[tokio::test]

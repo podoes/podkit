@@ -151,7 +151,7 @@ async fn server_row(
 	sqlx::query(
 		"INSERT INTO servers (id, team_id, name, hostname, ssh_user, ssh_key_id, podman_socket_path,
 			is_local, status, host_key, agent_socket_path, agent_version)
-		VALUES ($1, $2, $3, '203.0.113.9', 'root', $4, $5, FALSE, 'active', 'pinned',
+		VALUES ($1, $2, $3, $3 || '.example.com', 'root', $4, $5, FALSE, 'active', 'pinned',
 			'/run/podkit/agent.sock', '0.0.9')",
 	)
 	.bind(id.0)

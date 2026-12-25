@@ -140,7 +140,9 @@ const MYSQL: EngineSpec = EngineSpec {
 	data_path: |_| "/var/lib/mysql",
 	port: 3306,
 	env: mysql_env,
-	command: None,
+	// Where the image's clients look. The image sets it in /etc/my.cnf, which AppArmor keeps
+	// from the server on a host that has a profile for /usr/sbin/mysqld (Ubuntu's mysql-server).
+	command: Some(&["mysqld", "--socket=/var/run/mysqld/mysqld.sock"]),
 };
 
 const MONGODB: EngineSpec = EngineSpec {
