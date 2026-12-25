@@ -257,6 +257,8 @@ static VOLATILE: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
 		// A clock time, also as a script string spells it, and a timestamp for the charts.
 		(r"\d{2}:\d{2}(:\d{2})?( |\\u0020)UTC", "TIME UTC"),
 		(r"\b1[7-9]\d{8}\b", "EPOCH"),
+		// How long ago or until: the next run of a task depends on the hour the test runs.
+		(r">(just now|in \d+ (min|h|d))<", ">WHEN<"),
 		// The test process's own memory.
 		(r"(Control plane</dt>\n<dd>)\d+ MB", "${1}SIZE"),
 		(env!("CARGO_PKG_VERSION"), "VERSION"),

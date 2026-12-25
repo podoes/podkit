@@ -81,6 +81,33 @@
 <div class="ui-card">
 <div class="ui-card-h">
 <div>
+<h2 class="ui-card-title">Uploads</h2>
+<p class="ui-card-sub">The largest directory `podkit up` may send, compressed.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/registration/uploads')" data-signals="{&quot;_uploads_error&quot;:&quot;&quot;,&quot;uploadmb&quot;:&quot;200&quot;}">
+<label class="ui-label">Largest archive (MB)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-bind:uploadmb>
+</label>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_uploads: ''}" data-effect="$_initial_uploads === '' &amp;&amp; ($_initial_uploads = {uploadmb: $uploadmb})" data-attr:data-dirty="$_initial_uploads !== '' &amp;&amp; ($uploadmb !== $_initial_uploads.uploadmb)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_uploads === '' ? 0 : [$uploadmb !== $_initial_uploads.uploadmb].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_uploads_error" data-text="$_uploads_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$uploadmb = $_initial_uploads.uploadmb; $_uploads_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_uploads_busy" data-attr:disabled="$_uploads_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
 <h2 class="ui-card-title">Backup of podkit itself</h2>
 <p class="ui-card-sub">podkit's database holds every project, secret and token. This dumps it on a schedule, encrypts it to this instance's key and stores it in one of the team's S3 destinations.</p>
 </div>
@@ -193,6 +220,18 @@
 </div>
 </div>
 </div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Uploads</h2>
+<p class="ui-card-sub">The largest directory `podkit up` may send, compressed.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm">200 MB</p>
+<p class="text-sm text-muted-foreground">Only the administrator of this podkit instance can change it.</p>
+</div>
+</div>
 </div>
 </div>
 </main>
@@ -275,6 +314,33 @@
 </div>
 </form>
 </div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Uploads</h2>
+<p class="ui-card-sub">The largest directory `podkit up` may send, compressed.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/registration/uploads')" data-signals="{&quot;_uploads_error&quot;:&quot;&quot;,&quot;uploadmb&quot;:&quot;200&quot;}">
+<label class="ui-label">Largest archive (MB)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-bind:uploadmb>
+</label>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_uploads: ''}" data-effect="$_initial_uploads === '' &amp;&amp; ($_initial_uploads = {uploadmb: $uploadmb})" data-attr:data-dirty="$_initial_uploads !== '' &amp;&amp; ($uploadmb !== $_initial_uploads.uploadmb)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_uploads === '' ? 0 : [$uploadmb !== $_initial_uploads.uploadmb].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_uploads_error" data-text="$_uploads_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$uploadmb = $_initial_uploads.uploadmb; $_uploads_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_uploads_busy" data-attr:disabled="$_uploads_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
 </div>
 </div>
 <div class="ui-card">

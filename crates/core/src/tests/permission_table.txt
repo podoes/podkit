@@ -100,7 +100,7 @@ GET /api/v1/teams/{team_id}/networks/{network_id} 400 404 200 200 403
 GET /api/v1/teams/{team_id}/notifications/alerts 400 404 200 200 403
 GET /api/v1/teams/{team_id}/notifications/channels 400 404 200 200 403
 GET /api/v1/teams/{team_id}/notifications/deliveries 400 404 200 200 403
-GET /api/v1/teams/{team_id}/notifications/events 200 404 200 200 403
+GET /api/v1/teams/{team_id}/notifications/events 400 404 200 200 403
 GET /api/v1/teams/{team_id}/notifications/feed 400 404 200 200 403
 GET /api/v1/teams/{team_id}/notifications/rules 400 404 200 200 403
 GET /api/v1/teams/{team_id}/notifications/settings 400 404 200 200 403
@@ -324,6 +324,7 @@ POST /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id}
 POST /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id}/restart 400 404 403 403 404
 POST /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id}/secrets/check 400 404 200 403 404
 POST /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id}/stop 400 404 403 403 404
+POST /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id}/uploads 400 404 403 403 404
 POST /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id}/volumes 400 404 403 403 404
 POST /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id}/volumes/{volume_id}/backups 400 404 403 403 404
 POST /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id}/volumes/{volume_id}/backups/{backup_id}/restore 400 404 403 403 404
