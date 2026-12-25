@@ -208,6 +208,8 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 		for app in applications::list_by_environment(db, env.id).await? {
 			app_names.insert(app.id, app.name.clone());
 			let git = app.source_kind == SourceKind::Git;
+			// Built by podkit: from a repository or from an upload.
+			let built = app.source_kind != SourceKind::Image;
 			let mut env_map = BTreeMap::new();
 			for var in env_vars::list(db, app.id).await? {
 				let value = open(state, &var.value, "env var")?;
@@ -221,8 +223,8 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 				slug: app.slug.clone(),
 				repo: app.repo_url.clone().filter(|_| git),
 				git_ref: git.then(|| app.git_ref.clone()),
-				build: git.then(|| app.build_strategy.as_str().to_owned()),
-				static_site: if git
+				build: built.then(|| app.build_strategy.as_str().to_owned()),
+				static_site: if built
 					&& app.build_strategy == crate::applications::BuildStrategy::Static
 				{
 					let site = crate::builds::static_settings(db, app.id).await?;
@@ -235,10 +237,11 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 				} else {
 					None
 				},
-				dockerfile: git.then(|| app.dockerfile_path.clone()),
+				dockerfile: built.then(|| app.dockerfile_path.clone()),
 				predeploy_timeout: has_predeploy.then_some(predeploy.timeout_secs),
 				predeploy_command: has_predeploy.then_some(predeploy.command),
-				image: app.image.clone().filter(|_| !git),
+				image: app.image.clone().filter(|_| !built),
+				upload: app.source_kind == SourceKind::Upload,
 				port: app.container_port,
 				memory_mb: app.memory_limit_mb,
 				cpu: cpu(app.cpu_limit),

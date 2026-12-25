@@ -1,0 +1,849 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_acting&quot;:false,&quot;_action_error&quot;:&quot;&quot;,&quot;_close&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_delete_label&quot;:&quot;&quot;,&quot;_dialog_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_pitr_error&quot;:&quot;&quot;,&quot;_restore_label&quot;:&quot;&quot;,&quot;_reveal_error&quot;:&quot;&quot;,&quot;backup_id&quot;:&quot;&quot;,&quot;backup_keep&quot;:&quot;7&quot;,&quot;backup_schedule&quot;:&quot;0 3 * * *&quot;,&quot;backup_target_id&quot;:&quot;1&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;1024&quot;,&quot;pitr_base_schedule&quot;:&quot;0 3 * * *&quot;,&quot;pitr_enabled&quot;:false,&quot;pitr_name&quot;:&quot;&quot;,&quot;pitr_time&quot;:&quot;&quot;,&quot;public_port&quot;:&quot;15432&quot;,&quot;purge&quot;:false,&quot;restore_id&quot;:&quot;&quot;}">
+<div id="db-header" class="flex flex-col gap-5">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="postgresql" data-tint="blue">Pg</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Database · PostgreSQL 17</p>
+<div class="ui-reshead-title">
+<h1>orders</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span class="ui-head-ref">podkit-db-1:5432</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions ui-app-compact">
+<button type="button" class="ui-button ui-button-outline ui-app-secondary" data-on:click="@post('/teams/1/projects/1/databases/1/restart')" data-busy-label="Restarting…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Restart</button>
+<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/databases/1/terminal">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Open console</a>
+<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for orders" command="toggle-popover" commandfor="db-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="db-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
+<div class="ui-menu-label">Database</div>
+<a class="ui-menu-item ui-app-collapsed" href="/teams/1/projects/1/databases/1/terminal">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Open console</a>
+<button type="button" class="ui-menu-item ui-app-collapsed" data-on:click="@post('/teams/1/projects/1/databases/1/restart')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Restart</button>
+<button type="button" class="ui-menu-item ui-menu-item-danger" data-on:click="@post('/teams/1/projects/1/databases/1/stop')" data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<hr>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div id="db-redeploy">
+</div>
+<nav aria-label="Database sections" class="ui-tabs">
+<a href="/teams/1/projects/1/databases/1" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
+<a href="/teams/1/projects/1/databases/1/data" class="ui-tab">Data</a>
+<a href="/teams/1/projects/1/databases/1/backups" class="ui-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/1/upgrade" class="ui-tab">Upgrade</a>
+<a href="/teams/1/projects/1/databases/1/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/1/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/1/settings" class="ui-tab">Settings</a>
+</nav>
+<div class="flex flex-col gap-6">
+<div class="ui-joined">
+<dl class="ui-stats" aria-label="Database figures">
+<div>
+<dt>Connections</dt>
+<dd>—</dd>
+</div>
+<div>
+<dt>Size</dt>
+<dd>—</dd>
+</div>
+<div>
+<dt>Last backup</dt>
+<dd>Dec 24</dd>
+<dd class="ui-stats-sub">1.0 MB to offsite</dd>
+</div>
+<div>
+<dt>Version</dt>
+<dd>17</dd>
+<dd class="ui-stats-sub">PostgreSQL</dd>
+</div>
+</dl>
+</div>
+<div class="ui-grid-2">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Pooling</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<form id="pooling" class="flex flex-col gap-4" data-signals="{&quot;pool_clients&quot;:&quot;&quot;,&quot;pool_mode&quot;:&quot;transaction&quot;,&quot;pool_on&quot;:false,&quot;pool_port&quot;:&quot;&quot;,&quot;pool_size&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/databases/1/pooler')">
+<label class="flex items-start justify-between gap-4">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-medium">PgBouncer connection pooling</span>
+<span class="ui-hint">Puts a pooler in front of Postgres. Apps connect to it and share a small pool of real connections.</span>
+</span>
+<input type="checkbox" role="switch" switch class="ui-switch" data-bind="pool_on">
+</label>
+<div class="ui-pool-fields">
+<label class="ui-label">Pool mode<select class="ui-field ui-select" data-bind="pool_mode">
+<option value="transaction">Transaction</option>
+<option value="session">Session</option>
+</select>
+</label>
+<label class="ui-label">Pool size<input class="ui-field" type="text" inputmode="numeric" placeholder="20" data-bind="pool_size">
+</label>
+<label class="ui-label">Max clients<input class="ui-field" type="text" inputmode="numeric" placeholder="200" data-bind="pool_clients">
+</label>
+</div>
+<label class="ui-label">Public port of the pooler<input class="ui-field" type="text" inputmode="numeric" placeholder="Not published" data-bind="pool_port">
+<span class="ui-hint">Separate from the database's own public port, and off unless set here.</span>
+</label>
+<div class="ui-banner ui-banner-info" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
+<use href="/static/icons.svg?v=HASH#info">
+</use>
+</svg>
+<div class="ui-banner-body">Transaction mode breaks <code>LISTEN</code>, session <code>SET</code>, SQL <code>PREPARE</code>, session advisory locks and <code>WITH HOLD</code> cursors; drivers' protocol-level prepared statements work. Use the direct string for migrations.</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="flex justify-end">
+<button type="submit" class="ui-button ui-button-default">Save pooling</button>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Connection strings</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-field-group">
+<p class="text-sm font-medium">Direct (apps, migrations, admin)</p>
+<div id="db-urls" class="ui-field-group">
+<input class="ui-field" type="text" readonly value="••••••••••••••••••••••••" tabindex="-1" aria-label="Connection string (hidden)">
+<p class="ui-hint">The connection strings carry the password, so they appear only after you reveal it.</p>
+</div>
+<p class="ui-hint">Straight to PostgreSQL, port 5432.</p>
+</div>
+<div id="db-secret" class="ui-field-group">
+<label for="db-password" class="ui-label">Password</label>
+<div class="ui-copy">
+<input id="db-password" class="ui-field" type="text" readonly value="••••••••••••••••" tabindex="-1">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/databases/1/reveal')" aria-label="Reveal password and URLs" data-indicator:_revealing data-attr:disabled="$_revealing">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
+<use href="/static/icons.svg?v=HASH#eye">
+</use>
+</svg>
+</button>
+</div>
+<p class="ui-error" role="alert" data-show="$_reveal_error" data-text="$_reveal_error" style="display: none">
+</p>
+</div>
+<div class="ui-field-group">
+<p class="text-sm font-medium">Pooled (apps)</p>
+<p class="ui-hint">Turn connection pooling on to get a second string.</p>
+</div>
+<details class="ui-disclosure">
+<summary>Host, port and user</summary>
+<div class="ui-field-group mt-3">
+<div class="ui-field-group">
+<label for="copy-host" class="ui-label">Host</label>
+<div class="ui-copy">
+<input id="copy-host" type="text" class="ui-field" value="podkit-db-1" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy host" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-pair">
+<div class="ui-field-group">
+<label for="copy-port" class="ui-label">Port</label>
+<div class="ui-copy">
+<input id="copy-port" type="text" class="ui-field" value="5432" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy port" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="copy-database" class="ui-label">Database</label>
+<div class="ui-copy">
+<input id="copy-database" type="text" class="ui-field" value="podkit" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy database" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="copy-user" class="ui-label">User</label>
+<div class="ui-copy">
+<input id="copy-user" type="text" class="ui-field" value="podkit" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy user" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="copy-public-address" class="ui-label">Public address</label>
+<div class="ui-copy">
+<input id="copy-public-address" type="text" class="ui-field" value="localhost:15432" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy public address" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+</details>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Who connects</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="link">
+<use href="/static/icons.svg?v=HASH#link">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No application points at this database.</h2>
+<p class="ui-empty-text">Link one on the project's canvas, or put its connection URL in a variable.</p>
+</div>
+</div>
+</div>
+</div>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this database?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the database's container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">podkit forgets its backups and restore drills, so they can no longer be restored from here. The files already in the destination stay there.</p>
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono break-all">orders</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
+</label>
+<label class="flex cursor-pointer items-center gap-2 text-sm">
+<input type="checkbox" class="ui-checkbox" data-bind:purge>Also delete the data</label>
+<p class="text-sm text-destructive" data-show="$purge" style="display: none">The data volume is deleted too. This can't be undone.</p>
+<p class="text-sm text-muted-foreground" data-show="!$purge">Without this, the data volume stays on the server.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'orders'" disabled>Delete database</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_acting&quot;:false,&quot;_action_error&quot;:&quot;&quot;,&quot;_close&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_delete_label&quot;:&quot;&quot;,&quot;_dialog_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_pitr_error&quot;:&quot;&quot;,&quot;_restore_label&quot;:&quot;&quot;,&quot;_reveal_error&quot;:&quot;&quot;,&quot;backup_id&quot;:&quot;&quot;,&quot;backup_keep&quot;:&quot;7&quot;,&quot;backup_schedule&quot;:&quot;0 3 * * *&quot;,&quot;backup_target_id&quot;:&quot;1&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;1024&quot;,&quot;pitr_base_schedule&quot;:&quot;0 3 * * *&quot;,&quot;pitr_enabled&quot;:false,&quot;pitr_name&quot;:&quot;&quot;,&quot;pitr_time&quot;:&quot;&quot;,&quot;public_port&quot;:&quot;15432&quot;,&quot;purge&quot;:false,&quot;restore_id&quot;:&quot;&quot;}">
+<div id="db-header" class="flex flex-col gap-5">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="postgresql" data-tint="blue">Pg</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Database · PostgreSQL 17</p>
+<div class="ui-reshead-title">
+<h1>orders</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions ui-app-compact">
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div id="db-redeploy">
+</div>
+<nav aria-label="Database sections" class="ui-tabs">
+<a href="/teams/1/projects/1/databases/1" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
+<a href="/teams/1/projects/1/databases/1/data" class="ui-tab">Data</a>
+<a href="/teams/1/projects/1/databases/1/backups" class="ui-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/1/upgrade" class="ui-tab">Upgrade</a>
+<a href="/teams/1/projects/1/databases/1/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/1/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/1/settings" class="ui-tab">Settings</a>
+</nav>
+<div class="flex flex-col gap-6">
+<div class="ui-joined">
+<dl class="ui-stats" aria-label="Database figures">
+<div>
+<dt>Connections</dt>
+<dd>—</dd>
+</div>
+<div>
+<dt>Size</dt>
+<dd>—</dd>
+</div>
+<div>
+<dt>Last backup</dt>
+<dd>Dec 24</dd>
+<dd class="ui-stats-sub">1.0 MB to offsite</dd>
+</div>
+<div>
+<dt>Version</dt>
+<dd>17</dd>
+<dd class="ui-stats-sub">PostgreSQL</dd>
+</div>
+</dl>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Who connects</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="link">
+<use href="/static/icons.svg?v=HASH#link">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No application points at this database.</h2>
+<p class="ui-empty-text">Link one on the project's canvas, or put its connection URL in a variable.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- database_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_acting&quot;:false,&quot;_action_error&quot;:&quot;&quot;,&quot;_close&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_delete_label&quot;:&quot;&quot;,&quot;_dialog_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_pitr_error&quot;:&quot;&quot;,&quot;_restore_label&quot;:&quot;&quot;,&quot;_reveal_error&quot;:&quot;&quot;,&quot;backup_id&quot;:&quot;&quot;,&quot;backup_keep&quot;:&quot;7&quot;,&quot;backup_schedule&quot;:&quot;&quot;,&quot;backup_target_id&quot;:&quot;&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;&quot;,&quot;pitr_base_schedule&quot;:&quot;0 3 * * *&quot;,&quot;pitr_enabled&quot;:false,&quot;pitr_name&quot;:&quot;&quot;,&quot;pitr_time&quot;:&quot;&quot;,&quot;public_port&quot;:&quot;&quot;,&quot;purge&quot;:false,&quot;restore_id&quot;:&quot;&quot;}">
+<div id="db-header" class="flex flex-col gap-5">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="redis" data-tint="red">Rd</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Database · Redis 8</p>
+<div class="ui-reshead-title">
+<h1>cache</h1>
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Stopped</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span class="ui-head-ref">podkit-db-2:6379</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/databases/2/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Start</button>
+<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for cache" command="toggle-popover" commandfor="db-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="db-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
+<div class="ui-menu-label">Database</div>
+<hr>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div id="db-redeploy">
+</div>
+<nav aria-label="Database sections" class="ui-tabs">
+<a href="/teams/1/projects/1/databases/2" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
+<a href="/teams/1/projects/1/databases/2/backups" class="ui-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/2/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/2/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/2/settings" class="ui-tab">Settings</a>
+</nav>
+<div class="flex flex-col gap-6">
+<div class="ui-joined">
+<dl class="ui-stats" aria-label="Database figures">
+<div>
+<dt>Connections</dt>
+<dd>—</dd>
+</div>
+<div>
+<dt>Size</dt>
+<dd>—</dd>
+</div>
+<div>
+<dt>Version</dt>
+<dd>8</dd>
+<dd class="ui-stats-sub">Redis</dd>
+</div>
+</dl>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Connection strings</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-field-group">
+<p class="text-sm font-medium">Direct (apps, migrations, admin)</p>
+<div id="db-urls" class="ui-field-group">
+<input class="ui-field" type="text" readonly value="••••••••••••••••••••••••" tabindex="-1" aria-label="Connection string (hidden)">
+<p class="ui-hint">The connection strings carry the password, so they appear only after you reveal it.</p>
+</div>
+<p class="ui-hint">Straight to Redis, port 6379.</p>
+</div>
+<div id="db-secret" class="ui-field-group">
+<label for="db-password" class="ui-label">Password</label>
+<div class="ui-copy">
+<input id="db-password" class="ui-field" type="text" readonly value="••••••••••••••••" tabindex="-1">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/databases/2/reveal')" aria-label="Reveal password and URLs" data-indicator:_revealing data-attr:disabled="$_revealing">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
+<use href="/static/icons.svg?v=HASH#eye">
+</use>
+</svg>
+</button>
+</div>
+<p class="ui-error" role="alert" data-show="$_reveal_error" data-text="$_reveal_error" style="display: none">
+</p>
+</div>
+<details class="ui-disclosure">
+<summary>Host, port and user</summary>
+<div class="ui-field-group mt-3">
+<div class="ui-field-group">
+<label for="copy-host" class="ui-label">Host</label>
+<div class="ui-copy">
+<input id="copy-host" type="text" class="ui-field" value="podkit-db-2" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy host" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-pair">
+<div class="ui-field-group">
+<label for="copy-port" class="ui-label">Port</label>
+<div class="ui-copy">
+<input id="copy-port" type="text" class="ui-field" value="6379" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy port" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<p class="ui-hint">Not published. Set a public port under <a class="ui-link" href="/teams/1/projects/1/databases/2/settings">Settings</a> to reach it from outside the server.</p>
+</div>
+</details>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Who connects</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="link">
+<use href="/static/icons.svg?v=HASH#link">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No application points at this database.</h2>
+<p class="ui-empty-text">Link one on the project's canvas, or put its connection URL in a variable.</p>
+</div>
+</div>
+</div>
+</div>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this database?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the database's container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">podkit forgets its backups and restore drills, so they can no longer be restored from here. The files already in the destination stay there.</p>
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono break-all">cache</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
+</label>
+<label class="flex cursor-pointer items-center gap-2 text-sm">
+<input type="checkbox" class="ui-checkbox" data-bind:purge>Also delete the data</label>
+<p class="text-sm text-destructive" data-show="$purge" style="display: none">The data volume is deleted too. This can't be undone.</p>
+<p class="text-sm text-muted-foreground" data-show="!$purge">Without this, the data volume stays on the server.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'cache'" disabled>Delete database</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- database_id 3: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_acting&quot;:false,&quot;_action_error&quot;:&quot;&quot;,&quot;_close&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_delete_label&quot;:&quot;&quot;,&quot;_dialog_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_pitr_error&quot;:&quot;&quot;,&quot;_restore_label&quot;:&quot;&quot;,&quot;_reveal_error&quot;:&quot;&quot;,&quot;backup_id&quot;:&quot;&quot;,&quot;backup_keep&quot;:&quot;7&quot;,&quot;backup_schedule&quot;:&quot;&quot;,&quot;backup_target_id&quot;:&quot;&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;&quot;,&quot;pitr_base_schedule&quot;:&quot;0 3 * * *&quot;,&quot;pitr_enabled&quot;:false,&quot;pitr_name&quot;:&quot;&quot;,&quot;pitr_time&quot;:&quot;&quot;,&quot;public_port&quot;:&quot;&quot;,&quot;purge&quot;:false,&quot;restore_id&quot;:&quot;&quot;}">
+<div id="db-header" class="flex flex-col gap-5">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="mysql" data-tint="teal">My</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Database · MySQL 8.4</p>
+<div class="ui-reshead-title">
+<h1>legacy</h1>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span class="ui-head-ref">podkit-db-3:3306</span>
+<span>edge-fra</span>
+</div>
+<p class="ui-reshead-note">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<span>image pull failed</span>
+</p>
+</div>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/databases/3/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Start</button>
+<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for legacy" command="toggle-popover" commandfor="db-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="db-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
+<div class="ui-menu-label">Database</div>
+<hr>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div id="db-redeploy">
+</div>
+<nav aria-label="Database sections" class="ui-tabs">
+<a href="/teams/1/projects/1/databases/3" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
+<a href="/teams/1/projects/1/databases/3/data" class="ui-tab">Data</a>
+<a href="/teams/1/projects/1/databases/3/backups" class="ui-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/3/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/3/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/3/settings" class="ui-tab">Settings</a>
+</nav>
+<div class="flex flex-col gap-6">
+<div class="ui-joined">
+<dl class="ui-stats" aria-label="Database figures">
+<div>
+<dt>Connections</dt>
+<dd>—</dd>
+</div>
+<div>
+<dt>Size</dt>
+<dd>—</dd>
+</div>
+<div>
+<dt>Last backup</dt>
+<dd>None</dd>
+<dd class="ui-stats-sub">No schedule</dd>
+</div>
+<div>
+<dt>Version</dt>
+<dd>8.4</dd>
+<dd class="ui-stats-sub">MySQL</dd>
+</div>
+</dl>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Connection strings</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-field-group">
+<p class="text-sm font-medium">Direct (apps, migrations, admin)</p>
+<div id="db-urls" class="ui-field-group">
+<input class="ui-field" type="text" readonly value="••••••••••••••••••••••••" tabindex="-1" aria-label="Connection string (hidden)">
+<p class="ui-hint">The connection strings carry the password, so they appear only after you reveal it.</p>
+</div>
+<p class="ui-hint">Straight to MySQL, port 3306.</p>
+</div>
+<div id="db-secret" class="ui-field-group">
+<label for="db-password" class="ui-label">Password</label>
+<div class="ui-copy">
+<input id="db-password" class="ui-field" type="text" readonly value="••••••••••••••••" tabindex="-1">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/databases/3/reveal')" aria-label="Reveal password and URLs" data-indicator:_revealing data-attr:disabled="$_revealing">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
+<use href="/static/icons.svg?v=HASH#eye">
+</use>
+</svg>
+</button>
+</div>
+<p class="ui-error" role="alert" data-show="$_reveal_error" data-text="$_reveal_error" style="display: none">
+</p>
+</div>
+<details class="ui-disclosure">
+<summary>Host, port and user</summary>
+<div class="ui-field-group mt-3">
+<div class="ui-field-group">
+<label for="copy-host" class="ui-label">Host</label>
+<div class="ui-copy">
+<input id="copy-host" type="text" class="ui-field" value="podkit-db-3" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy host" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-pair">
+<div class="ui-field-group">
+<label for="copy-port" class="ui-label">Port</label>
+<div class="ui-copy">
+<input id="copy-port" type="text" class="ui-field" value="3306" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy port" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="copy-database" class="ui-label">Database</label>
+<div class="ui-copy">
+<input id="copy-database" type="text" class="ui-field" value="podkit" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy database" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="copy-user" class="ui-label">User</label>
+<div class="ui-copy">
+<input id="copy-user" type="text" class="ui-field" value="podkit" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy user" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<p class="ui-hint">Not published. Set a public port under <a class="ui-link" href="/teams/1/projects/1/databases/3/settings">Settings</a> to reach it from outside the server.</p>
+</div>
+</details>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Who connects</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="link">
+<use href="/static/icons.svg?v=HASH#link">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No application points at this database.</h2>
+<p class="ui-empty-text">Link one on the project's canvas, or put its connection URL in a variable.</p>
+</div>
+</div>
+</div>
+</div>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this database?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the database's container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">podkit forgets its backups and restore drills, so they can no longer be restored from here. The files already in the destination stay there.</p>
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono break-all">legacy</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
+</label>
+<label class="flex cursor-pointer items-center gap-2 text-sm">
+<input type="checkbox" class="ui-checkbox" data-bind:purge>Also delete the data</label>
+<p class="text-sm text-destructive" data-show="$purge" style="display: none">The data volume is deleted too. This can't be undone.</p>
+<p class="text-sm text-muted-foreground" data-show="!$purge">Without this, the data volume stays on the server.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'legacy'" disabled>Delete database</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

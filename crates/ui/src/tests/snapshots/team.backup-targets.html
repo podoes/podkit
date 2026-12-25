@@ -1,0 +1,724 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_del_id&quot;:&quot;&quot;,&quot;_del_name&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_provider&quot;:&quot;aws&quot;,&quot;_test&quot;:&quot;&quot;,&quot;_test_ok&quot;:false,&quot;access_key_id&quot;:&quot;&quot;,&quot;bucket&quot;:&quot;&quot;,&quot;endpoint&quot;:&quot;&quot;,&quot;name&quot;:&quot;&quot;,&quot;path_style&quot;:false,&quot;prefix&quot;:&quot;&quot;,&quot;region&quot;:&quot;us-east-1&quot;,&quot;secret_access_key&quot;:&quot;&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>S3 destinations and backups</h1>
+<p class="ui-lede">Where podkit sends database and volume backups.</p>
+</div>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="add-destination-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-destination-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add destination</button>
+</header>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Destinations</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="destinations-table-caption" id="destinations-table">
+<table class="ui-table">
+<caption id="destinations-table-caption" class="ui-visually-hidden">S3 destinations</caption>
+<thead>
+<tr>
+<th scope="col">Destination</th>
+<th scope="col">Endpoint</th>
+<th scope="col">Bucket</th>
+<th scope="col">Used by</th>
+<th scope="col">Check</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<div class="ui-svc" data-provider="other">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>
+</span>
+<div class="ui-svc-id">
+<span class="ui-svc-name">offsite</span>
+<span class="ui-hint font-normal">Other S3-compatible</span>
+</div>
+</div>
+</th>
+<td data-label="Endpoint">
+<span class="ui-mono break-words">https://s3.example.com</span>
+<small>path-style</small>
+<small class="break-all">key <span class="ui-mono">AKIA</span>
+</small>
+</td>
+<td data-label="Bucket">backups<small>region eu-1</small>
+<small class="ui-mono">podkit</small>
+</td>
+<td data-label="Used by">
+<span class="whitespace-nowrap">2 schedules</span>
+</td>
+<td data-label="Check">
+<span class="ui-badge" data-status="unchecked">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Not checked</span>
+</span>
+</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-ghost ui-button-icon" aria-label="Delete offsite" command="show-modal" commandfor="delete-target-dialog" aria-haspopup="dialog" data-on:click="$_del_id = '1'; $_del_name = 'offsite'; $_del_affects = 'Stops\u0020backing\u0020up:\u0020orders,\u0020storefront\u0020(/app/uploads).'; $_delete_error = ''; el.commandForElement || document.getElementById('delete-target-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Schedules</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="schedules-table-caption" id="schedules-table">
+<table class="ui-table">
+<caption id="schedules-table-caption" class="ui-visually-hidden">Backup schedules</caption>
+<thead>
+<tr>
+<th scope="col">What</th>
+<th scope="col">Schedule</th>
+<th scope="col">Keep</th>
+<th scope="col">Last run</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<div class="ui-svc-id">
+<a class="ui-link" href="/teams/1/projects/1/volumes/4">bucket-data</a>
+<span class="ui-hint font-normal">Volume <span class="ui-mono">bucket-data</span>
+</span>
+</div>
+</th>
+<td data-label="Schedule">
+<span class="text-muted-foreground">No schedule</span>
+</td>
+<td data-label="Keep">
+<span class="text-muted-foreground">—</span>
+</td>
+<td data-label="Last run">
+<span class="text-muted-foreground">Never</span>
+</td>
+<td class="ui-table-act">
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/volumes/4" aria-label="Add a schedule for bucket-data">Add schedule</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-svc-id">
+<a class="ui-link" href="/teams/1/projects/1/databases/3/backups">legacy</a>
+<span class="ui-hint font-normal">Database</span>
+</div>
+</th>
+<td data-label="Schedule">
+<span class="text-muted-foreground">No schedule</span>
+</td>
+<td data-label="Keep">
+<span class="text-muted-foreground">—</span>
+</td>
+<td data-label="Last run">
+<span class="text-muted-foreground">Never</span>
+</td>
+<td class="ui-table-act">
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/databases/3/backups" aria-label="Add a schedule for legacy">Add schedule</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-svc-id">
+<a class="ui-link" href="/teams/1/projects/1/databases/1/backups">orders</a>
+<span class="ui-hint font-normal">Database</span>
+</div>
+</th>
+<td data-label="Schedule">
+<span class="ui-mono whitespace-nowrap">0 3 * * *</span>
+</td>
+<td data-label="Keep">
+<span class="whitespace-nowrap">7 backups</span>
+</td>
+<td data-label="Last run">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+<small>Dec 23</small>
+</td>
+<td class="ui-table-act">
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/backup-targets?restore=1#restore" aria-label="Restore orders">Restore</a>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-svc-id">
+<a class="ui-link" href="/teams/1/projects/1/volumes/1">storefront</a>
+<span class="ui-hint font-normal">Volume <span class="ui-mono">/app/uploads</span>
+</span>
+</div>
+</th>
+<td data-label="Schedule">
+<span class="ui-mono whitespace-nowrap">0 4 * * *</span>
+</td>
+<td data-label="Keep">
+<span class="whitespace-nowrap">5 backups</span>
+</td>
+<td data-label="Last run">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Succeeded</span>
+</span>
+<small>2.0 KB · Dec 24</small>
+</td>
+<td class="ui-table-act">
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/volumes/1/backups" aria-label="Restore storefront">Restore</a>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<dialog id="add-destination-dialog" class="ui-dialog" closedby="any" aria-labelledby="add-destination-dialog-title" aria-describedby="add-destination-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="add-destination-dialog-title" class="ui-dialog-title">Add a destination</h2>
+<p id="add-destination-dialog-description" class="ui-dialog-desc">The secret key is stored encrypted and never shown again.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="add-destination" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/backup-targets')">
+<fieldset class="ui-choice-grid">
+<legend class="ui-visually-hidden">Provider</legend>
+<label class="ui-choice">
+<input type="radio" name="provider" value="aws" checked data-on:change="$_provider = 'aws'; $region = 'us-east-1'; $path_style = false">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
+<use href="/static/icons.svg?v=HASH#cloud">
+</use>
+</svg>
+</span>
+<span class="flex flex-col gap-0.5">
+<span class="text-sm font-medium">Amazon S3</span>
+<span class="text-xs text-muted-foreground">Virtual-host addressing</span>
+</span>
+</label>
+<label class="ui-choice">
+<input type="radio" name="provider" value="r2" data-on:change="$_provider = 'r2'; $region = 'auto'; $path_style = false">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="cloudflare">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#cloudflare">
+</use>
+</svg>
+</span>
+<span class="flex flex-col gap-0.5">
+<span class="text-sm font-medium">Cloudflare R2</span>
+<span class="text-xs text-muted-foreground">Region &quot;auto&quot;</span>
+</span>
+</label>
+<label class="ui-choice">
+<input type="radio" name="provider" value="garage" data-on:change="$_provider = 'garage'; $region = 'garage'; $path_style = true">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="2">Ga</span>
+<span class="flex flex-col gap-0.5">
+<span class="text-sm font-medium">Garage</span>
+<span class="text-xs text-muted-foreground">Self-hosted, path-style</span>
+</span>
+</label>
+<label class="ui-choice">
+<input type="radio" name="provider" value="other" data-on:change="$_provider = 'other'; $region = 'us-east-1'; $path_style = true">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>
+</span>
+<span class="flex flex-col gap-0.5">
+<span class="text-sm font-medium">Other S3-compatible</span>
+<span class="text-xs text-muted-foreground">Any S3 API, path-style</span>
+</span>
+</label>
+</fieldset>
+<div class="ui-pair">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" placeholder="offsite" autocomplete="off" data-bind:name>
+</label>
+<label class="ui-label">Bucket<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" data-bind:bucket>
+</label>
+</div>
+<label class="ui-label">Endpoint<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" inputmode="url" data-bind:endpoint data-attr:placeholder="({aws: 'https://s3.eu-west-1.amazonaws.com', r2: 'https://&lt;account&gt;.r2.cloudflarestorage.com', garage: 'https://s3.garage.example.com', other: 'https://s3.example.com'})[$_provider]">
+<span class="ui-hint">Use https, and an address podkit can reach: localhost and 127.0.0.1 are refused.</span>
+</label>
+<div class="ui-pair">
+<label class="ui-label">Region<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" data-bind:region>
+</label>
+<label class="ui-label">Prefix (optional)<input class="ui-field" type="text" autocomplete="off" spellcheck="false" placeholder="podkit" data-bind:prefix>
+</label>
+</div>
+<label class="ui-check">
+<input type="checkbox" class="ui-checkbox" data-bind:path_style>Path-style addressing (S3-compatible servers such as Garage)</label>
+<div class="ui-pair">
+<label class="ui-label">Access key ID<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" data-bind:access_key_id>
+</label>
+<label class="ui-label">Secret access key<input class="ui-field" type="password" required autocomplete="new-password" spellcheck="false" data-bind:secret_access_key>
+</label>
+</div>
+<p role="status" class="text-sm" data-show="$_test" data-text="$_test" style="display: none" data-class:text-success="$_test_ok" data-class:text-destructive="!$_test_ok">
+</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/backup-targets/test')" data-indicator:_testing data-attr:disabled="$_testing">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="zap">
+<use href="/static/icons.svg?v=HASH#zap">
+</use>
+</svg>Test connection</button>
+<button type="submit" form="add-destination" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Add destination</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-target-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-target-dialog-title" aria-describedby="delete-target-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-target-dialog-title" class="ui-dialog-title">Delete this destination?</h2>
+<p id="delete-target-dialog-description" class="ui-dialog-desc">Backups already made to it can no longer be restored from podkit.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Delete <strong class="break-all" data-text="$_del_name">
+</strong>?</p>
+<p class="break-words" data-text="$_del_affects">
+</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/backup-targets/' + $_del_id + '/delete')" data-indicator:_deleting data-attr:disabled="$_deleting">Delete destination</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_del_id&quot;:&quot;&quot;,&quot;_del_name&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_provider&quot;:&quot;aws&quot;,&quot;_test&quot;:&quot;&quot;,&quot;_test_ok&quot;:false,&quot;access_key_id&quot;:&quot;&quot;,&quot;bucket&quot;:&quot;&quot;,&quot;endpoint&quot;:&quot;&quot;,&quot;name&quot;:&quot;&quot;,&quot;path_style&quot;:false,&quot;prefix&quot;:&quot;&quot;,&quot;region&quot;:&quot;us-east-1&quot;,&quot;secret_access_key&quot;:&quot;&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>S3 destinations and backups</h1>
+<p class="ui-lede">Where podkit sends database and volume backups.</p>
+</div>
+</header>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Destinations</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="destinations-table-caption" id="destinations-table">
+<table class="ui-table">
+<caption id="destinations-table-caption" class="ui-visually-hidden">S3 destinations</caption>
+<thead>
+<tr>
+<th scope="col">Destination</th>
+<th scope="col">Endpoint</th>
+<th scope="col">Bucket</th>
+<th scope="col">Used by</th>
+<th scope="col">Check</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<div class="ui-svc" data-provider="other">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>
+</span>
+<div class="ui-svc-id">
+<span class="ui-svc-name">offsite</span>
+<span class="ui-hint font-normal">Other S3-compatible</span>
+</div>
+</div>
+</th>
+<td data-label="Endpoint">
+<span class="ui-mono break-words">https://s3.example.com</span>
+<small>path-style</small>
+<small class="break-all">key <span class="ui-mono">AKIA</span>
+</small>
+</td>
+<td data-label="Bucket">backups<small>region eu-1</small>
+<small class="ui-mono">podkit</small>
+</td>
+<td data-label="Used by">
+<span class="whitespace-nowrap">2 schedules</span>
+</td>
+<td data-label="Check">
+<span class="ui-badge" data-status="unchecked">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Not checked</span>
+</span>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Schedules</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="schedules-table-caption" id="schedules-table">
+<table class="ui-table">
+<caption id="schedules-table-caption" class="ui-visually-hidden">Backup schedules</caption>
+<thead>
+<tr>
+<th scope="col">What</th>
+<th scope="col">Schedule</th>
+<th scope="col">Keep</th>
+<th scope="col">Last run</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<div class="ui-svc-id">
+<a class="ui-link" href="/teams/1/projects/1/volumes/4">bucket-data</a>
+<span class="ui-hint font-normal">Volume <span class="ui-mono">bucket-data</span>
+</span>
+</div>
+</th>
+<td data-label="Schedule">
+<span class="text-muted-foreground">No schedule</span>
+</td>
+<td data-label="Keep">
+<span class="text-muted-foreground">—</span>
+</td>
+<td data-label="Last run">
+<span class="text-muted-foreground">Never</span>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-svc-id">
+<a class="ui-link" href="/teams/1/projects/1/databases/3/backups">legacy</a>
+<span class="ui-hint font-normal">Database</span>
+</div>
+</th>
+<td data-label="Schedule">
+<span class="text-muted-foreground">No schedule</span>
+</td>
+<td data-label="Keep">
+<span class="text-muted-foreground">—</span>
+</td>
+<td data-label="Last run">
+<span class="text-muted-foreground">Never</span>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-svc-id">
+<a class="ui-link" href="/teams/1/projects/1/databases/1/backups">orders</a>
+<span class="ui-hint font-normal">Database</span>
+</div>
+</th>
+<td data-label="Schedule">
+<span class="ui-mono whitespace-nowrap">0 3 * * *</span>
+</td>
+<td data-label="Keep">
+<span class="whitespace-nowrap">7 backups</span>
+</td>
+<td data-label="Last run">
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+<small>Dec 23</small>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<div class="ui-svc-id">
+<a class="ui-link" href="/teams/1/projects/1/volumes/1">storefront</a>
+<span class="ui-hint font-normal">Volume <span class="ui-mono">/app/uploads</span>
+</span>
+</div>
+</th>
+<td data-label="Schedule">
+<span class="ui-mono whitespace-nowrap">0 4 * * *</span>
+</td>
+<td data-label="Keep">
+<span class="whitespace-nowrap">5 backups</span>
+</td>
+<td data-label="Last run">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Succeeded</span>
+</span>
+<small>2.0 KB · Dec 24</small>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{&quot;_del_id&quot;:&quot;&quot;,&quot;_del_name&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_provider&quot;:&quot;aws&quot;,&quot;_test&quot;:&quot;&quot;,&quot;_test_ok&quot;:false,&quot;access_key_id&quot;:&quot;&quot;,&quot;bucket&quot;:&quot;&quot;,&quot;endpoint&quot;:&quot;&quot;,&quot;name&quot;:&quot;&quot;,&quot;path_style&quot;:false,&quot;prefix&quot;:&quot;&quot;,&quot;region&quot;:&quot;us-east-1&quot;,&quot;secret_access_key&quot;:&quot;&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>S3 destinations and backups</h1>
+<p class="ui-lede">Where podkit sends database and volume backups.</p>
+</div>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="add-destination-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-destination-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add destination</button>
+</header>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Destinations</h2>
+</div>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
+<use href="/static/icons.svg?v=HASH#cloud">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No destinations yet.</h2>
+<p class="ui-empty-text">Add any S3-compatible bucket (Garage, Cloudflare R2, Amazon S3), test it, and pick it on a database's or a volume's backup settings.</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Schedules</h2>
+</div>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
+<use href="/static/icons.svg?v=HASH#archive">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Nothing to back up yet.</h2>
+<p class="ui-empty-text">Databases and volumes show up here once they exist.</p>
+</div>
+</div>
+<dialog id="add-destination-dialog" class="ui-dialog" closedby="any" aria-labelledby="add-destination-dialog-title" aria-describedby="add-destination-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="add-destination-dialog-title" class="ui-dialog-title">Add a destination</h2>
+<p id="add-destination-dialog-description" class="ui-dialog-desc">The secret key is stored encrypted and never shown again.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="add-destination" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/backup-targets')">
+<fieldset class="ui-choice-grid">
+<legend class="ui-visually-hidden">Provider</legend>
+<label class="ui-choice">
+<input type="radio" name="provider" value="aws" checked data-on:change="$_provider = 'aws'; $region = 'us-east-1'; $path_style = false">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
+<use href="/static/icons.svg?v=HASH#cloud">
+</use>
+</svg>
+</span>
+<span class="flex flex-col gap-0.5">
+<span class="text-sm font-medium">Amazon S3</span>
+<span class="text-xs text-muted-foreground">Virtual-host addressing</span>
+</span>
+</label>
+<label class="ui-choice">
+<input type="radio" name="provider" value="r2" data-on:change="$_provider = 'r2'; $region = 'auto'; $path_style = false">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="cloudflare">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#cloudflare">
+</use>
+</svg>
+</span>
+<span class="flex flex-col gap-0.5">
+<span class="text-sm font-medium">Cloudflare R2</span>
+<span class="text-xs text-muted-foreground">Region &quot;auto&quot;</span>
+</span>
+</label>
+<label class="ui-choice">
+<input type="radio" name="provider" value="garage" data-on:change="$_provider = 'garage'; $region = 'garage'; $path_style = true">
+<span class="ui-logo ui-logo-md" aria-hidden="true" data-logo="monogram" data-h="2">Ga</span>
+<span class="flex flex-col gap-0.5">
+<span class="text-sm font-medium">Garage</span>
+<span class="text-xs text-muted-foreground">Self-hosted, path-style</span>
+</span>
+</label>
+<label class="ui-choice">
+<input type="radio" name="provider" value="other" data-on:change="$_provider = 'other'; $region = 'us-east-1'; $path_style = true">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>
+</span>
+<span class="flex flex-col gap-0.5">
+<span class="text-sm font-medium">Other S3-compatible</span>
+<span class="text-xs text-muted-foreground">Any S3 API, path-style</span>
+</span>
+</label>
+</fieldset>
+<div class="ui-pair">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" placeholder="offsite" autocomplete="off" data-bind:name>
+</label>
+<label class="ui-label">Bucket<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" data-bind:bucket>
+</label>
+</div>
+<label class="ui-label">Endpoint<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" inputmode="url" data-bind:endpoint data-attr:placeholder="({aws: 'https://s3.eu-west-1.amazonaws.com', r2: 'https://&lt;account&gt;.r2.cloudflarestorage.com', garage: 'https://s3.garage.example.com', other: 'https://s3.example.com'})[$_provider]">
+<span class="ui-hint">Use https, and an address podkit can reach: localhost and 127.0.0.1 are refused.</span>
+</label>
+<div class="ui-pair">
+<label class="ui-label">Region<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" data-bind:region>
+</label>
+<label class="ui-label">Prefix (optional)<input class="ui-field" type="text" autocomplete="off" spellcheck="false" placeholder="podkit" data-bind:prefix>
+</label>
+</div>
+<label class="ui-check">
+<input type="checkbox" class="ui-checkbox" data-bind:path_style>Path-style addressing (S3-compatible servers such as Garage)</label>
+<div class="ui-pair">
+<label class="ui-label">Access key ID<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" data-bind:access_key_id>
+</label>
+<label class="ui-label">Secret access key<input class="ui-field" type="password" required autocomplete="new-password" spellcheck="false" data-bind:secret_access_key>
+</label>
+</div>
+<p role="status" class="text-sm" data-show="$_test" data-text="$_test" style="display: none" data-class:text-success="$_test_ok" data-class:text-destructive="!$_test_ok">
+</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/4/backup-targets/test')" data-indicator:_testing data-attr:disabled="$_testing">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="zap">
+<use href="/static/icons.svg?v=HASH#zap">
+</use>
+</svg>Test connection</button>
+<button type="submit" form="add-destination" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Add destination</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-target-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-target-dialog-title" aria-describedby="delete-target-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-target-dialog-title" class="ui-dialog-title">Delete this destination?</h2>
+<p id="delete-target-dialog-description" class="ui-dialog-desc">Backups already made to it can no longer be restored from podkit.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Delete <strong class="break-all" data-text="$_del_name">
+</strong>?</p>
+<p class="break-words" data-text="$_del_affects">
+</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/4/backup-targets/' + $_del_id + '/delete')" data-indicator:_deleting data-attr:disabled="$_deleting">Delete destination</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

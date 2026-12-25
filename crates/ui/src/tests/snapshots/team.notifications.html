@@ -1,0 +1,85 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Notifications</h1>
+<p class="ui-lede">What happened in alice: deploys, servers, backups, alerts. Where else it is sent is decided by rules.</p>
+</div>
+<div class="flex flex-wrap gap-2">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/notifications/read-all')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>Mark all as read</button>
+<a href="/teams/1/settings/notifications" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="settings">
+<use href="/static/icons.svg?v=HASH#settings">
+</use>
+</svg>Channels and rules</a>
+</div>
+</header>
+<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Show">
+<span class="w-14 shrink-0 text-sm text-muted-foreground" aria-hidden="true">Show</span>
+<a class="ui-chip" href="/teams/1/notifications" aria-current="true">All</a>
+<a class="ui-chip" href="/teams/1/notifications?show=unread">Unread</a>
+<a class="ui-chip" href="/teams/1/notifications?show=critical">Critical</a>
+<a class="ui-chip" href="/teams/1/notifications?show=warning">Warnings</a>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">In the bell</h2>
+<p class="ui-card-sub">The newest 100 events, read and unread.</p>
+</div>
+</div>
+<ul class="ui-notes">
+<li class="ui-note" data-unread>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Critical</span>
+</span>
+<div class="ui-note-main">
+<h2 class="ui-note-title">Deploy of storefront failed<span class="ui-tag ui-tag-progress">New</span>
+</h2>
+<p class="ui-note-body">exit status 1</p>
+<div class="ui-note-meta">
+<time datetime="DATE" title="DATE">WHEN</time>
+</div>
+</div>
+<div class="ui-note-act">
+<button type="button" class="ui-button ui-button-ghost ui-button-sm" data-on:click="@post('/teams/1/notifications/1/read')">Mark read</button>
+</div>
+</li>
+</ul>
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Notifications</h1>
+<p class="ui-lede">What happened in empty: deploys, servers, backups, alerts. Where else it is sent is decided by rules.</p>
+</div>
+<div class="flex flex-wrap gap-2">
+<a href="/teams/4/settings/notifications" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="settings">
+<use href="/static/icons.svg?v=HASH#settings">
+</use>
+</svg>Channels and rules</a>
+</div>
+</header>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="bell">
+<use href="/static/icons.svg?v=HASH#bell">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Nothing yet.</h2>
+<p class="ui-empty-text">Failed deploys, unreachable servers, backups and metric alerts show up here.</p>
+</div>
+</div>
+</main>

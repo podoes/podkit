@@ -1,0 +1,273 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Firewall</h1>
+<p class="ui-lede">What reaches each server from outside. podkit writes nftables rules on the server.</p>
+</div>
+<div class="ui-page-actions">
+<a href="/teams/1/servers/10/firewall#firewall-add" class="ui-button ui-button-default">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add rule</a>
+</div>
+</header>
+<nav aria-label="Infrastructure sections" class="ui-tabs">
+<a href="/teams/1/infrastructure" class="ui-tab">Overview</a>
+<a href="/teams/1/servers" class="ui-tab">Servers</a>
+<a href="/teams/1/infrastructure/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/infrastructure/firewall" class="ui-tab ui-tab-on" aria-current="page">Firewall</a>
+</nav>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>podkit cannot talk to the firewall helper.</b> Podkit cannot reach the agent of this server.</div>
+</div>
+<section id="firewall-rules" class="ui-card" aria-labelledby="fw-rules-title">
+<div class="ui-card-h">
+<h2 id="fw-rules-title" class="ui-card-title">edge-fra rules</h2>
+<div class="ui-card-action">
+<span class="ui-tag ui-tag-warning">Helper not answering</span>
+<nav class="ui-srv-pick" aria-label="Server">
+<a class="ui-chip" href="/teams/1/infrastructure/firewall?server=10" aria-current="true">edge-fra</a>
+<a class="ui-chip" href="/teams/1/infrastructure/firewall?server=1">local</a>
+<a class="ui-chip" href="/teams/1/infrastructure/firewall?server=11">new-box</a>
+</nav>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="ui-infra-note">Always open besides these: replies to connections that are already open, loopback and ping. Everything else coming in is dropped, including ports that containers publish: they are filtered before Podman's forwarding. SSH sessions open when you apply stay open, podkit's own among them.</p>
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="firewall-rules-table-caption" id="firewall-rules-table">
+<table class="ui-table">
+<caption id="firewall-rules-table-caption" class="ui-visually-hidden">Firewall rules</caption>
+<thead>
+<tr>
+<th scope="col">Port</th>
+<th scope="col">Source</th>
+<th scope="col">Target</th>
+<th scope="col">Action</th>
+<th scope="col">Rule from</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="ui-mono">443/tcp</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">ingress</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">podkit</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">80/tcp</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">ingress</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">podkit</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">22/tcp</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">SSH</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">podkit</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">*</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">everything else</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-danger">Deny</span>
+</td>
+<td data-label="Rule from">default</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<div class="ui-later" role="note">
+<span class="ui-later-tag">Coming later</span>
+<div class="ui-later-body">
+<p>Team policies that add rules to every server, such as no public database ports.</p>
+</div>
+</div>
+<p>
+<a class="underline underline-offset-4" href="/teams/1/servers/10/firewall">Manage the firewall of edge-fra</a>
+</p>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Firewall</h1>
+<p class="ui-lede">What reaches each server from outside. podkit writes nftables rules on the server.</p>
+</div>
+</header>
+<nav aria-label="Infrastructure sections" class="ui-tabs">
+<a href="/teams/1/infrastructure" class="ui-tab">Overview</a>
+<a href="/teams/1/servers" class="ui-tab">Servers</a>
+<a href="/teams/1/infrastructure/networks" class="ui-tab">Networks</a>
+<a href="/teams/1/infrastructure/firewall" class="ui-tab ui-tab-on" aria-current="page">Firewall</a>
+</nav>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>podkit cannot talk to the firewall helper.</b> Podkit cannot reach the agent of this server.</div>
+</div>
+<section id="firewall-rules" class="ui-card" aria-labelledby="fw-rules-title">
+<div class="ui-card-h">
+<h2 id="fw-rules-title" class="ui-card-title">edge-fra rules</h2>
+<div class="ui-card-action">
+<span class="ui-tag ui-tag-warning">Helper not answering</span>
+<nav class="ui-srv-pick" aria-label="Server">
+<a class="ui-chip" href="/teams/1/infrastructure/firewall?server=10" aria-current="true">edge-fra</a>
+<a class="ui-chip" href="/teams/1/infrastructure/firewall?server=1">local</a>
+<a class="ui-chip" href="/teams/1/infrastructure/firewall?server=11">new-box</a>
+</nav>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="ui-infra-note">Always open besides these: replies to connections that are already open, loopback and ping. Everything else coming in is dropped, including ports that containers publish: they are filtered before Podman's forwarding. SSH sessions open when you apply stay open, podkit's own among them.</p>
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="firewall-rules-table-caption" id="firewall-rules-table">
+<table class="ui-table">
+<caption id="firewall-rules-table-caption" class="ui-visually-hidden">Firewall rules</caption>
+<thead>
+<tr>
+<th scope="col">Port</th>
+<th scope="col">Source</th>
+<th scope="col">Target</th>
+<th scope="col">Action</th>
+<th scope="col">Rule from</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="ui-mono">443/tcp</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">ingress</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">podkit</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">80/tcp</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">ingress</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">podkit</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">22/tcp</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">SSH</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-neutral">Allow</span>
+</td>
+<td data-label="Rule from">podkit</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="ui-mono">*</span>
+</th>
+<td data-label="Source">Anywhere</td>
+<td data-label="Target">everything else</td>
+<td data-label="Action">
+<span class="ui-tag ui-tag-danger">Deny</span>
+</td>
+<td data-label="Rule from">default</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<div class="ui-later" role="note">
+<span class="ui-later-tag">Coming later</span>
+<div class="ui-later-body">
+<p>Team policies that add rules to every server, such as no public database ports.</p>
+</div>
+</div>
+<p>
+<a class="underline underline-offset-4" href="/teams/1/servers/10/firewall">Manage the firewall of edge-fra</a>
+</p>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Firewall</h1>
+<p class="ui-lede">What reaches each server from outside. podkit writes nftables rules on the server.</p>
+</div>
+</header>
+<nav aria-label="Infrastructure sections" class="ui-tabs">
+<a href="/teams/4/infrastructure" class="ui-tab">Overview</a>
+<a href="/teams/4/servers" class="ui-tab">Servers</a>
+<a href="/teams/4/infrastructure/networks" class="ui-tab">Networks</a>
+<a href="/teams/4/infrastructure/firewall" class="ui-tab ui-tab-on" aria-current="page">Firewall</a>
+</nav>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No servers yet</h2>
+<p class="ui-empty-text">The firewall belongs to a server. Add a server first.</p>
+</div>
+</div>
+</main>

@@ -1,0 +1,216 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide ui-later-page" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sb_allow&quot;:&quot;&quot;,&quot;sb_cmd&quot;:&quot;&quot;,&quot;sb_dir&quot;:&quot;/tmp&quot;,&quot;sb_host&quot;:&quot;&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>scratchpad</h1>
+<p class="ui-lede">python:3.13 · 1 vCPU, 512 MB · no network · crun · on local · started by alice</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/sandboxes/1/extend')" title="Lets it sit idle 30 minutes longer. It still ends with its lifetime.">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>Add 30 min idle</button>
+<button type="button" class="ui-button ui-button-danger" data-on:click="if (confirm('Stop it? Its files are lost.')) @post('/teams/1/sandboxes/1/stop')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop now</button>
+</div>
+</header>
+<p class="flex flex-wrap items-center gap-3">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+<span class="ui-tag ui-tag-warning">59 min left</span>
+</p>
+<p class="ui-hint">Namespaces and limits only: the sandbox shares the server's kernel, so a kernel flaw lets code out of it.</p>
+<div class="ui-grid-main">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Run a command</h2>
+<p class="ui-card-sub">Runs with sh -c as the sandbox's user. A command ends after 60 seconds.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<pre id="sb-output" class="ui-later-term whitespace-pre-wrap break-all" tabindex="0" role="log" aria-label="Output">
+</pre>
+<form class="ui-later-inline" data-on:submit="evt.preventDefault(); @post('/teams/1/sandboxes/1/run')">
+<input class="ui-field font-mono" type="text" required aria-label="Command" placeholder="python -c 'print(1)'" autocomplete="off" spellcheck="false" data-bind="sb_cmd">
+<button type="submit" class="ui-button ui-button-default" data-indicator:_running data-attr:disabled="$_running">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Run</button>
+</form>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Files</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="ui-later-inline" data-on:submit="evt.preventDefault(); @post('/teams/1/sandboxes/1/files')">
+<input class="ui-field font-mono" type="text" required aria-label="Folder" autocomplete="off" spellcheck="false" data-bind="sb_dir">
+<button type="submit" class="ui-button ui-button-outline">List</button>
+</form>
+<div id="sb-files">
+</div>
+<form class="ui-later-inline ui-later-inline-wrap" method="post" action="/teams/1/sandboxes/1/upload" enctype="multipart/form-data">
+<label class="ui-label">Upload into<input class="ui-field font-mono" type="text" name="directory" required value="/tmp">
+</label>
+<label class="ui-label">Files, at most 10 MB together<input class="ui-field" type="file" name="files" multiple required>
+</label>
+<button type="submit" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="upload">
+<use href="/static/icons.svg?v=HASH#upload">
+</use>
+</svg>Upload files</button>
+</form>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Terminal</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">You are inside the sandbox, as its user. Whatever untrusted code ran here may have changed what you see. Every session is in the audit log, but what you type and see here is not recorded.</div>
+</div>
+<div class="ui-terminal" data-terminal data-socket="/ws/terminal/sandbox-1?team=1" data-xterm="/static/xterm.js?v=HASH" data-fit="/static/xterm-fit.js?v=HASH">
+<div class="ui-terminal-bar">
+<p class="ui-terminal-state" data-state="connecting">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span data-label>Connecting…</span>
+</p>
+<div class="ui-terminal-tools" role="toolbar" aria-label="Terminal tools">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="copy">Copy</button>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="log">Copy session log</button>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="paste">Paste</button>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="reconnect" hidden>Reconnect</button>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="full" aria-pressed="false">
+<span>Full screen</span>
+</button>
+</div>
+</div>
+<div class="ui-terminal-screen" data-screen role="group" aria-label="Terminal in scratchpad">
+</div>
+<p class="ui-terminal-note" data-note role="status">
+</p>
+<noscript>
+<p class="ui-terminal-hint">The terminal needs JavaScript.</p>
+</noscript>
+</div>
+<p class="ui-terminal-hint">Closes after 15 minutes with nothing typed or printed. Ctrl+Shift+C copies the selection and Ctrl+Shift+V pastes.</p>
+<link rel="stylesheet" href="/static/xterm.css?v=HASH">
+<script type="module" src="/static/terminal.js?v=HASH">
+</script>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Activity</h2>
+<p class="ui-card-sub">Who changed this, and when. The newest events first.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="history">
+<use href="/static/icons.svg?v=HASH#history">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Nothing yet.</h2>
+<p class="ui-empty-text">Changes made to this from now on show up here.</p>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide ui-later-page" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sb_allow&quot;:&quot;&quot;,&quot;sb_cmd&quot;:&quot;&quot;,&quot;sb_dir&quot;:&quot;/tmp&quot;,&quot;sb_host&quot;:&quot;&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>scratchpad</h1>
+<p class="ui-lede">python:3.13 · 1 vCPU, 512 MB · no network · crun · on local · started by alice</p>
+</div>
+<div class="ui-page-actions">
+</div>
+</header>
+<p class="flex flex-wrap items-center gap-3">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+<span class="ui-tag ui-tag-warning">59 min left</span>
+</p>
+<p class="ui-hint">Namespaces and limits only: the sandbox shares the server's kernel, so a kernel flaw lets code out of it.</p>
+</div>
+</main>
+<!-- sandbox_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide ui-later-page" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sb_allow&quot;:&quot;&quot;,&quot;sb_cmd&quot;:&quot;&quot;,&quot;sb_dir&quot;:&quot;/tmp&quot;,&quot;sb_host&quot;:&quot;&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>old-run</h1>
+<p class="ui-lede">node:24 · 1 vCPU, 512 MB · open network · crun · on local · started by alice</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-danger" data-on:click="if (confirm('Delete the record?')) @post('/teams/1/sandboxes/2/delete')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</header>
+<p class="flex flex-wrap items-center gap-3">
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Expired</span>
+</span>
+</p>
+<p class="ui-hint">Namespaces and limits only: the sandbox shares the server's kernel, so a kernel flaw lets code out of it.</p>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Activity</h2>
+<p class="ui-card-sub">Who changed this, and when. The newest events first.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="history">
+<use href="/static/icons.svg?v=HASH#history">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Nothing yet.</h2>
+<p class="ui-empty-text">Changes made to this from now on show up here.</p>
+</div>
+</div>
+</div>
+</div>
+</main>

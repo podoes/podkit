@@ -1,0 +1,212 @@
+event: datastar-patch-elements
+data: elements <div id="drain-body" class="flex flex-col gap-4">
+<label class="flex flex-col gap-2 text-sm">Move the applications to<select class="ui-field ui-select" data-bind:drain_target data-on:change="@get('/teams/1/servers/1/drain/plan')">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Pick a server</option>
+<option value="10" disabled>edge-fra (not ready)</option>
+<option value="11" disabled>new-box (not ready)</option>
+</select>
+</label>
+<label class="flex flex-col gap-2 text-sm">Copy volume data through<select class="ui-field ui-select" data-bind:drain_backup data-on:change="@get('/teams/1/servers/1/drain/plan')">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">None: applications with volumes stay</option>
+<option value="1">offsite</option>
+</select>
+</label>
+<p class="text-sm">Pick a server to see what would move there.</p>
+<ul class="flex flex-col gap-2" aria-label="What is on this server">
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">application </span>
+<span class="font-medium">worker</span>
+<span class="text-muted-foreground"> · Shop</span>
+</span>
+<span class="ui-tag ui-tag-neutral">to move</span>
+</div>
+<span class="text-xs text-muted-foreground">Redeploy the running image</span>
+<span class="text-xs text-muted-foreground">Downtime: None: nothing runs now.</span>
+<span class="text-xs text-muted-foreground">Nothing runs now: its newest image is copied over and it stays stopped there until you start it.</span>
+<span class="text-xs text-muted-foreground">Its environment on local also has application storefront, application tools, database cache, database orders, model assistant, model coder, storage bucket assets, which it can reach by name there. Networks do not span servers: if it talks to them, move them too.</span>
+<span class="text-xs text-muted-foreground">Older releases stay on local: rolling back to one of them after the move needs that image on the new server, so redeploy instead.</span>
+</li>
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">application </span>
+<span class="font-medium">storefront</span>
+<span class="text-muted-foreground"> · Shop</span>
+</span>
+<span class="ui-tag ui-tag-warning">stays</span>
+</div>
+<span class="text-xs text-muted-foreground">It is linked to models through the gateway of local. Unlink the models, move it, and link them again. It is an MCP server or uses one through the gateway of local, which is tied to that server. It is attached to the network backplane on local, which only exist there. Detach it first. It has 1 named volume; their data is copied through a backup destination. Pick one (add one in Settings, Backups).</span>
+</li>
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">application </span>
+<span class="font-medium">tools</span>
+<span class="text-muted-foreground"> · Shop</span>
+</span>
+<span class="ui-tag ui-tag-warning">stays</span>
+</div>
+<span class="text-xs text-muted-foreground">It is an MCP server or uses one through the gateway of local, which is tied to that server.</span>
+</li>
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">database </span>
+<span class="font-medium">cache</span>
+<span class="text-muted-foreground"> · Shop</span>
+</span>
+<span class="ui-tag ui-tag-warning">stays</span>
+</div>
+<span class="text-xs text-muted-foreground">Databases are not moved: a copy needs a dump taken while nothing writes to it. Back it up, create it on the target, restore the backup there, then point the applications at it.</span>
+</li>
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">database </span>
+<span class="font-medium">orders</span>
+<span class="text-muted-foreground"> · Shop</span>
+</span>
+<span class="ui-tag ui-tag-warning">stays</span>
+</div>
+<span class="text-xs text-muted-foreground">Databases are not moved: a copy needs a dump taken while nothing writes to it. Back it up, create it on the target, restore the backup there, then point the applications at it.</span>
+</li>
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">storage bucket </span>
+<span class="font-medium">assets</span>
+<span class="text-muted-foreground"> · Shop</span>
+</span>
+<span class="ui-tag ui-tag-warning">stays</span>
+</div>
+<span class="text-xs text-muted-foreground">Storage buckets are not moved: create one on the target, copy the objects with an S3 client, then point the applications at it.</span>
+</li>
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">stack </span>
+<span class="font-medium">broken</span>
+<span class="text-muted-foreground"> · Shop</span>
+</span>
+<span class="ui-tag ui-tag-warning">stays</span>
+</div>
+<span class="text-xs text-muted-foreground">Stacks are not moved: create the stack on the target from its compose file, then remove it here.</span>
+</li>
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">stack </span>
+<span class="font-medium">observability</span>
+<span class="text-muted-foreground"> · Shop</span>
+</span>
+<span class="ui-tag ui-tag-warning">stays</span>
+</div>
+<span class="text-xs text-muted-foreground">Stacks are not moved: create the stack on the target from its compose file, then remove it here.</span>
+</li>
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">model </span>
+<span class="font-medium">assistant</span>
+<span class="text-muted-foreground"> · Shop</span>
+</span>
+<span class="ui-tag ui-tag-warning">stays</span>
+</div>
+<span class="text-xs text-muted-foreground">Models are not moved: their weights are a download on this server. Download the file on the target and make the model there.</span>
+</li>
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">model </span>
+<span class="font-medium">coder</span>
+<span class="text-muted-foreground"> · Shop</span>
+</span>
+<span class="ui-tag ui-tag-warning">stays</span>
+</div>
+<span class="text-xs text-muted-foreground">Models are not moved: their weights are a download on this server. Download the file on the target and make the model there.</span>
+</li>
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">model file </span>
+<span class="font-medium">acme/big-gguf</span>
+</span>
+<span class="ui-tag ui-tag-warning">stays</span>
+</div>
+<span class="text-xs text-muted-foreground">Model files are not moved: download it again on the target, then remove it here.</span>
+</li>
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">model file </span>
+<span class="font-medium">acme/small-gguf</span>
+</span>
+<span class="ui-tag ui-tag-warning">stays</span>
+</div>
+<span class="text-xs text-muted-foreground">Model files are not moved: download it again on the target, then remove it here.</span>
+</li>
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">scheduled task </span>
+<span class="font-medium">cleanup</span>
+<span class="text-muted-foreground"> · Shop</span>
+</span>
+<span class="ui-tag ui-tag-neutral">to move</span>
+</div>
+</li>
+</ul>
+</div>
+
+
+<!-- server_id 10: 200 -->
+event: datastar-patch-elements
+data: elements <div id="drain-body" class="flex flex-col gap-4">
+<label class="flex flex-col gap-2 text-sm">Move the applications to<select class="ui-field ui-select" data-bind:drain_target data-on:change="@get('/teams/1/servers/10/drain/plan')">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Pick a server</option>
+<option value="1">local</option>
+<option value="11" disabled>new-box (not ready)</option>
+</select>
+</label>
+<p class="text-sm">Pick a server to see what would move there.</p>
+<ul class="flex flex-col gap-2" aria-label="What is on this server">
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">application </span>
+<span class="font-medium">preview</span>
+<span class="text-muted-foreground"> · Shop</span>
+</span>
+<span class="ui-tag ui-tag-warning">stays</span>
+</div>
+<span class="text-xs text-muted-foreground">A deploy of preview is in progress. Move it once the deploy has finished.</span>
+</li>
+<li class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<span class="text-sm">
+<span class="text-muted-foreground">database </span>
+<span class="font-medium">legacy</span>
+<span class="text-muted-foreground"> · Shop</span>
+</span>
+<span class="ui-tag ui-tag-warning">stays</span>
+</div>
+<span class="text-xs text-muted-foreground">Databases are not moved: a copy needs a dump taken while nothing writes to it. Back it up, create it on the target, restore the backup there, then point the applications at it.</span>
+</li>
+</ul>
+</div>
+
+

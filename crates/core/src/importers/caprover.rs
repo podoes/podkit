@@ -67,6 +67,7 @@ fn new_app(port: i32) -> AppDoc {
 		predeploy_timeout: None,
 		dockerfile: None,
 		image: None,
+		upload: false,
 		port,
 		memory_mb: None,
 		cpu: None,

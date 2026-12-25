@@ -1,0 +1,469 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" data-logo="docker" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Compose stack</p>
+<div class="ui-reshead-title">
+<h1>observability</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>1 service</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/stacks/1/compose">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Edit compose</a>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/1/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for observability" command="toggle-popover" commandfor="stack-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="stack-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
+<a href="/teams/1/projects/1/stacks/1/compose" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Compose file</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Logs</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>Environment</a>
+<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/1/stop')" data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<hr>
+<a href="/teams/1/projects/1/stacks/1/advanced" class="ui-menu-item ui-menu-item-danger">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Remove stack</a>
+</div>
+</div>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<nav aria-label="Stack sections" class="ui-tabs">
+<a href="/teams/1/projects/1/stacks/1" class="ui-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/1/compose" class="ui-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="ui-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/1/domains" class="ui-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/1/deployments" class="ui-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/1/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/1/networks" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+<nav class="ui-range ui-subnav" aria-label="Stack settings">
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/networks" aria-current="page">Networks</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/security">Security</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/quadlet">Quadlet</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/terminal">Terminal</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/advanced">Advanced</a>
+</nav>
+<div id="resource-networks" class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_close&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;net_aliases&quot;:&quot;&quot;,&quot;net_id&quot;:&quot;&quot;}">
+<div id="networks-saved">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Networks</h2>
+<p class="ui-card-sub">Containers on the same network reach each other by name. A resource is always on its environment's network; attach others to connect it to resources elsewhere.</p>
+</div>
+<div class="ui-card-action">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="network-attach" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('network-attach').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Join network</button>
+</div>
+</div>
+<div class="ui-card-list">
+<div class="ui-card-slot">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
+<use href="/static/icons.svg?v=HASH#network">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Not on any network yet.</h2>
+<p class="ui-empty-text">It joins its environment's network with its first deploy.</p>
+</div>
+</div>
+</div>
+<dialog id="network-attach" class="ui-dialog" closedby="any" aria-labelledby="network-attach-title" aria-describedby="network-attach-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="network-attach-title" class="ui-dialog-title">Attach a network</h2>
+<p id="network-attach-description" class="ui-dialog-desc">The resource answers to these names on it. Leave them empty to use the resource's own name.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="network-attach-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/networks/stack/1/attach')">
+<span hidden data-effect="if ($_close === 'network-attach') { el.closest('dialog').close(); $_close = '' }">
+</span>
+<div class="ui-field-group">
+<label for="attach-network" class="ui-label">Network</label>
+<div class="ui-select-wrap">
+<select id="attach-network" class="ui-field ui-select" required autofocus data-bind:net_id>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Choose a network</option>
+<option value="ID">production (Shop)</option>
+<option value="1">backplane</option>
+</select>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="attach-aliases" class="ui-label">Names on this network</label>
+<input id="attach-aliases" class="ui-field" type="text" autocomplete="off" spellcheck="false" placeholder="api, backend" data-bind:net_aliases>
+<small class="text-xs text-muted-foreground">Comma separated; lowercase letters, digits, dots, hyphens and underscores.</small>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="network-attach-form" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Attach network</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" data-logo="docker" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Compose stack</p>
+<div class="ui-reshead-title">
+<h1>observability</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>1 service</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<nav aria-label="Stack sections" class="ui-tabs">
+<a href="/teams/1/projects/1/stacks/1" class="ui-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/1/compose" class="ui-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="ui-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/1/domains" class="ui-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/1/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/1/deployments" class="ui-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/1/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/1/networks" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+<nav class="ui-range ui-subnav" aria-label="Stack settings">
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/networks" aria-current="page">Networks</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/security">Security</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/1/quadlet">Quadlet</a>
+</nav>
+<div id="resource-networks" class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_close&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;net_aliases&quot;:&quot;&quot;,&quot;net_id&quot;:&quot;&quot;}">
+<div id="networks-saved">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Networks</h2>
+<p class="ui-card-sub">Containers on the same network reach each other by name. A resource is always on its environment's network; attach others to connect it to resources elsewhere.</p>
+</div>
+</div>
+<div class="ui-card-list">
+<div class="ui-card-slot">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
+<use href="/static/icons.svg?v=HASH#network">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Not on any network yet.</h2>
+<p class="ui-empty-text">It joins its environment's network with its first deploy.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- stack_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div id="stack-header" class="flex flex-col gap-5" data-signals="{_action_error: '', _acting: false}">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" data-logo="docker" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Compose stack</p>
+<div class="ui-reshead-title">
+<h1>broken</h1>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>1 service</span>
+<span>local</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/stacks/2/compose">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Edit compose</a>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/2/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for broken" command="toggle-popover" commandfor="stack-menu">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="stack-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
+<a href="/teams/1/projects/1/stacks/2/compose" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>Compose file</a>
+<a href="/teams/1/projects/1/stacks/2/logs" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>Logs</a>
+<a href="/teams/1/projects/1/stacks/2/env" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>Environment</a>
+<button type="button" class="ui-menu-item" disabled data-on:click="@post('/teams/1/projects/1/stacks/2/stop')" data-attr:disabled="$_acting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<hr>
+<a href="/teams/1/projects/1/stacks/2/advanced" class="ui-menu-item ui-menu-item-danger">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Remove stack</a>
+</div>
+</div>
+</div>
+</div>
+<div data-status-message>
+<div class="ui-banner" role="alert">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>This stack failed.</b> port already in use</div>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<nav aria-label="Stack sections" class="ui-tabs">
+<a href="/teams/1/projects/1/stacks/2" class="ui-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/2/compose" class="ui-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/2/env" class="ui-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/2/domains" class="ui-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/2/volumes" class="ui-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/2/deployments" class="ui-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/2/logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/2/monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/2/networks" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+</nav>
+<nav class="ui-range ui-subnav" aria-label="Stack settings">
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/networks" aria-current="page">Networks</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/security">Security</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/quadlet">Quadlet</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/terminal">Terminal</a>
+<a class="ui-range-link" href="/teams/1/projects/1/stacks/2/advanced">Advanced</a>
+</nav>
+<div id="resource-networks" class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_close&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;net_aliases&quot;:&quot;&quot;,&quot;net_id&quot;:&quot;&quot;}">
+<div id="networks-saved">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Networks</h2>
+<p class="ui-card-sub">Containers on the same network reach each other by name. A resource is always on its environment's network; attach others to connect it to resources elsewhere.</p>
+</div>
+<div class="ui-card-action">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="network-attach" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('network-attach').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Join network</button>
+</div>
+</div>
+<div class="ui-card-list">
+<div class="ui-card-slot">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
+<use href="/static/icons.svg?v=HASH#network">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Not on any network yet.</h2>
+<p class="ui-empty-text">It joins its environment's network with its first deploy.</p>
+</div>
+</div>
+</div>
+<dialog id="network-attach" class="ui-dialog" closedby="any" aria-labelledby="network-attach-title" aria-describedby="network-attach-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="network-attach-title" class="ui-dialog-title">Attach a network</h2>
+<p id="network-attach-description" class="ui-dialog-desc">The resource answers to these names on it. Leave them empty to use the resource's own name.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="network-attach-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/networks/stack/2/attach')">
+<span hidden data-effect="if ($_close === 'network-attach') { el.closest('dialog').close(); $_close = '' }">
+</span>
+<div class="ui-field-group">
+<label for="attach-network" class="ui-label">Network</label>
+<div class="ui-select-wrap">
+<select id="attach-network" class="ui-field ui-select" required autofocus data-bind:net_id>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Choose a network</option>
+<option value="ID">production (Shop)</option>
+<option value="1">backplane</option>
+</select>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="attach-aliases" class="ui-label">Names on this network</label>
+<input id="attach-aliases" class="ui-field" type="text" autocomplete="off" spellcheck="false" placeholder="api, backend" data-bind:net_aliases>
+<small class="text-xs text-muted-foreground">Comma separated; lowercase letters, digits, dots, hyphens and underscores.</small>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="network-attach-form" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Attach network</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+</main>

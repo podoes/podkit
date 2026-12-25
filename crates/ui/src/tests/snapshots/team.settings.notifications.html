@@ -1,0 +1,1466 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_al_error&quot;:&quot;&quot;,&quot;_ch_error&quot;:&quot;&quot;,&quot;_del_error&quot;:&quot;&quot;,&quot;_del_name&quot;:&quot;&quot;,&quot;_del_url&quot;:&quot;&quot;,&quot;_nz_error&quot;:&quot;&quot;,&quot;_rule_error&quot;:&quot;&quot;,&quot;_smtp_error&quot;:&quot;&quot;,&quot;al_metric&quot;:&quot;cpu&quot;,&quot;al_minutes&quot;:&quot;5&quot;,&quot;al_name&quot;:&quot;&quot;,&quot;al_severity&quot;:&quot;warning&quot;,&quot;al_target&quot;:&quot;&quot;,&quot;al_threshold&quot;:&quot;&quot;,&quot;ch_chat&quot;:&quot;&quot;,&quot;ch_kind&quot;:&quot;discord&quot;,&quot;ch_name&quot;:&quot;&quot;,&quot;ch_server&quot;:&quot;&quot;,&quot;ch_signing&quot;:&quot;&quot;,&quot;ch_to&quot;:&quot;&quot;,&quot;ch_token&quot;:&quot;&quot;,&quot;ch_topic&quot;:&quot;&quot;,&quot;ch_url&quot;:&quot;&quot;,&quot;ev_backup_failed&quot;:false,&quot;ev_backup_succeeded&quot;:false,&quot;ev_cert_expiring&quot;:false,&quot;ev_container_oom&quot;:false,&quot;ev_crash_loop&quot;:false,&quot;ev_cron_failed&quot;:false,&quot;ev_cron_recovered&quot;:false,&quot;ev_database_upgrade_failed&quot;:false,&quot;ev_database_upgrade_succeeded&quot;:false,&quot;ev_deploy_failed&quot;:false,&quot;ev_deploy_succeeded&quot;:false,&quot;ev_disk_high&quot;:false,&quot;ev_failover_failed&quot;:false,&quot;ev_firewall_reverted&quot;:false,&quot;ev_import_failed&quot;:false,&quot;ev_log_export_failing&quot;:false,&quot;ev_metric_alert&quot;:false,&quot;ev_metric_recovered&quot;:false,&quot;ev_model_crashed&quot;:false,&quot;ev_pitr_archive_behind&quot;:false,&quot;ev_preview_failed&quot;:false,&quot;ev_quota_exceeded&quot;:false,&quot;ev_quota_warning&quot;:false,&quot;ev_restore_drill_failed&quot;:false,&quot;ev_rollback&quot;:false,&quot;ev_server_down&quot;:false,&quot;ev_server_health_held&quot;:false,&quot;ev_server_recovered&quot;:false,&quot;ev_server_unreachable&quot;:false,&quot;ev_sign_in_locked&quot;:false,&quot;ev_tailnet_failed&quot;:false,&quot;ev_uptime_down&quot;:false,&quot;ev_uptime_up&quot;:false,&quot;ev_vulnerability&quot;:false,&quot;nz_dedup&quot;:&quot;10&quot;,&quot;nz_end&quot;:&quot;07:00&quot;,&quot;nz_offset&quot;:&quot;0&quot;,&quot;nz_quiet&quot;:false,&quot;nz_start&quot;:&quot;22:00&quot;,&quot;rch_1&quot;:false,&quot;rule_min&quot;:&quot;info&quot;,&quot;rule_name&quot;:&quot;&quot;,&quot;rule_scope&quot;:&quot;&quot;,&quot;smtp_from&quot;:&quot;&quot;,&quot;smtp_host&quot;:&quot;&quot;,&quot;smtp_password&quot;:&quot;&quot;,&quot;smtp_port&quot;:&quot;587&quot;,&quot;smtp_security&quot;:&quot;starttls&quot;,&quot;smtp_user&quot;:&quot;&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Notifications</h1>
+<p class="ui-lede">Where podkit tells you about deploys, failures, certificates and alerts.</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="add-channel-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-channel-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add channel</button>
+</div>
+</header>
+<section id="channels" aria-label="Channels">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Channels</h2>
+<p class="ui-card-sub">Where a message can go: Discord, Slack, Telegram, ntfy, email or a webhook of your own.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="channels-table-caption" id="channels-table">
+<table class="ui-table">
+<caption id="channels-table-caption" class="ui-visually-hidden">Notification channels</caption>
+<thead>
+<tr>
+<th scope="col">Channel</th>
+<th scope="col">Kind</th>
+<th scope="col">Sends</th>
+<th scope="col">Last test</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="font-medium">ops</span> <p class="ui-hint ui-mono">hooks.example.com</p>
+</th>
+<td data-label="Kind">
+<span class="ui-tag ui-tag-neutral">Webhook</span>
+</td>
+<td data-label="Sends">deploys</td>
+<td data-label="Last test">
+<p id="channel-test-1" class="text-sm text-destructive" role="status">Last test failed: HTTP 500</p>
+<p class="ui-hint">
+<time datetime="DATE" title="DATE">WHEN</time>
+</p>
+</td>
+<td class="ui-table-act">
+<div class="ui-notif-act">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/settings/notifications/channels/1/test')" data-indicator:_testing data-attr:disabled="$_testing">Send test</button>
+<button type="button" class="ui-button ui-button-ghost ui-button-sm" data-on:click="@post('/teams/1/settings/notifications/channels/1/disable')">Turn off</button>
+<button type="button" class="ui-button ui-button-ghost ui-button-icon" aria-label="Delete ops" command="show-modal" commandfor="delete-note-dialog" aria-haspopup="dialog" data-on:click="$_del_url = '/teams/1/settings/notifications/channels/1/delete'; $_del_name = 'ops'; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">What goes where</h2>
+<p class="ui-card-sub">By the rules below. An event no rule sends still shows in the bell.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="routes-table-caption" id="routes-table">
+<table class="ui-table">
+<caption id="routes-table-caption" class="ui-visually-hidden">Which channels each event reaches</caption>
+<thead>
+<tr>
+<th scope="col">Event</th>
+<th scope="col">ops</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">Deploy failed</th>
+<td data-label="ops">
+<span class="ui-notif-tick">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+<span class="ui-visually-hidden">Sent</span>
+</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">In the bell</h2>
+<p class="ui-card-sub">The newest five, read and unread.</p>
+</div>
+<div class="ui-card-action">
+<a href="/teams/1/notifications" class="ui-button ui-button-outline ui-button-sm">See all</a>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="ui-notif-bell">
+<li>
+<span class="ui-tag ui-tag-danger">Critical</span>
+<div>
+<span class="font-medium">Deploy of storefront failed</span>
+<p class="ui-hint">
+<time datetime="DATE" title="DATE">WHEN</time>
+</p>
+</div>
+</li>
+</ul>
+</div>
+</div>
+<section class="ui-stack" aria-labelledby="smtp-title" id="smtp">
+<h2 id="smtp-title" class="ui-sec-h">Email server</h2>
+<p class="ui-lede">Email channels send through this SMTP server. Without one they cannot send.</p>
+<div class="ui-card">
+<form id="smtp-form" aria-label="Email server" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/smtp')">
+<div class="ui-card-b">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+<legend class="ui-visually-hidden">Email server</legend>
+<div class="ui-pair">
+<label class="ui-label">Host<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" placeholder="smtp.example.com" data-bind:smtp_host>
+</label>
+<div class="ui-pair">
+<label class="ui-label">Port<input class="ui-field" type="number" min="1" max="65535" required inputmode="numeric" data-bind:smtp_port>
+</label>
+<label class="ui-label">Security<select class="ui-field ui-select" data-bind:smtp_security>
+<option value="starttls">STARTTLS (587)</option>
+<option value="tls">TLS (465)</option>
+<option value="none">None (trusted network only)</option>
+</select>
+</label>
+</div>
+</div>
+<div class="ui-pair">
+<label class="ui-label">Username<input class="ui-field" type="text" autocomplete="off" spellcheck="false" data-bind:smtp_user>
+</label>
+<label class="ui-label">Password<input class="ui-field" type="password" autocomplete="new-password" spellcheck="false" placeholder="" data-bind:smtp_password>
+<span class="ui-hint">Stored encrypted and never shown again.</span>
+</label>
+</div>
+<label class="ui-label">From<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" placeholder="podkit &lt;podkit@example.com&gt;" data-bind:smtp_from>
+</label>
+</fieldset>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_smtp: ''}" data-effect="$_initial_smtp === '' &amp;&amp; ($_initial_smtp = {smtp_host: $smtp_host, smtp_port: $smtp_port, smtp_security: $smtp_security, smtp_user: $smtp_user, smtp_password: $smtp_password, smtp_from: $smtp_from})" data-attr:data-dirty="$_initial_smtp !== '' &amp;&amp; ($smtp_host !== $_initial_smtp.smtp_host || $smtp_port !== $_initial_smtp.smtp_port || $smtp_security !== $_initial_smtp.smtp_security || $smtp_user !== $_initial_smtp.smtp_user || $smtp_password !== $_initial_smtp.smtp_password || $smtp_from !== $_initial_smtp.smtp_from)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_smtp === '' ? 0 : [$smtp_host !== $_initial_smtp.smtp_host, $smtp_port !== $_initial_smtp.smtp_port, $smtp_security !== $_initial_smtp.smtp_security, $smtp_user !== $_initial_smtp.smtp_user, $smtp_password !== $_initial_smtp.smtp_password, $smtp_from !== $_initial_smtp.smtp_from].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_smtp_error" data-text="$_smtp_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$smtp_host = $_initial_smtp.smtp_host; $smtp_port = $_initial_smtp.smtp_port; $smtp_security = $_initial_smtp.smtp_security; $smtp_user = $_initial_smtp.smtp_user; $smtp_password = $_initial_smtp.smtp_password; $smtp_from = $_initial_smtp.smtp_from; $_smtp_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_smtp_busy" data-attr:disabled="$_smtp_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</section>
+<section class="ui-stack" aria-labelledby="rules-title" id="rules">
+<h2 id="rules-title" class="ui-sec-h">Rules</h2>
+<p class="ui-lede">Which events go to which channels, optionally for one project or environment and above a severity.</p>
+<div class="ui-card">
+<ul class="m-0 list-none p-4">
+<li class="ui-list-row">
+<div class="ui-list-main">
+<strong>failures</strong>
+<p>Deploy failed</p>
+<p>→ ops · Whole team</p>
+</div>
+<span class="ui-tag ui-tag-warning">Warning and up</span>
+<span class="ui-tag ui-tag-success">On</span>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/settings/notifications/rules/1/disable')">Turn off</button>
+<button type="button" class="ui-button ui-button-ghost ui-button-icon" aria-label="Delete rule failures" command="show-modal" commandfor="delete-note-dialog" aria-haspopup="dialog" data-on:click="$_del_url = '/teams/1/settings/notifications/rules/1/delete'; $_del_name = 'failures'; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>
+</button>
+</li>
+</ul>
+</div>
+<div class="ui-card">
+<form id="add-rule" aria-label="Add a rule" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/rules')">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Add a rule</h2>
+<p class="ui-card-sub">When one of the events below happens, send it to the channels you tick.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" placeholder="Failures to chat" data-bind:rule_name>
+</label>
+<fieldset class="ui-checks">
+<legend>Deploys</legend>
+<div class="ui-check">
+<input id="ev-deploy_succeeded" type="checkbox" class="ui-checkbox" data-bind="ev_deploy_succeeded">
+<label for="ev-deploy_succeeded" class="cursor-pointer">Deploy succeeded</label>
+</div>
+<div class="ui-check">
+<input id="ev-deploy_failed" type="checkbox" class="ui-checkbox" data-bind="ev_deploy_failed">
+<label for="ev-deploy_failed" class="cursor-pointer">Deploy failed</label>
+</div>
+<div class="ui-check">
+<input id="ev-rollback" type="checkbox" class="ui-checkbox" data-bind="ev_rollback">
+<label for="ev-rollback" class="cursor-pointer">Rollback started</label>
+</div>
+<div class="ui-check">
+<input id="ev-preview_failed" type="checkbox" class="ui-checkbox" data-bind="ev_preview_failed">
+<label for="ev-preview_failed" class="cursor-pointer">Preview failed</label>
+</div>
+<div class="ui-check">
+<input id="ev-database_upgrade_succeeded" type="checkbox" class="ui-checkbox" data-bind="ev_database_upgrade_succeeded">
+<label for="ev-database_upgrade_succeeded" class="cursor-pointer">Database upgraded</label>
+</div>
+<div class="ui-check">
+<input id="ev-database_upgrade_failed" type="checkbox" class="ui-checkbox" data-bind="ev_database_upgrade_failed">
+<label for="ev-database_upgrade_failed" class="cursor-pointer">Database upgrade failed</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Servers</legend>
+<div class="ui-check">
+<input id="ev-server_unreachable" type="checkbox" class="ui-checkbox" data-bind="ev_server_unreachable">
+<label for="ev-server_unreachable" class="cursor-pointer">Server unreachable</label>
+</div>
+<div class="ui-check">
+<input id="ev-server_recovered" type="checkbox" class="ui-checkbox" data-bind="ev_server_recovered">
+<label for="ev-server_recovered" class="cursor-pointer">Server recovered</label>
+</div>
+<div class="ui-check">
+<input id="ev-server_health_held" type="checkbox" class="ui-checkbox" data-bind="ev_server_health_held">
+<label for="ev-server_health_held" class="cursor-pointer">Servers out of reach together</label>
+</div>
+<div class="ui-check">
+<input id="ev-server_down" type="checkbox" class="ui-checkbox" data-bind="ev_server_down">
+<label for="ev-server_down" class="cursor-pointer">Server down</label>
+</div>
+<div class="ui-check">
+<input id="ev-failover_failed" type="checkbox" class="ui-checkbox" data-bind="ev_failover_failed">
+<label for="ev-failover_failed" class="cursor-pointer">Failover failed</label>
+</div>
+<div class="ui-check">
+<input id="ev-disk_high" type="checkbox" class="ui-checkbox" data-bind="ev_disk_high">
+<label for="ev-disk_high" class="cursor-pointer">Disk almost full</label>
+</div>
+<div class="ui-check">
+<input id="ev-firewall_reverted" type="checkbox" class="ui-checkbox" data-bind="ev_firewall_reverted">
+<label for="ev-firewall_reverted" class="cursor-pointer">Firewall change reverted</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Backups and jobs</legend>
+<div class="ui-check">
+<input id="ev-backup_failed" type="checkbox" class="ui-checkbox" data-bind="ev_backup_failed">
+<label for="ev-backup_failed" class="cursor-pointer">Backup failed</label>
+</div>
+<div class="ui-check">
+<input id="ev-backup_succeeded" type="checkbox" class="ui-checkbox" data-bind="ev_backup_succeeded">
+<label for="ev-backup_succeeded" class="cursor-pointer">Backup succeeded</label>
+</div>
+<div class="ui-check">
+<input id="ev-cron_failed" type="checkbox" class="ui-checkbox" data-bind="ev_cron_failed">
+<label for="ev-cron_failed" class="cursor-pointer">Cron job failed</label>
+</div>
+<div class="ui-check">
+<input id="ev-cron_recovered" type="checkbox" class="ui-checkbox" data-bind="ev_cron_recovered">
+<label for="ev-cron_recovered" class="cursor-pointer">Cron job recovered</label>
+</div>
+<div class="ui-check">
+<input id="ev-restore_drill_failed" type="checkbox" class="ui-checkbox" data-bind="ev_restore_drill_failed">
+<label for="ev-restore_drill_failed" class="cursor-pointer">Restore drill failed</label>
+</div>
+<div class="ui-check">
+<input id="ev-pitr_archive_behind" type="checkbox" class="ui-checkbox" data-bind="ev_pitr_archive_behind">
+<label for="ev-pitr_archive_behind" class="cursor-pointer">WAL archive behind</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Security</legend>
+<div class="ui-check">
+<input id="ev-vulnerability" type="checkbox" class="ui-checkbox" data-bind="ev_vulnerability">
+<label for="ev-vulnerability" class="cursor-pointer">New critical vulnerability</label>
+</div>
+<div class="ui-check">
+<input id="ev-cert_expiring" type="checkbox" class="ui-checkbox" data-bind="ev_cert_expiring">
+<label for="ev-cert_expiring" class="cursor-pointer">Certificate expiring</label>
+</div>
+<div class="ui-check">
+<input id="ev-sign_in_locked" type="checkbox" class="ui-checkbox" data-bind="ev_sign_in_locked">
+<label for="ev-sign_in_locked" class="cursor-pointer">Sign-in locked</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Containers and models</legend>
+<div class="ui-check">
+<input id="ev-container_oom" type="checkbox" class="ui-checkbox" data-bind="ev_container_oom">
+<label for="ev-container_oom" class="cursor-pointer">Container out of memory</label>
+</div>
+<div class="ui-check">
+<input id="ev-crash_loop" type="checkbox" class="ui-checkbox" data-bind="ev_crash_loop">
+<label for="ev-crash_loop" class="cursor-pointer">Container crashed</label>
+</div>
+<div class="ui-check">
+<input id="ev-model_crashed" type="checkbox" class="ui-checkbox" data-bind="ev_model_crashed">
+<label for="ev-model_crashed" class="cursor-pointer">Model crashed</label>
+</div>
+<div class="ui-check">
+<input id="ev-tailnet_failed" type="checkbox" class="ui-checkbox" data-bind="ev_tailnet_failed">
+<label for="ev-tailnet_failed" class="cursor-pointer">Private access failed</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Uptime</legend>
+<div class="ui-check">
+<input id="ev-uptime_down" type="checkbox" class="ui-checkbox" data-bind="ev_uptime_down">
+<label for="ev-uptime_down" class="cursor-pointer">Uptime check down</label>
+</div>
+<div class="ui-check">
+<input id="ev-uptime_up" type="checkbox" class="ui-checkbox" data-bind="ev_uptime_up">
+<label for="ev-uptime_up" class="cursor-pointer">Uptime check up</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Metric alerts</legend>
+<div class="ui-check">
+<input id="ev-metric_alert" type="checkbox" class="ui-checkbox" data-bind="ev_metric_alert">
+<label for="ev-metric_alert" class="cursor-pointer">Metric alert</label>
+</div>
+<div class="ui-check">
+<input id="ev-metric_recovered" type="checkbox" class="ui-checkbox" data-bind="ev_metric_recovered">
+<label for="ev-metric_recovered" class="cursor-pointer">Metric alert recovered</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Logs</legend>
+<div class="ui-check">
+<input id="ev-log_export_failing" type="checkbox" class="ui-checkbox" data-bind="ev_log_export_failing">
+<label for="ev-log_export_failing" class="cursor-pointer">Log forwarding failing</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Imports</legend>
+<div class="ui-check">
+<input id="ev-import_failed" type="checkbox" class="ui-checkbox" data-bind="ev_import_failed">
+<label for="ev-import_failed" class="cursor-pointer">Import failed</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Quotas</legend>
+<div class="ui-check">
+<input id="ev-quota_warning" type="checkbox" class="ui-checkbox" data-bind="ev_quota_warning">
+<label for="ev-quota_warning" class="cursor-pointer">Quota almost used</label>
+</div>
+<div class="ui-check">
+<input id="ev-quota_exceeded" type="checkbox" class="ui-checkbox" data-bind="ev_quota_exceeded">
+<label for="ev-quota_exceeded" class="cursor-pointer">Quota reached</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Send to</legend>
+<div class="ui-check">
+<input id="rch-1" type="checkbox" class="ui-checkbox" data-bind="rch_1">
+<label for="rch-1" class="cursor-pointer">ops (Webhook)</label>
+</div>
+</fieldset>
+<div class="ui-pair">
+<label class="ui-label">Only for<select class="ui-field ui-select" data-bind:rule_scope>
+<option value="">Everything in the team</option>
+<option value="p:2">Blog (every environment)</option>
+<option value="e:2:2">Blog · production</option>
+<option value="p:1">Shop (every environment)</option>
+<option value="e:1:1">Shop · production</option>
+<option value="e:1:3">Shop · Staging</option>
+</select>
+</label>
+<label class="ui-label">Minimum severity<select class="ui-field ui-select" data-bind:rule_min>
+<option value="info">Info</option>
+<option value="warning">Warning</option>
+<option value="critical">Critical</option>
+</select>
+</label>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_rule_error" data-text="$_rule_error" style="display: none">
+</p>
+</div>
+<div class="ui-card-f">
+<button type="submit" class="ui-button ui-button-default" data-indicator:_rule_busy data-attr:disabled="$_rule_busy">Add rule</button>
+</div>
+</form>
+</div>
+</section>
+<section class="ui-stack" aria-labelledby="alerts-title" id="alerts">
+<h2 id="alerts-title" class="ui-sec-h">Metric alerts</h2>
+<p class="ui-lede">Checked every time podkit samples its servers. An alert sends a “Metric alert” event; rules route it like any other.</p>
+<div class="ui-card">
+<ul class="m-0 list-none p-4">
+<li class="ui-list-row">
+<div class="ui-list-main">
+<strong>hot server</strong>
+<p>Server local: CPU over 90% for 5 min</p>
+</div>
+<span class="ui-tag ui-tag-danger">Critical</span>
+<span class="ui-tag ui-tag-success">Watching</span>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/settings/notifications/alerts/1/disable')">Turn off</button>
+<button type="button" class="ui-button ui-button-ghost ui-button-icon" aria-label="Delete alert hot server" command="show-modal" commandfor="delete-note-dialog" aria-haspopup="dialog" data-on:click="$_del_url = '/teams/1/settings/notifications/alerts/1/delete'; $_del_name = 'hot\u0020server'; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>
+</button>
+</li>
+</ul>
+</div>
+<div class="ui-card">
+<form id="add-alert" aria-label="Add a metric alert" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/alerts')">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Add a metric alert</h2>
+<p class="ui-card-sub">Fires when a value stays over the threshold for the whole time, and says so when it is back under.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-pair">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" placeholder="Disk almost full" data-bind:al_name>
+</label>
+<label class="ui-label">Watch<select class="ui-field ui-select" required data-bind:al_target>
+<option value="">Choose…</option>
+<option value="server:10">Server · edge-fra</option>
+<option value="server:1">Server · local</option>
+<option value="server:11">Server · new-box</option>
+<option value="model:1">model · assistant</option>
+<option value="stack:2">stack · broken</option>
+<option value="database:2">database · cache</option>
+<option value="model:2">model · coder</option>
+<option value="database:3">database · legacy</option>
+<option value="stack:1">stack · observability</option>
+<option value="database:1">database · orders</option>
+<option value="application:3">application · preview</option>
+<option value="application:1">application · storefront</option>
+<option value="application:4">application · tools</option>
+<option value="application:2">application · worker</option>
+</select>
+</label>
+</div>
+<div class="ui-pair">
+<label class="ui-label">Metric<select class="ui-field ui-select" data-bind:al_metric>
+<option value="cpu">CPU (%)</option>
+<option value="mem">Memory (% of the server)</option>
+<option value="disk">Disk (% of the server)</option>
+<option value="gpu">GPU (% of the server)</option>
+<option value="mem_mb">Memory (MiB, for an app, database, model or stack)</option>
+<optgroup label="Apps and stacks">
+<option value="rps">Requests per second</option>
+<option value="err_5xx">5xx responses (% of requests)</option>
+<option value="p95_ms">p95 response time (ms)</option>
+</optgroup>
+<optgroup label="Any resource">
+<option value="restarts">Crashes and restarts in the last hour</option>
+<option value="vol_mb">Volume use (MiB)</option>
+<option value="vram_mb">GPU memory (MiB)</option>
+</optgroup>
+<optgroup label="Databases and models">
+<option value="db_conns">Database connections</option>
+<option value="tok_s">Model tokens per second</option>
+</optgroup>
+</select>
+</label>
+<div class="ui-pair">
+<label class="ui-label">Over<input class="ui-field" type="number" min="1" step="any" required inputmode="decimal" data-bind:al_threshold>
+</label>
+<label class="ui-label">For (minutes)<input class="ui-field" type="number" min="1" max="1440" required inputmode="numeric" data-bind:al_minutes>
+</label>
+</div>
+</div>
+<label class="ui-label">Severity<select class="ui-field ui-select" data-bind:al_severity>
+<option value="info">Info</option>
+<option value="warning">Warning</option>
+<option value="critical">Critical</option>
+</select>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_al_error" data-text="$_al_error" style="display: none">
+</p>
+</div>
+<div class="ui-card-f">
+<button type="submit" class="ui-button ui-button-default" data-indicator:_al_busy data-attr:disabled="$_al_busy">Add alert</button>
+</div>
+</form>
+</div>
+</section>
+<section class="ui-stack" aria-labelledby="noise-title" id="noise">
+<h2 id="noise-title" class="ui-sec-h">Noise control</h2>
+<div class="ui-card">
+<form id="noise-form" aria-label="Noise control" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/noise')">
+<div class="ui-card-b">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+<legend class="ui-visually-hidden">Noise control</legend>
+<label class="ui-label">Collapse repeats within (minutes)<input class="ui-field" type="number" min="1" max="1440" required inputmode="numeric" data-bind:nz_dedup>
+<span class="ui-hint">The same event inside this time is sent once; a follow-up says how many times it happened.</span>
+</label>
+<div class="ui-check-row">
+<input id="nz-quiet" type="checkbox" switch role="switch" class="ui-switch" data-bind:nz_quiet aria-describedby="nz-quiet-help">
+<div>
+<label for="nz-quiet" class="ui-check-title">Quiet hours</label>
+<small id="nz-quiet-help">Between these times only critical events are sent at once; the rest arrive as one digest when they end.</small>
+</div>
+</div>
+<div class="ui-pair">
+<label class="ui-label">From<input class="ui-field" type="time" required data-bind:nz_start>
+</label>
+<label class="ui-label">Until<input class="ui-field" type="time" required data-bind:nz_end>
+</label>
+</div>
+<label class="ui-label">Your time zone, in hours from UTC<input class="ui-field" type="number" min="-14" max="14" step="0.25" required inputmode="decimal" data-bind:nz_offset>
+<span class="ui-hint">Quiet hours follow this offset all year; change it when the clocks change.</span>
+</label>
+</fieldset>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_nz: ''}" data-effect="$_initial_nz === '' &amp;&amp; ($_initial_nz = {nz_dedup: $nz_dedup, nz_quiet: $nz_quiet, nz_start: $nz_start, nz_end: $nz_end, nz_offset: $nz_offset})" data-attr:data-dirty="$_initial_nz !== '' &amp;&amp; ($nz_dedup !== $_initial_nz.nz_dedup || $nz_quiet !== $_initial_nz.nz_quiet || $nz_start !== $_initial_nz.nz_start || $nz_end !== $_initial_nz.nz_end || $nz_offset !== $_initial_nz.nz_offset)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_nz === '' ? 0 : [$nz_dedup !== $_initial_nz.nz_dedup, $nz_quiet !== $_initial_nz.nz_quiet, $nz_start !== $_initial_nz.nz_start, $nz_end !== $_initial_nz.nz_end, $nz_offset !== $_initial_nz.nz_offset].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_nz_error" data-text="$_nz_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$nz_dedup = $_initial_nz.nz_dedup; $nz_quiet = $_initial_nz.nz_quiet; $nz_start = $_initial_nz.nz_start; $nz_end = $_initial_nz.nz_end; $nz_offset = $_initial_nz.nz_offset; $_nz_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_nz_busy" data-attr:disabled="$_nz_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</section>
+<section class="ui-stack" aria-labelledby="log-title" id="deliveries">
+<h2 id="log-title" class="ui-sec-h">Delivery log</h2>
+<p class="ui-lede">A failed send is retried after 30 s, 1, 2, 4 and 8 minutes. After that it waits here until you retry it.</p>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="history">
+<use href="/static/icons.svg?v=HASH#history">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Nothing sent yet.</h2>
+<p class="ui-empty-text">Messages appear here as rules send them.</p>
+</div>
+</section>
+<dialog id="add-channel-dialog" class="ui-dialog" closedby="any" aria-labelledby="add-channel-dialog-title" aria-describedby="add-channel-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="add-channel-dialog-title" class="ui-dialog-title">Add a channel</h2>
+<p id="add-channel-dialog-description" class="ui-dialog-desc">Secrets are stored encrypted and never shown again.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="add-channel" class="flex flex-col gap-4" aria-label="Add a channel" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/channels')" data-indicator:_ch_busy>
+<div class="ui-pair">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" placeholder="Team chat" data-bind:ch_name>
+</label>
+<label class="ui-label">Type<select class="ui-field ui-select" data-bind:ch_kind>
+<option value="discord">Discord</option>
+<option value="slack">Slack</option>
+<option value="telegram">Telegram</option>
+<option value="ntfy">ntfy</option>
+<option value="email">Email</option>
+<option value="webhook">Webhook</option>
+</select>
+</label>
+</div>
+<div class="flex flex-col gap-4" data-show="['discord', 'slack', 'webhook'].includes($ch_kind)">
+<label class="ui-label">Webhook URL<input class="ui-field" type="url" autocomplete="off" spellcheck="false" inputmode="url" data-bind:ch_url>
+<span class="ui-hint">It carries a token, so it is stored encrypted like a password.</span>
+</label>
+</div>
+<div class="flex flex-col gap-4" data-show="['webhook'].includes($ch_kind)" style="display: none">
+<label class="ui-label">Signing secret<input class="ui-field" type="password" autocomplete="new-password" spellcheck="false" data-bind:ch_signing>
+<span class="ui-hint">Each call carries X-Podkit-Signature: sha256=…, an HMAC-SHA256 of the body made with this secret. At least 8 characters.</span>
+</label>
+</div>
+<div class="flex flex-col gap-4" data-show="['telegram'].includes($ch_kind)" style="display: none">
+<div class="ui-pair">
+<label class="ui-label">Bot token<input class="ui-field" type="password" autocomplete="new-password" spellcheck="false" data-bind:ch_token>
+</label>
+<label class="ui-label">Chat ID<input class="ui-field" type="text" autocomplete="off" spellcheck="false" placeholder="-1001234567890" data-bind:ch_chat>
+</label>
+</div>
+</div>
+<div class="flex flex-col gap-4" data-show="['ntfy'].includes($ch_kind)" style="display: none">
+<div class="ui-pair">
+<label class="ui-label">Server<input class="ui-field" type="url" autocomplete="off" spellcheck="false" inputmode="url" placeholder="https://ntfy.sh" data-bind:ch_server>
+</label>
+<label class="ui-label">Topic<input class="ui-field" type="text" autocomplete="off" spellcheck="false" data-bind:ch_topic>
+</label>
+</div>
+<label class="ui-label">Access token (optional)<input class="ui-field" type="password" autocomplete="new-password" spellcheck="false" data-bind:ch_token>
+<span class="ui-hint">Only for a topic that needs a login. Anyone who knows an open topic's name can read it.</span>
+</label>
+</div>
+<div class="flex flex-col gap-4" data-show="['email'].includes($ch_kind)" style="display: none">
+<label class="ui-label">Send to<input class="ui-field" type="email" autocomplete="off" data-bind:ch_to>
+<span class="ui-hint">Uses the team's email server, further down this page.</span>
+</label>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_ch_error" data-text="$_ch_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="add-channel" class="ui-button ui-button-default" data-attr:disabled="$_ch_busy">Add channel</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-note-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-note-dialog-title" aria-describedby="delete-note-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-note-dialog-title" class="ui-dialog-title">Delete this?</h2>
+<p id="delete-note-dialog-description" class="ui-dialog-desc">A channel's queued messages go with it; rules that used only that channel stop sending.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Delete <strong class="break-all" data-text="$_del_name">
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_del_error" data-text="$_del_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post($_del_url)" data-indicator:_deleting data-attr:disabled="$_deleting">Delete</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_al_error&quot;:&quot;&quot;,&quot;_ch_error&quot;:&quot;&quot;,&quot;_del_error&quot;:&quot;&quot;,&quot;_del_name&quot;:&quot;&quot;,&quot;_del_url&quot;:&quot;&quot;,&quot;_nz_error&quot;:&quot;&quot;,&quot;_rule_error&quot;:&quot;&quot;,&quot;_smtp_error&quot;:&quot;&quot;,&quot;al_metric&quot;:&quot;cpu&quot;,&quot;al_minutes&quot;:&quot;5&quot;,&quot;al_name&quot;:&quot;&quot;,&quot;al_severity&quot;:&quot;warning&quot;,&quot;al_target&quot;:&quot;&quot;,&quot;al_threshold&quot;:&quot;&quot;,&quot;ch_chat&quot;:&quot;&quot;,&quot;ch_kind&quot;:&quot;discord&quot;,&quot;ch_name&quot;:&quot;&quot;,&quot;ch_server&quot;:&quot;&quot;,&quot;ch_signing&quot;:&quot;&quot;,&quot;ch_to&quot;:&quot;&quot;,&quot;ch_token&quot;:&quot;&quot;,&quot;ch_topic&quot;:&quot;&quot;,&quot;ch_url&quot;:&quot;&quot;,&quot;ev_backup_failed&quot;:false,&quot;ev_backup_succeeded&quot;:false,&quot;ev_cert_expiring&quot;:false,&quot;ev_container_oom&quot;:false,&quot;ev_crash_loop&quot;:false,&quot;ev_cron_failed&quot;:false,&quot;ev_cron_recovered&quot;:false,&quot;ev_database_upgrade_failed&quot;:false,&quot;ev_database_upgrade_succeeded&quot;:false,&quot;ev_deploy_failed&quot;:false,&quot;ev_deploy_succeeded&quot;:false,&quot;ev_disk_high&quot;:false,&quot;ev_failover_failed&quot;:false,&quot;ev_firewall_reverted&quot;:false,&quot;ev_import_failed&quot;:false,&quot;ev_log_export_failing&quot;:false,&quot;ev_metric_alert&quot;:false,&quot;ev_metric_recovered&quot;:false,&quot;ev_model_crashed&quot;:false,&quot;ev_pitr_archive_behind&quot;:false,&quot;ev_preview_failed&quot;:false,&quot;ev_quota_exceeded&quot;:false,&quot;ev_quota_warning&quot;:false,&quot;ev_restore_drill_failed&quot;:false,&quot;ev_rollback&quot;:false,&quot;ev_server_down&quot;:false,&quot;ev_server_health_held&quot;:false,&quot;ev_server_recovered&quot;:false,&quot;ev_server_unreachable&quot;:false,&quot;ev_sign_in_locked&quot;:false,&quot;ev_tailnet_failed&quot;:false,&quot;ev_uptime_down&quot;:false,&quot;ev_uptime_up&quot;:false,&quot;ev_vulnerability&quot;:false,&quot;nz_dedup&quot;:&quot;10&quot;,&quot;nz_end&quot;:&quot;07:00&quot;,&quot;nz_offset&quot;:&quot;0&quot;,&quot;nz_quiet&quot;:false,&quot;nz_start&quot;:&quot;22:00&quot;,&quot;rch_1&quot;:false,&quot;rule_min&quot;:&quot;info&quot;,&quot;rule_name&quot;:&quot;&quot;,&quot;rule_scope&quot;:&quot;&quot;,&quot;smtp_from&quot;:&quot;&quot;,&quot;smtp_host&quot;:&quot;&quot;,&quot;smtp_password&quot;:&quot;&quot;,&quot;smtp_port&quot;:&quot;587&quot;,&quot;smtp_security&quot;:&quot;starttls&quot;,&quot;smtp_user&quot;:&quot;&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Notifications</h1>
+<p class="ui-lede">Where podkit tells you about deploys, failures, certificates and alerts.</p>
+</div>
+</header>
+<section id="channels" aria-label="Channels">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Channels</h2>
+<p class="ui-card-sub">Where a message can go: Discord, Slack, Telegram, ntfy, email or a webhook of your own.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="channels-table-caption" id="channels-table">
+<table class="ui-table">
+<caption id="channels-table-caption" class="ui-visually-hidden">Notification channels</caption>
+<thead>
+<tr>
+<th scope="col">Channel</th>
+<th scope="col">Kind</th>
+<th scope="col">Sends</th>
+<th scope="col">Last test</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="font-medium">ops</span> <p class="ui-hint ui-mono">hooks.example.com</p>
+</th>
+<td data-label="Kind">
+<span class="ui-tag ui-tag-neutral">Webhook</span>
+</td>
+<td data-label="Sends">deploys</td>
+<td data-label="Last test">
+<p id="channel-test-1" class="text-sm text-destructive" role="status">Last test failed: HTTP 500</p>
+<p class="ui-hint">
+<time datetime="DATE" title="DATE">WHEN</time>
+</p>
+</td>
+<td class="ui-table-act">
+<div class="ui-notif-act">
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">What goes where</h2>
+<p class="ui-card-sub">By the rules below. An event no rule sends still shows in the bell.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="routes-table-caption" id="routes-table">
+<table class="ui-table">
+<caption id="routes-table-caption" class="ui-visually-hidden">Which channels each event reaches</caption>
+<thead>
+<tr>
+<th scope="col">Event</th>
+<th scope="col">ops</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">Deploy failed</th>
+<td data-label="ops">
+<span class="ui-notif-tick">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+<span class="ui-visually-hidden">Sent</span>
+</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">In the bell</h2>
+<p class="ui-card-sub">The newest five, read and unread.</p>
+</div>
+<div class="ui-card-action">
+<a href="/teams/1/notifications" class="ui-button ui-button-outline ui-button-sm">See all</a>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="ui-notif-bell">
+<li>
+<span class="ui-tag ui-tag-danger">Critical</span>
+<div>
+<span class="font-medium">Deploy of storefront failed</span>
+<p class="ui-hint">
+<time datetime="DATE" title="DATE">WHEN</time>
+</p>
+</div>
+</li>
+</ul>
+</div>
+</div>
+<section class="ui-stack" aria-labelledby="smtp-title" id="smtp">
+<h2 id="smtp-title" class="ui-sec-h">Email server</h2>
+<p class="ui-lede">Email channels send through this SMTP server. Without one they cannot send.</p>
+<div class="ui-card">
+<form id="smtp-form" aria-label="Email server" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/smtp')">
+<div class="ui-card-b">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
+<legend class="ui-visually-hidden">Email server</legend>
+<div class="ui-pair">
+<label class="ui-label">Host<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" placeholder="smtp.example.com" data-bind:smtp_host>
+</label>
+<div class="ui-pair">
+<label class="ui-label">Port<input class="ui-field" type="number" min="1" max="65535" required inputmode="numeric" data-bind:smtp_port>
+</label>
+<label class="ui-label">Security<select class="ui-field ui-select" data-bind:smtp_security>
+<option value="starttls">STARTTLS (587)</option>
+<option value="tls">TLS (465)</option>
+<option value="none">None (trusted network only)</option>
+</select>
+</label>
+</div>
+</div>
+<div class="ui-pair">
+<label class="ui-label">Username<input class="ui-field" type="text" autocomplete="off" spellcheck="false" data-bind:smtp_user>
+</label>
+<label class="ui-label">Password<input class="ui-field" type="password" autocomplete="new-password" spellcheck="false" placeholder="" data-bind:smtp_password>
+<span class="ui-hint">Stored encrypted and never shown again.</span>
+</label>
+</div>
+<label class="ui-label">From<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" placeholder="podkit &lt;podkit@example.com&gt;" data-bind:smtp_from>
+</label>
+</fieldset>
+</div>
+</form>
+</div>
+</section>
+<section class="ui-stack" aria-labelledby="rules-title" id="rules">
+<h2 id="rules-title" class="ui-sec-h">Rules</h2>
+<p class="ui-lede">Which events go to which channels, optionally for one project or environment and above a severity.</p>
+<div class="ui-card">
+<ul class="m-0 list-none p-4">
+<li class="ui-list-row">
+<div class="ui-list-main">
+<strong>failures</strong>
+<p>Deploy failed</p>
+<p>→ ops · Whole team</p>
+</div>
+<span class="ui-tag ui-tag-warning">Warning and up</span>
+<span class="ui-tag ui-tag-success">On</span>
+</li>
+</ul>
+</div>
+</section>
+<section class="ui-stack" aria-labelledby="alerts-title" id="alerts">
+<h2 id="alerts-title" class="ui-sec-h">Metric alerts</h2>
+<p class="ui-lede">Checked every time podkit samples its servers. An alert sends a “Metric alert” event; rules route it like any other.</p>
+<div class="ui-card">
+<ul class="m-0 list-none p-4">
+<li class="ui-list-row">
+<div class="ui-list-main">
+<strong>hot server</strong>
+<p>Server local: CPU over 90% for 5 min</p>
+</div>
+<span class="ui-tag ui-tag-danger">Critical</span>
+<span class="ui-tag ui-tag-success">Watching</span>
+</li>
+</ul>
+</div>
+</section>
+<section class="ui-stack" aria-labelledby="noise-title" id="noise">
+<h2 id="noise-title" class="ui-sec-h">Noise control</h2>
+<div class="ui-card">
+<form id="noise-form" aria-label="Noise control" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/noise')">
+<div class="ui-card-b">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
+<legend class="ui-visually-hidden">Noise control</legend>
+<label class="ui-label">Collapse repeats within (minutes)<input class="ui-field" type="number" min="1" max="1440" required inputmode="numeric" data-bind:nz_dedup>
+<span class="ui-hint">The same event inside this time is sent once; a follow-up says how many times it happened.</span>
+</label>
+<div class="ui-check-row">
+<input id="nz-quiet" type="checkbox" switch role="switch" class="ui-switch" data-bind:nz_quiet aria-describedby="nz-quiet-help">
+<div>
+<label for="nz-quiet" class="ui-check-title">Quiet hours</label>
+<small id="nz-quiet-help">Between these times only critical events are sent at once; the rest arrive as one digest when they end.</small>
+</div>
+</div>
+<div class="ui-pair">
+<label class="ui-label">From<input class="ui-field" type="time" required data-bind:nz_start>
+</label>
+<label class="ui-label">Until<input class="ui-field" type="time" required data-bind:nz_end>
+</label>
+</div>
+<label class="ui-label">Your time zone, in hours from UTC<input class="ui-field" type="number" min="-14" max="14" step="0.25" required inputmode="decimal" data-bind:nz_offset>
+<span class="ui-hint">Quiet hours follow this offset all year; change it when the clocks change.</span>
+</label>
+</fieldset>
+</div>
+</form>
+</div>
+</section>
+<section class="ui-stack" aria-labelledby="log-title" id="deliveries">
+<h2 id="log-title" class="ui-sec-h">Delivery log</h2>
+<p class="ui-lede">A failed send is retried after 30 s, 1, 2, 4 and 8 minutes. After that it waits here until you retry it.</p>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="history">
+<use href="/static/icons.svg?v=HASH#history">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Nothing sent yet.</h2>
+<p class="ui-empty-text">Messages appear here as rules send them.</p>
+</div>
+</section>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_al_error&quot;:&quot;&quot;,&quot;_ch_error&quot;:&quot;&quot;,&quot;_del_error&quot;:&quot;&quot;,&quot;_del_name&quot;:&quot;&quot;,&quot;_del_url&quot;:&quot;&quot;,&quot;_nz_error&quot;:&quot;&quot;,&quot;_rule_error&quot;:&quot;&quot;,&quot;_smtp_error&quot;:&quot;&quot;,&quot;al_metric&quot;:&quot;cpu&quot;,&quot;al_minutes&quot;:&quot;5&quot;,&quot;al_name&quot;:&quot;&quot;,&quot;al_severity&quot;:&quot;warning&quot;,&quot;al_target&quot;:&quot;&quot;,&quot;al_threshold&quot;:&quot;&quot;,&quot;ch_chat&quot;:&quot;&quot;,&quot;ch_kind&quot;:&quot;discord&quot;,&quot;ch_name&quot;:&quot;&quot;,&quot;ch_server&quot;:&quot;&quot;,&quot;ch_signing&quot;:&quot;&quot;,&quot;ch_to&quot;:&quot;&quot;,&quot;ch_token&quot;:&quot;&quot;,&quot;ch_topic&quot;:&quot;&quot;,&quot;ch_url&quot;:&quot;&quot;,&quot;ev_backup_failed&quot;:false,&quot;ev_backup_succeeded&quot;:false,&quot;ev_cert_expiring&quot;:false,&quot;ev_container_oom&quot;:false,&quot;ev_crash_loop&quot;:false,&quot;ev_cron_failed&quot;:false,&quot;ev_cron_recovered&quot;:false,&quot;ev_database_upgrade_failed&quot;:false,&quot;ev_database_upgrade_succeeded&quot;:false,&quot;ev_deploy_failed&quot;:false,&quot;ev_deploy_succeeded&quot;:false,&quot;ev_disk_high&quot;:false,&quot;ev_failover_failed&quot;:false,&quot;ev_firewall_reverted&quot;:false,&quot;ev_import_failed&quot;:false,&quot;ev_log_export_failing&quot;:false,&quot;ev_metric_alert&quot;:false,&quot;ev_metric_recovered&quot;:false,&quot;ev_model_crashed&quot;:false,&quot;ev_pitr_archive_behind&quot;:false,&quot;ev_preview_failed&quot;:false,&quot;ev_quota_exceeded&quot;:false,&quot;ev_quota_warning&quot;:false,&quot;ev_restore_drill_failed&quot;:false,&quot;ev_rollback&quot;:false,&quot;ev_server_down&quot;:false,&quot;ev_server_health_held&quot;:false,&quot;ev_server_recovered&quot;:false,&quot;ev_server_unreachable&quot;:false,&quot;ev_sign_in_locked&quot;:false,&quot;ev_tailnet_failed&quot;:false,&quot;ev_uptime_down&quot;:false,&quot;ev_uptime_up&quot;:false,&quot;ev_vulnerability&quot;:false,&quot;nz_dedup&quot;:&quot;10&quot;,&quot;nz_end&quot;:&quot;07:00&quot;,&quot;nz_offset&quot;:&quot;0&quot;,&quot;nz_quiet&quot;:false,&quot;nz_start&quot;:&quot;22:00&quot;,&quot;rule_min&quot;:&quot;info&quot;,&quot;rule_name&quot;:&quot;&quot;,&quot;rule_scope&quot;:&quot;&quot;,&quot;smtp_from&quot;:&quot;&quot;,&quot;smtp_host&quot;:&quot;&quot;,&quot;smtp_password&quot;:&quot;&quot;,&quot;smtp_port&quot;:&quot;587&quot;,&quot;smtp_security&quot;:&quot;starttls&quot;,&quot;smtp_user&quot;:&quot;&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Notifications</h1>
+<p class="ui-lede">Where podkit tells you about deploys, failures, certificates and alerts.</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="add-channel-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-channel-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add channel</button>
+</div>
+</header>
+<section id="channels" aria-label="Channels">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Channels</h2>
+<p class="ui-card-sub">Where a message can go: Discord, Slack, Telegram, ntfy, email or a webhook of your own.</p>
+</div>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="bell">
+<use href="/static/icons.svg?v=HASH#bell">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No channels yet.</h2>
+<p class="ui-empty-text">Press Add channel, then Send test, then point a rule at it.</p>
+</div>
+</div>
+</section>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">In the bell</h2>
+<p class="ui-card-sub">The newest five, read and unread.</p>
+</div>
+<div class="ui-card-action">
+<a href="/teams/4/notifications" class="ui-button ui-button-outline ui-button-sm">See all</a>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-muted-foreground">Nothing yet.</p>
+</div>
+</div>
+<section class="ui-stack" aria-labelledby="smtp-title" id="smtp">
+<h2 id="smtp-title" class="ui-sec-h">Email server</h2>
+<p class="ui-lede">Email channels send through this SMTP server. Without one they cannot send.</p>
+<div class="ui-card">
+<form id="smtp-form" aria-label="Email server" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/smtp')">
+<div class="ui-card-b">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+<legend class="ui-visually-hidden">Email server</legend>
+<div class="ui-pair">
+<label class="ui-label">Host<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" placeholder="smtp.example.com" data-bind:smtp_host>
+</label>
+<div class="ui-pair">
+<label class="ui-label">Port<input class="ui-field" type="number" min="1" max="65535" required inputmode="numeric" data-bind:smtp_port>
+</label>
+<label class="ui-label">Security<select class="ui-field ui-select" data-bind:smtp_security>
+<option value="starttls">STARTTLS (587)</option>
+<option value="tls">TLS (465)</option>
+<option value="none">None (trusted network only)</option>
+</select>
+</label>
+</div>
+</div>
+<div class="ui-pair">
+<label class="ui-label">Username<input class="ui-field" type="text" autocomplete="off" spellcheck="false" data-bind:smtp_user>
+</label>
+<label class="ui-label">Password<input class="ui-field" type="password" autocomplete="new-password" spellcheck="false" placeholder="" data-bind:smtp_password>
+<span class="ui-hint">Stored encrypted and never shown again.</span>
+</label>
+</div>
+<label class="ui-label">From<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" placeholder="podkit &lt;podkit@example.com&gt;" data-bind:smtp_from>
+</label>
+</fieldset>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_smtp: ''}" data-effect="$_initial_smtp === '' &amp;&amp; ($_initial_smtp = {smtp_host: $smtp_host, smtp_port: $smtp_port, smtp_security: $smtp_security, smtp_user: $smtp_user, smtp_password: $smtp_password, smtp_from: $smtp_from})" data-attr:data-dirty="$_initial_smtp !== '' &amp;&amp; ($smtp_host !== $_initial_smtp.smtp_host || $smtp_port !== $_initial_smtp.smtp_port || $smtp_security !== $_initial_smtp.smtp_security || $smtp_user !== $_initial_smtp.smtp_user || $smtp_password !== $_initial_smtp.smtp_password || $smtp_from !== $_initial_smtp.smtp_from)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_smtp === '' ? 0 : [$smtp_host !== $_initial_smtp.smtp_host, $smtp_port !== $_initial_smtp.smtp_port, $smtp_security !== $_initial_smtp.smtp_security, $smtp_user !== $_initial_smtp.smtp_user, $smtp_password !== $_initial_smtp.smtp_password, $smtp_from !== $_initial_smtp.smtp_from].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_smtp_error" data-text="$_smtp_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$smtp_host = $_initial_smtp.smtp_host; $smtp_port = $_initial_smtp.smtp_port; $smtp_security = $_initial_smtp.smtp_security; $smtp_user = $_initial_smtp.smtp_user; $smtp_password = $_initial_smtp.smtp_password; $smtp_from = $_initial_smtp.smtp_from; $_smtp_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_smtp_busy" data-attr:disabled="$_smtp_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</section>
+<section class="ui-stack" aria-labelledby="rules-title" id="rules">
+<h2 id="rules-title" class="ui-sec-h">Rules</h2>
+<p class="ui-lede">Which events go to which channels, optionally for one project or environment and above a severity.</p>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="inbox">
+<use href="/static/icons.svg?v=HASH#inbox">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No rules yet.</h2>
+<p class="ui-empty-text">Without a rule an event only shows up in the bell.</p>
+</div>
+<div class="ui-card">
+<form id="add-rule" aria-label="Add a rule" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/rules')">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Add a rule</h2>
+<p class="ui-card-sub">When one of the events below happens, send it to the channels you tick.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" placeholder="Failures to chat" data-bind:rule_name>
+</label>
+<fieldset class="ui-checks">
+<legend>Deploys</legend>
+<div class="ui-check">
+<input id="ev-deploy_succeeded" type="checkbox" class="ui-checkbox" data-bind="ev_deploy_succeeded">
+<label for="ev-deploy_succeeded" class="cursor-pointer">Deploy succeeded</label>
+</div>
+<div class="ui-check">
+<input id="ev-deploy_failed" type="checkbox" class="ui-checkbox" data-bind="ev_deploy_failed">
+<label for="ev-deploy_failed" class="cursor-pointer">Deploy failed</label>
+</div>
+<div class="ui-check">
+<input id="ev-rollback" type="checkbox" class="ui-checkbox" data-bind="ev_rollback">
+<label for="ev-rollback" class="cursor-pointer">Rollback started</label>
+</div>
+<div class="ui-check">
+<input id="ev-preview_failed" type="checkbox" class="ui-checkbox" data-bind="ev_preview_failed">
+<label for="ev-preview_failed" class="cursor-pointer">Preview failed</label>
+</div>
+<div class="ui-check">
+<input id="ev-database_upgrade_succeeded" type="checkbox" class="ui-checkbox" data-bind="ev_database_upgrade_succeeded">
+<label for="ev-database_upgrade_succeeded" class="cursor-pointer">Database upgraded</label>
+</div>
+<div class="ui-check">
+<input id="ev-database_upgrade_failed" type="checkbox" class="ui-checkbox" data-bind="ev_database_upgrade_failed">
+<label for="ev-database_upgrade_failed" class="cursor-pointer">Database upgrade failed</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Servers</legend>
+<div class="ui-check">
+<input id="ev-server_unreachable" type="checkbox" class="ui-checkbox" data-bind="ev_server_unreachable">
+<label for="ev-server_unreachable" class="cursor-pointer">Server unreachable</label>
+</div>
+<div class="ui-check">
+<input id="ev-server_recovered" type="checkbox" class="ui-checkbox" data-bind="ev_server_recovered">
+<label for="ev-server_recovered" class="cursor-pointer">Server recovered</label>
+</div>
+<div class="ui-check">
+<input id="ev-server_health_held" type="checkbox" class="ui-checkbox" data-bind="ev_server_health_held">
+<label for="ev-server_health_held" class="cursor-pointer">Servers out of reach together</label>
+</div>
+<div class="ui-check">
+<input id="ev-server_down" type="checkbox" class="ui-checkbox" data-bind="ev_server_down">
+<label for="ev-server_down" class="cursor-pointer">Server down</label>
+</div>
+<div class="ui-check">
+<input id="ev-failover_failed" type="checkbox" class="ui-checkbox" data-bind="ev_failover_failed">
+<label for="ev-failover_failed" class="cursor-pointer">Failover failed</label>
+</div>
+<div class="ui-check">
+<input id="ev-disk_high" type="checkbox" class="ui-checkbox" data-bind="ev_disk_high">
+<label for="ev-disk_high" class="cursor-pointer">Disk almost full</label>
+</div>
+<div class="ui-check">
+<input id="ev-firewall_reverted" type="checkbox" class="ui-checkbox" data-bind="ev_firewall_reverted">
+<label for="ev-firewall_reverted" class="cursor-pointer">Firewall change reverted</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Backups and jobs</legend>
+<div class="ui-check">
+<input id="ev-backup_failed" type="checkbox" class="ui-checkbox" data-bind="ev_backup_failed">
+<label for="ev-backup_failed" class="cursor-pointer">Backup failed</label>
+</div>
+<div class="ui-check">
+<input id="ev-backup_succeeded" type="checkbox" class="ui-checkbox" data-bind="ev_backup_succeeded">
+<label for="ev-backup_succeeded" class="cursor-pointer">Backup succeeded</label>
+</div>
+<div class="ui-check">
+<input id="ev-cron_failed" type="checkbox" class="ui-checkbox" data-bind="ev_cron_failed">
+<label for="ev-cron_failed" class="cursor-pointer">Cron job failed</label>
+</div>
+<div class="ui-check">
+<input id="ev-cron_recovered" type="checkbox" class="ui-checkbox" data-bind="ev_cron_recovered">
+<label for="ev-cron_recovered" class="cursor-pointer">Cron job recovered</label>
+</div>
+<div class="ui-check">
+<input id="ev-restore_drill_failed" type="checkbox" class="ui-checkbox" data-bind="ev_restore_drill_failed">
+<label for="ev-restore_drill_failed" class="cursor-pointer">Restore drill failed</label>
+</div>
+<div class="ui-check">
+<input id="ev-pitr_archive_behind" type="checkbox" class="ui-checkbox" data-bind="ev_pitr_archive_behind">
+<label for="ev-pitr_archive_behind" class="cursor-pointer">WAL archive behind</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Security</legend>
+<div class="ui-check">
+<input id="ev-vulnerability" type="checkbox" class="ui-checkbox" data-bind="ev_vulnerability">
+<label for="ev-vulnerability" class="cursor-pointer">New critical vulnerability</label>
+</div>
+<div class="ui-check">
+<input id="ev-cert_expiring" type="checkbox" class="ui-checkbox" data-bind="ev_cert_expiring">
+<label for="ev-cert_expiring" class="cursor-pointer">Certificate expiring</label>
+</div>
+<div class="ui-check">
+<input id="ev-sign_in_locked" type="checkbox" class="ui-checkbox" data-bind="ev_sign_in_locked">
+<label for="ev-sign_in_locked" class="cursor-pointer">Sign-in locked</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Containers and models</legend>
+<div class="ui-check">
+<input id="ev-container_oom" type="checkbox" class="ui-checkbox" data-bind="ev_container_oom">
+<label for="ev-container_oom" class="cursor-pointer">Container out of memory</label>
+</div>
+<div class="ui-check">
+<input id="ev-crash_loop" type="checkbox" class="ui-checkbox" data-bind="ev_crash_loop">
+<label for="ev-crash_loop" class="cursor-pointer">Container crashed</label>
+</div>
+<div class="ui-check">
+<input id="ev-model_crashed" type="checkbox" class="ui-checkbox" data-bind="ev_model_crashed">
+<label for="ev-model_crashed" class="cursor-pointer">Model crashed</label>
+</div>
+<div class="ui-check">
+<input id="ev-tailnet_failed" type="checkbox" class="ui-checkbox" data-bind="ev_tailnet_failed">
+<label for="ev-tailnet_failed" class="cursor-pointer">Private access failed</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Uptime</legend>
+<div class="ui-check">
+<input id="ev-uptime_down" type="checkbox" class="ui-checkbox" data-bind="ev_uptime_down">
+<label for="ev-uptime_down" class="cursor-pointer">Uptime check down</label>
+</div>
+<div class="ui-check">
+<input id="ev-uptime_up" type="checkbox" class="ui-checkbox" data-bind="ev_uptime_up">
+<label for="ev-uptime_up" class="cursor-pointer">Uptime check up</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Metric alerts</legend>
+<div class="ui-check">
+<input id="ev-metric_alert" type="checkbox" class="ui-checkbox" data-bind="ev_metric_alert">
+<label for="ev-metric_alert" class="cursor-pointer">Metric alert</label>
+</div>
+<div class="ui-check">
+<input id="ev-metric_recovered" type="checkbox" class="ui-checkbox" data-bind="ev_metric_recovered">
+<label for="ev-metric_recovered" class="cursor-pointer">Metric alert recovered</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Logs</legend>
+<div class="ui-check">
+<input id="ev-log_export_failing" type="checkbox" class="ui-checkbox" data-bind="ev_log_export_failing">
+<label for="ev-log_export_failing" class="cursor-pointer">Log forwarding failing</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Imports</legend>
+<div class="ui-check">
+<input id="ev-import_failed" type="checkbox" class="ui-checkbox" data-bind="ev_import_failed">
+<label for="ev-import_failed" class="cursor-pointer">Import failed</label>
+</div>
+</fieldset>
+<fieldset class="ui-checks">
+<legend>Quotas</legend>
+<div class="ui-check">
+<input id="ev-quota_warning" type="checkbox" class="ui-checkbox" data-bind="ev_quota_warning">
+<label for="ev-quota_warning" class="cursor-pointer">Quota almost used</label>
+</div>
+<div class="ui-check">
+<input id="ev-quota_exceeded" type="checkbox" class="ui-checkbox" data-bind="ev_quota_exceeded">
+<label for="ev-quota_exceeded" class="cursor-pointer">Quota reached</label>
+</div>
+</fieldset>
+<p class="text-sm text-muted-foreground">Add a channel first: a rule needs somewhere to send to.</p>
+<div class="ui-pair">
+<label class="ui-label">Only for<select class="ui-field ui-select" data-bind:rule_scope>
+<option value="">Everything in the team</option>
+</select>
+</label>
+<label class="ui-label">Minimum severity<select class="ui-field ui-select" data-bind:rule_min>
+<option value="info">Info</option>
+<option value="warning">Warning</option>
+<option value="critical">Critical</option>
+</select>
+</label>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_rule_error" data-text="$_rule_error" style="display: none">
+</p>
+</div>
+<div class="ui-card-f">
+<button type="submit" class="ui-button ui-button-default" data-indicator:_rule_busy data-attr:disabled="$_rule_busy">Add rule</button>
+</div>
+</form>
+</div>
+</section>
+<section class="ui-stack" aria-labelledby="alerts-title" id="alerts">
+<h2 id="alerts-title" class="ui-sec-h">Metric alerts</h2>
+<p class="ui-lede">Checked every time podkit samples its servers. An alert sends a “Metric alert” event; rules route it like any other.</p>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No metric alerts.</h2>
+<p class="ui-empty-text">Try “Disk over 90% for 10 minutes” on your main server.</p>
+</div>
+<div class="ui-card">
+<form id="add-alert" aria-label="Add a metric alert" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/alerts')">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Add a metric alert</h2>
+<p class="ui-card-sub">Fires when a value stays over the threshold for the whole time, and says so when it is back under.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-pair">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" placeholder="Disk almost full" data-bind:al_name>
+</label>
+<label class="ui-label">Watch<select class="ui-field ui-select" required data-bind:al_target>
+<option value="">Choose…</option>
+</select>
+</label>
+</div>
+<div class="ui-pair">
+<label class="ui-label">Metric<select class="ui-field ui-select" data-bind:al_metric>
+<option value="cpu">CPU (%)</option>
+<option value="mem">Memory (% of the server)</option>
+<option value="disk">Disk (% of the server)</option>
+<option value="gpu">GPU (% of the server)</option>
+<option value="mem_mb">Memory (MiB, for an app, database, model or stack)</option>
+<optgroup label="Apps and stacks">
+<option value="rps">Requests per second</option>
+<option value="err_5xx">5xx responses (% of requests)</option>
+<option value="p95_ms">p95 response time (ms)</option>
+</optgroup>
+<optgroup label="Any resource">
+<option value="restarts">Crashes and restarts in the last hour</option>
+<option value="vol_mb">Volume use (MiB)</option>
+<option value="vram_mb">GPU memory (MiB)</option>
+</optgroup>
+<optgroup label="Databases and models">
+<option value="db_conns">Database connections</option>
+<option value="tok_s">Model tokens per second</option>
+</optgroup>
+</select>
+</label>
+<div class="ui-pair">
+<label class="ui-label">Over<input class="ui-field" type="number" min="1" step="any" required inputmode="decimal" data-bind:al_threshold>
+</label>
+<label class="ui-label">For (minutes)<input class="ui-field" type="number" min="1" max="1440" required inputmode="numeric" data-bind:al_minutes>
+</label>
+</div>
+</div>
+<label class="ui-label">Severity<select class="ui-field ui-select" data-bind:al_severity>
+<option value="info">Info</option>
+<option value="warning">Warning</option>
+<option value="critical">Critical</option>
+</select>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_al_error" data-text="$_al_error" style="display: none">
+</p>
+</div>
+<div class="ui-card-f">
+<button type="submit" class="ui-button ui-button-default" data-indicator:_al_busy data-attr:disabled="$_al_busy">Add alert</button>
+</div>
+</form>
+</div>
+</section>
+<section class="ui-stack" aria-labelledby="noise-title" id="noise">
+<h2 id="noise-title" class="ui-sec-h">Noise control</h2>
+<div class="ui-card">
+<form id="noise-form" aria-label="Noise control" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/noise')">
+<div class="ui-card-b">
+<fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+<legend class="ui-visually-hidden">Noise control</legend>
+<label class="ui-label">Collapse repeats within (minutes)<input class="ui-field" type="number" min="1" max="1440" required inputmode="numeric" data-bind:nz_dedup>
+<span class="ui-hint">The same event inside this time is sent once; a follow-up says how many times it happened.</span>
+</label>
+<div class="ui-check-row">
+<input id="nz-quiet" type="checkbox" switch role="switch" class="ui-switch" data-bind:nz_quiet aria-describedby="nz-quiet-help">
+<div>
+<label for="nz-quiet" class="ui-check-title">Quiet hours</label>
+<small id="nz-quiet-help">Between these times only critical events are sent at once; the rest arrive as one digest when they end.</small>
+</div>
+</div>
+<div class="ui-pair">
+<label class="ui-label">From<input class="ui-field" type="time" required data-bind:nz_start>
+</label>
+<label class="ui-label">Until<input class="ui-field" type="time" required data-bind:nz_end>
+</label>
+</div>
+<label class="ui-label">Your time zone, in hours from UTC<input class="ui-field" type="number" min="-14" max="14" step="0.25" required inputmode="decimal" data-bind:nz_offset>
+<span class="ui-hint">Quiet hours follow this offset all year; change it when the clocks change.</span>
+</label>
+</fieldset>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial_nz: ''}" data-effect="$_initial_nz === '' &amp;&amp; ($_initial_nz = {nz_dedup: $nz_dedup, nz_quiet: $nz_quiet, nz_start: $nz_start, nz_end: $nz_end, nz_offset: $nz_offset})" data-attr:data-dirty="$_initial_nz !== '' &amp;&amp; ($nz_dedup !== $_initial_nz.nz_dedup || $nz_quiet !== $_initial_nz.nz_quiet || $nz_start !== $_initial_nz.nz_start || $nz_end !== $_initial_nz.nz_end || $nz_offset !== $_initial_nz.nz_offset)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_nz === '' ? 0 : [$nz_dedup !== $_initial_nz.nz_dedup, $nz_quiet !== $_initial_nz.nz_quiet, $nz_start !== $_initial_nz.nz_start, $nz_end !== $_initial_nz.nz_end, $nz_offset !== $_initial_nz.nz_offset].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_nz_error" data-text="$_nz_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$nz_dedup = $_initial_nz.nz_dedup; $nz_quiet = $_initial_nz.nz_quiet; $nz_start = $_initial_nz.nz_start; $nz_end = $_initial_nz.nz_end; $nz_offset = $_initial_nz.nz_offset; $_nz_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_nz_busy" data-attr:disabled="$_nz_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+</section>
+<section class="ui-stack" aria-labelledby="log-title" id="deliveries">
+<h2 id="log-title" class="ui-sec-h">Delivery log</h2>
+<p class="ui-lede">A failed send is retried after 30 s, 1, 2, 4 and 8 minutes. After that it waits here until you retry it.</p>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="history">
+<use href="/static/icons.svg?v=HASH#history">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Nothing sent yet.</h2>
+<p class="ui-empty-text">Messages appear here as rules send them.</p>
+</div>
+</section>
+<dialog id="add-channel-dialog" class="ui-dialog" closedby="any" aria-labelledby="add-channel-dialog-title" aria-describedby="add-channel-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="add-channel-dialog-title" class="ui-dialog-title">Add a channel</h2>
+<p id="add-channel-dialog-description" class="ui-dialog-desc">Secrets are stored encrypted and never shown again.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="add-channel" class="flex flex-col gap-4" aria-label="Add a channel" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/channels')" data-indicator:_ch_busy>
+<div class="ui-pair">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" placeholder="Team chat" data-bind:ch_name>
+</label>
+<label class="ui-label">Type<select class="ui-field ui-select" data-bind:ch_kind>
+<option value="discord">Discord</option>
+<option value="slack">Slack</option>
+<option value="telegram">Telegram</option>
+<option value="ntfy">ntfy</option>
+<option value="email">Email</option>
+<option value="webhook">Webhook</option>
+</select>
+</label>
+</div>
+<div class="flex flex-col gap-4" data-show="['discord', 'slack', 'webhook'].includes($ch_kind)">
+<label class="ui-label">Webhook URL<input class="ui-field" type="url" autocomplete="off" spellcheck="false" inputmode="url" data-bind:ch_url>
+<span class="ui-hint">It carries a token, so it is stored encrypted like a password.</span>
+</label>
+</div>
+<div class="flex flex-col gap-4" data-show="['webhook'].includes($ch_kind)" style="display: none">
+<label class="ui-label">Signing secret<input class="ui-field" type="password" autocomplete="new-password" spellcheck="false" data-bind:ch_signing>
+<span class="ui-hint">Each call carries X-Podkit-Signature: sha256=…, an HMAC-SHA256 of the body made with this secret. At least 8 characters.</span>
+</label>
+</div>
+<div class="flex flex-col gap-4" data-show="['telegram'].includes($ch_kind)" style="display: none">
+<div class="ui-pair">
+<label class="ui-label">Bot token<input class="ui-field" type="password" autocomplete="new-password" spellcheck="false" data-bind:ch_token>
+</label>
+<label class="ui-label">Chat ID<input class="ui-field" type="text" autocomplete="off" spellcheck="false" placeholder="-1001234567890" data-bind:ch_chat>
+</label>
+</div>
+</div>
+<div class="flex flex-col gap-4" data-show="['ntfy'].includes($ch_kind)" style="display: none">
+<div class="ui-pair">
+<label class="ui-label">Server<input class="ui-field" type="url" autocomplete="off" spellcheck="false" inputmode="url" placeholder="https://ntfy.sh" data-bind:ch_server>
+</label>
+<label class="ui-label">Topic<input class="ui-field" type="text" autocomplete="off" spellcheck="false" data-bind:ch_topic>
+</label>
+</div>
+<label class="ui-label">Access token (optional)<input class="ui-field" type="password" autocomplete="new-password" spellcheck="false" data-bind:ch_token>
+<span class="ui-hint">Only for a topic that needs a login. Anyone who knows an open topic's name can read it.</span>
+</label>
+</div>
+<div class="flex flex-col gap-4" data-show="['email'].includes($ch_kind)" style="display: none">
+<label class="ui-label">Send to<input class="ui-field" type="email" autocomplete="off" data-bind:ch_to>
+<span class="ui-hint">Uses the team's email server, further down this page.</span>
+</label>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_ch_error" data-text="$_ch_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="add-channel" class="ui-button ui-button-default" data-attr:disabled="$_ch_busy">Add channel</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-note-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-note-dialog-title" aria-describedby="delete-note-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-note-dialog-title" class="ui-dialog-title">Delete this?</h2>
+<p id="delete-note-dialog-description" class="ui-dialog-desc">A channel's queued messages go with it; rules that used only that channel stop sending.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Delete <strong class="break-all" data-text="$_del_name">
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_del_error" data-text="$_del_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post($_del_url)" data-indicator:_deleting data-attr:disabled="$_deleting">Delete</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

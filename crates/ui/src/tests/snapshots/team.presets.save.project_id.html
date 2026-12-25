@@ -1,0 +1,370 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pv_description&quot;:&quot;&quot;,&quot;pv_name&quot;:&quot;Shop&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<p class="ui-eyebrow">Presets</p>
+<h1>Save Shop as a preset</h1>
+<p class="ui-lede">This is what will be kept. Read it before you save: a preset is meant to be handed to others.</p>
+</div>
+</header>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">What is kept</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="text-sm list-disc pl-5">
+<li>No secret: each one is a placeholder that whoever applies the preset fills in.</li>
+<li>No server, SSH key or registry of this team: each reads <code>${choose}</code>.</li>
+<li>No hostname, and no application slug of its own: both are unique on an install. A slug is made from the project the preset is applied to.</li>
+</ul>
+<div class="mt-4">
+<section class="ui-cv ui-cv-static" aria-label="What this preset makes" data-labels="on" data-nets="on">
+<div class="ui-cv-view" tabindex="0">
+<div class="ui-cv-world" style="width:1476px;height:632px;--cv-gap:96px">
+<section class="ui-cv-env" aria-label="production environment" style="--x:0px;--y:0px;--w:876px;--h:632px">
+<div class="ui-cv-env-h">
+<h3 class="ui-cv-env-t">production</h3>
+</div>
+</section>
+<section class="ui-cv-env" aria-label="Staging environment" style="--x:904px;--y:0px;--w:572px;--h:152px">
+<div class="ui-cv-env-h">
+<h3 class="ui-cv-env-t">Staging</h3>
+</div>
+</section>
+<div class="ui-cv-net" style="--x:16px;--y:44px;--w:236px;--h:136px">
+<span class="ui-cv-net-l">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
+<use href="/static/icons.svg?v=HASH#network">
+</use>
+</svg>backplane</span>
+</div>
+<svg class="ui-cv-edges" width="1476" height="632" aria-hidden="true">
+<defs>
+<marker id="cv-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+<path d="M1 1L9 5L1 9" fill="none" stroke="context-stroke" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+</path>
+</marker>
+</defs>
+<path class="ui-cv-edge" d="M238 120C438 120 438 90 638 90" data-kind="gateway">
+</path>
+</svg>
+<ul class="ui-cv-nodes" aria-label="What it makes">
+<li class="ui-cv-node" style="--x:30px;--y:74px">
+<span class="ui-cv-ic">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="monogram" data-h="1">St</span>
+</span>
+<span class="ui-cv-open">storefront</span>
+<span class="ui-cv-sub">
+<span class="sr-only">Application. </span>https://forge.example.com/shop/storefront</span>
+</li>
+<li class="ui-cv-node" style="--x:30px;--y:200px">
+<span class="ui-cv-ic">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+</span>
+<span class="ui-cv-open">tools</span>
+<span class="ui-cv-sub">
+<span class="sr-only">Application. </span>ghcr.io/shop/mcp:2</span>
+</li>
+<li class="ui-cv-node" style="--x:30px;--y:308px">
+<span class="ui-cv-ic">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+</span>
+<span class="ui-cv-open">worker</span>
+<span class="ui-cv-sub">
+<span class="sr-only">Application. </span>ghcr.io/shop/worker:1.2</span>
+</li>
+<li class="ui-cv-node" style="--x:334px;--y:44px">
+<span class="ui-cv-ic">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="redis" data-tint="red">Rd</span>
+</span>
+<span class="ui-cv-open">cache</span>
+<span class="ui-cv-sub">
+<span class="sr-only">Database. </span>redis 8</span>
+</li>
+<li class="ui-cv-node" style="--x:334px;--y:152px">
+<span class="ui-cv-ic">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="postgresql" data-tint="blue">Pg</span>
+</span>
+<span class="ui-cv-open">orders</span>
+<span class="ui-cv-sub">
+<span class="sr-only">Database. </span>postgres 17</span>
+</li>
+<li class="ui-cv-node" style="--x:638px;--y:44px">
+<span class="ui-cv-ic">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="huggingface">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#huggingface">
+</use>
+</svg>
+</span>
+</span>
+<span class="ui-cv-open">assistant</span>
+<span class="ui-cv-sub">
+<span class="sr-only">Model. </span>acme/small-gguf</span>
+</li>
+<li class="ui-cv-node" style="--x:638px;--y:152px">
+<span class="ui-cv-ic">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="huggingface">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#huggingface">
+</use>
+</svg>
+</span>
+</span>
+<span class="ui-cv-open">coder</span>
+<span class="ui-cv-sub">
+<span class="sr-only">Model. </span>acme/small-gguf</span>
+</li>
+<li class="ui-cv-node" style="--x:30px;--y:416px">
+<span class="ui-cv-ic">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+</span>
+<span class="ui-cv-open">broken</span>
+<span class="ui-cv-sub">
+<span class="sr-only">Stack. </span>1 service</span>
+</li>
+<li class="ui-cv-node" style="--x:30px;--y:524px">
+<span class="ui-cv-ic">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+</span>
+<span class="ui-cv-open">observability</span>
+<span class="ui-cv-sub">
+<span class="sr-only">Stack. </span>1 service</span>
+</li>
+<li class="ui-cv-node" style="--x:934px;--y:44px">
+<span class="ui-cv-ic">
+<span class="ui-logo ui-logo-sm ui-logo-img" aria-hidden="true" data-logo="image">
+<img src="/static/logos/traefik.2c5f633e.svg" alt="" width="28" height="28" loading="lazy" decoding="async" fetchpriority="low">
+</span>
+</span>
+<span class="ui-cv-open">preview</span>
+<span class="ui-cv-sub">
+<span class="sr-only">Application. </span>https://github.com/traefik/whoami</span>
+</li>
+<li class="ui-cv-node" style="--x:1238px;--y:44px">
+<span class="ui-cv-ic">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="mysql" data-tint="teal">My</span>
+</span>
+<span class="ui-cv-open">legacy</span>
+<span class="ui-cv-sub">
+<span class="sr-only">Database. </span>mysql 8.4</span>
+</li>
+</ul>
+<div class="ui-cv-elabels">
+<span class="ui-cv-elabel" style="--x:438px;--y:105px">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="brain">
+<use href="/static/icons.svg?v=HASH#brain">
+</use>
+</svg>gateway</span>
+</div>
+</div>
+</div>
+</section>
+</div>
+<pre class="ui-iac-pre mt-4" tabindex="0" aria-label="The preset file"># podkit.toml: generated by podkit; secrets are `${secret:NAME}` placeholders, never values.
+version = 1
+
+[projects.shop]
+name = &quot;Shop&quot;
+
+[projects.shop.environments.production]
+name = &quot;production&quot;
+
+[projects.shop.environments.production.volumes.&quot;nginx.conf&quot;]
+kind = &quot;file&quot;
+content = &quot;${secret:production/nginx.conf#content}&quot;
+
+[projects.shop.environments.production.volumes.uploads]
+server = &quot;local&quot;
+
+[projects.shop.environments.production.apps.storefront]
+server = &quot;${choose}&quot;
+slug = &quot;${project}-storefront&quot;
+repo = &quot;https://forge.example.com/shop/storefront&quot;
+ref = &quot;main&quot;
+build = &quot;dockerfile&quot;
+dockerfile = &quot;Dockerfile&quot;
+port = 8080
+memory_mb = 512
+cpu = 1.5
+
+[projects.shop.environments.production.apps.storefront.mounts.&quot;nginx.conf&quot;]
+path = &quot;/etc/nginx/nginx.conf&quot;
+read_only = true
+
+[projects.shop.environments.production.apps.storefront.mounts.uploads]
+path = &quot;/app/uploads&quot;
+
+[projects.shop.environments.production.apps.storefront.env]
+DATABASE_URL = &quot;${secret:production/storefront/DATABASE_URL}&quot;
+LOG_LEVEL = &quot;${secret:production/storefront/LOG_LEVEL}&quot;
+
+[[projects.shop.environments.production.apps.storefront.models]]
+model = &quot;assistant&quot;
+default = true
+
+[projects.shop.environments.production.apps.tools]
+server = &quot;${choose}&quot;
+slug = &quot;${project}-tools&quot;
+image = &quot;ghcr.io/shop/mcp:2&quot;
+port = 8000
+
+[projects.shop.environments.production.apps.worker]
+server = &quot;${choose}&quot;
+slug = &quot;${project}-worker&quot;
+image = &quot;ghcr.io/shop/worker:1.2&quot;
+port = 9000
+registry = &quot;${choose}&quot;
+
+[projects.shop.environments.production.databases.cache]
+server = &quot;${choose}&quot;
+engine = &quot;redis&quot;
+version = &quot;8&quot;
+
+[projects.shop.environments.production.databases.orders]
+server = &quot;${choose}&quot;
+engine = &quot;postgres&quot;
+version = &quot;17&quot;
+public_port = 15432
+memory_mb = 1024
+
+[projects.shop.environments.production.stacks.broken]
+server = &quot;${choose}&quot;
+compose = &quot;&quot;&quot;
+services:
+  web:
+    image: nginx
+&quot;&quot;&quot;
+
+[projects.shop.environments.production.stacks.observability]
+server = &quot;${choose}&quot;
+compose = &quot;&quot;&quot;
+services:
+  grafana:
+    image: grafana/grafana
+    volumes: [data:/var/lib/grafana]
+volumes:
+  data:
+&quot;&quot;&quot;
+
+[projects.shop.environments.production.stacks.observability.env]
+GF_PASSWORD = &quot;${secret:production/observability/GF_PASSWORD}&quot;
+
+[projects.shop.environments.production.models.assistant]
+server = &quot;${choose}&quot;
+repo = &quot;acme/small-gguf&quot;
+revision = &quot;main&quot;
+engine = &quot;llama_cpu&quot;
+model_path = &quot;&quot;
+served_name = &quot;assistant&quot;
+context_size = 4096
+gpu = false
+memory_mb = 2048
+
+[projects.shop.environments.production.models.coder]
+server = &quot;${choose}&quot;
+repo = &quot;acme/small-gguf&quot;
+revision = &quot;main&quot;
+engine = &quot;llama_cpu&quot;
+model_path = &quot;&quot;
+served_name = &quot;coder&quot;
+context_size = 8192
+gpu = true
+
+[projects.shop.environments.production.cron.cleanup]
+kind = &quot;container&quot;
+server = &quot;${choose}&quot;
+image = &quot;alpine:3&quot;
+command = &quot;true&quot;
+schedule = &quot;*/5 * * * *&quot;
+timeout = 60
+concurrency = &quot;queue&quot;
+retry_delay = 30
+enabled = false
+
+[projects.shop.environments.production.cron.nightly-report]
+kind = &quot;exec&quot;
+app = &quot;storefront&quot;
+command = &quot;bin/report&quot;
+schedule = &quot;0 2 * * *&quot;
+retries = 2
+retry_delay = 30
+
+[projects.shop.environments.staging]
+name = &quot;Staging&quot;
+
+[projects.shop.environments.staging.apps.preview]
+server = &quot;${choose}&quot;
+slug = &quot;${project}-preview&quot;
+repo = &quot;https://github.com/traefik/whoami&quot;
+ref = &quot;master&quot;
+build = &quot;dockerfile&quot;
+dockerfile = &quot;Dockerfile&quot;
+port = 80
+
+[projects.shop.environments.staging.databases.legacy]
+server = &quot;${choose}&quot;
+engine = &quot;mysql&quot;
+version = &quot;8.4&quot;
+
+[[projects.shop.networks]]
+name = &quot;backplane&quot;
+server = &quot;${choose}&quot;
+internal = true
+
+[[projects.shop.networks.members]]
+environment = &quot;production&quot;
+kind = &quot;application&quot;
+name = &quot;storefront&quot;
+aliases = [&quot;web&quot;]
+</pre>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Name it</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/presets/save/1')" data-indicator:_busy>
+<label class="ui-label" for="pv-name">Name<input id="pv-name" class="ui-field" type="text" required maxlength="120" data-bind:pv_name>
+</label>
+<label class="ui-label" for="pv-description">Description (optional)<input id="pv-description" class="ui-field" type="text" maxlength="500" data-bind:pv_description>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="flex justify-end">
+<button type="submit" class="ui-button ui-button-default" data-attr:disabled="$_busy">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>Save as a preset</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+</main>

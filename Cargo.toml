@@ -81,6 +81,8 @@ sha2 = "=0.11.3"
 hmac = "=0.13.0"
 base64 = "=0.23.1"
 flate2 = "=1.1.11"
+globset = "=0.4.22"
+ignore = "=0.4.35"
 tar = "=0.4.46"
 url = "=2.5.9"
 # The log search of the agent; no perf or unicode-heavy extras, to keep the binary small.

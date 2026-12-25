@@ -1,0 +1,1310 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Security</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="ui-stack" data-signals="{ig_vuln: '', ig_pkg: '', ig_scope: 'all', ig_reason: '', ig_days: '30', _ig_error: '', _busy: false}">
+<dl class="ui-stats" aria-label="Findings at a glance">
+<div>
+<dt>Critical</dt>
+<dd>1</dd>
+</div>
+<div>
+<dt>High</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>Medium</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>Last scan</dt>
+<dd>WHEN</dd>
+</div>
+</dl>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Latest scan</h2>
+<p class="ui-card-sub">Informational only. A finding never stops a deploy.</p>
+</div>
+<div class="ui-card-action">
+<div class="flex flex-wrap items-center gap-2">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/security/application/1/scan')" data-indicator:_busy data-attr:disabled="$_busy">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Scan again</button>
+</div>
+</div>
+</div>
+<div class="ui-card-b">
+<div id="scan-1" class="ui-stack">
+<div class="ui-meta">
+<span class="ui-sev-group" title="1 critical (1 act now)">
+<span class="ui-sev" data-level="critical">
+<span class="ui-sev-mark" aria-hidden="true">
+</span>
+<span>Critical</span>
+</span>
+<span class="ui-sev-act" title="Listed as actively exploited, or likely to be and severe">Act now</span>
+</span>
+<span class="ui-lede">1 critical (1 act now)</span>
+</div>
+<dl class="ui-facts ui-facts-row ui-scan-facts" aria-label="Scan details">
+<div>
+<dt>Image</dt>
+<dd>
+<code class="break-all">ghcr.io/shop/storefront:1</code>
+</dd>
+</div>
+<div>
+<dt>Digest</dt>
+<dd>
+<code title="sha256:0123">sha256:0123</code>
+</dd>
+</div>
+<div>
+<dt>Scanned</dt>
+<dd>DATE</dd>
+</div>
+</dl>
+</div>
+</div>
+</div>
+<section class="ui-stack" aria-labelledby="findings-title">
+<h2 id="findings-title" class="ui-sec-h">Findings</h2>
+<div class="flex flex-col gap-2">
+<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Severity">
+<span class="w-14 shrink-0 text-sm text-muted-foreground" aria-hidden="true">Severity</span>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security" aria-current="true">All 1</a>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security?severity=critical">Critical 1</a>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security?severity=high">High 0</a>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security?severity=medium">Medium 0</a>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security?severity=low">Low 0</a>
+</div>
+<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Show">
+<span class="w-14 shrink-0 text-sm text-muted-foreground" aria-hidden="true">Show</span>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security?act_now=true">Act now</a>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security?fixable=true">Fix available</a>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security?ignored=true">Ignored</a>
+</div>
+</div>
+<p class="ui-lede" aria-live="polite">1 finding</p>
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="findings-caption" id="findings">
+<table class="ui-table">
+<caption id="findings-caption" class="ui-visually-hidden">Findings of the latest scan</caption>
+<thead>
+<tr>
+<th scope="col">Package</th>
+<th scope="col">Vulnerability</th>
+<th scope="col">Severity</th>
+<th scope="col">Fixed in</th>
+<th scope="col">Score</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<code>openssl</code> <span class="text-muted-foreground">3.0.0</span>
+</th>
+<td data-label="Vulnerability">
+<span class="inline-flex flex-wrap items-center gap-2">
+<span class="font-medium">CVE-2024-0001</span>
+<span class="ui-sev-act" title="Listed as actively exploited, or likely to be and severe">Act now</span>
+</span>
+</td>
+<td data-label="Severity">
+<span class="ui-sev" data-level="critical">
+<span class="ui-sev-mark" aria-hidden="true">
+</span>
+<span>Critical</span>
+</span>
+</td>
+<td data-label="Fixed in">
+<code>3.0.1</code>
+</td>
+<td data-label="Score">
+<span>CVSS 9.8</span> · <span>EPSS 50.0%</span> · <span>Known exploited</span>
+</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="ignore-dialog" aria-haspopup="dialog" aria-label="Ignore CVE-2024-0001 in openssl" data-on:click="$ig_vuln = 'CVE-2024-0001'; $ig_pkg = 'openssl'; $ig_scope = 'all'; $ig_reason = ''; $ig_days = '30'; $_ig_error = ''; el.commandForElement || document.getElementById('ignore-dialog').showModal()">Ignore</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<dialog id="ignore-dialog" class="ui-dialog" closedby="any" aria-labelledby="ignore-dialog-title" aria-describedby="ignore-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="ignore-dialog-title" class="ui-dialog-title">Ignore this finding?</h2>
+<p id="ignore-dialog-description" class="ui-dialog-desc">It stops counting in the badge and the lists until it expires. Say why, so the next person knows.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p class="text-sm">Ignoring <strong class="font-mono break-all" data-text="$ig_vuln">
+</strong>
+</p>
+<label class="ui-label">Applies to<div class="ui-select-wrap">
+<select class="ui-field ui-select" data-bind:ig_scope>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="all">Every package</option>
+<option value="package">Only this package</option>
+</select>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</div>
+<span class="text-xs font-normal text-muted-foreground" data-show="$ig_scope === 'package'" style="display: none">Only <code data-text="$ig_pkg">
+</code>
+</span>
+</label>
+<label class="ui-label">Reason<input class="ui-field" type="text" required maxlength="500" autocomplete="off" autofocus placeholder="Not reachable, fixed upstream next week…" data-bind:ig_reason>
+</label>
+<label class="ui-label">Ignore for<div class="ui-select-wrap">
+<select class="ui-field ui-select" data-bind:ig_days>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="7">7 days</option>
+<option value="30">30 days</option>
+<option value="90">90 days</option>
+<option value="365">1 year</option>
+</select>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</div>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_ig_error" data-text="$_ig_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-attr:disabled="$_busy || !$ig_reason.trim()" data-indicator:_busy data-on:click="@post('/teams/1/security/ignores')">Ignore</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Container hardening</h2>
+</div>
+<div class="ui-card-action">
+<span class="ui-later-tag">Soon</span>
+</div>
+</div>
+<div class="ui-card-b">
+<fieldset class="ui-later-set" id="hardening" disabled aria-describedby="hardening-why">
+<p id="hardening-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<div class="flex flex-col gap-4">
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">Rootless container</span>
+</span>
+</label>
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">Read-only root filesystem</span>
+<span class="ui-hint">Turn on if the app writes only to volumes and /tmp.</span>
+</span>
+</label>
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">Drop all Linux capabilities</span>
+</span>
+</label>
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">No new privileges</span>
+</span>
+</label>
+</div>
+</fieldset>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Access</h2>
+<p class="ui-card-sub">What Traefik does to requests before they reach this application.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-check">
+<use href="/static/icons.svg?v=HASH#circle-check">
+</use>
+</svg>
+<span class="">IP allow and deny lists</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">Rate limit</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-check">
+<use href="/static/icons.svg?v=HASH#circle-check">
+</use>
+</svg>
+<span class="">Basic auth</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">Request size limit</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-check">
+<use href="/static/icons.svg?v=HASH#circle-check">
+</use>
+</svg>
+<span class="">Security headers</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-check">
+<use href="/static/icons.svg?v=HASH#circle-check">
+</use>
+</svg>
+<span class="">Redirects</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">Custom headers</span>
+</li>
+</ul>
+<p class="m-0 text-sm">
+<a class="ui-link" href="/teams/1/projects/1/apps/1/access">Change access</a> or <a class="ui-link" href="/teams/1/projects/1/apps/1/edge">change limits, headers and redirects</a>
+</p>
+</div>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Security</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="ui-stack" data-signals="{ig_vuln: '', ig_pkg: '', ig_scope: 'all', ig_reason: '', ig_days: '30', _ig_error: '', _busy: false}">
+<dl class="ui-stats" aria-label="Findings at a glance">
+<div>
+<dt>Critical</dt>
+<dd>1</dd>
+</div>
+<div>
+<dt>High</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>Medium</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>Last scan</dt>
+<dd>WHEN</dd>
+</div>
+</dl>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Latest scan</h2>
+<p class="ui-card-sub">Informational only. A finding never stops a deploy.</p>
+</div>
+<div class="ui-card-action">
+<div class="flex flex-wrap items-center gap-2">
+</div>
+</div>
+</div>
+<div class="ui-card-b">
+<div id="scan-1" class="ui-stack">
+<div class="ui-meta">
+<span class="ui-sev-group" title="1 critical (1 act now)">
+<span class="ui-sev" data-level="critical">
+<span class="ui-sev-mark" aria-hidden="true">
+</span>
+<span>Critical</span>
+</span>
+<span class="ui-sev-act" title="Listed as actively exploited, or likely to be and severe">Act now</span>
+</span>
+<span class="ui-lede">1 critical (1 act now)</span>
+</div>
+<dl class="ui-facts ui-facts-row ui-scan-facts" aria-label="Scan details">
+<div>
+<dt>Image</dt>
+<dd>
+<code class="break-all">ghcr.io/shop/storefront:1</code>
+</dd>
+</div>
+<div>
+<dt>Digest</dt>
+<dd>
+<code title="sha256:0123">sha256:0123</code>
+</dd>
+</div>
+<div>
+<dt>Scanned</dt>
+<dd>DATE</dd>
+</div>
+</dl>
+</div>
+</div>
+</div>
+<section class="ui-stack" aria-labelledby="findings-title">
+<h2 id="findings-title" class="ui-sec-h">Findings</h2>
+<div class="flex flex-col gap-2">
+<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Severity">
+<span class="w-14 shrink-0 text-sm text-muted-foreground" aria-hidden="true">Severity</span>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security" aria-current="true">All 1</a>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security?severity=critical">Critical 1</a>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security?severity=high">High 0</a>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security?severity=medium">Medium 0</a>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security?severity=low">Low 0</a>
+</div>
+<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Show">
+<span class="w-14 shrink-0 text-sm text-muted-foreground" aria-hidden="true">Show</span>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security?act_now=true">Act now</a>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security?fixable=true">Fix available</a>
+<a class="ui-chip" href="/teams/1/projects/1/apps/1/security?ignored=true">Ignored</a>
+</div>
+</div>
+<p class="ui-lede" aria-live="polite">1 finding</p>
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="findings-caption" id="findings">
+<table class="ui-table">
+<caption id="findings-caption" class="ui-visually-hidden">Findings of the latest scan</caption>
+<thead>
+<tr>
+<th scope="col">Package</th>
+<th scope="col">Vulnerability</th>
+<th scope="col">Severity</th>
+<th scope="col">Fixed in</th>
+<th scope="col">Score</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<code>openssl</code> <span class="text-muted-foreground">3.0.0</span>
+</th>
+<td data-label="Vulnerability">
+<span class="inline-flex flex-wrap items-center gap-2">
+<span class="font-medium">CVE-2024-0001</span>
+<span class="ui-sev-act" title="Listed as actively exploited, or likely to be and severe">Act now</span>
+</span>
+</td>
+<td data-label="Severity">
+<span class="ui-sev" data-level="critical">
+<span class="ui-sev-mark" aria-hidden="true">
+</span>
+<span>Critical</span>
+</span>
+</td>
+<td data-label="Fixed in">
+<code>3.0.1</code>
+</td>
+<td data-label="Score">
+<span>CVSS 9.8</span> · <span>EPSS 50.0%</span> · <span>Known exploited</span>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Container hardening</h2>
+</div>
+<div class="ui-card-action">
+<span class="ui-later-tag">Soon</span>
+</div>
+</div>
+<div class="ui-card-b">
+<fieldset class="ui-later-set" id="hardening" disabled aria-describedby="hardening-why">
+<p id="hardening-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<div class="flex flex-col gap-4">
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">Rootless container</span>
+</span>
+</label>
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">Read-only root filesystem</span>
+<span class="ui-hint">Turn on if the app writes only to volumes and /tmp.</span>
+</span>
+</label>
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">Drop all Linux capabilities</span>
+</span>
+</label>
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">No new privileges</span>
+</span>
+</label>
+</div>
+</fieldset>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Access</h2>
+<p class="ui-card-sub">What Traefik does to requests before they reach this application.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-check">
+<use href="/static/icons.svg?v=HASH#circle-check">
+</use>
+</svg>
+<span class="">IP allow and deny lists</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">Rate limit</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-check">
+<use href="/static/icons.svg?v=HASH#circle-check">
+</use>
+</svg>
+<span class="">Basic auth</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">Request size limit</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-check">
+<use href="/static/icons.svg?v=HASH#circle-check">
+</use>
+</svg>
+<span class="">Security headers</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-check">
+<use href="/static/icons.svg?v=HASH#circle-check">
+</use>
+</svg>
+<span class="">Redirects</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">Custom headers</span>
+</li>
+</ul>
+<p class="m-0 text-sm">
+<a class="ui-link" href="/teams/1/projects/1/apps/1/access">Change access</a> or <a class="ui-link" href="/teams/1/projects/1/apps/1/edge">change limits, headers and redirects</a>
+</p>
+</div>
+</div>
+</div>
+</main>
+<!-- app_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Security</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="ui-stack">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Not scanned yet</h2>
+<p class="ui-empty-text">Each deploy scans the image it runs, and the result shows up here. Nothing waits for it.</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Container hardening</h2>
+</div>
+<div class="ui-card-action">
+<span class="ui-later-tag">Soon</span>
+</div>
+</div>
+<div class="ui-card-b">
+<fieldset class="ui-later-set" id="hardening" disabled aria-describedby="hardening-why">
+<p id="hardening-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<div class="flex flex-col gap-4">
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">Rootless container</span>
+</span>
+</label>
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">Read-only root filesystem</span>
+<span class="ui-hint">Turn on if the app writes only to volumes and /tmp.</span>
+</span>
+</label>
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">Drop all Linux capabilities</span>
+</span>
+</label>
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">No new privileges</span>
+</span>
+</label>
+</div>
+</fieldset>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Access</h2>
+<p class="ui-card-sub">What Traefik does to requests before they reach this application.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">IP allow and deny lists</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">Rate limit</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">Basic auth</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">Request size limit</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-check">
+<use href="/static/icons.svg?v=HASH#circle-check">
+</use>
+</svg>
+<span class="">Security headers</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-check">
+<use href="/static/icons.svg?v=HASH#circle-check">
+</use>
+</svg>
+<span class="">Redirects</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">Custom headers</span>
+</li>
+</ul>
+<p class="m-0 text-sm">
+<a class="ui-link" href="/teams/1/projects/1/apps/2/access">Change access</a> or <a class="ui-link" href="/teams/1/projects/1/apps/2/edge">change limits, headers and redirects</a>
+</p>
+</div>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- app_id 3: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Security</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="ui-stack">
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Not scanned yet</h2>
+<p class="ui-empty-text">Each deploy scans the image it runs, and the result shows up here. Nothing waits for it.</p>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Container hardening</h2>
+</div>
+<div class="ui-card-action">
+<span class="ui-later-tag">Soon</span>
+</div>
+</div>
+<div class="ui-card-b">
+<fieldset class="ui-later-set" id="hardening" disabled aria-describedby="hardening-why">
+<p id="hardening-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<div class="flex flex-col gap-4">
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">Rootless container</span>
+</span>
+</label>
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">Read-only root filesystem</span>
+<span class="ui-hint">Turn on if the app writes only to volumes and /tmp.</span>
+</span>
+</label>
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">Drop all Linux capabilities</span>
+</span>
+</label>
+<label class="flex items-start gap-3 text-sm">
+<input type="checkbox" class="ui-checkbox">
+<span class="flex flex-col gap-1">
+<span class="font-medium">No new privileges</span>
+</span>
+</label>
+</div>
+</fieldset>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Access</h2>
+<p class="ui-card-sub">What Traefik does to requests before they reach this application.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ul class="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">IP allow and deny lists</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">Rate limit</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">Basic auth</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">Request size limit</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-check">
+<use href="/static/icons.svg?v=HASH#circle-check">
+</use>
+</svg>
+<span class="">Security headers</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-check">
+<use href="/static/icons.svg?v=HASH#circle-check">
+</use>
+</svg>
+<span class="">Redirects</span>
+</li>
+<li class="flex items-center gap-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="minus">
+<use href="/static/icons.svg?v=HASH#minus">
+</use>
+</svg>
+<span class="text-muted-foreground">Custom headers</span>
+</li>
+</ul>
+<p class="m-0 text-sm">
+<a class="ui-link" href="/teams/1/projects/1/apps/3/access">Change access</a> or <a class="ui-link" href="/teams/1/projects/1/apps/3/edge">change limits, headers and redirects</a>
+</p>
+</div>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

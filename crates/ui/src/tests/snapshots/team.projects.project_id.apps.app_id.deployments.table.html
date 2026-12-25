@@ -1,0 +1,306 @@
+event: datastar-patch-elements
+data: elements <div id="deployments">
+<div class="ui-deps-head" aria-hidden="true">
+<span>Deployment</span>
+<span>Status</span>
+<span>Trigger</span>
+<span>When</span>
+</div>
+<ol class="ui-deps" aria-label="Deployments, newest first">
+<li class="ui-deps-row" data-current="">
+<a class="ui-deps-id" href="/teams/1/projects/1/apps/1/deployments/2" aria-current="true">
+<code>fedcba9</code>
+<span>Deployed by hand</span>
+</a>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+<span class="ui-deps-trigger">Manual</span>
+<span class="ui-deps-when">
+<time datetime="DATE" title="DATE">WHEN</time>
+</span>
+</li>
+<li class="ui-deps-row">
+<a class="ui-deps-id" href="/teams/1/projects/1/apps/1/deployments/1">
+<code>0123456</code>
+<span>Deployed by hand</span>
+</a>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Live</span>
+</span>
+<span class="ui-deps-trigger">Manual</span>
+<span class="ui-deps-when">
+<time datetime="DATE" title="DATE">WHEN</time>
+</span>
+</li>
+</ol>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-header" class="flex flex-col gap-3">
+<div class="ui-apphead ui-apphead-view">
+<h1>Deployments</h1>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-outline" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
+<use href="/static/icons.svg?v=HASH#undo-2">
+</use>
+</svg>Roll back</button>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-phone-head" class="ui-phone-head">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+<div>
+<p>
+<b>storefront</b>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</p>
+<p class="ui-head-ref">shop/storefront @ main</p>
+</div>
+</div>
+
+
+<!-- viewer: 200 -->
+event: datastar-patch-elements
+data: elements <div id="deployments">
+<div class="ui-deps-head" aria-hidden="true">
+<span>Deployment</span>
+<span>Status</span>
+<span>Trigger</span>
+<span>When</span>
+</div>
+<ol class="ui-deps" aria-label="Deployments, newest first">
+<li class="ui-deps-row" data-current="">
+<a class="ui-deps-id" href="/teams/1/projects/1/apps/1/deployments/2" aria-current="true">
+<code>fedcba9</code>
+<span>Deployed by hand</span>
+</a>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+<span class="ui-deps-trigger">Manual</span>
+<span class="ui-deps-when">
+<time datetime="DATE" title="DATE">WHEN</time>
+</span>
+</li>
+<li class="ui-deps-row">
+<a class="ui-deps-id" href="/teams/1/projects/1/apps/1/deployments/1">
+<code>0123456</code>
+<span>Deployed by hand</span>
+</a>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Live</span>
+</span>
+<span class="ui-deps-trigger">Manual</span>
+<span class="ui-deps-when">
+<time datetime="DATE" title="DATE">WHEN</time>
+</span>
+</li>
+</ol>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-header" class="flex flex-col gap-3">
+<div class="ui-apphead ui-apphead-view">
+<h1>Deployments</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-phone-head" class="ui-phone-head">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+<div>
+<p>
+<b>storefront</b>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</p>
+<p class="ui-head-ref">shop/storefront @ main</p>
+</div>
+</div>
+
+
+<!-- app_id 2: 200 -->
+event: datastar-patch-elements
+data: elements <div id="deployments">
+<div class="ui-deps-head" aria-hidden="true">
+<span>Deployment</span>
+<span>Status</span>
+<span>Trigger</span>
+<span>When</span>
+</div>
+<ol class="ui-deps" aria-label="Deployments, newest first">
+<li class="ui-deps-row" data-current="">
+<a class="ui-deps-id" href="/teams/1/projects/1/apps/2/deployments/3" aria-current="true">
+<code>#3</code>
+<span>Deployed by hand</span>
+</a>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Crashed</span>
+</span>
+<span class="ui-deps-trigger">Manual</span>
+<span class="ui-deps-when">
+<time datetime="DATE" title="DATE">WHEN</time>
+</span>
+<div class="ui-deps-actions">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="rollback-dialog" aria-haspopup="dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">Rollback</button>
+</div>
+</li>
+</ol>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-header" class="flex flex-col gap-3">
+<div class="ui-apphead ui-apphead-view">
+<h1>Deployments</h1>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="rollback-dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
+<use href="/static/icons.svg?v=HASH#undo-2">
+</use>
+</svg>Roll back</button>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-phone-head" class="ui-phone-head">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="docker">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#docker">
+</use>
+</svg>
+</span>
+<div>
+<p>
+<b>worker</b>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Crashed</span>
+</span>
+</p>
+<p class="ui-head-ref">ghcr.io/shop/worker:1.2</p>
+</div>
+</div>
+
+
+<!-- app_id 3: 200 -->
+event: datastar-patch-elements
+data: elements <div id="deployments">
+<div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/apps/3/deployments/table?current=4')">
+</div>
+<div class="ui-deps-head" aria-hidden="true">
+<span>Deployment</span>
+<span>Status</span>
+<span>Trigger</span>
+<span>When</span>
+</div>
+<ol class="ui-deps" aria-label="Deployments, newest first">
+<li class="ui-deps-row" data-current="">
+<a class="ui-deps-id" href="/teams/1/projects/1/apps/3/deployments/4" aria-current="true">
+<code>#4</code>
+<span>Deployed by hand</span>
+</a>
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Queued…</span>
+</span>
+<span class="ui-deps-trigger">Manual</span>
+<span class="ui-deps-when">
+<time datetime="DATE" title="DATE">WHEN</time>
+</span>
+</li>
+</ol>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-header" class="flex flex-col gap-3">
+<div class="ui-apphead ui-apphead-view">
+<h1>Deployments</h1>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-outline" disabled>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
+<use href="/static/icons.svg?v=HASH#undo-2">
+</use>
+</svg>Roll back</button>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="app-phone-head" class="ui-phone-head">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="github">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#github">
+</use>
+</svg>
+</span>
+<div>
+<p>
+<b>preview</b>
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Queued…</span>
+</span>
+</p>
+<p class="ui-head-ref">traefik/whoami @ master</p>
+</div>
+</div>
+
+

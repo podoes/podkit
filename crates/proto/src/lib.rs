@@ -18,6 +18,7 @@ pub mod host;
 pub mod quadlet;
 pub mod requests;
 pub mod sandbox;
+pub mod upload;
 
 pub use egress::{Egress, EgressRules, EgressState, EgressStatus};
 
@@ -1353,6 +1354,18 @@ pub enum Source {
 		#[serde(default, skip_serializing_if = "Option::is_none")]
 		auth: Option<RegistryAuth>,
 	},
+	/// Unpack an uploaded archive and build it. Needs [`upload::FEATURE_UPLOAD`].
+	Upload {
+		/// The staged archive on this server (a [`bundle::StagedFile::path`]).
+		path: String,
+		/// Hex SHA-256 of the archive; names the image.
+		sha256: String,
+		/// How to build the image.
+		build: Build,
+		/// Cache and limits.
+		#[serde(default)]
+		options: BuildOptions,
+	},
 }
 
 /// Credentials for pulling from a private registry.
@@ -1610,6 +1623,10 @@ pub struct BuildRequest {
 	/// Cache and limits.
 	#[serde(default)]
 	pub options: BuildOptions,
+	/// Build this staged archive instead of cloning: its path on the build server, with
+	/// `commit` its SHA-256. Needs [`upload::FEATURE_UPLOAD`].
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub upload: Option<String>,
 }
 
 /// `GET /v1/build-cache` response.

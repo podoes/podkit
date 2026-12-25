@@ -274,7 +274,7 @@ fn stage<R: io::Read>(
 
 /// The chunks of `body`, ended with an error when none comes for `stall` or the whole takes
 /// longer than `limit`.
-pub(super) fn bounded(
+pub(crate) fn bounded(
 	body: Body,
 	stall: Duration,
 	limit: Duration,
@@ -1175,7 +1175,15 @@ async fn start_project(
 			.bind(app.id)
 			.fetch_one(&state.db)
 			.await?;
-			if !ran {
+			if !ran && crate::uploads::store::awaits_upload(&state.db, app.id).await? {
+				say(
+					tx,
+					format!(
+						"{} was deployed with `podkit up`, so its code is not in the bundle: run `podkit up` for it",
+						app.name
+					),
+				);
+			} else if !ran {
 				say(tx, format!("deploying {}", app.name));
 				deployments::service::deploy(state, user, team, project, app.id).await?;
 			}

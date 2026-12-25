@@ -1,0 +1,287 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{linkApp: '', linkDefault: false, _error: ''}">
+<div id="model-status" class="ui-stack">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="huggingface">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#huggingface">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">AI model · Shop</p>
+<div class="ui-reshead-title">
+<h1>assistant</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>llama.cpp (CPU)</span>
+<span class="ui-head-ref">acme/small-gguf</span>
+<span>1.0 GB</span>
+<span>4096 context</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/models/1/stop')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="power">
+<use href="/static/icons.svg?v=HASH#power">
+</use>
+</svg>Stop</button>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/models/1/restart')" data-busy-label="Restarting…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Restart</button>
+</div>
+</div>
+</div>
+<nav aria-label="Model sections" class="ui-tabs">
+<a href="/teams/1/projects/1/models/1" class="ui-tab ui-tab-on" aria-current="page">General</a>
+<a href="/teams/1/projects/1/models/1?tab=playground" class="ui-tab">Playground</a>
+<a href="/teams/1/projects/1/models/1?tab=monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/models/1?tab=security" class="ui-tab">Security</a>
+<a href="/teams/1/projects/1/models/1?tab=links" class="ui-tab">Links</a>
+<a href="/teams/1/projects/1/models/1?tab=networks" class="ui-tab">Networks</a>
+<a href="/teams/1/projects/1/models/1?tab=usage" class="ui-tab">Usage</a>
+<a href="/teams/1/projects/1/models/1?tab=logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/models/1?tab=quadlet" class="ui-tab">Quadlet</a>
+<a href="/teams/1/projects/1/models/1?tab=advanced" class="ui-tab">Advanced</a>
+</nav>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">How it runs</h2>
+<p class="ui-card-sub">What this model is served with. Other containers on the server reach it at the internal URL.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-facts">
+<div class="ui-fact">
+<dt>Engine</dt>
+<dd>llama.cpp (CPU)</dd>
+</div>
+<div class="ui-fact">
+<dt>Recipe</dt>
+<dd>
+<code>acme/small-gguf</code> @ <code>main</code>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Served as</dt>
+<dd>
+<code>assistant</code>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Internal URL</dt>
+<dd>
+<code>http://model-assistant:8080/v1</code>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Context</dt>
+<dd>4096 tokens</dd>
+</div>
+<div class="ui-fact">
+<dt>Runs on</dt>
+<dd>CPU</dd>
+</div>
+</dl>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{linkApp: '', linkDefault: false, _error: ''}">
+<div id="model-status" class="ui-stack">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="huggingface">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#huggingface">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">AI model · Shop</p>
+<div class="ui-reshead-title">
+<h1>assistant</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>llama.cpp (CPU)</span>
+<span class="ui-head-ref">acme/small-gguf</span>
+<span>1.0 GB</span>
+<span>4096 context</span>
+</div>
+</div>
+</div>
+</div>
+<nav aria-label="Model sections" class="ui-tabs">
+<a href="/teams/1/projects/1/models/1" class="ui-tab ui-tab-on" aria-current="page">General</a>
+<a href="/teams/1/projects/1/models/1?tab=monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/models/1?tab=security" class="ui-tab">Security</a>
+<a href="/teams/1/projects/1/models/1?tab=links" class="ui-tab">Links</a>
+<a href="/teams/1/projects/1/models/1?tab=networks" class="ui-tab">Networks</a>
+<a href="/teams/1/projects/1/models/1?tab=usage" class="ui-tab">Usage</a>
+<a href="/teams/1/projects/1/models/1?tab=logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/models/1?tab=quadlet" class="ui-tab">Quadlet</a>
+<a href="/teams/1/projects/1/models/1?tab=advanced" class="ui-tab">Advanced</a>
+</nav>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">How it runs</h2>
+<p class="ui-card-sub">What this model is served with. Other containers on the server reach it at the internal URL.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-facts">
+<div class="ui-fact">
+<dt>Engine</dt>
+<dd>llama.cpp (CPU)</dd>
+</div>
+<div class="ui-fact">
+<dt>Recipe</dt>
+<dd>
+<code>acme/small-gguf</code> @ <code>main</code>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Served as</dt>
+<dd>
+<code>assistant</code>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Internal URL</dt>
+<dd>
+<code>http://model-assistant:8080/v1</code>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Context</dt>
+<dd>4096 tokens</dd>
+</div>
+<div class="ui-fact">
+<dt>Runs on</dt>
+<dd>CPU</dd>
+</div>
+</dl>
+</div>
+</div>
+</div>
+</main>
+<!-- model_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{linkApp: '', linkDefault: false, _error: ''}">
+<div id="model-status" class="ui-stack">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="huggingface">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#huggingface">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">AI model · Shop</p>
+<div class="ui-reshead-title">
+<h1>coder</h1>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>llama.cpp (CPU)</span>
+<span class="ui-head-ref">acme/small-gguf</span>
+<span>1.0 GB</span>
+<span>8192 context</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/models/2/start')" data-busy-label="Starting…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Start</button>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/models/2/restart')" data-busy-label="Restarting…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Restart</button>
+</div>
+</div>
+<pre class="ui-errbox" role="alert">out of memory</pre>
+</div>
+<nav aria-label="Model sections" class="ui-tabs">
+<a href="/teams/1/projects/1/models/2" class="ui-tab ui-tab-on" aria-current="page">General</a>
+<a href="/teams/1/projects/1/models/2?tab=playground" class="ui-tab">Playground</a>
+<a href="/teams/1/projects/1/models/2?tab=monitoring" class="ui-tab">Monitoring</a>
+<a href="/teams/1/projects/1/models/2?tab=security" class="ui-tab">Security</a>
+<a href="/teams/1/projects/1/models/2?tab=links" class="ui-tab">Links</a>
+<a href="/teams/1/projects/1/models/2?tab=networks" class="ui-tab">Networks</a>
+<a href="/teams/1/projects/1/models/2?tab=usage" class="ui-tab">Usage</a>
+<a href="/teams/1/projects/1/models/2?tab=logs" class="ui-tab">Logs</a>
+<a href="/teams/1/projects/1/models/2?tab=quadlet" class="ui-tab">Quadlet</a>
+<a href="/teams/1/projects/1/models/2?tab=advanced" class="ui-tab">Advanced</a>
+</nav>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">How it runs</h2>
+<p class="ui-card-sub">What this model is served with. Other containers on the server reach it at the internal URL.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-facts">
+<div class="ui-fact">
+<dt>Engine</dt>
+<dd>llama.cpp (CPU)</dd>
+</div>
+<div class="ui-fact">
+<dt>Recipe</dt>
+<dd>
+<code>acme/small-gguf</code> @ <code>main</code>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Served as</dt>
+<dd>
+<code>coder</code>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Internal URL</dt>
+<dd>
+<code>http://model-coder:8080/v1</code>
+</dd>
+</div>
+<div class="ui-fact">
+<dt>Context</dt>
+<dd>8192 tokens</dd>
+</div>
+<div class="ui-fact">
+<dt>Runs on</dt>
+<dd>GPU</dd>
+</div>
+</dl>
+</div>
+</div>
+</div>
+</main>

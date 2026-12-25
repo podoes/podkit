@@ -575,6 +575,7 @@ async fn deploy_app(
 			environment_id: Some(environment),
 			git_provider_id: None,
 			git_repo: String::new(),
+			upload: false,
 		};
 		let created =
 			match applications::service::create(s, user, team, project, server.id, input).await {

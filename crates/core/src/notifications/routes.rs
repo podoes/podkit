@@ -52,7 +52,7 @@ struct EventKindResponse {
 }
 
 /// Every event kind a rule can list.
-async fn event_kinds() -> Json<Vec<EventKindResponse>> {
+async fn event_kinds(_user: AuthUser) -> Json<Vec<EventKindResponse>> {
 	Json(
 		EventKind::ALL
 			.into_iter()

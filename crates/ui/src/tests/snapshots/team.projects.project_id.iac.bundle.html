@@ -1,0 +1,120 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Export Shop</h1>
+<p class="ui-lede">The project and its data as one bundle, or its settings alone.</p>
+</div>
+</header>
+<div class="ui-two">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Export</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<form method="post" action="/teams/1/projects/1/iac/bundle" class="flex flex-col gap-4">
+<p>One sealed file with the project, its secret values and the data of its volumes and databases. Nothing in it can be read without the key.</p>
+<p>Left out: the buckets assets and their objects. Make them again where you import.</p>
+<label class="ui-label">Passphrase, at least 12 characters<input class="ui-field" type="password" name="passphrase" minlength="12" autocomplete="new-password">
+</label>
+<label class="ui-label">Or an age public key<input class="ui-field" type="text" name="recipient" autocomplete="off" spellcheck="false" placeholder="age1…">
+</label>
+<label class="ui-check text-sm">
+<input type="checkbox" class="ui-checkbox" name="stop" value="on">Stop the applications and stacks while their data is read</label>
+<div class="flex justify-end">
+<button type="submit" class="ui-button ui-button-default">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Export bundle</button>
+</div>
+</form>
+<p>Without data: the project as a podkit.toml, with secrets left as placeholders, or as Podman Quadlet units.</p>
+<div class="flex flex-wrap gap-3">
+<a class="ui-button ui-button-outline" href="/teams/1/projects/1/iac/export" download="podkit.toml">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Download podkit.toml</a>
+<a class="ui-button ui-button-outline" href="/teams/1/projects/1/quadlet">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
+<use href="/static/icons.svg?v=HASH#package">
+</use>
+</svg>Eject to Quadlet</a>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Import</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<p>Bundles are imported on the command line, which shows the plan first and makes a new project only with --apply:</p>
+<pre class="whitespace-pre-wrap break-words text-sm">
+<code>podkit project import shop.podkit --map-server local=local
+</code>
+<code>podkit project import shop.podkit --map-server local=local --apply --deploy</code>
+</pre>
+<p>A podkit.toml alone: <a class="ui-link" href="/teams/1/import">make new projects from it</a>.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Export Shop</h1>
+<p class="ui-lede">The project and its data as one bundle, or its settings alone.</p>
+</div>
+</header>
+<div class="ui-two">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Export</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<p>Without data: the project as a podkit.toml, with secrets left as placeholders, or as Podman Quadlet units.</p>
+<div class="flex flex-wrap gap-3">
+<a class="ui-button ui-button-outline" href="/teams/1/projects/1/iac/export" download="podkit.toml">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Download podkit.toml</a>
+<a class="ui-button ui-button-outline" href="/teams/1/projects/1/quadlet">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
+<use href="/static/icons.svg?v=HASH#package">
+</use>
+</svg>Eject to Quadlet</a>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Import</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<p>Your role cannot create projects.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>

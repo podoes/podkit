@@ -1,0 +1,754 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Replicas</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;rp_count&quot;:&quot;1&quot;,&quot;rp_shared&quot;:false,&quot;rp_sticky&quot;:false,&quot;rp_surge&quot;:&quot;1&quot;,&quot;rp_unavail&quot;:&quot;0&quot;}">
+<div id="saved">
+</div>
+<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/settings')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Replicas</h2>
+<p class="ui-card-sub">Several copies of the application behind its one URL. Applies from the next deploy. The first time you go from one replica to several, or turn sticky sessions on or off, that deploy briefly interrupts the route.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-field-pair">
+<label class="ui-label">Replicas<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" required enterkeyhint="next" data-bind="rp_count">
+<span class="text-xs font-normal text-muted-foreground">1 to 10.</span>
+</label>
+<label class="ui-label">
+<span class="flex items-center gap-2">Spread across<span class="ui-later-tag">Soon</span>
+</span>
+<select class="ui-field ui-select" disabled>
+<option>local only</option>
+</select>
+<span class="text-xs font-normal text-muted-foreground">Traefik shares requests between the copies, round robin. Spreading them over servers is coming later.</span>
+</label>
+</div>
+<div class="flex flex-col gap-4" data-show="Number($rp_count) &gt; 1">
+<div class="ui-check-row">
+<input id="rp-sticky" type="checkbox" switch role="switch" class="ui-switch" data-bind="rp_sticky">
+<div class="min-w-0">
+<label for="rp-sticky" class="ui-check-title">Keep a visitor on one replica (cookie)</label>
+</div>
+</div>
+<div class="ui-check-row">
+<input id="rp-shared" type="checkbox" switch role="switch" class="ui-switch" data-bind="rp_shared">
+<div class="min-w-0">
+<label for="rp-shared" class="ui-check-title">This application's volumes are safe to share between replicas</label>
+<small>It has 1 volume. Replicas write the same files, so more than one is refused until you vouch for them.</small>
+</div>
+</div>
+<p class="ui-hint">Deploys are rolling: a new copy starts, it is waited for, then an old one goes.</p>
+<details class="ui-disclosure">
+<summary>Rollout</summary>
+<div class="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2">
+<label class="ui-label">Extra replicas during an update<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" required enterkeyhint="next" data-bind="rp_surge">
+<span class="text-xs font-normal text-muted-foreground">Started next to the old ones, then the old ones go.</span>
+</label>
+<label class="ui-label">Replicas that may be down<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" required enterkeyhint="next" data-bind="rp_unavail">
+<span class="text-xs font-normal text-muted-foreground">Used when the extra is 0: old replicas stop first.</span>
+</label>
+</div>
+</details>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {rp_count: $rp_count, rp_sticky: $rp_sticky, rp_surge: $rp_surge, rp_unavail: $rp_unavail, rp_shared: $rp_shared})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($rp_count !== $_initial.rp_count || $rp_sticky !== $_initial.rp_sticky || $rp_surge !== $_initial.rp_surge || $rp_unavail !== $_initial.rp_unavail || $rp_shared !== $_initial.rp_shared)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$rp_count !== $_initial.rp_count, $rp_sticky !== $_initial.rp_sticky, $rp_surge !== $_initial.rp_surge, $rp_unavail !== $_initial.rp_unavail, $rp_shared !== $_initial.rp_shared].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$rp_count = $_initial.rp_count; $rp_sticky = $_initial.rp_sticky; $rp_surge = $_initial.rp_surge; $rp_unavail = $_initial.rp_unavail; $rp_shared = $_initial.rp_shared; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Replicas</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;rp_count&quot;:&quot;1&quot;,&quot;rp_shared&quot;:false,&quot;rp_sticky&quot;:false,&quot;rp_surge&quot;:&quot;1&quot;,&quot;rp_unavail&quot;:&quot;0&quot;}">
+<div id="saved">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Replicas</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-muted-foreground">One container runs the application.</p>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- app_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Replicas</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;rp_count&quot;:&quot;2&quot;,&quot;rp_shared&quot;:false,&quot;rp_sticky&quot;:false,&quot;rp_surge&quot;:&quot;1&quot;,&quot;rp_unavail&quot;:&quot;0&quot;}">
+<div id="saved">
+</div>
+<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/settings')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Replicas</h2>
+<p class="ui-card-sub">Several copies of the application behind its one URL. Applies from the next deploy. The first time you go from one replica to several, or turn sticky sessions on or off, that deploy briefly interrupts the route.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-field-pair">
+<label class="ui-label">Replicas<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" required enterkeyhint="next" data-bind="rp_count">
+<span class="text-xs font-normal text-muted-foreground">1 to 10.</span>
+</label>
+<label class="ui-label">
+<span class="flex items-center gap-2">Spread across<span class="ui-later-tag">Soon</span>
+</span>
+<select class="ui-field ui-select" disabled>
+<option>local only</option>
+</select>
+<span class="text-xs font-normal text-muted-foreground">Traefik shares requests between the copies, round robin. Spreading them over servers is coming later.</span>
+</label>
+</div>
+<div class="flex flex-col gap-4" data-show="Number($rp_count) &gt; 1">
+<div class="ui-check-row">
+<input id="rp-sticky" type="checkbox" switch role="switch" class="ui-switch" data-bind="rp_sticky">
+<div class="min-w-0">
+<label for="rp-sticky" class="ui-check-title">Keep a visitor on one replica (cookie)</label>
+</div>
+</div>
+<p class="ui-hint">Deploys are rolling: a new copy starts, it is waited for, then an old one goes.</p>
+<details class="ui-disclosure">
+<summary>Rollout</summary>
+<div class="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2">
+<label class="ui-label">Extra replicas during an update<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" required enterkeyhint="next" data-bind="rp_surge">
+<span class="text-xs font-normal text-muted-foreground">Started next to the old ones, then the old ones go.</span>
+</label>
+<label class="ui-label">Replicas that may be down<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" required enterkeyhint="next" data-bind="rp_unavail">
+<span class="text-xs font-normal text-muted-foreground">Used when the extra is 0: old replicas stop first.</span>
+</label>
+</div>
+</details>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {rp_count: $rp_count, rp_sticky: $rp_sticky, rp_surge: $rp_surge, rp_unavail: $rp_unavail, rp_shared: $rp_shared})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($rp_count !== $_initial.rp_count || $rp_sticky !== $_initial.rp_sticky || $rp_surge !== $_initial.rp_surge || $rp_unavail !== $_initial.rp_unavail || $rp_shared !== $_initial.rp_shared)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$rp_count !== $_initial.rp_count, $rp_sticky !== $_initial.rp_sticky, $rp_surge !== $_initial.rp_surge, $rp_unavail !== $_initial.rp_unavail, $rp_shared !== $_initial.rp_shared].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$rp_count = $_initial.rp_count; $rp_sticky = $_initial.rp_sticky; $rp_surge = $_initial.rp_surge; $rp_unavail = $_initial.rp_unavail; $rp_shared = $_initial.rp_shared; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+<div id="replicas" data-on-interval__duration.30s="document.hidden || @get('/teams/1/projects/1/apps/2/replicas/running')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Running now</h2>
+<p class="ui-card-sub">0 of 2 up</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-muted-foreground">No replica is running yet. They appear here once a deploy has started them.</p>
+</div>
+</div>
+</div>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- app_id 3: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Replicas</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;rp_count&quot;:&quot;1&quot;,&quot;rp_shared&quot;:false,&quot;rp_sticky&quot;:false,&quot;rp_surge&quot;:&quot;1&quot;,&quot;rp_unavail&quot;:&quot;0&quot;}">
+<div id="saved">
+</div>
+<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/settings')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Replicas</h2>
+<p class="ui-card-sub">Several copies of the application behind its one URL. Applies from the next deploy. The first time you go from one replica to several, or turn sticky sessions on or off, that deploy briefly interrupts the route.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-field-pair">
+<label class="ui-label">Replicas<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" required enterkeyhint="next" data-bind="rp_count">
+<span class="text-xs font-normal text-muted-foreground">1 to 10.</span>
+</label>
+<label class="ui-label">
+<span class="flex items-center gap-2">Spread across<span class="ui-later-tag">Soon</span>
+</span>
+<select class="ui-field ui-select" disabled>
+<option>edge-fra only</option>
+</select>
+<span class="text-xs font-normal text-muted-foreground">Traefik shares requests between the copies, round robin. Spreading them over servers is coming later.</span>
+</label>
+</div>
+<div class="flex flex-col gap-4" data-show="Number($rp_count) &gt; 1">
+<div class="ui-check-row">
+<input id="rp-sticky" type="checkbox" switch role="switch" class="ui-switch" data-bind="rp_sticky">
+<div class="min-w-0">
+<label for="rp-sticky" class="ui-check-title">Keep a visitor on one replica (cookie)</label>
+</div>
+</div>
+<p class="ui-hint">Deploys are rolling: a new copy starts, it is waited for, then an old one goes.</p>
+<details class="ui-disclosure">
+<summary>Rollout</summary>
+<div class="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2">
+<label class="ui-label">Extra replicas during an update<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" required enterkeyhint="next" data-bind="rp_surge">
+<span class="text-xs font-normal text-muted-foreground">Started next to the old ones, then the old ones go.</span>
+</label>
+<label class="ui-label">Replicas that may be down<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,2}" autocomplete="off" required enterkeyhint="next" data-bind="rp_unavail">
+<span class="text-xs font-normal text-muted-foreground">Used when the extra is 0: old replicas stop first.</span>
+</label>
+</div>
+</details>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {rp_count: $rp_count, rp_sticky: $rp_sticky, rp_surge: $rp_surge, rp_unavail: $rp_unavail, rp_shared: $rp_shared})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($rp_count !== $_initial.rp_count || $rp_sticky !== $_initial.rp_sticky || $rp_surge !== $_initial.rp_surge || $rp_unavail !== $_initial.rp_unavail || $rp_shared !== $_initial.rp_shared)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$rp_count !== $_initial.rp_count, $rp_sticky !== $_initial.rp_sticky, $rp_surge !== $_initial.rp_surge, $rp_unavail !== $_initial.rp_unavail, $rp_shared !== $_initial.rp_shared].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$rp_count = $_initial.rp_count; $rp_sticky = $_initial.rp_sticky; $rp_surge = $_initial.rp_surge; $rp_unavail = $_initial.rp_unavail; $rp_shared = $_initial.rp_shared; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

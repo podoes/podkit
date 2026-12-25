@@ -9,7 +9,7 @@
 use axum::Router;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -17,20 +17,30 @@ use serde_json::json;
 use tower_cookies::Cookies;
 
 use super::frame::settings_page;
-use crate::components::{Tone, badge, card, card_content, card_heading, save_bar, save_bar_saved};
+use crate::components::{
+	INPUT, LABEL, Tone, badge, card, card_content, card_heading, save_bar, save_bar_in,
+	save_bar_saved, save_bar_saved_in,
+};
 use crate::extract::TeamCtx;
 use crate::sse::{self, js_string};
 use crate::{error, shell};
 use podkit_core::auth::service::registration_allowed;
+use podkit_core::error::ServerError;
 use podkit_core::net::outbound::{self as net, Source};
 use podkit_core::quotas::service::is_instance_admin;
 use podkit_core::state::{AppState, Registration};
+use podkit_core::uploads;
 
 pub fn router() -> Router<AppState> {
-	Router::new().route(
-		"/teams/{team_id}/settings/registration",
-		get(page).post(save_outbound),
-	)
+	Router::new()
+		.route(
+			"/teams/{team_id}/settings/registration",
+			get(page).post(save_outbound),
+		)
+		.route(
+			"/teams/{team_id}/settings/registration/uploads",
+			post(save_uploads),
+		)
 }
 
 fn url(team: podkit_core::ids::TeamId) -> String {
@@ -78,6 +88,9 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	} else {
 		None
 	};
+	let upload_mb = uploads::store::max_mb(&s.db)
+		.await
+		.map_err(|e| error::page(&ctx, &e.into()))?;
 	let (name, tone, value, text) = describe(policy);
 	let content = html! {
 		div class="flex flex-col gap-6" {
@@ -104,6 +117,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				}))
 			}))
 			(outbound_card(&ctx, outbound, admin))
+			(uploads_card(&ctx, upload_mb, admin))
 			@if let Some(page) = &backup { (super::instance_backup::section(&ctx, page)) }
 		}
 	};
@@ -181,6 +195,58 @@ fn outbound_card(ctx: &TeamCtx, status: net::Status, admin: bool) -> Markup {
 			}
 		}))
 	})
+}
+
+fn uploads_card(ctx: &TeamCtx, max_mb: i64, admin: bool) -> Markup {
+	let save = format!("{}/uploads", url(ctx.team.id));
+	card(&html! {
+		(card_heading("Uploads", Some("The largest directory `podkit up` may send, compressed.")))
+		(card_content(&html! {
+			@if admin {
+				form class="flex flex-col gap-4" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&save)) ")" }
+					"data-signals"=(json!({ "uploadmb": max_mb.to_string(), "_uploads_error": "" }).to_string()) {
+					label class=(LABEL) {
+						"Largest archive (MB)"
+						input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" "data-bind:uploadmb";
+					}
+					(save_bar_in("uploads", &["uploadmb"]))
+				}
+			} @else {
+				p class="text-sm" { (max_mb) " MB" }
+				p class="text-sm text-muted-foreground" { "Only the administrator of this podkit instance can change it." }
+			}
+		}))
+	})
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct UploadSignals {
+	uploadmb: String,
+}
+
+async fn save_uploads(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	cookies: Cookies,
+	ReadSignals(sig): ReadSignals<UploadSignals>,
+) -> Response {
+	let saved = match sig.uploadmb.trim().parse() {
+		Ok(mb) => uploads::service::set_max_mb(&s, ctx.user.id, mb).await,
+		Err(_) => Err(ServerError::Validation(
+			"The size is a whole number of MB.".to_owned(),
+		)),
+	};
+	match saved {
+		Ok(()) => {
+			shell::flash(&cookies, Tone::Success, "Saved.");
+			sse::signals(&json!({ "_uploads_error": "" }))
+				.and(save_bar_saved_in("uploads"))
+				.and(sse::redirect(&url(ctx.team.id)))
+				.into_response()
+		}
+		Err(e) => sse::signals(&json!({ "_uploads_error": error::message(&e) })).into_response(),
+	}
 }
 
 #[derive(Deserialize, Default)]

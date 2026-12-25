@@ -1,0 +1,707 @@
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Sign-in and security</h1>
+<p class="ui-lede">How you sign in to podkit.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="ui-settings-main" data-signals="{&quot;_act&quot;:&quot;&quot;,&quot;_confirm_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_text&quot;:&quot;&quot;,&quot;_title&quot;:&quot;&quot;,&quot;code&quot;:&quot;&quot;,&quot;cur&quot;:&quot;&quot;,&quot;ncf&quot;:&quot;&quot;,&quot;npw&quot;:&quot;&quot;,&quot;pw&quot;:&quot;&quot;,&quot;tfcode&quot;:&quot;&quot;}">
+<div id="recovery-codes" data-passkey-codes hidden role="status">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Save your recovery codes</h2>
+<p class="ui-card-sub">Each works once if you lose your phone or passkey. They are shown now and never again. Keep them somewhere safe, like your password manager.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ol class="ui-codes">
+</ol>
+<a class="ui-button ui-button-default" href="/teams/1/account/security">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+<span>I saved them</span>
+</a>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Password</h2>
+<p class="ui-card-sub">Changing it signs you out of every other session.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/account/security/password')">
+<div class="ui-field-group">
+<label class="ui-label" for="pw-current">Current password</label>
+<input id="pw-current" class="ui-field" type="password" autocomplete="current-password" required data-bind:cur>
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="pw-new">New password</label>
+<input id="pw-new" class="ui-field" type="password" autocomplete="new-password" required minlength="8" data-bind:npw>
+<p class="ui-hint">At least 8 characters. A passphrase works well.</p>
+</div>
+<div class="ui-strength">
+<div class="ui-strength-head">
+<span>Strength</span>
+<output aria-live="polite" data-text="['', 'Too short', 'Fair', 'Good', 'Strong'][($npw.length &lt; 8 ? ($npw ? 1 : 0) : 2 + ($npw.length &gt;= 12) + ($npw.length &gt;= 16))]">
+</output>
+</div>
+<div class="ui-strength-track" aria-hidden="true">
+<span class="ui-strength-fill" style="width: 0%" data-style:width="(($npw.length &lt; 8 ? ($npw ? 1 : 0) : 2 + ($npw.length &gt;= 12) + ($npw.length &gt;= 16))) * 25 + '%'">
+</span>
+</div>
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="pw-confirm">Repeat it</label>
+<input id="pw-confirm" class="ui-field" type="password" autocomplete="new-password" required minlength="8" data-bind:ncf>
+<p class="ui-field-error" role="alert" style="display: none" data-show="$ncf !== '' &amp;&amp; $npw !== $ncf">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<span>The passwords don't match.</span>
+</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="flex justify-end">
+<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Change password</button>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Two-factor and passkeys</h2>
+<p class="ui-card-sub">A second step after your password. A passkey signs you in with your fingerprint, face or a security key, and counts as two-step verification.</p>
+</div>
+</div>
+<div id="two-factor">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Two-factor methods and passkeys</caption>
+<thead>
+<tr>
+<th scope="col">Method</th>
+<th scope="col">Added</th>
+<th scope="col">Last used</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">Authenticator app <span class="ui-tag ui-tag-neutral">Off</span>
+<small class="ui-cell-note">A 6-digit code from your phone, asked for after your password.</small>
+</th>
+<td>
+</td>
+<td>
+</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/account/security/totp/start')">Set up</button>
+</td>
+</tr>
+<tr>
+<th scope="row">Recovery codes <small class="ui-cell-note">Turn on an authenticator app or add a passkey first: the codes go with them.</small>
+</th>
+<td>
+</td>
+<td>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="ui-card-b">
+<div data-passkey-scope>
+<div data-passkey-register-form>
+<div class="ui-field-group">
+<label class="ui-label" for="passkey-name">New passkey's name</label>
+<input id="passkey-name" class="ui-field" type="text" maxlength="60" autocomplete="off" placeholder="Laptop, phone, YubiKey">
+</div>
+<div class="ui-actions">
+<button type="button" class="ui-button ui-button-outline" data-passkey="register" hidden>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>
+<span>Add a passkey</span>
+</button>
+</div>
+</div>
+<p class="ui-hint" data-passkey-status role="status">
+</p>
+<p class="ui-hint" data-passkey-note hidden>Passkeys need a secure connection (HTTPS, or localhost) and a browser that supports them.</p>
+</div>
+<div data-passkey-sync data-rp-id="podkit.example.com" data-user-id="AAAAAAAAAAAAAAAAAAAAAQ" data-credential-ids="" hidden>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Where you're signed in</h2>
+<p class="ui-card-sub">Sign out of any you do not recognise.</p>
+</div>
+</div>
+<div>
+<table class="ui-table">
+<caption class="ui-visually-hidden">Your open sessions</caption>
+<thead>
+<tr>
+<th scope="col">Session</th>
+<th scope="col">Signed in with</th>
+<th scope="col">Started</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">Unknown browser</th>
+<td data-label="Signed in with">Password</td>
+<td data-label="Started">DATE</td>
+<td class="ui-table-act">
+<span class="ui-tag ui-tag-success">This device</span>
+</td>
+</tr>
+<tr>
+<th scope="row">Unknown browser</th>
+<td data-label="Signed in with">Password</td>
+<td data-label="Started">DATE</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="@post('/teams/1/account/security/sessions/1001/revoke')">Sign out</button>
+</td>
+</tr>
+</tbody>
+</table>
+<div class="ui-card-b">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/account/security/sessions/revoke-others')">Sign out all other sessions</button>
+</div>
+</div>
+</div>
+<dialog id="confirm-dialog" class="ui-dialog" closedby="any" aria-labelledby="confirm-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="confirm-dialog-title" class="ui-dialog-title">Are you sure?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<h3 class="ui-dialog-sub" data-text="$_title">
+</h3>
+<p class="text-sm" data-text="$_text">
+</p>
+<div class="ui-field-group">
+<label class="ui-label" for="confirm-pw">Your password</label>
+<input id="confirm-pw" class="ui-field" type="password" autocomplete="current-password" data-bind:pw>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_confirm_error" data-text="$_confirm_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post($_act)" data-indicator:_confirming data-attr:disabled="$_confirming">Confirm</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+<script type="module" src="/static/passkey.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Sign-in and security</h1>
+<p class="ui-lede">How you sign in to podkit.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="ui-settings-main" data-signals="{&quot;_act&quot;:&quot;&quot;,&quot;_confirm_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_text&quot;:&quot;&quot;,&quot;_title&quot;:&quot;&quot;,&quot;code&quot;:&quot;&quot;,&quot;cur&quot;:&quot;&quot;,&quot;ncf&quot;:&quot;&quot;,&quot;npw&quot;:&quot;&quot;,&quot;pw&quot;:&quot;&quot;,&quot;tfcode&quot;:&quot;&quot;}">
+<div id="recovery-codes" data-passkey-codes hidden role="status">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Save your recovery codes</h2>
+<p class="ui-card-sub">Each works once if you lose your phone or passkey. They are shown now and never again. Keep them somewhere safe, like your password manager.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ol class="ui-codes">
+</ol>
+<a class="ui-button ui-button-default" href="/teams/1/account/security">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+<span>I saved them</span>
+</a>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Password</h2>
+<p class="ui-card-sub">Changing it signs you out of every other session.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/account/security/password')">
+<div class="ui-field-group">
+<label class="ui-label" for="pw-current">Current password</label>
+<input id="pw-current" class="ui-field" type="password" autocomplete="current-password" required data-bind:cur>
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="pw-new">New password</label>
+<input id="pw-new" class="ui-field" type="password" autocomplete="new-password" required minlength="8" data-bind:npw>
+<p class="ui-hint">At least 8 characters. A passphrase works well.</p>
+</div>
+<div class="ui-strength">
+<div class="ui-strength-head">
+<span>Strength</span>
+<output aria-live="polite" data-text="['', 'Too short', 'Fair', 'Good', 'Strong'][($npw.length &lt; 8 ? ($npw ? 1 : 0) : 2 + ($npw.length &gt;= 12) + ($npw.length &gt;= 16))]">
+</output>
+</div>
+<div class="ui-strength-track" aria-hidden="true">
+<span class="ui-strength-fill" style="width: 0%" data-style:width="(($npw.length &lt; 8 ? ($npw ? 1 : 0) : 2 + ($npw.length &gt;= 12) + ($npw.length &gt;= 16))) * 25 + '%'">
+</span>
+</div>
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="pw-confirm">Repeat it</label>
+<input id="pw-confirm" class="ui-field" type="password" autocomplete="new-password" required minlength="8" data-bind:ncf>
+<p class="ui-field-error" role="alert" style="display: none" data-show="$ncf !== '' &amp;&amp; $npw !== $ncf">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<span>The passwords don't match.</span>
+</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="flex justify-end">
+<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Change password</button>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Two-factor and passkeys</h2>
+<p class="ui-card-sub">A second step after your password. A passkey signs you in with your fingerprint, face or a security key, and counts as two-step verification.</p>
+</div>
+</div>
+<div id="two-factor">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Two-factor methods and passkeys</caption>
+<thead>
+<tr>
+<th scope="col">Method</th>
+<th scope="col">Added</th>
+<th scope="col">Last used</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">Authenticator app <span class="ui-tag ui-tag-neutral">Off</span>
+<small class="ui-cell-note">A 6-digit code from your phone, asked for after your password.</small>
+</th>
+<td>
+</td>
+<td>
+</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/account/security/totp/start')">Set up</button>
+</td>
+</tr>
+<tr>
+<th scope="row">Recovery codes <small class="ui-cell-note">Turn on an authenticator app or add a passkey first: the codes go with them.</small>
+</th>
+<td>
+</td>
+<td>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="ui-card-b">
+<div data-passkey-scope>
+<div data-passkey-register-form>
+<div class="ui-field-group">
+<label class="ui-label" for="passkey-name">New passkey's name</label>
+<input id="passkey-name" class="ui-field" type="text" maxlength="60" autocomplete="off" placeholder="Laptop, phone, YubiKey">
+</div>
+<div class="ui-actions">
+<button type="button" class="ui-button ui-button-outline" data-passkey="register" hidden>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>
+<span>Add a passkey</span>
+</button>
+</div>
+</div>
+<p class="ui-hint" data-passkey-status role="status">
+</p>
+<p class="ui-hint" data-passkey-note hidden>Passkeys need a secure connection (HTTPS, or localhost) and a browser that supports them.</p>
+</div>
+<div data-passkey-sync data-rp-id="podkit.example.com" data-user-id="AAAAAAAAAAAAAAAAAAAAAw" data-credential-ids="" hidden>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Where you're signed in</h2>
+<p class="ui-card-sub">Sign out of any you do not recognise.</p>
+</div>
+</div>
+<div>
+<table class="ui-table">
+<caption class="ui-visually-hidden">Your open sessions</caption>
+<thead>
+<tr>
+<th scope="col">Session</th>
+<th scope="col">Signed in with</th>
+<th scope="col">Started</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">Unknown browser</th>
+<td data-label="Signed in with">Password</td>
+<td data-label="Started">DATE</td>
+<td class="ui-table-act">
+<span class="ui-tag ui-tag-success">This device</span>
+</td>
+</tr>
+<tr>
+<th scope="row">Unknown browser</th>
+<td data-label="Signed in with">Password</td>
+<td data-label="Started">DATE</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="@post('/teams/1/account/security/sessions/1003/revoke')">Sign out</button>
+</td>
+</tr>
+</tbody>
+</table>
+<div class="ui-card-b">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/account/security/sessions/revoke-others')">Sign out all other sessions</button>
+</div>
+</div>
+</div>
+<dialog id="confirm-dialog" class="ui-dialog" closedby="any" aria-labelledby="confirm-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="confirm-dialog-title" class="ui-dialog-title">Are you sure?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<h3 class="ui-dialog-sub" data-text="$_title">
+</h3>
+<p class="text-sm" data-text="$_text">
+</p>
+<div class="ui-field-group">
+<label class="ui-label" for="confirm-pw">Your password</label>
+<input id="confirm-pw" class="ui-field" type="password" autocomplete="current-password" data-bind:pw>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_confirm_error" data-text="$_confirm_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post($_act)" data-indicator:_confirming data-attr:disabled="$_confirming">Confirm</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+<script type="module" src="/static/passkey.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Sign-in and security</h1>
+<p class="ui-lede">How you sign in to podkit.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="ui-settings-main" data-signals="{&quot;_act&quot;:&quot;&quot;,&quot;_confirm_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_text&quot;:&quot;&quot;,&quot;_title&quot;:&quot;&quot;,&quot;code&quot;:&quot;&quot;,&quot;cur&quot;:&quot;&quot;,&quot;ncf&quot;:&quot;&quot;,&quot;npw&quot;:&quot;&quot;,&quot;pw&quot;:&quot;&quot;,&quot;tfcode&quot;:&quot;&quot;}">
+<div id="recovery-codes" data-passkey-codes hidden role="status">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Save your recovery codes</h2>
+<p class="ui-card-sub">Each works once if you lose your phone or passkey. They are shown now and never again. Keep them somewhere safe, like your password manager.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<ol class="ui-codes">
+</ol>
+<a class="ui-button ui-button-default" href="/teams/4/account/security">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+<span>I saved them</span>
+</a>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Password</h2>
+<p class="ui-card-sub">Changing it signs you out of every other session.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/account/security/password')">
+<div class="ui-field-group">
+<label class="ui-label" for="pw-current">Current password</label>
+<input id="pw-current" class="ui-field" type="password" autocomplete="current-password" required data-bind:cur>
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="pw-new">New password</label>
+<input id="pw-new" class="ui-field" type="password" autocomplete="new-password" required minlength="8" data-bind:npw>
+<p class="ui-hint">At least 8 characters. A passphrase works well.</p>
+</div>
+<div class="ui-strength">
+<div class="ui-strength-head">
+<span>Strength</span>
+<output aria-live="polite" data-text="['', 'Too short', 'Fair', 'Good', 'Strong'][($npw.length &lt; 8 ? ($npw ? 1 : 0) : 2 + ($npw.length &gt;= 12) + ($npw.length &gt;= 16))]">
+</output>
+</div>
+<div class="ui-strength-track" aria-hidden="true">
+<span class="ui-strength-fill" style="width: 0%" data-style:width="(($npw.length &lt; 8 ? ($npw ? 1 : 0) : 2 + ($npw.length &gt;= 12) + ($npw.length &gt;= 16))) * 25 + '%'">
+</span>
+</div>
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="pw-confirm">Repeat it</label>
+<input id="pw-confirm" class="ui-field" type="password" autocomplete="new-password" required minlength="8" data-bind:ncf>
+<p class="ui-field-error" role="alert" style="display: none" data-show="$ncf !== '' &amp;&amp; $npw !== $ncf">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<span>The passwords don't match.</span>
+</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div class="flex justify-end">
+<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Change password</button>
+</div>
+</form>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Two-factor and passkeys</h2>
+<p class="ui-card-sub">A second step after your password. A passkey signs you in with your fingerprint, face or a security key, and counts as two-step verification.</p>
+</div>
+</div>
+<div id="two-factor">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Two-factor methods and passkeys</caption>
+<thead>
+<tr>
+<th scope="col">Method</th>
+<th scope="col">Added</th>
+<th scope="col">Last used</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">Authenticator app <span class="ui-tag ui-tag-neutral">Off</span>
+<small class="ui-cell-note">A 6-digit code from your phone, asked for after your password.</small>
+</th>
+<td>
+</td>
+<td>
+</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/4/account/security/totp/start')">Set up</button>
+</td>
+</tr>
+<tr>
+<th scope="row">Recovery codes <small class="ui-cell-note">Turn on an authenticator app or add a passkey first: the codes go with them.</small>
+</th>
+<td>
+</td>
+<td>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="ui-card-b">
+<div data-passkey-scope>
+<div data-passkey-register-form>
+<div class="ui-field-group">
+<label class="ui-label" for="passkey-name">New passkey's name</label>
+<input id="passkey-name" class="ui-field" type="text" maxlength="60" autocomplete="off" placeholder="Laptop, phone, YubiKey">
+</div>
+<div class="ui-actions">
+<button type="button" class="ui-button ui-button-outline" data-passkey="register" hidden>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>
+<span>Add a passkey</span>
+</button>
+</div>
+</div>
+<p class="ui-hint" data-passkey-status role="status">
+</p>
+<p class="ui-hint" data-passkey-note hidden>Passkeys need a secure connection (HTTPS, or localhost) and a browser that supports them.</p>
+</div>
+<div data-passkey-sync data-rp-id="podkit.example.com" data-user-id="AAAAAAAAAAAAAAAAAAAAAQ" data-credential-ids="" hidden>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Where you're signed in</h2>
+<p class="ui-card-sub">Sign out of any you do not recognise.</p>
+</div>
+</div>
+<div>
+<table class="ui-table">
+<caption class="ui-visually-hidden">Your open sessions</caption>
+<thead>
+<tr>
+<th scope="col">Session</th>
+<th scope="col">Signed in with</th>
+<th scope="col">Started</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">Unknown browser</th>
+<td data-label="Signed in with">Password</td>
+<td data-label="Started">DATE</td>
+<td class="ui-table-act">
+<span class="ui-tag ui-tag-success">This device</span>
+</td>
+</tr>
+<tr>
+<th scope="row">Unknown browser</th>
+<td data-label="Signed in with">Password</td>
+<td data-label="Started">DATE</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="@post('/teams/4/account/security/sessions/1001/revoke')">Sign out</button>
+</td>
+</tr>
+</tbody>
+</table>
+<div class="ui-card-b">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/4/account/security/sessions/revoke-others')">Sign out all other sessions</button>
+</div>
+</div>
+</div>
+<dialog id="confirm-dialog" class="ui-dialog" closedby="any" aria-labelledby="confirm-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="confirm-dialog-title" class="ui-dialog-title">Are you sure?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<h3 class="ui-dialog-sub" data-text="$_title">
+</h3>
+<p class="text-sm" data-text="$_text">
+</p>
+<div class="ui-field-group">
+<label class="ui-label" for="confirm-pw">Your password</label>
+<input id="confirm-pw" class="ui-field" type="password" autocomplete="current-password" data-bind:pw>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_confirm_error" data-text="$_confirm_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post($_act)" data-indicator:_confirming data-attr:disabled="$_confirming">Confirm</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+<script type="module" src="/static/passkey.js?v=HASH">
+</script>
+</div>
+</main>

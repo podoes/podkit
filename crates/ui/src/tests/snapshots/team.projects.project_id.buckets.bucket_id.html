@@ -1,0 +1,533 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;bk_confirm&quot;:&quot;&quot;,&quot;bk_domain&quot;:&quot;&quot;,&quot;bk_list&quot;:&quot;&quot;,&quot;bk_prefix&quot;:&quot;&quot;,&quot;bk_public&quot;:&quot;off&quot;,&quot;bk_target&quot;:&quot;&quot;}">
+<div id="bk-status" class="flex flex-col gap-6">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
+<use href="/static/icons.svg?v=HASH#archive">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Storage bucket</p>
+<div class="ui-reshead-title">
+<h1>assets</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>Private, environment network only</span>
+<span>data on volume <a class="ui-link" href="/teams/1/projects/1/volumes/4">bucket-data</a>
+</span>
+<span>Garage on local</span>
+</div>
+</div>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/buckets/1/restart')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Restart</button>
+<button type="button" class="ui-button ui-button-outline" data-on:click="if (confirm('Stop\u0020the\u0020bucket?\u0020Applications\u0020cannot\u0020reach\u0020it\u0020until\u0020it\u0020is\u0020restarted.')) @post('/teams/1/projects/1/buckets/1/stop')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
+<use href="/static/icons.svg?v=HASH#square">
+</use>
+</svg>Stop</button>
+<a class="ui-button ui-button-outline" href="#bk-backup">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Use as backup target</a>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Space</h2>
+<p class="ui-card-sub">The limit is enforced by the engine and counts in full against the team's disk quota.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-2">
+<progress class="ui-progress" max="100" value="0" aria-label="Space used">
+</progress>
+<span class="text-xs text-muted-foreground tabular-nums">0 of 1 GB used</span>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Connection variables</h2>
+<p class="ui-card-sub">Keys are shown only after Reveal.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div id="bk-vars" class="flex flex-col gap-3">
+<div class="ui-field-group">
+<label for="bk-S3_ENDPOINT" class="ui-label">S3_ENDPOINT</label>
+<div class="ui-copy">
+<input id="bk-S3_ENDPOINT" type="text" class="ui-field" value="http://podkit-bucket-1:3900" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_endpoint" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="bk-S3_BUCKET" class="ui-label">S3_BUCKET</label>
+<div class="ui-copy">
+<input id="bk-S3_BUCKET" type="text" class="ui-field" value="assets" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_bucket" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="bk-S3_REGION" class="ui-label">S3_REGION</label>
+<div class="ui-copy">
+<input id="bk-S3_REGION" type="text" class="ui-field" value="garage" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_region" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<span class="ui-label">S3_ACCESS_KEY_ID</span>
+<span class="ui-mono">••••••••••••••••<span class="ui-visually-hidden"> hidden</span>
+</span>
+</div>
+<div class="ui-field-group">
+<span class="ui-label">S3_SECRET_ACCESS_KEY</span>
+<span class="ui-mono">••••••••••••••••<span class="ui-visually-hidden"> hidden</span>
+</span>
+</div>
+<div class="ui-field-group">
+<label for="bk-S3_FORCE_PATH_STYLE" class="ui-label">S3_FORCE_PATH_STYLE</label>
+<div class="ui-copy">
+<input id="bk-S3_FORCE_PATH_STYLE" type="text" class="ui-field" value="true" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_force_path_style" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<p class="ui-hint">Applications of the environment read these with <code>${{bucket.assets.&lt;NAME&gt;}}</code>, over a Variable link on the canvas. 2 of them are secret.</p>
+<div>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/buckets/1/reveal')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
+<use href="/static/icons.svg?v=HASH#eye">
+</use>
+</svg>Reveal keys</button>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-grid-2">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Keys</h2>
+<p class="ui-card-sub">One pair per bucket, generated by podkit.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="bucket-keys-caption" id="bucket-keys">
+<table class="ui-table">
+<caption id="bucket-keys-caption" class="ui-visually-hidden">Keys of this bucket</caption>
+<thead>
+<tr>
+<th scope="col">Key pair</th>
+<th scope="col">Created</th>
+<th scope="col">Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">current</th>
+<td data-label="Created">WHEN</td>
+<td data-label="Used by">Nothing yet</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="ui-hint">Rotating makes a new pair. The old pair stops working at once; applications that refer to the keys get the new ones when you redeploy them.</p>
+<div>
+<button type="button" class="ui-button ui-button-outline" data-on:click="if (confirm('Rotate\u0020the\u0020keys?\u0020The\u0020old\u0020pair\u0020stops\u0020working\u0020at\u0020once,\u0020and\u0020applications\u0020fail\u0020until\u0020they\u0020are\u0020redeployed.')) @post('/teams/1/projects/1/buckets/1/rotate')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Rotate keys</button>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Public access</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b class="ui-banner-title">Before you turn this on</b>Public access puts the bucket on the internet through a domain. With the whole API, anyone with the keys can write from anywhere. With anonymous read, anyone can download everything under the prefix without keys.</div>
+</div>
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/buckets/1/public')">
+<fieldset class="ui-choice-grid">
+<legend class="ui-visually-hidden">What is public</legend>
+<label class="ui-choice">
+<input type="radio" name="public" value="off" checked data-bind="bk_public">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Nothing</span>
+<span class="text-xs text-muted-foreground">Only the environment's applications reach it.</span>
+</span>
+</label>
+<label class="ui-choice">
+<input type="radio" name="public" value="read" data-bind="bk_public">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">Anonymous read on a prefix</span>
+<span class="text-xs text-muted-foreground">Everything else stays private.</span>
+</span>
+</label>
+<label class="ui-choice">
+<input type="radio" name="public" value="api" data-bind="bk_public">
+<span class="flex min-w-0 flex-col gap-0.5">
+<span class="text-sm font-semibold">The whole S3 API</span>
+<span class="text-xs text-muted-foreground">Clients outside podkit use the keys.</span>
+</span>
+</label>
+</fieldset>
+<div class="ui-later-row" data-show="$bk_public !== 'off'">
+<label class="ui-label" data-show="$bk_public === 'read'">Prefix<input class="ui-field font-mono" type="text" maxlength="128" placeholder="public/" autocomplete="off" spellcheck="false" data-bind="bk_prefix">
+</label>
+<label class="ui-label">Domain<input class="ui-field" type="text" maxlength="253" placeholder="files.example.com" autocomplete="off" spellcheck="false" data-bind="bk_domain">
+</label>
+</div>
+<div class="flex justify-end">
+<button type="submit" class="ui-button ui-button-outline">Save</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Objects</h2>
+<p class="ui-card-sub">Small files only, up to 25 MB. Large transfers need an S3 client.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<form class="ui-later-inline ui-later-inline-wrap" method="post" action="/teams/1/projects/1/buckets/1/objects/upload" enctype="multipart/form-data">
+<label class="ui-label">Into folder<input class="ui-field font-mono" type="text" name="folder" placeholder="public" autocomplete="off" spellcheck="false">
+</label>
+<label class="ui-label">File<input class="ui-field" type="file" name="file" required>
+</label>
+<button type="submit" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="upload">
+<use href="/static/icons.svg?v=HASH#upload">
+</use>
+</svg>Upload</button>
+</form>
+<form class="ui-later-inline" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/1/buckets/1/objects')">
+<input class="ui-field font-mono" type="text" aria-label="Keys that start with" placeholder="Keys that start with" autocomplete="off" spellcheck="false" data-bind="bk_list">
+<button type="submit" class="ui-button ui-button-outline">List</button>
+</form>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div id="bk-objects" data-init="@get('/teams/1/projects/1/buckets/1/objects')">
+<p class="ui-hint">Asking the bucket…</p>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Use as backup target</h2>
+<p class="ui-card-sub">An S3 destination pointing at the bucket, with a key of its own, ready for backup schedules.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4" id="bk-backup">
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">This bucket is on <b>local</b>. A copy of anything on local kept here is lost with its disk: it is not a backup.</div>
+</div>
+<p class="ui-hint">podkit reaches storage at an address outside this machine. Turn on public access to the whole S3 API first.</p>
+</div>
+</div>
+</div>
+<div class="ui-danger-zone">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Danger zone</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); if (confirm($bk_confirm === '' ? 'Delete\u0020the\u0020bucket\u0020assets?\u0020Its\u0020data\u0020stays\u0020on\u0020the\u0020volume\u0020bucket-data.' : 'Delete\u0020the\u0020bucket\u0020assets\u0020AND\u0020all\u0020its\u0020data?')) @post('/teams/1/projects/1/buckets/1/delete')">
+<p class="max-w-prose text-sm text-muted-foreground">Deleting removes the bucket, its container and its keys. The data volume <b>bucket-data</b> is kept as a standalone volume.</p>
+<label class="ui-label">Also delete the data: type assets<input class="ui-field" type="text" autocomplete="off" spellcheck="false" data-bind="bk_confirm">
+</label>
+<div>
+<button type="submit" class="ui-button ui-button-danger-solid">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete bucket</button>
+</div>
+</form>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;bk_confirm&quot;:&quot;&quot;,&quot;bk_domain&quot;:&quot;&quot;,&quot;bk_list&quot;:&quot;&quot;,&quot;bk_prefix&quot;:&quot;&quot;,&quot;bk_public&quot;:&quot;off&quot;,&quot;bk_target&quot;:&quot;&quot;}">
+<div id="bk-status" class="flex flex-col gap-6">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-res-tile" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
+<use href="/static/icons.svg?v=HASH#archive">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Storage bucket</p>
+<div class="ui-reshead-title">
+<h1>assets</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>Private, environment network only</span>
+<span>data on volume <a class="ui-link" href="/teams/1/projects/1/volumes/4">bucket-data</a>
+</span>
+<span>Garage on local</span>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Space</h2>
+<p class="ui-card-sub">The limit is enforced by the engine and counts in full against the team's disk quota.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-2">
+<progress class="ui-progress" max="100" value="0" aria-label="Space used">
+</progress>
+<span class="text-xs text-muted-foreground tabular-nums">0 of 1 GB used</span>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Connection variables</h2>
+<p class="ui-card-sub">Keys are shown only after Reveal.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div id="bk-vars" class="flex flex-col gap-3">
+<div class="ui-field-group">
+<label for="bk-S3_ENDPOINT" class="ui-label">S3_ENDPOINT</label>
+<div class="ui-copy">
+<input id="bk-S3_ENDPOINT" type="text" class="ui-field" value="http://podkit-bucket-1:3900" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_endpoint" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="bk-S3_BUCKET" class="ui-label">S3_BUCKET</label>
+<div class="ui-copy">
+<input id="bk-S3_BUCKET" type="text" class="ui-field" value="assets" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_bucket" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="bk-S3_REGION" class="ui-label">S3_REGION</label>
+<div class="ui-copy">
+<input id="bk-S3_REGION" type="text" class="ui-field" value="garage" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_region" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<span class="ui-label">S3_ACCESS_KEY_ID</span>
+<span class="ui-mono">••••••••••••••••<span class="ui-visually-hidden"> hidden</span>
+</span>
+</div>
+<div class="ui-field-group">
+<span class="ui-label">S3_SECRET_ACCESS_KEY</span>
+<span class="ui-mono">••••••••••••••••<span class="ui-visually-hidden"> hidden</span>
+</span>
+</div>
+<div class="ui-field-group">
+<label for="bk-S3_FORCE_PATH_STYLE" class="ui-label">S3_FORCE_PATH_STYLE</label>
+<div class="ui-copy">
+<input id="bk-S3_FORCE_PATH_STYLE" type="text" class="ui-field" value="true" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_force_path_style" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<p class="ui-hint">Applications of the environment read these with <code>${{bucket.assets.&lt;NAME&gt;}}</code>, over a Variable link on the canvas. 2 of them are secret.</p>
+</div>
+</div>
+</div>
+<div class="ui-grid-2">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Keys</h2>
+<p class="ui-card-sub">One pair per bucket, generated by podkit.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="bucket-keys-caption" id="bucket-keys">
+<table class="ui-table">
+<caption id="bucket-keys-caption" class="ui-visually-hidden">Keys of this bucket</caption>
+<thead>
+<tr>
+<th scope="col">Key pair</th>
+<th scope="col">Created</th>
+<th scope="col">Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">current</th>
+<td data-label="Created">WHEN</td>
+<td data-label="Used by">Nothing yet</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="ui-hint">Rotating makes a new pair. The old pair stops working at once; applications that refer to the keys get the new ones when you redeploy them.</p>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Public access</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b class="ui-banner-title">Before you turn this on</b>Public access puts the bucket on the internet through a domain. With the whole API, anyone with the keys can write from anywhere. With anonymous read, anyone can download everything under the prefix without keys.</div>
+</div>
+<p class="ui-hint">Off.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Objects</h2>
+<p class="ui-card-sub">Small files only, up to 25 MB. Large transfers need an S3 client.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<form class="ui-later-inline" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/1/buckets/1/objects')">
+<input class="ui-field font-mono" type="text" aria-label="Keys that start with" placeholder="Keys that start with" autocomplete="off" spellcheck="false" data-bind="bk_list">
+<button type="submit" class="ui-button ui-button-outline">List</button>
+</form>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+<div id="bk-objects" data-init="@get('/teams/1/projects/1/buckets/1/objects')">
+<p class="ui-hint">Asking the bucket…</p>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Use as backup target</h2>
+<p class="ui-card-sub">An S3 destination pointing at the bucket, with a key of its own, ready for backup schedules.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4" id="bk-backup">
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">This bucket is on <b>local</b>. A copy of anything on local kept here is lost with its disk: it is not a backup.</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>

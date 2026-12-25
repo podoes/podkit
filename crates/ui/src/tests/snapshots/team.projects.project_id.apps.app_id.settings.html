@@ -1,0 +1,941 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>General</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;build_strategy&quot;:&quot;dockerfile&quot;,&quot;container_port&quot;:&quot;8080&quot;,&quot;cpu_limit&quot;:&quot;1.5&quot;,&quot;deploy_key&quot;:&quot;&quot;,&quot;deploy_key_id&quot;:&quot;&quot;,&quot;dockerfile_path&quot;:&quot;Dockerfile&quot;,&quot;git_ref&quot;:&quot;main&quot;,&quot;git_token&quot;:&quot;&quot;,&quot;image&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;512&quot;,&quot;name&quot;:&quot;storefront&quot;,&quot;registry_id&quot;:&quot;&quot;,&quot;registry_password&quot;:&quot;&quot;,&quot;registry_username&quot;:&quot;&quot;,&quot;repo_url&quot;:&quot;https://forge.example.com/shop/storefront&quot;,&quot;slug&quot;:&quot;storefront&quot;}">
+<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/settings')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Application</h2>
+<p class="ui-card-sub">It runs on local. The server can't be changed.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" data-bind:name>
+</label>
+<label class="ui-label">Slug<input class="ui-field font-mono" type="text" required maxlength="60" autocomplete="off" spellcheck="false" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-app" data-bind:slug>
+<span class="text-xs font-normal text-muted-foreground">Part of the public hostname. Lowercase letters, digits and hyphens; unique per server.</span>
+</label>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Repository</h2>
+<p class="ui-card-sub">Changes apply on the next deploy.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<label class="ui-label">Repository URL<input class="ui-field font-mono" type="text" required autocomplete="off" spellcheck="false" placeholder="https://github.com/you/app.git or git@github.com:you/app.git" data-bind:repo_url>
+</label>
+<label class="ui-label">Branch, tag or ref<input class="ui-field font-mono" type="text" placeholder="main" autocomplete="off" spellcheck="false" data-bind:git_ref>
+</label>
+<div id="deploy-key-field" class="flex flex-col gap-4" data-show="$repo_url !== '' &amp;&amp; !$repo_url.startsWith('https://')" style="display: none">
+<label class="ui-label">Deploy key<select class="ui-field ui-select" data-bind:deploy_key_id>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">No deploy key (public repository)</option>
+<option value="1">deploy · Ed25519</option>
+<option value="import">Import a key…</option>
+<option value="new">Generate a new key</option>
+</select>
+</label>
+<label class="ui-label" data-show="$deploy_key_id === 'import'" style="display: none">Private key<textarea class="ui-field ui-textarea font-mono text-sm" rows="5" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Paste an OpenSSH or PEM private key" data-bind:deploy_key>
+</textarea>
+<span class="text-xs font-normal text-muted-foreground">Imported into the vault under this application's name. A key with a passphrase is refused.</span>
+</label>
+<p class="text-xs font-normal text-muted-foreground" data-show="$deploy_key_id === 'new'" style="display: none">podkit makes an Ed25519 key when you save. Its public key is shown then, to add as a deploy key at your git provider.</p>
+<div id="deploy-key-hint" class="flex flex-col gap-2">
+<p class="text-xs font-normal text-muted-foreground">Only for private repositories. The key lives in the vault; its private half is never shown.</p>
+</div>
+</div>
+<label class="ui-label" data-show="$repo_url.startsWith('https://')" style="display: none">Access token<input class="ui-field" type="password" autocomplete="off" placeholder="Only for private repositories" data-bind:git_token>
+<p id="git-token-hint" class="text-xs font-normal text-muted-foreground">Only for private repositories. It is stored encrypted and never shown again.</p>
+</label>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Build</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<label class="ui-label">Build strategy<select class="ui-field ui-select" data-bind:build_strategy>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="dockerfile">Dockerfile</option>
+<option value="nixpacks">Nixpacks (detect automatically)</option>
+<option value="railpack">Railpack (detect automatically)</option>
+<option value="static">Static site (set it up on the Build page)</option>
+</select>
+</label>
+<label class="ui-label" data-show="$build_strategy === 'dockerfile'">Dockerfile path<input class="ui-field font-mono" type="text" placeholder="Dockerfile" autocomplete="off" spellcheck="false" data-bind:dockerfile_path>
+<span class="text-xs font-normal text-muted-foreground">Relative to the repository root.</span>
+</label>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Runtime</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<label class="ui-label">Container port<input class="ui-field" type="text" inputmode="numeric" required pattern="[0-9]{1,5}" placeholder="3000" autocomplete="off" data-bind:container_port>
+<span class="text-xs font-normal text-muted-foreground">The port the application listens on inside its container.</span>
+</label>
+<p class="ui-hint">Memory, processor and the health check are on <a class="ui-link" href="/teams/1/projects/1/apps/1/advanced">Advanced</a>.</p>
+</div>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {name: $name, slug: $slug, repo_url: $repo_url, git_ref: $git_ref, deploy_key: $deploy_key, git_token: $git_token, build_strategy: $build_strategy, dockerfile_path: $dockerfile_path, image: $image, registry_username: $registry_username, registry_password: $registry_password, container_port: $container_port})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($name !== $_initial.name || $slug !== $_initial.slug || $repo_url !== $_initial.repo_url || $git_ref !== $_initial.git_ref || $deploy_key !== $_initial.deploy_key || $git_token !== $_initial.git_token || $build_strategy !== $_initial.build_strategy || $dockerfile_path !== $_initial.dockerfile_path || $image !== $_initial.image || $registry_username !== $_initial.registry_username || $registry_password !== $_initial.registry_password || $container_port !== $_initial.container_port)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$name !== $_initial.name, $slug !== $_initial.slug, $repo_url !== $_initial.repo_url, $git_ref !== $_initial.git_ref, $deploy_key !== $_initial.deploy_key, $git_token !== $_initial.git_token, $build_strategy !== $_initial.build_strategy, $dockerfile_path !== $_initial.dockerfile_path, $image !== $_initial.image, $registry_username !== $_initial.registry_username, $registry_password !== $_initial.registry_password, $container_port !== $_initial.container_port].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$name = $_initial.name; $slug = $_initial.slug; $repo_url = $_initial.repo_url; $git_ref = $_initial.git_ref; $deploy_key = $_initial.deploy_key; $git_token = $_initial.git_token; $build_strategy = $_initial.build_strategy; $dockerfile_path = $_initial.dockerfile_path; $image = $_initial.image; $registry_username = $_initial.registry_username; $registry_password = $_initial.registry_password; $container_port = $_initial.container_port; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>General</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="flex flex-col gap-6">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Source</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+<div class="flex flex-col gap-1">
+<dt class="text-muted-foreground">Server</dt>
+<dd class="font-medium break-words">local</dd>
+</div>
+<div class="flex flex-col gap-1">
+<dt class="text-muted-foreground">Repository</dt>
+<dd class="font-medium break-words">
+<code class="font-mono break-all">https://forge.example.com/shop/storefront</code>
+</dd>
+</div>
+<div class="flex flex-col gap-1">
+<dt class="text-muted-foreground">Ref</dt>
+<dd class="font-medium break-words">
+<code class="font-mono">main</code>
+</dd>
+</div>
+<div class="flex flex-col gap-1">
+<dt class="text-muted-foreground">Source access</dt>
+<dd class="font-medium break-words">Public repository</dd>
+</div>
+</dl>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Build</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+<div class="flex flex-col gap-1">
+<dt class="text-muted-foreground">Strategy</dt>
+<dd class="font-medium break-words">Dockerfile (Dockerfile)</dd>
+</div>
+</dl>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Runtime</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3">
+<div class="flex flex-col gap-1">
+<dt class="text-muted-foreground">Container port</dt>
+<dd class="font-medium break-words">8080</dd>
+</div>
+<div class="flex flex-col gap-1">
+<dt class="text-muted-foreground">Memory limit</dt>
+<dd class="font-medium break-words">512 MB</dd>
+</div>
+<div class="flex flex-col gap-1">
+<dt class="text-muted-foreground">CPU limit</dt>
+<dd class="font-medium break-words">1.5 cores</dd>
+</div>
+</dl>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Health</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3">
+<div class="flex flex-col gap-1">
+<dt class="text-muted-foreground">Check</dt>
+<dd class="font-medium break-words">
+<code class="font-mono">GET /healthz</code> expects 200</dd>
+</div>
+<div class="flex flex-col gap-1">
+<dt class="text-muted-foreground">Deploy waits up to</dt>
+<dd class="font-medium">90 s, then drains 5 s</dd>
+</div>
+<div class="flex flex-col gap-1">
+<dt class="text-muted-foreground">Automatic rollback</dt>
+<dd class="font-medium">5 min, after 3 failed checks</dd>
+</div>
+</dl>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- app_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>General</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;build_strategy&quot;:&quot;dockerfile&quot;,&quot;container_port&quot;:&quot;9000&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;deploy_key&quot;:&quot;&quot;,&quot;deploy_key_id&quot;:&quot;&quot;,&quot;dockerfile_path&quot;:&quot;Dockerfile&quot;,&quot;git_ref&quot;:&quot;main&quot;,&quot;git_token&quot;:&quot;&quot;,&quot;image&quot;:&quot;ghcr.io/shop/worker:1.2&quot;,&quot;memory_limit_mb&quot;:&quot;&quot;,&quot;name&quot;:&quot;worker&quot;,&quot;registry_id&quot;:&quot;1&quot;,&quot;registry_password&quot;:&quot;&quot;,&quot;registry_username&quot;:&quot;&quot;,&quot;repo_url&quot;:&quot;&quot;,&quot;slug&quot;:&quot;worker&quot;}">
+<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/settings')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Application</h2>
+<p class="ui-card-sub">It runs on local. The server can't be changed.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" data-bind:name>
+</label>
+<label class="ui-label">Slug<input class="ui-field font-mono" type="text" required maxlength="60" autocomplete="off" spellcheck="false" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-app" data-bind:slug>
+<span class="text-xs font-normal text-muted-foreground">Part of the public hostname. Lowercase letters, digits and hyphens; unique per server.</span>
+</label>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Image</h2>
+<p class="ui-card-sub">Changes apply on the next deploy.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<label class="ui-label">Image<input class="ui-field font-mono" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="ghcr.io/you/app:1.2 or traefik/whoami" data-bind:image>
+<span class="text-xs font-normal text-muted-foreground">A registry reference. Without a tag podkit pulls <code class="font-mono">latest</code>.</span>
+</label>
+<label class="ui-label">Registry<select class="ui-field ui-select" data-bind:registry_id>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">None (public image)</option>
+<option value="1">ghcr · ghcr.io</option>
+</select>
+<span class="text-xs font-normal text-muted-foreground">The login used to pull the image. <a class="underline underline-offset-2" href="/teams/1/registries">Manage registries</a>.</span>
+</label>
+<details class="ui-disclosure">
+<summary>Use a login for this application only</summary>
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+<label class="ui-label">Registry username<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Optional" data-bind:registry_username>
+</label>
+<label class="ui-label">Registry password or token<input class="ui-field" type="password" autocomplete="off" placeholder="Optional" data-bind:registry_password>
+</label>
+</div>
+</details>
+<p id="registry-hint" class="text-xs font-normal text-muted-foreground">Registry credentials are stored. Leave both empty to keep them; fill both to replace them.</p>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Runtime</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<label class="ui-label">Container port<input class="ui-field" type="text" inputmode="numeric" required pattern="[0-9]{1,5}" placeholder="3000" autocomplete="off" data-bind:container_port>
+<span class="text-xs font-normal text-muted-foreground">The port the application listens on inside its container.</span>
+</label>
+<p class="ui-hint">Memory, processor and the health check are on <a class="ui-link" href="/teams/1/projects/1/apps/2/advanced">Advanced</a>.</p>
+</div>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {name: $name, slug: $slug, repo_url: $repo_url, git_ref: $git_ref, deploy_key: $deploy_key, git_token: $git_token, build_strategy: $build_strategy, dockerfile_path: $dockerfile_path, image: $image, registry_username: $registry_username, registry_password: $registry_password, container_port: $container_port})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($name !== $_initial.name || $slug !== $_initial.slug || $repo_url !== $_initial.repo_url || $git_ref !== $_initial.git_ref || $deploy_key !== $_initial.deploy_key || $git_token !== $_initial.git_token || $build_strategy !== $_initial.build_strategy || $dockerfile_path !== $_initial.dockerfile_path || $image !== $_initial.image || $registry_username !== $_initial.registry_username || $registry_password !== $_initial.registry_password || $container_port !== $_initial.container_port)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$name !== $_initial.name, $slug !== $_initial.slug, $repo_url !== $_initial.repo_url, $git_ref !== $_initial.git_ref, $deploy_key !== $_initial.deploy_key, $git_token !== $_initial.git_token, $build_strategy !== $_initial.build_strategy, $dockerfile_path !== $_initial.dockerfile_path, $image !== $_initial.image, $registry_username !== $_initial.registry_username, $registry_password !== $_initial.registry_password, $container_port !== $_initial.container_port].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$name = $_initial.name; $slug = $_initial.slug; $repo_url = $_initial.repo_url; $git_ref = $_initial.git_ref; $deploy_key = $_initial.deploy_key; $git_token = $_initial.git_token; $build_strategy = $_initial.build_strategy; $dockerfile_path = $_initial.dockerfile_path; $image = $_initial.image; $registry_username = $_initial.registry_username; $registry_password = $_initial.registry_password; $container_port = $_initial.container_port; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- app_id 3: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>General</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;build_strategy&quot;:&quot;dockerfile&quot;,&quot;container_port&quot;:&quot;80&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;deploy_key&quot;:&quot;&quot;,&quot;deploy_key_id&quot;:&quot;&quot;,&quot;dockerfile_path&quot;:&quot;Dockerfile&quot;,&quot;git_ref&quot;:&quot;master&quot;,&quot;git_token&quot;:&quot;&quot;,&quot;image&quot;:&quot;&quot;,&quot;memory_limit_mb&quot;:&quot;&quot;,&quot;name&quot;:&quot;preview&quot;,&quot;registry_id&quot;:&quot;&quot;,&quot;registry_password&quot;:&quot;&quot;,&quot;registry_username&quot;:&quot;&quot;,&quot;repo_url&quot;:&quot;https://github.com/traefik/whoami&quot;,&quot;slug&quot;:&quot;preview&quot;}">
+<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/settings')">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Application</h2>
+<p class="ui-card-sub">It runs on edge-fra. The server can't be changed.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" data-bind:name>
+</label>
+<label class="ui-label">Slug<input class="ui-field font-mono" type="text" required maxlength="60" autocomplete="off" spellcheck="false" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-app" data-bind:slug>
+<span class="text-xs font-normal text-muted-foreground">Part of the public hostname. Lowercase letters, digits and hyphens; unique per server.</span>
+</label>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Repository</h2>
+<p class="ui-card-sub">Changes apply on the next deploy.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<label class="ui-label">Repository URL<input class="ui-field font-mono" type="text" required autocomplete="off" spellcheck="false" placeholder="https://github.com/you/app.git or git@github.com:you/app.git" data-bind:repo_url>
+</label>
+<label class="ui-label">Branch, tag or ref<input class="ui-field font-mono" type="text" placeholder="main" autocomplete="off" spellcheck="false" data-bind:git_ref>
+</label>
+<div id="deploy-key-field" class="flex flex-col gap-4" data-show="$repo_url !== '' &amp;&amp; !$repo_url.startsWith('https://')" style="display: none">
+<label class="ui-label">Deploy key<select class="ui-field ui-select" data-bind:deploy_key_id>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">No deploy key (public repository)</option>
+<option value="1">deploy · Ed25519</option>
+<option value="import">Import a key…</option>
+<option value="new">Generate a new key</option>
+</select>
+</label>
+<label class="ui-label" data-show="$deploy_key_id === 'import'" style="display: none">Private key<textarea class="ui-field ui-textarea font-mono text-sm" rows="5" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Paste an OpenSSH or PEM private key" data-bind:deploy_key>
+</textarea>
+<span class="text-xs font-normal text-muted-foreground">Imported into the vault under this application's name. A key with a passphrase is refused.</span>
+</label>
+<p class="text-xs font-normal text-muted-foreground" data-show="$deploy_key_id === 'new'" style="display: none">podkit makes an Ed25519 key when you save. Its public key is shown then, to add as a deploy key at your git provider.</p>
+<div id="deploy-key-hint" class="flex flex-col gap-2">
+<p class="text-xs font-normal text-muted-foreground">Only for private repositories. The key lives in the vault; its private half is never shown.</p>
+</div>
+</div>
+<label class="ui-label" data-show="$repo_url.startsWith('https://')" style="display: none">Access token<input class="ui-field" type="password" autocomplete="off" placeholder="Only for private repositories" data-bind:git_token>
+<p id="git-token-hint" class="text-xs font-normal text-muted-foreground">Only for private repositories. It is stored encrypted and never shown again.</p>
+</label>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Build</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<label class="ui-label">Build strategy<select class="ui-field ui-select" data-bind:build_strategy>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="dockerfile">Dockerfile</option>
+<option value="nixpacks">Nixpacks (detect automatically)</option>
+<option value="railpack">Railpack (detect automatically)</option>
+<option value="static">Static site (set it up on the Build page)</option>
+</select>
+</label>
+<label class="ui-label" data-show="$build_strategy === 'dockerfile'">Dockerfile path<input class="ui-field font-mono" type="text" placeholder="Dockerfile" autocomplete="off" spellcheck="false" data-bind:dockerfile_path>
+<span class="text-xs font-normal text-muted-foreground">Relative to the repository root.</span>
+</label>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Runtime</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<label class="ui-label">Container port<input class="ui-field" type="text" inputmode="numeric" required pattern="[0-9]{1,5}" placeholder="3000" autocomplete="off" data-bind:container_port>
+<span class="text-xs font-normal text-muted-foreground">The port the application listens on inside its container.</span>
+</label>
+<p class="ui-hint">Memory, processor and the health check are on <a class="ui-link" href="/teams/1/projects/1/apps/3/advanced">Advanced</a>.</p>
+</div>
+</div>
+</div>
+<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {name: $name, slug: $slug, repo_url: $repo_url, git_ref: $git_ref, deploy_key: $deploy_key, git_token: $git_token, build_strategy: $build_strategy, dockerfile_path: $dockerfile_path, image: $image, registry_username: $registry_username, registry_password: $registry_password, container_port: $container_port})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($name !== $_initial.name || $slug !== $_initial.slug || $repo_url !== $_initial.repo_url || $git_ref !== $_initial.git_ref || $deploy_key !== $_initial.deploy_key || $git_token !== $_initial.git_token || $build_strategy !== $_initial.build_strategy || $dockerfile_path !== $_initial.dockerfile_path || $image !== $_initial.image || $registry_username !== $_initial.registry_username || $registry_password !== $_initial.registry_password || $container_port !== $_initial.container_port)">
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<div class="ui-save-msg">
+<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$name !== $_initial.name, $slug !== $_initial.slug, $repo_url !== $_initial.repo_url, $git_ref !== $_initial.git_ref, $deploy_key !== $_initial.deploy_key, $git_token !== $_initial.git_token, $build_strategy !== $_initial.build_strategy, $dockerfile_path !== $_initial.dockerfile_path, $image !== $_initial.image, $registry_username !== $_initial.registry_username, $registry_password !== $_initial.registry_password, $container_port !== $_initial.container_port].filter(Boolean).length)">Unsaved changes</span>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-save-act">
+<button type="button" class="ui-button ui-button-ghost" data-on:click="$name = $_initial.name; $slug = $_initial.slug; $repo_url = $_initial.repo_url; $git_ref = $_initial.git_ref; $deploy_key = $_initial.deploy_key; $git_token = $_initial.git_token; $build_strategy = $_initial.build_strategy; $dockerfile_path = $_initial.dockerfile_path; $image = $_initial.image; $registry_username = $_initial.registry_username; $registry_password = $_initial.registry_password; $container_port = $_initial.container_port; $_error = ''">Discard</button>
+<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+</div>
+</div>
+</form>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

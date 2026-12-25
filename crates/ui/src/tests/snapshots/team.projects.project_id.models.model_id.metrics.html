@@ -1,0 +1,48 @@
+event: datastar-patch-elements
+data: elements <div id="metrics-body" class="flex flex-col gap-4">
+<div class="grid gap-x-8 gap-y-8 lg:grid-cols-2" data-class="{'lg:grid-cols-2': !$_tables}">
+<div class="col-span-full">
+<h3 class="ui-visually-hidden">Container events, last hour</h3>
+<dl class="ui-counters">
+<div>
+<dt>Crashes</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>Out-of-memory kills</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>Restarts</dt>
+<dd>0</dd>
+</div>
+</dl>
+</div>
+<figure id="chart-cpu" class="flex flex-col gap-2">
+<figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+<h3 id="chart-cpu-title" class="text-sm font-medium">CPU</h3>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-1" aria-hidden="true">
+</span>CPU</span>
+</div>
+</figcaption>
+<p id="chart-cpu-summary" class="flex h-32 items-center justify-center rounded-[length:var(--r-md)] border border-dashed border-border px-4 text-center text-sm text-muted-foreground">No readings in this range yet. podkit samples every 30 seconds.</p>
+</figure>
+<figure id="chart-memory" class="flex flex-col gap-2">
+<figcaption class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+<h3 id="chart-memory-title" class="text-sm font-medium">Memory</h3>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+<span class="inline-flex items-center gap-1.5">
+<span class="inline-block h-2 w-2 rounded-full bg-chart-1" aria-hidden="true">
+</span>Memory</span>
+</div>
+</figcaption>
+<p id="chart-memory-summary" class="flex h-32 items-center justify-center rounded-[length:var(--r-md)] border border-dashed border-border px-4 text-center text-sm text-muted-foreground">No readings in this range yet. podkit samples every 30 seconds.</p>
+</figure>
+<p class="ui-chart-empty col-span-full">No tokens served in this range. They show up here once an app calls this model through the gateway.</p>
+</div>
+<p class="text-xs text-muted-foreground">Updated TIME UTC. Refreshes every 30 seconds while this tab is visible.</p>
+</div>
+
+

@@ -1,0 +1,1107 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Networks</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div id="resource-networks" class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_close&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;net_aliases&quot;:&quot;&quot;,&quot;net_id&quot;:&quot;&quot;}">
+<div id="networks-saved">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Networks</h2>
+<p class="ui-card-sub">Containers on the same network reach each other by name. A resource is always on its environment's network; attach others to connect it to resources elsewhere.</p>
+</div>
+</div>
+<div class="ui-card-list">
+<div class="ui-card-slot">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-card-table">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="networks-table-caption" id="networks-table">
+<table class="ui-table">
+<caption id="networks-table-caption" class="ui-visually-hidden">Networks this resource is on</caption>
+<thead>
+<tr>
+<th scope="col">Network</th>
+<th scope="col">Kind</th>
+<th scope="col">Answers to</th>
+<th scope="col">Others on it</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="flex min-w-0 flex-col gap-1">
+<span class="break-all">production (Shop)</span>
+<code class="font-mono text-xs font-normal break-all text-muted-foreground">podkit-env-1</code>
+</span>
+</th>
+<td data-label="Kind">
+<span class="flex flex-wrap items-center gap-2">
+<span class="ui-tag ui-tag-progress">Environment</span>
+</span>
+</td>
+<td data-label="Answers to">
+<span class="text-muted-foreground">Names are set at the next deploy.</span>
+</td>
+<td data-label="Others on it">
+<span class="break-words">worker</span>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="flex min-w-0 flex-col gap-1">
+<span class="break-all">backplane</span>
+<code class="font-mono text-xs font-normal break-all text-muted-foreground">podkit-net-backplane</code>
+</span>
+</th>
+<td data-label="Kind">
+<span class="flex flex-wrap items-center gap-2">
+<span class="ui-tag ui-tag-neutral">User</span>
+<span class="ui-tag ui-tag-warning">No outbound</span>
+</span>
+</td>
+<td data-label="Answers to">
+<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+<code class="font-mono">web</code>
+</span>
+</td>
+<td data-label="Others on it">
+<span class="break-words">no one else</span>
+</td>
+<td class="ui-table-act">
+<button type="button" class="ui-button ui-button-ghost ui-button-sm" data-on:click="@post('/teams/1/projects/1/networks/application/1/detach/1')" data-attr:disabled="$_busy">Detach<span class="sr-only"> backplane</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Inside the project</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-fact-cols">
+<div>
+<dt>Ports</dt>
+<dd>
+<code>8080/tcp</code>
+</dd>
+</div>
+<div>
+<dt>Private hostname</dt>
+<dd>
+<span class="ui-later-tag">Soon</span>
+</dd>
+</div>
+<div>
+<dt>Egress rules</dt>
+<dd>
+<span class="ui-later-tag">Soon</span>
+</dd>
+</div>
+</dl>
+</div>
+</div>
+<div data-signals="{&quot;_tn_error&quot;:&quot;&quot;,&quot;_tn_want&quot;:false,&quot;tn_hostname&quot;:&quot;storefront&quot;}">
+<div id="tailnet-card">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Tailscale</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-check-row">
+<input id="tn-expose" type="checkbox" switch role="switch" class="ui-switch" disabled>
+<div class="min-w-0">
+<label for="tn-expose" class="ui-check-title">Expose on the tailnet</label>
+<small>Reachable at an https address from your devices on Tailscale, with no public route.</small>
+</div>
+</div>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">No auth key is stored yet. Add one in Settings, then come back here.</div>
+<a href="/teams/1/settings/tailscale" class="ui-button ui-button-outline ui-button-sm">Settings → Tailscale</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Networks</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div id="resource-networks" class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_close&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;net_aliases&quot;:&quot;&quot;,&quot;net_id&quot;:&quot;&quot;}">
+<div id="networks-saved">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Networks</h2>
+<p class="ui-card-sub">Containers on the same network reach each other by name. A resource is always on its environment's network; attach others to connect it to resources elsewhere.</p>
+</div>
+</div>
+<div class="ui-card-list">
+<div class="ui-card-slot">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-card-table">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="networks-table-caption" id="networks-table">
+<table class="ui-table">
+<caption id="networks-table-caption" class="ui-visually-hidden">Networks this resource is on</caption>
+<thead>
+<tr>
+<th scope="col">Network</th>
+<th scope="col">Kind</th>
+<th scope="col">Answers to</th>
+<th scope="col">Others on it</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="flex min-w-0 flex-col gap-1">
+<span class="break-all">production (Shop)</span>
+<code class="font-mono text-xs font-normal break-all text-muted-foreground">podkit-env-1</code>
+</span>
+</th>
+<td data-label="Kind">
+<span class="flex flex-wrap items-center gap-2">
+<span class="ui-tag ui-tag-progress">Environment</span>
+</span>
+</td>
+<td data-label="Answers to">
+<span class="text-muted-foreground">Names are set at the next deploy.</span>
+</td>
+<td data-label="Others on it">
+<span class="break-words">worker</span>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="flex min-w-0 flex-col gap-1">
+<span class="break-all">backplane</span>
+<code class="font-mono text-xs font-normal break-all text-muted-foreground">podkit-net-backplane</code>
+</span>
+</th>
+<td data-label="Kind">
+<span class="flex flex-wrap items-center gap-2">
+<span class="ui-tag ui-tag-neutral">User</span>
+<span class="ui-tag ui-tag-warning">No outbound</span>
+</span>
+</td>
+<td data-label="Answers to">
+<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+<code class="font-mono">web</code>
+</span>
+</td>
+<td data-label="Others on it">
+<span class="break-words">no one else</span>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Inside the project</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-fact-cols">
+<div>
+<dt>Ports</dt>
+<dd>
+<code>8080/tcp</code>
+</dd>
+</div>
+<div>
+<dt>Private hostname</dt>
+<dd>
+<span class="ui-later-tag">Soon</span>
+</dd>
+</div>
+<div>
+<dt>Egress rules</dt>
+<dd>
+<span class="ui-later-tag">Soon</span>
+</dd>
+</div>
+</dl>
+</div>
+</div>
+<div data-signals="{&quot;_tn_error&quot;:&quot;&quot;,&quot;_tn_want&quot;:false,&quot;tn_hostname&quot;:&quot;storefront&quot;}">
+<div id="tailnet-card">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Tailscale</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-check-row">
+<input id="tn-expose" type="checkbox" switch role="switch" class="ui-switch" disabled>
+<div class="min-w-0">
+<label for="tn-expose" class="ui-check-title">Expose on the tailnet</label>
+<small>Reachable at an https address from your devices on Tailscale, with no public route.</small>
+</div>
+</div>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">No auth key is stored yet. Add one in Settings, then come back here.</div>
+<a href="/teams/1/settings/tailscale" class="ui-button ui-button-outline ui-button-sm">Settings → Tailscale</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- app_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Networks</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div id="resource-networks" class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_close&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;net_aliases&quot;:&quot;&quot;,&quot;net_id&quot;:&quot;&quot;}">
+<div id="networks-saved">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Networks</h2>
+<p class="ui-card-sub">Containers on the same network reach each other by name. A resource is always on its environment's network; attach others to connect it to resources elsewhere.</p>
+</div>
+<div class="ui-card-action">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="network-attach" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('network-attach').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Join network</button>
+</div>
+</div>
+<div class="ui-card-list">
+<div class="ui-card-slot">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-card-table">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="networks-table-caption" id="networks-table">
+<table class="ui-table">
+<caption id="networks-table-caption" class="ui-visually-hidden">Networks this resource is on</caption>
+<thead>
+<tr>
+<th scope="col">Network</th>
+<th scope="col">Kind</th>
+<th scope="col">Answers to</th>
+<th scope="col">Others on it</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="flex min-w-0 flex-col gap-1">
+<span class="break-all">production (Shop)</span>
+<code class="font-mono text-xs font-normal break-all text-muted-foreground">podkit-env-1</code>
+</span>
+</th>
+<td data-label="Kind">
+<span class="flex flex-wrap items-center gap-2">
+<span class="ui-tag ui-tag-progress">Environment</span>
+</span>
+</td>
+<td data-label="Answers to">
+<span class="text-muted-foreground">Names are set at the next deploy.</span>
+</td>
+<td data-label="Others on it">
+<span class="break-words">storefront</span>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+<dialog id="network-attach" class="ui-dialog" closedby="any" aria-labelledby="network-attach-title" aria-describedby="network-attach-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="network-attach-title" class="ui-dialog-title">Attach a network</h2>
+<p id="network-attach-description" class="ui-dialog-desc">The resource answers to these names on it. Leave them empty to use the resource's own name.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="network-attach-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/networks/application/2/attach')">
+<span hidden data-effect="if ($_close === 'network-attach') { el.closest('dialog').close(); $_close = '' }">
+</span>
+<div class="ui-field-group">
+<label for="attach-network" class="ui-label">Network</label>
+<div class="ui-select-wrap">
+<select id="attach-network" class="ui-field ui-select" required autofocus data-bind:net_id>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Choose a network</option>
+<option value="1">backplane</option>
+</select>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
+<use href="/static/icons.svg?v=HASH#chevron-down">
+</use>
+</svg>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="attach-aliases" class="ui-label">Names on this network</label>
+<input id="attach-aliases" class="ui-field" type="text" autocomplete="off" spellcheck="false" placeholder="api, backend" data-bind:net_aliases>
+<small class="text-xs text-muted-foreground">Comma separated; lowercase letters, digits, dots, hyphens and underscores.</small>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="network-attach-form" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Attach network</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Inside the project</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-fact-cols">
+<div>
+<dt>Ports</dt>
+<dd>
+<code>9000/tcp</code>
+</dd>
+</div>
+<div>
+<dt>Private hostname</dt>
+<dd>
+<span class="ui-later-tag">Soon</span>
+</dd>
+</div>
+<div>
+<dt>Egress rules</dt>
+<dd>
+<span class="ui-later-tag">Soon</span>
+</dd>
+</div>
+</dl>
+</div>
+</div>
+<div data-signals="{&quot;_tn_error&quot;:&quot;&quot;,&quot;_tn_want&quot;:false,&quot;tn_hostname&quot;:&quot;worker&quot;}">
+<div id="tailnet-card">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Tailscale</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-check-row">
+<input id="tn-expose" type="checkbox" switch role="switch" class="ui-switch" disabled>
+<div class="min-w-0">
+<label for="tn-expose" class="ui-check-title">Expose on the tailnet</label>
+<small>Reachable at an https address from your devices on Tailscale, with no public route.</small>
+</div>
+</div>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">No auth key is stored yet. Add one in Settings, then come back here.</div>
+<a href="/teams/1/settings/tailscale" class="ui-button ui-button-outline ui-button-sm">Settings → Tailscale</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- app_id 3: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Networks</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div id="resource-networks" class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_close&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;net_aliases&quot;:&quot;&quot;,&quot;net_id&quot;:&quot;&quot;}">
+<div id="networks-saved">
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Networks</h2>
+<p class="ui-card-sub">Containers on the same network reach each other by name. A resource is always on its environment's network; attach others to connect it to resources elsewhere.</p>
+</div>
+</div>
+<div class="ui-card-list">
+<div class="ui-card-slot">
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</div>
+<div class="ui-card-table">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="networks-table-caption" id="networks-table">
+<table class="ui-table">
+<caption id="networks-table-caption" class="ui-visually-hidden">Networks this resource is on</caption>
+<thead>
+<tr>
+<th scope="col">Network</th>
+<th scope="col">Kind</th>
+<th scope="col">Answers to</th>
+<th scope="col">Others on it</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="flex min-w-0 flex-col gap-1">
+<span class="break-all">Staging (Shop)</span>
+<code class="font-mono text-xs font-normal break-all text-muted-foreground">podkit-env-3</code>
+</span>
+</th>
+<td data-label="Kind">
+<span class="flex flex-wrap items-center gap-2">
+<span class="ui-tag ui-tag-progress">Environment</span>
+</span>
+</td>
+<td data-label="Answers to">
+<span class="text-muted-foreground">Names are set at the next deploy.</span>
+</td>
+<td data-label="Others on it">
+<span class="break-words">no one else</span>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Inside the project</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-fact-cols">
+<div>
+<dt>Ports</dt>
+<dd>
+<code>80/tcp</code>
+</dd>
+</div>
+<div>
+<dt>Private hostname</dt>
+<dd>
+<span class="ui-later-tag">Soon</span>
+</dd>
+</div>
+<div>
+<dt>Egress rules</dt>
+<dd>
+<span class="ui-later-tag">Soon</span>
+</dd>
+</div>
+</dl>
+</div>
+</div>
+<div data-signals="{&quot;_tn_error&quot;:&quot;&quot;,&quot;_tn_want&quot;:false,&quot;tn_hostname&quot;:&quot;preview&quot;}">
+<div id="tailnet-card">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Tailscale</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-4">
+<div class="ui-check-row">
+<input id="tn-expose" type="checkbox" switch role="switch" class="ui-switch" disabled>
+<div class="min-w-0">
+<label for="tn-expose" class="ui-check-title">Expose on the tailnet</label>
+<small>Reachable at an https address from your devices on Tailscale, with no public route.</small>
+</div>
+</div>
+<div class="ui-banner ui-banner-warn" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<div class="ui-banner-body">No auth key is stored yet. Add one in Settings, then come back here.</div>
+<a href="/teams/1/settings/tailscale" class="ui-button ui-button-outline ui-button-sm">Settings → Tailscale</a>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

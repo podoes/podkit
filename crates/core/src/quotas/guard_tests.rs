@@ -383,6 +383,7 @@ async fn guard_covers_scheduled_containers_and_builds(db: PgPool) {
 			path: "Dockerfile".to_owned(),
 		},
 		options,
+		upload: None,
 	};
 	let build = |memory, cpu| BuildOptions {
 		cpu_cores: cpu,
@@ -821,6 +822,7 @@ async fn guard_refuses_every_launch_of_a_suspended_team(db: PgPool) {
 			path: "Dockerfile".to_owned(),
 		},
 		options: BuildOptions::default(),
+		upload: None,
 	};
 	let launches = |team| {
 		let (db, spec, run, build) = (

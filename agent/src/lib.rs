@@ -59,6 +59,7 @@ pub mod supervisor;
 pub mod terminal;
 pub mod tunnel;
 pub mod upgrade;
+pub mod upload;
 pub mod volume_backup;
 pub mod work;
 

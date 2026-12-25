@@ -1,0 +1,458 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_del_id&quot;:&quot;&quot;,&quot;_del_name&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_ed_id&quot;:&quot;&quot;,&quot;_edit_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_test&quot;:&quot;&quot;,&quot;_test_ok&quot;:false,&quot;ed_name&quot;:&quot;&quot;,&quot;ed_password&quot;:&quot;&quot;,&quot;ed_username&quot;:&quot;&quot;,&quot;name&quot;:&quot;&quot;,&quot;password&quot;:&quot;&quot;,&quot;url&quot;:&quot;&quot;,&quot;username&quot;:&quot;&quot;}" data-on:close__capture="$password = ''; $_test = ''; $_error = ''">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Registries</h1>
+<p class="ui-lede">Where podkit pulls private images from. Save a login once and pick it on an image application, a stack or a template.</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="add-registry-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-registry-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add registry</button>
+</div>
+</header>
+<section class="ui-card" aria-labelledby="registries-title">
+<div class="ui-card-h">
+<h2 id="registries-title" class="ui-card-title">Registries</h2>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="registry-list-caption" id="registry-list">
+<table class="ui-table">
+<caption id="registry-list-caption" class="ui-visually-hidden">Saved registries</caption>
+<thead>
+<tr>
+<th scope="col">Registry</th>
+<th scope="col">Host</th>
+<th scope="col">Account</th>
+<th scope="col">Check</th>
+<th scope="col">Used by</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">ghcr</th>
+<td data-label="Host">
+<span class="ui-mono">ghcr.io</span>
+</td>
+<td data-label="Account">
+<span class="ui-mono">shop-bot</span>
+</td>
+<td data-label="Check">
+<p id="registry-test-1" class="text-sm text-muted-foreground" role="status">Not tested</p>
+</td>
+<td data-label="Used by">1 application or stack</td>
+<td class="ui-table-act">
+<div class="ui-row-actions">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/registries/1/test')" data-indicator:_testing data-attr:disabled="$_testing">Test login</button>
+<button type="button" class="ui-button ui-button-ghost ui-button-sm" command="show-modal" commandfor="edit-registry-dialog" aria-haspopup="dialog" data-on:click="$_ed_id = '1'; $ed_name = 'ghcr'; $ed_username = 'shop-bot'; $ed_password = ''; $_edit_error = ''; el.commandForElement || document.getElementById('edit-registry-dialog').showModal()">Edit</button>
+<button type="button" class="ui-button ui-button-ghost ui-button-icon" aria-label="Delete ghcr" command="show-modal" commandfor="delete-registry-dialog" aria-haspopup="dialog" data-on:click="$_del_id = '1'; $_del_name = 'ghcr'; $_delete_error = ''; el.commandForElement || document.getElementById('delete-registry-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Allowed registries</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-muted-foreground">A team policy will refuse deploys from any other registry, with a reason. <a class="ui-link" href="/teams/1/settings/policies">See Policies</a>.</p>
+<fieldset class="ui-later-set" id="allowed-registries" disabled aria-describedby="allowed-registries-why">
+<p id="allowed-registries-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<div class="ui-pref-list">
+<div class="ui-check-row">
+<input id="allow-only-listed" type="checkbox" switch role="switch" class="ui-switch">
+<div>
+<label for="allow-only-listed" class="ui-check-title">Allow only listed registries <span class="ui-later-tag">Soon</span>
+</label>
+</div>
+</div>
+<label class="ui-label">Allowed<textarea class="ui-field ui-textarea font-mono text-sm" rows="3">
+</textarea>
+</label>
+</div>
+</fieldset>
+</div>
+</div>
+<dialog id="add-registry-dialog" class="ui-dialog" closedby="any" aria-labelledby="add-registry-dialog-title" aria-describedby="add-registry-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="add-registry-dialog-title" class="ui-dialog-title">Add a registry</h2>
+<p id="add-registry-dialog-description" class="ui-dialog-desc">The password is stored encrypted and never shown again.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="add-registry" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/registries')">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" placeholder="GitHub packages" autocomplete="off" autofocus data-bind:name>
+</label>
+<label class="ui-label">Registry<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" placeholder="ghcr.io" data-bind:url>
+<span class="ui-hint">The host images are pulled from, such as ghcr.io or registry.example.com:5000.</span>
+</label>
+<label class="ui-label">Username<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:username>
+</label>
+<label class="ui-label">Password or token<input class="ui-field" type="password" required autocomplete="new-password" spellcheck="false" data-bind:password>
+</label>
+<p role="status" class="text-sm" data-show="$_test" data-text="$_test" style="display: none" data-class:text-success="$_test_ok" data-class:text-destructive="!$_test_ok">
+</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/registries/test')" data-indicator:_testing data-attr:disabled="$_testing">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="zap">
+<use href="/static/icons.svg?v=HASH#zap">
+</use>
+</svg>Test login</button>
+<button type="submit" form="add-registry" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Add registry</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-registry-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-registry-dialog-title" aria-describedby="delete-registry-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-registry-dialog-title" class="ui-dialog-title">Delete this registry?</h2>
+<p id="delete-registry-dialog-description" class="ui-dialog-desc">Applications and stacks that pull with it must be moved to another registry first.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Delete <strong class="break-all" data-text="$_del_name">
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/registries/' + $_del_id + '/delete')" data-indicator:_deleting data-attr:disabled="$_deleting">Delete registry</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="edit-registry-dialog" class="ui-dialog" closedby="any" aria-labelledby="edit-registry-dialog-title" aria-describedby="edit-registry-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="edit-registry-dialog-title" class="ui-dialog-title">Edit registry</h2>
+<p id="edit-registry-dialog-description" class="ui-dialog-desc">The address cannot change: applications pull from it by name.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="edit-registry" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/registries/' + $_ed_id + '/edit')">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus data-bind:ed_name>
+</label>
+<label class="ui-label">Username<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:ed_username>
+</label>
+<label class="ui-label">New password or token<input class="ui-field" type="password" autocomplete="new-password" placeholder="Leave empty to keep the stored one" data-bind:ed_password>
+<span class="ui-hint">Stored encrypted and never shown again.</span>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_edit_error" data-text="$_edit_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="edit-registry" class="ui-button ui-button-default" data-indicator:_editing data-attr:disabled="$_editing">Save</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_del_id&quot;:&quot;&quot;,&quot;_del_name&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_ed_id&quot;:&quot;&quot;,&quot;_edit_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_test&quot;:&quot;&quot;,&quot;_test_ok&quot;:false,&quot;ed_name&quot;:&quot;&quot;,&quot;ed_password&quot;:&quot;&quot;,&quot;ed_username&quot;:&quot;&quot;,&quot;name&quot;:&quot;&quot;,&quot;password&quot;:&quot;&quot;,&quot;url&quot;:&quot;&quot;,&quot;username&quot;:&quot;&quot;}" data-on:close__capture="$password = ''; $_test = ''; $_error = ''">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Registries</h1>
+<p class="ui-lede">Where podkit pulls private images from. Save a login once and pick it on an image application, a stack or a template.</p>
+</div>
+</header>
+<section class="ui-card" aria-labelledby="registries-title">
+<div class="ui-card-h">
+<h2 id="registries-title" class="ui-card-title">Registries</h2>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="registry-list-caption" id="registry-list">
+<table class="ui-table">
+<caption id="registry-list-caption" class="ui-visually-hidden">Saved registries</caption>
+<thead>
+<tr>
+<th scope="col">Registry</th>
+<th scope="col">Host</th>
+<th scope="col">Account</th>
+<th scope="col">Check</th>
+<th scope="col">Used by</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">ghcr</th>
+<td data-label="Host">
+<span class="ui-mono">ghcr.io</span>
+</td>
+<td data-label="Account">
+<span class="ui-mono">shop-bot</span>
+</td>
+<td data-label="Check">
+<p id="registry-test-1" class="text-sm text-muted-foreground" role="status">Not tested</p>
+</td>
+<td data-label="Used by">1 application or stack</td>
+<td class="ui-table-act">
+<div class="ui-row-actions">
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Allowed registries</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-muted-foreground">A team policy will refuse deploys from any other registry, with a reason. <a class="ui-link" href="/teams/1/settings/policies">See Policies</a>.</p>
+<fieldset class="ui-later-set" id="allowed-registries" disabled aria-describedby="allowed-registries-why">
+<p id="allowed-registries-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<div class="ui-pref-list">
+<div class="ui-check-row">
+<input id="allow-only-listed" type="checkbox" switch role="switch" class="ui-switch">
+<div>
+<label for="allow-only-listed" class="ui-check-title">Allow only listed registries <span class="ui-later-tag">Soon</span>
+</label>
+</div>
+</div>
+<label class="ui-label">Allowed<textarea class="ui-field ui-textarea font-mono text-sm" rows="3">
+</textarea>
+</label>
+</div>
+</fieldset>
+</div>
+</div>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body" data-signals="{&quot;_del_id&quot;:&quot;&quot;,&quot;_del_name&quot;:&quot;&quot;,&quot;_delete_error&quot;:&quot;&quot;,&quot;_ed_id&quot;:&quot;&quot;,&quot;_edit_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;_test&quot;:&quot;&quot;,&quot;_test_ok&quot;:false,&quot;ed_name&quot;:&quot;&quot;,&quot;ed_password&quot;:&quot;&quot;,&quot;ed_username&quot;:&quot;&quot;,&quot;name&quot;:&quot;&quot;,&quot;password&quot;:&quot;&quot;,&quot;url&quot;:&quot;&quot;,&quot;username&quot;:&quot;&quot;}" data-on:close__capture="$password = ''; $_test = ''; $_error = ''">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Registries</h1>
+<p class="ui-lede">Where podkit pulls private images from. Save a login once and pick it on an image application, a stack or a template.</p>
+</div>
+<div class="ui-page-actions">
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="add-registry-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-registry-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>Add registry</button>
+</div>
+</header>
+<section class="ui-card" aria-labelledby="registries-title">
+<div class="ui-card-h">
+<h2 id="registries-title" class="ui-card-title">Registries</h2>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
+<use href="/static/icons.svg?v=HASH#package">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No registries yet.</h2>
+<p class="ui-empty-text">Add a login, test it, and pick it when you create an image application.</p>
+</div>
+</section>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Allowed registries</h2>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="text-sm text-muted-foreground">A team policy will refuse deploys from any other registry, with a reason. <a class="ui-link" href="/teams/4/settings/policies">See Policies</a>.</p>
+<fieldset class="ui-later-set" id="allowed-registries" disabled aria-describedby="allowed-registries-why">
+<p id="allowed-registries-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<div class="ui-pref-list">
+<div class="ui-check-row">
+<input id="allow-only-listed" type="checkbox" switch role="switch" class="ui-switch">
+<div>
+<label for="allow-only-listed" class="ui-check-title">Allow only listed registries <span class="ui-later-tag">Soon</span>
+</label>
+</div>
+</div>
+<label class="ui-label">Allowed<textarea class="ui-field ui-textarea font-mono text-sm" rows="3">
+</textarea>
+</label>
+</div>
+</fieldset>
+</div>
+</div>
+<dialog id="add-registry-dialog" class="ui-dialog" closedby="any" aria-labelledby="add-registry-dialog-title" aria-describedby="add-registry-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="add-registry-dialog-title" class="ui-dialog-title">Add a registry</h2>
+<p id="add-registry-dialog-description" class="ui-dialog-desc">The password is stored encrypted and never shown again.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="add-registry" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/registries')">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" placeholder="GitHub packages" autocomplete="off" autofocus data-bind:name>
+</label>
+<label class="ui-label">Registry<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" placeholder="ghcr.io" data-bind:url>
+<span class="ui-hint">The host images are pulled from, such as ghcr.io or registry.example.com:5000.</span>
+</label>
+<label class="ui-label">Username<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:username>
+</label>
+<label class="ui-label">Password or token<input class="ui-field" type="password" required autocomplete="new-password" spellcheck="false" data-bind:password>
+</label>
+<p role="status" class="text-sm" data-show="$_test" data-text="$_test" style="display: none" data-class:text-success="$_test_ok" data-class:text-destructive="!$_test_ok">
+</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/4/registries/test')" data-indicator:_testing data-attr:disabled="$_testing">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="zap">
+<use href="/static/icons.svg?v=HASH#zap">
+</use>
+</svg>Test login</button>
+<button type="submit" form="add-registry" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Add registry</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-registry-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-registry-dialog-title" aria-describedby="delete-registry-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-registry-dialog-title" class="ui-dialog-title">Delete this registry?</h2>
+<p id="delete-registry-dialog-description" class="ui-dialog-desc">Applications and stacks that pull with it must be moved to another registry first.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Delete <strong class="break-all" data-text="$_del_name">
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/4/registries/' + $_del_id + '/delete')" data-indicator:_deleting data-attr:disabled="$_deleting">Delete registry</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="edit-registry-dialog" class="ui-dialog" closedby="any" aria-labelledby="edit-registry-dialog-title" aria-describedby="edit-registry-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="edit-registry-dialog-title" class="ui-dialog-title">Edit registry</h2>
+<p id="edit-registry-dialog-description" class="ui-dialog-desc">The address cannot change: applications pull from it by name.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="edit-registry" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/registries/' + $_ed_id + '/edit')">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus data-bind:ed_name>
+</label>
+<label class="ui-label">Username<input class="ui-field" type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:ed_username>
+</label>
+<label class="ui-label">New password or token<input class="ui-field" type="password" autocomplete="new-password" placeholder="Leave empty to keep the stored one" data-bind:ed_password>
+<span class="ui-hint">Stored encrypted and never shown again.</span>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_edit_error" data-text="$_edit_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="edit-registry" class="ui-button ui-button-default" data-indicator:_editing data-attr:disabled="$_editing">Save</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

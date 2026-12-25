@@ -1,0 +1,1083 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Requests</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="ui-banner ui-banner-info" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
+<use href="/static/icons.svg?v=HASH#info">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>Request logging is off</b>
+<p>No new requests are stored. Lines recorded earlier are kept until they expire.</p>
+</div>
+</div>
+<search>
+<form class="ui-filter" method="get" action="/teams/1/projects/1/apps/1/requests" aria-label="Filter requests">
+<input class="ui-field ui-requests-query font-mono" type="search" name="q" value="" maxlength="500" aria-label="Text" placeholder="Find text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+<input class="ui-field ui-requests-path font-mono" type="text" name="path" value="" maxlength="2048" aria-label="Path starts with" placeholder="Path starts with /" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+<input class="ui-field ui-requests-ms" type="number" name="min_ms" value="" min="0" step="any" inputmode="numeric" aria-label="Minimum duration in milliseconds" placeholder="Min ms">
+<select class="ui-field ui-select ui-requests-pick" name="status" aria-label="Status">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="" selected>All statuses</option>
+<option value="2xx">2xx</option>
+<option value="3xx">3xx</option>
+<option value="4xx">4xx</option>
+<option value="5xx">5xx</option>
+</select>
+<select class="ui-field ui-select ui-requests-pick" name="method" aria-label="Method">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="" selected>All methods</option>
+<option value="GET">GET</option>
+<option value="POST">POST</option>
+<option value="PUT">PUT</option>
+<option value="PATCH">PATCH</option>
+<option value="DELETE">DELETE</option>
+<option value="HEAD">HEAD</option>
+<option value="OPTIONS">OPTIONS</option>
+</select>
+<select class="ui-field ui-select ui-requests-pick" name="range" aria-label="Range">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="15m">Last 15 minutes</option>
+<option value="1h" selected>Last hour</option>
+<option value="24h">Last 24 hours</option>
+<option value="7d">Last 7 days</option>
+</select>
+<div class="ui-check">
+<input id="requests-tail" type="checkbox" class="ui-checkbox" name="tail" value="1">
+<label for="requests-tail" class="cursor-pointer">Live tail</label>
+</div>
+<button type="submit" class="ui-button ui-button-outline">Search</button>
+</form>
+</search>
+<div id="requests-results" class="flex min-w-0 flex-col gap-4">
+<dl class="ui-stats" aria-label="Request figures">
+<div>
+<dt>Requests</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>5xx</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>p95</dt>
+<dd>—</dd>
+</div>
+<div>
+<dt>Busiest path</dt>
+<dd>—</dd>
+</div>
+</dl>
+<section class="ui-box" aria-labelledby="requests-title">
+<h2 id="requests-title" class="ui-box-title">Requests</h2>
+<div class="ui-table-wrap">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Requests, newest first, times in UTC</caption>
+<thead>
+<tr>
+<th scope="col">Time (UTC)</th>
+<th scope="col">Method</th>
+<th scope="col">Path</th>
+<th scope="col">Status</th>
+<th scope="col">Took</th>
+<th scope="col">Size</th>
+<th scope="col">Client</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td colspan="7">No requests match.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+<section class="ui-box" aria-labelledby="recording-title">
+<div>
+<h2 id="recording-title" class="ui-box-title">Recording</h2>
+<p class="ui-box-sub">Per application. The proxy writes the log, so the application changes nothing.</p>
+</div>
+<form class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;rq_client&quot;:&quot;masked&quot;,&quot;rq_keep&quot;:&quot;24&quot;,&quot;rq_on&quot;:false,&quot;rq_query&quot;:false}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/requests')">
+<div class="ui-check-row">
+<input id="record-requests" type="checkbox" switch role="switch" class="ui-switch" data-bind:rq_on>
+<div class="min-w-0">
+<label for="record-requests" class="ui-check-title">Record requests</label>
+<small>Off by default: paths and client addresses can be personal data.</small>
+</div>
+</div>
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+<label class="ui-label">Keep for<select class="ui-field ui-select" data-bind:rq_keep>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1">1 hour</option>
+<option value="6">6 hours</option>
+<option value="24">24 hours</option>
+<option value="72">3 days</option>
+<option value="168">7 days</option>
+</select>
+</label>
+<label class="ui-label">Client address<select class="ui-field ui-select" data-bind:rq_client>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="masked">Cut to /24 and /48</option>
+<option value="full">Full</option>
+<option value="none">Not stored</option>
+</select>
+</label>
+</div>
+<div class="ui-check">
+<input id="keep-query" type="checkbox" class="ui-checkbox" data-bind:rq_query>
+<label for="keep-query" class="cursor-pointer">Keep query strings (they often carry tokens)</label>
+</div>
+<p class="ui-hint text-destructive" data-show="$_error !== ''" data-text="$_error" role="alert">
+</p>
+<div>
+<button type="submit" class="ui-button ui-button-default">Save</button>
+</div>
+</form>
+</section>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Requests</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="ui-banner ui-banner-info" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
+<use href="/static/icons.svg?v=HASH#info">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>Request logging is off</b>
+<p>No new requests are stored. Lines recorded earlier are kept until they expire.</p>
+</div>
+</div>
+<search>
+<form class="ui-filter" method="get" action="/teams/1/projects/1/apps/1/requests" aria-label="Filter requests">
+<input class="ui-field ui-requests-query font-mono" type="search" name="q" value="" maxlength="500" aria-label="Text" placeholder="Find text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+<input class="ui-field ui-requests-path font-mono" type="text" name="path" value="" maxlength="2048" aria-label="Path starts with" placeholder="Path starts with /" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+<input class="ui-field ui-requests-ms" type="number" name="min_ms" value="" min="0" step="any" inputmode="numeric" aria-label="Minimum duration in milliseconds" placeholder="Min ms">
+<select class="ui-field ui-select ui-requests-pick" name="status" aria-label="Status">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="" selected>All statuses</option>
+<option value="2xx">2xx</option>
+<option value="3xx">3xx</option>
+<option value="4xx">4xx</option>
+<option value="5xx">5xx</option>
+</select>
+<select class="ui-field ui-select ui-requests-pick" name="method" aria-label="Method">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="" selected>All methods</option>
+<option value="GET">GET</option>
+<option value="POST">POST</option>
+<option value="PUT">PUT</option>
+<option value="PATCH">PATCH</option>
+<option value="DELETE">DELETE</option>
+<option value="HEAD">HEAD</option>
+<option value="OPTIONS">OPTIONS</option>
+</select>
+<select class="ui-field ui-select ui-requests-pick" name="range" aria-label="Range">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="15m">Last 15 minutes</option>
+<option value="1h" selected>Last hour</option>
+<option value="24h">Last 24 hours</option>
+<option value="7d">Last 7 days</option>
+</select>
+<div class="ui-check">
+<input id="requests-tail" type="checkbox" class="ui-checkbox" name="tail" value="1">
+<label for="requests-tail" class="cursor-pointer">Live tail</label>
+</div>
+<button type="submit" class="ui-button ui-button-outline">Search</button>
+</form>
+</search>
+<div id="requests-results" class="flex min-w-0 flex-col gap-4">
+<dl class="ui-stats" aria-label="Request figures">
+<div>
+<dt>Requests</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>5xx</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>p95</dt>
+<dd>—</dd>
+</div>
+<div>
+<dt>Busiest path</dt>
+<dd>—</dd>
+</div>
+</dl>
+<section class="ui-box" aria-labelledby="requests-title">
+<h2 id="requests-title" class="ui-box-title">Requests</h2>
+<div class="ui-table-wrap">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Requests, newest first, times in UTC</caption>
+<thead>
+<tr>
+<th scope="col">Time (UTC)</th>
+<th scope="col">Method</th>
+<th scope="col">Path</th>
+<th scope="col">Status</th>
+<th scope="col">Took</th>
+<th scope="col">Size</th>
+<th scope="col">Client</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td colspan="7">No requests match.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+<section class="ui-box" aria-labelledby="recording-title">
+<div>
+<h2 id="recording-title" class="ui-box-title">Recording</h2>
+<p class="ui-box-sub">Per application. The proxy writes the log, so the application changes nothing.</p>
+</div>
+<p class="text-sm">Requests are not recorded. Only people who can update the application may change this.</p>
+</section>
+</div>
+</main>
+<!-- app_id 2: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Requests</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="ui-banner ui-banner-info" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
+<use href="/static/icons.svg?v=HASH#info">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>Request logging is off</b>
+<p>No new requests are stored. Lines recorded earlier are kept until they expire.</p>
+</div>
+</div>
+<search>
+<form class="ui-filter" method="get" action="/teams/1/projects/1/apps/2/requests" aria-label="Filter requests">
+<input class="ui-field ui-requests-query font-mono" type="search" name="q" value="" maxlength="500" aria-label="Text" placeholder="Find text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+<input class="ui-field ui-requests-path font-mono" type="text" name="path" value="" maxlength="2048" aria-label="Path starts with" placeholder="Path starts with /" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+<input class="ui-field ui-requests-ms" type="number" name="min_ms" value="" min="0" step="any" inputmode="numeric" aria-label="Minimum duration in milliseconds" placeholder="Min ms">
+<select class="ui-field ui-select ui-requests-pick" name="status" aria-label="Status">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="" selected>All statuses</option>
+<option value="2xx">2xx</option>
+<option value="3xx">3xx</option>
+<option value="4xx">4xx</option>
+<option value="5xx">5xx</option>
+</select>
+<select class="ui-field ui-select ui-requests-pick" name="method" aria-label="Method">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="" selected>All methods</option>
+<option value="GET">GET</option>
+<option value="POST">POST</option>
+<option value="PUT">PUT</option>
+<option value="PATCH">PATCH</option>
+<option value="DELETE">DELETE</option>
+<option value="HEAD">HEAD</option>
+<option value="OPTIONS">OPTIONS</option>
+</select>
+<select class="ui-field ui-select ui-requests-pick" name="range" aria-label="Range">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="15m">Last 15 minutes</option>
+<option value="1h" selected>Last hour</option>
+<option value="24h">Last 24 hours</option>
+<option value="7d">Last 7 days</option>
+</select>
+<div class="ui-check">
+<input id="requests-tail" type="checkbox" class="ui-checkbox" name="tail" value="1">
+<label for="requests-tail" class="cursor-pointer">Live tail</label>
+</div>
+<button type="submit" class="ui-button ui-button-outline">Search</button>
+</form>
+</search>
+<div id="requests-results" class="flex min-w-0 flex-col gap-4">
+<dl class="ui-stats" aria-label="Request figures">
+<div>
+<dt>Requests</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>5xx</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>p95</dt>
+<dd>—</dd>
+</div>
+<div>
+<dt>Busiest path</dt>
+<dd>—</dd>
+</div>
+</dl>
+<section class="ui-box" aria-labelledby="requests-title">
+<h2 id="requests-title" class="ui-box-title">Requests</h2>
+<div class="ui-table-wrap">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Requests, newest first, times in UTC</caption>
+<thead>
+<tr>
+<th scope="col">Time (UTC)</th>
+<th scope="col">Method</th>
+<th scope="col">Path</th>
+<th scope="col">Status</th>
+<th scope="col">Took</th>
+<th scope="col">Size</th>
+<th scope="col">Client</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td colspan="7">No requests match.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+<section class="ui-box" aria-labelledby="recording-title">
+<div>
+<h2 id="recording-title" class="ui-box-title">Recording</h2>
+<p class="ui-box-sub">Per application. The proxy writes the log, so the application changes nothing.</p>
+</div>
+<form class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;rq_client&quot;:&quot;masked&quot;,&quot;rq_keep&quot;:&quot;24&quot;,&quot;rq_on&quot;:false,&quot;rq_query&quot;:false}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/requests')">
+<div class="ui-check-row">
+<input id="record-requests" type="checkbox" switch role="switch" class="ui-switch" data-bind:rq_on>
+<div class="min-w-0">
+<label for="record-requests" class="ui-check-title">Record requests</label>
+<small>Off by default: paths and client addresses can be personal data.</small>
+</div>
+</div>
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+<label class="ui-label">Keep for<select class="ui-field ui-select" data-bind:rq_keep>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1">1 hour</option>
+<option value="6">6 hours</option>
+<option value="24">24 hours</option>
+<option value="72">3 days</option>
+<option value="168">7 days</option>
+</select>
+</label>
+<label class="ui-label">Client address<select class="ui-field ui-select" data-bind:rq_client>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="masked">Cut to /24 and /48</option>
+<option value="full">Full</option>
+<option value="none">Not stored</option>
+</select>
+</label>
+</div>
+<div class="ui-check">
+<input id="keep-query" type="checkbox" class="ui-checkbox" data-bind:rq_query>
+<label for="keep-query" class="cursor-pointer">Keep query strings (they often carry tokens)</label>
+</div>
+<p class="ui-hint text-destructive" data-show="$_error !== ''" data-text="$_error" role="alert">
+</p>
+<div>
+<button type="submit" class="ui-button ui-button-default">Save</button>
+</div>
+</form>
+</section>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+<!-- app_id 3: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6" data-signals="{_action_error: '', _acting: false, _rb: '', _close: '', confirm: '', _delete_error: '', _force_offer: false, force: false}">
+<div class="ui-apphead ui-apphead-view">
+<h1>Requests</h1>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+<div class="ui-banner ui-banner-info" role="status">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
+<use href="/static/icons.svg?v=HASH#info">
+</use>
+</svg>
+<div class="ui-banner-body">
+<b>Request logging is off</b>
+<p>No new requests are stored. Lines recorded earlier are kept until they expire.</p>
+</div>
+</div>
+<search>
+<form class="ui-filter" method="get" action="/teams/1/projects/1/apps/3/requests" aria-label="Filter requests">
+<input class="ui-field ui-requests-query font-mono" type="search" name="q" value="" maxlength="500" aria-label="Text" placeholder="Find text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+<input class="ui-field ui-requests-path font-mono" type="text" name="path" value="" maxlength="2048" aria-label="Path starts with" placeholder="Path starts with /" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+<input class="ui-field ui-requests-ms" type="number" name="min_ms" value="" min="0" step="any" inputmode="numeric" aria-label="Minimum duration in milliseconds" placeholder="Min ms">
+<select class="ui-field ui-select ui-requests-pick" name="status" aria-label="Status">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="" selected>All statuses</option>
+<option value="2xx">2xx</option>
+<option value="3xx">3xx</option>
+<option value="4xx">4xx</option>
+<option value="5xx">5xx</option>
+</select>
+<select class="ui-field ui-select ui-requests-pick" name="method" aria-label="Method">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="" selected>All methods</option>
+<option value="GET">GET</option>
+<option value="POST">POST</option>
+<option value="PUT">PUT</option>
+<option value="PATCH">PATCH</option>
+<option value="DELETE">DELETE</option>
+<option value="HEAD">HEAD</option>
+<option value="OPTIONS">OPTIONS</option>
+</select>
+<select class="ui-field ui-select ui-requests-pick" name="range" aria-label="Range">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="15m">Last 15 minutes</option>
+<option value="1h" selected>Last hour</option>
+<option value="24h">Last 24 hours</option>
+<option value="7d">Last 7 days</option>
+</select>
+<div class="ui-check">
+<input id="requests-tail" type="checkbox" class="ui-checkbox" name="tail" value="1">
+<label for="requests-tail" class="cursor-pointer">Live tail</label>
+</div>
+<button type="submit" class="ui-button ui-button-outline">Search</button>
+</form>
+</search>
+<div id="requests-results" class="flex min-w-0 flex-col gap-4">
+<dl class="ui-stats" aria-label="Request figures">
+<div>
+<dt>Requests</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>5xx</dt>
+<dd>0</dd>
+</div>
+<div>
+<dt>p95</dt>
+<dd>—</dd>
+</div>
+<div>
+<dt>Busiest path</dt>
+<dd>—</dd>
+</div>
+</dl>
+<section class="ui-box" aria-labelledby="requests-title">
+<h2 id="requests-title" class="ui-box-title">Requests</h2>
+<div class="ui-table-wrap">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Requests, newest first, times in UTC</caption>
+<thead>
+<tr>
+<th scope="col">Time (UTC)</th>
+<th scope="col">Method</th>
+<th scope="col">Path</th>
+<th scope="col">Status</th>
+<th scope="col">Took</th>
+<th scope="col">Size</th>
+<th scope="col">Client</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td colspan="7">No requests match.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+<section class="ui-box" aria-labelledby="recording-title">
+<div>
+<h2 id="recording-title" class="ui-box-title">Recording</h2>
+<p class="ui-box-sub">Per application. The proxy writes the log, so the application changes nothing.</p>
+</div>
+<form class="flex flex-col gap-4" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;rq_client&quot;:&quot;masked&quot;,&quot;rq_keep&quot;:&quot;24&quot;,&quot;rq_on&quot;:false,&quot;rq_query&quot;:false}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/requests')">
+<div class="ui-check-row">
+<input id="record-requests" type="checkbox" switch role="switch" class="ui-switch" data-bind:rq_on>
+<div class="min-w-0">
+<label for="record-requests" class="ui-check-title">Record requests</label>
+<small>Off by default: paths and client addresses can be personal data.</small>
+</div>
+</div>
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+<label class="ui-label">Keep for<select class="ui-field ui-select" data-bind:rq_keep>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="1">1 hour</option>
+<option value="6">6 hours</option>
+<option value="24">24 hours</option>
+<option value="72">3 days</option>
+<option value="168">7 days</option>
+</select>
+</label>
+<label class="ui-label">Client address<select class="ui-field ui-select" data-bind:rq_client>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="masked">Cut to /24 and /48</option>
+<option value="full">Full</option>
+<option value="none">Not stored</option>
+</select>
+</label>
+</div>
+<div class="ui-check">
+<input id="keep-query" type="checkbox" class="ui-checkbox" data-bind:rq_query>
+<label for="keep-query" class="cursor-pointer">Keep query strings (they often carry tokens)</label>
+</div>
+<p class="ui-hint text-destructive" data-show="$_error !== ''" data-text="$_error" role="alert">
+</p>
+<div>
+<button type="submit" class="ui-button ui-button-default">Save</button>
+</div>
+</form>
+</section>
+<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="promote-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Close</button>
+</form>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div id="deploy-body" class="flex flex-col gap-3">
+<p class="text-sm text-muted-foreground">Loading…</p>
+</div>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
+</span>
+</strong>?</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+</form>
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<div class="flex flex-col gap-3">
+<label class="ui-label">
+<span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+</p>
+<p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>

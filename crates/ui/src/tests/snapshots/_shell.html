@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="podkit-debug" content="1">
+<title>Projects · podkit</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=HASH">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png?v=HASH">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=HASH">
+<link rel="preload" href="/static/fonts/inter-latin-wght-normal.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/jetbrains-mono-latin-wght-normal.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/sora-latin-wght-normal.woff2?v=1" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/app.css?v=HASH">
+<link rel="expect" href="#main" blocking="render">
+<script type="module" src="/static/side.js?v=HASH">
+</script>
+<script type="module" src="/static/feedback.js?v=HASH">
+</script>
+<script type="module" src="/static/datastar-1.0.5.js">
+</script>
+<script type="module" src="/static/podkit.js?v=HASH">
+</script>
+<script type="module" src="/static/page.js?v=HASH">
+</script>
+<script type="module" src="/static/nav.js?v=HASH">
+</script>
+</head>
+<body class="min-h-screen font-sans">
+<div class="ui-shell" data-signals="{_side: false}" data-class:ui-shell-collapsed="$_side" data-effect="document.cookie = 'sidebar=' + ($_side ? 'collapsed' : 'open') + '; path=/; max-age=31536000; samesite=lax'" data-on:keydown__window="evt.key === '[' &amp;&amp; !evt.ctrlKey &amp;&amp; !evt.metaKey &amp;&amp; !evt.altKey &amp;&amp; !evt.target.closest('input,textarea,select,[contenteditable]') &amp;&amp; !document.querySelector('dialog[open]') &amp;&amp; ($_side = !$_side)">
+<a href="#main" class="ui-skip">Skip to content</a>
+<aside id="side" popover class="ui-sidebar ui-vt-chrome" aria-label="Application">
+<div class="ui-side-top">
+<a class="ui-brand" href="/teams/1/projects" data-on:mouseenter="el.classList.add('ui-brand-play')" data-on:animationend="el.classList.remove('ui-brand-play')">
+<svg class="ui-brand-mark" viewBox="0 9 200 200" aria-hidden="true" focusable="false">
+<g class="ui-brand-eyes">
+<circle class="ui-brand-eye-edge" cx="76" cy="104" r="25">
+</circle>
+<circle class="ui-brand-eye-edge" cx="124" cy="104" r="25">
+</circle>
+<circle class="ui-brand-eye" cx="76" cy="104" r="20">
+</circle>
+<circle class="ui-brand-eye" cx="124" cy="104" r="20">
+</circle>
+<g class="ui-brand-pupils">
+<circle cx="84" cy="98" r="10">
+</circle>
+<circle cx="132" cy="98" r="10">
+</circle>
+</g>
+</g>
+<rect class="ui-brand-lid" x="26" y="58" width="148" height="22" rx="10">
+</rect>
+<rect class="ui-brand-box" x="32" y="120" width="136" height="52" rx="12">
+</rect>
+</svg>
+<span class="ui-brand-name">podkit</span>
+</a>
+<button type="button" class="ui-side-toggle" data-side-toggle aria-label="Collapse sidebar" aria-keyshortcuts="[" interestfor="side-toggle-tip" data-on:click="$_side = !$_side" data-attr:aria-label="$_side ? 'Expand sidebar' : 'Collapse sidebar'">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="panel-left">
+<use href="/static/icons.svg?v=HASH#panel-left">
+</use>
+</svg>
+</button>
+<div id="side-toggle-tip" popover="hint" class="ui-tip ui-tip-side">
+<span class="ui-when-open">Collapse sidebar</span>
+<span class="ui-when-collapsed">Expand sidebar</span> <kbd class="ui-kbd">[</kbd>
+</div>
+<button type="button" class="ui-side-close" aria-label="Close menu" command="toggle-popover" commandfor="side">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+<div class="ui-side-scroll">
+<section id="side-favs" class="ui-favs" aria-label="Favourites" data-side-target="favourite">
+<ul class="ui-favs-grid">
+<li id="side-fav-application-1" class="ui-side-item ui-fav-item" data-side-item>
+<a href="/teams/1/projects/1/apps/1" class="ui-fav ui-fav-failed" draggable="true" aria-label="storefront, failed" interestfor="side-fav-application-1-tip">
+<span class="ui-tile" data-k="application" aria-hidden="true">S</span>
+<span class="ui-fav-name">storefront</span>
+<span class="ui-fav-mark ui-dot ui-dot-danger" aria-hidden="true">
+</span>
+</a>
+<div id="side-fav-application-1-tip" popover="hint" class="ui-tip ui-tip-side">storefront, failed</div>
+<button id="side-menu-fav-application-1-trigger" type="button" class="ui-side-more ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for storefront" command="toggle-popover" commandfor="side-menu-fav-application-1">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="side-menu-fav-application-1" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="side-menu-fav-application-1-trigger">
+<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+<a href="/teams/1/projects/1/apps/1/logs" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
+<use href="/static/icons.svg?v=HASH#scroll-text">
+</use>
+</svg>Logs</a>
+<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/side/favourite?ref=application:1&amp;on=false&amp;at=%2Fteams%2F1%2Fprojects&amp;p=2')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="star">
+<use href="/static/icons.svg?v=HASH#star">
+</use>
+</svg>Remove from favourites</button>
+</div>
+</div>
+</li>
+</ul>
+</section>
+<nav id="side-places" class="ui-nav" aria-label="Primary">
+<ul class="ui-nav-list">
+<li>
+<a href="/teams/1/projects" class="ui-nav-link" aria-current="page" interestfor="nav-tip-0">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layout-grid">
+<use href="/static/icons.svg?v=HASH#layout-grid">
+</use>
+</svg>
+<span class="ui-nav-label">Projects</span>
+</a>
+<div id="nav-tip-0" popover="hint" class="ui-tip ui-tip-side">Projects</div>
+</li>
+<li>
+<a href="/teams/1/servers" class="ui-nav-link" interestfor="nav-tip-1">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+<span class="ui-nav-label">Servers</span>
+<span class="ui-side-badge">2<span class="ui-visually-hidden"> need attention</span>
+</span>
+</a>
+<div id="nav-tip-1" popover="hint" class="ui-tip ui-tip-side">Servers</div>
+</li>
+<li>
+<a href="/teams/1/models" class="ui-nav-link" interestfor="nav-tip-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="brain">
+<use href="/static/icons.svg?v=HASH#brain">
+</use>
+</svg>
+<span class="ui-nav-label">Models</span>
+</a>
+<div id="nav-tip-2" popover="hint" class="ui-tip ui-tip-side">Models</div>
+</li>
+<li>
+<a href="/teams/1/templates" class="ui-nav-link" interestfor="nav-tip-3">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
+<use href="/static/icons.svg?v=HASH#package">
+</use>
+</svg>
+<span class="ui-nav-label">Templates</span>
+</a>
+<div id="nav-tip-3" popover="hint" class="ui-tip ui-tip-side">Templates</div>
+</li>
+<li>
+<a href="/teams/1/sandboxes" class="ui-nav-link" interestfor="nav-tip-4">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>
+<span class="ui-nav-label">Sandboxes</span>
+</a>
+<div id="nav-tip-4" popover="hint" class="ui-tip ui-tip-side">Sandboxes</div>
+</li>
+<li>
+<a class="ui-nav-link ui-rail-only" href="/teams/1/logs" interestfor="nav-tip-5">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="ui-visually-hidden">Monitoring</span>
+</a>
+<div id="nav-tip-5" popover="hint" class="ui-tip ui-tip-side">Monitoring</div>
+<details class="ui-place-group" data-preserve-attr="open">
+<summary class="ui-nav-link">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="ui-nav-label">Monitoring</span>
+<span class="ui-place-chev">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-right">
+<use href="/static/icons.svg?v=HASH#chevron-right">
+</use>
+</svg>
+</span>
+</summary>
+<ul class="ui-nav-sub">
+<li>
+<a href="/teams/1/logs" class="ui-nav-link">
+<span class="ui-nav-label">Logs</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/uptime" class="ui-nav-link">
+<span class="ui-nav-label">Uptime</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/cron" class="ui-nav-link">
+<span class="ui-nav-label">Scheduled jobs</span>
+</a>
+</li>
+</ul>
+</details>
+</li>
+</ul>
+</nav>
+<div id="side-project" class="ui-side-projectbox">
+<nav class="ui-side-project" aria-label="Project Blog">
+<div class="ui-side-project-row" data-side-target="loose">
+<a href="/teams/1/projects/2" class="ui-nav-link ui-side-project-name">
+<span class="ui-nav-label">Blog</span>
+</a>
+<button type="button" class="ui-side-more" aria-label="New folder" title="New folder" command="toggle-popover" commandfor="side-folder-new">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="folder-plus">
+<use href="/static/icons.svg?v=HASH#folder-plus">
+</use>
+</svg>
+</button>
+</div>
+<div id="side-folder-new" popover class="ui-side-form">
+<form data-on:submit="evt.preventDefault(); @post('/teams/1/side/folder?project=2&amp;at=%2Fteams%2F1%2Fprojects&amp;p=2', {contentType: 'form'}); el.closest('[popover]').hidePopover()">
+<label for="side-folder-new-name">New folder</label>
+<input id="side-folder-new-name" name="name" type="text" value="New folder" required maxlength="40" autocomplete="off" autofocus>
+<button type="submit" class="ui-button ui-button-secondary ui-button-sm">Save</button>
+</form>
+</div>
+<ul class="ui-nav-list" aria-label="Resources in Blog">
+</ul>
+</nav>
+<section aria-label="Recent">
+<div class="ui-recent-head">
+<h2>Recent</h2>
+<button type="button" data-on:click="@post('/teams/1/side/recents/clear?at=%2Fteams%2F1%2Fprojects&amp;p=2')" aria-label="Clear recent">Clear</button>
+</div>
+<ul class="ui-nav-list">
+<li id="side-row-recent-application-1" class="ui-side-item" data-side-item>
+<a href="/teams/1/projects/1/apps/1" class="ui-nav-link ui-side-res" draggable="true">
+<span class="ui-tile" data-k="application" aria-hidden="true">S</span>
+<span class="ui-nav-label">storefront</span>
+<span class="ui-side-state ui-side-failed">
+<span class="ui-dot ui-dot-danger" aria-hidden="true">
+</span>
+<span class="ui-side-word">Failed</span>
+</span>
+</a>
+<button id="side-menu-recent-application-1-trigger" type="button" class="ui-side-more ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for storefront" command="toggle-popover" commandfor="side-menu-recent-application-1">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="side-menu-recent-application-1" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="side-menu-recent-application-1-trigger">
+<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
+<use href="/static/icons.svg?v=HASH#rocket">
+</use>
+</svg>Deploy</button>
+<a href="/teams/1/projects/1/apps/1/logs" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
+<use href="/static/icons.svg?v=HASH#scroll-text">
+</use>
+</svg>Logs</a>
+<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/side/favourite?ref=application:1&amp;on=false&amp;at=%2Fteams%2F1%2Fprojects&amp;p=2')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="star">
+<use href="/static/icons.svg?v=HASH#star">
+</use>
+</svg>Remove from favourites</button>
+</div>
+</div>
+</li>
+</ul>
+</section>
+</div>
+</div>
+<div class="ui-chrome-foot">
+<div id="side-card" class="ui-side-card">
+<div class="ui-deploy" role="status">
+<p class="ui-deploy-title">
+<a href="/teams/1/projects/1/apps/3/deployments/4">Deploying preview</a>
+</p>
+<span class="ui-deploy-steps" aria-hidden="true">
+<span class="ui-deploy-step ui-deploy-step-now">
+</span>
+<span class="ui-deploy-step">
+</span>
+<span class="ui-deploy-step">
+</span>
+<span class="ui-deploy-step">
+</span>
+</span>
+<p class="ui-deploy-text">Waiting to start, step 1 of 4</p>
+</div>
+</div>
+<div class="ui-side-foot">
+<button id="side-user-menu-trigger" type="button" class="ui-user-trigger ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu for alice, in team alice" command="toggle-popover" commandfor="side-user-menu">
+<span class="ui-avatar ui-avatar-pic-host" data-h="1" role="img" aria-label="alice">A</span>
+</button>
+<div id="side-user-menu" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="side-user-menu-trigger">
+<div class="ui-menu-label">alice</div>
+<div class="ui-menu-label">Teams</div>
+<a href="/teams/1/projects" class="ui-menu-item" aria-current="true">
+<span class="ui-team-mark ui-team-mark-sm ui-avatar-pic-host" aria-hidden="true">A</span>
+<span class="ui-menu-grow">alice</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</a>
+<a href="/teams/4/projects" class="ui-menu-item">
+<span class="ui-team-mark ui-team-mark-sm ui-avatar-pic-host" aria-hidden="true">E</span>
+<span class="ui-menu-grow">empty</span>
+</a>
+<hr>
+<a href="/teams/new" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>New team</a>
+<a href="/teams/1/settings" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="settings">
+<use href="/static/icons.svg?v=HASH#settings">
+</use>
+</svg>Team settings</a>
+<hr>
+<a href="/teams/1/account" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="user">
+<use href="/static/icons.svg?v=HASH#user">
+</use>
+</svg>Profile</a>
+<hr>
+<div class="ui-menu-label">Theme</div>
+<form method="post" action="/theme" class="contents">
+<button type="submit" name="theme" value="system" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="monitor">
+<use href="/static/icons.svg?v=HASH#monitor">
+</use>
+</svg>
+<span class="ui-menu-grow">System</span>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</button>
+<button type="submit" name="theme" value="light" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="sun">
+<use href="/static/icons.svg?v=HASH#sun">
+</use>
+</svg>
+<span class="ui-menu-grow">Light</span>
+</button>
+<button type="submit" name="theme" value="dark" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="moon">
+<use href="/static/icons.svg?v=HASH#moon">
+</use>
+</svg>
+<span class="ui-menu-grow">Dark</span>
+</button>
+</form>
+<hr>
+<form method="post" action="/logout" class="contents">
+<button type="submit" class="ui-menu-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="log-out">
+<use href="/static/icons.svg?v=HASH#log-out">
+</use>
+</svg>
+<span class="ui-menu-grow">Sign out</span>
+</button>
+</form>
+</div>
+</div>
+<ul id="side-letters" class="ui-side-letters" aria-label="Projects">
+<li>
+<a class="ui-side-letter" href="/teams/1/projects/2" title="Blog" aria-label="Blog" aria-current="true">bl</a>
+</li>
+<li>
+<a class="ui-side-letter" href="/teams/1/projects/1" title="Shop, something failed" aria-label="Shop, something failed">sh<span class="ui-dot ui-dot-danger ui-side-letter-mark" aria-hidden="true">
+</span>
+</a>
+</li>
+<li>
+<a class="ui-side-letter ui-side-new" href="/teams/1/projects?new" aria-label="New project" title="New project">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>
+</a>
+</li>
+</ul>
+<a class="ui-icon-btn ui-side-settings" href="/teams/1/settings" aria-label="Settings" title="Settings">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="sliders-horizontal">
+<use href="/static/icons.svg?v=HASH#sliders-horizontal">
+</use>
+</svg>
+</a>
+</div>
+</div>
+</aside>
+<div class="ui-shell-main">
+<header class="ui-bar ui-vt-header">
+<a class="ui-bar-back" href="/teams/1/projects" aria-label="alice projects">
+<span class="ui-team-mark ui-avatar-pic-host" aria-hidden="true">A</span>
+</a>
+<p class="ui-bar-title" aria-hidden="true">Projects</p>
+<button type="button" class="ui-search" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<span class="ui-search-label">Search apps, logs, settings</span>
+<span class="ui-search-kbd" aria-hidden="true">
+<kbd class="ui-kbd">Ctrl K</kbd>
+</span>
+</button>
+<div class="ui-bar-actions">
+<a href="/teams/1/notifications" class="ui-icon-btn ui-bell" aria-label="Notifications, 1 unread">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="bell">
+<use href="/static/icons.svg?v=HASH#bell">
+</use>
+</svg>
+<span class="ui-bell-dot" aria-hidden="true">
+</span>
+</a>
+<button type="button" class="ui-icon-btn ui-bar-menu" aria-label="Menu" command="toggle-popover" commandfor="side">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="menu">
+<use href="/static/icons.svg?v=HASH#menu">
+</use>
+</svg>
+</button>
+</div>
+</header>
+<div id="side-phone" class="ui-side-phone">
+<nav class="ui-phone-places" aria-label="Places">
+<a class="ui-pill" href="/teams/1/projects" aria-current="page">Projects</a>
+<a class="ui-pill" href="/teams/1/templates">Templates</a>
+<a class="ui-pill" href="/teams/1/sandboxes">Sandboxes</a>
+</nav>
+<ul class="ui-phone-favs" aria-label="Favourites">
+<li>
+<a href="/teams/1/projects/1/apps/1">storefront<span class="ui-side-state ui-side-failed">
+<span class="ui-dot ui-dot-danger" aria-hidden="true">
+</span>
+<span class="ui-side-word">Failed</span>
+</span>
+</a>
+</li>
+</ul>
+<div class="ui-deploy" role="status">
+<p class="ui-deploy-title">
+<a href="/teams/1/projects/1/apps/3/deployments/4">Deploying preview</a>
+</p>
+<span class="ui-deploy-steps" aria-hidden="true">
+<span class="ui-deploy-step ui-deploy-step-now">
+</span>
+<span class="ui-deploy-step">
+</span>
+<span class="ui-deploy-step">
+</span>
+<span class="ui-deploy-step">
+</span>
+</span>
+<p class="ui-deploy-text">Waiting to start, step 1 of 4</p>
+</div>
+</div>
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-wide ui-proj-page" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;name&quot;:&quot;&quot;,&quot;q&quot;:&quot;&quot;,&quot;slug&quot;:&quot;&quot;,&quot;sort&quot;:&quot;recent&quot;,&quot;target&quot;:&quot;&quot;,&quot;targetName&quot;:&quot;&quot;,&quot;targetSlug&quot;:&quot;&quot;}">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Projects</h1>
+<p class="ui-lede">Each project holds environments, and each environment its apps, databases, models and volumes.</p>
+</div>
+<div class="ui-page-actions">
+<a class="ui-button ui-button-outline" href="/teams/1/import">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Import</a>
+<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="project-create" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('project-create').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>New project</button>
+</div>
+</header>
+<section class="ui-card ui-attn" aria-labelledby="attention-title">
+<h2 id="attention-title" class="ui-card-title">Needs attention</h2>
+<ul>
+<li>
+<span class="ui-dot ui-dot-danger" aria-hidden="true">
+</span>
+<p>
+<b>storefront</b> failed <span class="ui-attn-where">in Shop, production</span>
+</p>
+<a class="ui-link" href="/teams/1/projects/1/apps/1/deployments">See why<span class="ui-visually-hidden"> storefront failed</span>
+</a>
+</li>
+<li>
+<span class="ui-dot ui-dot-danger" aria-hidden="true">
+</span>
+<p>
+<b>worker</b> failed <span class="ui-attn-where">in Shop, production</span>
+</p>
+<a class="ui-link" href="/teams/1/projects/1/apps/2/deployments">See why<span class="ui-visually-hidden"> worker failed</span>
+</a>
+</li>
+<li>
+<span class="ui-dot ui-dot-danger" aria-hidden="true">
+</span>
+<p>
+<b>legacy</b> failed <span class="ui-attn-where">in Shop, Staging</span>
+</p>
+<a class="ui-link" href="/teams/1/projects/1/databases/3">Open<span class="ui-visually-hidden"> legacy</span>
+</a>
+</li>
+<li>
+<span class="ui-dot ui-dot-danger" aria-hidden="true">
+</span>
+<p>
+<b>coder</b> failed <span class="ui-attn-where">in Shop, production</span>
+</p>
+<a class="ui-link" href="/teams/1/projects/1/models/2">Open<span class="ui-visually-hidden"> coder</span>
+</a>
+</li>
+<li>
+<span class="ui-dot ui-dot-danger" aria-hidden="true">
+</span>
+<p>
+<b>broken</b> failed <span class="ui-attn-where">in Shop, production</span>
+</p>
+<a class="ui-link" href="/teams/1/projects/1/stacks/2">Open<span class="ui-visually-hidden"> broken</span>
+</a>
+</li>
+<li>
+<span class="ui-dot ui-dot-danger" aria-hidden="true">
+</span>
+<p>2 servers do not answer</p>
+<a class="ui-link" href="/teams/1/servers">Open servers</a>
+</li>
+</ul>
+</section>
+<form method="get" action="/teams/1/projects" role="search" class="ui-res-filter" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/grid')">
+<div class="ui-res-search">
+<span class="ui-res-search-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+</span>
+<input type="search" name="q" value="" class="ui-field" autocomplete="off" aria-label="Filter projects" placeholder="Filter projects" data-bind:q data-on:input__debounce.150ms="@get('/teams/1/projects/grid')">
+</div>
+<select name="sort" class="ui-field ui-select ui-proj-sort" aria-label="Sort projects" data-bind:sort data-on:change="@get('/teams/1/projects/grid')">
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="recent" selected>Recently deployed</option>
+<option value="name">Name</option>
+</select>
+<noscript>
+<button type="submit" class="ui-button ui-button-outline">Filter</button>
+</noscript>
+</form>
+<div id="project-grid">
+<div class="ui-proj-grid ui-reveal">
+<div class="ui-proj-cell" style="--i:0">
+<article class="ui-card ui-link-card ui-proj" data-project="1">
+<div class="ui-proj-head">
+<div class="ui-proj-title">
+<h2 class="ui-proj-name">
+<a href="/teams/1/projects/1/production" class="ui-link-card-link">Shop</a>
+</h2>
+<p class="ui-proj-slug">shop</p>
+</div>
+<div class="ui-card-menu">
+<button id="project-menu-1-trigger" type="button" class="ui-button ui-button-ghost ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for Shop" command="toggle-popover" commandfor="project-menu-1">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="project-menu-1" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="project-menu-1-trigger">
+<div class="ui-menu-label">Project</div>
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="project-rename" data-id="1" data-name="Shop" data-on:click="$target = el.dataset.id; $name = el.dataset.name; $_error = ''; el.commandForElement || document.getElementById('project-rename').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="pencil">
+<use href="/static/icons.svg?v=HASH#pencil">
+</use>
+</svg>Rename</button>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="project-delete" data-id="1" data-slug="shop" data-on:click="$target = el.dataset.id; $targetSlug = el.dataset.slug; $confirm = ''; $_error = ''; el.commandForElement || document.getElementById('project-delete').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="monogram" data-h="1">St</span>
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="monogram" data-h="1">Wo</span>
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="monogram" data-h="3">Pr</span>
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="monogram" data-h="4">To</span>
+<span class="ui-logo ui-logo-sm" aria-hidden="true" data-logo="postgresql" data-tint="blue">Pg</span>
+<span class="text-xs font-medium text-muted-foreground">+6</span>
+<span class="sr-only">Contains storefront, worker, preview, tools, orders, cache, legacy, assistant, coder, observability, broken</span>
+</div>
+<ul class="ui-proj-envs" aria-label="Environments">
+<li class="ui-tag ui-tag-neutral">production</li>
+<li class="ui-tag ui-tag-neutral">Staging</li>
+</ul>
+<div class="ui-proj-foot">
+<span>11 resources · 5 failed · 1 deploying</span>
+<span>Failed <time datetime="DATE" title="DATE">WHEN</time>
+</span>
+</div>
+</article>
+</div>
+<div class="ui-proj-cell" style="--i:1">
+<article class="ui-card ui-link-card ui-proj" data-project="2">
+<div class="ui-proj-head">
+<div class="ui-proj-title">
+<h2 class="ui-proj-name">
+<a href="/teams/1/projects/2/production" class="ui-link-card-link">Blog</a>
+</h2>
+<p class="ui-proj-slug">blog</p>
+</div>
+<div class="ui-card-menu">
+<button id="project-menu-2-trigger" type="button" class="ui-button ui-button-ghost ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for Blog" command="toggle-popover" commandfor="project-menu-2">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="project-menu-2" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="project-menu-2-trigger">
+<div class="ui-menu-label">Project</div>
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="project-rename" data-id="2" data-name="Blog" data-on:click="$target = el.dataset.id; $name = el.dataset.name; $_error = ''; el.commandForElement || document.getElementById('project-rename').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="pencil">
+<use href="/static/icons.svg?v=HASH#pencil">
+</use>
+</svg>Rename</button>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="project-delete" data-id="2" data-slug="blog" data-on:click="$target = el.dataset.id; $targetSlug = el.dataset.slug; $confirm = ''; $_error = ''; el.commandForElement || document.getElementById('project-delete').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+</div>
+</div>
+<ul class="ui-proj-envs" aria-label="Environments">
+<li class="ui-tag ui-tag-neutral">production</li>
+</ul>
+<div class="ui-proj-foot">
+<span>No resources yet</span>
+<span>Never deployed</span>
+</div>
+</article>
+</div>
+</div>
+</div>
+<dialog id="project-create" class="ui-dialog" closedby="any" aria-labelledby="project-create-title" aria-describedby="project-create-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="project-create-title" class="ui-dialog-title">New project</h2>
+<p id="project-create-description" class="ui-dialog-desc">A project groups the applications, databases and models that belong together.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="project-create-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects')">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="e.g. Web shop" data-bind:name data-on:input="$slug = $name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)">
+</label>
+<label class="ui-label">Slug<input class="ui-field font-mono" type="text" required maxlength="60" autocomplete="off" placeholder="e.g. web-shop" data-bind:slug>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="project-create-form" class="ui-button ui-button-default" data-busy-label="Creating…" data-indicator:_busy data-attr:disabled="$_busy">Create project</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="project-rename" class="ui-dialog" closedby="any" aria-labelledby="project-rename-title" aria-describedby="project-rename-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="project-rename-title" class="ui-dialog-title">Rename project</h2>
+<p id="project-rename-description" class="ui-dialog-desc">The slug and the links to the project stay the same.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="project-rename-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/rename')">
+<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus data-bind:name>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="project-rename-form" class="ui-button ui-button-default" data-busy-label="Saving…" data-indicator:_busy data-attr:disabled="$_busy">Save name</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="project-delete" class="ui-dialog" closedby="any" aria-labelledby="project-delete-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="project-delete-title" class="ui-dialog-title">Delete project</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<form id="project-delete-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/delete')">
+<p>Only an empty project can be deleted: remove its applications, databases, models and stacks first. Type <strong class="font-mono" data-text="$targetSlug">
+</strong> to confirm.</p>
+<input class="ui-field" type="text" autocomplete="off" aria-label="Project slug" data-bind:confirm>
+<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="submit" form="project-delete-form" class="ui-button ui-button-danger" data-busy-label="Deleting…" data-indicator:_busy data-attr:disabled="$_busy">Delete project</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</main>
+</div>
+<div id="side-poll" hidden>
+<span id="side-poll-fast" data-on-interval__duration.3s="document.hidden || document.documentElement.dataset.sideDrag || document.querySelector('#side :popover-open') || @get('/teams/1/side?at=%2Fteams%2F1%2Fprojects&amp;p=2')" data-on:visibilitychange__window="document.hidden || document.documentElement.dataset.sideDrag || document.querySelector('#side :popover-open') || @get('/teams/1/side?at=%2Fteams%2F1%2Fprojects&amp;p=2')">
+</span>
+</div>
+<nav class="ui-tabbar" aria-label="Tabs">
+<ul class="ui-nav-list">
+<li>
+<a href="/teams/1/projects" class="ui-nav-link" aria-current="page">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layout-grid">
+<use href="/static/icons.svg?v=HASH#layout-grid">
+</use>
+</svg>
+<span class="ui-nav-label">Projects</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/servers" class="ui-nav-link">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+<span class="ui-nav-label">Servers</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/models" class="ui-nav-link">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="brain">
+<use href="/static/icons.svg?v=HASH#brain">
+</use>
+</svg>
+<span class="ui-nav-label">Models</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/logs" class="ui-nav-link">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="ui-nav-label">Monitoring</span>
+</a>
+</li>
+<li>
+<a href="/teams/1/settings" class="ui-nav-link">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="sliders-horizontal">
+<use href="/static/icons.svg?v=HASH#sliders-horizontal">
+</use>
+</svg>
+<span class="ui-nav-label">Settings</span>
+</a>
+</li>
+</ul>
+</nav>
+<dialog id="palette" class="ui-dialog ui-palette" closedby="any" aria-label="Search">
+<div class="ui-palette-bar">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<input type="text" role="combobox" autofocus data-palette-input aria-label="Search projects, resources, pages and actions" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" aria-activedescendant="palette-opt-0" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Search projects, resources and actions…" class="ui-palette-input" data-on:input__debounce.150ms="@get('/teams/1/search?q=' + encodeURIComponent(el.value))">
+<form method="dialog">
+<button class="ui-palette-close" aria-label="Close search">
+<span class="hidden sm:inline" aria-hidden="true">
+<kbd class="ui-kbd">Esc</kbd>
+</span>
+<span class="sm:hidden">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</span>
+</button>
+</form>
+</div>
+<div id="palette-list" role="listbox" aria-label="Results" class="ui-palette-list" data-palette-list>
+<div role="group" aria-label="Pages and actions">
+<div class="ui-palette-heading" aria-hidden="true">Pages and actions</div>
+<a id="palette-opt-0" href="/teams/1/projects" role="option" aria-selected="true" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layout-grid">
+<use href="/static/icons.svg?v=HASH#layout-grid">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Projects</span>
+</span>
+</a>
+<a id="palette-opt-1" href="/teams/1/servers" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Servers</span>
+</span>
+</a>
+<a id="palette-opt-2" href="/teams/1/models" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="brain">
+<use href="/static/icons.svg?v=HASH#brain">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Models</span>
+</span>
+</a>
+<a id="palette-opt-3" href="/teams/1/templates" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
+<use href="/static/icons.svg?v=HASH#package">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Templates</span>
+</span>
+</a>
+<a id="palette-opt-4" href="/teams/1/sandboxes" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Sandboxes</span>
+</span>
+</a>
+<a id="palette-opt-5" href="/teams/1/logs" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
+<use href="/static/icons.svg?v=HASH#scroll-text">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Logs</span>
+</span>
+</a>
+<a id="palette-opt-6" href="/teams/1/uptime" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
+<use href="/static/icons.svg?v=HASH#globe">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Uptime</span>
+</span>
+</a>
+<a id="palette-opt-7" href="/teams/1/cron" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Scheduled jobs</span>
+</span>
+</a>
+<a id="palette-opt-8" href="/teams/1/infrastructure" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Overview</span>
+</span>
+</a>
+<a id="palette-opt-9" href="/teams/1/infrastructure/networks" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
+<use href="/static/icons.svg?v=HASH#network">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Networks</span>
+</span>
+</a>
+<a id="palette-opt-10" href="/teams/1/infrastructure/firewall" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Firewall</span>
+</span>
+</a>
+<a id="palette-opt-11" href="/teams/1/settings" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="settings">
+<use href="/static/icons.svg?v=HASH#settings">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">General</span>
+<span class="ui-palette-detail truncate">Settings · Team</span>
+</span>
+</a>
+<a id="palette-opt-12" href="/teams/1/members" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="users">
+<use href="/static/icons.svg?v=HASH#users">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Members</span>
+<span class="ui-palette-detail truncate">Settings · Team</span>
+</span>
+</a>
+<a id="palette-opt-13" href="/teams/1/settings/policies" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Policies</span>
+<span class="ui-palette-detail truncate">Settings · Team</span>
+</span>
+</a>
+<a id="palette-opt-14" href="/teams/1/settings/authentication" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="lock">
+<use href="/static/icons.svg?v=HASH#lock">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Single sign-on</span>
+<span class="ui-palette-detail truncate">Settings · Team</span>
+</span>
+</a>
+<a id="palette-opt-15" href="/teams/1/settings/api-tokens" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">API tokens</span>
+<span class="ui-palette-detail truncate">Settings · Team</span>
+</span>
+</a>
+<a id="palette-opt-16" href="/teams/1/settings/secret-providers" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Secret providers</span>
+<span class="ui-palette-detail truncate">Settings · Team</span>
+</span>
+</a>
+<a id="palette-opt-17" href="/teams/1/settings/roles" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Roles</span>
+<span class="ui-palette-detail truncate">Settings · Team</span>
+</span>
+</a>
+<a id="palette-opt-18" href="/teams/1/settings/registration" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Registration</span>
+<span class="ui-palette-detail truncate">Settings · Team</span>
+</span>
+</a>
+<a id="palette-opt-19" href="/teams/1/settings/shared-variables" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Shared variables</span>
+<span class="ui-palette-detail truncate">Settings · Team</span>
+</span>
+</a>
+<a id="palette-opt-20" href="/teams/1/settings/usage" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Usage &amp; limits</span>
+<span class="ui-palette-detail truncate">Settings · Team</span>
+</span>
+</a>
+<a id="palette-opt-21" href="/teams/1/settings/audit" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="history">
+<use href="/static/icons.svg?v=HASH#history">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Audit log</span>
+<span class="ui-palette-detail truncate">Settings · Team</span>
+</span>
+</a>
+<a id="palette-opt-22" href="/teams/1/git-providers" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Git providers</span>
+<span class="ui-palette-detail truncate">Settings · Connections</span>
+</span>
+</a>
+<a id="palette-opt-23" href="/teams/1/registries" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="container">
+<use href="/static/icons.svg?v=HASH#container">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Registries</span>
+<span class="ui-palette-detail truncate">Settings · Connections</span>
+</span>
+</a>
+<a id="palette-opt-24" href="/teams/1/keys" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Keys</span>
+<span class="ui-palette-detail truncate">Settings · Connections</span>
+</span>
+</a>
+<a id="palette-opt-25" href="/teams/1/dns-providers" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
+<use href="/static/icons.svg?v=HASH#globe">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">DNS providers</span>
+<span class="ui-palette-detail truncate">Settings · Connections</span>
+</span>
+</a>
+<a id="palette-opt-26" href="/teams/1/backup-targets" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
+<use href="/static/icons.svg?v=HASH#cloud">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">S3 destinations</span>
+<span class="ui-palette-detail truncate">Settings · Connections</span>
+</span>
+</a>
+<a id="palette-opt-27" href="/teams/1/volume-sources" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Volume sources</span>
+<span class="ui-palette-detail truncate">Settings · Connections</span>
+</span>
+</a>
+<a id="palette-opt-28" href="/teams/1/settings/notifications" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="bell">
+<use href="/static/icons.svg?v=HASH#bell">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Notifications</span>
+<span class="ui-palette-detail truncate">Settings · Connections</span>
+</span>
+</a>
+<a id="palette-opt-29" href="/teams/1/cloudflare" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
+<use href="/static/icons.svg?v=HASH#cloud">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Cloudflare</span>
+<span class="ui-palette-detail truncate">Settings · Connections</span>
+</span>
+</a>
+<a id="palette-opt-30" href="/teams/1/settings/tailscale" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
+<use href="/static/icons.svg?v=HASH#network">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Tailscale</span>
+<span class="ui-palette-detail truncate">Settings · Connections</span>
+</span>
+</a>
+<a id="palette-opt-31" href="/teams/1/models/settings" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Hugging Face token</span>
+<span class="ui-palette-detail truncate">Settings · Connections</span>
+</span>
+</a>
+<a id="palette-opt-32" href="/teams/1/settings/administration" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Administration</span>
+<span class="ui-palette-detail truncate">Settings · This podkit</span>
+</span>
+</a>
+<a id="palette-opt-33" href="/teams/1/security" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Security</span>
+<span class="ui-palette-detail truncate">Settings · This podkit</span>
+</span>
+</a>
+<a id="palette-opt-34" href="/teams/1/import" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">As code</span>
+<span class="ui-palette-detail truncate">Settings · This podkit</span>
+</span>
+</a>
+<a id="palette-opt-35" href="/teams/1/settings/import" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="upload">
+<use href="/static/icons.svg?v=HASH#upload">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Import</span>
+<span class="ui-palette-detail truncate">Settings · This podkit</span>
+</span>
+</a>
+<a id="palette-opt-36" href="/teams/1/settings/builds" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="wrench">
+<use href="/static/icons.svg?v=HASH#wrench">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Builds</span>
+<span class="ui-palette-detail truncate">Settings · This podkit</span>
+</span>
+</a>
+<a id="palette-opt-37" href="/teams/1/account" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="user">
+<use href="/static/icons.svg?v=HASH#user">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Profile</span>
+<span class="ui-palette-detail truncate">Settings · You</span>
+</span>
+</a>
+<a id="palette-opt-38" href="/teams/1/account/security" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="lock">
+<use href="/static/icons.svg?v=HASH#lock">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Sign-in and security</span>
+<span class="ui-palette-detail truncate">Settings · You</span>
+</span>
+</a>
+<a id="palette-opt-39" href="/teams/1/settings/appearance" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="sun">
+<use href="/static/icons.svg?v=HASH#sun">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Appearance</span>
+<span class="ui-palette-detail truncate">Settings · You</span>
+</span>
+</a>
+<a id="palette-opt-40" href="/teams/1/projects" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Create project</span>
+</span>
+</a>
+<a id="palette-opt-41" href="/teams/1/servers" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Add server</span>
+</span>
+</a>
+<a id="palette-opt-42" href="/teams/1/backup-targets" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Add S3 destination</span>
+</span>
+</a>
+<a id="palette-opt-43" href="/teams/1/models/catalog" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
+<use href="/static/icons.svg?v=HASH#search">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Find a model in the catalog</span>
+</span>
+</a>
+<a id="palette-opt-44" href="/teams/new" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>
+<span class="ui-palette-text">
+<span class="ui-palette-name truncate">Create team</span>
+</span>
+</a>
+</div>
+</div>
+<div class="ui-palette-foot" aria-hidden="true">
+<span>
+<kbd class="ui-kbd">↑</kbd>
+<kbd class="ui-kbd">↓</kbd> move</span>
+<span>
+<kbd class="ui-kbd">↵</kbd> open</span>
+<span>
+<kbd class="ui-kbd">Esc</kbd> close</span>
+</div>
+</dialog>
+<dialog id="discard-confirm" class="ui-dialog" closedby="any" aria-labelledby="discard-confirm-title" aria-describedby="discard-confirm-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="discard-confirm-title" class="ui-dialog-title">Discard changes?</h2>
+<p id="discard-confirm-description" class="ui-dialog-desc">What you changed has not been saved.</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button value="keep" class="ui-button ui-button-outline" autofocus>Keep editing</button>
+</form>
+<form method="dialog">
+<button value="discard" class="ui-button ui-button-danger-solid">Discard</button>
+</form>
+</div>
+</dialog>
+</div>
+<section id="toasts" aria-label="Notifications" aria-live="polite" class="ui-toasts">
+</section>
+</body>
+</html>

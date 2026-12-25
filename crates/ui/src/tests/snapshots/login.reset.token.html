@@ -1,0 +1,130 @@
+<main id="main" class="ui-auth" data-signals="{password: '', confirm: '', _error: '', _done: false}">
+<div class="ui-auth-aside">
+<a class="ui-brand" href="/" data-on:mouseenter="el.classList.add('ui-brand-play')" data-on:animationend="el.classList.remove('ui-brand-play')">
+<svg class="ui-brand-mark" viewBox="0 9 200 200" aria-hidden="true" focusable="false">
+<g class="ui-brand-eyes">
+<circle class="ui-brand-eye-edge" cx="76" cy="104" r="25">
+</circle>
+<circle class="ui-brand-eye-edge" cx="124" cy="104" r="25">
+</circle>
+<circle class="ui-brand-eye" cx="76" cy="104" r="20">
+</circle>
+<circle class="ui-brand-eye" cx="124" cy="104" r="20">
+</circle>
+<g class="ui-brand-pupils">
+<circle cx="84" cy="98" r="10">
+</circle>
+<circle cx="132" cy="98" r="10">
+</circle>
+</g>
+</g>
+<rect class="ui-brand-lid" x="26" y="58" width="148" height="22" rx="10">
+</rect>
+<rect class="ui-brand-box" x="32" y="120" width="136" height="52" rx="12">
+</rect>
+</svg>
+<span class="ui-brand-name">podkit</span>
+</a>
+<div class="ui-auth-pitch">
+<p class="ui-auth-claim">Your apps, on your own servers, on Podman.</p>
+<p>A small PaaS for homelabs and small servers. The control plane idles at about 13 MB.</p>
+</div>
+<p class="ui-auth-by">podkit VERSION · by podoes · AGPL</p>
+</div>
+<div class="ui-auth-side">
+<section class="ui-auth-card" aria-labelledby="auth-t">
+<div class="ui-auth-head">
+<h1 id="auth-t">Choose a new password</h1>
+<p class="ui-lede">For alice@example.com. You will be signed out everywhere.</p>
+</div>
+<form class="ui-auth-form" data-show="!$_done" data-on:submit="evt.preventDefault(); @post(window.location.pathname)">
+<div class="ui-field-group">
+<label class="ui-label" for="rp-pw">New password</label>
+<div class="ui-pw">
+<input id="rp-pw" class="ui-field" type="password" autocomplete="new-password" required autofocus minlength="8" data-bind:password>
+<button type="button" class="ui-pw-btn" aria-label="Show password" aria-pressed="false" data-on:click="const i = el.previousElementSibling; const show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.setAttribute('aria-pressed', show); el.setAttribute('aria-label', show ? 'Hide password' : 'Show password')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
+<use href="/static/icons.svg?v=HASH#eye">
+</use>
+</svg>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye-off">
+<use href="/static/icons.svg?v=HASH#eye-off">
+</use>
+</svg>
+</button>
+</div>
+<p class="ui-hint">At least 8 characters. A passphrase works well.</p>
+</div>
+<div class="ui-strength">
+<div class="ui-strength-head">
+<span>Strength</span>
+<output aria-live="polite" data-text="['', 'Too short', 'Fair', 'Good', 'Strong'][($password.length &lt; 8 ? ($password ? 1 : 0) : 2 + ($password.length &gt;= 12) + ($password.length &gt;= 16))]">
+</output>
+</div>
+<div class="ui-strength-track" aria-hidden="true">
+<span class="ui-strength-fill" style="width: 0%" data-style:width="(($password.length &lt; 8 ? ($password ? 1 : 0) : 2 + ($password.length &gt;= 12) + ($password.length &gt;= 16))) * 25 + '%'">
+</span>
+</div>
+</div>
+<div class="ui-field-group">
+<label class="ui-label" for="rp-confirm">Repeat it</label>
+<div class="ui-pw">
+<input id="rp-confirm" class="ui-field" type="password" autocomplete="new-password" required minlength="8" data-bind:confirm>
+<button type="button" class="ui-pw-btn" aria-label="Show password" aria-pressed="false" data-on:click="const i = el.previousElementSibling; const show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.setAttribute('aria-pressed', show); el.setAttribute('aria-label', show ? 'Hide password' : 'Show password')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
+<use href="/static/icons.svg?v=HASH#eye">
+</use>
+</svg>
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye-off">
+<use href="/static/icons.svg?v=HASH#eye-off">
+</use>
+</svg>
+</button>
+</div>
+<p class="ui-field-error" role="alert" style="display: none" data-show="$confirm !== '' &amp;&amp; $password !== $confirm">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+<span>The passwords don't match.</span>
+</p>
+</div>
+<div class="ui-banner" role="alert" data-show="$_error" style="display: none">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
+<use href="/static/icons.svg?v=HASH#circle-alert">
+</use>
+</svg>
+<span class="ui-banner-body" data-text="$_error">
+</span>
+</div>
+<button type="submit" class="ui-button ui-button-default ui-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
+<span>Change password</span>
+</button>
+<p class="ui-auth-foot">Two-step verification, if you use it, still applies the next time you sign in. API tokens, passkeys and linked sign-ins are not removed.</p>
+</form>
+<div class="ui-auth-form" data-show="$_done" style="display: none" role="status">
+<p class="ui-lede">Your password is changed and every session was signed out. Sign in with the new one.</p>
+<p class="ui-hint">A reset does not remove API tokens, passkeys or linked identity-provider sign-ins; if you think someone else had access to your account, check Account, Security and the API tokens of each of your teams.</p>
+<a class="ui-button ui-button-default ui-button-lg ui-button-block" href="/login">
+<span>Sign in</span>
+</a>
+</div>
+</section>
+<div class="ui-auth-theme">
+<form method="post" action="/theme" class="contents">
+<button type="submit" name="theme" value="light" class="ui-icon-btn ui-only-dark" aria-label="Switch to the light theme">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="sun">
+<use href="/static/icons.svg?v=HASH#sun">
+</use>
+</svg>
+</button>
+<button type="submit" name="theme" value="dark" class="ui-icon-btn ui-only-light" aria-label="Switch to the dark theme">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="moon">
+<use href="/static/icons.svg?v=HASH#moon">
+</use>
+</svg>
+</button>
+</form>
+</div>
+</div>
+</main>

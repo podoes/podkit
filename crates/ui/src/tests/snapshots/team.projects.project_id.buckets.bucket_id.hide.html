@@ -1,0 +1,144 @@
+event: datastar-patch-elements
+data: elements <div id="bk-vars" class="flex flex-col gap-3">
+<div class="ui-field-group">
+<label for="bk-S3_ENDPOINT" class="ui-label">S3_ENDPOINT</label>
+<div class="ui-copy">
+<input id="bk-S3_ENDPOINT" type="text" class="ui-field" value="http://podkit-bucket-1:3900" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_endpoint" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="bk-S3_BUCKET" class="ui-label">S3_BUCKET</label>
+<div class="ui-copy">
+<input id="bk-S3_BUCKET" type="text" class="ui-field" value="assets" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_bucket" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="bk-S3_REGION" class="ui-label">S3_REGION</label>
+<div class="ui-copy">
+<input id="bk-S3_REGION" type="text" class="ui-field" value="garage" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_region" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<span class="ui-label">S3_ACCESS_KEY_ID</span>
+<span class="ui-mono">••••••••••••••••<span class="ui-visually-hidden"> hidden</span>
+</span>
+</div>
+<div class="ui-field-group">
+<span class="ui-label">S3_SECRET_ACCESS_KEY</span>
+<span class="ui-mono">••••••••••••••••<span class="ui-visually-hidden"> hidden</span>
+</span>
+</div>
+<div class="ui-field-group">
+<label for="bk-S3_FORCE_PATH_STYLE" class="ui-label">S3_FORCE_PATH_STYLE</label>
+<div class="ui-copy">
+<input id="bk-S3_FORCE_PATH_STYLE" type="text" class="ui-field" value="true" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_force_path_style" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<p class="ui-hint">Applications of the environment read these with <code>${{bucket.assets.&lt;NAME&gt;}}</code>, over a Variable link on the canvas. 2 of them are secret.</p>
+<div>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/buckets/1/reveal')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
+<use href="/static/icons.svg?v=HASH#eye">
+</use>
+</svg>Reveal keys</button>
+</div>
+</div>
+
+
+<!-- viewer: 200 -->
+event: datastar-patch-elements
+data: elements <div id="bk-vars" class="flex flex-col gap-3">
+<div class="ui-field-group">
+<label for="bk-S3_ENDPOINT" class="ui-label">S3_ENDPOINT</label>
+<div class="ui-copy">
+<input id="bk-S3_ENDPOINT" type="text" class="ui-field" value="http://podkit-bucket-1:3900" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_endpoint" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="bk-S3_BUCKET" class="ui-label">S3_BUCKET</label>
+<div class="ui-copy">
+<input id="bk-S3_BUCKET" type="text" class="ui-field" value="assets" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_bucket" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<label for="bk-S3_REGION" class="ui-label">S3_REGION</label>
+<div class="ui-copy">
+<input id="bk-S3_REGION" type="text" class="ui-field" value="garage" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_region" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<div class="ui-field-group">
+<span class="ui-label">S3_ACCESS_KEY_ID</span>
+<span class="ui-mono">••••••••••••••••<span class="ui-visually-hidden"> hidden</span>
+</span>
+</div>
+<div class="ui-field-group">
+<span class="ui-label">S3_SECRET_ACCESS_KEY</span>
+<span class="ui-mono">••••••••••••••••<span class="ui-visually-hidden"> hidden</span>
+</span>
+</div>
+<div class="ui-field-group">
+<label for="bk-S3_FORCE_PATH_STYLE" class="ui-label">S3_FORCE_PATH_STYLE</label>
+<div class="ui-copy">
+<input id="bk-S3_FORCE_PATH_STYLE" type="text" class="ui-field" value="true" readonly>
+<button type="button" class="ui-button ui-button-outline" aria-label="Copy s3_force_path_style" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
+<use href="/static/icons.svg?v=HASH#copy">
+</use>
+</svg>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<p class="ui-hint">Applications of the environment read these with <code>${{bucket.assets.&lt;NAME&gt;}}</code>, over a Variable link on the canvas. 2 of them are secret.</p>
+</div>
+
+

@@ -1,0 +1,175 @@
+event: datastar-patch-elements
+data: elements <div id="model-status" class="ui-stack">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="huggingface">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#huggingface">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">AI model · Shop</p>
+<div class="ui-reshead-title">
+<h1>assistant</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>llama.cpp (CPU)</span>
+<span class="ui-head-ref">acme/small-gguf</span>
+<span>1.0 GB</span>
+<span>4096 context</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/models/1/stop')">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="power">
+<use href="/static/icons.svg?v=HASH#power">
+</use>
+</svg>Stop</button>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/models/1/restart')" data-busy-label="Restarting…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Restart</button>
+</div>
+</div>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="model-log-card">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Log</h2>
+<p class="ui-card-sub">The engine's own output.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-2" data-signals="{_live: true, _follow: true}">
+<div class="flex items-center justify-between text-xs text-muted-foreground">
+<span data-text="$_live ? 'Live' : 'Ended'">
+</span>
+<label class="flex cursor-pointer items-center gap-2">
+<input type="checkbox" data-bind:_follow>Auto-scroll</label>
+</div>
+<div class="h-96 overflow-auto rounded-[length:var(--r-md)] border border-border bg-card p-3 font-mono text-xs leading-5 text-card-foreground" data-init="new MutationObserver(() =&gt; { if ($_follow) el.scrollTop = el.scrollHeight }).observe(el, {childList: true, subtree: true})">
+<div id="model-log" data-init="@get('/teams/1/projects/1/models/1/logs')">
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+
+<!-- viewer: 200 -->
+event: datastar-patch-elements
+data: elements <div id="model-status" class="ui-stack">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="huggingface">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#huggingface">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">AI model · Shop</p>
+<div class="ui-reshead-title">
+<h1>assistant</h1>
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Running</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>llama.cpp (CPU)</span>
+<span class="ui-head-ref">acme/small-gguf</span>
+<span>1.0 GB</span>
+<span>4096 context</span>
+</div>
+</div>
+</div>
+</div>
+
+event: datastar-patch-elements
+data: elements <div id="model-log-card">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Log</h2>
+<p class="ui-card-sub">The engine's own output.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="flex flex-col gap-2" data-signals="{_live: true, _follow: true}">
+<div class="flex items-center justify-between text-xs text-muted-foreground">
+<span data-text="$_live ? 'Live' : 'Ended'">
+</span>
+<label class="flex cursor-pointer items-center gap-2">
+<input type="checkbox" data-bind:_follow>Auto-scroll</label>
+</div>
+<div class="h-96 overflow-auto rounded-[length:var(--r-md)] border border-border bg-card p-3 font-mono text-xs leading-5 text-card-foreground" data-init="new MutationObserver(() =&gt; { if ($_follow) el.scrollTop = el.scrollHeight }).observe(el, {childList: true, subtree: true})">
+<div id="model-log" data-init="@get('/teams/1/projects/1/models/1/logs')">
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+
+<!-- model_id 2: 200 -->
+event: datastar-patch-elements
+data: elements <div id="model-status" class="ui-stack">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-logo ui-logo-lg" aria-hidden="true" data-logo="huggingface">
+<svg focusable="false">
+<use href="/static/logos.svg?v=HASH#huggingface">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">AI model · Shop</p>
+<div class="ui-reshead-title">
+<h1>coder</h1>
+<span class="ui-badge" data-status="failed">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Failed</span>
+</span>
+</div>
+<div class="ui-head-sub">
+<span>llama.cpp (CPU)</span>
+<span class="ui-head-ref">acme/small-gguf</span>
+<span>1.0 GB</span>
+<span>8192 context</span>
+</div>
+</div>
+<div class="ui-app-actions">
+<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/models/2/start')" data-busy-label="Starting…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Start</button>
+<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/models/2/restart')" data-busy-label="Restarting…">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
+<use href="/static/icons.svg?v=HASH#refresh-cw">
+</use>
+</svg>Restart</button>
+</div>
+</div>
+<pre class="ui-errbox" role="alert">out of memory</pre>
+</div>
+
+

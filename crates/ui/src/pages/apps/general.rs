@@ -18,6 +18,7 @@ use super::form::{
 	git_token_hint, identity_fields, image_source_fields, load_keys, prefilled_signals,
 	registry_hint,
 };
+use super::header;
 use super::health;
 use super::provider_source::{provider_fields, provider_label};
 use super::replicas;
@@ -90,6 +91,10 @@ fn summary(
 							(fact("Image", &html! { code class="font-mono" { (app.image.as_deref().unwrap_or_default()) } }))
 							(fact("Registry login", &html! { @if app.has_registry_auth { "Stored" } @else { "None" } }))
 						}
+						SourceKind::Upload => {
+							(fact("Source", &html! { "Uploaded with podkit up" }))
+							(fact("Archive", &html! { (header::upload_line(app)) }))
+						}
 						SourceKind::Git => {
 							(fact("Repository", &html! {
 								@if let Some(repo) = &app.git_repo { code class="font-mono break-all" { (repo) } }
@@ -107,7 +112,7 @@ fn summary(
 				}
 			}))
 		}))
-		@if app.source_kind == SourceKind::Git {
+		@if app.source_kind != SourceKind::Image {
 			(card(&html! {
 				(card_section("Build", None, None))
 				(card_content(&html! {
@@ -197,6 +202,10 @@ fn edit_form(
 				@match app.source_kind {
 					SourceKind::Image => {
 						(section("Image", Some("Changes apply on the next deploy."), &image_source_fields(Some(app), registries, team)))
+					}
+					SourceKind::Upload => {
+						(section("Source", Some("Uploaded with podkit up: no webhook, auto-deploy or previews."), &html! { p class="text-sm" { (header::upload_line(app)) } }))
+						(section("Build", None, &build_fields()))
 					}
 					SourceKind::Git if app.git_provider_id.is_some() => {
 						(section("Repository", Some("Changes apply on the next deploy."), &provider_fields(app, provider)))

@@ -1,0 +1,145 @@
+event: datastar-patch-elements
+data: elements <div id="move-body" class="flex flex-col gap-4">
+<dl class="ui-facts ui-facts-row" aria-label="Where it runs">
+<div>
+<dt>Runs on</dt>
+<dd>local</dd>
+</div>
+<div>
+<dt>Volumes</dt>
+<dd>1</dd>
+</div>
+</dl>
+<label class="flex flex-col gap-2 text-sm">Copy the volume data through<select class="ui-field ui-select" data-bind:move_backup>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">Pick a destination</option>
+<option value="1">offsite</option>
+</select>
+<span class="ui-hint">The application is stopped, each volume archived there and restored on the new server, and it is started there.</span>
+</label>
+<ul class="flex flex-col gap-2" aria-label="Servers to move to">
+<li class="flex flex-col gap-2 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex min-w-0 items-center gap-2">
+<span class="text-sm font-medium">edge-fra</span>
+<span class="ui-tag ui-tag-danger">Unreachable</span>
+</div>
+</div>
+<ul class="flex flex-col gap-1" aria-label="Why not edge-fra">
+<li class="text-xs text-destructive">edge-fra is not ready: its agent does not answer. Bootstrap it first.</li>
+<li class="text-xs text-destructive">It is linked to models through the gateway of local. Unlink the models, move it, and link them again.</li>
+<li class="text-xs text-destructive">It is an MCP server or uses one through the gateway of local, which is tied to that server.</li>
+<li class="text-xs text-destructive">It is attached to the network backplane on local, which only exist there. Detach it first.</li>
+</ul>
+</li>
+<li class="flex flex-col gap-2 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex min-w-0 items-center gap-2">
+<span class="text-sm font-medium">new-box</span>
+<span class="ui-tag ui-tag-progress">Pending</span>
+</div>
+</div>
+<ul class="flex flex-col gap-1" aria-label="Why not new-box">
+<li class="text-xs text-destructive">new-box is not ready: its agent does not answer. Bootstrap it first.</li>
+<li class="text-xs text-destructive">It is linked to models through the gateway of local. Unlink the models, move it, and link them again.</li>
+<li class="text-xs text-destructive">It is an MCP server or uses one through the gateway of local, which is tied to that server.</li>
+<li class="text-xs text-destructive">It is attached to the network backplane on local, which only exist there. Detach it first.</li>
+</ul>
+</li>
+</ul>
+</div>
+
+event: datastar-patch-signals
+data: signals {"_action_error":""}
+
+
+<!-- app_id 2: 200 -->
+event: datastar-patch-elements
+data: elements <div id="move-body" class="flex flex-col gap-4">
+<dl class="ui-facts ui-facts-row" aria-label="Where it runs">
+<div>
+<dt>Runs on</dt>
+<dd>local</dd>
+</div>
+<div>
+<dt>Volumes</dt>
+<dd>0</dd>
+</div>
+</dl>
+<ul class="flex flex-col gap-2" aria-label="Servers to move to">
+<li class="flex flex-col gap-2 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex min-w-0 items-center gap-2">
+<span class="text-sm font-medium">edge-fra</span>
+<span class="ui-tag ui-tag-danger">Unreachable</span>
+</div>
+</div>
+<ul class="flex flex-col gap-1" aria-label="Why not edge-fra">
+<li class="text-xs text-destructive">edge-fra is not ready: its agent does not answer. Bootstrap it first.</li>
+</ul>
+</li>
+<li class="flex flex-col gap-2 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex min-w-0 items-center gap-2">
+<span class="text-sm font-medium">new-box</span>
+<span class="ui-tag ui-tag-progress">Pending</span>
+</div>
+</div>
+<ul class="flex flex-col gap-1" aria-label="Why not new-box">
+<li class="text-xs text-destructive">new-box is not ready: its agent does not answer. Bootstrap it first.</li>
+</ul>
+</li>
+</ul>
+</div>
+
+event: datastar-patch-signals
+data: signals {"_action_error":""}
+
+
+<!-- app_id 3: 200 -->
+event: datastar-patch-elements
+data: elements <div id="move-body" class="flex flex-col gap-4">
+<dl class="ui-facts ui-facts-row" aria-label="Where it runs">
+<div>
+<dt>Runs on</dt>
+<dd>edge-fra</dd>
+</div>
+<div>
+<dt>Volumes</dt>
+<dd>0</dd>
+</div>
+</dl>
+<ul class="flex flex-col gap-2" aria-label="Servers to move to">
+<li class="flex flex-col gap-2 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex min-w-0 items-center gap-2">
+<span class="text-sm font-medium">local</span>
+<span class="ui-tag ui-tag-success">Active</span>
+</div>
+</div>
+<ul class="flex flex-col gap-1" aria-label="Why not local">
+<li class="text-xs text-destructive">A deploy of preview is in progress. Move it once the deploy has finished.</li>
+</ul>
+</li>
+<li class="flex flex-col gap-2 rounded-[length:var(--r-md)] border border-border px-4 py-3">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex min-w-0 items-center gap-2">
+<span class="text-sm font-medium">new-box</span>
+<span class="ui-tag ui-tag-progress">Pending</span>
+</div>
+</div>
+<ul class="flex flex-col gap-1" aria-label="Why not new-box">
+<li class="text-xs text-destructive">new-box is not ready: its agent does not answer. Bootstrap it first.</li>
+<li class="text-xs text-destructive">A deploy of preview is in progress. Move it once the deploy has finished.</li>
+</ul>
+</li>
+</ul>
+</div>
+
+event: datastar-patch-signals
+data: signals {"_action_error":""}
+
+

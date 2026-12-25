@@ -1,0 +1,224 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Networks</h1>
+<p class="ui-lede">Resources on a network reach each other by name. Each environment has its own; add shared ones where two need to talk.</p>
+</div>
+<div class="ui-page-actions">
+<button id="team-new-network-trigger" type="button" class="ui-button ui-button-default ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="New network" command="toggle-popover" commandfor="team-new-network">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>New network</button>
+<div id="team-new-network" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="team-new-network-trigger">
+<a href="/teams/1/servers/10/networks" class="ui-menu-item">On edge-fra</a>
+<a href="/teams/1/servers/1/networks" class="ui-menu-item">On local</a>
+<a href="/teams/1/servers/11/networks" class="ui-menu-item">On new-box</a>
+</div>
+</div>
+</div>
+</header>
+<nav aria-label="Infrastructure sections" class="ui-tabs">
+<a href="/teams/1/infrastructure" class="ui-tab">Overview</a>
+<a href="/teams/1/servers" class="ui-tab">Servers</a>
+<a href="/teams/1/infrastructure/networks" class="ui-tab ui-tab-on" aria-current="page">Networks</a>
+<a href="/teams/1/infrastructure/firewall" class="ui-tab">Firewall</a>
+</nav>
+<section class="ui-card" aria-labelledby="networks-title">
+<div class="ui-card-h">
+<h2 id="networks-title" class="ui-card-title">Networks</h2>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="team-networks-caption" id="team-networks">
+<table class="ui-table">
+<caption id="team-networks-caption" class="ui-visually-hidden">Networks of every server</caption>
+<thead>
+<tr>
+<th scope="col">Network</th>
+<th scope="col">Kind</th>
+<th scope="col">Members</th>
+<th scope="col">Server</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="ui-mono" id="server-1">backplane</span>
+</th>
+<td data-label="Kind">
+<span class="ui-tag ui-tag-warning">User · No outbound</span>
+</td>
+<td data-label="Members">storefront</td>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td class="ui-table-act">
+<a href="/teams/1/servers/1/networks" class="ui-button ui-button-ghost ui-button-sm">Manage<span class="ui-visually-hidden"> networks of local</span>
+</a>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p id="server-10" class="ui-infra-note">No networks on edge-fra yet. One appears with the first deploy of an environment. <a class="underline underline-offset-4" href="/teams/1/servers/10/networks">Manage</a>
+</p>
+<p id="server-11" class="ui-infra-note">No networks on new-box yet. One appears with the first deploy of an environment. <a class="underline underline-offset-4" href="/teams/1/servers/11/networks">Manage</a>
+</p>
+</div>
+</section>
+<section class="ui-card" aria-labelledby="mesh-title">
+<div class="ui-card-h">
+<h2 id="mesh-title" class="ui-card-title">Server mesh</h2>
+</div>
+<div class="ui-card-b">
+<div class="ui-later" role="note">
+<span class="ui-later-tag">Coming later</span>
+<div class="ui-later-body">
+<p>WireGuard between servers, so one network can span them.</p>
+</div>
+</div>
+<div class="ui-table-wrap">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Server mesh (coming later)</caption>
+<thead>
+<tr>
+<th scope="col">Server</th>
+<th scope="col">Mesh address</th>
+<th scope="col">Latency</th>
+<th scope="col">Tunnel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td colspan="4">No mesh between servers yet.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Networks</h1>
+<p class="ui-lede">Resources on a network reach each other by name. Each environment has its own; add shared ones where two need to talk.</p>
+</div>
+</header>
+<nav aria-label="Infrastructure sections" class="ui-tabs">
+<a href="/teams/1/infrastructure" class="ui-tab">Overview</a>
+<a href="/teams/1/servers" class="ui-tab">Servers</a>
+<a href="/teams/1/infrastructure/networks" class="ui-tab ui-tab-on" aria-current="page">Networks</a>
+<a href="/teams/1/infrastructure/firewall" class="ui-tab">Firewall</a>
+</nav>
+<section class="ui-card" aria-labelledby="networks-title">
+<div class="ui-card-h">
+<h2 id="networks-title" class="ui-card-title">Networks</h2>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="team-networks-caption" id="team-networks">
+<table class="ui-table">
+<caption id="team-networks-caption" class="ui-visually-hidden">Networks of every server</caption>
+<thead>
+<tr>
+<th scope="col">Network</th>
+<th scope="col">Kind</th>
+<th scope="col">Members</th>
+<th scope="col">Server</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="ui-mono" id="server-1">backplane</span>
+</th>
+<td data-label="Kind">
+<span class="ui-tag ui-tag-warning">User · No outbound</span>
+</td>
+<td data-label="Members">storefront</td>
+<td data-label="Server">
+<a class="underline-offset-4 hover:underline" href="/teams/1/servers/1">local</a>
+</td>
+<td class="ui-table-act">
+<a href="/teams/1/servers/1/networks" class="ui-button ui-button-ghost ui-button-sm">Manage<span class="ui-visually-hidden"> networks of local</span>
+</a>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p id="server-10" class="ui-infra-note">No networks on edge-fra yet. One appears with the first deploy of an environment. <a class="underline underline-offset-4" href="/teams/1/servers/10/networks">Manage</a>
+</p>
+<p id="server-11" class="ui-infra-note">No networks on new-box yet. One appears with the first deploy of an environment. <a class="underline underline-offset-4" href="/teams/1/servers/11/networks">Manage</a>
+</p>
+</div>
+</section>
+<section class="ui-card" aria-labelledby="mesh-title">
+<div class="ui-card-h">
+<h2 id="mesh-title" class="ui-card-title">Server mesh</h2>
+</div>
+<div class="ui-card-b">
+<div class="ui-later" role="note">
+<span class="ui-later-tag">Coming later</span>
+<div class="ui-later-body">
+<p>WireGuard between servers, so one network can span them.</p>
+</div>
+</div>
+<div class="ui-table-wrap">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Server mesh (coming later)</caption>
+<thead>
+<tr>
+<th scope="col">Server</th>
+<th scope="col">Mesh address</th>
+<th scope="col">Latency</th>
+<th scope="col">Tunnel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td colspan="4">No mesh between servers yet.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Networks</h1>
+<p class="ui-lede">Resources on a network reach each other by name. Each environment has its own; add shared ones where two need to talk.</p>
+</div>
+</header>
+<nav aria-label="Infrastructure sections" class="ui-tabs">
+<a href="/teams/4/infrastructure" class="ui-tab">Overview</a>
+<a href="/teams/4/servers" class="ui-tab">Servers</a>
+<a href="/teams/4/infrastructure/networks" class="ui-tab ui-tab-on" aria-current="page">Networks</a>
+<a href="/teams/4/infrastructure/firewall" class="ui-tab">Firewall</a>
+</nav>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">No servers yet</h2>
+<p class="ui-empty-text">Networks belong to a server. Add a server first.</p>
+</div>
+</div>
+</main>

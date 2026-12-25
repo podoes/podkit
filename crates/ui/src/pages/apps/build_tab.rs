@@ -116,17 +116,22 @@ fn builder_name(view: &AppView, app: &ApplicationView) -> String {
 /// Where the application's code comes from. Which one is fixed when it is created, so the other
 /// choices are shown but cannot be picked.
 fn source_card(app: &ApplicationView) -> Markup {
-	let git = app.source_kind == SourceKind::Git;
+	let kind = app.source_kind;
 	let (repo, _) = header::source_ref(app);
-	let git_hint = if git {
+	let git_hint = if kind == SourceKind::Git {
 		format!("{repo}, built from source.")
 	} else {
 		"Build from a repository.".to_owned()
 	};
-	let image_hint = if git {
-		"Pull a tag from a registry.".to_owned()
-	} else {
+	let image_hint = if kind == SourceKind::Image {
 		repo
+	} else {
+		"Pull a tag from a registry.".to_owned()
+	};
+	let upload_hint = if kind == SourceKind::Upload {
+		format!("{}.", header::upload_line(app))
+	} else {
+		"Push a folder from your terminal. The last upload is what runs.".to_owned()
 	};
 	card(&html! {
 		(card_section("Source", None, None))
@@ -135,9 +140,9 @@ fn source_card(app: &ApplicationView) -> Markup {
 				fieldset class="ui-choice-grid" disabled {
 					legend class="sr-only" { "Source" }
 					@for (value, title, hint, checked) in [
-						("git", "Git repository", git_hint.as_str(), git),
-						("image", "Container image", image_hint.as_str(), !git),
-						("upload", "Upload with podkit up", "Push a folder from your terminal. The last upload is what runs.", false),
+						("git", "Git repository", git_hint.as_str(), kind == SourceKind::Git),
+						("image", "Container image", image_hint.as_str(), kind == SourceKind::Image),
+						("upload", "Upload with podkit up", upload_hint.as_str(), kind == SourceKind::Upload),
 					] {
 						label class="ui-choice" {
 							input type="radio" name="source" value=(value) checked[checked];
@@ -149,8 +154,9 @@ fn source_card(app: &ApplicationView) -> Markup {
 					}
 				}
 				p class="ui-hint" {
-					"The source is chosen when an application is created. Changing it, and uploading a folder, are coming later."
-					@if !git { " This application runs a registry image, so there is nothing to build: pulling it is part of the deploy." }
+					"The source is chosen when an application is created and can't be changed."
+					@if kind == SourceKind::Upload { " `podkit up` deploys this one: it has no webhook, auto-deploy or previews." }
+					@if kind == SourceKind::Image { " This application runs a registry image, so there is nothing to build: pulling it is part of the deploy." }
 				}
 			}
 		}))

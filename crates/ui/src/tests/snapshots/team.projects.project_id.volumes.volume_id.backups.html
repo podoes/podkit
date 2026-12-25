@@ -1,0 +1,409 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Volume · data</p>
+<div class="ui-reshead-title">
+<h1>uploads</h1>
+<span class="ui-tag ui-tag-neutral">1 mount</span>
+</div>
+<div class="ui-head-sub">
+<span>local</span>
+<span class="ui-head-ref">podkit-vol-1</span>
+</div>
+</div>
+<div class="ui-app-actions">
+</div>
+</div>
+<nav aria-label="Volume sections" class="ui-tabs">
+<a href="/teams/1/projects/1/volumes/1" class="ui-tab">Overview</a>
+<a href="/teams/1/projects/1/volumes/1/files" class="ui-tab">Files<span class="ui-later-tag">Soon</span>
+</a>
+<a href="/teams/1/projects/1/volumes/1/backups" class="ui-tab ui-tab-on" aria-current="page">Backups</a>
+<a href="/teams/1/projects/1/volumes/1/settings" class="ui-tab">Settings</a>
+</nav>
+<div data-signals="{&quot;_vb_close&quot;:&quot;&quot;,&quot;_vb_error&quot;:&quot;&quot;,&quot;_vb_note&quot;:&quot;&quot;,&quot;vb_backup&quot;:&quot;&quot;,&quot;vb_confirm&quot;:&quot;&quot;,&quot;vb_consistency&quot;:&quot;live&quot;,&quot;vb_keep&quot;:&quot;&quot;,&quot;vb_label&quot;:&quot;&quot;,&quot;vb_mode&quot;:&quot;same&quot;,&quot;vb_new&quot;:&quot;&quot;,&quot;vb_schedule&quot;:&quot;&quot;,&quot;vb_target&quot;:&quot;&quot;,&quot;vb_url&quot;:&quot;&quot;,&quot;vb_when&quot;:&quot;&quot;}">
+<div class="flex flex-col gap-6" data-signals="{&quot;_vb_close&quot;:&quot;&quot;,&quot;_vb_error&quot;:&quot;&quot;,&quot;_vb_note&quot;:&quot;&quot;,&quot;vb_backup&quot;:&quot;&quot;,&quot;vb_confirm&quot;:&quot;&quot;,&quot;vb_consistency&quot;:&quot;live&quot;,&quot;vb_keep&quot;:&quot;&quot;,&quot;vb_label&quot;:&quot;&quot;,&quot;vb_mode&quot;:&quot;same&quot;,&quot;vb_new&quot;:&quot;&quot;,&quot;vb_schedule&quot;:&quot;&quot;,&quot;vb_target&quot;:&quot;&quot;,&quot;vb_url&quot;:&quot;&quot;,&quot;vb_when&quot;:&quot;&quot;}">
+<p class="text-sm text-destructive" role="alert" data-show="$_vb_note" data-text="$_vb_note" style="display: none">
+</p>
+<div id="vb-1">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Backups · uploads</h2>
+</div>
+<div class="ui-card-action">
+<div class="flex flex-wrap items-center gap-2">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/volumes/1/backups')" data-indicator:_vb_starting data-attr:disabled="$_vb_starting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
+<use href="/static/icons.svg?v=HASH#archive">
+</use>
+</svg>Back up now</button>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="vb-settings-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/volumes/1/backups'; $vb_target = '1'; $vb_schedule = '0\u00204\u0020*\u0020*\u0020*'; $vb_keep = '5'; $vb_consistency = 'live'; $_vb_error = ''; @post('/teams/1/projects/1/volumes/1/backups/schedule'); el.commandForElement || document.getElementById('vb-settings-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="settings">
+<use href="/static/icons.svg?v=HASH#settings">
+</use>
+</svg>Settings</button>
+</div>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-facts ui-vb-facts">
+<div>
+<dt>Destination</dt>
+<dd>offsite</dd>
+</div>
+<div>
+<dt>Schedule (cron, UTC)</dt>
+<dd>
+<code>0 4 * * *</code> · next DATE</dd>
+</div>
+<div>
+<dt>Kept</dt>
+<dd>5</dd>
+</div>
+<div>
+<dt>While backing up</dt>
+<dd>Live: it keeps running</dd>
+</div>
+</dl>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="vb-table-1-caption" id="vb-table-1">
+<table class="ui-table">
+<caption id="vb-table-1-caption" class="ui-visually-hidden">Backups of uploads</caption>
+<thead>
+<tr>
+<th scope="col">Started</th>
+<th scope="col">Trigger</th>
+<th scope="col">Size</th>
+<th scope="col">Status</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">manual · alice</td>
+<td data-label="Size">
+<div class="ui-stat-cell">
+<span class="whitespace-nowrap">2.0 KB</span>
+</div>
+</td>
+<td data-label="Status">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Succeeded</span>
+</span>
+</div>
+</td>
+<td class="ui-table-act">
+<button id="vb-menu-1-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" command="toggle-popover" commandfor="vb-menu-1">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
+<use href="/static/icons.svg?v=HASH#ellipsis">
+</use>
+</svg>
+</button>
+<div id="vb-menu-1" popover class="ui-menu">
+<div data-menu focusgroup="menu nomemory" aria-labelledby="vb-menu-1-trigger">
+<button type="button" class="ui-menu-item" command="show-modal" commandfor="vb-restore-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/volumes/1/backups'; $vb_backup = '1'; $vb_label = 'uploads'; $vb_when = 'DATE\u0020TIME UTC'; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; el.commandForElement || document.getElementById('vb-restore-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
+<use href="/static/icons.svg?v=HASH#rotate-ccw">
+</use>
+</svg>Restore</button>
+<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="vb-delete-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/volumes/1/backups'; $vb_backup = '1'; $vb_label = 'uploads'; $vb_when = 'DATE\u0020TIME UTC'; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; el.commandForElement || document.getElementById('vb-delete-dialog').showModal()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
+<use href="/static/icons.svg?v=HASH#trash-2">
+</use>
+</svg>Delete</button>
+</div>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+<dialog id="vb-settings-dialog" class="ui-dialog" closedby="any" aria-labelledby="vb-settings-dialog-title" aria-describedby="vb-settings-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="vb-settings-dialog-title" class="ui-dialog-title">Volume backups</h2>
+<p id="vb-settings-dialog-description" class="ui-dialog-desc">Where this volume is backed up, when, and how many copies are kept.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<span hidden data-effect="if ($_vb_close === 'vb-settings-dialog') { el.closest('dialog').close(); $_vb_close = '' }">
+</span>
+<form id="vb-settings-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post($vb_url + '/settings')">
+<label class="ui-label">Destination<select class="ui-field ui-select" autofocus data-bind:vb_target>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="">None</option>
+<option value="1">offsite</option>
+</select>
+<a class="ui-link" href="/teams/1/backup-targets">Add an S3 destination</a>
+</label>
+<label class="ui-label">Schedule (cron, UTC)<input class="ui-field font-mono" type="text" autocomplete="off" spellcheck="false" placeholder="0 3 * * *" data-bind:vb_schedule data-on:input__debounce.400ms="@post($vb_url + '/schedule')">
+<div id="schedule-hint" class="text-sm font-normal" role="status">
+<p class="text-muted-foreground">No schedule: backups run only when you start them.</p>
+</div>
+</label>
+<div class="ui-chips" role="group" aria-label="Schedule presets">
+<button type="button" class="ui-chip" data-on:click="$vb_schedule = '0\u0020*\u0020*\u0020*\u0020*'; @post($vb_url + '/schedule')">Every hour</button>
+<button type="button" class="ui-chip" data-on:click="$vb_schedule = '0\u00203\u0020*\u0020*\u0020*'; @post($vb_url + '/schedule')">Daily at 03:00</button>
+<button type="button" class="ui-chip" data-on:click="$vb_schedule = '0\u00203\u0020*\u0020*\u00200'; @post($vb_url + '/schedule')">Weekly, Sunday 03:00</button>
+</div>
+<label class="ui-label">Backups to keep<input class="ui-field" type="text" inputmode="numeric" placeholder="7" autocomplete="off" data-bind:vb_keep>
+</label>
+<label class="ui-label">While backing up<select class="ui-field ui-select" data-bind:vb_consistency>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="live">Live: keep it running (default)</option>
+<option value="stop">Stop it during the backup</option>
+</select>
+<span class="text-xs font-normal text-muted-foreground">Live reads the files as they are, so something that writes while it is read can end up inconsistent in the copy; the backup says when that may have happened. Stopping takes a short downtime for a consistent copy.</span>
+</label>
+<p class="text-sm text-destructive" role="alert" data-show="$_vb_error" data-text="$_vb_error" style="display: none">
+</p>
+</form>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline">Cancel</button>
+</form>
+<button type="submit" form="vb-settings-form" class="ui-button ui-button-default" data-indicator:_vb_saving data-attr:disabled="$_vb_saving">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="save">
+<use href="/static/icons.svg?v=HASH#save">
+</use>
+</svg>Save</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="vb-restore-dialog" class="ui-dialog" closedby="any" aria-labelledby="vb-restore-dialog-title">
+<div class="ui-dialog-head">
+<div>
+<h2 id="vb-restore-dialog-title" class="ui-dialog-title">Restore this backup?</h2>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<span hidden data-effect="if ($_vb_close === 'vb-restore-dialog') { el.closest('dialog').close(); $_vb_close = '' }">
+</span>
+<div class="flex flex-col gap-3">
+<p>Restoring the backup from <strong data-text="$vb_when">
+</strong> writes its files back.</p>
+<label class="ui-label">Restore<select class="ui-field ui-select" data-bind:vb_mode>
+<button>
+<selectedcontent>
+</selectedcontent>
+</button>
+<option value="same">Into this volume, replacing its files</option>
+<option value="new">Into a new volume, leaving this one alone</option>
+</select>
+</label>
+<p class="font-medium text-destructive" data-show="$vb_mode === 'same'">Everything in this volume now is deleted first. Every application that mounts it is stopped while the files are written and started again after.</p>
+<label class="ui-label" data-show="$vb_mode === 'new'" style="display: none">Name of the new volume<input class="ui-field font-mono" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="restored-data" data-bind:vb_new>
+</label>
+<p>Type <strong class="break-all" data-text="$vb_label">
+</strong> to confirm.</p>
+<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Volume name" data-bind:vb_confirm>
+<p class="text-sm text-destructive" role="alert" data-show="$_vb_error" data-text="$_vb_error" style="display: none">
+</p>
+</div>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+</form>
+<button type="button" class="ui-button ui-button-danger" data-on:click="@post($vb_url + '/' + $vb_backup + '/restore')" data-indicator:_vb_restoring data-attr:disabled="$_vb_restoring || $vb_confirm !== $vb_label || ($vb_mode === 'new' &amp;&amp; $vb_new.trim() === '')" disabled>Restore</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+<dialog id="vb-delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="vb-delete-dialog-title" aria-describedby="vb-delete-dialog-description">
+<div class="ui-dialog-head">
+<div>
+<h2 id="vb-delete-dialog-title" class="ui-dialog-title">Delete this backup?</h2>
+<p id="vb-delete-dialog-description" class="ui-dialog-desc">Its file is removed from the destination. This can't be undone.</p>
+</div>
+<form method="dialog">
+<button class="ui-icon-btn" aria-label="Close">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</form>
+</div>
+<div class="ui-dialog-body">
+<span hidden data-effect="if ($_vb_close === 'vb-delete-dialog') { el.closest('dialog').close(); $_vb_close = '' }">
+</span>
+<p>The backup from <strong data-text="$vb_when">
+</strong>.</p>
+<p class="text-sm text-destructive" role="alert" data-show="$_vb_error" data-text="$_vb_error" style="display: none">
+</p>
+</div>
+<div class="ui-dialog-foot">
+<form method="dialog">
+<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+</form>
+<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post($vb_url + '/' + $vb_backup + '/delete')" data-indicator:_vb_deleting data-attr:disabled="$_vb_deleting">Delete backup</button>
+</div>
+</dialog>
+<script type="module" src="/static/guard.js?v=HASH">
+</script>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="flex flex-col gap-6">
+<div class="ui-head ui-reshead">
+<span class="ui-head-logo">
+<span class="ui-pick-icon" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>
+</span>
+</span>
+<div class="ui-head-id">
+<p class="ui-reshead-kind">Volume · data</p>
+<div class="ui-reshead-title">
+<h1>uploads</h1>
+<span class="ui-tag ui-tag-neutral">1 mount</span>
+</div>
+<div class="ui-head-sub">
+<span>local</span>
+<span class="ui-head-ref">podkit-vol-1</span>
+</div>
+</div>
+<div class="ui-app-actions">
+</div>
+</div>
+<nav aria-label="Volume sections" class="ui-tabs">
+<a href="/teams/1/projects/1/volumes/1" class="ui-tab">Overview</a>
+<a href="/teams/1/projects/1/volumes/1/files" class="ui-tab">Files<span class="ui-later-tag">Soon</span>
+</a>
+<a href="/teams/1/projects/1/volumes/1/backups" class="ui-tab ui-tab-on" aria-current="page">Backups</a>
+<a href="/teams/1/projects/1/volumes/1/settings" class="ui-tab">Settings</a>
+</nav>
+<div data-signals="{&quot;_vb_close&quot;:&quot;&quot;,&quot;_vb_error&quot;:&quot;&quot;,&quot;_vb_note&quot;:&quot;&quot;,&quot;vb_backup&quot;:&quot;&quot;,&quot;vb_confirm&quot;:&quot;&quot;,&quot;vb_consistency&quot;:&quot;live&quot;,&quot;vb_keep&quot;:&quot;&quot;,&quot;vb_label&quot;:&quot;&quot;,&quot;vb_mode&quot;:&quot;same&quot;,&quot;vb_new&quot;:&quot;&quot;,&quot;vb_schedule&quot;:&quot;&quot;,&quot;vb_target&quot;:&quot;&quot;,&quot;vb_url&quot;:&quot;&quot;,&quot;vb_when&quot;:&quot;&quot;}">
+<div class="flex flex-col gap-6" data-signals="{&quot;_vb_close&quot;:&quot;&quot;,&quot;_vb_error&quot;:&quot;&quot;,&quot;_vb_note&quot;:&quot;&quot;,&quot;vb_backup&quot;:&quot;&quot;,&quot;vb_confirm&quot;:&quot;&quot;,&quot;vb_consistency&quot;:&quot;live&quot;,&quot;vb_keep&quot;:&quot;&quot;,&quot;vb_label&quot;:&quot;&quot;,&quot;vb_mode&quot;:&quot;same&quot;,&quot;vb_new&quot;:&quot;&quot;,&quot;vb_schedule&quot;:&quot;&quot;,&quot;vb_target&quot;:&quot;&quot;,&quot;vb_url&quot;:&quot;&quot;,&quot;vb_when&quot;:&quot;&quot;}">
+<p class="text-sm text-destructive" role="alert" data-show="$_vb_note" data-text="$_vb_note" style="display: none">
+</p>
+<div id="vb-1">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Backups · uploads</h2>
+</div>
+<div class="ui-card-action">
+<div class="flex flex-wrap items-center gap-2">
+</div>
+</div>
+</div>
+<div class="ui-card-b">
+<dl class="ui-facts ui-vb-facts">
+<div>
+<dt>Destination</dt>
+<dd>offsite</dd>
+</div>
+<div>
+<dt>Schedule (cron, UTC)</dt>
+<dd>
+<code>0 4 * * *</code> · next DATE</dd>
+</div>
+<div>
+<dt>Kept</dt>
+<dd>5</dd>
+</div>
+<div>
+<dt>While backing up</dt>
+<dd>Live: it keeps running</dd>
+</div>
+</dl>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="vb-table-1-caption" id="vb-table-1">
+<table class="ui-table">
+<caption id="vb-table-1-caption" class="ui-visually-hidden">Backups of uploads</caption>
+<thead>
+<tr>
+<th scope="col">Started</th>
+<th scope="col">Trigger</th>
+<th scope="col">Size</th>
+<th scope="col">Status</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">manual · alice</td>
+<td data-label="Size">
+<div class="ui-stat-cell">
+<span class="whitespace-nowrap">2.0 KB</span>
+</div>
+</td>
+<td data-label="Status">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Succeeded</span>
+</span>
+</div>
+</td>
+<td class="ui-table-act">
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>

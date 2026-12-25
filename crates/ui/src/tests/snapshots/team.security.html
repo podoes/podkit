@@ -1,0 +1,728 @@
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Security</h1>
+<p class="ui-lede">What podkit can check on your servers and images.</p>
+</div>
+<div class="ui-page-actions">
+<fieldset class="ui-later-set" id="scan-all" disabled aria-describedby="scan-all-why">
+<p id="scan-all-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<button type="button" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>Run scan<span class="ui-later-tag">Soon</span>
+</button>
+</fieldset>
+</div>
+</header>
+<ul class="ui-scan-grid" aria-label="Checks">
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>Containers run rootless</h2>
+<p>2 of 3 servers have not said</p>
+</div>
+<span class="text-sm text-muted-foreground">Not checked</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="warn" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>Image vulnerabilities</h2>
+<p>1 of 1 scanned need action now.</p>
+</div>
+<span class="text-sm text-muted-foreground">Warning</span>
+</li>
+</ul>
+<div class="ui-later" role="note">
+<span class="ui-later-tag">Coming later</span>
+<div class="ui-later-body">
+<p>Checks for SELinux, open ports, secrets at rest and TLS on every public domain.</p>
+</div>
+</div>
+<details class="ui-card ui-sec-scans" open>
+<summary class="ui-card-h">
+<h2 class="ui-card-title">Image scans by resource</h2>
+</summary>
+<div class="ui-card-b">
+<p class="ui-lede">Every image is scanned when it deploys and again each day. A finding warns; it never blocks a deploy.</p>
+<ul class="ui-scan-grid">
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="warn" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/apps/1/security">storefront</a>
+</h2>
+<p>Application · Shop</p>
+</div>
+<a class="ui-sev-group" href="/teams/1/projects/1/apps/1/security" title="1 critical (1 act now)" aria-label="Security: 1 critical (1 act now)">
+<span class="ui-sev" data-level="critical">
+<span class="ui-sev-mark" aria-hidden="true">
+</span>
+<span>Critical</span>
+</span>
+<span class="ui-sev-act" title="Listed as actively exploited, or likely to be and severe">Act now</span>
+</a>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/models/1?tab=security">assistant</a>
+</h2>
+<p>Model · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/stacks/2/security">broken</a>
+</h2>
+<p>Stack · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/databases/2/security">cache</a>
+</h2>
+<p>Database · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/models/2?tab=security">coder</a>
+</h2>
+<p>Model · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/databases/3/security">legacy</a>
+</h2>
+<p>Database · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/stacks/1/security">observability</a>
+</h2>
+<p>Stack · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/databases/1/security">orders</a>
+</h2>
+<p>Database · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/apps/3/security">preview</a>
+</h2>
+<p>Application · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/apps/4/security">tools</a>
+</h2>
+<p>Application · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/apps/2/security">worker</a>
+</h2>
+<p>Application · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+</ul>
+</div>
+</details>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Audit log</h2>
+</div>
+<div class="ui-card-action">
+<a href="/teams/1/settings/audit/export" class="ui-button ui-button-outline ui-button-sm">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Export</a>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="security-audit-caption" id="security-audit">
+<table class="ui-table">
+<caption id="security-audit-caption" class="ui-visually-hidden">Latest audit events</caption>
+<thead>
+<tr>
+<th scope="col">When</th>
+<th scope="col">Who</th>
+<th scope="col">What</th>
+<th scope="col">From</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<time datetime="EPOCH">DATE</time>
+</th>
+<td data-label="Who">vera</td>
+<td data-label="What">Opened session (password)<small class="ui-mono">session.login</small>
+<details class="ui-audit-diff">
+<summary>Details</summary>
+<pre>
+<code>{
+  &quot;method&quot;: &quot;password&quot;
+}</code>
+</pre>
+</details>
+</td>
+<td data-label="From">–</td>
+</tr>
+<tr>
+<th scope="row">
+<time datetime="EPOCH">DATE</time>
+</th>
+<td data-label="Who">alice</td>
+<td data-label="What">Opened session (password)<small class="ui-mono">session.login</small>
+<details class="ui-audit-diff">
+<summary>Details</summary>
+<pre>
+<code>{
+  &quot;method&quot;: &quot;password&quot;
+}</code>
+</pre>
+</details>
+</td>
+<td data-label="From">–</td>
+</tr>
+<tr>
+<th scope="row">
+<time datetime="EPOCH">DATE</time>
+</th>
+<td data-label="Who">vera</td>
+<td data-label="What">Opened session (password)<small class="ui-mono">session.login</small>
+<details class="ui-audit-diff">
+<summary>Details</summary>
+<pre>
+<code>{
+  &quot;method&quot;: &quot;password&quot;
+}</code>
+</pre>
+</details>
+</td>
+<td data-label="From">–</td>
+</tr>
+<tr>
+<th scope="row">
+<time datetime="EPOCH">DATE</time>
+</th>
+<td data-label="Who">alice</td>
+<td data-label="What">Opened session (password)<small class="ui-mono">session.login</small>
+<details class="ui-audit-diff">
+<summary>Details</summary>
+<pre>
+<code>{
+  &quot;method&quot;: &quot;password&quot;
+}</code>
+</pre>
+</details>
+</td>
+<td data-label="From">–</td>
+</tr>
+<tr>
+<th scope="row">
+<time datetime="EPOCH">DATE</time>
+</th>
+<td data-label="Who">alice</td>
+<td data-label="What">
+<a href="/teams/1/projects/1/apps/1" class="ui-link">created storefront</a>
+<small class="ui-mono">application.create</small>
+</td>
+<td data-label="From">
+<span class="ui-mono">10.0.0.1</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="ui-hint">
+<a href="/teams/1/settings/audit" class="ui-link">See the whole audit log</a>
+</p>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Security</h1>
+<p class="ui-lede">What podkit can check on your servers and images.</p>
+</div>
+<div class="ui-page-actions">
+<fieldset class="ui-later-set" id="scan-all" disabled aria-describedby="scan-all-why">
+<p id="scan-all-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<button type="button" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>Run scan<span class="ui-later-tag">Soon</span>
+</button>
+</fieldset>
+</div>
+</header>
+<ul class="ui-scan-grid" aria-label="Checks">
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>Containers run rootless</h2>
+<p>2 of 3 servers have not said</p>
+</div>
+<span class="text-sm text-muted-foreground">Not checked</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="warn" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>Image vulnerabilities</h2>
+<p>1 of 1 scanned need action now.</p>
+</div>
+<span class="text-sm text-muted-foreground">Warning</span>
+</li>
+</ul>
+<div class="ui-later" role="note">
+<span class="ui-later-tag">Coming later</span>
+<div class="ui-later-body">
+<p>Checks for SELinux, open ports, secrets at rest and TLS on every public domain.</p>
+</div>
+</div>
+<details class="ui-card ui-sec-scans" open>
+<summary class="ui-card-h">
+<h2 class="ui-card-title">Image scans by resource</h2>
+</summary>
+<div class="ui-card-b">
+<p class="ui-lede">Every image is scanned when it deploys and again each day. A finding warns; it never blocks a deploy.</p>
+<ul class="ui-scan-grid">
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="warn" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/apps/1/security">storefront</a>
+</h2>
+<p>Application · Shop</p>
+</div>
+<a class="ui-sev-group" href="/teams/1/projects/1/apps/1/security" title="1 critical (1 act now)" aria-label="Security: 1 critical (1 act now)">
+<span class="ui-sev" data-level="critical">
+<span class="ui-sev-mark" aria-hidden="true">
+</span>
+<span>Critical</span>
+</span>
+<span class="ui-sev-act" title="Listed as actively exploited, or likely to be and severe">Act now</span>
+</a>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/models/1?tab=security">assistant</a>
+</h2>
+<p>Model · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/stacks/2/security">broken</a>
+</h2>
+<p>Stack · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/databases/2/security">cache</a>
+</h2>
+<p>Database · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/models/2?tab=security">coder</a>
+</h2>
+<p>Model · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/databases/3/security">legacy</a>
+</h2>
+<p>Database · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/stacks/1/security">observability</a>
+</h2>
+<p>Stack · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/databases/1/security">orders</a>
+</h2>
+<p>Database · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/apps/3/security">preview</a>
+</h2>
+<p>Application · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/apps/4/security">tools</a>
+</h2>
+<p>Application · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>
+<a href="/teams/1/projects/1/apps/2/security">worker</a>
+</h2>
+<p>Application · Shop</p>
+</div>
+<span class="text-sm text-muted-foreground">Not scanned yet</span>
+</li>
+</ul>
+</div>
+</details>
+</div>
+</main>
+<!-- empty team: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<div class="ui-page-body">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Security</h1>
+<p class="ui-lede">What podkit can check on your servers and images.</p>
+</div>
+<div class="ui-page-actions">
+<fieldset class="ui-later-set" id="scan-all" disabled aria-describedby="scan-all-why">
+<p id="scan-all-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
+<button type="button" class="ui-button ui-button-outline">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>Run scan<span class="ui-later-tag">Soon</span>
+</button>
+</fieldset>
+</div>
+</header>
+<ul class="ui-scan-grid" aria-label="Checks">
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>Containers run rootless</h2>
+<p>No servers yet</p>
+</div>
+<span class="text-sm text-muted-foreground">Not checked</span>
+</li>
+<li class="ui-card ui-scan-card">
+<span class="ui-scan-mark" data-state="none" aria-hidden="true">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+</span>
+<div class="ui-scan-id">
+<h2>Image vulnerabilities</h2>
+<p>Nothing has been scanned yet.</p>
+</div>
+<span class="text-sm text-muted-foreground">Not checked</span>
+</li>
+</ul>
+<div class="ui-later" role="note">
+<span class="ui-later-tag">Coming later</span>
+<div class="ui-later-body">
+<p>Checks for SELinux, open ports, secrets at rest and TLS on every public domain.</p>
+</div>
+</div>
+<div class="ui-empty">
+<div class="ui-empty-ic">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+</div>
+<h2 class="ui-empty-title">Nothing to scan yet</h2>
+<p class="ui-empty-text">Applications, databases, models and stacks show up here once they exist.</p>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Audit log</h2>
+</div>
+<div class="ui-card-action">
+<a href="/teams/4/settings/audit/export" class="ui-button ui-button-outline ui-button-sm">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
+<use href="/static/icons.svg?v=HASH#download">
+</use>
+</svg>Export</a>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="security-audit-caption" id="security-audit">
+<table class="ui-table">
+<caption id="security-audit-caption" class="ui-visually-hidden">Latest audit events</caption>
+<thead>
+<tr>
+<th scope="col">When</th>
+<th scope="col">Who</th>
+<th scope="col">What</th>
+<th scope="col">From</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<time datetime="EPOCH">DATE</time>
+</th>
+<td data-label="Who">alice</td>
+<td data-label="What">Opened session (password)<small class="ui-mono">session.login</small>
+<details class="ui-audit-diff">
+<summary>Details</summary>
+<pre>
+<code>{
+  &quot;method&quot;: &quot;password&quot;
+}</code>
+</pre>
+</details>
+</td>
+<td data-label="From">–</td>
+</tr>
+<tr>
+<th scope="row">
+<time datetime="EPOCH">DATE</time>
+</th>
+<td data-label="Who">alice</td>
+<td data-label="What">Opened session (password)<small class="ui-mono">session.login</small>
+<details class="ui-audit-diff">
+<summary>Details</summary>
+<pre>
+<code>{
+  &quot;method&quot;: &quot;password&quot;
+}</code>
+</pre>
+</details>
+</td>
+<td data-label="From">–</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="ui-hint">
+<a href="/teams/4/settings/audit" class="ui-link">See the whole audit log</a>
+</p>
+</div>
+</div>
+</div>
+</main>
