@@ -118,3 +118,32 @@ pub const FEATURE_DATABASE_UPGRADE: &str = "database-upgrade";
 /// [`Health::features`] value of an agent that records request logs: the `/v1/requests` routes
 /// and [`Routing::request_log`].
 pub const FEATURE_REQUEST_LOG: &str = "request-log";
+
+/// Every feature this version has, as its agent reports them in [`Health::features`].
+pub const FEATURES: &[&str] = &[
+	FEATURE_COMMIT_PIN,
+	FEATURE_DUMP_AGE,
+	FEATURE_DNS_PROVIDERS,
+	FEATURE_DNS_TEST,
+	FEATURE_BUILD_MODES,
+	FEATURE_LEASE,
+	FEATURE_TUNNEL,
+	FEATURE_PODGATE_EVENTS,
+	FEATURE_CANARY,
+	FEATURE_EGRESS,
+	FEATURE_DETACHED_PROXY_SWITCH,
+	FEATURE_VOLUME_SOURCES,
+	FEATURE_POOLER,
+	crate::data::FEATURE_DATA_VIEW,
+	FEATURE_PREDEPLOY,
+	FEATURE_SANDBOXES,
+	FEATURE_SANDBOX_ALLOWLIST,
+	FEATURE_DATABASE_UPGRADE,
+	FEATURE_REQUEST_LOG,
+	crate::FEATURE_LOG_TEAMS,
+	crate::bundle::FEATURE_BUNDLE,
+	crate::upload::FEATURE_UPLOAD,
+	crate::host::FEATURE_HOST_CONTAINERS,
+	FEATURE_TERMINAL_EXEC,
+	crate::bucket::FEATURE_BUCKETS,
+];

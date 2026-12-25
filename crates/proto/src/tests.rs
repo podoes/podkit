@@ -326,3 +326,37 @@ fn events_use_snake_case_type_tags() {
 		}
 	);
 }
+
+#[test]
+fn the_agent_reports_these_features() {
+	assert_eq!(
+		FEATURES,
+		[
+			"commit-pin",
+			"dump-age",
+			"dns-providers",
+			"dns-test",
+			"build-modes",
+			"lease",
+			"tunnel",
+			"podgate-events",
+			"canary",
+			"egress",
+			"detached-proxy-switch",
+			"volume-sources",
+			"database-pooler",
+			"database-data-view",
+			"predeploy",
+			"sandboxes",
+			"sandbox-allowlist",
+			"database-upgrade",
+			"request-log",
+			"log-teams",
+			"project-bundle",
+			"upload-build",
+			"host-containers",
+			"terminal-exec",
+			"buckets",
+		]
+	);
+}
