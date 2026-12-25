@@ -259,6 +259,9 @@ static VOLATILE: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
 		(r"\b1[7-9]\d{8}\b", "EPOCH"),
 		// How long ago or until: the next run of a task depends on the hour the test runs.
 		(r">(just now|\d+ (min|h|d) ago|in \d+ (min|h|d))<", ">WHEN<"),
+		// What a sandbox has left counts down while the test runs.
+		(r#"(Time left">)\d+ min<"#, "${1}WHEN<"),
+		(r">\d+ min left<", ">WHEN left<"),
 		// The test process's own memory.
 		(r"(Control plane</dt>\n<dd>)\d+ MB", "${1}SIZE"),
 		// Snowflake ids of rows the run itself made (sessions and the like).

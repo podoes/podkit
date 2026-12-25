@@ -9597,16 +9597,26 @@
       },
       "ItemKind": {
         "description": "What sits on a server.",
-        "enum": [
-          "application",
-          "database",
-          "bucket",
-          "stack",
-          "model",
-          "model_file",
-          "cron_task"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "application",
+              "database",
+              "bucket",
+              "stack",
+              "model",
+              "model_file",
+              "cron_task",
+              "sandbox"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "volume",
+            "description": "A data volume no application mounts.",
+            "type": "string"
+          }
+        ]
       },
       "JoinedResponse": {
         "properties": {
@@ -14268,7 +14278,7 @@
         ]
       },
       "ResourcePoint": {
-        "description": "One reading of an application, database, model or stack. `at` is unix seconds.",
+        "description": "One reading of an application, database, model, stack or storage bucket. `at` is unix seconds.",
         "properties": {
           "at": {
             "format": "int64",
@@ -14503,7 +14513,7 @@
         "description": "What a revoke left behind.",
         "properties": {
           "still_running": {
-            "description": "Applications, databases, models and stacks of the team that stay on the server.",
+            "description": "Applications, databases, models, stacks, storage buckets and sandboxes of the team that\nstay on the server.",
             "format": "int64",
             "type": "integer"
           },

@@ -1096,7 +1096,7 @@ export type IssuedResponse = { created_at: string; email: string; emailed: boole
 /**
  * What sits on a server.
  */
-export type ItemKind = "application" | "database" | "bucket" | "stack" | "model" | "model_file" | "cron_task";
+export type ItemKind = "application" | "database" | "bucket" | "stack" | "model" | "model_file" | "cron_task" | "sandbox" | "volume";
 
 export type JoinedResponse = { aliases: Array<string>; created_at: string; environment_id: Int64 | null; id: Int64; imported: boolean; internal: boolean; kind: string; name: string; podman_name: string; server_id: Int64; slug: string; };
 
@@ -1595,7 +1595,7 @@ export type ResolvedEnvResponse = { unresolved: Array<string>; variables: Record
 export type ResourceKind = "Application" | "Database" | "Model" | "Stack" | "Volume" | "External" | "Bucket" | "Domain";
 
 /**
- * One reading of an application, database, model or stack. `at` is unix seconds.
+ * One reading of an application, database, model, stack or storage bucket. `at` is unix seconds.
  */
 export type ResourcePoint = { at: Int64; cpu: number | null; mem: Int64; };
 
