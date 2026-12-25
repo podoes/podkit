@@ -4,6 +4,7 @@
 //! Everything in a note (a name, a message) came from another platform's API, so all of it goes
 //! through maud's escaping. Nothing here is `PreEscaped`, and a secret is not in a report.
 
+use crate::fmt;
 use maud::{Markup, html};
 
 use crate::components::Tone;
@@ -35,10 +36,6 @@ fn level_tone(level: Level) -> Tone {
 	}
 }
 
-fn count(n: usize, one: &str, many: &str) -> String {
-	format!("{n} {}", if n == 1 { one } else { many })
-}
-
 fn counts(c: &Counts) -> Markup {
 	let parts = [
 		(c.projects, "project", "projects"),
@@ -53,7 +50,7 @@ fn counts(c: &Counts) -> Markup {
 	html! {
 		ul class="ui-import-counts" aria-label="Read from the source" {
 			@for (n, one, many) in parts {
-				@if n > 0 { li { (count(n, one, many)) } }
+				@if n > 0 { li { (fmt::count(n, one, many)) } }
 			}
 		}
 	}

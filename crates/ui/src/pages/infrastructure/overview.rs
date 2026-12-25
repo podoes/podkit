@@ -4,6 +4,7 @@
 //! that answers "what runs where". The setup checklist sits on top until it is done or
 //! dismissed.
 
+use crate::fmt;
 use std::collections::HashMap;
 
 use axum::extract::State;
@@ -230,14 +231,6 @@ fn meter(label: &str, value: Option<f64>) -> Markup {
 	}
 }
 
-fn counted(n: usize, one: &str) -> String {
-	if n == 1 {
-		format!("1 {one}")
-	} else {
-		format!("{n} {one}s")
-	}
-}
-
 fn server_row(
 	ctx: &TeamCtx,
 	o: &Overview,
@@ -283,7 +276,7 @@ fn server_row(
 				} @else {
 					p class="ui-row-sub" { "No readings yet." }
 				}
-				span class="ui-infra-note" { (counted(resources, "resource")) }
+				span class="ui-infra-note" { (fmt::counted(resources, "resource")) }
 			}
 			details class="ui-infra-more" {
 				summary { "Details" span class="ui-visually-hidden" { " of " (sv.name) } }
@@ -415,7 +408,7 @@ fn figures(
 	.iter()
 	.filter_map(|(kind, word)| {
 		let n = o.places.iter().filter(|p| p.kind == *kind).count();
-		(n > 0).then(|| counted(n, word))
+		(n > 0).then(|| fmt::counted(n, word))
 	})
 	.collect();
 	let networks = o.servers.iter().flat_map(|c| &c.networks);
@@ -521,7 +514,7 @@ fn what_runs_where(ctx: &TeamCtx, places: &[Place]) -> Markup {
 			details class="ui-card ui-infra-where" {
 				summary class="ui-card-h" {
 					(heading)
-					span class="ui-infra-note" { (counted(places.len(), "resource")) }
+					span class="ui-infra-note" { (fmt::counted(places.len(), "resource")) }
 				}
 				div class="ui-card-b" {
 					(table(

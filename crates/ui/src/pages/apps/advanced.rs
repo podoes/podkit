@@ -7,6 +7,7 @@
 //! a dialog that asks for the slug to be typed. The dialog itself is part of every page's
 //! frame (the header's menu opens it too); this page holds the explanation and a button.
 
+use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -19,8 +20,7 @@ use serde_json::{Map, Value, json};
 use super::create::copy_row;
 use super::form::{AppSignals, HELP, prefilled_signals};
 use super::{
-	AppPath, Tab, app_url, forbid_unless_allowed, health, load, page, project_url, saved_slot,
-	toast_ok,
+	AppPath, Tab, app_url, forbid_unless_allowed, health, load, page, saved_slot, toast_ok,
 };
 use crate::components::{
 	INPUT, LABEL, Size, Variant, button_class, card, card_content, card_section,

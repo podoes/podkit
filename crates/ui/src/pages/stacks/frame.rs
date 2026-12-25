@@ -1,24 +1,28 @@
 //! A stack page's frame: header (logo, name, status, server, live figures, Edit compose, Stop,
 //! Deploy, menu), the tab row and the actions of the header.
 
+use crate::act;
+use crate::error::Fail;
+use crate::fmt;
+use crate::layout::crumbs;
+use crate::sse::Events;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use maud::{Markup, html};
-use serde_json::json;
 
-use super::{project_url, stack_url};
+use super::stack_url;
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, BannerKind, LogoSize, MENU_ITEM, MENU_ITEM_DANGER, Priority, Size,
 	TabItem, Tone, Variant, badge, banner, button_class, dropdown_menu, icon, image_logo,
-	menu_link, menu_separator, tabs,
+	menu_link, menu_separator, signal_error, tabs,
 };
 use crate::error;
 use crate::extract::TeamCtx;
-use crate::layout::{Crumb, app_page};
+use crate::layout::app_page;
 use crate::pages::apps::chrome;
 use crate::pages::databases::resource_head;
 use crate::pages::security;
-use crate::sse::{self, js_string};
+use crate::sse;
 use crate::status::{Status, poll};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
@@ -203,17 +207,6 @@ fn source_line(stack: &Stack, origin: Option<&Origin>) -> Markup {
 	}
 }
 
-pub(super) fn crumbs<'a>(ctx: &TeamCtx, project: &'a Project, last: &'a str) -> Vec<Crumb<'a>> {
-	vec![
-		("Projects", Some(format!("/teams/{}/projects", ctx.team.id))),
-		(
-			project.name.as_str(),
-			Some(project_url(ctx.team.id, project.id)),
-		),
-		(last, None),
-	]
-}
-
 #[allow(
 	clippy::too_many_lines,
 	reason = "one markup block: the header is read top to bottom like the page it draws"
@@ -233,7 +226,7 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 			_ => "",
 		}
 	);
-	let post = |action: &str| format!("@post({})", js_string(&format!("{base}{action}")));
+	let post = |action: &str| act::post(&format!("{base}{action}"));
 	let services = l
 		.detail
 		.services
@@ -260,7 +253,7 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 						@if let Some(cpu) = point.cpu {
 							span { "CPU " (format!("{cpu:.1}%")) }
 						}
-						span { (chrome::bytes(point.mem)) " memory" }
+						span { (fmt::decimal_size(point.mem)) " memory" }
 					}
 				},
 				None,
@@ -309,7 +302,7 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 					div data-status-message { (banner(BannerKind::Error, Some("This stack failed."), message, None)) }
 				}
 			}
-			p class="text-sm text-destructive" role="alert" "data-show"="$_action_error" "data-text"="$_action_error" style="display: none" {}
+			(signal_error("_action_error"))
 		}
 	}
 }
@@ -368,7 +361,12 @@ pub(super) fn page(ctx: &TeamCtx, l: &Loaded, tab: Tab, content: &Markup) -> Mar
 	} else {
 		format!("{} · {}", tab.label(), stack.name)
 	};
-	app_page(ctx, &title, &crumbs(ctx, &l.project, &stack.name), &body)
+	app_page(
+		ctx,
+		&title,
+		&crumbs(ctx, &l.project, [(stack.name.as_str(), None)]),
+		&body,
+	)
 }
 
 /// A header patch for the status poll.
@@ -376,36 +374,27 @@ pub(super) fn header_patch(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> sse::Events {
 	sse::patch(&header(ctx, l, tab))
 }
 
-fn action_error(e: &ServerError) -> Response {
-	sse::signals(&json!({ "_action_error": error::message(e) })).into_response()
-}
-
 pub(super) async fn deploy(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
-) -> Response {
-	match service::deploy(&s, ctx.user.id, ctx.team.id, project, id).await {
-		Ok((stack, _)) => sse::redirect(&format!(
-			"{}/deployments",
-			stack_url(ctx.team.id, project, stack.id.0)
-		))
-		.into_response(),
-		Err(e) => action_error(&e),
-	}
+) -> Result<Events, Fail> {
+	let (stack, _) = service::deploy(&s, ctx.user.id, ctx.team.id, project, id)
+		.await
+		.map_err(Fail::signal("_action_error"))?;
+	Ok(sse::redirect(&format!(
+		"{}/deployments",
+		stack_url(ctx.team.id, project, stack.id.0)
+	)))
 }
 
 pub(super) async fn stop(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
-) -> Response {
-	match service::stop(&s, ctx.user.id, ctx.team.id, project, id).await {
-		Ok(_) => sse::reload().into_response(),
-		Err(e) => action_error(&e),
-	}
-}
-
-pub(super) fn fail_action(e: &ServerError) -> Response {
-	action_error(e)
+) -> Result<Events, Fail> {
+	service::stop(&s, ctx.user.id, ctx.team.id, project, id)
+		.await
+		.map_err(Fail::signal("_action_error"))?;
+	Ok(sse::reload())
 }

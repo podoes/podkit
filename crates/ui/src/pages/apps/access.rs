@@ -7,6 +7,7 @@
 //! application. Nothing here reads the database: `access_rules::service` hands over an
 //! [`AccessView`]. Basic-auth passwords are write-only; the page lists user names only.
 
+use crate::extract::text_or_number;
 use std::net::IpAddr;
 
 use axum::Router;
@@ -16,7 +17,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::{
@@ -471,14 +472,6 @@ pub(super) fn security_card(base: &str, view: &AccessView) -> Markup {
 
 // --- actions -------------------------------------------------------------------------------
 
-fn lenient<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
-	Ok(match Value::deserialize(d)? {
-		Value::String(s) => s,
-		Value::Number(n) => n.to_string(),
-		_ => String::new(),
-	})
-}
-
 #[derive(Deserialize, Default)]
 #[serde(default)]
 #[allow(
@@ -490,11 +483,11 @@ struct RulesSignals {
 	acc_internal: String,
 	acc_allow: String,
 	acc_deny: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	acc_rate: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	acc_burst: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	acc_body: String,
 	acc_headers: bool,
 	acc_redirect_https: bool,

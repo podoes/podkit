@@ -46,11 +46,13 @@ use podkit_core::auth::{self, Credentials, SessionToken};
 use podkit_core::error::{AppResult, ServerError};
 use podkit_core::state::AppState;
 
+mod act;
 mod assets;
 mod charts;
 mod components;
 mod error;
 mod extract;
+mod fmt;
 mod gallery;
 mod layout;
 mod live;

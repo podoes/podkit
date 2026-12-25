@@ -5,6 +5,7 @@
 //! ACME email, and is served over plain HTTP otherwise: the page says which. A domain can name a
 //! DNS provider of the team to prove its certificate over DNS-01, which a wildcard needs.
 
+use crate::pages::public_link;
 use std::net::IpAddr;
 
 use axum::Router;
@@ -17,8 +18,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{
-	AppPath, Tab, app_url, close_dialog, closer, forbid_unless_allowed, load, page, public_link,
-	saved_slot,
+	AppPath, Tab, app_url, close_dialog, closer, forbid_unless_allowed, load, page, saved_slot,
 };
 use crate::components::{
 	CHECKBOX, INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content,

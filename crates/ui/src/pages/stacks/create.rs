@@ -4,27 +4,30 @@
 //! passes here is accepted by Create. Every refused key comes back at once, with its
 //! service and path, in the panel under the file.
 
+use crate::act;
+use crate::error::Fail;
+use crate::pages::project_url;
+use crate::sse::Events;
 use std::collections::BTreeMap;
 
 use axum::extract::{Path, Query, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::frame::crumbs;
 use super::issues::{IssueRow, issues_of, placeholder, problems, valid};
-use super::{project_url, stack_url};
+use super::stack_url;
 use crate::components::{
 	BUTTON, CHECKBOX, INPUT, LABEL, SELECT, Size, TEXTAREA, Variant, button_class, card,
 	card_content, card_header, registry_choice, registry_select,
 };
 use crate::error;
 use crate::extract::TeamCtx;
-use crate::layout::{app_page, form_error};
+use crate::layout::{app_page, crumbs, form_error};
 use crate::pages::server_pick::{Picks, parse};
-use crate::sse::{self, js_string};
+use crate::sse;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{EnvironmentId, ProjectId, TeamId};
@@ -72,12 +75,7 @@ pub(super) async fn new_page(
 		Vec::new()
 	};
 	let base = project_url(ctx.team.id, project.id);
-	let post = |action: &str| {
-		format!(
-			"evt.preventDefault(); @post({})",
-			js_string(&format!("{base}/stacks{action}"))
-		)
-	};
+	let url = |action: &str| format!("{base}/stacks{action}");
 	let signals = json!({
 		"name": "",
 		"server": picks.servers().first().map(|x| x.id.0.to_string()).unwrap_or_default(),
@@ -93,7 +91,7 @@ pub(super) async fn new_page(
 			(card(&html! {
 				(card_header("New compose stack", Some("Paste a docker-compose.yml. podkit runs every service on one private network of the server you pick.")))
 				(card_content(&html! {
-					form class="flex flex-col gap-5" "data-on:submit"=(post("")) {
+					form class="flex flex-col gap-5" "data-on:submit"=(act::submit(&url(""))) {
 						div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
 							label class=(LABEL) {
 								"Name"
@@ -136,7 +134,7 @@ pub(super) async fn new_page(
 							button type="submit" class=(BUTTON) disabled[picks.servers().is_empty()]
 								"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create stack" }
 							button type="button" class=(button_class(Variant::Outline, Size::Md))
-								"data-on:click"=(post("/validate").replace("evt.preventDefault(); ", ""))
+								"data-on:click"=(act::post(&url("/validate")))
 								"data-indicator:_checking" "data-attr:disabled"="$_checking" { "Check file" }
 						}
 					}
@@ -147,7 +145,7 @@ pub(super) async fn new_page(
 	Ok(app_page(
 		&ctx,
 		"New compose stack",
-		&crumbs(&ctx, &project, "New compose stack"),
+		&crumbs(&ctx, &project, [("New compose stack", None)]),
 		&body,
 	))
 }
@@ -210,13 +208,11 @@ pub(super) async fn validate(
 	ctx: TeamCtx,
 	Path((_, project)): Path<(TeamId, ProjectId)>,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let env = parse_env(&sig.env_text)?;
-		service::validate(&s, ctx.user.id, ctx.team.id, project, &sig.compose, &env).await
-	}
-	.await;
-	match result {
+) -> Result<Events, Fail> {
+	let env = parse_env(&sig.env_text)?;
+	let checked =
+		service::validate(&s, ctx.user.id, ctx.team.id, project, &sig.compose, &env).await;
+	let panel = match checked {
 		Ok((warnings, missing)) => {
 			let notes: Vec<String> = warnings
 				.iter()
@@ -225,15 +221,14 @@ pub(super) async fn validate(
 					None => format!("{} ({})", w.message, w.path),
 				})
 				.collect();
-			sse::patch(&valid(PANEL, &notes, &missing))
-				.and(sse::error(""))
-				.into_response()
+			valid(PANEL, &notes, &missing)
 		}
 		Err(e) => match refusal(&e) {
-			Some(panel) => sse::patch(&panel).and(sse::error("")).into_response(),
-			None => error::action(&e),
+			Some(panel) => panel,
+			None => return Err(e.into()),
 		},
-	}
+	};
+	Ok(sse::patch(&panel).and(sse::error("")))
 }
 
 pub(super) async fn create(
@@ -241,55 +236,41 @@ pub(super) async fn create(
 	ctx: TeamCtx,
 	Path((_, project)): Path<(TeamId, ProjectId)>,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let server = parse(&sig.server)?;
-		let environment = match sig.environment.trim() {
-			"" => None,
-			raw => Some(EnvironmentId(raw.parse::<i64>().map_err(|_| {
-				ServerError::Validation("Unknown environment.".to_owned())
-			})?)),
-		};
-		let (stack, _) = service::create(
-			&s,
-			ctx.user.id,
-			ctx.team.id,
-			project,
-			CreateInput {
-				name: sig.name.clone(),
-				compose_yaml: sig.compose.clone(),
-				env: parse_env(&sig.env_text)?,
-				files: BTreeMap::new(),
-				server,
-				environment_id: environment,
-				source: None,
-				deploy: sig.deploy,
-				registry: registry_choice(&sig.registry_id)?,
-			},
-		)
-		.await?;
-		Ok::<_, ServerError>(stack)
-	}
-	.await;
-	match result {
-		Ok(stack) => {
-			let base = stack_url(ctx.team.id, project, stack.id.0);
-			sse::redirect(&if sig.deploy {
-				format!("{base}/deployments")
-			} else {
-				base
-			})
-			.into_response()
-		}
-		Err(e) => match refusal(&e) {
+) -> Result<Events, Fail> {
+	let server = parse(&sig.server)?;
+	let environment = match sig.environment.trim() {
+		"" => None,
+		raw => Some(EnvironmentId(raw.parse::<i64>().map_err(|_| {
+			ServerError::Validation("Unknown environment.".to_owned())
+		})?)),
+	};
+	let input = CreateInput {
+		name: sig.name.clone(),
+		compose_yaml: sig.compose.clone(),
+		env: parse_env(&sig.env_text)?,
+		files: BTreeMap::new(),
+		server,
+		environment_id: environment,
+		source: None,
+		deploy: sig.deploy,
+		registry: registry_choice(&sig.registry_id)?,
+	};
+	let (stack, _) = service::create(&s, ctx.user.id, ctx.team.id, project, input)
+		.await
+		.map_err(|e| match refusal(&e) {
 			Some(panel) => sse::patch(&panel)
 				.and(sse::error(
 					"The file was not accepted. See the problems above.",
 				))
-				.into_response(),
-			None => error::action(&e),
-		},
-	}
+				.into(),
+			None => Fail::from(e),
+		})?;
+	let base = stack_url(ctx.team.id, project, stack.id.0);
+	Ok(sse::redirect(&if sig.deploy {
+		format!("{base}/deployments")
+	} else {
+		base
+	}))
 }
 
 #[cfg(test)]

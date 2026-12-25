@@ -1,0 +1,310 @@
+## new file: /teams/1/projects/1/volumes/new -> 200
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast>
+<span class="ui-toast-ic ui-toast-ic-ok">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">Volume created</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1/volumes/ID') : window.location.assign('/teams/1/projects/1/volumes/ID')</script>
+
+
+## new on the canvas: /teams/1/projects/1/volumes/new?canvas=true -> 200
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast>
+<span class="ui-toast-ic ui-toast-ic-ok">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">Volume created</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">location.reload()</script>
+
+
+## name taken: /teams/1/projects/1/volumes/new -> 200
+event: datastar-patch-signals
+data: signals {"_error":"a volume with that name already exists in this environment"}
+
+
+## no server: /teams/1/projects/1/volumes/new -> 200
+event: datastar-patch-signals
+data: signals {"_error":"Pick a server."}
+
+
+## no source: /teams/1/projects/1/volumes/new -> 200
+event: datastar-patch-signals
+data: signals {"_error":"Choose a source."}
+
+
+## new refused: /teams/1/projects/1/volumes/new -> 200
+event: datastar-patch-signals
+data: signals {"_error":"You don't have permission to do that."}
+
+
+## content: /teams/1/projects/1/volumes/2/content -> 200
+event: datastar-patch-signals
+data: signals {"_error":""}
+
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast>
+<span class="ui-toast-ic ui-toast-ic-ok">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">Saved. Apps write it on their next deploy.</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+
+## content refused: /teams/1/projects/1/volumes/2/content -> 200
+event: datastar-patch-signals
+data: signals {"_error":"You don't have permission to do that."}
+
+
+## content and redeploy: /teams/1/projects/1/volumes/2/redeploy -> 200
+event: datastar-patch-signals
+data: signals {"_error":""}
+
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast>
+<span class="ui-toast-ic ui-toast-ic-ok">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">Saved. Redeploying 1 app.</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+
+## content of a data volume: /teams/1/projects/1/volumes/1/redeploy -> 200
+event: datastar-patch-signals
+data: signals {"_error":"a data volume has no content"}
+
+
+## new file beside: /teams/1/projects/1/volumes/1/new-file -> 200
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast>
+<span class="ui-toast-ic ui-toast-ic-ok">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">File volume created</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1/volumes/ID') : window.location.assign('/teams/1/projects/1/volumes/ID')</script>
+
+
+## new file unnamed: /teams/1/projects/1/volumes/1/new-file -> 200
+event: datastar-patch-signals
+data: signals {"_error":"a volume name has 1 to 60 characters and no /"}
+
+
+## rename: /teams/1/projects/1/volumes/1/rename -> 200
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast>
+<span class="ui-toast-ic ui-toast-ic-ok">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">Saved</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1/volumes/1/settings') : window.location.assign('/teams/1/projects/1/volumes/1/settings')</script>
+
+
+## rename empty: /teams/1/projects/1/volumes/1/rename -> 200
+event: datastar-patch-signals
+data: signals {"_error":"a volume name has 1 to 60 characters and no /"}
+
+
+## attach: /teams/1/projects/1/volumes/1/attach -> 200
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast>
+<span class="ui-toast-ic ui-toast-ic-ok">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">Volume attached</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1/volumes/1') : window.location.assign('/teams/1/projects/1/volumes/1')</script>
+
+
+## attach nothing: /teams/1/projects/1/volumes/1/attach -> 200
+event: datastar-patch-signals
+data: signals {"_error":"Choose an app."}
+
+
+## detach: /teams/1/projects/1/volumes/1/detach/4 -> 200
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast>
+<span class="ui-toast-ic ui-toast-ic-ok">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">Volume detached</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1/volumes/1') : window.location.assign('/teams/1/projects/1/volumes/1')</script>
+
+
+## detach gone: /teams/1/projects/1/volumes/1/detach/999 -> 200
+event: datastar-patch-signals
+data: signals {"_error":"That no longer exists."}
+
+
+## delete mounted: /teams/1/projects/1/volumes/1/delete -> 200
+event: datastar-patch-signals
+data: signals {"_error":"media is mounted by storefront. Detach it first."}
+
+
+## detach to delete: /teams/1/projects/1/volumes/3/detach/1 -> 200
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast>
+<span class="ui-toast-ic ui-toast-ic-ok">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">Volume detached</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1/volumes/3') : window.location.assign('/teams/1/projects/1/volumes/3')</script>
+
+
+## delete: /teams/1/projects/1/volumes/3/delete -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1') : window.location.assign('/teams/1/projects/1')</script>
+
+

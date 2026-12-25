@@ -1,0 +1,503 @@
+## create: /teams/1/projects/1/cron -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1/cron/ID') : window.location.assign('/teams/1/projects/1/cron/ID')</script>
+
+
+## create invalid: /teams/1/projects/1/cron -> 200
+event: datastar-patch-signals
+data: signals {"_error":"The timeout must be a whole number."}
+
+
+## preview: /teams/1/projects/1/cron/preview -> 200
+event: datastar-patch-elements
+data: elements <div id="cron-hint" class="text-sm font-normal" role="status">
+<p class="text-xs text-muted-foreground">Next runs, in UTC</p>
+<ol class="mt-1 flex flex-col gap-0.5 font-mono text-xs text-muted-foreground">
+<li>DATE</li>
+<li>DATE</li>
+<li>DATE</li>
+<li>DATE</li>
+<li>DATE</li>
+</ol>
+</div>
+
+
+## preview bad: /teams/1/projects/1/cron/preview -> 200
+event: datastar-patch-elements
+data: elements <div id="cron-hint" class="text-sm font-normal" role="status">
+<p class="text-destructive">Not a valid schedule: Invalid pattern: Pattern must have 5 fields when seconds are disallowed.</p>
+</div>
+
+
+## run: /teams/1/projects/1/cron/1/run -> 200
+event: datastar-patch-elements
+data: elements <div id="cron-runs">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Runs</h2>
+<p class="ui-card-sub">The newest first. Old runs are removed after a while.</p>
+</div>
+<div class="ui-card-action">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/cron/1/run')" data-indicator:_starting data-attr:disabled="$_starting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Run now</button>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="cron-run-table-caption" id="cron-run-table">
+<table class="ui-table">
+<caption id="cron-run-table-caption" class="ui-visually-hidden">Runs of this task</caption>
+<thead>
+<tr>
+<th scope="col">Started</th>
+<th scope="col">Trigger</th>
+<th scope="col">Took</th>
+<th scope="col">Result</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">Run now</td>
+<td data-label="Took">
+<span class="whitespace-nowrap">—</span>
+</td>
+<td data-label="Result">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Queued</span>
+</span>
+</div>
+</td>
+<td class="ui-table-act">
+<div class="flex items-center gap-2">
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/cron/1?run=ID#cron-log-box" aria-current="true">Log</a>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/cron/1/runs/ID/cancel')">Cancel</button>
+</div>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">Scheduled</td>
+<td data-label="Took">
+<span class="whitespace-nowrap">12 s</span>
+</td>
+<td data-label="Result">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Succeeded</span>
+</span>
+</div>
+</td>
+<td class="ui-table-act">
+<div class="flex items-center gap-2">
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/cron/1/runs?run=ID')">
+</div>
+</div>
+</div>
+
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast>
+<span class="ui-toast-ic ui-toast-ic-ok">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">Run queued</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+
+## run refused: /teams/1/projects/1/cron/1/run -> 200
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast role="alert">
+<span class="ui-toast-ic ui-toast-ic-err">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">You don't have permission to do that.</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+
+## poll: /teams/1/projects/1/cron/1/runs?run=1 -> 200
+event: datastar-patch-elements
+data: elements <div id="cron-runs">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Runs</h2>
+<p class="ui-card-sub">The newest first. Old runs are removed after a while.</p>
+</div>
+<div class="ui-card-action">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/cron/1/run')" data-indicator:_starting data-attr:disabled="$_starting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Run now</button>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="cron-run-table-caption" id="cron-run-table">
+<table class="ui-table">
+<caption id="cron-run-table-caption" class="ui-visually-hidden">Runs of this task</caption>
+<thead>
+<tr>
+<th scope="col">Started</th>
+<th scope="col">Trigger</th>
+<th scope="col">Took</th>
+<th scope="col">Result</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">Run now</td>
+<td data-label="Took">
+<span class="whitespace-nowrap">—</span>
+</td>
+<td data-label="Result">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="pending">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Queued</span>
+</span>
+</div>
+</td>
+<td class="ui-table-act">
+<div class="flex items-center gap-2">
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/cron/1?run=ID#cron-log-box">Log</a>
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/cron/1/runs/ID/cancel')">Cancel</button>
+</div>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">Scheduled</td>
+<td data-label="Took">
+<span class="whitespace-nowrap">12 s</span>
+</td>
+<td data-label="Result">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Succeeded</span>
+</span>
+</div>
+</td>
+<td class="ui-table-act">
+<div class="flex items-center gap-2">
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div hidden data-on-interval__duration.3s="@get('/teams/1/projects/1/cron/1/runs?run=1')">
+</div>
+</div>
+</div>
+
+
+## poll gone: /teams/1/projects/1/cron/999/runs -> 200
+event: datastar-patch-signals
+data: signals {"_error":"That no longer exists."}
+
+
+## cancel finished: /teams/1/projects/1/cron/1/runs/1/cancel -> 200
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast role="alert">
+<span class="ui-toast-ic ui-toast-ic-err">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">the run is already over</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+
+## cancel: /teams/1/projects/1/cron/1/runs/ID/cancel -> 200
+event: datastar-patch-elements
+data: elements <div id="cron-runs">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Runs</h2>
+<p class="ui-card-sub">The newest first. Old runs are removed after a while.</p>
+</div>
+<div class="ui-card-action">
+<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/cron/1/run')" data-indicator:_starting data-attr:disabled="$_starting">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
+<use href="/static/icons.svg?v=HASH#play">
+</use>
+</svg>Run now</button>
+</div>
+</div>
+<div class="ui-card-b">
+<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="cron-run-table-caption" id="cron-run-table">
+<table class="ui-table">
+<caption id="cron-run-table-caption" class="ui-visually-hidden">Runs of this task</caption>
+<thead>
+<tr>
+<th scope="col">Started</th>
+<th scope="col">Trigger</th>
+<th scope="col">Took</th>
+<th scope="col">Result</th>
+<th scope="col">
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">Run now</td>
+<td data-label="Took">
+<span class="whitespace-nowrap">—</span>
+</td>
+<td data-label="Result">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="stopped">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Cancelled</span>
+</span>
+<p class="ui-cell-err">cancelled</p>
+</div>
+</td>
+<td class="ui-table-act">
+<div class="flex items-center gap-2">
+<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/cron/1?run=ID#cron-log-box" aria-current="true">Log</a>
+</div>
+</td>
+</tr>
+<tr>
+<th scope="row">
+<span class="whitespace-nowrap">DATE</span>
+</th>
+<td data-label="Trigger">Scheduled</td>
+<td data-label="Took">
+<span class="whitespace-nowrap">12 s</span>
+</td>
+<td data-label="Result">
+<div class="ui-stat-cell">
+<span class="ui-badge" data-status="running">
+<span class="ui-dot" aria-hidden="true">
+</span>
+<span>Succeeded</span>
+</span>
+</div>
+</td>
+<td class="ui-table-act">
+<div class="flex items-center gap-2">
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast>
+<span class="ui-toast-ic ui-toast-ic-ok">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">Cancelling the run</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+
+## save: /teams/1/projects/1/cron/1 -> 200
+event: datastar-patch-elements
+data: elements <div id="cron-hint" class="text-sm font-normal" role="status">
+<p class="text-xs text-muted-foreground">Next runs, in UTC</p>
+<ol class="mt-1 flex flex-col gap-0.5 font-mono text-xs text-muted-foreground">
+<li>DATE</li>
+<li>DATE</li>
+<li>DATE</li>
+<li>DATE</li>
+<li>DATE</li>
+</ol>
+</div>
+
+event: datastar-patch-signals
+data: signals {"_error":""}
+
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast>
+<span class="ui-toast-ic ui-toast-ic-ok">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
+<use href="/static/icons.svg?v=HASH#check">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">Task saved</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+event: datastar-patch-signals
+data: signals {"_initial":""}
+
+
+## save invalid: /teams/1/projects/1/cron/1 -> 200
+event: datastar-patch-signals
+data: signals {"_error":"The timeout must be a whole number."}
+
+
+## pause: /teams/1/projects/1/cron/1/pause -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1/cron/1') : window.location.assign('/teams/1/projects/1/cron/1')</script>
+
+
+## pause refused: /teams/1/projects/1/cron/1/pause -> 200
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast role="alert">
+<span class="ui-toast-ic ui-toast-ic-err">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">You don't have permission to do that.</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+
+## resume: /teams/1/projects/1/cron/1/resume -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1/cron/1') : window.location.assign('/teams/1/projects/1/cron/1')</script>
+
+
+## delete refused: /teams/1/projects/1/cron/2/delete -> 200
+event: datastar-patch-elements
+data: selector #toasts
+data: mode append
+data: elements <div class="ui-toast" data-toast role="alert">
+<span class="ui-toast-ic ui-toast-ic-err">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
+<use href="/static/icons.svg?v=HASH#triangle-alert">
+</use>
+</svg>
+</span>
+<div class="ui-toast-body">
+<p class="ui-toast-title">You don't have permission to do that.</p>
+</div>
+<button type="button" aria-label="Dismiss" class="ui-toast-x" data-on:click="el.closest('[data-toast]').remove()">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
+<use href="/static/icons.svg?v=HASH#x">
+</use>
+</svg>
+</button>
+</div>
+
+
+## delete: /teams/1/projects/1/cron/2/delete -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1/cron') : window.location.assign('/teams/1/projects/1/cron')</script>
+
+
+## log gone: /teams/1/projects/1/cron/1/runs/999/log -> 404
+

@@ -6,6 +6,8 @@
 //! action is "Create". `/projects/{p}` shows the default environment;
 //! `/projects/{p}/{env_slug}` a named one.
 
+use crate::pages::project_url;
+use crate::pages::public_link;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
@@ -32,7 +34,7 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
-use crate::pages::apps::{app_url, public_link};
+use crate::pages::apps::app_url;
 use crate::pages::security;
 use crate::sse::js_string;
 use crate::status::poll;
@@ -82,10 +84,6 @@ pub fn router() -> Router<AppState> {
 			"/teams/{team_id}/projects/{project_id}/environments/delete",
 			post(delete_environment),
 		)
-}
-
-fn project_url(team: TeamId, project: ProjectId) -> String {
-	format!("/teams/{team}/projects/{project}")
 }
 
 fn env_url(team: TeamId, project: ProjectId, slug: &str) -> String {

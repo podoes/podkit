@@ -6,23 +6,26 @@
 //! carries it back. "Test login" in the add form sends the same signals as "Add" and stores
 //! nothing; a saved registry's own test button never receives the password at all.
 
+use crate::act;
+use crate::error::Fail;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, Size, TEXTAREA, Variant, button_class, card,
+	BUTTON, BUTTON_OUTLINE, Confirm, INPUT, LABEL, Size, TEXTAREA, Variant, button_class, card,
 	card_content, card_heading, dialog, dialog_cancel, dialog_open_button, empty_state, icon,
-	later_controls, soon_tag, table,
+	later_controls, signal_error, soon_tag, table,
 };
 use crate::extract::TeamCtx;
-use crate::layout::{app_page, form_error};
-use crate::sse::js_string;
+use crate::layout::{Page, form_error};
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{RegistryId, TeamId};
@@ -86,21 +89,17 @@ fn registry_row(
 	can_delete: bool,
 ) -> Vec<Markup> {
 	let id = registry.id;
-	let open_delete = format!(
-		"$_del_id = {}; $_del_name = {}; $_delete_error = ''; el.commandForElement || document.getElementById('delete-registry-dialog').showModal()",
-		js_string(&id.to_string()),
-		js_string(&registry.name)
-	);
-	let open_edit = format!(
-		"$_ed_id = {}; $ed_name = {}; $ed_username = {}; $ed_password = ''; $_edit_error = ''; el.commandForElement || document.getElementById('edit-registry-dialog').showModal()",
-		js_string(&id.to_string()),
-		js_string(&registry.name),
-		js_string(&registry.username)
-	);
-	let test = format!(
-		"@post({})",
-		js_string(&format!("{}/{id}/test", registries_url(team)))
-	);
+	let open_delete = act::set("_del_id", &id.to_string())
+		.set("_del_name", &registry.name)
+		.set("_delete_error", "")
+		.open("delete-registry-dialog");
+	let open_edit = act::set("_ed_id", &id.to_string())
+		.set("ed_name", &registry.name)
+		.set("ed_username", &registry.username)
+		.set("ed_password", "")
+		.set("_edit_error", "")
+		.open("edit-registry-dialog");
+	let test = act::post(&format!("{}/{id}/test", registries_url(team)));
 	vec![
 		html! { (registry.name) },
 		html! { span class="ui-mono" { (registry.url) } },
@@ -132,35 +131,24 @@ fn registry_row(
 }
 
 fn delete_dialog(team: TeamId) -> Markup {
-	let action = format!(
-		"@post({} + $_del_id + '/delete')",
-		js_string(&format!("{}/", registries_url(team)))
-	);
-	dialog(
+	let action = act::post_row(&registries_url(team), "_del_id", "delete");
+	Confirm::new(
 		"delete-registry-dialog",
 		"Delete this registry?",
-		Some("Applications and stacks that pull with it must be moved to another registry first."),
-		&html! {
-			div class="flex flex-col gap-3" {
-				p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" }
-				p class="text-sm text-destructive" role="alert" "data-show"="$_delete_error" "data-text"="$_delete_error" style="display: none" {}
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" { "Delete registry" }
-		},
+		"Delete registry",
+		action,
 	)
+	.description(
+		"Applications and stacks that pull with it must be moved to another registry first.",
+	)
+	.stacked()
+	.body(html! { p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" } })
+	.error("_delete_error")
+	.render()
 }
 
 fn edit_dialog(team: TeamId) -> Markup {
-	let action = format!(
-		"evt.preventDefault(); @post({} + $_ed_id + '/edit')",
-		js_string(&format!("{}/", registries_url(team)))
-	);
+	let action = act::on_submit(&act::post_row(&registries_url(team), "_ed_id", "edit"));
 	dialog(
 		"edit-registry-dialog",
 		"Edit registry",
@@ -180,7 +168,7 @@ fn edit_dialog(team: TeamId) -> Markup {
 					input class=(INPUT) type="password" autocomplete="new-password" placeholder="Leave empty to keep the stored one" "data-bind:ed_password";
 					span class="ui-hint" { "Stored encrypted and never shown again." }
 				}
-				p class="text-sm text-destructive" role="alert" "data-show"="$_edit_error" "data-text"="$_edit_error" style="display: none" {}
+				(signal_error("_edit_error"))
 			}
 		},
 		&html! {
@@ -195,14 +183,8 @@ fn edit_dialog(team: TeamId) -> Markup {
 const ADD_DIALOG: &str = "add-registry-dialog";
 
 fn add_dialog(team: TeamId) -> Markup {
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&registries_url(team))
-	);
-	let test = format!(
-		"@post({})",
-		js_string(&format!("{}/test", registries_url(team)))
-	);
+	let post = act::submit(&registries_url(team));
+	let test = act::post(&format!("{}/test", registries_url(team)));
 	dialog(
 		ADD_DIALOG,
 		"Add a registry",
@@ -262,23 +244,9 @@ async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 			registry_row(ctx.team.id, registry, *used_by, can_edit, can_delete)
 		})
 		.collect();
-	// Closing the add dialog forgets the typed password.
-	let on_close = "$password = ''; $_test = ''; $_error = ''";
+	let add = can_create
+		.then(|| dialog_open_button(ADD_DIALOG, BUTTON, &html! { (icon("plus")) "Add registry" }));
 	let body = html! {
-		div class="ui-page-body" "data-signals"=(signals) "data-on:close__capture"=(on_close) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Registries" }
-					p class="ui-lede" {
-						"Where podkit pulls private images from. Save a login once and pick it on an image application, a stack or a template."
-					}
-				}
-				@if can_create {
-					div class="ui-page-actions" {
-						(dialog_open_button(ADD_DIALOG, BUTTON, &html! { (icon("plus")) "Add registry" }))
-					}
-				}
-			}
 			section class="ui-card" aria-labelledby="registries-title" {
 				div class="ui-card-h" { h2 id="registries-title" class="ui-card-title" { "Registries" } }
 				@if rows.is_empty() {
@@ -298,9 +266,15 @@ async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 			@if can_create { (add_dialog(ctx.team.id)) }
 			@if can_delete { (delete_dialog(ctx.team.id)) }
 			@if can_edit { (edit_dialog(ctx.team.id)) }
-		}
 	};
-	Ok(app_page(&ctx, "Registries", &[("Registries", None)], &body))
+	Ok(Page::new("Registries")
+		.description("Where podkit pulls private images from. Save a login once and pick it on an image application, a stack or a template.")
+		.actions(add)
+		.signals(signals)
+		// Closing the add dialog forgets the typed password.
+		.on_close("$password = ''; $_test = ''; $_error = ''")
+		.body(body)
+		.render(&ctx))
 }
 
 /// Designed, not built: limiting deploys to registries the team lists is one of the policies.
@@ -355,11 +329,9 @@ async fn create(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	ReadSignals(sig): ReadSignals<RegistrySignals>,
-) -> Response {
-	match service::create(&s, ctx.user.id, ctx.team.id, sig.input()).await {
-		Ok(_) => sse::redirect(&registries_url(ctx.team.id)).into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	service::create(&s, ctx.user.id, ctx.team.id, sig.input()).await?;
+	Ok(sse::redirect(&registries_url(ctx.team.id)))
 }
 
 /// Tries the typed login and stores nothing. The answer is one line under the form; it never
@@ -368,13 +340,13 @@ async fn test_new(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	ReadSignals(sig): ReadSignals<RegistrySignals>,
-) -> Response {
+) -> Events {
 	let (text, ok) = match service::test_new(&s, ctx.user.id, ctx.team.id, None, sig.input()).await
 	{
 		Ok(outcome) => (outcome.message, outcome.ok),
 		Err(e) => (error::message(&e), false),
 	};
-	sse::signals(&json!({ "_test": text, "_test_ok": ok, "_error": "" })).into_response()
+	sse::signals(&json!({ "_test": text, "_test_ok": ok, "_error": "" }))
 }
 
 /// Tries a saved login from the team's local server and answers on the row.
@@ -382,7 +354,7 @@ async fn test_saved(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, registry)): Path<(TeamId, RegistryId)>,
-) -> Response {
+) -> Events {
 	let outcome = match service::test(&s, ctx.user.id, ctx.team.id, registry, None).await {
 		Ok(outcome) => outcome,
 		Err(e) => LoginOutcome {
@@ -390,7 +362,7 @@ async fn test_saved(
 			message: error::message(&e),
 		},
 	};
-	sse::patch(&test_line(&test_id(registry), Some(&outcome))).into_response()
+	sse::patch(&test_line(&test_id(registry), Some(&outcome)))
 }
 
 #[derive(Deserialize, Default)]
@@ -409,26 +381,25 @@ async fn edit(
 	ctx: TeamCtx,
 	Path((_, registry)): Path<(TeamId, RegistryId)>,
 	ReadSignals(sig): ReadSignals<EditSignals>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let input = UpdateInput {
 		name: sig.name.trim().to_owned(),
 		username: sig.username.trim().to_owned(),
 		password: Some(sig.password).filter(|p| !p.is_empty()),
 	};
-	match service::update(&s, ctx.user.id, ctx.team.id, registry, input).await {
-		Ok(_) => sse::redirect(&registries_url(ctx.team.id)).into_response(),
-		Err(e) => sse::signals(&json!({ "_edit_error": error::message(&e), "ed_password": "" }))
-			.into_response(),
-	}
+	service::update(&s, ctx.user.id, ctx.team.id, registry, input)
+		.await
+		.map_err(Fail::clearing("_edit_error", &["ed_password"]))?;
+	Ok(sse::redirect(&registries_url(ctx.team.id)))
 }
 
 async fn remove(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, registry)): Path<(TeamId, RegistryId)>,
-) -> Response {
-	match service::remove(&s.db, ctx.user.id, ctx.team.id, registry).await {
-		Ok(_) => sse::redirect(&registries_url(ctx.team.id)).into_response(),
-		Err(e) => sse::signals(&json!({ "_delete_error": error::message(&e) })).into_response(),
-	}
+) -> Result<Events, Fail> {
+	service::remove(&s.db, ctx.user.id, ctx.team.id, registry)
+		.await
+		.map_err(Fail::signal("_delete_error"))?;
+	Ok(sse::redirect(&registries_url(ctx.team.id)))
 }

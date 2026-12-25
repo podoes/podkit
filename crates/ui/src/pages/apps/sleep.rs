@@ -1,9 +1,10 @@
 //! The Sleep page (`docs/sleep.md`): stop the application after a quiet spell, and start it on
 //! the next request. podgate holds that request while the container starts.
 
+use super::moved_availability;
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Redirect, Response};
+use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
@@ -11,7 +12,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::form::HELP;
-use super::{AppPath, app_url, moved_to, refusals, saved_slot};
+use super::{AppPath, app_url, refusals, saved_slot};
 use crate::components::{
 	INPUT, LABEL, SELECT, card, card_content, card_section, save_bar_in, save_bar_saved_in,
 };
@@ -29,7 +30,7 @@ use podkit_core::state::AppState;
 pub fn router() -> Router<AppState> {
 	Router::new().route(
 		"/teams/{team_id}/projects/{project_id}/apps/{app_id}/sleep",
-		get(moved).post(set),
+		get(moved_availability).post(set),
 	)
 }
 
@@ -135,15 +136,6 @@ pub(super) async fn section(
 	let base = app_url(ctx.team.id, app.project_id, app.id);
 	let can_update = ctx.perms.can(Action::Update, Resource::Application);
 	Ok(card_for(&base, &view, can_update))
-}
-
-/// Where this page's address leads now.
-async fn moved(
-	State(s): State<AppState>,
-	ctx: TeamCtx,
-	Path((_, project, app)): AppPath,
-) -> Result<Redirect, Response> {
-	moved_to(&s, &ctx, project, app, "availability").await
 }
 
 #[derive(Deserialize, Default)]

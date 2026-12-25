@@ -2,38 +2,21 @@
 //! 24 hours or 7 days. `GET …/monitoring/charts` is the 30-second refresh, which patches the
 //! charts alone. `metrics::service::stack` checks the permission and the team.
 
+use crate::components::{RangeQuery, now};
+use crate::error::Fail;
+use crate::sse::Events;
 use axum::extract::{Path, Query, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use maud::Markup;
-use serde::Deserialize;
 
 use super::frame::{self, Tab};
 use crate::components::{Flavor, MetricsSection, metrics_section, resource_monitoring};
 use crate::extract::TeamCtx;
 use crate::{error, sse};
 use podkit_core::ids::{ProjectId, StackId, TeamId};
+use podkit_core::metrics::service as metrics_service;
 use podkit_core::metrics::service::{Target, extras as load_extras};
-use podkit_core::metrics::{Range, service as metrics_service};
 use podkit_core::state::AppState;
-
-#[derive(Deserialize)]
-pub(super) struct RangeQuery {
-	range: Option<String>,
-}
-
-impl RangeQuery {
-	/// An unknown or missing range is the default one, not an error: the link may be old.
-	fn range(&self) -> Range {
-		self.range
-			.as_deref()
-			.and_then(Range::parse)
-			.unwrap_or(Range::Hour)
-	}
-}
-
-fn now() -> i64 {
-	time::OffsetDateTime::now_utc().unix_timestamp()
-}
 
 pub(super) async fn page(
 	State(s): State<AppState>,
@@ -74,20 +57,16 @@ pub(super) async fn charts(
 	ctx: TeamCtx,
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
 	Query(query): Query<RangeQuery>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let range = query.range();
 	let team = ctx.team.id;
-	let points = metrics_service::stack(&s.db, ctx.user.id, team, project, id, range).await;
-	let extras = load_extras(&s.db, ctx.user.id, team, Target::Stack(project, id), range).await;
-	match (points, extras) {
-		(Ok(points), Ok(extras)) => sse::patch(&resource_monitoring(
-			Flavor::Stack,
-			&points,
-			&extras,
-			range,
-			now(),
-		))
-		.into_response(),
-		(Err(e), _) | (_, Err(e)) => error::action(&e),
-	}
+	let points = metrics_service::stack(&s.db, ctx.user.id, team, project, id, range).await?;
+	let extras = load_extras(&s.db, ctx.user.id, team, Target::Stack(project, id), range).await?;
+	Ok(sse::patch(&resource_monitoring(
+		Flavor::Stack,
+		&points,
+		&extras,
+		range,
+		now(),
+	)))
 }

@@ -2,6 +2,10 @@
 //! a link to its logs and Restart, over the compose file. While the stack is deploying the
 //! services card re-renders itself every few seconds (the header's poll).
 
+use crate::act;
+use crate::error::Fail;
+use crate::pages::public_link;
+use crate::sse::Events;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use maud::{Markup, html};
@@ -14,20 +18,12 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
-use crate::sse::{self, js_string};
+use crate::sse;
 use crate::status::Status;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ProjectId, StackId, TeamId};
 use podkit_core::stacks::{ServiceStatus, StackService, StackStatus};
 use podkit_core::state::AppState;
-
-/// `http://host` (and the ingress port when it is not 80).
-pub(super) fn public_link(s: &AppState, host: &str) -> String {
-	match s.config.ingress_port {
-		80 => format!("http://{host}"),
-		port => format!("http://{host}:{port}"),
-	}
-}
 
 fn health(svc: &StackService) -> Markup {
 	html! {
@@ -42,10 +38,7 @@ fn row(s: &AppState, ctx: &TeamCtx, l: &Loaded, svc: &StackService) -> Vec<Marku
 	let base = l.base(ctx.team.id);
 	let can_update = ctx.perms.can(Action::Update, Resource::Stack);
 	let idle = !matches!(l.stack().status, StackStatus::Deleting);
-	let restart = format!(
-		"@post({})",
-		js_string(&format!("{base}/services/{}/restart", svc.name))
-	);
+	let restart = act::post(&format!("{base}/services/{}/restart", svc.name));
 	let has_logs = svc.container_id.is_some();
 	let can_restart = can_update && idle;
 	let ports = l.detail.ports.get(&svc.name).filter(|p| !p.is_empty());
@@ -226,8 +219,8 @@ pub(super) async fn restart(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, id, service)): Path<(TeamId, ProjectId, StackId, String)>,
-) -> Response {
-	match podkit_core::stacks::service::restart_service(
+) -> Result<Events, Fail> {
+	podkit_core::stacks::service::restart_service(
 		&s,
 		ctx.user.id,
 		ctx.team.id,
@@ -236,12 +229,9 @@ pub(super) async fn restart(
 		&service,
 	)
 	.await
-	{
-		Ok(_) => sse::redirect(&format!(
-			"{}/deployments",
-			super::stack_url(ctx.team.id, project, id.0)
-		))
-		.into_response(),
-		Err(e) => frame::fail_action(&e),
-	}
+	.map_err(Fail::signal("_action_error"))?;
+	Ok(sse::redirect(&format!(
+		"{}/deployments",
+		super::stack_url(ctx.team.id, project, id.0)
+	)))
 }

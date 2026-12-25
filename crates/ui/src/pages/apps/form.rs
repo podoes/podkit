@@ -5,6 +5,7 @@
 //! deploy key, token or registry password into HTML or a signal. The hints say whether one is
 //! stored, never what it is.
 
+use crate::extract::optional_number;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
@@ -77,16 +78,6 @@ pub(super) struct AppSignals {
 	pub rp_shared: bool,
 }
 
-fn optional<T: std::str::FromStr>(raw: &str, what: &str) -> Result<Option<T>, ServerError> {
-	let raw = raw.trim();
-	if raw.is_empty() {
-		return Ok(None);
-	}
-	raw.parse()
-		.map(Some)
-		.map_err(|_| ServerError::Validation(format!("{what} must be a number.")))
-}
-
 impl AppSignals {
 	/// Whether the form describes an image application. `existing` is the stored kind on a
 	/// save, which a client cannot change.
@@ -117,7 +108,7 @@ impl AppSignals {
 	}
 
 	pub fn input(&self, existing: Option<SourceKind>) -> Result<AppInput, ServerError> {
-		let container_port = optional::<i32>(&self.container_port, "Container port")?
+		let container_port = optional_number::<i32>(&self.container_port, "Container port")?
 			.ok_or_else(|| ServerError::Validation("Container port is required.".to_owned()))?;
 		let or = |value: &str, default: &str| {
 			let value = value.trim();
@@ -194,8 +185,8 @@ impl AppSignals {
 			build_strategy: or(&self.build_strategy, "dockerfile"),
 			dockerfile_path: or(&self.dockerfile_path, "Dockerfile"),
 			container_port,
-			memory_limit_mb: optional(&self.memory_limit_mb, "Memory limit")?,
-			cpu_limit: optional(&self.cpu_limit, "CPU limit")?,
+			memory_limit_mb: optional_number(&self.memory_limit_mb, "Memory limit")?,
+			cpu_limit: optional_number(&self.cpu_limit, "CPU limit")?,
 			environment_id: None,
 			git_provider_id,
 			git_repo: if provider {

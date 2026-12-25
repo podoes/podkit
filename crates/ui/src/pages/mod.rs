@@ -48,3 +48,19 @@ pub mod templates;
 pub mod terminal;
 pub mod uptime;
 pub mod volume_backups;
+
+/// A project's page.
+pub fn project_url(team: TeamId, project: ProjectId) -> String {
+	format!("/teams/{team}/projects/{project}")
+}
+
+/// Where a generated or routed hostname answers: the ingress port when it is not 80.
+pub fn public_link(s: &AppState, host: &str) -> String {
+	match s.config.ingress_port {
+		80 => format!("http://{host}"),
+		port => format!("http://{host}:{port}"),
+	}
+}
+
+use podkit_core::ids::{ProjectId, TeamId};
+use podkit_core::state::AppState;

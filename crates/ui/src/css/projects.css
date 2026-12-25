@@ -46,13 +46,6 @@
 	.ui-res-row .ui-res-sub > span:first-child { white-space: normal; }
 }
 
-/* What another area will list here: named, tagged "Soon" and drawn with a dashed tile. */
-.ui-res-soon { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-4) var(--card-pad); border-block-start: var(--bw) solid var(--border); color: var(--muted-foreground); }
-.ui-res-soon:first-child { border-block-start: 0; }
-.ui-res-soon .ui-res-tile { flex: none; border: var(--bw) dashed var(--border-emphasis); background: none; color: var(--muted-foreground); }
-.ui-res-soon-t { font-weight: var(--fw-medium); }
-.ui-res-soon-w { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
-
 .ui-res-more .ui-res-activity { border: 0; background: none; box-shadow: none; padding-inline: 0; }
 .ui-res-about { display: grid; gap: var(--s-2); }
 
@@ -153,9 +146,6 @@
 .ui-import-card h2 { font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--ink-strong); }
 .ui-import-card p { font-size: var(--fs-sm); color: var(--muted-foreground); }
 .ui-import-card > :last-child { grid-column: 1 / -1; }
-
-.ui-iac-drop { display: grid; justify-items: center; gap: var(--s-3); padding: var(--s-6) var(--s-4); border: var(--bw) dashed var(--border-emphasis); border-radius: var(--r-md); color: var(--muted-foreground); font-size: var(--fs-sm); text-align: center; }
-.ui-iac-drop input { max-inline-size: 100%; }
 
 /* == clone ============================================================================ */
 

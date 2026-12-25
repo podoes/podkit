@@ -7,9 +7,12 @@
 //! is queued or running; the schedule form sits outside it so polling never resets a
 //! choice being made.
 
+use crate::act;
+use crate::error::Fail;
+use crate::fmt;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
@@ -18,18 +21,16 @@ use serde_json::json;
 
 use crate::components::{
 	BUTTON, LABEL, SELECT, Size, Status as Shape, Variant, button_class, card, card_content,
-	card_section, empty_state, icon, table,
+	card_section, empty_state, icon, signal_error, table,
 };
-use crate::error;
 use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
-use crate::pages::databases::{database_url, when};
+use crate::pages::databases::database_url;
 use crate::sse;
-use crate::sse::js_string;
 use crate::status::poll;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::backups::drills::schedule::Settings;
-use podkit_core::backups::drills::service::{self as drills, Entry, Overview};
+use podkit_core::backups::drills::service::{self as drills, Overview};
 use podkit_core::backups::drills::{Drill, DrillStatus};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{DatabaseId, ProjectId, TeamId};
@@ -106,17 +107,9 @@ pub(super) fn tables(drill: &Drill) -> String {
 
 fn backup_used(drill: &Drill) -> String {
 	match (drill.pitr_target, drill.backup_taken_at) {
-		(Some(target), _) => format!("WAL to {}", when(target)),
-		(None, Some(taken)) => when(taken),
+		(Some(target), _) => format!("WAL to {}", fmt::utc(target)),
+		(None, Some(taken)) => fmt::utc(taken),
 		(None, None) => "\u{2014}".to_owned(),
-	}
-}
-
-fn trigger(entry: &Entry) -> String {
-	match (&entry.triggered_by, entry.drill.triggered_by) {
-		(Some(name), _) => format!("manual \u{b7} {name}"),
-		(None, Some(_)) => "manual \u{b7} a removed user".to_owned(),
-		(None, None) => "scheduled".to_owned(),
 	}
 }
 
@@ -136,7 +129,7 @@ fn last_result(drill: &Drill) -> Markup {
 	html! {
 		dl class="ui-facts ui-facts-col" id="drill-last" {
 			div { dt { "Last drill" } dd { (status_cell(drill)) } }
-			div { dt { "Ran" } dd { (when(drill.started_at.unwrap_or(drill.created_at))) } }
+			div { dt { "Ran" } dd { (fmt::utc(drill.started_at.unwrap_or(drill.created_at))) } }
 			div { dt { @if drill.pitr_target.is_some() { "Restored" } @else { "Backup used" } } dd { (backup_used(drill)) } }
 			div { dt { "Tables restored" } dd { (tables(drill)) } }
 			@if let Some(ms) = drill.duration_ms {
@@ -150,7 +143,7 @@ fn last_result(drill: &Drill) -> Markup {
 fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 	let active = o.entries.iter().any(|e| in_flight(e.drill.status));
 	let can_run = ctx.perms.can(Action::Create, Resource::Backup);
-	let start = format!("@post({})", js_string(base));
+	let start = act::post(base);
 	let action = html! {
 		@if can_run {
 			@match &o.can_run {
@@ -168,8 +161,8 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 		.map(|entry| {
 			let d = &entry.drill;
 			vec![
-				html! { span class="whitespace-nowrap" { (when(d.created_at)) } },
-				html! { (trigger(entry)) },
+				html! { span class="whitespace-nowrap" { (fmt::utc(d.created_at)) } },
+				html! { (fmt::trigger(entry.triggered_by.as_deref(), entry.drill.triggered_by.is_some())) },
 				html! { span class="whitespace-nowrap" { (backup_used(d)) } },
 				html! { (tables(d)) },
 				html! { span class="whitespace-nowrap" { (d.duration_ms.map_or_else(|| "\u{2014}".to_owned(), human_duration)) } },
@@ -185,7 +178,7 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 					Some("A drill restores the newest backup into a throwaway copy on the same server, with no network, and counts its tables. This database is never touched."),
 					Some(&action),
 				))
-				p class="text-sm text-destructive" role="alert" "data-show"="$_drill_error" "data-text"="$_drill_error" style="display: none" {}
+				(signal_error("_drill_error"))
 				@if let Some(last) = o.entries.first() {
 					(card_content(&html! {
 						(last_result(&last.drill))
@@ -205,7 +198,7 @@ fn next_run(settings: &Settings) -> Markup {
 		p id="drill-next" class="text-sm text-muted-foreground" role="status" {
 			@match (&settings.schedule, settings.next_run_at) {
 				(None, _) => "Scheduled drills are off.",
-				(Some(_), Some(next)) => { "Next drill " (when(next)) "." },
+				(Some(_), Some(next)) => { "Next drill " (fmt::utc(next)) "." },
 				(Some(_), None) => "The schedule cannot be evaluated, so no drill is due.",
 			}
 		}
@@ -227,10 +220,7 @@ fn schedule_card(ctx: &TeamCtx, base: &str, settings: &Settings) -> Markup {
 			}))
 		});
 	}
-	let save = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/schedule"))
-	);
+	let save = act::submit(&format!("{base}/schedule"));
 	card(&html! {
 		form id="drill-schedule" "data-on:submit"=(save) {
 			(card_section("Drill schedule", Some("Off by default. Drills run in UTC and use the newest succeeded backup."), None))
@@ -301,32 +291,26 @@ async fn drills_poll(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
-) -> Response {
-	match refreshed(&s, &ctx, project, database).await {
-		Ok(section) => sse::patch(&section).into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	Ok(sse::patch(&refreshed(&s, &ctx, project, database).await?))
 }
 
 async fn run_now(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
-) -> Response {
-	let result = async {
+) -> Result<Events, Fail> {
+	let section = async {
 		drills::run_now(&s, ctx.user.id, ctx.team.id, project, database).await?;
 		refreshed(&s, &ctx, project, database).await
 	}
-	.await;
-	match result {
-		Ok(section) => sse::patch(&section)
-			.and(sse::signals(&json!({ "_drill_error": "" })))
-			.and(sse::toast(
-				"Restore drill queued. The database itself is not touched.",
-			))
-			.into_response(),
-		Err(e) => sse::signals(&json!({ "_drill_error": error::message(&e) })).into_response(),
-	}
+	.await
+	.map_err(Fail::signal("_drill_error"))?;
+	Ok(sse::patch(&section)
+		.and(sse::signals(&json!({ "_drill_error": "" })))
+		.and(sse::toast(
+			"Restore drill queued. The database itself is not touched.",
+		)))
 }
 
 #[derive(Deserialize, Default)]
@@ -340,8 +324,8 @@ async fn save_schedule(
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
 	ReadSignals(sig): ReadSignals<ScheduleSignals>,
-) -> Response {
-	let result = drills::set_schedule(
+) -> Result<Events, Fail> {
+	let settings = drills::set_schedule(
 		&s,
 		ctx.user.id,
 		ctx.team.id,
@@ -349,14 +333,11 @@ async fn save_schedule(
 		database,
 		Some(&sig.drill_schedule),
 	)
-	.await;
-	match result {
-		Ok(settings) => sse::patch(&next_run(&settings))
-			.and(sse::signals(&json!({ "_drill_error": "" })))
-			.and(sse::toast("Drill schedule saved"))
-			.into_response(),
-		Err(e) => sse::signals(&json!({ "_drill_error": error::message(&e) })).into_response(),
-	}
+	.await
+	.map_err(Fail::signal("_drill_error"))?;
+	Ok(sse::patch(&next_run(&settings))
+		.and(sse::signals(&json!({ "_drill_error": "" })))
+		.and(sse::toast("Drill schedule saved")))
 }
 
 #[cfg(test)]

@@ -9,8 +9,10 @@
 //! password, environment variable value or the webhook secret (after the create response)
 //! into HTML or a signal.
 
+use crate::layout::crumbs;
+use crate::pages::project_url;
 use axum::Router;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, header as http_header};
 use axum::response::{Redirect, Response};
 use maud::{Markup, html};
@@ -20,7 +22,6 @@ use crate::components::{
 };
 use crate::error;
 use crate::extract::TeamCtx;
-use crate::layout::Crumb;
 use crate::shell::nav::{self, NavItem, PlaceGroup};
 use crate::shell::{Place, place_page, state_mark};
 use crate::sse;
@@ -120,20 +121,8 @@ pub fn router() -> Router<AppState> {
 		.merge(advanced::router())
 }
 
-pub fn project_url(team: TeamId, project: ProjectId) -> String {
-	format!("/teams/{team}/projects/{project}")
-}
-
 pub fn app_url(team: TeamId, project: ProjectId, app: ApplicationId) -> String {
 	format!("/teams/{team}/projects/{project}/apps/{app}")
-}
-
-/// Where the application answers: its generated hostname on the ingress port.
-pub fn public_link(s: &AppState, host: &str) -> String {
-	match s.config.ingress_port {
-		80 => format!("http://{host}"),
-		port => format!("http://{host}:{port}"),
-	}
 }
 
 /// The site the browser used, e.g. `https://podkit.example`: the proxy's forwarded host and
@@ -155,17 +144,6 @@ fn origin(headers: &HeaderMap) -> String {
 		.or_else(|| first(http_header::HOST.as_str()))
 		.unwrap_or("localhost");
 	format!("{proto}://{host}")
-}
-
-fn crumbs<'a>(ctx: &TeamCtx, project: &'a Project, last: &'a str) -> Vec<Crumb<'a>> {
-	vec![
-		("Projects", Some(format!("/teams/{}/projects", ctx.team.id))),
-		(
-			project.name.as_str(),
-			Some(project_url(ctx.team.id, project.id)),
-		),
-		(last, None),
-	]
 }
 
 // --- the tabs ---------------------------------------------------------------------------
@@ -482,6 +460,15 @@ async fn phone_head(
 
 // --- loading and the frame -----------------------------------------------------------------
 
+/// Where the addresses of the failover and sleep tabs lead now.
+async fn moved_availability(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app)): AppPath,
+) -> Result<Redirect, Response> {
+	moved_to(&s, &ctx, project, app, "availability").await
+}
+
 /// Sends the address a page used to have to the page it is part of now. It looks the
 /// application up first, so a caller who may not see it is told it does not exist.
 async fn moved_to(
@@ -569,7 +556,7 @@ async fn page(
 	place_page(
 		ctx,
 		&title,
-		&crumbs(ctx, project, &app.name),
+		&crumbs(ctx, project, [(app.name.as_str(), None)]),
 		&place(ctx, project, app, active, phone_head(s, app, &rows).await),
 		&body,
 	)
@@ -662,11 +649,7 @@ fn toast_ok(message: &str) -> sse::Events {
 /// Put inside a dialog: it closes that dialog when the server sets the `_close` signal to the
 /// dialog's id (`close_dialog`), so an action can close the form it came from.
 fn closer(id: &str) -> Markup {
-	let effect = format!(
-		"if ($_close === {}) {{ el.closest('dialog').close(); $_close = '' }}",
-		js_string(id)
-	);
-	html! { span hidden "data-effect"=(effect) {} }
+	crate::components::closer("_close", id)
 }
 
 fn close_dialog(id: &str) -> sse::Events {

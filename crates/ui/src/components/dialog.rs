@@ -18,10 +18,12 @@
 //! the first field of a form. Close with `dialog_cancel` (a `<form method="dialog">`) or
 //! any `<form method="dialog">` button.
 
-use maud::{Markup, html};
+use maud::{Markup, PreEscaped, Render, html};
 
-use super::button::{Size, Variant, button_class};
+use super::button::{BUTTON_DANGER, Size, Variant, button_class};
+use super::field::signal_error;
 use super::icon::icon;
+use crate::act::{self, Js};
 use crate::assets::guard_script;
 use crate::sse::js_string;
 
@@ -99,6 +101,204 @@ pub fn discard_confirm() -> Markup {
 				form method="dialog" { button value="discard" class=(button_class(Variant::Destructive, Size::Md)) { "Discard" } }
 			}
 		}
+	}
+}
+
+/// A hidden element that closes the dialog `id` around it when the server sets `$signal` to
+/// that id, so an action can close the form it came from.
+#[must_use]
+pub fn closer(signal: &'static str, id: &str) -> Markup {
+	html! { span hidden "data-effect"=(act::close_when(signal, id)) {} }
+}
+
+/// The question before something is destroyed: a dialog with the safe answer (focused) and
+/// the button that does it. Render it with `(Confirm::new(..))`.
+///
+/// `verb` names what the button does ("Delete registry") and `action` is its click. While
+/// the request runs, `$_deleting` (or [`Confirm::busy`]) is true and the button is off.
+pub struct Confirm<'a> {
+	id: &'a str,
+	title: &'a str,
+	verb: &'a str,
+	action: Js,
+	description: Option<&'a str>,
+	body: Markup,
+	stacked: bool,
+	closes_on: Option<&'static str>,
+	error: Option<&'static str>,
+	keep: &'a str,
+	focus_keep: bool,
+	on_keep: Option<Js>,
+	quiet: bool,
+	busy: &'static str,
+	blocked: Option<Js>,
+	busy_label: Option<&'a str>,
+}
+
+impl<'a> Confirm<'a> {
+	#[must_use]
+	pub fn new(id: &'a str, title: &'a str, verb: &'a str, action: Js) -> Self {
+		Self {
+			id,
+			title,
+			verb,
+			action,
+			description: None,
+			body: html! {},
+			stacked: false,
+			closes_on: None,
+			error: None,
+			keep: "Keep it",
+			focus_keep: true,
+			on_keep: None,
+			quiet: false,
+			busy: "_deleting",
+			blocked: None,
+			busy_label: None,
+		}
+	}
+
+	/// The sentence under the title.
+	#[must_use]
+	pub fn description(mut self, description: &'a str) -> Self {
+		self.description = Some(description);
+		self
+	}
+
+	#[must_use]
+	pub fn body(mut self, body: Markup) -> Self {
+		self.body = body;
+		self
+	}
+
+	/// Spaces the parts of the body (and the error line) one under the other.
+	#[must_use]
+	pub fn stacked(mut self) -> Self {
+		self.stacked = true;
+		self
+	}
+
+	/// Closes the dialog when the server sets `$signal` to its id.
+	#[must_use]
+	pub fn closes_on(mut self, signal: &'static str) -> Self {
+		self.closes_on = Some(signal);
+		self
+	}
+
+	/// Shows `$signal` under the body: where the action's refusal lands.
+	#[must_use]
+	pub fn error(mut self, signal: &'static str) -> Self {
+		self.error = Some(signal);
+		self
+	}
+
+	/// The label of the safe answer; "Keep it" unless said.
+	#[must_use]
+	pub fn keep(mut self, label: &'a str) -> Self {
+		self.keep = label;
+		self
+	}
+
+	/// Leaves the safe answer unfocused.
+	#[must_use]
+	pub fn no_autofocus(mut self) -> Self {
+		self.focus_keep = false;
+		self
+	}
+
+	/// What the safe answer also does, such as forgetting what was typed.
+	#[must_use]
+	pub fn on_keep(mut self, js: Js) -> Self {
+		self.on_keep = Some(js);
+		self
+	}
+
+	/// A bordered button in the error color instead of the solid one.
+	#[must_use]
+	pub fn quiet(mut self) -> Self {
+		self.quiet = true;
+		self
+	}
+
+	/// The signal that is true while the request runs.
+	#[must_use]
+	pub fn busy(mut self, signal: &'static str) -> Self {
+		self.busy = signal;
+		self
+	}
+
+	/// The button starts off and stays off while `condition` holds, e.g. until a name is
+	/// typed. The service has to check the same thing.
+	#[must_use]
+	pub fn disabled_when(mut self, condition: Js) -> Self {
+		self.blocked = Some(condition);
+		self
+	}
+
+	/// What the button says while the request runs.
+	#[must_use]
+	pub fn busy_label(mut self, label: &'a str) -> Self {
+		self.busy_label = Some(label);
+		self
+	}
+
+	/// Written by hand: the indicator's signal is part of the attribute's name.
+	fn confirm_button(&self) -> Markup {
+		let mut out = String::from("<button type=\"button\" class=\"");
+		if self.quiet {
+			BUTTON_DANGER.render_to(&mut out);
+		} else {
+			button_class(Variant::Destructive, Size::Md).render_to(&mut out);
+		}
+		out.push_str("\" data-on:click=\"");
+		self.action.render_to(&mut out);
+		out.push_str("\" data-indicator:");
+		out.push_str(self.busy);
+		out.push_str(" data-attr:disabled=\"");
+		if let Some(condition) = &self.blocked {
+			act::busy_or(self.busy, condition).render_to(&mut out);
+		} else {
+			out.push('$');
+			out.push_str(self.busy);
+		}
+		out.push('"');
+		if self.blocked.is_some() {
+			out.push_str(" disabled");
+		}
+		if let Some(label) = self.busy_label {
+			out.push_str(" data-busy-label=\"");
+			label.render_to(&mut out);
+			out.push('"');
+		}
+		out.push('>');
+		self.verb.render_to(&mut out);
+		out.push_str("</button>");
+		PreEscaped(out)
+	}
+}
+
+impl Render for Confirm<'_> {
+	fn render(&self) -> Markup {
+		let content = html! {
+			(self.body)
+			@if let Some(signal) = self.error { (signal_error(signal)) }
+		};
+		let body = html! {
+			@if let Some(signal) = self.closes_on { (closer(signal, self.id)) }
+			@if self.stacked {
+				div class="flex flex-col gap-3" { (content) }
+			} @else {
+				(content)
+			}
+		};
+		let footer = html! {
+			form method="dialog" {
+				button class=(button_class(Variant::Outline, Size::Md)) autofocus[self.focus_keep]
+					"data-on:click"=[self.on_keep.as_ref()] { (self.keep) }
+			}
+			(self.confirm_button())
+		};
+		dialog(self.id, self.title, self.description, &body, &footer)
 	}
 }
 
@@ -196,6 +396,23 @@ mod tests {
 		let focus = html.find("autofocus").unwrap();
 		assert!(keep < focus && focus < discard, "{html}");
 		assert_eq!(html.matches("autofocus").count(), 1, "{html}");
+	}
+
+	#[test]
+	fn a_confirmation_escapes_what_it_is_given() {
+		let html = Confirm::new("d", "T", "<verb>", act::post("/x?a=1&b=\"2"))
+			.busy_label("\"><i>")
+			.disabled_when(act::differs("confirm", "a\"<b>"))
+			.render()
+			.into_string();
+		assert!(
+			html.contains(
+				"data-on:click=\"@post('/x?a=1&amp;b=\\u00222')\" data-indicator:_deleting \
+				 data-attr:disabled=\"$_deleting || $confirm !== 'a\\u0022\\u003cb\\u003e'\" \
+				 disabled data-busy-label=\"&quot;&gt;&lt;i&gt;\">&lt;verb&gt;</button>"
+			),
+			"{html}"
+		);
 	}
 
 	#[test]
