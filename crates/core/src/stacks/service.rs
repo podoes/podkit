@@ -957,10 +957,6 @@ pub async fn set_domain(
 	if !validate::hostname(&host) {
 		return Err(ServerError::Validation("invalid hostname".to_string()));
 	}
-	if stacks::hostname_in_use(&s.db, &host, svc.id).await? {
-		return Err(ServerError::DomainTaken);
-	}
-
 	let env = env_of(s, &stack)?;
 	let mut domains = domains_of(&stacks::list_services(&s.db, stack.id).await?);
 	domains.insert(
@@ -973,9 +969,20 @@ pub async fn set_domain(
 	let files = files_of(s, &stack)?;
 	check(s, stack.id, &stack.compose_yaml, &env, &files, &domains)?;
 
-	stacks::set_domain(&s.db, svc.id, Some(&host), port.map(i32::from))
+	let mut tx = s.db.begin().await?;
+	crate::domains::claim_host(
+		&s.db,
+		&mut tx,
+		team,
+		stack.server_id,
+		&host,
+		crate::domains::Claimant::StackService(svc.id),
+	)
+	.await?;
+	stacks::set_domain(&mut *tx, svc.id, Some(&host), port.map(i32::from))
 		.await
 		.map_err(unique_conflict)?;
+	tx.commit().await?;
 	audit::log(
 		&s.db,
 		user,

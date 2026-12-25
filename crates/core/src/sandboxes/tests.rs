@@ -987,6 +987,42 @@ async fn a_token_that_cannot_read_secrets_cannot_copy_a_file_volume_into_a_sandb
 	)
 	.await;
 	assert!(s.is_success(), "{volume}");
+	// A data volume a bucket keeps its data on holds the engine's keys.
+	let (s, held) = call(
+		&f.app,
+		"POST",
+		&format!("{teams}/projects/{}/volumes", project["id"]),
+		Some(&f.token),
+		Some(json!({ "name": "media-data", "kind": "data",
+			"server_id": server_id(&f.db, f.team).await })),
+	)
+	.await;
+	assert!(s.is_success(), "{held}");
+	sqlx::query(
+		"INSERT INTO buckets (id, environment_id, server_id, volume_id, name, size_limit_mb,
+			access_key_id, secret_key, rpc_secret, web_alias)
+		SELECT 1, environment_id, server_id, id, 'media', 10, 'GK', ''::bytea, ''::bytea, 'web'
+		FROM volumes WHERE id = $1",
+	)
+	.bind(held["id"].as_i64().unwrap())
+	.execute(&f.db)
+	.await
+	.unwrap();
+	let (s, refused) = f
+		.send(
+			"POST",
+			"",
+			Some(json!({
+				"template": "alpine",
+				"workspace": { "kind": "volume", "volume_id": held["id"], "path": "/data" },
+			})),
+		)
+		.await;
+	assert_eq!(s, StatusCode::CONFLICT, "{refused}");
+	assert!(
+		refused.to_string().contains("storage bucket media"),
+		"{refused}"
+	);
 	let body = json!({
 		"template": "alpine",
 		"workspace": { "kind": "volume", "volume_id": volume["id"], "path": "/tmp/app.conf" },

@@ -115,11 +115,18 @@ pub async fn everything(s: &AppState, team: TeamId) -> AppResult<Stopped> {
 			Err(e) => out.failed.push(format!("stack {id}: {e}")),
 		}
 	}
+	stop_buckets(s, team, &mut out).await?;
+	out.sandboxes = sandboxes::service::kill_all(s, team).await?;
+	Ok(out)
+}
+
+/// Queues the stop of every bucket whose engine may be running.
+async fn stop_buckets(s: &AppState, team: TeamId, out: &mut Stopped) -> AppResult<()> {
 	for (id, _) in ids(
 		&s.db,
 		"SELECT b.id, p.id FROM buckets b JOIN environments e ON e.id = b.environment_id
 		JOIN projects p ON p.id = e.project_id
-		WHERE p.team_id = $1 AND b.status IN ('running', 'pending') ORDER BY b.id",
+		WHERE p.team_id = $1 AND b.status NOT IN ('stopped', 'deleting') ORDER BY b.id",
 		team,
 	)
 	.await?
@@ -136,6 +143,5 @@ pub async fn everything(s: &AppState, team: TeamId) -> AppResult<Stopped> {
 			Err(e) => out.failed.push(format!("storage bucket {id}: {e}")),
 		}
 	}
-	out.sandboxes = sandboxes::service::kill_all(s, team).await?;
-	Ok(out)
+	Ok(())
 }

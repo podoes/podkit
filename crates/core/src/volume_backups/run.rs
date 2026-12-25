@@ -86,13 +86,18 @@ impl Containers<'_> {
 					}
 				}
 				// A bucket's engine writes to its volume too.
-				out.extend(
-					crate::buckets::of_volume(&self.state.db, id)
-						.await
-						.map_err(|e| db_failure(&e))?
-						.filter(|b| b.status == crate::buckets::BucketStatus::Running)
-						.and_then(|b| b.container_id),
-				);
+				if let Some(bucket) = crate::buckets::of_volume(&self.state.db, id)
+					.await
+					.map_err(|e| db_failure(&e))?
+				{
+					out.extend(
+						crate::buckets::run::writer(self.client, &bucket)
+							.await
+							.map_err(|e| {
+								failed(format!("could not look at the bucket's engine: {e}"))
+							})?,
+					);
+				}
 				Ok(out)
 			}
 			Owner::Stack(stack) => Ok(stacks::list_services(&self.state.db, stack)

@@ -89,6 +89,7 @@ async fn running(ctx: &Ctx, path: &str) -> Result<Value> {
 	.await
 }
 
+#[allow(clippy::too_many_lines, reason = "one scenario, step by step")]
 async fn prove(
 	ctx: &Ctx,
 	project: &str,

@@ -23,6 +23,9 @@ CREATE TABLE buckets (
 	public VARCHAR(8) NOT NULL DEFAULT 'off' CHECK (public IN ('off', 'api', 'read')),
 	domain VARCHAR(255) CONSTRAINT buckets_domain_key UNIQUE,
 	public_prefix VARCHAR(128) NOT NULL DEFAULT '',
+	-- A domain the running engine may still serve although the row has since moved or closed
+	-- public access: cleared once a deploy, a stop or the removal of the engine has applied it.
+	former_domain VARCHAR(255),
 	keys_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 	CONSTRAINT buckets_environment_id_name_key UNIQUE (environment_id, name),

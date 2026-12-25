@@ -618,6 +618,7 @@ async fn resolve_workspace(
 					mounted.copy = Some((path.clone(), content));
 				}
 				"data" if volume.server_id == Some(server.id) => {
+					crate::buckets::refuse_volume(&s.db, *volume_id).await?;
 					mounted.volume = Some(mount(volume.name, path, false, VolumeSource::Named));
 				}
 				"data" => {
@@ -935,6 +936,7 @@ async fn book(
 			.fetch_optional(&mut *tx)
 			.await?
 			.ok_or(ServerError::NotFound)?;
+			crate::buckets::refuse_volume(&mut *tx, *volume_id).await?;
 		}
 		Workspace::None | Workspace::Tmpfs { .. } => {}
 	}

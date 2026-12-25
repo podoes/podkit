@@ -471,23 +471,6 @@ pub async fn delete_service(
 	Ok(())
 }
 
-/// Whether `host` is routed anywhere on this install: an application's
-/// custom domain or another stack service's domain.
-pub async fn hostname_in_use(
-	db: impl PgExecutor<'_>,
-	host: &str,
-	except: StackServiceId,
-) -> Result<bool, sqlx::Error> {
-	sqlx::query_scalar(
-		"SELECT EXISTS (SELECT 1 FROM custom_domains WHERE hostname = $1)
-			OR EXISTS (SELECT 1 FROM stack_services WHERE domain = $1 AND id <> $2)",
-	)
-	.bind(host)
-	.bind(except)
-	.fetch_one(db)
-	.await
-}
-
 /// The stack's variables, decrypted.
 ///
 /// # Errors

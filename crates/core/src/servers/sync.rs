@@ -297,8 +297,18 @@ async fn mark_crashed(
 		}
 	}
 
-	for (id, container_id) in &buckets {
-		let Some(message) = crash_message(container_id, &by_id, || format!("podkit-bucket-{id}"))
+	mark_crashed_buckets(state, &buckets, &by_id).await?;
+	Ok(())
+}
+
+/// Marks `failed` the storage buckets whose running container is gone or dead.
+async fn mark_crashed_buckets(
+	state: &AppState,
+	buckets: &[(i64, String)],
+	by_id: &HashMap<&str, &ContainerInfo>,
+) -> Result<(), ServerError> {
+	for (id, container_id) in buckets {
+		let Some(message) = crash_message(container_id, by_id, || format!("podkit-bucket-{id}"))
 		else {
 			continue;
 		};

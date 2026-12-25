@@ -11,9 +11,12 @@ Pick **Storage bucket** in the create menu of an environment. Give it:
 - a name: 3 to 63 lowercase letters, digits and hyphens. It is also the S3 bucket name, and it
   cannot be changed later.
 - a size limit. The engine refuses an upload that would pass it. The whole limit counts against
-  the team's disk quota, used or not. The container also counts 256 MB of memory and half a core.
+  the team's disk quota, used or not, and the stored objects count instead when they are more.
+  The container also counts 256 MB of memory and half a core.
 - where the data lives: a new volume on a server or in a [volume source](volumes.md), or an
-  existing data volume that nothing mounts. A volume left by a deleted bucket brings its objects.
+  existing data volume that nothing mounts, which also needs `read volume`. A volume left by a
+  deleted bucket brings its objects. While a bucket uses a volume, no application or sandbox can
+  mount it.
 
 The server's agent must be new enough for buckets.
 
@@ -36,7 +39,8 @@ them or set a prefix, and confirm. Writing a reference to a key needs `read buck
 
 The bucket's page shows the keys after **Reveal keys**. **Rotate keys** makes a new pair. The
 old pair stops working as soon as the running bucket is told, within seconds; applications keep
-the old values until you redeploy them, and the bucket's page names those that need it.
+the old values until you redeploy them, and the bucket's page names those that need it. If the
+bucket cannot be told, its page says that the old keys may still work.
 
 The space used is what the engine last said: it is asked when someone opens the bucket's page or
 changes objects there, at most once a minute.
@@ -56,6 +60,10 @@ and `create domain`. Traffic is HTTPS only.
   `https://files.example.com/public/logo.png`. Objects cannot be listed, and nothing outside the
   prefix is served.
 - **The whole S3 API**: clients outside podkit use the endpoint with the keys.
+
+A change of public access redeploys the bucket, and its page says **Still public** until the
+deploy has applied it. If that deploy fails, podkit removes the bucket's container so that the old
+access is closed; restart the bucket to bring it back.
 
 Every public answer carries `Content-Security-Policy: sandbox` and
 `X-Content-Type-Options: nosniff`, so an uploaded page does not run scripts. The dashboard's own

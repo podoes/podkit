@@ -15,7 +15,7 @@
 
 mod routes;
 pub mod service;
-mod stop;
+pub(crate) mod stop;
 #[cfg(test)]
 mod tests;
 

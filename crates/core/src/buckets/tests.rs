@@ -1,5 +1,6 @@
 //! `cargo test -p podkit-core --lib -- buckets`. The agent is a stub.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::body::Bytes;
@@ -12,8 +13,9 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
 
+use super::BucketStatus;
 use crate::ids::{BucketId, EnvironmentId, ProjectId, TeamId};
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobFailure, JobKind};
 use crate::quotas::QuotaKind;
 use crate::state::AppState;
 use crate::tests::{
@@ -24,6 +26,10 @@ use crate::tests::{
 #[derive(Default)]
 struct Agent {
 	asked: Mutex<Vec<(&'static str, Value)>>,
+	/// Whether deploys fail, as when the image cannot be pulled.
+	deploy_fails: AtomicBool,
+	/// The containers the server says it has.
+	listed: Mutex<Vec<Value>>,
 }
 
 impl Agent {
@@ -62,12 +68,18 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 				let spec: Value = serde_json::from_slice(&body).unwrap();
 				let service = spec["service"].as_str().unwrap().to_owned();
 				a.record("deploy", spec);
-				let event = serde_json::to_string(&proto::Event::Deployed {
-					container_id: format!("ctr-{service}"),
-					image: "image".to_owned(),
-					commit_sha: None,
-				})
-				.unwrap();
+				let event = if a.deploy_fails.load(Ordering::Relaxed) {
+					proto::Event::Failed {
+						message: "image pull failed".to_owned(),
+					}
+				} else {
+					proto::Event::Deployed {
+						container_id: format!("ctr-{service}"),
+						image: "image".to_owned(),
+						commit_sha: None,
+					}
+				};
+				let event = serde_json::to_string(&event).unwrap();
 				(
 					[(header::CONTENT_TYPE, "application/x-ndjson")],
 					format!("{event}\n"),
@@ -86,7 +98,29 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 		)
 		.route(
 			"/v1/services/{name}",
-			delete(|| async { StatusCode::NO_CONTENT }),
+			delete(
+				|State(a): State<Arc<Agent>>,
+				 axum::extract::Path(name): axum::extract::Path<String>| async move {
+					a.record("service", json!(name));
+					StatusCode::NO_CONTENT
+				},
+			),
+		)
+		.route(
+			"/v1/containers/{id}/stop",
+			post(
+				|State(a): State<Arc<Agent>>,
+				 axum::extract::Path(id): axum::extract::Path<String>| async move {
+					a.record("stop", json!(id));
+					StatusCode::NO_CONTENT
+				},
+			),
+		)
+		.route(
+			"/v1/containers",
+			get(|State(a): State<Arc<Agent>>| async move {
+				Json(Value::from(a.listed.lock().unwrap().clone()))
+			}),
 		)
 		.route(
 			"/v1/volumes/{name}",
@@ -172,20 +206,75 @@ impl Fx {
 	}
 
 	async fn run(&self, kind: JobKind, id: i64) {
+		self.try_run(kind, id)
+			.await
+			.unwrap_or_else(|e| panic!("{kind:?} of {id}: {e:?}"));
+	}
+
+	/// Runs the newest job of `kind` and records its end as the worker would.
+	async fn try_run(&self, kind: JobKind, id: i64) -> Result<(), JobFailure> {
 		let job = jobs::latest_for(&self.db, kind, id)
 			.await
 			.unwrap()
 			.expect("a queued job");
 		let mut log = self.state.logs.open(job.id).await.unwrap();
-		super::run::run(&self.state, &job, &CancellationToken::new(), &mut log)
-			.await
-			.unwrap_or_else(|e| panic!("{kind:?} of {id}: {e:?}"));
+		let done = super::run::run(&self.state, &job, &CancellationToken::new(), &mut log).await;
 		log.finish().await;
-		sqlx::query("UPDATE jobs SET status = 'succeeded' WHERE id = $1")
+		let status = match &done {
+			Ok(()) => "succeeded",
+			Err(failure) => {
+				super::run::fail(&self.state, kind, BucketId(id), failure)
+					.await
+					.unwrap();
+				"failed"
+			}
+		};
+		sqlx::query("UPDATE jobs SET status = $2 WHERE id = $1")
 			.bind(job.id)
+			.bind(status)
 			.execute(&self.db)
 			.await
 			.unwrap();
+		done
+	}
+
+	async fn row(&self, id: i64) -> super::Bucket {
+		super::find(&self.db, BucketId(id)).await.unwrap().unwrap()
+	}
+
+	/// The same bucket harness with an ACME email, which public access needs.
+	async fn with_acme(db: PgPool) -> Self {
+		let mut f = Self::new(db).await;
+		let mut config = (*f.state.config).clone();
+		config.acme_email = Some("ops@example.com".to_owned());
+		f.state = AppState {
+			config: Arc::new(config),
+			..f.state.clone()
+		};
+		f.app = crate::routes::routes(f.state.clone()).await.unwrap();
+		f
+	}
+
+	async fn expose(&self, id: i64, body: Value) {
+		let (s, body) = self
+			.send("PUT", &format!("/buckets/{id}/public"), Some(body))
+			.await;
+		assert!(s.is_success(), "{body}");
+	}
+
+	async fn web_app(&self) -> i64 {
+		let (s, app) = self
+			.send(
+				"POST",
+				"/applications",
+				Some(
+					json!({ "name": "web", "slug": "web", "server_id": self.server,
+					"image": "nginx:1.27", "container_port": 80 }),
+				),
+			)
+			.await;
+		assert!(s.is_success(), "{app}");
+		app["id"].as_i64().unwrap()
 	}
 
 	async fn environment(&self) -> EnvironmentId {
@@ -356,17 +445,188 @@ async fn the_engine_is_private_and_its_keys_are_not_in_the_environment(db: PgPoo
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
-async fn anonymous_read_is_routed_for_the_prefix_only(db: PgPool) {
-	let mut f = Fx::new(db).await;
-	f.state = {
-		let mut config = (*f.state.config).clone();
-		config.acme_email = Some("ops@example.com".to_owned());
-		AppState {
-			config: Arc::new(config),
-			..f.state.clone()
-		}
+async fn a_public_buckets_host_is_not_given_to_an_application(db: PgPool) {
+	let f = Fx::with_acme(db).await;
+	let id = f.bucket("media").await;
+	f.expose(
+		id,
+		json!({ "public": "api", "domain": "files.example.com" }),
+	)
+	.await;
+	f.run(JobKind::BucketDeploy, id).await;
+	let app = f.web_app().await;
+	let claim = || async {
+		f.send(
+			"POST",
+			&format!("/applications/{app}/domains"),
+			Some(json!({ "hostname": "files.example.com", "path_prefix": "/media" })),
+		)
+		.await
 	};
-	f.app = crate::routes::routes(f.state.clone()).await.unwrap();
+	let (s, body) = claim().await;
+	assert_eq!(s, StatusCode::CONFLICT, "{body}");
+	// Closed on the row, but the engine still has the route until the deploy.
+	f.expose(id, json!({ "public": "off" })).await;
+	let (s, body) = claim().await;
+	assert_eq!(s, StatusCode::CONFLICT, "{body}");
+	f.run(JobKind::BucketDeploy, id).await;
+	let (s, body) = claim().await;
+	assert!(s.is_success(), "{body}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn an_engine_left_by_a_failed_restart_is_still_rotated_and_stopped(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.bucket("media").await;
+	f.agent.deploy_fails.store(true, Ordering::Relaxed);
+	let (s, body) = f
+		.send("POST", &format!("/buckets/{id}/restart"), None)
+		.await;
+	assert!(s.is_success(), "{body}");
+	f.try_run(JobKind::BucketDeploy, id).await.unwrap_err();
+	assert_eq!(f.row(id).await.status, BucketStatus::Failed);
+
+	f.agent.take();
+	let (s, body) = f.send("POST", &format!("/buckets/{id}/rotate"), None).await;
+	assert!(s.is_success(), "{body}");
+	f.run(JobKind::BucketConfigure, id).await;
+	let setup = Agent::last(&f.agent.take(), "setup");
+	assert_eq!(
+		setup["keys"][0]["access_key_id"],
+		f.row(id).await.access_key_id
+	);
+
+	// A backup or a restore of the data stops it too, when the server says it is up.
+	let row = f.row(id).await;
+	let client = super::run::client(&f.state, &row).await.unwrap();
+	assert_eq!(super::run::writer(&client, &row).await.unwrap(), None);
+	*f.agent.listed.lock().unwrap() = vec![json!({ "id": format!("ctr-bucket-{id}"),
+		"name": "engine", "state": "running", "exit_code": null, "gave_up": false })];
+	assert_eq!(
+		super::run::writer(&client, &row).await.unwrap(),
+		Some(format!("ctr-bucket-{id}"))
+	);
+
+	let stopped = crate::admin::stop::everything(&f.state, TeamId(f.team))
+		.await
+		.unwrap();
+	assert_eq!(stopped.buckets, 1, "{:?}", stopped.failed);
+	f.run(JobKind::BucketStop, id).await;
+	assert_eq!(
+		Agent::last(&f.agent.take(), "stop"),
+		format!("ctr-bucket-{id}")
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn public_access_that_cannot_be_closed_by_a_deploy_removes_the_engine(db: PgPool) {
+	let f = Fx::with_acme(db).await;
+	let id = f.bucket("media").await;
+	f.expose(
+		id,
+		json!({ "public": "api", "domain": "files.example.com" }),
+	)
+	.await;
+	f.run(JobKind::BucketDeploy, id).await;
+	assert_eq!(f.row(id).await.former_domain, None);
+
+	f.expose(id, json!({ "public": "off" })).await;
+	assert_eq!(
+		f.row(id).await.former_domain.as_deref(),
+		Some("files.example.com")
+	);
+	f.agent.deploy_fails.store(true, Ordering::Relaxed);
+	f.agent.take();
+	let failure = f.try_run(JobKind::BucketDeploy, id).await.unwrap_err();
+	assert!(
+		matches!(&failure, JobFailure::Failed(m) if m.contains("was removed")),
+		"{failure:?}"
+	);
+	assert_eq!(
+		Agent::last(&f.agent.take(), "service"),
+		format!("bucket-{id}")
+	);
+	let row = f.row(id).await;
+	assert_eq!(row.former_domain, None);
+	assert_eq!(row.container_id, None);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn what_a_bucket_holds_beyond_its_limit_counts_against_the_disk_quota(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.bucket("media").await;
+	sqlx::query("UPDATE buckets SET used_bytes = $2 WHERE id = $1")
+		.bind(id)
+		.bind(20_480_i64 * 1024 * 1024)
+		.execute(&f.db)
+		.await
+		.unwrap();
+	let used = crate::quotas::service::used(
+		&f.db,
+		TeamId(f.team),
+		QuotaKind::DiskMb,
+		time::OffsetDateTime::now_utc(),
+	)
+	.await
+	.unwrap();
+	assert_eq!(used, 20_480);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_kept_volume_does_not_hold_a_name_and_adopting_it_takes_read_volume(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.bucket("media").await;
+	let kept = f.row(id).await.volume_id;
+	let (s, body) = f.send("DELETE", &format!("/buckets/{id}"), None).await;
+	assert!(s.is_success(), "{body}");
+	f.run(JobKind::BucketRemove, id).await;
+	// The same name again, and the longest one.
+	f.bucket("media").await;
+	f.bucket(&"a".repeat(63)).await;
+
+	let role = member_role(&f.db, f.team, "alice").await;
+	revoke_permission(&f.db, role, "read", "volume").await;
+	let (s, body) = f
+		.send(
+			"POST",
+			"/buckets",
+			Some(json!({ "name": "old", "size_limit_mb": 10, "volume_id": kept })),
+		)
+		.await;
+	assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_backup_target_reaches_the_engine_only_through_the_job(db: PgPool) {
+	let f = Fx::with_acme(db).await;
+	let id = f.bucket("media").await;
+	f.expose(id, json!({ "public": "api", "domain": "files.invalid" }))
+		.await;
+	f.run(JobKind::BucketDeploy, id).await;
+	f.agent.take();
+	let uri = format!("/buckets/{id}/backup-target");
+	let request = f.send("POST", &uri, Some(json!({ "name": "nightly" })));
+	let worker = async {
+		while jobs::latest_for(&f.db, JobKind::BucketConfigure, id)
+			.await
+			.unwrap()
+			.is_none()
+		{
+			tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+		}
+		assert!(f.agent.take().is_empty(), "set up outside the job");
+		f.run(JobKind::BucketConfigure, id).await;
+		Agent::last(&f.agent.take(), "setup")
+	};
+	// The address resolves nowhere, so the test of the target fails after the set up.
+	let ((s, body), setup) = tokio::join!(request, worker);
+	assert!(!s.is_success(), "{body}");
+	assert_eq!(setup["keys"].as_array().unwrap().len(), 2);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn anonymous_read_is_routed_for_the_prefix_only(db: PgPool) {
+	let f = Fx::with_acme(db).await;
 	let id = f.bucket("media").await;
 	let expose = |body: Value| {
 		let f = &f;

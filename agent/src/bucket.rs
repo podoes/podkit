@@ -119,31 +119,66 @@ fn key_ids(list: &Value) -> Vec<&str> {
 		.collect()
 }
 
+/// The engine's admin API.
+trait Engine {
+	fn call(
+		&self,
+		endpoint: &str,
+		payload: Value,
+	) -> impl Future<Output = Result<Value, String>> + Send;
+}
+
+/// `garage json-api` in the engine's container.
+struct Exec<'a> {
+	docker: &'a Docker,
+	container: &'a str,
+}
+
+impl Engine for Exec<'_> {
+	async fn call(&self, endpoint: &str, payload: Value) -> Result<Value, String> {
+		admin(self.docker, self.container, endpoint, &payload).await
+	}
+}
+
+/// The bucket under the global alias of `by_name`, `None` when the engine says it has none.
+/// Any other failure says nothing about that, so it must not lead to [`adopt`] or to a new,
+/// empty bucket.
+async fn find(engine: &(impl Engine + Sync), by_name: &Value) -> Result<Option<Value>, String> {
+	let mut tries = 0;
+	loop {
+		match engine.call("GetBucketInfo", by_name.clone()).await {
+			Ok(bucket) => return Ok(Some(bucket)),
+			Err(e) if e.contains("NoSuchBucket") => return Ok(None),
+			Err(e) if tries >= 30 => return Err(e),
+			Err(_) => tries += 1,
+		}
+		tokio::time::sleep(Duration::from_secs(1)).await;
+	}
+}
+
 /// A data volume a deleted or restored bucket left already holds a bucket under another name:
 /// it is renamed, so its objects are the new bucket's.
-async fn adopt(docker: &Docker, container: &str, alias: &str) -> Result<(), String> {
-	let held = admin(docker, container, "ListBuckets", &json!({})).await?;
+async fn adopt(engine: &(impl Engine + Sync), alias: &str) -> Result<(), String> {
+	let held = engine.call("ListBuckets", json!({})).await?;
 	let Some([only]) = held.as_array().map(Vec::as_slice) else {
 		return Ok(());
 	};
 	let (Some(id), old) = (only["id"].as_str(), only["globalAliases"].as_array()) else {
 		return Ok(());
 	};
-	admin(
-		docker,
-		container,
-		"AddBucketAlias",
-		&json!({ "bucketId": id, "globalAlias": alias }),
-	)
-	.await?;
-	for old in old.into_iter().flatten() {
-		admin(
-			docker,
-			container,
-			"RemoveBucketAlias",
-			&json!({ "bucketId": id, "globalAlias": old }),
+	engine
+		.call(
+			"AddBucketAlias",
+			json!({ "bucketId": id, "globalAlias": alias }),
 		)
 		.await?;
+	for old in old.into_iter().flatten().filter(|old| *old != alias) {
+		engine
+			.call(
+				"RemoveBucketAlias",
+				json!({ "bucketId": id, "globalAlias": old }),
+			)
+			.await?;
 	}
 	Ok(())
 }
@@ -157,10 +192,14 @@ pub async fn apply(
 	container: &str,
 	setup: &BucketSetup,
 ) -> Result<BucketState, String> {
+	set_up(&Exec { docker, container }, setup).await
+}
+
+async fn set_up(engine: &(impl Engine + Sync), setup: &BucketSetup) -> Result<BucketState, String> {
 	// A fresh engine takes a moment to lay out its single node.
 	let mut tries = 0;
 	let held = loop {
-		match admin(docker, container, "ListKeys", &json!({})).await {
+		match engine.call("ListKeys", json!({})).await {
 			Ok(keys) => break keys,
 			Err(e) if tries >= 60 => return Err(e),
 			Err(_) => tries += 1,
@@ -168,63 +207,62 @@ pub async fn apply(
 		tokio::time::sleep(Duration::from_secs(1)).await;
 	};
 	let by_name = json!({ "globalAlias": setup.web_alias });
-	let mut bucket = admin(docker, container, "GetBucketInfo", &by_name).await;
-	if bucket.is_err() {
-		adopt(docker, container, &setup.web_alias).await?;
-		bucket = admin(docker, container, "GetBucketInfo", &by_name).await;
+	let mut bucket = find(engine, &by_name).await?;
+	if bucket.is_none() {
+		adopt(engine, &setup.web_alias).await?;
+		bucket = find(engine, &by_name).await?;
 	}
-	if bucket.is_err() {
+	let bucket = if let Some(bucket) = bucket {
+		bucket
+	} else {
 		let mut tries = 0;
-		bucket = loop {
-			match admin(docker, container, "CreateBucket", &by_name).await {
-				Ok(made) => break Ok(made),
-				Err(e) if tries >= 30 => break Err(e),
+		loop {
+			match engine.call("CreateBucket", by_name.clone()).await {
+				Ok(made) => break made,
+				Err(e) if tries >= 30 => return Err(e),
 				Err(_) => tries += 1,
 			}
 			tokio::time::sleep(Duration::from_secs(1)).await;
-		};
-	}
-	let id = bucket?["id"]
+		}
+	};
+	let id = bucket["id"]
 		.as_str()
 		.ok_or("the engine gave the bucket no id")?
 		.to_owned();
 	let held = key_ids(&held);
 	for key in &setup.keys {
 		if !held.contains(&key.access_key_id.as_str()) {
-			admin(
-				docker,
-				container,
-				"ImportKey",
-				&json!({
+			engine
+				.call(
+					"ImportKey",
+					json!({
+						"accessKeyId": key.access_key_id,
+						"secretAccessKey": key.secret_access_key,
+						"name": "podkit",
+					}),
+				)
+				.await?;
+		}
+		engine
+			.call(
+				"AllowBucketKey",
+				json!({
+					"bucketId": id,
 					"accessKeyId": key.access_key_id,
-					"secretAccessKey": key.secret_access_key,
-					"name": "podkit",
+					"permissions": { "read": true, "write": true, "owner": true },
 				}),
 			)
 			.await?;
-		}
-		admin(
-			docker,
-			container,
-			"AllowBucketKey",
-			&json!({
-				"bucketId": id,
-				"accessKeyId": key.access_key_id,
-				"permissions": { "read": true, "write": true, "owner": true },
-			}),
-		)
-		.await?;
-		admin(
-			docker,
-			container,
-			"AddBucketAlias",
-			&json!({ "bucketId": id, "accessKeyId": key.access_key_id, "localAlias": setup.name }),
-		)
-		.await?;
+		engine
+			.call(
+				"AddBucketAlias",
+				json!({ "bucketId": id, "accessKeyId": key.access_key_id, "localAlias": setup.name }),
+			)
+			.await?;
 	}
 	for old in held {
 		if !setup.keys.iter().any(|k| k.access_key_id == old) {
-			admin(docker, container, "DeleteKey", &json!({ "id": old })).await?;
+			engine.call("DeleteKey", json!({ "id": old })).await?;
 		}
 	}
 	let website = if setup.website {
@@ -232,19 +270,18 @@ pub async fn apply(
 	} else {
 		json!({ "enabled": false })
 	};
-	let info = admin(
-		docker,
-		container,
-		"UpdateBucket",
-		&json!({
-			"id": id,
-			"body": {
-				"websiteAccess": website,
-				"quotas": { "maxSize": setup.quota_bytes, "maxObjects": null },
-			},
-		}),
-	)
-	.await?;
+	let info = engine
+		.call(
+			"UpdateBucket",
+			json!({
+				"id": id,
+				"body": {
+					"websiteAccess": website,
+					"quotas": { "maxSize": setup.quota_bytes, "maxObjects": null },
+				},
+			}),
+		)
+		.await?;
 	Ok(BucketState {
 		bytes: info["bytes"].as_u64().unwrap_or_default(),
 		objects: info["objects"].as_u64().unwrap_or_default(),
@@ -378,7 +415,80 @@ async fn run(
 
 #[cfg(test)]
 mod tests {
+	use std::sync::Mutex;
+
 	use super::*;
+
+	/// Holds one bucket under `alias`; the first `GetBucketInfo` fails with `hiccup`.
+	struct Fake {
+		alias: &'static str,
+		hiccup: Mutex<Option<&'static str>>,
+		asked: Mutex<Vec<String>>,
+	}
+
+	impl Engine for Fake {
+		#[allow(clippy::unused_async_trait_impl, reason = "the double answers at once")]
+		async fn call(&self, endpoint: &str, payload: Value) -> Result<Value, String> {
+			self.asked.lock().unwrap().push(endpoint.to_owned());
+			match endpoint {
+				"ListKeys" => Ok(json!([])),
+				"ListBuckets" => Ok(json!([{ "id": "b1", "globalAliases": [self.alias] }])),
+				"GetBucketInfo" => {
+					if let Some(e) = self.hiccup.lock().unwrap().take() {
+						return Err(e.to_owned());
+					}
+					let added = self
+						.asked
+						.lock()
+						.unwrap()
+						.iter()
+						.any(|a| a == "AddBucketAlias");
+					if payload["globalAlias"] == self.alias || added {
+						Ok(json!({ "id": "b1" }))
+					} else {
+						Err("GetBucketInfo: NoSuchBucket (404): Bucket not found".to_owned())
+					}
+				}
+				_ => Ok(json!({ "id": "b1" })),
+			}
+		}
+	}
+
+	async fn asked(alias: &'static str, hiccup: Option<&'static str>) -> Vec<String> {
+		let engine = Fake {
+			alias,
+			hiccup: Mutex::new(hiccup),
+			asked: Mutex::default(),
+		};
+		let setup = BucketSetup {
+			name: "media".to_owned(),
+			web_alias: "web-now".to_owned(),
+			keys: Vec::new(),
+			quota_bytes: 1,
+			website: false,
+		};
+		set_up(&engine, &setup).await.unwrap();
+		engine.asked.into_inner().unwrap()
+	}
+
+	#[tokio::test]
+	async fn a_failed_lookup_does_not_move_aliases_or_create_a_bucket() {
+		let asked = asked("web-now", Some("GetBucketInfo: the engine gave no reason")).await;
+		assert!(
+			!asked.iter().any(|a| matches!(
+				a.as_str(),
+				"ListBuckets" | "RemoveBucketAlias" | "CreateBucket"
+			)),
+			"{asked:?}"
+		);
+	}
+
+	#[tokio::test]
+	async fn a_volume_that_holds_another_bucket_is_adopted() {
+		let asked = asked("web-old", None).await;
+		assert!(asked.iter().any(|a| a == "RemoveBucketAlias"), "{asked:?}");
+		assert!(!asked.iter().any(|a| a == "CreateBucket"), "{asked:?}");
+	}
 
 	#[test]
 	fn requests_go_to_the_bucket_and_nowhere_else() {

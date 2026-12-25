@@ -115,6 +115,9 @@ pub struct Bucket {
 	pub public: Public,
 	pub domain: Option<String>,
 	pub public_prefix: String,
+	/// The internet may still reach the bucket here: a change to `public` or `domain` that no
+	/// deploy has applied yet.
+	pub former_domain: Option<String>,
 	#[serde(serialize_with = "rfc3339")]
 	pub keys_at: OffsetDateTime,
 	#[serde(serialize_with = "rfc3339")]
@@ -168,8 +171,8 @@ pub fn valid_name(name: &str) -> bool {
 const COLUMNS: &str = "id, environment_id, server_id, volume_id, name::TEXT AS name, \
 	size_limit_mb, access_key_id::TEXT AS access_key_id, secret_key, rpc_secret, \
 	web_alias::TEXT AS web_alias, status, status_message, container_id::TEXT AS container_id, \
-	used_bytes, public, domain::TEXT AS domain, public_prefix::TEXT AS public_prefix, keys_at, \
-	created_at";
+	used_bytes, public, domain::TEXT AS domain, public_prefix::TEXT AS public_prefix, \
+	former_domain::TEXT AS former_domain, keys_at, created_at";
 
 fn sql(text: String) -> sqlx::AssertSqlSafe<String> {
 	sqlx::AssertSqlSafe(text)
