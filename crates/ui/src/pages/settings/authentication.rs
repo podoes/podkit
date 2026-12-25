@@ -222,7 +222,6 @@ fn coming(ctx: &TeamCtx) -> Markup {
 		(later_controls("scim", &html! {
 			div {
 				(Button::new("New SCIM token")
-
 					.icon(glyph("key-round"))
 					.trailing(soon_tag()))
 			}

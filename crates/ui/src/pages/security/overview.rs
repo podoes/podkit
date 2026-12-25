@@ -235,7 +235,6 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 					// Scanning everything at once has no backend; a resource's Security tab scans it.
 					(later_controls("scan-all", &html! {
 						(Button::new("Run scan")
-
 							.icon(glyph("shield"))
 							.trailing(soon_tag()))
 					}))

@@ -177,14 +177,13 @@ fn registration_card(ctx: &TeamCtx, policy: Registration) -> Markup {
 
 fn search_box(action: &str, q: &str) -> Markup {
 	html! {
-		form method="get" action=(action) class="flex gap-2" role="search" {
+		form method="get" action=(action) class="flex flex-wrap gap-2" role="search" {
 			(SearchField::new(Label("Search"), "q")
 				.value(q)
 				.placeholder("Search by name or email")
 				.attr("maxlength", 100))
 			(Button::new("Search")
 				.submit()
-
 				.icon(glyph("search")))
 		}
 	}

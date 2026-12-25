@@ -175,7 +175,6 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx, Query(p): Query<Params>) 
 				}
 				div class="ui-page-actions" {
 					(Button::link("Export CSV", &export)
-
 						.icon(glyph("download"))
 						.flag("download"))
 				}

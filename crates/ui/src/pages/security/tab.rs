@@ -283,13 +283,11 @@ fn scan_card(
 		div class="flex flex-wrap items-center gap-2" {
 			@if view.has_sbom {
 				(Button::link("SBOM", &sbom)
-
 					.icon(glyph("download"))
 					.flag("download"))
 			}
 			@if can_scan && found.scanning_on && !scan.status.in_progress() {
 				(Button::new("Scan again")
-
 					.icon(glyph("refresh-cw"))
 					.attr("data-on:click", &again)
 					.flag("data-indicator:_busy")

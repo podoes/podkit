@@ -172,7 +172,7 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 /* A card adapts to the width it is given, not to the viewport. */
 .cn-card { container-type: inline-size; container-name: ui-card; }
 .cn-card-flush { overflow: visible; }
-.cn-card-flush > .cn-card-body { display: grid; gap: var(--s-5); padding: var(--card-pad); }
+.cn-card-flush > .cn-card-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); padding: var(--card-pad); }
 .cn-card-flush > .cn-card-head + .cn-card-body { padding-top: var(--s-1); }
 .cn-card-flush > .cn-card-head:last-child { padding-bottom: 20px; }
 .cn-card-flush > .cn-card-head { padding-inline: var(--card-pad); }
@@ -479,8 +479,8 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 .ui-later-set { display: grid; gap: var(--page-gap); min-width: 0; margin: 0; padding: 0; border: 0; }
 .ui-later-set :disabled { cursor: not-allowed; }
 .ui-later-set .cn-button:disabled, .ui-later-set .cn-input:disabled, .ui-later-set .ui-chip:disabled, .ui-later-set .ui-seg-btn:disabled { opacity: 1; border-style: dashed; border-color: var(--border-emphasis); background: transparent; color: var(--muted-foreground); font-weight: var(--fw-regular); pointer-events: auto; transform: none; }
-.ui-later-set .cn-switch:disabled, .ui-later-set input:where([type="checkbox"], [type="radio"]):disabled { opacity: 1; border-style: dashed; border-color: var(--border-emphasis); background-color: transparent; }
-.ui-later-set .cn-switch:disabled::after { background-color: var(--border-emphasis); }
+.ui-later-set :is(.cn-switch, .cn-checkbox):disabled, .ui-later-set input:where([type="checkbox"], [type="radio"]):disabled { opacity: 1; border: 1.5px dashed var(--border-emphasis); background-color: transparent; }
+.ui-later-set .cn-switch:disabled::before { top: 1.5px; left: 1.5px; background: var(--border-emphasis); }
 .ui-later-set .ui-choice:hover, .ui-later-set .ui-option:hover { background: none; }
 .ui-later-set .ui-choice, .ui-later-set .ui-option { cursor: not-allowed; }
 
@@ -671,6 +671,9 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 .ui-fav-item:hover > .ui-side-more, .ui-fav-item:focus-within > .ui-side-more, .ui-fav-item > .ui-side-more[aria-expanded="true"] { opacity: 1; }
 @media (pointer: coarse) { .ui-fav-item > .ui-side-more { opacity: 1; } }
 
+/* On the filled row every word takes the row's own ink: a state's colour is unreadable there. */
+.ui-sidebar .cn-nav-link[aria-current="page"], .ui-sidebar .cn-nav-link[aria-current="page"] :is(.cn-nav-text, .ui-side-state, .ui-side-state *) { color: var(--cn-on-action); }
+.ui-sidebar .cn-nav-link[aria-current="page"] .ui-side-badge { background-color: var(--card); }
 .ui-side-state { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-inline-start: auto; font-size: var(--fs-xs); font-weight: var(--fw-medium); }
 .ui-side-busy { color: var(--warning); }
 .ui-side-failed { color: var(--destructive); }
@@ -2235,7 +2238,7 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-cv-bar .cn-tabs { gap: 2px; padding: 3px; border: var(--bw) solid var(--border-emphasis); border-radius: var(--r-md); overflow: visible; }
 .ui-cv-bar .cn-tab { min-height: 30px; margin: 0; padding: 0 12px; border: 0; border-radius: 8px; font-size: var(--fs-sm); }
 @media (pointer: coarse) { .ui-cv-bar .cn-tab { min-height: 2.75rem; } }
-.ui-cv-bar .cn-tabs > input:checked + .cn-tab { background-color: var(--muted-strong); }
+.ui-cv-bar .cn-tabs > input:checked + .cn-tab { background-color: var(--muted-strong); color: var(--ink-strong); font-weight: var(--fw-bold); }
 .ui-cv-bar .cn-tabs > input:focus-visible + .cn-tab { outline-offset: 1px; }
 
 /* Canvas: in a one-column frame (about 270 px) the count wrapped under the name and ran into the first

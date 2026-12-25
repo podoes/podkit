@@ -436,7 +436,6 @@ fn two_factor_card(
 					.attr("maxlength", 60))
 				div class="ui-actions" {
 					(Button::new("Add a passkey")
-
 						.icon(glyph("key-round"))
 						.attr("data-passkey", "register")
 						.flag("hidden"))

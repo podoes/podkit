@@ -232,7 +232,6 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 							.icon(glyphs::PLUS)
 							.opens(dialogs::IMPORT))
 						(Button::new("Generate")
-
 							.icon(glyph("key-round"))
 							.opens(dialogs::GENERATE))
 					}

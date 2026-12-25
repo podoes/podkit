@@ -147,7 +147,6 @@ fn settings_card(ctx: &TeamCtx, page: &Page) -> Markup {
 							(Button::new("Save")
 								.variant(Variant::Primary)
 								.submit()
-
 								.icon(glyph("save"))
 								.flag("data-indicator:_busy")
 								.attr("data-attr:disabled", "$_busy"))
@@ -217,7 +216,6 @@ fn history_card(ctx: &TeamCtx, page: &Page) -> Markup {
 		@if ready {
 			(Button::new("Back up now")
 				.size(Size::Small)
-
 				.icon(glyph("archive"))
 				.attr("data-on:click", &start)
 				.flag("data-indicator:_starting")
