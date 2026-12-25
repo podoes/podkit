@@ -252,8 +252,7 @@ fn any_url_card(ctx: &TeamCtx) -> Markup {
 
 /// The header's menu: connect one more of any kind.
 fn add_menu() -> Markup {
-	let mut menu =
-		Menu::new(Id::new("add-provider-menu"), Label("Add provider")).class("cn-button-primary");
+	let mut menu = Menu::new(Id::new("add-provider-menu"), Label("Add provider")).primary();
 	for (kind, dialog, _) in KINDS {
 		let open = format!(
 			"el.commandForElement || document.getElementById('{}').showModal()",

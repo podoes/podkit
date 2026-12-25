@@ -89,26 +89,28 @@
 </div>
 <div class="cn-card-body">
 <form id="import-form" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/import/plan')" data-indicator:_busy>
-<fieldset class="ui-choice-grid">
-<legend class="ui-visually-hidden">Import from</legend>
-<label class="ui-choice">
-<input type="radio" name="source" value="coolify" data-bind="imp_source">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Coolify</span>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-sr">Import from</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="source" value="coolify" class="cn-radio" data-bind="imp_source">
+<span class="cn-radio-title">Coolify</span>
+<span class="cn-radio-text">
 </span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="source" value="dokploy" data-bind="imp_source">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Dokploy</span>
+<label class="cn-radio-card">
+<input type="radio" name="source" value="dokploy" class="cn-radio" data-bind="imp_source">
+<span class="cn-radio-title">Dokploy</span>
+<span class="cn-radio-text">
 </span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="source" value="caprover" data-bind="imp_source">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">CapRover</span>
+<label class="cn-radio-card">
+<input type="radio" name="source" value="caprover" class="cn-radio" data-bind="imp_source">
+<span class="cn-radio-title">CapRover</span>
+<span class="cn-radio-text">
 </span>
 </label>
+</div>
 </fieldset>
 <div data-ui="input" class="cn-field">
 <label for="imp-url" class="cn-label">Address</label>

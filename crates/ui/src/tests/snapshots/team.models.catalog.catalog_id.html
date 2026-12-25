@@ -39,26 +39,21 @@
 <section id="setup-step-3" class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-labelledby="setup-step-3-title">
 <h2 id="setup-step-3-title" class="text-base font-semibold">Recipe</h2>
 <p class="text-sm text-muted-foreground">What to download and how to run it, best fit first.</p>
-<ul class="flex flex-col gap-3">
-<li>
-<label class="ui-option text-sm">
-<div class="flex flex-wrap items-center justify-between gap-2">
-<span class="flex items-center gap-2 font-medium">
-<input type="radio" name="recipe" value="ud-iq2-xs" data-bind:recipe>UD-IQ2_XS · llama.cpp (CUDA)</span>
-</div>
-<p class="text-muted-foreground">Download 75.8 GB · needs about 88.8 GB</p>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-sr">Recipe</legend>
+<div class="cn-cards cn-cards-stacked">
+<label class="cn-radio-card">
+<input type="radio" name="recipe" value="ud-iq2-xs" class="cn-radio" data-bind:recipe>
+<span class="cn-radio-title">UD-IQ2_XS · llama.cpp (CUDA)</span>
+<span class="cn-radio-text">Download 75.8 GB · needs about 88.8 GB</span>
 </label>
-</li>
-<li>
-<label class="ui-option text-sm">
-<div class="flex flex-wrap items-center justify-between gap-2">
-<span class="flex items-center gap-2 font-medium">
-<input type="radio" name="recipe" value="ud-q4-k-xl" data-bind:recipe>UD-Q4_K_XL · llama.cpp (CUDA)</span>
-</div>
-<p class="text-muted-foreground">Download 111 GB · needs about 130 GB</p>
+<label class="cn-radio-card">
+<input type="radio" name="recipe" value="ud-q4-k-xl" class="cn-radio" data-bind:recipe>
+<span class="cn-radio-title">UD-Q4_K_XL · llama.cpp (CUDA)</span>
+<span class="cn-radio-text">Download 111 GB · needs about 130 GB</span>
 </label>
-</li>
-</ul>
+</div>
+</fieldset>
 </section>
 <section id="setup-step-4" class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-labelledby="setup-step-4-title">
 <h2 id="setup-step-4-title" class="text-base font-semibold">Overrides</h2>
@@ -151,26 +146,21 @@
 <section id="setup-step-3" class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-labelledby="setup-step-3-title">
 <h2 id="setup-step-3-title" class="text-base font-semibold">Recipe</h2>
 <p class="text-sm text-muted-foreground">What to download and how to run it, best fit first.</p>
-<ul class="flex flex-col gap-3">
-<li>
-<label class="ui-option text-sm">
-<div class="flex flex-wrap items-center justify-between gap-2">
-<span class="flex items-center gap-2 font-medium">
-<input type="radio" name="recipe" value="ud-iq2-xs" data-bind:recipe>UD-IQ2_XS · llama.cpp (CUDA)</span>
-</div>
-<p class="text-muted-foreground">Download 75.8 GB · needs about 88.8 GB</p>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-sr">Recipe</legend>
+<div class="cn-cards cn-cards-stacked">
+<label class="cn-radio-card">
+<input type="radio" name="recipe" value="ud-iq2-xs" class="cn-radio" data-bind:recipe>
+<span class="cn-radio-title">UD-IQ2_XS · llama.cpp (CUDA)</span>
+<span class="cn-radio-text">Download 75.8 GB · needs about 88.8 GB</span>
 </label>
-</li>
-<li>
-<label class="ui-option text-sm">
-<div class="flex flex-wrap items-center justify-between gap-2">
-<span class="flex items-center gap-2 font-medium">
-<input type="radio" name="recipe" value="ud-q4-k-xl" data-bind:recipe>UD-Q4_K_XL · llama.cpp (CUDA)</span>
-</div>
-<p class="text-muted-foreground">Download 111 GB · needs about 130 GB</p>
+<label class="cn-radio-card">
+<input type="radio" name="recipe" value="ud-q4-k-xl" class="cn-radio" data-bind:recipe>
+<span class="cn-radio-title">UD-Q4_K_XL · llama.cpp (CUDA)</span>
+<span class="cn-radio-text">Download 111 GB · needs about 130 GB</span>
 </label>
-</li>
-</ul>
+</div>
+</fieldset>
 </section>
 <section id="setup-step-4" class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-labelledby="setup-step-4-title">
 <h2 id="setup-step-4-title" class="text-base font-semibold">Overrides</h2>

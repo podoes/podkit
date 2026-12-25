@@ -15,29 +15,25 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<fieldset class="ui-choice-grid" disabled>
-<legend class="sr-only">Source</legend>
-<label class="ui-choice">
-<input type="radio" name="source" value="git" checked>
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Git repository</span>
-<span class="text-xs text-muted-foreground">shop/storefront, built from source.</span>
-</span>
+<fieldset data-ui="radio-cards" disabled class="cn-field cn-fieldset">
+<legend class="cn-sr">Source</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="source" value="git" checked class="cn-radio">
+<span class="cn-radio-title">Git repository</span>
+<span class="cn-radio-text">shop/storefront, built from source.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="source" value="image">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Container image</span>
-<span class="text-xs text-muted-foreground">Pull a tag from a registry.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="source" value="image" class="cn-radio">
+<span class="cn-radio-title">Container image</span>
+<span class="cn-radio-text">Pull a tag from a registry.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="source" value="upload">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Upload with podkit up</span>
-<span class="text-xs text-muted-foreground">Push a folder from your terminal. The last upload is what runs.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="source" value="upload" class="cn-radio">
+<span class="cn-radio-title">Upload with podkit up</span>
+<span class="cn-radio-text">Push a folder from your terminal. The last upload is what runs.</span>
 </label>
+</div>
 </fieldset>
 <p class="cn-help">The source is chosen when an application is created and can't be changed.</p>
 </div>
@@ -52,36 +48,30 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<fieldset class="ui-choice-grid ui-choice-fit">
-<legend class="sr-only">Build strategy</legend>
-<label class="ui-choice">
-<input type="radio" name="b_strategy" value="dockerfile" checked data-bind="b_strategy">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Dockerfile</span>
-<span class="text-xs text-muted-foreground">The repository's own build file</span>
-</span>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-sr">Build strategy</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="b_strategy" value="dockerfile" checked class="cn-radio" data-bind="b_strategy">
+<span class="cn-radio-title">Dockerfile</span>
+<span class="cn-radio-text">The repository's own build file</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="b_strategy" value="nixpacks" data-bind="b_strategy">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Nixpacks</span>
-<span class="text-xs text-muted-foreground">Detects the language</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="b_strategy" value="nixpacks" class="cn-radio" data-bind="b_strategy">
+<span class="cn-radio-title">Nixpacks</span>
+<span class="cn-radio-text">Detects the language</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="b_strategy" value="railpack" data-bind="b_strategy">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Railpack</span>
-<span class="text-xs text-muted-foreground">Detects the language, built by BuildKit</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="b_strategy" value="railpack" class="cn-radio" data-bind="b_strategy">
+<span class="cn-radio-title">Railpack</span>
+<span class="cn-radio-text">Detects the language, built by BuildKit</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="b_strategy" value="static" data-bind="b_strategy">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Static site</span>
-<span class="text-xs text-muted-foreground">Serves a folder</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="b_strategy" value="static" class="cn-radio" data-bind="b_strategy">
+<span class="cn-radio-title">Static site</span>
+<span class="cn-radio-text">Serves a folder</span>
 </label>
+</div>
 </fieldset>
 <div class="flex flex-col gap-4" data-show="$b_strategy === 'railpack'">
 <span class="text-xs font-normal text-muted-foreground">Railpack plans the build from the repository and BuildKit runs it. BuildKit runs in a privileged container on the server, which a Dockerfile or Nixpacks build does not need.</span>
@@ -470,29 +460,25 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<fieldset class="ui-choice-grid" disabled>
-<legend class="sr-only">Source</legend>
-<label class="ui-choice">
-<input type="radio" name="source" value="git" checked>
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Git repository</span>
-<span class="text-xs text-muted-foreground">shop/storefront, built from source.</span>
-</span>
+<fieldset data-ui="radio-cards" disabled class="cn-field cn-fieldset">
+<legend class="cn-sr">Source</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="source" value="git" checked class="cn-radio">
+<span class="cn-radio-title">Git repository</span>
+<span class="cn-radio-text">shop/storefront, built from source.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="source" value="image">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Container image</span>
-<span class="text-xs text-muted-foreground">Pull a tag from a registry.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="source" value="image" class="cn-radio">
+<span class="cn-radio-title">Container image</span>
+<span class="cn-radio-text">Pull a tag from a registry.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="source" value="upload">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Upload with podkit up</span>
-<span class="text-xs text-muted-foreground">Push a folder from your terminal. The last upload is what runs.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="source" value="upload" class="cn-radio">
+<span class="cn-radio-title">Upload with podkit up</span>
+<span class="cn-radio-text">Push a folder from your terminal. The last upload is what runs.</span>
 </label>
+</div>
 </fieldset>
 <p class="cn-help">The source is chosen when an application is created and can't be changed.</p>
 </div>
@@ -562,29 +548,25 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<fieldset class="ui-choice-grid" disabled>
-<legend class="sr-only">Source</legend>
-<label class="ui-choice">
-<input type="radio" name="source" value="git">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Git repository</span>
-<span class="text-xs text-muted-foreground">Build from a repository.</span>
-</span>
+<fieldset data-ui="radio-cards" disabled class="cn-field cn-fieldset">
+<legend class="cn-sr">Source</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="source" value="git" class="cn-radio">
+<span class="cn-radio-title">Git repository</span>
+<span class="cn-radio-text">Build from a repository.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="source" value="image" checked>
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Container image</span>
-<span class="text-xs text-muted-foreground">ghcr.io/shop/worker:1.2</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="source" value="image" checked class="cn-radio">
+<span class="cn-radio-title">Container image</span>
+<span class="cn-radio-text">ghcr.io/shop/worker:1.2</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="source" value="upload">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Upload with podkit up</span>
-<span class="text-xs text-muted-foreground">Push a folder from your terminal. The last upload is what runs.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="source" value="upload" class="cn-radio">
+<span class="cn-radio-title">Upload with podkit up</span>
+<span class="cn-radio-text">Push a folder from your terminal. The last upload is what runs.</span>
 </label>
+</div>
 </fieldset>
 <p class="cn-help">The source is chosen when an application is created and can't be changed. This application runs a registry image, so there is nothing to build: pulling it is part of the deploy.</p>
 </div>
@@ -903,29 +885,25 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<fieldset class="ui-choice-grid" disabled>
-<legend class="sr-only">Source</legend>
-<label class="ui-choice">
-<input type="radio" name="source" value="git" checked>
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Git repository</span>
-<span class="text-xs text-muted-foreground">traefik/whoami, built from source.</span>
-</span>
+<fieldset data-ui="radio-cards" disabled class="cn-field cn-fieldset">
+<legend class="cn-sr">Source</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="source" value="git" checked class="cn-radio">
+<span class="cn-radio-title">Git repository</span>
+<span class="cn-radio-text">traefik/whoami, built from source.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="source" value="image">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Container image</span>
-<span class="text-xs text-muted-foreground">Pull a tag from a registry.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="source" value="image" class="cn-radio">
+<span class="cn-radio-title">Container image</span>
+<span class="cn-radio-text">Pull a tag from a registry.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="source" value="upload">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Upload with podkit up</span>
-<span class="text-xs text-muted-foreground">Push a folder from your terminal. The last upload is what runs.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="source" value="upload" class="cn-radio">
+<span class="cn-radio-title">Upload with podkit up</span>
+<span class="cn-radio-text">Push a folder from your terminal. The last upload is what runs.</span>
 </label>
+</div>
 </fieldset>
 <p class="cn-help">The source is chosen when an application is created and can't be changed.</p>
 </div>
@@ -940,36 +918,30 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<fieldset class="ui-choice-grid ui-choice-fit">
-<legend class="sr-only">Build strategy</legend>
-<label class="ui-choice">
-<input type="radio" name="b_strategy" value="dockerfile" checked data-bind="b_strategy">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Dockerfile</span>
-<span class="text-xs text-muted-foreground">The repository's own build file</span>
-</span>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-sr">Build strategy</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="b_strategy" value="dockerfile" checked class="cn-radio" data-bind="b_strategy">
+<span class="cn-radio-title">Dockerfile</span>
+<span class="cn-radio-text">The repository's own build file</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="b_strategy" value="nixpacks" data-bind="b_strategy">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Nixpacks</span>
-<span class="text-xs text-muted-foreground">Detects the language</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="b_strategy" value="nixpacks" class="cn-radio" data-bind="b_strategy">
+<span class="cn-radio-title">Nixpacks</span>
+<span class="cn-radio-text">Detects the language</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="b_strategy" value="railpack" data-bind="b_strategy">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Railpack</span>
-<span class="text-xs text-muted-foreground">Detects the language, built by BuildKit</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="b_strategy" value="railpack" class="cn-radio" data-bind="b_strategy">
+<span class="cn-radio-title">Railpack</span>
+<span class="cn-radio-text">Detects the language, built by BuildKit</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="b_strategy" value="static" data-bind="b_strategy">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Static site</span>
-<span class="text-xs text-muted-foreground">Serves a folder</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="b_strategy" value="static" class="cn-radio" data-bind="b_strategy">
+<span class="cn-radio-title">Static site</span>
+<span class="cn-radio-text">Serves a folder</span>
 </label>
+</div>
 </fieldset>
 <div class="flex flex-col gap-4" data-show="$b_strategy === 'railpack'">
 <span class="text-xs font-normal text-muted-foreground">Railpack plans the build from the repository and BuildKit runs it. BuildKit runs in a privileged container on the server, which a Dockerfile or Nixpacks build does not need.</span>

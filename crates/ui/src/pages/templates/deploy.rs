@@ -296,7 +296,7 @@ pub(super) fn dialog(place: Place, l: &Loaded, vars: &[VariableInfo], targets: &
 	};
 	let blocked = no_target(targets);
 	html! {
-		dialog id=(DIALOG_ID.as_str()) class="cn-dialog ui-dialog-wide" closedby="any"
+		dialog id=(DIALOG_ID.as_str()) class="cn-dialog cn-dialog-wide" closedby="any"
 			aria-labelledby="tpl-deploy-title" aria-describedby="tpl-deploy-description"
 			"data-signals"=(signals(l, vars, targets).to_string()) {
 			div id="tpl-deploy-panel" class="ui-dlg-panel" {

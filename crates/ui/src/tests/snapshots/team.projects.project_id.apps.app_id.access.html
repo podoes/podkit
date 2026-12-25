@@ -18,28 +18,26 @@
 </div>
 </div>
 <div class="cn-card-body">
-<fieldset class="ui-choice-grid ui-choice-fit">
-<legend class="sr-only">Public access</legend>
-<label class="ui-choice">
-<input type="radio" name="acc_internal" value="off" checked data-bind="acc_internal">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Public</span>
-<span class="text-xs text-muted-foreground">On the ingress: answers on its default address and its domains.</span>
-</span>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-sr">Public access</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="acc_internal" value="off" checked class="cn-radio" data-bind="acc_internal">
+<span class="cn-radio-title">Public</span>
+<span class="cn-radio-text">On the ingress: answers on its default address and its domains.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="acc_internal" value="on" data-bind="acc_internal">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Internal only</span>
-<span class="text-xs text-muted-foreground">No public route. Only resources on its networks reach it.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="acc_internal" value="on" class="cn-radio" data-bind="acc_internal">
+<span class="cn-radio-title">Internal only</span>
+<span class="cn-radio-text">No public route. Only resources on its networks reach it.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="acc_members" disabled>
-<span class="font-medium flex items-center gap-2">Team members<span class="ui-later-tag">Soon</span>
+<label class="cn-radio-card">
+<input type="radio" name="acc_internal" value="members" disabled class="cn-radio" data-bind="acc_internal">
+<span class="cn-radio-title">Team members <span class="ui-later-tag">Soon</span>
 </span>
-<span class="cn-help">Sign in with podkit first.</span>
+<span class="cn-radio-text">Sign in with podkit first.</span>
 </label>
+</div>
 </fieldset>
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="sr-only">Addresses</legend>
@@ -426,28 +424,26 @@
 </div>
 <div class="cn-card-body">
 <p class="text-sm text-muted-foreground">You can read these rules but not change them.</p>
-<fieldset class="ui-choice-grid ui-choice-fit" disabled>
-<legend class="sr-only">Public access</legend>
-<label class="ui-choice">
-<input type="radio" name="acc_internal" value="off" checked data-bind="acc_internal">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Public</span>
-<span class="text-xs text-muted-foreground">On the ingress: answers on its default address and its domains.</span>
-</span>
+<fieldset data-ui="radio-cards" disabled class="cn-field cn-fieldset">
+<legend class="cn-sr">Public access</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="acc_internal" value="off" checked class="cn-radio" data-bind="acc_internal">
+<span class="cn-radio-title">Public</span>
+<span class="cn-radio-text">On the ingress: answers on its default address and its domains.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="acc_internal" value="on" data-bind="acc_internal">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Internal only</span>
-<span class="text-xs text-muted-foreground">No public route. Only resources on its networks reach it.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="acc_internal" value="on" class="cn-radio" data-bind="acc_internal">
+<span class="cn-radio-title">Internal only</span>
+<span class="cn-radio-text">No public route. Only resources on its networks reach it.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="acc_members" disabled>
-<span class="font-medium flex items-center gap-2">Team members<span class="ui-later-tag">Soon</span>
+<label class="cn-radio-card">
+<input type="radio" name="acc_internal" value="members" disabled class="cn-radio" data-bind="acc_internal">
+<span class="cn-radio-title">Team members <span class="ui-later-tag">Soon</span>
 </span>
-<span class="cn-help">Sign in with podkit first.</span>
+<span class="cn-radio-text">Sign in with podkit first.</span>
 </label>
+</div>
 </fieldset>
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
 <legend class="sr-only">Addresses</legend>
@@ -532,28 +528,26 @@
 </div>
 </div>
 <div class="cn-card-body">
-<fieldset class="ui-choice-grid ui-choice-fit">
-<legend class="sr-only">Public access</legend>
-<label class="ui-choice">
-<input type="radio" name="acc_internal" value="off" checked data-bind="acc_internal">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Public</span>
-<span class="text-xs text-muted-foreground">On the ingress: answers on its default address and its domains.</span>
-</span>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-sr">Public access</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="acc_internal" value="off" checked class="cn-radio" data-bind="acc_internal">
+<span class="cn-radio-title">Public</span>
+<span class="cn-radio-text">On the ingress: answers on its default address and its domains.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="acc_internal" value="on" data-bind="acc_internal">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Internal only</span>
-<span class="text-xs text-muted-foreground">No public route. Only resources on its networks reach it.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="acc_internal" value="on" class="cn-radio" data-bind="acc_internal">
+<span class="cn-radio-title">Internal only</span>
+<span class="cn-radio-text">No public route. Only resources on its networks reach it.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="acc_members" disabled>
-<span class="font-medium flex items-center gap-2">Team members<span class="ui-later-tag">Soon</span>
+<label class="cn-radio-card">
+<input type="radio" name="acc_internal" value="members" disabled class="cn-radio" data-bind="acc_internal">
+<span class="cn-radio-title">Team members <span class="ui-later-tag">Soon</span>
 </span>
-<span class="cn-help">Sign in with podkit first.</span>
+<span class="cn-radio-text">Sign in with podkit first.</span>
 </label>
+</div>
 </fieldset>
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="sr-only">Addresses</legend>
@@ -935,28 +929,26 @@
 </div>
 </div>
 <div class="cn-card-body">
-<fieldset class="ui-choice-grid ui-choice-fit">
-<legend class="sr-only">Public access</legend>
-<label class="ui-choice">
-<input type="radio" name="acc_internal" value="off" checked data-bind="acc_internal">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Public</span>
-<span class="text-xs text-muted-foreground">On the ingress: answers on its default address and its domains.</span>
-</span>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-sr">Public access</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="acc_internal" value="off" checked class="cn-radio" data-bind="acc_internal">
+<span class="cn-radio-title">Public</span>
+<span class="cn-radio-text">On the ingress: answers on its default address and its domains.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="acc_internal" value="on" data-bind="acc_internal">
-<span class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-semibold">Internal only</span>
-<span class="text-xs text-muted-foreground">No public route. Only resources on its networks reach it.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="acc_internal" value="on" class="cn-radio" data-bind="acc_internal">
+<span class="cn-radio-title">Internal only</span>
+<span class="cn-radio-text">No public route. Only resources on its networks reach it.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="acc_members" disabled>
-<span class="font-medium flex items-center gap-2">Team members<span class="ui-later-tag">Soon</span>
+<label class="cn-radio-card">
+<input type="radio" name="acc_internal" value="members" disabled class="cn-radio" data-bind="acc_internal">
+<span class="cn-radio-title">Team members <span class="ui-later-tag">Soon</span>
 </span>
-<span class="cn-help">Sign in with podkit first.</span>
+<span class="cn-radio-text">Sign in with podkit first.</span>
 </label>
+</div>
 </fieldset>
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="sr-only">Addresses</legend>

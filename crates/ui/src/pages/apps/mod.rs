@@ -20,6 +20,7 @@ use chadcn_components::button::{Button, Size};
 use chadcn_components::card::Card;
 use chadcn_components::choice::Switch;
 use chadcn_components::disclosure::Disclosure;
+use chadcn_components::menu::Item;
 use maud::{Markup, Render, html};
 
 use crate::components::{BannerKind, LogoSize, dropdown_menu, icon, logo, menu_label, notice};
@@ -336,12 +337,9 @@ fn switcher(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 		&html! {
 			(menu_label("Applications"))
 			@for r in siblings {
-				// chadcn's `Item` takes text only, and these rows end in a state mark.
-				a href=(app_url(ctx.team.id, app.project_id, ApplicationId(r.id))) class="cn-menu-item"
-					aria-current=[(r.id == app.id.0).then_some("true")] {
-					span class="ui-menu-grow" { (r.name) }
-					(state_mark(r.kind, r.state))
-				}
+				@let url = app_url(ctx.team.id, app.project_id, ApplicationId(r.id));
+				@let item = Item::link(&r.name, &url).trailing(state_mark(r.kind, r.state));
+				(if r.id == app.id.0 { item.attr("aria-current", "true") } else { item })
 			}
 		},
 	)
