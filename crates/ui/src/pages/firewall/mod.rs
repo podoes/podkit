@@ -11,22 +11,28 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, IconButton, Variant};
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, InputKind, SelectField, TextArea};
+use chadcn_components::icon as chad;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use podkit_firewall::protocol::PreviewInfo;
 use serde::Deserialize;
 use serde_json::json;
 
 use super::infrastructure::{self, Tab};
+use super::servers::kit::{region_card, while_busy};
 use super::servers::{ServerTab, header as server_header};
-use crate::components::{
-	BUTTON_DANGER, BUTTON_OUTLINE, BannerKind, INPUT, LABEL, SELECT, Size, TEXTAREA, Tone, Variant,
-	badge, banner, button_class, dialog, dialog_cancel, dialog_open_button, empty_state, icon,
-	later_notice, link_button, save_bar, save_bar_saved, table,
+use crate::act;
+use crate::components::{glyph, 
+	BannerKind, Confirm, Tone, badge, banner, chip, empty_state, later_notice, save_bar,
+	save_bar_saved, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
-use crate::sse::{self, js_string};
+use crate::sse;
 use crate::{error, pages::servers as server_pages};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::firewall::RuleInput;
@@ -36,8 +42,8 @@ use podkit_core::servers::service as servers;
 use podkit_core::state::AppState;
 
 const OFF_DIALOG: &str = "firewall-off";
-const APPLY_DIALOG: &str = "firewall-apply";
-const INSTALL_DIALOG: &str = "firewall-install";
+const APPLY_DIALOG: Id<'static> = Id::new("firewall-apply");
+const INSTALL_DIALOG: Id<'static> = Id::new("firewall-install");
 const PREVIEW_ID: &str = "firewall-preview";
 const BODY_ID: &str = "firewall-body";
 
@@ -57,10 +63,6 @@ pub fn router() -> Router<AppState> {
 
 fn base_url(team: TeamId, server: ServerId) -> String {
 	format!("/teams/{team}/servers/{server}/firewall")
-}
-
-fn post_to(url: &str) -> String {
-	format!("@post({})", js_string(url))
 }
 
 /// The status line: is the helper there, is the firewall on, is a change waiting.
@@ -122,9 +124,10 @@ fn helper_banner(view: &View, can_update: bool) -> Markup {
 		),
 		Helper::NotInstalled => {
 			let action = (can_update && !view.server.is_local).then(|| {
-				html! {
-					(dialog_open_button(INSTALL_DIALOG, &button_class(Variant::Default, Size::Md), &html! { "Install the helper" }))
-				}
+				Button::new("Install the helper")
+					.variant(Variant::Primary)
+					.opens(INSTALL_DIALOG)
+					.render()
 			});
 			let text = if view.server.is_local {
 				"The server firewall needs a small program that runs as root. On the podkit host you install it yourself: see docs/firewall.md."
@@ -185,7 +188,8 @@ fn rules_table(base: &str, view: &View, remove: bool) -> Markup {
 		),
 	];
 	for rule in &view.rules {
-		let delete = post_to(&format!("{base}/allow/{}/delete", rule.id));
+		let delete = act::post(&format!("{base}/allow/{}/delete", rule.id));
+		let label = format!("Remove {}", rule.summary());
 		let source = html! {
 			@if let Some(s) = &rule.source { span class="ui-mono" { (s) } } @else { "Anywhere" }
 		};
@@ -202,10 +206,11 @@ fn rules_table(base: &str, view: &View, remove: bool) -> Markup {
 			"you",
 			html! {
 				@if remove {
-					button type="button" class=(button_class(Variant::Ghost, Size::Icon)) "data-on:click"=(delete)
-						"data-indicator:_busy" "data-attr:disabled"="$_busy" {
-						(icon("trash-2")) span class="sr-only" { "Remove " (rule.summary()) }
-					}
+					(IconButton::new(Label(&label), chad::TRASH)
+						.variant(Variant::Ghost)
+						.attr("data-on:click", &delete)
+						.flag("data-indicator:_busy")
+						.attr("data-attr:disabled", "$_busy"))
 				}
 			},
 		));
@@ -241,21 +246,20 @@ fn rules_note(view: &View) -> Markup {
 }
 
 fn rules_section(base: &str, view: &View, can_update: bool, pick: Option<&Markup>) -> Markup {
-	html! {
-		section id="firewall-rules" class="cn-card cn-card-flush" aria-labelledby="fw-rules-title" {
-			div class="cn-card-head" {
-				h2 id="fw-rules-title" class="cn-card-title" { (view.server.name) " rules" }
-				div class="ui-card-action" {
-					(status(view))
-					@if let Some(pick) = pick { (pick) }
-				}
+	let title = format!("{} rules", view.server.name);
+	region_card(&title)
+		.attr("id", "firewall-rules")
+		.action(html! {
+			div class="ui-card-action" {
+				(status(view))
+				@if let Some(pick) = pick { (pick) }
 			}
-			div class="cn-card-body" {
-				(rules_note(view))
-				(rules_table(base, view, can_update))
-			}
-		}
-	}
+		})
+		.body(html! {
+			(rules_note(view))
+			(rules_table(base, view, can_update))
+		})
+		.render()
 }
 
 /// The rules of one server, read only, under the Infrastructure tabs. Changing them is on the
@@ -282,8 +286,7 @@ async fn team_page(
 		html! {
 			nav class="ui-srv-pick" aria-label="Server" {
 				@for server in &list {
-					a class="ui-chip" href={ (here) "?server=" (server.id) }
-						aria-current=[(server.id == view.server.id).then_some("true")] { (server.name) }
+					(chip(&server.name, &format!("{here}?server={}", server.id), server.id == view.server.id, None))
 				}
 			}
 		}
@@ -297,12 +300,9 @@ async fn team_page(
 				}
 				@if let Some(view) = view.as_ref().filter(|v| may_change(&ctx, v)) {
 					div class="ui-page-actions" {
-						(link_button(
-							Variant::Default,
-							Size::Md,
-							&format!("{}#firewall-add", base_url(ctx.team.id, view.server.id)),
-							&html! { (icon("plus")) "Add rule" },
-						))
+						(Button::link("Add rule", &format!("{}#firewall-add", base_url(ctx.team.id, view.server.id)))
+							.variant(Variant::Primary)
+							.icon(chad::PLUS))
 					}
 				}
 			}
@@ -335,49 +335,49 @@ struct ServerQuery {
 }
 
 fn add_form(base: &str) -> Markup {
-	let add = format!(
-		"evt.preventDefault(); {}",
-		post_to(&format!("{base}/allow"))
-	);
+	let add = act::submit(&format!("{base}/allow"));
 	html! {
 		form id="firewall-add" class="ui-fw-form" "data-on:submit"=(add) {
-			div class="cn-field" {
-				label for="fw-proto" class=(LABEL) { "Protocol" }
-				select id="fw-proto" class=(SELECT) "data-bind:fw_proto" {
-					option value="tcp" { "TCP" }
-					option value="udp" { "UDP" }
-				}
-			}
-			div class="cn-field" {
-				label for="fw-port" class=(LABEL) { "Port" }
-				input id="fw-port" class=(INPUT) type="number" inputmode="numeric" min="1" max="65535" "data-bind:fw_port";
-			}
-			div class="cn-field" {
-				label for="fw-source" class=(LABEL) { "From (optional)" }
-				input id="fw-source" class=(INPUT) type="text" autocomplete="off" spellcheck="false" placeholder="Anywhere, or 10.0.0.0/24" "data-bind:fw_source";
-			}
-			div class="cn-field" {
-				label for="fw-note" class=(LABEL) { "Note" }
-				input id="fw-note" class=(INPUT) type="text" maxlength="80" autocomplete="off" "data-bind:fw_note";
-			}
-			button type="submit" class=(button_class(Variant::Outline, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { (icon("plus")) "Add allow" }
+			(SelectField::new(Label("Protocol"), "fw_proto")
+				.id("fw-proto")
+				.option("tcp", "TCP")
+				.option("udp", "UDP")
+				.flag("data-bind:fw_proto"))
+			(Input::new(Label("Port"), "fw_port")
+				.id("fw-port")
+				.kind(InputKind::Number)
+				.attr("inputmode", "numeric")
+				.attr("min", 1)
+				.attr("max", 65535)
+				.flag("data-bind:fw_port"))
+			(Input::new(Label("From (optional)"), "fw_source")
+				.id("fw-source")
+				.autocomplete("off")
+				.placeholder("Anywhere, or 10.0.0.0/24")
+				.attr("spellcheck", "false")
+				.flag("data-bind:fw_source"))
+			(Input::new(Label("Note"), "fw_note")
+				.id("fw-note")
+				.autocomplete("off")
+				.attr("maxlength", 80)
+				.flag("data-bind:fw_note"))
+			(while_busy(Button::new("Add allow").submit().icon(chad::PLUS)))
 		}
 	}
 }
 
 fn ssh_form(base: &str, can_update: bool) -> Markup {
-	let save = format!("evt.preventDefault(); {}", post_to(&format!("{base}/ssh")));
+	let save = act::submit(&format!("{base}/ssh"));
 	html! {
 		form id="firewall-ssh" class="ui-stack" "data-on:submit"=(save) {
-			div class="cn-field" {
-				label for="fw-ssh" class=(LABEL) { "Limit SSH to these ranges" }
-				textarea id="fw-ssh" class=(TEXTAREA) rows="2" spellcheck="false" disabled[!can_update]
-					aria-describedby="fw-ssh-help" "data-bind:fw_ssh" {}
-				small id="fw-ssh-help" class="text-xs text-muted-foreground" {
-					"One per line or separated by commas. Empty means anywhere. The source of every SSH session open when you apply is allowed too, so a typo cannot lock you out; it stays allowed until the next apply, and the preview lists those sources."
-				}
-			}
+			(TextArea::new(Label("Limit SSH to these ranges"), "fw_ssh")
+				.id("fw-ssh")
+				.rows(2)
+				.disabled(!can_update)
+				.class("font-mono text-sm")
+				.help("One per line or separated by commas. Empty means anywhere. The source of every SSH session open when you apply is allowed too, so a typo cannot lock you out; it stays allowed until the next apply, and the preview lists those sources.")
+				.attr("spellcheck", "false")
+				.flag("data-bind:fw_ssh"))
 			@if can_update { (save_bar(&["fw_ssh"])) }
 		}
 	}
@@ -410,67 +410,56 @@ pub(crate) fn diff_view(p: &PreviewInfo) -> Markup {
 }
 
 fn apply_dialog(base: &str, has_pending: bool) -> Markup {
-	let go = post_to(&format!("{base}/apply"));
-	dialog(
-		APPLY_DIALOG,
-		"Apply the firewall?",
-		Some(
+	let go = act::post(&format!("{base}/apply"));
+	Dialog::new(APPLY_DIALOG, "Apply the firewall?")
+		.description(
 			"The helper applies the rules, podkit reaches the server again, and only then are they kept.",
-		),
-		&html! {
+		)
+		.body(html! {
 			div class="flex flex-col gap-3" {
 				p { "If podkit cannot reach the server within " (CONFIRM_SECS) " seconds of applying, the helper puts the old rules back by itself." }
 				@if has_pending { p class="text-sm text-destructive" { "A change is already waiting for confirmation. Try again in a minute." } }
 				(form_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(go)
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Apply" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(APPLY_DIALOG))
+			(while_busy(Button::new("Apply").variant(Variant::Primary).attr("data-on:click", &go)))
+		})
+		.render()
 }
 
 fn off_dialog(base: &str) -> Markup {
-	let go = post_to(&format!("{base}/off"));
-	dialog(
-		OFF_DIALOG,
-		"Turn the firewall off?",
-		None,
-		&html! {
-			div class="flex flex-col gap-3" {
-				p { "podkit's table is removed from the server. Your rules here stay, so you can apply them again. Published container ports are open to anyone who can reach the server." }
-				(form_error())
-			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="button" class=(BUTTON_DANGER) "data-on:click"=(go)
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Turn off" }
-		},
-	)
+	let go = act::post(&format!("{base}/off"));
+	Confirm::new(OFF_DIALOG, "Turn the firewall off?", "Turn off", go)
+		.keep("Cancel")
+		.no_autofocus()
+		.quiet()
+		.busy("_busy")
+		.stacked()
+		.body(html! {
+			p { "podkit's table is removed from the server. Your rules here stay, so you can apply them again. Published container ports are open to anyone who can reach the server." }
+			(form_error())
+		})
+		.render()
 }
 
 fn install_dialog(base: &str) -> Markup {
-	let go = post_to(&format!("{base}/install"));
-	dialog(
-		INSTALL_DIALOG,
-		"Install the firewall helper?",
-		Some("A small program that runs as root and owns one nftables table."),
-		&html! {
+	let go = act::post(&format!("{base}/install"));
+	Dialog::new(INSTALL_DIALOG, "Install the firewall helper?")
+		.description("A small program that runs as root and owns one nftables table.")
+		.body(html! {
 			div class="flex flex-col gap-3" {
 				p { "podkit re-runs the server's bootstrap. It uploads " code { "podkit-firewall" } " to " code { "/usr/local/lib/podkit" } ", owned by root, and starts it as a systemd service, using " code { "sudo" } " over the SSH login (or directly when that login is root)." }
 				p class="text-sm text-muted-foreground" { "The login needs passwordless sudo. If it fails, the bootstrap log on the Overview page says why. Nothing is blocked until you apply rules." }
 				(form_error())
 			}
-		},
-		&html! {
-			form method="dialog" { button class=(BUTTON_OUTLINE) autofocus { "Cancel" } }
-			button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(go)
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Install" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(INSTALL_DIALOG).flag("autofocus"))
+			(while_busy(Button::new("Install").variant(Variant::Primary).attr("data-on:click", &go)))
+		})
+		.render()
 }
 
 fn actions(view: &View, can_update: bool) -> Markup {
@@ -479,9 +468,12 @@ fn actions(view: &View, can_update: bool) -> Markup {
 	html! {
 		@if can_update && ready {
 			@if on {
-				(dialog_open_button(OFF_DIALOG, &button_class(Variant::Outline, Size::Md), &html! { "Turn off" }))
+				(Button::new("Turn off").opens(Id::new(OFF_DIALOG)))
 			}
-			(dialog_open_button(APPLY_DIALOG, &button_class(Variant::Default, Size::Md), &html! { (icon("shield")) @if on { "Apply" } @else { "Turn on" } }))
+			(Button::new(if on { "Apply" } else { "Turn on" })
+				.variant(Variant::Primary)
+				.icon(glyph("shield"))
+				.opens(APPLY_DIALOG))
 		}
 	}
 }
@@ -497,28 +489,18 @@ fn body(ctx: &TeamCtx, view: &View) -> Markup {
 			(banners(view, can_update))
 			(rules_section(&base, view, can_update, None))
 			@if can_update {
-				section class="cn-card cn-card-flush" aria-labelledby="fw-add-title" {
-					div class="cn-card-head" { h2 id="fw-add-title" class="cn-card-title" { "Add an allow" } }
-					div class="cn-card-body" { (add_form(&base)) }
-				}
+				(region_card("Add an allow").body(add_form(&base)))
 			}
-			section class="cn-card cn-card-flush" aria-labelledby="fw-ssh-title" {
-				div class="cn-card-head" { h2 id="fw-ssh-title" class="cn-card-title" { "SSH sources" } }
-				div class="cn-card-body" { (ssh_form(&base, can_update)) }
-			}
+			(region_card("SSH sources").body(ssh_form(&base, can_update)))
 			@if can_update && ready {
-				section class="cn-card cn-card-flush" aria-labelledby="fw-preview-title" {
-					div class="cn-card-head" {
-						h2 id="fw-preview-title" class="cn-card-title" { "Preview" }
+				(region_card("Preview")
+					.action(html! {
 						div class="ui-card-action" {
-							button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(post_to(&format!("{base}/preview")))
-								"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Preview changes" }
+							(while_busy(Button::new("Preview changes")
+								.attr("data-on:click", act::post(&format!("{base}/preview")))))
 						}
-					}
-					div class="cn-card-body" {
-						div id=(PREVIEW_ID) { p class="ui-lede" { "See what applying would change before you apply it." } }
-					}
-				}
+					})
+					.body(html! { div id=(PREVIEW_ID) { p class="ui-lede" { "See what applying would change before you apply it." } } }))
 				(apply_dialog(&base, pending))
 				(off_dialog(&base))
 			}
