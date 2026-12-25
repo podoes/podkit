@@ -2712,5 +2712,5 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 /* The top bar's parts sit in the header's own row. */
 .ui-bar > [data-ui="top-bar"] { display: contents; }
 .ui-bar .cn-command-root { flex: 0 1 28rem; }
-.ui-bar .cn-top-start, .ui-bar .cn-top-end { display: contents; }
+.ui-bar .cn-top-start { display: contents; }
 @media (max-width: 760px) { .ui-bar .cn-command-root { flex: none; } }
