@@ -631,7 +631,7 @@ fn objects_card(ctx: &TeamCtx, base: &str, bucket: &Bucket) -> Markup {
 								.placeholder("public")
 								.class("font-mono")
 								.attr("spellcheck", "false"))
-							(FileDrop::new(Label("File"), "file").required())
+							(FileDrop::new(Label("Drop a file here"), "file").required())
 							div class="flex justify-end" { (Button::new("Upload").icon(glyph("upload")).submit()) }
 						}
 					}
