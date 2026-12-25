@@ -9,8 +9,9 @@
 //! password, environment variable value or the webhook secret (after the create response)
 //! into HTML or a signal.
 
+use crate::pages::project_url;
 use axum::Router;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, header as http_header};
 use axum::response::{Redirect, Response};
 use maud::{Markup, html};
@@ -120,20 +121,8 @@ pub fn router() -> Router<AppState> {
 		.merge(advanced::router())
 }
 
-pub fn project_url(team: TeamId, project: ProjectId) -> String {
-	format!("/teams/{team}/projects/{project}")
-}
-
 pub fn app_url(team: TeamId, project: ProjectId, app: ApplicationId) -> String {
 	format!("/teams/{team}/projects/{project}/apps/{app}")
-}
-
-/// Where the application answers: its generated hostname on the ingress port.
-pub fn public_link(s: &AppState, host: &str) -> String {
-	match s.config.ingress_port {
-		80 => format!("http://{host}"),
-		port => format!("http://{host}:{port}"),
-	}
 }
 
 /// The site the browser used, e.g. `https://podkit.example`: the proxy's forwarded host and
@@ -481,6 +470,15 @@ async fn phone_head(
 }
 
 // --- loading and the frame -----------------------------------------------------------------
+
+/// Where the addresses of the failover and sleep tabs lead now.
+async fn moved_availability(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project, app)): AppPath,
+) -> Result<Redirect, Response> {
+	moved_to(&s, &ctx, project, app, "availability").await
+}
 
 /// Sends the address a page used to have to the page it is part of now. It looks the
 /// application up first, so a caller who may not see it is told it does not exist.

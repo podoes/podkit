@@ -8,6 +8,7 @@
 //! The scope and project checkboxes bind one boolean signal each (`s_<scope>`, `p<id>`), so
 //! the form is a plain set of native checkboxes grouped in `fieldset`s.
 
+use crate::fmt;
 use std::collections::BTreeMap;
 
 use axum::Router;
@@ -77,19 +78,6 @@ fn scope_signal(scope: Scope) -> String {
 	format!("s_{}", scope.as_str().replace(':', "_"))
 }
 
-/// `2026-11-17 20:03 UTC`: no locale, no JS, same everywhere.
-pub(super) fn when(t: OffsetDateTime) -> String {
-	let t = t.to_offset(time::UtcOffset::UTC);
-	format!(
-		"{}-{:02}-{:02} {:02}:{:02} UTC",
-		t.date().year(),
-		t.month() as u8,
-		t.day(),
-		t.hour(),
-		t.minute(),
-	)
-}
-
 pub(super) fn expires_cell(token: &ApiToken) -> Markup {
 	let now = OffsetDateTime::now_utc();
 	html! {
@@ -99,7 +87,7 @@ pub(super) fn expires_cell(token: &ApiToken) -> Markup {
 				(badge(Tone::Warning, "Expired"))
 			}
 			Some(at) => {
-				span title=(when(at)) { (days_left((at - now).whole_hours())) }
+				span title=(fmt::utc(at)) { (days_left((at - now).whole_hours())) }
 			}
 		}
 	}

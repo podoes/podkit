@@ -8,6 +8,7 @@
 //! patching the history section (`#backup-section`): picking a destination is what lets a
 //! backup start, so the section's button and its message change without a reload.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -27,7 +28,6 @@ use crate::layout::form_error;
 use crate::pages::apps::chrome;
 use crate::pages::databases::{
 	SettingsSignals, Tab, database_url, forbid_unless_allowed, load, page, reloaded, schedule_hint,
-	when,
 };
 use crate::sse::js_string;
 use crate::status::{Status, poll};
@@ -55,22 +55,6 @@ pub fn router() -> Router<AppState> {
 		.route(&at("/backups/{backup_id}/delete"), post(remove_backup))
 }
 
-/// `1.5 MB`: binary multiples, one decimal above a kilobyte.
-#[allow(clippy::cast_precision_loss)]
-pub(crate) fn human_size(bytes: i64) -> String {
-	const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
-	if bytes < 1024 {
-		return format!("{} B", bytes.max(0));
-	}
-	let mut value = bytes as f64 / 1024.0;
-	let mut unit = 0;
-	while value >= 1024.0 && unit < UNITS.len() - 1 {
-		value /= 1024.0;
-		unit += 1;
-	}
-	format!("{value:.1} {}", UNITS[unit])
-}
-
 fn backups_url(ctx: &TeamCtx, project: ProjectId, database: DatabaseId) -> String {
 	format!("{}/backups", database_url(ctx.team.id, project, database))
 }
@@ -85,14 +69,14 @@ fn actions(ctx: &TeamCtx, entry: &Entry) -> Markup {
 		&& backup.status == BackupStatus::Succeeded
 		&& backup.target_id.is_some();
 	let can_remove = ctx.perms.can(Action::Delete, Resource::Backup) && !backup.status.in_flight();
-	let label = when(backup.created_at);
+	let label = fmt::utc(backup.created_at);
 	let restore = format!(
 		"$restore_id = '{}'; $confirm = ''; $_dialog_error = ''; $_restore_label = {}; el.commandForElement || document.getElementById('restore-dialog').showModal()",
 		backup.id.0,
 		js_string(&label)
 	);
 	let what = match backup.size_bytes {
-		Some(size) => format!("{label}, {}", human_size(size)),
+		Some(size) => format!("{label}, {}", fmt::binary_size(size)),
 		None => label.clone(),
 	};
 	let delete = format!(
@@ -147,15 +131,6 @@ fn status_cell(entry: &Entry) -> Markup {
 	}
 }
 
-/// What started the backup: the schedule, or a person.
-fn trigger(entry: &Entry) -> String {
-	match (&entry.triggered_by, entry.backup.triggered_by) {
-		(Some(name), _) => format!("manual \u{b7} {name}"),
-		(None, Some(_)) => "manual \u{b7} a removed user".to_owned(),
-		(None, None) => "scheduled".to_owned(),
-	}
-}
-
 /// The history card: the list, and the button that starts a backup or says why it cannot.
 /// It is re-fetched every few seconds while a backup is queued or running, and patched whole
 /// when the destination changes.
@@ -169,9 +144,9 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 		.map(|entry| {
 			let backup = &entry.backup;
 			vec![
-				html! { span class="whitespace-nowrap" { (when(backup.created_at)) } },
-				html! { (trigger(entry)) },
-				html! { span class="whitespace-nowrap" { (backup.size_bytes.map_or_else(|| "\u{2014}".to_owned(), human_size)) } },
+				html! { span class="whitespace-nowrap" { (fmt::utc(backup.created_at)) } },
+				html! { (fmt::trigger(entry.triggered_by.as_deref(), entry.backup.triggered_by.is_some())) },
+				html! { span class="whitespace-nowrap" { (backup.size_bytes.map_or_else(|| "\u{2014}".to_owned(), fmt::binary_size)) } },
 				status_cell(entry),
 				actions(ctx, entry),
 			]
@@ -323,8 +298,8 @@ fn pitr_card(
 		.iter()
 		.map(|b| {
 			vec![
-				html! { span class="whitespace-nowrap" { (when(b.started_at)) } },
-				html! { span class="whitespace-nowrap" { (b.size.map_or_else(|| "\u{2014}".to_owned(), human_size)) } },
+				html! { span class="whitespace-nowrap" { (fmt::utc(b.started_at)) } },
+				html! { span class="whitespace-nowrap" { (b.size.map_or_else(|| "\u{2014}".to_owned(), fmt::binary_size)) } },
 				html! { (format!("{:?}", b.status).to_lowercase()) @if let Some(e) = &b.error { p class="ui-cell-err" { (e) } } },
 			]
 		})
@@ -349,7 +324,7 @@ fn pitr_card(
 					dt { "Restorable" }
 					dd {
 						@match o.window {
-							Some((from, until)) => { (when(from)) " to " (when(until)) },
+							Some((from, until)) => { (fmt::utc(from)) " to " (fmt::utc(until)) },
 							None => "Not yet",
 						}
 					}

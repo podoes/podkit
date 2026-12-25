@@ -276,6 +276,12 @@ pub fn switch_field(
 	}
 }
 
+/// An option of a `<select>`, chosen when it is the `current` one.
+#[must_use]
+pub fn choice_option(value: &str, label: &str, current: &str) -> Markup {
+	html! { option value=(value) selected[value == current] { (label) } }
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

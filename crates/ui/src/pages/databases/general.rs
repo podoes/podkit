@@ -3,6 +3,10 @@
 //! (its data is kept); the same save also stores the backup settings, which the Backups tab
 //! edits, so the page's signals carry them all (see `frame_signals`).
 
+use crate::extract::optional_number;
+use crate::extract::text_or_number;
+use crate::fmt;
+use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -14,9 +18,7 @@ use serde_json::json;
 use time::OffsetDateTime;
 
 use super::header::reloaded;
-use super::{
-	Tab, connection, database_url, engine_label, id, lenient, load, number, page, recent, when,
-};
+use super::{Tab, connection, database_url, engine_label, id, load, page};
 use crate::components::{
 	BUTTON, BannerKind, INPUT, LABEL, SELECT, SWITCH, Size, Tone, Variant, badge, button_class,
 	card, card_content, card_section, empty_state, grid_2, notice, save_bar, save_bar_saved, table,
@@ -24,7 +26,6 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::live::{job_log, log_failure};
 use crate::pages::apps::chrome;
-use crate::pages::backups::history::human_size;
 use crate::pages::server_pick::{placed, placed_note};
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -111,13 +112,13 @@ async fn tiles(s: &AppState, ctx: &TeamCtx, database: &Database) -> Result<Marku
 		),
 		(
 			"Size",
-			figures.size.map_or_else(dash, chrome::bytes),
+			figures.size.map_or_else(dash, fmt::decimal_size),
 			figures.grown.map(|grown| match grown.signum() {
 				0 => "No change this week".to_owned(),
 				sign => format!(
 					"{}{} this week",
 					if sign > 0 { "+" } else { "\u{2212}" },
-					chrome::bytes(grown.abs())
+					fmt::decimal_size(grown.abs())
 				),
 			}),
 		),
@@ -144,9 +145,9 @@ async fn tiles(s: &AppState, ctx: &TeamCtx, database: &Database) -> Result<Marku
 					.find(|t| Some(t.id) == backup.target_id)
 					.map(|t| format!(" to {}", t.name));
 				// The unit the Backups tab and the schedules table use for the same dump.
-				let size = backup.size_bytes.map(human_size).unwrap_or_default();
+				let size = backup.size_bytes.map(fmt::binary_size).unwrap_or_default();
 				(
-					recent(backup.created_at),
+					fmt::recent(backup.created_at),
 					format!("{size}{}", to.unwrap_or_default()),
 				)
 			}
@@ -190,7 +191,7 @@ async fn who_connects(
 		Err(ServerError::Forbidden) => return Ok(None),
 		Err(e) => return Err(e),
 	};
-	let project = super::project_url(ctx.team.id, database.project_id);
+	let project = project_url(ctx.team.id, database.project_id);
 	let rows: Vec<Vec<Markup>> = consumers
 		.iter()
 		.map(|c| {
@@ -292,11 +293,11 @@ fn pooling(pooler: Option<&PoolerView>, base: &str) -> Markup {
 struct PoolingSignals {
 	pool_on: bool,
 	pool_mode: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	pool_size: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	pool_clients: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	pool_port: String,
 }
 
@@ -308,9 +309,9 @@ impl PoolingSignals {
 			} else {
 				PoolMode::Transaction
 			},
-			pool_size: number(&self.pool_size, "Pool size")?,
-			max_client_conn: number(&self.pool_clients, "Max clients")?,
-			public_port: number(&self.pool_port, "Public port")?,
+			pool_size: optional_number(&self.pool_size, "Pool size")?,
+			max_client_conn: optional_number(&self.pool_clients, "Max clients")?,
+			public_port: optional_number(&self.pool_port, "Public port")?,
 		})
 	}
 }
@@ -506,16 +507,16 @@ async fn job_log_stream(
 #[derive(Deserialize, Default)]
 #[serde(default)]
 pub(crate) struct SettingsSignals {
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	public_port: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	memory_limit_mb: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	cpu_limit: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	backup_target_id: String,
 	backup_schedule: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	backup_keep: String,
 	pitr_enabled: bool,
 	pitr_base_schedule: String,
@@ -529,12 +530,12 @@ impl SettingsSignals {
 
 	pub(crate) fn input(&self) -> Result<SettingsInput, ServerError> {
 		Ok(SettingsInput {
-			public_port: number(&self.public_port, "Public port")?,
-			memory_limit_mb: number(&self.memory_limit_mb, "Memory limit")?,
-			cpu_limit: number(&self.cpu_limit, "CPU limit")?,
+			public_port: optional_number(&self.public_port, "Public port")?,
+			memory_limit_mb: optional_number(&self.memory_limit_mb, "Memory limit")?,
+			cpu_limit: optional_number(&self.cpu_limit, "CPU limit")?,
 			backup_target_id: id(&self.backup_target_id, "backup target", BackupTargetId)?,
 			backup_schedule: self.schedule().map(str::to_owned),
-			backup_keep: number(&self.backup_keep, "Backups to keep")?,
+			backup_keep: optional_number(&self.backup_keep, "Backups to keep")?,
 			pitr_enabled: Some(self.pitr_enabled),
 			pitr_base_schedule: Some(self.pitr_base_schedule.trim().to_owned())
 				.filter(|schedule| !schedule.is_empty()),
@@ -552,7 +553,7 @@ pub(crate) fn schedule_hint(schedule: Option<&Result<Vec<OffsetDateTime>, String
 				Some(Ok(runs)) => {
 					p class="text-muted-foreground" { "Next runs" }
 					ol class="mt-1 flex flex-col gap-0.5 font-mono text-xs text-muted-foreground" {
-						@for run in runs { li { (when(*run)) } }
+						@for run in runs { li { (fmt::utc(*run)) } }
 					}
 				},
 				Some(Err(why)) => p class="text-destructive" { "Not a valid schedule: " (why) },

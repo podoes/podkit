@@ -135,6 +135,21 @@ pub fn code_block(label: &str, code: &str) -> Markup {
 	}
 }
 
+/// Labelled values in a row.
+#[must_use]
+pub fn facts(rows: &[(&str, Markup)]) -> Markup {
+	html! {
+		dl class="ui-facts" {
+			@for (label, value) in rows {
+				div class="ui-fact" {
+					dt { (label) }
+					dd { (value) }
+				}
+			}
+		}
+	}
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

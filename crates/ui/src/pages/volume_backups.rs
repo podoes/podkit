@@ -12,6 +12,7 @@
 //! or compose name is typed; the dialog only asks for it. S3 secrets never get here:
 //! the page names a destination and nothing else about it.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
@@ -29,7 +30,7 @@ use crate::components::{
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
-use crate::pages::databases::{schedule_hint, when};
+use crate::pages::databases::schedule_hint;
 use crate::sse::{self, js_string};
 use crate::status::{Status, poll as poll_when};
 use podkit_core::auth::permission::{Action, Resource};
@@ -112,22 +113,6 @@ pub fn signals() -> Value {
 	})
 }
 
-/// `1.5 MB`: binary multiples, one decimal above a kilobyte.
-#[allow(clippy::cast_precision_loss)]
-fn human_size(bytes: i64) -> String {
-	const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
-	if bytes < 1024 {
-		return format!("{} B", bytes.max(0));
-	}
-	let mut value = bytes as f64 / 1024.0;
-	let mut unit = 0;
-	while value >= 1024.0 && unit < UNITS.len() - 1 {
-		value /= 1024.0;
-		unit += 1;
-	}
-	format!("{value:.1} {}", UNITS[unit])
-}
-
 /// The id of a volume in a url and in the section's element id: an application's volume
 /// id, or a stack volume's compose name.
 fn ident(v: &View) -> String {
@@ -176,14 +161,6 @@ const fn consistency_word(c: Consistency) -> &'static str {
 	}
 }
 
-fn trigger(entry: &Entry) -> String {
-	match (&entry.triggered_by, entry.backup.triggered_by) {
-		(Some(name), _) => format!("manual \u{b7} {name}"),
-		(None, Some(_)) => "manual \u{b7} a removed user".to_owned(),
-		(None, None) => "scheduled".to_owned(),
-	}
-}
-
 // --- the section --------------------------------------------------------------------------
 
 fn history_actions(ctx: &TeamCtx, url: &str, v: &View, entry: &Entry) -> Markup {
@@ -192,7 +169,7 @@ fn history_actions(ctx: &TeamCtx, url: &str, v: &View, entry: &Entry) -> Markup 
 		&& backup.status == BackupStatus::Succeeded
 		&& backup.target_id.is_some();
 	let can_remove = ctx.perms.can(Action::Delete, Resource::Backup) && !backup.status.in_flight();
-	let label = when(backup.created_at);
+	let label = fmt::utc(backup.created_at);
 	let open = |dialog: &str, extra: &str| {
 		format!(
 			"$vb_url = {}; $vb_backup = '{}'; $vb_label = {}; $vb_when = {}; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; {extra}el.commandForElement || document.getElementById('{dialog}').showModal()",
@@ -248,7 +225,7 @@ fn size_cell(entry: &Entry) -> Markup {
 	let backup = &entry.backup;
 	html! {
 		div class="ui-stat-cell" {
-			span class="whitespace-nowrap" { (backup.size_bytes.map_or_else(|| "\u{2014}".to_owned(), human_size)) }
+			span class="whitespace-nowrap" { (backup.size_bytes.map_or_else(|| "\u{2014}".to_owned(), fmt::binary_size)) }
 			@if let (Some(entries), Some(sha)) = (backup.entries, &backup.sha256) {
 				span class="ui-hint" title=(sha) { (entries) " items \u{b7} sha256 " code { (sha.get(..12).unwrap_or(sha)) } }
 			}
@@ -263,7 +240,7 @@ fn restore_line(r: &Restore) -> Markup {
 	};
 	html! {
 		li {
-			(r.status.label()) " " (how) " \u{b7} " (when(r.created_at))
+			(r.status.label()) " " (how) " \u{b7} " (fmt::utc(r.created_at))
 			@if let Some(error) = &r.error {
 				" \u{b7} " span class="text-destructive" { (error) }
 			}
@@ -315,8 +292,8 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 		.iter()
 		.map(|entry| {
 			vec![
-				html! { span class="whitespace-nowrap" { (when(entry.backup.created_at)) } },
-				html! { (trigger(entry)) },
+				html! { span class="whitespace-nowrap" { (fmt::utc(entry.backup.created_at)) } },
+				html! { (fmt::trigger(entry.triggered_by.as_deref(), entry.backup.triggered_by.is_some())) },
 				size_cell(entry),
 				status_cell(entry),
 				history_actions(ctx, url, v, entry),
@@ -338,7 +315,7 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 							dt { "Schedule (cron, UTC)" }
 							dd {
 								@if let Some(schedule) = schedule { code { (schedule) } } @else { "None" }
-								@if let Some(next) = v.next_runs.first() { " \u{b7} next " (when(*next)) }
+								@if let Some(next) = v.next_runs.first() { " \u{b7} next " (fmt::utc(*next)) }
 							}
 						}
 						div {

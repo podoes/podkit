@@ -1,6 +1,7 @@
 //! The Advanced tab: remove the stack. The containers and the stack's network go; its
 //! volumes (the data) stay unless the box is ticked. The name has to be typed.
 
+use crate::pages::project_url;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use datastar::axum::ReadSignals;
@@ -93,7 +94,7 @@ pub(super) async fn remove(
 	match result {
 		Ok(stack) => sse::redirect(&format!(
 			"{}?environment={}",
-			super::project_url(ctx.team.id, project),
+			project_url(ctx.team.id, project),
 			stack.environment_id.0
 		))
 		.into_response(),

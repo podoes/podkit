@@ -2,20 +2,20 @@
 //! the sampler's readings (`metrics::service::database` checks the permission and the team).
 //! `GET …/monitoring/charts` is the 30-second refresh, which patches the charts alone.
 
+use crate::components::{RangeQuery, now};
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use maud::Markup;
-use serde::Deserialize;
 
 use super::{Tab, database_url, forbid_unless_allowed, load, page};
 use crate::components::{Flavor, MetricsSection, Ops, metrics_section, resource_monitoring};
 use crate::extract::TeamCtx;
 use crate::{error, sse};
 use podkit_core::ids::{DatabaseId, ProjectId, TeamId};
+use podkit_core::metrics::service as metrics_service;
 use podkit_core::metrics::service::{Target, extras as load_extras};
-use podkit_core::metrics::{Range, service as metrics_service};
 use podkit_core::state::AppState;
 
 const DB: &str = "/teams/{team_id}/projects/{project_id}/databases/{database_id}";
@@ -24,21 +24,6 @@ pub fn router() -> Router<AppState> {
 	Router::new()
 		.route(&format!("{DB}/monitoring"), get(monitoring_page))
 		.route(&format!("{DB}/monitoring/charts"), get(charts))
-}
-
-#[derive(Deserialize)]
-struct RangeQuery {
-	range: Option<String>,
-}
-
-impl RangeQuery {
-	/// An unknown or missing range is the default one, not an error: the link may be old.
-	fn range(&self) -> Range {
-		self.range
-			.as_deref()
-			.and_then(Range::parse)
-			.unwrap_or(Range::Hour)
-	}
 }
 
 /// What the engine's activity counter is called on the chart.
@@ -50,10 +35,6 @@ fn flavor_of(engine: proto::Engine) -> Flavor {
 			Ops::Commands
 		},
 	}
-}
-
-fn now() -> i64 {
-	time::OffsetDateTime::now_utc().unix_timestamp()
 }
 
 async fn monitoring_page(

@@ -5,6 +5,7 @@
 //! Nothing here reads the database or the agent: `replicas::service::status` hands over
 //! [`Live`].
 
+use crate::fmt;
 use maud::{Markup, html};
 
 use super::chrome;
@@ -44,7 +45,7 @@ fn cpu(row: &ReplicaRow) -> String {
 fn memory(row: &ReplicaRow) -> String {
 	row.mem.map_or_else(
 		|| "\u{2014}".to_owned(),
-		|m| chrome::bytes(i64::try_from(m).unwrap_or(i64::MAX)),
+		|m| fmt::decimal_size(i64::try_from(m).unwrap_or(i64::MAX)),
 	)
 }
 

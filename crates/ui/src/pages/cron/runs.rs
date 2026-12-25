@@ -1,6 +1,7 @@
 //! A task's run history: the table (polled while a run is going), Run now, Cancel and the
 //! log of one run.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -15,7 +16,6 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::live::job_log;
-use crate::pages::databases::when;
 use crate::sse::js_string;
 use crate::status::poll;
 use crate::{error, sse};
@@ -70,7 +70,7 @@ pub(super) fn section(
 				js_string(&format!("{base}/runs/{}/cancel", run.id.0))
 			);
 			vec![
-				html! { span class="whitespace-nowrap" { (when(run.started_at.unwrap_or(run.created_at))) } },
+				html! { span class="whitespace-nowrap" { (fmt::utc(run.started_at.unwrap_or(run.created_at))) } },
 				html! { (trigger_text(run)) },
 				html! { span class="whitespace-nowrap" { (took(run)) } },
 				html! {
@@ -129,7 +129,7 @@ pub(super) fn log_card(
 ) -> Markup {
 	let stream = format!("{}/runs/{}/log", base(ctx, project, task.id), run.id.0);
 	let title = html! {
-		span class="font-medium" { "Log of " (when(run.started_at.unwrap_or(run.created_at))) }
+		span class="font-medium" { "Log of " (fmt::utc(run.started_at.unwrap_or(run.created_at))) }
 	};
 	html! {
 		div id="cron-log-box" {

@@ -6,6 +6,7 @@
 //! The form and the history are two cards. Starting a backup and the poll patch the history
 //! only, so what the administrator is typing is never overwritten while a backup runs.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -22,8 +23,7 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::pages::apps::chrome;
-use crate::pages::backups::history::{human_size, shape};
-use crate::pages::databases::when;
+use crate::pages::backups::history::shape;
 use crate::sse::js_string;
 use crate::status::{Status, poll};
 use crate::{error, sse};
@@ -153,7 +153,7 @@ fn settings_card(ctx: &TeamCtx, page: &Page) -> Markup {
 								}
 							}
 							@if let Some(next) = page.settings.as_ref().and_then(|s| s.next_run_at) {
-								p class="ui-hint" { "Next run: " (when(next)) "." }
+								p class="ui-hint" { "Next run: " (fmt::utc(next)) "." }
 							}
 							(form_error())
 							button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
@@ -198,13 +198,13 @@ fn history_card(ctx: &TeamCtx, page: &Page) -> Markup {
 		.map(|b| {
 			vec![
 				html! {
-					span class="whitespace-nowrap" { (when(b.created_at)) }
+					span class="whitespace-nowrap" { (fmt::utc(b.created_at)) }
 					@if let Some(key) = &b.object_key {
 						p class="ui-hint break-all font-mono" { (key) }
 					}
 				},
 				html! { (if b.triggered_by.is_some() { "manual" } else { "scheduled" }) },
-				html! { span class="whitespace-nowrap" { (b.size_bytes.map_or_else(|| "\u{2014}".to_owned(), human_size)) } },
+				html! { span class="whitespace-nowrap" { (b.size_bytes.map_or_else(|| "\u{2014}".to_owned(), fmt::binary_size)) } },
 				status_cell(b),
 			]
 		})

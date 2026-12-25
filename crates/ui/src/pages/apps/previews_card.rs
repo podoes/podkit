@@ -6,6 +6,7 @@
 //! The card says what a preview gets, in one screen: a fresh empty database, only the
 //! variables marked "available to previews", caps lower than production.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -14,7 +15,6 @@ use maud::{Markup, html};
 use serde_json::{Value, json};
 
 use super::chrome::dot;
-use super::git_tab::stamp;
 use crate::components::{
 	INPUT, LABEL, SELECT, Size, Status as Shape, Tone, Variant, badge, button_class, card,
 	card_content, card_section, empty_state, save_bar, soon_tag, table,
@@ -261,7 +261,7 @@ pub fn list_card(base: &str, previews: &[Preview], can_remove: bool) -> Markup {
 						@if !p.detail.is_empty() { span class="text-muted-foreground break-words" { (p.detail) } }
 					}
 				},
-				html! { time datetime=(stamp(p.last_activity_at)) { (stamp(p.last_activity_at)) } },
+				html! { time datetime=(fmt::utc(p.last_activity_at)) { (fmt::utc(p.last_activity_at)) } },
 				html! {
 					@if can_remove && p.state() != PreviewState::Removing {
 						button type="button" class=(button_class(Variant::Outline, Size::Sm))

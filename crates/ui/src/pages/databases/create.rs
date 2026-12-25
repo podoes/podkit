@@ -5,6 +5,9 @@
 //! `?engine=` preselects the engine and `?environment=<id>` carries the environment the
 //! database is made in (the picker on the environment page links with both).
 
+use crate::extract::optional_number;
+use crate::extract::text_or_number;
+use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
@@ -15,8 +18,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{
-	ENGINES, crumbs, database_url, databases_url, engine_label, engine_value, id, lenient, number,
-	parse_engine, project_url,
+	ENGINES, crumbs, database_url, databases_url, engine_label, engine_value, id, parse_engine,
 };
 use crate::components::{
 	INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class, card, card_content, card_section,
@@ -53,13 +55,13 @@ struct CreateSignals {
 	engine: String,
 	version: String,
 	server_id: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	public_port: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	memory_limit_mb: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	cpu_limit: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	environment: String,
 }
 
@@ -71,9 +73,9 @@ impl CreateSignals {
 			engine: parse_engine(&self.engine)?,
 			version: (!version.is_empty()).then(|| version.to_owned()),
 			server: parse(&self.server_id)?,
-			public_port: number(&self.public_port, "Public port")?,
-			memory_limit_mb: number(&self.memory_limit_mb, "Memory limit")?,
-			cpu_limit: number(&self.cpu_limit, "CPU limit")?,
+			public_port: optional_number(&self.public_port, "Public port")?,
+			memory_limit_mb: optional_number(&self.memory_limit_mb, "Memory limit")?,
+			cpu_limit: optional_number(&self.cpu_limit, "CPU limit")?,
 			environment_id: id(&self.environment, "environment", EnvironmentId)?,
 		})
 	}

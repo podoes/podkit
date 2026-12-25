@@ -5,6 +5,7 @@
 //! detaches. A failure (the agent unreachable, the application still running) is shown inside
 //! the dialog, which stays open, and the row stays.
 
+use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -14,7 +15,7 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{AppPath, Tab, app_url, close_dialog, closer, load, page, project_url, saved_slot};
+use super::{AppPath, Tab, app_url, close_dialog, closer, load, page, saved_slot};
 use crate::components::{
 	INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content,
 	card_section, dialog, dialog_cancel, dialog_open_button, empty_state, icon, table,

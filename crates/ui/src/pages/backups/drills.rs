@@ -7,6 +7,7 @@
 //! is queued or running; the schedule form sits outside it so polling never resets a
 //! choice being made.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -23,13 +24,13 @@ use crate::components::{
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
-use crate::pages::databases::{database_url, when};
+use crate::pages::databases::database_url;
 use crate::sse;
 use crate::sse::js_string;
 use crate::status::poll;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::backups::drills::schedule::Settings;
-use podkit_core::backups::drills::service::{self as drills, Entry, Overview};
+use podkit_core::backups::drills::service::{self as drills, Overview};
 use podkit_core::backups::drills::{Drill, DrillStatus};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{DatabaseId, ProjectId, TeamId};
@@ -106,17 +107,9 @@ pub(super) fn tables(drill: &Drill) -> String {
 
 fn backup_used(drill: &Drill) -> String {
 	match (drill.pitr_target, drill.backup_taken_at) {
-		(Some(target), _) => format!("WAL to {}", when(target)),
-		(None, Some(taken)) => when(taken),
+		(Some(target), _) => format!("WAL to {}", fmt::utc(target)),
+		(None, Some(taken)) => fmt::utc(taken),
 		(None, None) => "\u{2014}".to_owned(),
-	}
-}
-
-fn trigger(entry: &Entry) -> String {
-	match (&entry.triggered_by, entry.drill.triggered_by) {
-		(Some(name), _) => format!("manual \u{b7} {name}"),
-		(None, Some(_)) => "manual \u{b7} a removed user".to_owned(),
-		(None, None) => "scheduled".to_owned(),
 	}
 }
 
@@ -136,7 +129,7 @@ fn last_result(drill: &Drill) -> Markup {
 	html! {
 		dl class="ui-facts ui-facts-col" id="drill-last" {
 			div { dt { "Last drill" } dd { (status_cell(drill)) } }
-			div { dt { "Ran" } dd { (when(drill.started_at.unwrap_or(drill.created_at))) } }
+			div { dt { "Ran" } dd { (fmt::utc(drill.started_at.unwrap_or(drill.created_at))) } }
 			div { dt { @if drill.pitr_target.is_some() { "Restored" } @else { "Backup used" } } dd { (backup_used(drill)) } }
 			div { dt { "Tables restored" } dd { (tables(drill)) } }
 			@if let Some(ms) = drill.duration_ms {
@@ -168,8 +161,8 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 		.map(|entry| {
 			let d = &entry.drill;
 			vec![
-				html! { span class="whitespace-nowrap" { (when(d.created_at)) } },
-				html! { (trigger(entry)) },
+				html! { span class="whitespace-nowrap" { (fmt::utc(d.created_at)) } },
+				html! { (fmt::trigger(entry.triggered_by.as_deref(), entry.drill.triggered_by.is_some())) },
 				html! { span class="whitespace-nowrap" { (backup_used(d)) } },
 				html! { (tables(d)) },
 				html! { span class="whitespace-nowrap" { (d.duration_ms.map_or_else(|| "\u{2014}".to_owned(), human_duration)) } },
@@ -205,7 +198,7 @@ fn next_run(settings: &Settings) -> Markup {
 		p id="drill-next" class="text-sm text-muted-foreground" role="status" {
 			@match (&settings.schedule, settings.next_run_at) {
 				(None, _) => "Scheduled drills are off.",
-				(Some(_), Some(next)) => { "Next drill " (when(next)) "." },
+				(Some(_), Some(next)) => { "Next drill " (fmt::utc(next)) "." },
 				(Some(_), None) => "The schedule cannot be evaluated, so no drill is due.",
 			}
 		}

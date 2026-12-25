@@ -6,13 +6,15 @@
 //! permission) lands in the `_action_error` signal, which the header shows, so no tab needs
 //! its own line. While a job or a status change is in flight the header polls itself.
 
+use crate::fmt;
+use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use maud::{Markup, html};
 
-use super::{Tab, action_error, busy, database_url, engine_label, engine_value, load, project_url};
+use super::{Tab, action_error, busy, database_url, engine_label, engine_value, load};
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, BannerKind, CHECKBOX, INPUT, LABEL, LogoSize, MENU_ITEM,
 	MENU_ITEM_DANGER, Size, Status as Shape, Variant, button_class, dialog, dropdown_menu, icon,
@@ -234,13 +236,13 @@ pub async fn header(s: &AppState, ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 					}
 					span { (d.server_name) }
 					@if let Some(size) = size {
-						span { (chrome::bytes(size)) }
+						span { (fmt::decimal_size(size)) }
 					}
 					@if let Some(point) = &point {
 						@if let Some(cpu) = point.cpu {
 							span { "CPU " (format!("{cpu:.1}%")) }
 						}
-						span { (chrome::bytes(point.mem)) " memory" }
+						span { (fmt::decimal_size(point.mem)) " memory" }
 					}
 				},
 				database.status_message.as_deref(),

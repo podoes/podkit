@@ -3,6 +3,7 @@
 //!
 //! The fields (`rp_*`) are posted to the settings route, alone: [`save`] stores them.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -57,7 +58,7 @@ fn running_card(server: &str, live: &Live, refresh: &str) -> Markup {
 				chrome::dot(replica_list::shape(row.state), row.state.label()),
 				html! { (row.restarts) },
 				html! { (row.cpu.map_or_else(|| "\u{2014}".to_owned(), |c| format!("{c:.1}%"))) },
-				html! { (row.mem.map_or_else(|| "\u{2014}".to_owned(), |m| chrome::bytes(i64::try_from(m).unwrap_or(i64::MAX)))) },
+				html! { (row.mem.map_or_else(|| "\u{2014}".to_owned(), |m| fmt::decimal_size(i64::try_from(m).unwrap_or(i64::MAX)))) },
 			]
 		})
 		.collect();

@@ -1,6 +1,7 @@
 //! A task's page: what it runs and when, Pause and Delete, the settings behind a save bar,
 //! the run history and the log of the selected run.
 
+use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
@@ -18,7 +19,6 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
-use crate::pages::apps::project_url;
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};

@@ -5,13 +5,15 @@
 //! other. The next five runs are shown under the schedule as the person types, read in the
 //! task's own time zone.
 
+use crate::extract::text_or_number;
+use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
@@ -23,7 +25,7 @@ use crate::components::{
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
-use crate::pages::apps::{app_url, project_url};
+use crate::pages::apps::app_url;
 use crate::sse::js_string;
 use crate::{pages::cron::cron_url, sse};
 use podkit_core::applications::service::{self as applications, ApplicationView};
@@ -74,40 +76,31 @@ const ZONES: [&str; 24] = [
 	"Pacific/Auckland",
 ];
 
-/// A signal value as text, whether Datastar sent it as a string, a number or nothing.
-fn lenient<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
-	Ok(match Value::deserialize(d)? {
-		Value::String(s) => s,
-		Value::Number(n) => n.to_string(),
-		_ => String::new(),
-	})
-}
-
 /// Everything the form posts. Numbers and ids arrive as text and are read here, so a bad
 /// one is a message under the form instead of a rejected request.
 #[derive(Deserialize, Default)]
 #[serde(default)]
 pub(super) struct Signals {
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	environment: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	kind: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	application_id: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	server_id: String,
 	name: String,
 	image: String,
 	command: String,
 	pub(super) schedule: String,
 	pub(super) timezone: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	timeout_s: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	concurrency: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	max_retries: String,
-	#[serde(deserialize_with = "lenient")]
+	#[serde(deserialize_with = "text_or_number")]
 	retry_backoff_s: String,
 	enabled: bool,
 }

@@ -22,6 +22,31 @@ use podkit_core::servers::AgentSummary;
 use podkit_core::sidebar::{self, LiveDeploy, Prefs as SidePrefs, ResourceRef};
 use podkit_core::state::AppState;
 use podkit_core::teams::{self, Team};
+use serde::{Deserialize, Deserializer};
+use serde_json::Value;
+
+/// A signal value as text, whether Datastar sent it as a string, a number or nothing.
+pub fn text_or_number<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+	Ok(match Value::deserialize(d)? {
+		Value::String(s) => s,
+		Value::Number(n) => n.to_string(),
+		_ => String::new(),
+	})
+}
+
+/// `None` for an empty field; `what` names the field in the refusal.
+pub fn optional_number<T: std::str::FromStr>(
+	raw: &str,
+	what: &str,
+) -> Result<Option<T>, ServerError> {
+	let raw = raw.trim();
+	if raw.is_empty() {
+		return Ok(None);
+	}
+	raw.parse()
+		.map(Some)
+		.map_err(|_| ServerError::Validation(format!("{what} must be a number.")))
+}
 
 fn is_navigation(method: &Method) -> bool {
 	method == Method::GET || method == Method::HEAD

@@ -5,6 +5,7 @@
 //! ever carries it back. The test button sends the same signals as the add button and stores
 //! nothing.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
@@ -24,7 +25,7 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::pages::apps::chrome;
-use crate::pages::databases::{database_url, recent, when};
+use crate::pages::databases::database_url;
 use crate::pages::stacks::stack_url;
 use crate::sse::js_string;
 use crate::status::Status;
@@ -259,8 +260,8 @@ fn schedule_row(ctx: &TeamCtx, c: &Covered) -> Vec<Markup> {
 				Some(last) => {
 					(chrome::dot(history::shape(last.status), Status::label(last.status)))
 					small {
-						@if let Some(size) = last.size_bytes { (history::human_size(size)) " \u{b7} " }
-						(recent(last.at))
+						@if let Some(size) = last.size_bytes { (fmt::binary_size(size)) " \u{b7} " }
+						(fmt::recent(last.at))
 					}
 				},
 				None => span class="text-muted-foreground" { "Never" },
@@ -415,8 +416,8 @@ async fn restore_panel(
 		.map(|e| &e.backup)
 		.filter(|b| b.status == BackupStatus::Succeeded && b.target_id.is_some())
 		.map(|b| {
-			let size = b.size_bytes.map(history::human_size).unwrap_or_default();
-			let label = format!("{} \u{b7} {size}", when(b.created_at));
+			let size = b.size_bytes.map(fmt::binary_size).unwrap_or_default();
+			let label = format!("{} \u{b7} {size}", fmt::utc(b.created_at));
 			(b.id.0.to_string(), label)
 		})
 		.collect();

@@ -4,13 +4,14 @@
 //! Linking is done from the model's own page (it owns the key, the served name and the
 //! preview of what changes), so the button here leads there.
 
+use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use maud::{Markup, html};
 
-use super::{Tab, app_url, load, mcp_tab, page, project_url};
+use super::{Tab, app_url, load, mcp_tab, page};
 use crate::components::{
 	LogoSize, Size, Stat, Tone, Variant, badge, button_class, card, card_content, card_section,
 	dialog, dialog_cancel, dialog_open_button, empty_state, icon, link_button, logo, stat_strip,

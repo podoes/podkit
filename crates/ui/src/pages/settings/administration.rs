@@ -7,6 +7,7 @@
 //! sits behind a dialog that asks for the name to be typed; the handler checks the typed
 //! text again, so a forged request does not skip the question. Nothing here shows a secret.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
@@ -24,7 +25,6 @@ use crate::components::{
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
-use crate::pages::databases::when;
 use crate::sse::{self, js_string};
 use podkit_core::admin::service::{self, Listing, Query as Filter, TeamRow, UserRow};
 use podkit_core::error::{AppResult, ServerError};
@@ -240,8 +240,8 @@ async fn users_page(
 				} else {
 					badge(Tone::Warning, "Off")
 				},
-				html! { @if let Some(t) = u.last_sign_in_at { (when(t)) } @else { "Never" } },
-				html! { (when(u.created_at)) },
+				html! { @if let Some(t) = u.last_sign_in_at { (fmt::utc(t)) } @else { "Never" } },
+				html! { (fmt::utc(u.created_at)) },
 				html! { a class=(BUTTON_OUTLINE) href={ (me) "/users/" (u.id) } { "View" } },
 			]
 		})
@@ -359,10 +359,10 @@ async fn user_page(
 				(card_content(&html! {
 					dl class="grid grid-cols-2 gap-2 text-sm" {
 						dt { "Status" } dd { (user_status(u)) }
-						dt { "Created" } dd { (when(u.created_at)) }
-						dt { "Last sign-in" } dd { @if let Some(t) = u.last_sign_in_at { (when(t)) } @else { "Never" } }
+						dt { "Created" } dd { (fmt::utc(u.created_at)) }
+						dt { "Last sign-in" } dd { @if let Some(t) = u.last_sign_in_at { (fmt::utc(t)) } @else { "Never" } }
 						dt { "Two-step verification" } dd { @if u.two_factor { "On" } @else { "Off" } }
-						@if let Some(t) = u.suspended_at { dt { "Suspended" } dd { (when(t)) } }
+						@if let Some(t) = u.suspended_at { dt { "Suspended" } dd { (fmt::utc(t)) } }
 					}
 				}))
 			}))
@@ -565,7 +565,7 @@ async fn teams_page(
 				html! { (t.owners.join(", ")) },
 				html! { (t.members) },
 				html! { (t.servers) },
-				html! { (when(t.created_at)) },
+				html! { (fmt::utc(t.created_at)) },
 				usage_summary(t),
 				team_status(t),
 				html! { a class=(BUTTON_OUTLINE) href={ (me) "/" (t.id) } { "View" } },
@@ -656,14 +656,14 @@ async fn team_page(
 				(card_content(&html! {
 					dl class="grid grid-cols-2 gap-2 text-sm" {
 						dt { "Status" } dd { (team_status(t)) }
-						dt { "Created" } dd { (when(t.created_at)) }
+						dt { "Created" } dd { (fmt::utc(t.created_at)) }
 						dt { "Owners" } dd { (t.owners.join(", ")) }
 						dt { "Servers" } dd { (t.servers) }
 						@if !detail.borrowers.is_empty() {
 							dt { "Used by other teams" }
 							dd { (detail.borrowers.iter().map(|b| format!("{} ({})", b.name, b.count)).collect::<Vec<_>>().join(", ")) }
 						}
-						@if let Some(at) = t.suspended_at { dt { "Suspended" } dd { (when(at)) } }
+						@if let Some(at) = t.suspended_at { dt { "Suspended" } dd { (fmt::utc(at)) } }
 					}
 				}))
 			}))

@@ -6,6 +6,7 @@
 //! read the same query. Reading needs `read audit` (owner and admin by default); the
 //! retention form needs `update team` and, like every settings form, ends in the save bar.
 
+use crate::components::choice_option;
 use axum::Router;
 use axum::extract::{Query, State};
 use axum::http::header;
@@ -129,10 +130,6 @@ fn url(team: TeamId) -> String {
 	format!("/teams/{team}/settings/audit")
 }
 
-fn option(value: &str, label: &str, current: &str) -> Markup {
-	html! { option value=(value) selected[value == current] { (label) } }
-}
-
 async fn page(State(s): State<AppState>, ctx: TeamCtx, Query(p): Query<Params>) -> Response {
 	let base = url(ctx.team.id);
 	let filter = match p.filter() {
@@ -222,28 +219,28 @@ fn filters(
 			label class=(LABEL) {
 				"Person"
 				select class=(SELECT) name="actor" {
-					(option("", "Anyone", &p.actor))
+					(choice_option("", "Anyone", &p.actor))
 					@for m in people {
-						(option(&m.user_id.0.to_string(), &m.display_name, &p.actor))
+						(choice_option(&m.user_id.0.to_string(), &m.display_name, &p.actor))
 					}
 				}
 			}
 			label class=(LABEL) {
 				"Through"
 				select class=(SELECT) name="kind" {
-					(option("", "Anything", &p.kind))
-					(option("user", "A person signed in", &p.kind))
-					(option("token", "An API token", &p.kind))
-					(option("mcp", "An MCP client", &p.kind))
-					(option("system", "podkit itself", &p.kind))
+					(choice_option("", "Anything", &p.kind))
+					(choice_option("user", "A person signed in", &p.kind))
+					(choice_option("token", "An API token", &p.kind))
+					(choice_option("mcp", "An MCP client", &p.kind))
+					(choice_option("system", "podkit itself", &p.kind))
 				}
 			}
 			label class=(LABEL) {
 				"Action"
 				select class=(SELECT) name="action" {
-					(option("", "Any action", &p.action))
+					(choice_option("", "Any action", &p.action))
 					@for a in actions {
-						(option(a, a, &p.action))
+						(choice_option(a, a, &p.action))
 					}
 				}
 			}

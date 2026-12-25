@@ -2,6 +2,7 @@
 //! a link to its logs and Restart, over the compose file. While the stack is deploying the
 //! services card re-renders itself every few seconds (the header's poll).
 
+use crate::pages::public_link;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use maud::{Markup, html};
@@ -20,14 +21,6 @@ use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ProjectId, StackId, TeamId};
 use podkit_core::stacks::{ServiceStatus, StackService, StackStatus};
 use podkit_core::state::AppState;
-
-/// `http://host` (and the ingress port when it is not 80).
-pub(super) fn public_link(s: &AppState, host: &str) -> String {
-	match s.config.ingress_port {
-		80 => format!("http://{host}"),
-		port => format!("http://{host}:{port}"),
-	}
-}
 
 fn health(svc: &StackService) -> Markup {
 	html! {

@@ -1,6 +1,8 @@
 //! One volume's own page: who mounts it, what it is, a file volume's content, a data volume's
 //! backups, and its removal. Browsing the files of a data volume is designed and coming later.
 
+use crate::fmt;
+use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -18,7 +20,7 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::pages::apps::redeploy;
-use crate::pages::databases::{project_url, resource_head, when};
+use crate::pages::databases::resource_head;
 use crate::pages::volume_backups::{self as vb, Kind, Listing};
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -119,10 +121,6 @@ async fn load(
 	Ok((project, found))
 }
 
-fn apps_word(n: usize) -> String {
-	format!("{n} app{}", if n == 1 { "" } else { "s" })
-}
-
 fn page(ctx: &TeamCtx, project: &Project, detail: &Detail, tab: Tab, content: &Markup) -> Markup {
 	let volume = &detail.summary.volume;
 	let base = volume_url(ctx.team.id, project.id, volume.id);
@@ -149,7 +147,7 @@ fn page(ctx: &TeamCtx, project: &Project, detail: &Detail, tab: Tab, content: &M
 				&html! { span class="ui-pick-icon" aria-hidden="true" { (icon(glyph)) } },
 				&html! { "Volume \u{b7} " (word) },
 				name,
-				&html! { (badge(Tone::Neutral, &format!("{mounts} mount{}", if mounts == 1 { "" } else { "s" }))) },
+				&html! { (badge(Tone::Neutral, &fmt::counted(mounts, "mount"))) },
 				&html! {
 					@if let Some(server) = &detail.server {
 						span { (server) }
@@ -254,7 +252,7 @@ fn danger(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 								p class="text-sm font-medium" { "Delete " (name) }
 								p class="text-sm text-muted-foreground" {
 									@if mounts > 0 {
-										(apps_word(mounts)) " still " (if mounts == 1 { "mounts" } else { "mount" }) " it. Detach first."
+										(fmt::counted(mounts, "app")) " still " (if mounts == 1 { "mounts" } else { "mount" }) " it. Detach first."
 									} @else {
 										@if detail.summary.volume.source.is_some() {
 											"Nothing mounts it. The files stay in the source."
@@ -374,7 +372,7 @@ fn file_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 				div class="flex flex-wrap justify-end gap-2" {
 					button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(save) { "Save" }
 					@if mounts > 0 && ctx.perms.can(Action::Create, Resource::Deployment) {
-						button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(save_and_redeploy) { "Save and redeploy " (apps_word(mounts)) }
+						button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(save_and_redeploy) { "Save and redeploy " (fmt::counted(mounts, "app")) }
 					}
 				}
 			}
@@ -487,7 +485,7 @@ async fn overview(
 							@if let Some(mb) = v.size_mb { div { dt { "Size cap" } dd { (mb) " MB" } } }
 							@if let Some(server) = &detail.server { div { dt { "Server" } dd { (server) } } }
 							@if file { div { dt { "Size" } dd { (v.content_size) " bytes" } } }
-							div { dt { "Created" } dd { (when(v.created_at)) } }
+							div { dt { "Created" } dd { (fmt::utc(v.created_at)) } }
 							div { dt { "Standalone" } dd { (if v.standalone { "Yes, kept when an app is deleted" } else { "No, it goes with its app unless another mounts it" }) } }
 						}
 					}))
@@ -703,7 +701,10 @@ async fn save_and_redeploy(
 	.await;
 	match result {
 		Ok(n) => sse::signals(&json!({ "_error": "" }))
-			.and(sse::toast(&format!("Saved. Redeploying {}.", apps_word(n))))
+			.and(sse::toast(&format!(
+				"Saved. Redeploying {}.",
+				fmt::counted(n, "app")
+			)))
 			.into_response(),
 		Err(e) => error::action(&e),
 	}

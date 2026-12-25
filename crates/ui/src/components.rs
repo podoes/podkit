@@ -55,12 +55,10 @@ mod tooltip;
 mod uptime_strip;
 mod usage_meter;
 
-pub use audit_events::{activity_card, audit_table, href as audit_event_href, when};
+pub use audit_events::{activity_card, audit_table, href as audit_event_href};
 pub use avatar::{avatar, user_avatar, user_avatar_lg};
 pub use avatar_field::{AvatarField, avatar_field};
-#[allow(unused_imports)]
 pub use badge::{Status, Tone, badge, state_mark, status_badge, status_dot, unchecked_mark};
-#[allow(unused_imports)]
 pub use banner::{BannerKind, banner, notice};
 pub use bell::bell;
 pub use breadcrumb::breadcrumb;
@@ -69,35 +67,32 @@ pub use button::{
 	link_button,
 };
 pub use card::{
-	card, card_content, card_description, card_footer, card_header, card_heading, card_section,
-	card_title, link_card,
+	card, card_content, card_description, card_fields, card_footer, card_header, card_heading,
+	card_section, card_title, link_card,
 };
 pub use chip::{chip, chip_group};
-#[allow(unused_imports)]
 pub use coming_later::{later_controls, later_empty, later_notice, later_table, soon_tag};
 pub use dialog::{dialog, dialog_cancel, dialog_open_button, discard_confirm};
 pub use empty_state::empty_state;
 pub use field::{
-	CHECKBOX, INPUT, LABEL, SELECT, SWITCH, TEXTAREA, checkbox_field, copy_field, error_text,
-	help_text, invalid_text, password_field, reveal_button, select_field, switch_field, text_field,
-	textarea_field,
+	CHECKBOX, INPUT, LABEL, SELECT, SWITCH, TEXTAREA, checkbox_field, choice_option, copy_field,
+	error_text, help_text, invalid_text, password_field, reveal_button, select_field, switch_field,
+	text_field, textarea_field,
 };
 pub use icon::{icon, icon_with};
 pub use image_logo::{Priority, image_logo};
 pub use kbd::{kbd, kbd_combo};
-#[allow(unused_imports)]
 pub use layout_kit::{
-	Stat, code_block, filter_bar, grid_2, grid_3, grid_main, page_head, radio_card, radio_cards,
-	row_menu, search_field, stat_strip,
+	Stat, code_block, facts, filter_bar, grid_2, grid_3, grid_main, page_head, radio_card,
+	radio_cards, row_menu, search_field, stat_strip,
 };
 pub use log_viewer::{log_viewer, log_viewer_titled};
 pub use logo::{LogoSize, logo};
 pub use memory_bar::memory_bar;
 pub use menu::{MENU_ITEM, MENU_ITEM_DANGER, dropdown_menu, menu_label, menu_link, menu_separator};
-#[allow(unused_imports)]
-pub use metrics::{
-	MetricsSection, REFRESH_SECONDS, metrics_body, metrics_section, range_phrase, range_value,
-};
+#[cfg(test)]
+pub use metrics::range_value;
+pub use metrics::{MetricsSection, RangeQuery, metrics_body, metrics_section, now, range_phrase};
 pub use metrics_extra::{Flavor, Ops, resource_monitoring};
 pub use progress::progress;
 pub use registry_select::{registry_choice, registry_select};
@@ -107,7 +102,6 @@ pub use security_badge::{act_now_marker, security_badge, severity_chip};
 pub use skeleton::{skeleton, skeleton_row};
 pub use stepper::{Current, stepper};
 pub use table::table;
-#[allow(unused_imports)]
 pub use tabs::{RadioTab, TabItem, radio_tabs, tabs, tabs_with_soon};
 pub use team_mark::{MarkSize, team_mark};
 pub use terminal::{Terminal, terminal};

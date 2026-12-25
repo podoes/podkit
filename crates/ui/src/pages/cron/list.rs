@@ -1,5 +1,6 @@
 //! The project's scheduled tasks, and what the Cron page of an application shows.
 
+use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
@@ -14,7 +15,6 @@ use crate::components::{
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
-use crate::pages::apps::project_url;
 use podkit_core::applications::service::ApplicationView;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::cron::Kind;

@@ -108,6 +108,15 @@ pub fn link_card(
 	}
 }
 
+/// A card of a form: its title and the fields stacked under it.
+#[must_use]
+pub fn card_fields(title: &str, description: Option<&str>, fields: &Markup) -> Markup {
+	card(&html! {
+		(card_section(title, description, None))
+		(card_content(&html! { div class="flex flex-col gap-4" { (fields) } }))
+	})
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

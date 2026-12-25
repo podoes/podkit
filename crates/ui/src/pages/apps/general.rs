@@ -5,6 +5,8 @@
 //!
 //! The Replicas page posts to this page's route too, with its own fields alone.
 
+use super::chrome::fact;
+use crate::components::card_fields;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -62,15 +64,6 @@ pub fn router() -> Router<AppState> {
 		"/teams/{team_id}/projects/{project_id}/apps/{app_id}/settings",
 		get(general_page).post(save),
 	)
-}
-
-fn fact(label: &str, value: &Markup) -> Markup {
-	html! {
-		div class="flex flex-col gap-1" {
-			dt class="text-muted-foreground" { (label) }
-			dd class="font-medium break-words" { (value) }
-		}
-	}
 }
 
 /// The source, build and limits as text, for someone who may not change them.
@@ -150,13 +143,6 @@ fn summary(
 	}
 }
 
-fn section(title: &str, description: Option<&str>, fields: &Markup) -> Markup {
-	card(&html! {
-		(card_section(title, description, None))
-		(card_content(&html! { div class="flex flex-col gap-4" { (fields) } }))
-	})
-}
-
 /// The one runtime setting of this page: the port. The limits are still in the page's signals,
 /// so saving here sends them back unchanged.
 fn port_field(base: &str) -> Markup {
@@ -194,29 +180,29 @@ fn edit_form(
 	html! {
 		div class="flex flex-col gap-6" data-signals=(prefilled_signals(app)) {
 			form class="flex flex-col gap-6" "data-on:submit"=(save) {
-				(section(
+				(card_fields(
 					"Application",
 					Some(&format!("It runs on {}. The server can't be changed.", app.server_name)),
 					&html! { (identity_fields(None, false)) (placed_note(why)) },
 				))
 				@match app.source_kind {
 					SourceKind::Image => {
-						(section("Image", Some("Changes apply on the next deploy."), &image_source_fields(Some(app), registries, team)))
+						(card_fields("Image", Some("Changes apply on the next deploy."), &image_source_fields(Some(app), registries, team)))
 					}
 					SourceKind::Upload => {
-						(section("Source", Some("Uploaded with podkit up: no webhook, auto-deploy or previews."), &html! { p class="text-sm" { (header::upload_line(app)) } }))
-						(section("Build", None, &build_fields()))
+						(card_fields("Source", Some("Uploaded with podkit up: no webhook, auto-deploy or previews."), &html! { p class="text-sm" { (header::upload_line(app)) } }))
+						(card_fields("Build", None, &build_fields()))
 					}
 					SourceKind::Git if app.git_provider_id.is_some() => {
-						(section("Repository", Some("Changes apply on the next deploy."), &provider_fields(app, provider)))
-						(section("Build", None, &build_fields()))
+						(card_fields("Repository", Some("Changes apply on the next deploy."), &provider_fields(app, provider)))
+						(card_fields("Build", None, &build_fields()))
 					}
 					SourceKind::Git => {
-						(section("Repository", Some("Changes apply on the next deploy."), &git_source_fields(Some(app), keys, can_create_key)))
-						(section("Build", None, &build_fields()))
+						(card_fields("Repository", Some("Changes apply on the next deploy."), &git_source_fields(Some(app), keys, can_create_key)))
+						(card_fields("Build", None, &build_fields()))
 					}
 				}
-				(section("Runtime", None, &port_field(base)))
+				(card_fields("Runtime", None, &port_field(base)))
 				(save_bar(SAVE_FIELDS))
 			}
 		}

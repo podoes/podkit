@@ -2,6 +2,7 @@
 //! just ended, or else the servers' memory), a letter per project, and the element that asks
 //! for both again.
 
+use crate::pages::project_url;
 use maud::{Markup, html};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::DeploymentStatus;
@@ -220,7 +221,7 @@ pub fn project_letters(ctx: &TeamCtx, view: &View) -> Markup {
 					NavState::Failed => format!("{}, something failed", project.name),
 				};
 				li {
-					a class="ui-side-letter" href=(apps::project_url(ctx.team.id, project.id)) title=(label)
+					a class="ui-side-letter" href=(project_url(ctx.team.id, project.id)) title=(label)
 						aria-label=(label) aria-current=[(Some(project.id.0) == here).then_some("true")] {
 						(letters(&project.name))
 						@if state == NavState::Failed {

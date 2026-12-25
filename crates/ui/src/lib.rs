@@ -51,6 +51,7 @@ mod charts;
 mod components;
 mod error;
 mod extract;
+mod fmt;
 mod gallery;
 mod layout;
 mod live;

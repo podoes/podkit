@@ -4,6 +4,7 @@
 //! Each row binds its own signals (`h<i>` for the hostname, `p<i>` for the port), `i` being
 //! the service's place in the name-sorted list, so one page can hold every row's form.
 
+use crate::pages::public_link;
 use std::collections::BTreeMap;
 
 use axum::extract::{Path, State};
@@ -14,7 +15,6 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::frame::{self, Tab};
-use super::services::public_link;
 use crate::components::{
 	BUTTON, INPUT, Size, Variant, button_class, card, card_content, card_heading, empty_state, icon,
 };

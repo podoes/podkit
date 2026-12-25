@@ -10,6 +10,7 @@
 //!
 //! The handlers call the `sso` and `two_factor` services only; who may do what is decided there.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
@@ -29,7 +30,6 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
-use crate::pages::account_security::when;
 use crate::sse::{self, js_string};
 use crate::{error, shell};
 use podkit_core::auth::origin::external_base;
@@ -140,7 +140,7 @@ fn status_line(policy: &policy::Policy, without: &[String]) -> Markup {
 					(without.len()) " of the members have none yet: " (without.join(", ")) "."
 				}
 				@if let Some(deadline) = policy.deadline {
-					" Their time runs out " (when(deadline)) "."
+					" Their time runs out " (fmt::utc(deadline)) "."
 				}
 			}
 		}

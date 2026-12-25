@@ -1,12 +1,14 @@
 //! A stack page's frame: header (logo, name, status, server, live figures, Edit compose, Stop,
 //! Deploy, menu), the tab row and the actions of the header.
 
+use crate::fmt;
+use crate::pages::project_url;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use maud::{Markup, html};
 use serde_json::json;
 
-use super::{project_url, stack_url};
+use super::stack_url;
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, BannerKind, LogoSize, MENU_ITEM, MENU_ITEM_DANGER, Priority, Size,
 	TabItem, Tone, Variant, badge, banner, button_class, dropdown_menu, icon, image_logo,
@@ -260,7 +262,7 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 						@if let Some(cpu) = point.cpu {
 							span { "CPU " (format!("{cpu:.1}%")) }
 						}
-						span { (chrome::bytes(point.mem)) " memory" }
+						span { (fmt::decimal_size(point.mem)) " memory" }
 					}
 				},
 				None,

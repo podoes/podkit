@@ -4,6 +4,7 @@
 //! passes here is accepted by Create. Every refused key comes back at once, with its
 //! service and path, in the panel under the file.
 
+use crate::pages::project_url;
 use std::collections::BTreeMap;
 
 use axum::extract::{Path, Query, State};
@@ -15,7 +16,7 @@ use serde_json::json;
 
 use super::frame::crumbs;
 use super::issues::{IssueRow, issues_of, placeholder, problems, valid};
-use super::{project_url, stack_url};
+use super::stack_url;
 use crate::components::{
 	BUTTON, CHECKBOX, INPUT, LABEL, SELECT, Size, TEXTAREA, Variant, button_class, card,
 	card_content, card_header, registry_choice, registry_select,

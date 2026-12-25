@@ -1,6 +1,7 @@
 //! The Upgrade tab of a Postgres database: the preflight, the upgrade while it runs, and the
 //! last one with its roll back while the old data is kept.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
@@ -9,7 +10,7 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{Tab, action_error, database_url, forbid_unless_allowed, load, page, recent, when};
+use super::{Tab, action_error, database_url, forbid_unless_allowed, load, page};
 use crate::components::{
 	BUTTON, BUTTON_DANGER, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, Size, Variant, button_class,
 	card, card_content, card_section, dialog, dialog_cancel, dialog_open_button, empty_state, icon,
@@ -163,7 +164,7 @@ fn last_upgrade(ctx: &TeamCtx, database: &Database, base: &str, last: Option<&Up
 				div class="flex flex-col gap-3" {
 					p {
 						b { (u.from_version) " \u{2192} " (u.to_version) }
-						" \u{b7} " (recent(u.created_at))
+						" \u{b7} " (fmt::recent(u.created_at))
 					}
 					p role="status" { (phase_words(u)) }
 					@if let Some(e) = &u.error {
@@ -171,7 +172,7 @@ fn last_upgrade(ctx: &TeamCtx, database: &Database, base: &str, last: Option<&Up
 					}
 					@if let (Some(version), Some(until)) = (u.kept_version(), u.kept_until) {
 						@if !u.phase.open() && until > time::OffsetDateTime::now_utc() {
-							p class="ui-hint" { "The PostgreSQL " (version) " data is kept until " (when(until)) "." }
+							p class="ui-hint" { "The PostgreSQL " (version) " data is kept until " (fmt::utc(until)) "." }
 						}
 					}
 					div class="flex flex-wrap gap-3" {

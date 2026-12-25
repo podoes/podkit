@@ -6,17 +6,19 @@
 //!
 //! The page reads and writes through `auto_update::service`, which authorizes and scopes.
 
+use super::chrome::fact;
+use crate::extract::text_or_number;
+use crate::fmt;
 use axum::Router;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::chrome::dot;
-use super::git_tab::stamp;
 use super::{AppPath, app_url, switch_row, toast_ok};
 use crate::components::{
 	INPUT, LABEL, SELECT, Size, Status as Shape, Variant, button_class, card, card_content,
@@ -47,14 +49,6 @@ pub fn router() -> Router<AppState> {
 	Router::new()
 		.route(APP, post(save))
 		.route(&format!("{APP}/check"), post(check_now))
-}
-
-fn text_or_number<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
-	Ok(match Value::deserialize(d)? {
-		Value::Number(n) => n.to_string(),
-		Value::String(s) => s,
-		_ => String::new(),
-	})
 }
 
 #[derive(Deserialize, Default)]
@@ -99,13 +93,6 @@ fn signals(view: &View) -> Value {
 	})
 }
 
-/// `UTC+02:00` for 120 minutes.
-fn offset_label(minutes: i64) -> String {
-	let sign = if minutes < 0 { '-' } else { '+' };
-	let m = minutes.abs();
-	format!("UTC{sign}{:02}:{:02}", m / 60, m % 60)
-}
-
 fn fields() -> Markup {
 	html! {
 		(switch_row("au-enabled", "au_enabled", "Keep this image up to date", Some("podkit checks the tag and redeploys when it names a new image."), false))
@@ -131,7 +118,7 @@ fn fields() -> Markup {
 				label class=(LABEL) {
 					"Clock"
 					select class=(SELECT) "data-bind:au_offset" {
-						@for m in (-24..=28).map(|h| h * 30) { option value=(m) { (offset_label(m)) } }
+						@for m in (-24..=28).map(|h| h * 30) { option value=(m) { (fmt::utc_offset(m)) } }
 					}
 					span class=(HELP) { "A fixed offset from UTC: it does not follow daylight saving. 22:00 until 04:00 wraps over midnight." }
 				}
@@ -151,15 +138,6 @@ fn result_cell(result: Option<Checked>) -> Markup {
 	dot(shape, result.map_or("", Checked::label))
 }
 
-fn fact(label: &str, value: &Markup) -> Markup {
-	html! {
-		div class="flex flex-col gap-1" {
-			dt class="text-muted-foreground" { (label) }
-			dd class="font-medium break-words" { (value) }
-		}
-	}
-}
-
 /// The state of the last check. Its id is what Check now patches.
 fn status(base: &str, view: &View, can_deploy: bool) -> Markup {
 	let row = view.row.as_ref();
@@ -176,14 +154,14 @@ fn status(base: &str, view: &View, can_deploy: bool) -> Markup {
 			dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2" {
 				(fact("Last check", &html! {
 					@match row.and_then(|r| r.last_checked_at) {
-						Some(t) => time datetime=(stamp(t)) { (stamp(t)) },
+						Some(t) => time datetime=(fmt::utc(t)) { (fmt::utc(t)) },
 						None => "Never",
 					}
 				}))
 				(fact("Result", &result_cell(row.and_then(podkit_core::auto_update::Row::last))))
 				(fact("Next check", &html! {
 					@match row.and_then(|r| r.next_check_at).filter(|_| enabled) {
-						Some(t) => time datetime=(stamp(t)) { (stamp(t)) },
+						Some(t) => time datetime=(fmt::utc(t)) { (fmt::utc(t)) },
 						None => "Off",
 					}
 				}))
@@ -250,7 +228,7 @@ pub(super) fn section(base: &str, view: &View, can_edit: bool, can_deploy: bool)
 							@if settings.enabled {
 								(settings.interval.label())
 								@if let Some(w) = settings.window {
-									", between " (rules::time_label(w.start)) " and " (rules::time_label(w.end)) " " (offset_label(w.offset))
+									", between " (rules::time_label(w.start)) " and " (rules::time_label(w.end)) " " (fmt::utc_offset(w.offset))
 								}
 								"."
 							} @else { "Off." }

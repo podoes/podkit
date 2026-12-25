@@ -2,9 +2,11 @@
 //! page for navigations, an `_error` signal for Datastar actions. Details of
 //! internal failures are logged and never sent.
 
+use axum::Json;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use maud::{Markup, html};
+use serde_json::json;
 
 use super::components::{BUTTON, BUTTON_OUTLINE, dialog_open_button, icon, kbd};
 use super::extract::{TeamCtx, UiUser};
@@ -228,6 +230,11 @@ pub fn bare(user: Option<&UiUser>, err: &ServerError) -> Response {
 /// A failed Datastar action: the message lands in `_error`.
 pub fn action(err: &ServerError) -> Response {
 	sse::error(&message(err)).into_response()
+}
+
+/// The answer a script reads (the passkey ceremony): the status and the message.
+pub fn json(err: &ServerError) -> Response {
+	(err.status(), Json(json!({ "error": message(err) }))).into_response()
 }
 
 /// Picks the page or action form for a failure before a handler could.

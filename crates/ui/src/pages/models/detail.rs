@@ -5,6 +5,8 @@
 //! Removing is on the Advanced tab behind a confirmation dialog. What a person may not do
 //! is not rendered, and the service refuses a forged request anyway.
 
+use crate::components::facts;
+use crate::components::now;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
@@ -227,20 +229,6 @@ fn header(
 
 // --- the tabs -----------------------------------------------------------------------------
 
-/// A label and its value, one per row; the value may be long (a URL, an image).
-fn facts(rows: &[(&str, Markup)]) -> Markup {
-	html! {
-		dl class="ui-facts" {
-			@for (label, value) in rows {
-				div class="ui-fact" {
-					dt { (label) }
-					dd { (value) }
-				}
-			}
-		}
-	}
-}
-
 fn general_tab(model: &Model, files: Option<&ModelFile>) -> Markup {
 	let spec = engines::spec(model.engine);
 	card(&html! {
@@ -443,10 +431,6 @@ fn usage_tab(rows: &[podkit_core::links::KeyUsage]) -> Markup {
 struct PageQuery {
 	tab: Option<String>,
 	range: Option<String>,
-}
-
-fn now() -> i64 {
-	time::OffsetDateTime::now_utc().unix_timestamp()
 }
 
 /// An unknown or missing range is the default one, not an error: the link may be old.
