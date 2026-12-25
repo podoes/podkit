@@ -77,7 +77,10 @@ fn pages_write_no_component_by_hand() {
 			(!found.is_empty()).then(|| format!("{path}: {found:?}"))
 		})
 		.collect();
-	assert!(bad.is_empty(), "build these with chadcn_components: {bad:#?}");
+	assert!(
+		bad.is_empty(),
+		"build these with chadcn_components: {bad:#?}"
+	);
 }
 
 /// The lines of the forms sent by a script that do not say `method` before `data-on:submit`.

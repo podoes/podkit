@@ -17,8 +17,8 @@ use super::nav::{self, NavItem, PlaceGroup};
 use super::view::View;
 use super::{foot, resources};
 use crate::components::{
-	MarkSize, dropdown_menu, icon, kbd, menu_label, menu_link, menu_separator,
-	team_mark, user_avatar,
+	MarkSize, dropdown_menu, icon, kbd, menu_label, menu_link, menu_separator, team_mark,
+	user_avatar,
 };
 use crate::extract::TeamCtx;
 use crate::theme::{self, Theme};

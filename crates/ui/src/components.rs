@@ -49,9 +49,7 @@ mod usage_meter;
 pub use audit_events::{activity_card, audit_table, href as audit_event_href};
 pub use avatar::{user_avatar, user_avatar_lg};
 pub use avatar_field::{AvatarField, avatar_field};
-pub use badge::{
-	Status, Tone, badge, keyed_mark, state_mark, status_badge, unchecked_mark,
-};
+pub use badge::{Status, Tone, badge, keyed_mark, state_mark, status_badge, unchecked_mark};
 pub use banner::{BannerKind, banner, notice};
 pub use bell::bell;
 pub use chip::{chip, chip_group};
@@ -63,8 +61,8 @@ pub use icon::{glyph, icon};
 pub use image_logo::{Priority, image_logo};
 pub use kbd::kbd;
 pub use layout_kit::{
-	Stat, code_block, facts, grid_2, grid_main, mark_link, page_head, page_head_parts, radio_card, radio_cards,
-	row_menu, search_field, stat_strip,
+	Stat, code_block, facts, grid_2, grid_main, mark_link, page_head, page_head_parts, radio_card,
+	radio_cards, row_menu, search_field, stat_strip,
 };
 pub use log_viewer::{log_viewer, log_viewer_titled};
 pub use logo::{LogoSize, logo};

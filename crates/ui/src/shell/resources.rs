@@ -16,9 +16,7 @@ use podkit_core::sidebar::{Folder, ResourceRef};
 
 use super::sidebar::{state_mark, state_word};
 use super::view::{self, View};
-use crate::components::{
-	dropdown_menu, icon, menu_link, menu_separator,
-};
+use crate::components::{dropdown_menu, icon, menu_link, menu_separator};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 

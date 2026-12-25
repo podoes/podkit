@@ -88,9 +88,16 @@ mod tests {
 				let path = entry.unwrap().path();
 				if path.is_dir() {
 					walk(&path, found);
-				} else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("icon.rs") {
+				} else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("icon.rs")
+				{
 					let source = std::fs::read_to_string(&path).unwrap();
-					for call in ["icon(", "icon_with(", "glyph(", "empty_state(", "later_empty("] {
+					for call in [
+						"icon(",
+						"icon_with(",
+						"glyph(",
+						"empty_state(",
+						"later_empty(",
+					] {
 						found.extend(source.match_indices(call).filter_map(|(at, _)| {
 							// `cv_icon("..")` draws the canvas's own symbols.
 							if source[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_') {
@@ -105,7 +112,10 @@ mod tests {
 			}
 		}
 		let mut names = Vec::new();
-		walk(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut names);
+		walk(
+			&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+			&mut names,
+		);
 		assert!(names.len() > 50, "{}", names.len());
 		for name in names {
 			assert!(
