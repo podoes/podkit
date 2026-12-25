@@ -3,6 +3,7 @@
 //! Parsing the select's value back into a [`Where`] is here too, so the three forms agree.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 use chadcn_components::field::SelectField;
 use maud::{Markup, html};
@@ -132,7 +133,7 @@ impl Picks {
 			let enabled = server.status == ServerStatus::Active;
 			let mut text = format!("{}{}", server.name, self.lent_note(server));
 			if !enabled {
-				text.push_str(&format!(" ({})", server.status.label()));
+				let _ = write!(text, " ({})", server.status.label());
 			}
 			Choice {
 				value: server.id.0.to_string(),
