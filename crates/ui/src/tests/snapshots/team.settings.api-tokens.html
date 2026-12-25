@@ -18,7 +18,7 @@
 <div class="ui-settings-main">
 <div class="ui-settings-tokens" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;_rev_error&quot;:&quot;&quot;,&quot;_rev_id&quot;:&quot;&quot;,&quot;_rev_name&quot;:&quot;&quot;,&quot;c_cpu&quot;:&quot;&quot;,&quot;c_crun&quot;:false,&quot;c_edit&quot;:false,&quot;c_max&quot;:&quot;&quot;,&quot;c_memory&quot;:&quot;&quot;,&quot;c_minutes&quot;:&quot;&quot;,&quot;c_network&quot;:&quot;allowlist&quot;,&quot;c_on&quot;:false,&quot;c_runc&quot;:false,&quot;c_runsc&quot;:false,&quot;expires&quot;:&quot;90&quot;,&quot;name&quot;:&quot;&quot;,&quot;p1&quot;:false,&quot;p2&quot;:false,&quot;s_delete&quot;:false,&quot;s_deploy&quot;:false,&quot;s_exec&quot;:false,&quot;s_read&quot;:true,&quot;s_read_sensitive&quot;:false,&quot;s_root&quot;:false,&quot;s_sandbox&quot;:false,&quot;s_write&quot;:false}" data-on:close__capture="$_error = ''">
 <div id="token-list">
-<div data-ui="card" class="cn-card">
+<div data-ui="card" class="cn-card ui-counted">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Your tokens</h2>
@@ -26,6 +26,7 @@
 <span class="ui-count">1</span>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="text-sm text-muted-foreground">Yours. Send one as <code class="ui-mono">Authorization: Bearer pk_…</code>. See docs/api.md.</p>
 <div data-ui="table" id="token-table" role="region" aria-label="Your API tokens" tabindex="0" class="cn-table cn-table-stacked">
 <table>
@@ -65,6 +66,7 @@
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 </div>
 </div>
@@ -377,7 +379,7 @@
 <div class="ui-settings-main">
 <div class="ui-settings-tokens" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;_rev_error&quot;:&quot;&quot;,&quot;_rev_id&quot;:&quot;&quot;,&quot;_rev_name&quot;:&quot;&quot;,&quot;c_cpu&quot;:&quot;&quot;,&quot;c_crun&quot;:false,&quot;c_edit&quot;:false,&quot;c_max&quot;:&quot;&quot;,&quot;c_memory&quot;:&quot;&quot;,&quot;c_minutes&quot;:&quot;&quot;,&quot;c_network&quot;:&quot;allowlist&quot;,&quot;c_on&quot;:false,&quot;c_runc&quot;:false,&quot;c_runsc&quot;:false,&quot;expires&quot;:&quot;90&quot;,&quot;name&quot;:&quot;&quot;,&quot;p1&quot;:false,&quot;p2&quot;:false,&quot;s_delete&quot;:false,&quot;s_deploy&quot;:false,&quot;s_exec&quot;:false,&quot;s_read&quot;:true,&quot;s_read_sensitive&quot;:false,&quot;s_root&quot;:false,&quot;s_sandbox&quot;:false,&quot;s_write&quot;:false}" data-on:close__capture="$_error = ''">
 <div id="token-list">
-<div data-ui="card" class="cn-card">
+<div data-ui="card" class="cn-card ui-counted">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Your tokens</h2>
@@ -385,6 +387,7 @@
 <span class="ui-count">0</span>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="text-sm text-muted-foreground">Yours. Send one as <code class="ui-mono">Authorization: Bearer pk_…</code>. See docs/api.md.</p>
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
@@ -395,6 +398,7 @@
 </span>
 <h2>No API tokens yet.</h2>
 <p>Make one with New token to call the API from a script or a CI job.</p>
+</div>
 </div>
 </div>
 </div>
@@ -707,7 +711,7 @@
 <div class="ui-settings-main">
 <div class="ui-settings-tokens" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;_rev_error&quot;:&quot;&quot;,&quot;_rev_id&quot;:&quot;&quot;,&quot;_rev_name&quot;:&quot;&quot;,&quot;c_cpu&quot;:&quot;&quot;,&quot;c_crun&quot;:false,&quot;c_edit&quot;:false,&quot;c_max&quot;:&quot;&quot;,&quot;c_memory&quot;:&quot;&quot;,&quot;c_minutes&quot;:&quot;&quot;,&quot;c_network&quot;:&quot;allowlist&quot;,&quot;c_on&quot;:false,&quot;c_runc&quot;:false,&quot;c_runsc&quot;:false,&quot;expires&quot;:&quot;90&quot;,&quot;name&quot;:&quot;&quot;,&quot;s_delete&quot;:false,&quot;s_deploy&quot;:false,&quot;s_exec&quot;:false,&quot;s_read&quot;:true,&quot;s_read_sensitive&quot;:false,&quot;s_root&quot;:false,&quot;s_sandbox&quot;:false,&quot;s_write&quot;:false}" data-on:close__capture="$_error = ''">
 <div id="token-list">
-<div data-ui="card" class="cn-card">
+<div data-ui="card" class="cn-card ui-counted">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Your tokens</h2>
@@ -715,6 +719,7 @@
 <span class="ui-count">0</span>
 </div>
 <div class="cn-card-body">
+<div class="flex flex-col gap-4">
 <p class="text-sm text-muted-foreground">Yours. Send one as <code class="ui-mono">Authorization: Bearer pk_…</code>. See docs/api.md.</p>
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
@@ -725,6 +730,7 @@
 </span>
 <h2>No API tokens yet.</h2>
 <p>Make one with New token to call the API from a script or a CI job.</p>
+</div>
 </div>
 </div>
 </div>
