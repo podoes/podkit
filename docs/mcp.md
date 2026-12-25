@@ -22,11 +22,13 @@ An agent can do exactly what its token can: the token's scopes, its team and its
 | `run_cron_task` | `deploy` | Run a scheduled task now (it is queued, and the task's own concurrency setting still applies). Audited as `cron.run` by **MCP** |
 | `upgrade_database` | `write` | Upgrade a Postgres database to a newer major version; needs the `create database_upgrade` permission, and `acknowledge_warnings` when the preflight has warnings. Audited as `database.upgrade` by **MCP** |
 | `delete_resource` | `delete` | Delete a resource. Needs `confirm`: the resource's exact name |
-| `sandbox_create` | `write` | Start a [sandbox](sandboxes.md). No network unless `network` is `open` |
+| `sandbox_create` | `write` | Start a [sandbox](sandboxes.md). No network unless `network` is `open` or `allowlist` |
 | `sandbox_exec` | `deploy` | Run a command line in a sandbox |
 | `sandbox_write_file` | `write` | Write a text file in a sandbox |
 | `sandbox_read_file` | `read:sensitive` | Read a text file of a sandbox |
 | `sandbox_list_files` | `read` | List a folder of a sandbox |
+| `sandbox_network` | `read` | The allow list of a sandbox and the connections refused |
+| `sandbox_set_allow` | `write` | Replace a running sandbox's allow list |
 | `sandbox_extend` | `write` | Set a sandbox's idle timeout |
 | `sandbox_kill` | `delete` | Stop a sandbox |
 

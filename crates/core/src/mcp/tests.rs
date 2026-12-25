@@ -147,7 +147,7 @@ async fn send(
 	)
 }
 
-const ALL_TOOLS: [&str; 22] = [
+const ALL_TOOLS: [&str; 24] = [
 	"list_projects",
 	"list_resources",
 	"get_resource",
@@ -168,6 +168,8 @@ const ALL_TOOLS: [&str; 22] = [
 	"sandbox_write_file",
 	"sandbox_read_file",
 	"sandbox_list_files",
+	"sandbox_network",
+	"sandbox_set_allow",
 	"sandbox_extend",
 	"sandbox_kill",
 ];

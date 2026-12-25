@@ -122,6 +122,7 @@ struct BucketResponse {
 	egress_bytes: i64,
 	model_tokens: i64,
 	build_minutes: f64,
+	sandbox_hours: f64,
 }
 
 /// Metered usage over time, oldest first. Needs `read quota`.
@@ -155,6 +156,7 @@ async fn history(
 				egress_bytes: b.egress_bytes,
 				model_tokens: b.model_tokens,
 				build_minutes: b.build_minutes,
+				sandbox_hours: b.sandbox_hours,
 			})
 			.collect(),
 	))

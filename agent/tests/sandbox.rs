@@ -29,6 +29,11 @@ fn name(n: u32) -> String {
 	format!("podkit-sbx-{}{n}", std::process::id())
 }
 
+/// Where the proxies of the tests keep their settings.
+fn data_dir() -> std::path::PathBuf {
+	std::env::temp_dir().join(format!("podkit-sandbox-test-{}", std::process::id()))
+}
+
 fn spec(name: &str) -> SandboxSpec {
 	SandboxSpec {
 		name: name.to_owned(),
@@ -42,6 +47,7 @@ fn spec(name: &str) -> SandboxSpec {
 		pids_limit: PIDS,
 		lifetime_s: 600,
 		network: SandboxNetwork::None,
+		proxy: None,
 		egress: None,
 		workspace: Some(VolumeMount {
 			name: "workspace".to_owned(),
@@ -88,7 +94,9 @@ async fn processes(podman: &Podman, name: &str) -> String {
 async fn sandbox_live_runs_unprivileged_with_no_network_and_within_its_limits() {
 	let podman = connect();
 	let name = name(1);
-	sandbox::create(&podman, &spec(&name)).await.unwrap();
+	sandbox::create(&podman, &data_dir(), &spec(&name))
+		.await
+		.unwrap();
 	let owned = sandbox::owned(&podman, "live-test").await.unwrap();
 	let others = sandbox::owned(&podman, "another").await.unwrap();
 	assert!(
@@ -162,7 +170,7 @@ async fn sandbox_live_runs_unprivileged_with_no_network_and_within_its_limits() 
 	.await;
 	assert!(fork.stderr.contains("fork"), "{fork:?}");
 
-	sandbox::delete(&podman, &name).await.unwrap();
+	sandbox::delete(&podman, &data_dir(), &name).await.unwrap();
 	let exit = exit.unwrap();
 	assert_eq!(
 		(exit.stdout.as_str(), exit.stderr.as_str(), exit.exit_code),
@@ -176,7 +184,9 @@ async fn sandbox_live_runs_unprivileged_with_no_network_and_within_its_limits() 
 async fn sandbox_live_a_timeout_kills_every_process_the_command_started() {
 	let podman = connect();
 	let name = name(2);
-	sandbox::create(&podman, &spec(&name)).await.unwrap();
+	sandbox::create(&podman, &data_dir(), &spec(&name))
+		.await
+		.unwrap();
 
 	// Left by an earlier command: it is not the timed out command's to kill.
 	let earlier = sh(&podman, &name, "sleep 301 >/dev/null 2>&1 & echo ok", 20).await;
@@ -194,7 +204,7 @@ async fn sandbox_live_a_timeout_kills_every_process_the_command_started() {
 	// It closes its output and runs on, past the time a closed output is waited for.
 	let quiet = sh(&podman, &name, "exec >/dev/null 2>&1; sleep 306", 8).await;
 	let after_quiet = processes(&podman, &name).await;
-	sandbox::delete(&podman, &name).await.unwrap();
+	sandbox::delete(&podman, &data_dir(), &name).await.unwrap();
 
 	assert_eq!(earlier.stdout, "ok\n");
 	assert_eq!(
@@ -220,7 +230,9 @@ async fn sandbox_live_a_timeout_kills_every_process_the_command_started() {
 async fn sandbox_live_processes_that_wake_each_other_do_not_outlive_a_timeout() {
 	let podman = connect();
 	let name = name(7);
-	sandbox::create(&podman, &spec(&name)).await.unwrap();
+	sandbox::create(&podman, &data_dir(), &spec(&name))
+		.await
+		.unwrap();
 
 	// Each keeps resuming the other, and forks once the other is dead.
 	let pair = r#"cat >/tmp/pair <<'EOF'
@@ -249,7 +261,7 @@ sleep 308"#;
 			survived.push(left);
 		}
 	}
-	sandbox::delete(&podman, &name).await.unwrap();
+	sandbox::delete(&podman, &data_dir(), &name).await.unwrap();
 	assert!(survived.is_empty(), "outlived the timeout: {survived:?}");
 }
 
@@ -261,7 +273,7 @@ async fn sandbox_live_the_lifetime_ends_it_whatever_runs_inside() {
 	let mut short = spec(&name);
 	short.lifetime_s = 8;
 	let began = Instant::now();
-	sandbox::create(&podman, &short).await.unwrap();
+	sandbox::create(&podman, &data_dir(), &short).await.unwrap();
 	// Everything the sandbox's user can do to stay: ignore signals, leave the session, and try
 	// to kill the processes it can see.
 	let tried = sh(
@@ -293,7 +305,7 @@ async fn sandbox_live_the_lifetime_ends_it_whatever_runs_inside() {
 		},
 	)
 	.await;
-	sandbox::delete(&podman, &name).await.unwrap();
+	sandbox::delete(&podman, &data_dir(), &name).await.unwrap();
 	assert!(took >= Duration::from_secs(8), "{took:?}");
 	assert!(matches!(after, Err(SandboxError::NotRunning)), "{after:?}");
 }
@@ -303,7 +315,9 @@ async fn sandbox_live_the_lifetime_ends_it_whatever_runs_inside() {
 async fn sandbox_live_file_calls_obey_the_sandbox_users_permissions() {
 	let podman = connect();
 	let name = name(4);
-	sandbox::create(&podman, &spec(&name)).await.unwrap();
+	sandbox::create(&podman, &data_dir(), &spec(&name))
+		.await
+		.unwrap();
 
 	let content = b"print(1)\n\0\xff";
 	sandbox::write_file(&podman, &name, "/workspace/deep/er/a.py", content)
@@ -328,7 +342,7 @@ async fn sandbox_live_file_calls_obey_the_sandbox_users_permissions() {
 	let large = sandbox::write_file(&podman, &name, "/workspace/big", &vec![0; 10 << 20 | 1]).await;
 	sh(&podman, &name, "head -c 11m /dev/zero >/tmp/big", 30).await;
 	let large_read = sandbox::read_file(&podman, &name, "/tmp/big").await;
-	sandbox::delete(&podman, &name).await.unwrap();
+	sandbox::delete(&podman, &data_dir(), &name).await.unwrap();
 
 	assert_eq!(read.unwrap(), content);
 	let entries: Vec<(String, String, u64)> = list
@@ -389,7 +403,7 @@ async fn sandbox_live_open_reaches_the_internet_and_no_private_address() {
 	for name in [&one, &two] {
 		let mut open = spec(name);
 		open.network = SandboxNetwork::Open;
-		sandbox::create(&podman, &open).await.unwrap();
+		sandbox::create(&podman, &data_dir(), &open).await.unwrap();
 		sh(&podman, name, listen, 20).await;
 	}
 	let other = podman
@@ -416,7 +430,7 @@ async fn sandbox_live_open_reaches_the_internet_and_no_private_address() {
 	)
 	.await;
 	for name in [&one, &two] {
-		sandbox::delete(&podman, name).await.unwrap();
+		sandbox::delete(&podman, &data_dir(), name).await.unwrap();
 	}
 	let _ = std::fs::remove_dir_all(&dir);
 	assert_eq!(

@@ -84,7 +84,13 @@ fn bearer(req: &Request) -> Option<String> {
 
 /// The scope a request needs, from its method and last path segment.
 pub fn required_scope(method: &Method, segments: &[&str]) -> Scope {
-	if method == Method::GET || method == Method::HEAD || method == Method::OPTIONS {
+	// A streamed command opens with a GET and runs one.
+	if segments.last() == Some(&"stream")
+		&& segments.contains(&"exec")
+		&& segments.contains(&"sandboxes")
+	{
+		Scope::Deploy
+	} else if method == Method::GET || method == Method::HEAD || method == Method::OPTIONS {
 		Scope::Read
 	} else if method == Method::DELETE
 		// Stopping a sandbox throws its files away.

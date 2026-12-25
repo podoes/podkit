@@ -13,7 +13,7 @@ use agent::{Ctx, routes};
 use tracing::{info, warn};
 
 const BACKUP_MAX_AGE: Duration = Duration::from_hours(24);
-const USAGE: &str = "usage: podkit-agent [--data-dir <dir>] [--podman-socket <path>] [--socket <path>] [--version|-V]\n       podkit-agent --gateway [--gateway-dir <dir>] [--listen <addr>]\n       podkit-agent --mcp-bridge [--listen <addr>] [--path <path>] -- <command...>";
+const USAGE: &str = "usage: podkit-agent [--data-dir <dir>] [--podman-socket <path>] [--socket <path>] [--version|-V]\n       podkit-agent --gateway [--gateway-dir <dir>] [--listen <addr>]\n       podkit-agent --sandbox-proxy --dir=<dir> --listen=<addr>\n       podkit-agent --mcp-bridge [--listen <addr>] [--path <path>] -- <command...>";
 
 struct Args {
 	data_dir: PathBuf,
@@ -184,6 +184,7 @@ fn mcp_bridge_args() -> Option<Result<(String, String, Vec<String>), String>> {
 	Some(Err(format!("--mcp-bridge needs -- and a command\n{USAGE}")))
 }
 
+#[allow(clippy::too_many_lines, reason = "one branch per way of running the binary")]
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
 	// A container's health check is this binary: one request, then exit.
 	let args: Vec<String> = std::env::args().skip(1).collect();
@@ -194,6 +195,17 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 		let (listen, path, command) = bridge?;
 		better_tracing::fmt().init();
 		return Ok(agent::mcp_bridge::serve(&listen, &path, &command).await?);
+	}
+	// The proxy of an allowlist sandbox, run in a container of its own.
+	if args.first().is_some_and(|a| a == "--sandbox-proxy") {
+		let value = |flag: &str| {
+			args.iter()
+				.find_map(|a| a.strip_prefix(flag))
+				.ok_or_else(|| format!("{flag}<value> is needed\n{USAGE}"))
+		};
+		let (dir, listen) = (value("--dir=")?, value("--listen=")?);
+		agent::sandbox_proxy::run(PathBuf::from(dir), listen.to_owned()).await?;
+		return Ok(());
 	}
 	if let Some(gateway) = gateway_args() {
 		let (dir, listen) = gateway?;

@@ -707,6 +707,32 @@ impl AgentClient {
 		.await
 	}
 
+	/// Opens the socket a sandbox's command streams over; the caller sends the command first
+	/// (`agent/src/sandbox_stream.rs`). Dropping it kills the command.
+	///
+	/// # Errors
+	/// `AgentUnavailable` when the agent does not take it.
+	pub async fn sandbox_stream(&self, container: &str) -> Result<AgentTerminal, ServerError> {
+		let stream = with_timeout(HEALTH_TIMEOUT, async {
+			UnixStream::connect(&self.socket)
+				.await
+				.map_err(unavailable("connect to agent"))
+		})
+		.await?;
+		let uri = format!("ws://agent/v1/sandboxes/{container}/exec/stream");
+		let handshake = tokio_tungstenite::client_async(uri, stream);
+		let (socket, _) = with_timeout(REQUEST_TIMEOUT, async {
+			handshake
+				.await
+				.map_err(unavailable("agent stream handshake"))
+		})
+		.await?;
+		Ok(AgentTerminal {
+			socket,
+			_tunnel: self.tunnel.clone(),
+		})
+	}
+
 	/// Opens an interactive shell in `container` and returns the agent's WebSocket (the
 	/// frames are described at [`proto::TerminalControl`]). The handshake happens here, so
 	/// a container that is gone or not running fails now, before the caller upgrades its

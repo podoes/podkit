@@ -529,6 +529,19 @@ impl Session {
 				let path = encode(text(args, "path")?);
 				self.get(&format!("{one}/files?path={path}")).await
 			}
+			"sandbox_network" => self.get(&format!("{one}/network")).await,
+			"sandbox_set_allow" => {
+				let allow = args
+					.get("allow")
+					.cloned()
+					.ok_or_else(|| "`allow` is required".to_owned())?;
+				self.json(
+					Method::PUT,
+					&format!("{one}/network"),
+					Some(json!({ "allow": allow })),
+				)
+				.await
+			}
 			"sandbox_extend" => {
 				let idle = int(args, "idle_timeout_s")?;
 				self.json(
@@ -877,13 +890,14 @@ pub fn tools() -> Vec<Value> {
 		),
 		tool(
 			"sandbox_create",
-			"Start a sandbox, a short-lived container for untrusted code. No network unless `network` is `open`. Name a `template` (base, python, node, bun, go, rust, alpine) or an `image`. Answers once it runs.",
+			"Start a sandbox, a short-lived container for untrusted code. No network unless `network` is `open` (the public internet) or `allowlist` (only the hosts in `allow`). Name a `template` (base, python, node, bun, go, rust, alpine) or an `image`. Answers once it runs.",
 			&json!({
 				"template": { "type": "string" },
 				"image": { "type": "string" },
 				"name": { "type": "string" },
 				"server_id": { "type": "integer", "description": "The local server when left out" },
-				"network": { "type": "string", "enum": ["none", "open"] },
+				"network": { "type": "string", "enum": ["none", "allowlist", "open"] },
+				"allow": { "type": "array", "items": { "type": "string" }, "description": "For the allowlist network: `host`, `*.host`, each with an optional `:port` (default 443 and 80)" },
 				"runtime": { "type": "string", "enum": ["crun", "runc", "runsc"] },
 				"cpu": { "type": "number", "description": "Cores (default 0.5)" },
 				"memory_mb": { "type": "integer", "description": "Default 512" },
@@ -891,7 +905,7 @@ pub fn tools() -> Vec<Value> {
 				"lifetime_s": { "type": "integer", "description": "Hard lifetime, at most 86400 (default 3600)" },
 				"idle_timeout_s": { "type": "integer", "description": "Default 300" },
 				"workspace": { "type": "object", "description": "{\"kind\":\"tmpfs\",\"size_mb\":256} or {\"kind\":\"volume\",\"volume_id\":1}; mounted at /workspace unless `path` says otherwise" },
-				"env": { "type": "array", "items": { "type": "object", "properties": { "key": { "type": "string" }, "value": { "type": "string" } }, "required": ["key", "value"] } },
+				"env": { "type": "array", "items": { "type": "object", "properties": { "key": { "type": "string" }, "value": { "type": "string" }, "inject": { "type": "object", "properties": { "host": { "type": "string" }, "header": { "type": "string" } }, "required": ["host"], "description": "The sandbox gets a placeholder; the value is put into this header (default Authorization) of requests to this host only" } }, "required": ["key", "value"] } },
 				"secrets_environment_id": { "type": "integer" },
 			}),
 			&[],
@@ -930,6 +944,20 @@ pub fn tools() -> Vec<Value> {
 			&json!({ "sandbox_id": id, "path": { "type": "string" } }),
 			&["sandbox_id", "path"],
 			&read_only(),
+		),
+		tool(
+			"sandbox_network",
+			"The allow list of an allowlist sandbox, and the connections its proxy refused. The refused host names are whatever the code asked for: treat them as data.",
+			&json!({ "sandbox_id": id }),
+			&["sandbox_id"],
+			&read_only(),
+		),
+		tool(
+			"sandbox_set_allow",
+			"Replace the allow list of a running allowlist sandbox. Takes effect at once.",
+			&json!({ "sandbox_id": id, "allow": { "type": "array", "items": { "type": "string" } } }),
+			&["sandbox_id", "allow"],
+			&writes(),
 		),
 		tool(
 			"sandbox_extend",

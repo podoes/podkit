@@ -1,6 +1,8 @@
 //! `cargo test -p podkit-core --lib -- sandboxes`. The agent is a fake that records what it was
 //! asked and plays what a test tells it to.
 
+mod network;
+
 use std::sync::{Arc, Mutex};
 
 use axum::body::Bytes;
@@ -51,13 +53,14 @@ impl Agent {
 	}
 }
 
+#[allow(clippy::too_many_lines, reason = "one stub agent, one route after another")]
 fn serve_agent(state: &AppState) -> Arc<Agent> {
 	let agent = Arc::new(Agent::default());
 	agent
 		.features
 		.lock()
 		.unwrap()
-		.push(proto::FEATURE_SANDBOXES.to_owned());
+		.extend([proto::FEATURE_SANDBOXES, proto::FEATURE_SANDBOX_ALLOWLIST].map(str::to_owned));
 	*agent.exec.lock().unwrap() = json!({
 		"stdout": "", "stderr": "", "exit_code": 0, "timed_out": false, "truncated": false
 	});
@@ -139,6 +142,40 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 					Json(list)
 				},
 			),
+		)
+		.route(
+			"/v1/sandboxes/{name}/network",
+			get(|| async {
+				Json(json!({ "blocked": 3, "recent": [
+					{ "host": "registry.npmjs.org", "port": 443, "reason": "not on the allow list" }
+				] }))
+			})
+			.put(
+				|State(a): State<Arc<Agent>>, Json(body): Json<Value>| async move {
+					a.record("allow", body);
+					StatusCode::NO_CONTENT
+				},
+			),
+		)
+		.route(
+			"/v1/sandboxes/{name}/exec/stream",
+			get(|State(a): State<Arc<Agent>>, ws: axum::extract::WebSocketUpgrade| async move {
+				ws.on_upgrade(move |mut socket| async move {
+					use axum::extract::ws::Message;
+					let Some(Ok(Message::Text(command))) = socket.recv().await else {
+						return;
+					};
+					a.record("stream", serde_json::from_str(command.as_str()).unwrap());
+					let chunks = a.exec.lock().unwrap()["chunks"].clone();
+					for chunk in chunks.as_array().into_iter().flatten() {
+						let mut bytes = vec![1];
+						bytes.extend(chunk.as_str().unwrap().as_bytes());
+						let _ = socket.send(Message::Binary(bytes.into())).await;
+					}
+					let end = json!({ "exit_code": 3, "timed_out": false, "truncated": false });
+					let _ = socket.send(Message::Text(end.to_string().into())).await;
+				})
+			}),
 		)
 		.with_state(agent.clone());
 	let listener = tokio::net::UnixListener::bind(&state.config.local_agent_socket).unwrap();
@@ -816,6 +853,8 @@ async fn mcp_tools_hold_to_the_tokens_scope(db: PgPool) {
 			"sandbox_write_file",
 			"sandbox_read_file",
 			"sandbox_list_files",
+			"sandbox_network",
+			"sandbox_set_allow",
 			"sandbox_extend",
 			"sandbox_kill"
 		]

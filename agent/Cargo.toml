@@ -40,6 +40,15 @@ reqwest = { workspace = true, features = ["json"] }
 regex.workspace = true
 thiserror.workspace = true
 getrandom.workspace = true
+time.workspace = true
+# The sandbox proxy, run by this binary in its own container.
+hyper = { workspace = true, features = ["server"] }
+hyper-util.workspace = true
+http-body-util.workspace = true
+rustls.workspace = true
+tokio-rustls.workspace = true
+ring.workspace = true
+webpki-roots.workspace = true
 
 [dev-dependencies]
 outbound = { workspace = true, features = ["test-util"] }

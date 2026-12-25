@@ -561,6 +561,7 @@ fn grant(scopes: &[Scope], projects: &[i64]) -> Grant {
 		user: UserId(1),
 		scopes: scopes.to_vec(),
 		projects: projects.iter().copied().map(ProjectId).collect(),
+		ceiling: None,
 	}
 }
 
@@ -747,6 +748,7 @@ async fn api_tokens_a_stranger_to_the_team_is_told_not_found_by_create_list_and_
 		name: "ci".to_owned(),
 		scopes: vec![Scope::Read],
 		project_ids: vec![],
+		ceiling: None,
 		expires_at: None,
 	};
 	let token_id = ApiTokenId(mine["id"].as_i64().unwrap());
