@@ -13,6 +13,8 @@
 @media (max-width: 40rem) { .ui-notes .ui-note { grid-template-columns: minmax(0, 1fr); } }
 
 /* The Security page's resource list, closed until it has something to say. */
-.ui-sec-scans > summary { min-height: 44px; cursor: pointer; }
-.ui-sec-scans:not([open]) > summary { padding-bottom: 20px; }
-.ui-sec-scans > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--r-lg); }
+/* The tiles and the folding list lay out their own content inside the card's body. */
+.ui-scan-card > .cn-card-body, .ui-sec-scans > .cn-card-body { display: contents; }
+.ui-sec-scans summary { min-height: 44px; cursor: pointer; }
+.ui-sec-scans details:not([open]) > summary { padding-bottom: 20px; }
+.ui-sec-scans summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; border-radius: var(--r-lg); }

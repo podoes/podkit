@@ -11,7 +11,7 @@ use serde_json::json;
 use tower_cookies::Cookies;
 
 use super::{keys_url, made_panel};
-use crate::components::{BannerKind, Tone, banner, copy_field};
+use crate::components::{BannerKind, Tone, badge, banner, copy_field};
 use crate::extract::TeamCtx;
 use crate::shell;
 use crate::{error, sse};
@@ -88,7 +88,7 @@ fn outcome_row(name: &str, outcome: &Outcome) -> Markup {
 	};
 	html! {
 		li {
-			span class=(tone.badge_class()) { (label) }
+			(badge(tone, label))
 			strong { (name) }
 			@if let Some(message) = message { small { (message) } }
 		}
