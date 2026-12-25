@@ -11,8 +11,16 @@ use axum::Router;
 use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, SelectField};
+use chadcn_components::icon as icons;
+use chadcn_components::menu::Item;
+use chadcn_components::search_field::SearchField;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 use time::OffsetDateTime;
@@ -20,9 +28,7 @@ use tower_cookies::Cookies;
 
 use super::cards::{logo_row, relative_time};
 use crate::components::{
-	BUTTON_DANGER, BannerKind, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size, Tone,
-	Variant, banner, button_class, dialog, dialog_cancel, dialog_open_button, dropdown_menu,
-	empty_state, icon, link_button, menu_label,
+	BannerKind, Tone, badge, banner, empty_state, glyph, menu_label, row_menu,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
@@ -123,6 +129,10 @@ impl View {
 	}
 }
 
+const RENAME_DIALOG: Id<'static> = Id::new("project-rename");
+const DELETE_DIALOG: Id<'static> = Id::new("project-delete");
+const CREATE_DIALOG: Id<'static> = Id::new("project-create");
+
 fn card_menu(card: &ProjectCard, can_update: bool, can_delete: bool) -> Markup {
 	if !can_update && !can_delete {
 		return html! {};
@@ -132,31 +142,26 @@ fn card_menu(card: &ProjectCard, can_update: bool, can_delete: bool) -> Markup {
 	let label = format!("Actions for {}", card.project.name);
 	html! {
 		div class="ui-card-menu" {
-			(dropdown_menu(
-				&menu_id,
-				&button_class(Variant::Ghost, Size::Icon),
-				&label,
-				&icon("ellipsis"),
-				&html! {
-					(menu_label("Project"))
-					@if can_update {
-						button type="button" class=(MENU_ITEM)
-							command="show-modal" commandfor="project-rename"
-							data-id=(id) data-name=(card.project.name)
-							"data-on:click"="$target = el.dataset.id; $name = el.dataset.name; $_error = ''; el.commandForElement || document.getElementById('project-rename').showModal()" {
-							(icon("pencil")) "Rename"
-						}
-					}
-					@if can_delete {
-						button type="button" class=(MENU_ITEM_DANGER)
-							command="show-modal" commandfor="project-delete"
-							data-id=(id) data-slug=(card.project.slug)
-							"data-on:click"="$target = el.dataset.id; $targetSlug = el.dataset.slug; $confirm = ''; $_error = ''; el.commandForElement || document.getElementById('project-delete').showModal()" {
-							(icon("trash-2")) "Delete"
-						}
-					}
-				},
-			))
+			(row_menu(&menu_id, &label, &html! {
+				(menu_label("Project"))
+				@if can_update {
+					(Item::button("Rename")
+						.icon(glyph("pencil"))
+						.opens(RENAME_DIALOG)
+						.attr("data-id", id)
+						.attr("data-name", &card.project.name)
+						.attr("data-on:click", "$target = el.dataset.id; $name = el.dataset.name; $_error = ''; el.commandForElement || document.getElementById('project-rename').showModal()"))
+				}
+				@if can_delete {
+					(Item::button("Delete")
+						.danger()
+						.icon(icons::TRASH)
+						.opens(DELETE_DIALOG)
+						.attr("data-id", id)
+						.attr("data-slug", &card.project.slug)
+						.attr("data-on:click", "$target = el.dataset.id; $targetSlug = el.dataset.slug; $confirm = ''; $_error = ''; el.commandForElement || document.getElementById('project-delete').showModal()"))
+				}
+			}))
 		}
 	}
 }
@@ -170,42 +175,50 @@ fn project_card(
 ) -> Markup {
 	let href = project_href(ctx.team.id, card);
 	let failed = card.failed_at.filter(|_| card.health.failed > 0);
-	html! {
-		article class="cn-card cn-card-flush ui-link-card ui-proj" data-project=(card.project.id) {
-			div class="ui-proj-head" {
-				div class="ui-proj-title" {
-					h2 class="ui-proj-name" {
-						a href=(href) class="ui-link-card-link" { (card.project.name) }
-					}
-					p class="ui-proj-slug" { (card.project.slug) }
+	let body = html! {
+		div class="ui-proj-head" {
+			div class="ui-proj-title" {
+				h2 class="ui-proj-name" {
+					a href=(href) class="ui-link-card-link" { (card.project.name) }
 				}
-				(card_menu(card, can_update, can_delete))
+				p class="ui-proj-slug" { (card.project.slug) }
 			}
-			@if !card.logos.is_empty() {
-				(logo_row(&card.logos))
-			}
-			ul class="ui-proj-envs" aria-label="Environments" {
-				@for environment in &card.environments {
-					li class="cn-badge cn-badge-plain" {
-						@if environment.preview { "preview · " }
-						(environment.name)
-					}
-				}
-			}
-			div class="ui-proj-foot" {
-				span { (state_line(card)) }
-				span {
-					@if let Some(at) = failed {
-						"Failed " (relative_time(at, now))
-					} @else if let Some(at) = card.last_deploy {
-						"Deployed " (relative_time(at, now))
+			(card_menu(card, can_update, can_delete))
+		}
+		@if !card.logos.is_empty() {
+			(logo_row(&card.logos))
+		}
+		ul class="ui-proj-envs" aria-label="Environments" {
+			@for environment in &card.environments {
+				li {
+					@if environment.preview {
+						(badge(Tone::Neutral, &format!("preview · {}", environment.name)))
 					} @else {
-						"Never deployed"
+						(badge(Tone::Neutral, &environment.name))
 					}
 				}
 			}
 		}
-	}
+		div class="ui-proj-foot" {
+			span { (state_line(card)) }
+			span {
+				@if let Some(at) = failed {
+					"Failed " (relative_time(at, now))
+				} @else if let Some(at) = card.last_deploy {
+					"Deployed " (relative_time(at, now))
+				} @else {
+					"Never deployed"
+				}
+			}
+		}
+	};
+	Card::new()
+		.flush()
+		.class("ui-link-card ui-proj")
+		.attr("role", "article")
+		.attr("data-project", card.project.id)
+		.body(body)
+		.render()
 }
 
 fn grid_url(team: TeamId) -> String {
@@ -228,11 +241,7 @@ fn project_grid(ctx: &TeamCtx, all: &[ProjectCard], view: &View, now: OffsetDate
 						"Nothing in this team is called that. Clear the filter to see all {}.",
 						fmt::count(all.len(), "project", "projects")
 					)),
-					Some(&html! {
-						button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(clear) {
-							"Clear filter"
-						}
-					}),
+					Some(&Button::new("Clear filter").attr("data-on:click", &clear).render()),
 				))
 			} @else {
 				div class="ui-proj-grid ui-reveal" {
@@ -252,19 +261,22 @@ fn filter_bar(team: TeamId, view: &View) -> Markup {
 	html! {
 		form method="get" action=(list_url(team)) role="search" class="ui-res-filter"
 			"data-on:submit"=(format!("evt.preventDefault(); {get}")) {
-			div class="ui-res-search" {
-				span class="ui-res-search-ic" { (icon("search")) }
-				input type="search" name="q" value=(view.q) class=(INPUT) autocomplete="off"
-					aria-label="Filter projects" placeholder="Filter projects"
-					"data-bind:q" "data-on:input__debounce.150ms"=(get);
+			(SearchField::new(Label("Filter projects"), "q")
+				.value(&view.q)
+				.placeholder("Filter projects")
+				.attr("autocomplete", "off")
+				.flag("data-bind:q")
+				.attr("data-on:input__debounce.150ms", &get))
+			div class="ui-proj-sort" {
+				(SelectField::new(Label("Sort projects"), "sort")
+					.id("project-sort")
+					.option("recent", "Recently deployed")
+					.option("name", "Name")
+					.selected(if view.by_name() { "name" } else { "recent" })
+					.flag("data-bind:sort")
+					.attr("data-on:change", &get))
 			}
-			select name="sort" class={ (SELECT) " ui-proj-sort" } aria-label="Sort projects"
-				"data-bind:sort" "data-on:change"=(get) {
-				button { selectedcontent {} }
-				option value="recent" selected[!view.by_name()] { "Recently deployed" }
-				option value="name" selected[view.by_name()] { "Name" }
-			}
-			noscript { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Filter" } }
+			noscript { (Button::new("Filter").submit()) }
 		}
 	}
 }
@@ -316,7 +328,7 @@ fn attention(ctx: &TeamCtx) -> Markup {
 	}
 	html! {
 		@if !failed.is_empty() || !rest.is_empty() {
-			section class="cn-card cn-card-flush ui-attn" aria-labelledby="attention-title" {
+			(attention_card(html! {
 				h2 id="attention-title" class="cn-card-title" { "Needs attention" }
 				ul {
 					@for (project, resource) in failed.iter().take(NAMED) {
@@ -342,9 +354,19 @@ fn attention(ctx: &TeamCtx) -> Markup {
 						}
 					}
 				}
-			}
+			}))
 		}
 	}
+}
+
+fn attention_card(body: Markup) -> Markup {
+	Card::new()
+		.flush()
+		.class("ui-attn")
+		.attr("role", "region")
+		.attr("aria-labelledby", "attention-title")
+		.body(body)
+		.render()
 }
 
 async fn load_cards(s: &AppState, ctx: &TeamCtx) -> Result<Vec<ProjectCard>, Response> {
@@ -367,82 +389,99 @@ async fn grid_fragment(
 
 fn create_dialog(team: TeamId) -> Markup {
 	let post = format!("evt.preventDefault(); @post('{}')", list_url(team));
-	dialog(
-		"project-create",
-		"New project",
-		Some("A project groups the applications, databases and models that belong together."),
-		&html! {
+	Dialog::new(CREATE_DIALOG, "New project")
+		.description("A project groups the applications, databases and models that belong together.")
+		.body(html! {
 			form id="project-create-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
-				label class=(LABEL) {
-					"Name"
-					input class=(INPUT) type="text" required maxlength="60" autocomplete="off" autofocus
-						placeholder="e.g. Web shop" "data-bind:name"
-						"data-on:input"="$slug = $name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)";
-				}
-				label class=(LABEL) {
-					"Slug"
-					input class={ (INPUT) " font-mono" } type="text" required maxlength="60" autocomplete="off"
-						placeholder="e.g. web-shop" "data-bind:slug";
-				}
+				(Input::new(Label("Name"), "name")
+					.id("project-name")
+					.required()
+					.autocomplete("off")
+					.placeholder("e.g. Web shop")
+					.attr("maxlength", 60)
+					.flag("autofocus")
+					.flag("data-bind:name")
+					.attr("data-on:input", "$slug = $name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)"))
+				(Input::new(Label("Slug"), "slug")
+					.id("project-slug")
+					.required()
+					.autocomplete("off")
+					.placeholder("e.g. web-shop")
+					.class("font-mono")
+					.attr("maxlength", 60)
+					.flag("data-bind:slug"))
 				(form_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="project-create-form" class=(button_class(Variant::Default, Size::Md))
-				data-busy-label="Creating\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create project" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(CREATE_DIALOG))
+			(submit_button("Create project", "Creating\u{2026}", "project-create-form"))
+		})
+		.render()
+}
+
+/// A dialog's button that sends the form `form`, saying `busy` while it does.
+pub(super) fn submit_button(label: &str, busy: &str, form: &str) -> Markup {
+	Button::new(label)
+		.variant(Variant::Primary)
+		.submit()
+		.attr("form", form)
+		.attr("data-busy-label", busy)
+		.flag("data-indicator:_busy")
+		.attr("data-attr:disabled", "$_busy")
+		.render()
 }
 
 fn rename_dialog(team: TeamId) -> Markup {
 	let post = format!("evt.preventDefault(); @post('{}/rename')", list_url(team));
-	dialog(
-		"project-rename",
-		"Rename project",
-		Some("The slug and the links to the project stay the same."),
-		&html! {
+	Dialog::new(RENAME_DIALOG, "Rename project")
+		.description("The slug and the links to the project stay the same.")
+		.body(html! {
 			form id="project-rename-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
-				label class=(LABEL) {
-					"Name"
-					input class=(INPUT) type="text" required maxlength="60" autocomplete="off" autofocus "data-bind:name";
-				}
+				(Input::new(Label("Name"), "name")
+					.id("project-new-name")
+					.required()
+					.autocomplete("off")
+					.attr("maxlength", 60)
+					.flag("autofocus")
+					.flag("data-bind:name"))
 				(form_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="project-rename-form" class=(button_class(Variant::Default, Size::Md))
-				data-busy-label="Saving\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save name" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(RENAME_DIALOG))
+			(submit_button("Save name", "Saving\u{2026}", "project-rename-form"))
+		})
+		.render()
 }
 
 fn delete_dialog(team: TeamId) -> Markup {
 	let post = format!("evt.preventDefault(); @post('{}/delete')", list_url(team));
-	dialog(
-		"project-delete",
-		"Delete project",
-		None,
-		&html! {
+	Dialog::new(DELETE_DIALOG, "Delete project")
+		.body(html! {
 			form id="project-delete-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
 				p {
 					"Only an empty project can be deleted: remove its applications, databases, models and stacks first. Type "
 					strong class="font-mono" "data-text"="$targetSlug" {}
 					" to confirm."
 				}
-				input class=(INPUT) type="text" autocomplete="off" aria-label="Project slug" "data-bind:confirm";
+				(Input::new(Label("Project slug"), "confirm")
+					.autocomplete("off")
+					.flag("data-bind:confirm"))
 				(form_error())
 			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" }
-			}
-			button type="submit" form="project-delete-form" class=(BUTTON_DANGER)
-				data-busy-label="Deleting\u{2026}" "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Delete project" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(DELETE_DIALOG).flag("autofocus"))
+			(Button::new("Delete project")
+				.variant(Variant::Danger)
+				.submit()
+				.attr("form", "project-delete-form")
+				.attr("data-busy-label", "Deleting\u{2026}")
+				.flag("data-indicator:_busy")
+				.attr("data-attr:disabled", "$_busy"))
+		})
+		.render()
 }
 
 async fn list_page(
@@ -456,13 +495,11 @@ async fn list_page(
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Project);
 	let now = OffsetDateTime::now_utc();
 
-	let new_button = html! {
-		(dialog_open_button(
-			"project-create",
-			&button_class(Variant::Default, Size::Md),
-			&html! { (icon("plus")) "New project" },
-		))
-	};
+	let new_button = Button::new("New project")
+		.variant(Variant::Primary)
+		.icon(icons::PLUS)
+		.opens(CREATE_DIALOG)
+		.render();
 	// A team with no project yet is on its first run: point it at the guided setup, until it
 	// is finished or dismissed.
 	let first_run = if cards.is_empty() {
@@ -488,9 +525,8 @@ async fn list_page(
 				}
 				@if can_create {
 					div class="ui-page-actions" {
-						a class=(button_class(Variant::Outline, Size::Md)) href=(format!("/teams/{}/import", ctx.team.id)) {
-							(icon("download")) "Import"
-						}
+						(Button::link("Import", &format!("/teams/{}/import", ctx.team.id))
+							.icon(glyph("download")))
 						(new_button)
 					}
 				}
@@ -501,7 +537,7 @@ async fn list_page(
 						BannerKind::Info,
 						Some("First time here?"),
 						&format!("The guided setup takes you from a bare host to a first deploy. {} of {} steps are done.", setup.done_count(), setup.steps.len()),
-						Some(&link_button(Variant::Outline, Size::Sm, &setup_url(ctx.team.id), &html! { "Open the setup" })),
+						Some(&Button::link("Open the setup", &setup_url(ctx.team.id)).size(Size::Small).render()),
 					))
 				}
 				(empty_state(

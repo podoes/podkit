@@ -13,19 +13,20 @@ use axum::Router;
 use axum::extract::State;
 use axum::response::Response;
 use axum::routing::{get, post};
-use maud::{Markup, html};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::card::Card;
+use chadcn_components::icon as icons;
+use chadcn_components::menu::{Item, Menu};
+use maud::{Markup, Render, html};
 use serde_json::json;
 use time::OffsetDateTime;
 
-use crate::components::{
-	BannerKind, MENU_ITEM, MENU_ITEM_DANGER, Size, Status, Variant, banner, button_class,
-	dropdown_menu, empty_state, icon, menu_label, menu_separator, state_mark, table,
-};
-use crate::error;
+use crate::components::{BannerKind, Status, banner, empty_state, glyph, icon, state_mark, table};
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
 use crate::pages::projects::cards::relative_time;
-use crate::sse::js_string;
+use crate::{act, error};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::git_providers::service::{self, ProviderView};
 use podkit_core::git_providers::{Kind, UsedBy};
@@ -127,67 +128,72 @@ fn used_by(ctx: &TeamCtx, p: &ProviderView) -> Markup {
 }
 
 fn row_menu(p: &ProviderView, can_test: bool, can_delete: bool, team: TeamId) -> Markup {
-	let test = format!(
-		"@post({})",
-		js_string(&format!("{}/{}/test", providers_url(team), p.id))
-	);
-	let delete = format!(
-		"$_p_id = {}; $_p_name = {}; $_p_uses = {}; $_delete_error = ''; el.commandForElement || document.getElementById('{}').showModal()",
-		js_string(&p.id.0.to_string()),
-		js_string(&p.name),
-		js_string(&uses_text(p)),
-		dialogs::DELETE,
-	);
-	html! {
-		(dropdown_menu(
-			&format!("provider-menu-{}", p.id),
-			&button_class(Variant::Ghost, Size::Icon),
-			&format!("Actions for {}", p.name),
-			&icon("ellipsis"),
-			&html! {
-				(menu_label("Provider"))
-				@if can_test {
-					button type="button" class=(MENU_ITEM) "data-on:click"=(test) { (icon("circle-check")) "Test connection" }
-				}
-				@if let Some(install) = p.install_url() {
-					a class=(MENU_ITEM) href=(install) target="_blank" rel="noopener noreferrer" {
-						(icon("external-link")) "Install on GitHub"
-					}
-				}
-				@if can_delete {
-					(menu_separator())
-					button type="button" class=(MENU_ITEM_DANGER) command="show-modal" commandfor=(dialogs::DELETE)
-						aria-haspopup="dialog" "data-on:click"=(delete) { (icon("trash-2")) "Delete\u{2026}" }
-				}
-			},
-		))
+	let test = act::post(&format!("{}/{}/test", providers_url(team), p.id));
+	let delete = act::set("_p_id", &p.id.0.to_string())
+		.set("_p_name", &p.name)
+		.set("_p_uses", &uses_text(p))
+		.set("_delete_error", "")
+		.open(dialogs::DELETE.as_str());
+	let id = format!("provider-menu-{}", p.id);
+	let label = format!("Actions for {}", p.name);
+	let install = p.install_url();
+	let mut menu = Menu::new(Id::new(&id), Label(&label))
+		.icon_only(icons::ELLIPSIS)
+		.heading("Provider");
+	if can_test {
+		menu = menu.item(
+			Item::button("Test connection")
+				.icon(icons::CIRCLE_CHECK)
+				.attr("data-on:click", &test),
+		);
 	}
+	if let Some(install) = &install {
+		menu = menu.item(
+			Item::link("Install on GitHub", install)
+				.icon(glyph("external-link"))
+				.attr("target", "_blank")
+				.attr("rel", "noopener noreferrer"),
+		);
+	}
+	if can_delete {
+		menu = menu.separator().item(
+			Item::button("Delete\u{2026}")
+				.danger()
+				.icon(icons::TRASH)
+				.opens(dialogs::DELETE)
+				.attr("data-on:click", &delete),
+		);
+	}
+	menu.render()
 }
 
 fn tile() -> Markup {
 	html! { span class="ui-pick-icon" aria-hidden="true" { (icon("git-branch")) } }
 }
 
+/// One tile of the grid: a list item holding a card.
+fn gp_card(body: Markup) -> Markup {
+	html! { li { (Card::new().flush().class("ui-gp").body(body)) } }
+}
+
 /// One card per connected provider: what it is, who uses it and its menu.
 fn provider_card(ctx: &TeamCtx, p: &ProviderView, can_test: bool, can_delete: bool) -> Markup {
 	let now = OffsetDateTime::now_utc();
-	html! {
-		li class="cn-card cn-card-flush ui-gp" {
-			div class="ui-gp-head" {
-				(tile())
-				div class="ui-row-main" {
-					h2 class="ui-row-name" { (p.name) }
-					p class="ui-row-sub" { (p.kind.label()) " · " (host_of(&p.base_url)) }
-				}
-				(state_mark(Status::Running, "Connected"))
-				(row_menu(p, can_test, can_delete, ctx.team.id))
+	gp_card(html! {
+		div class="ui-gp-head" {
+			(tile())
+			div class="ui-row-main" {
+				h2 class="ui-row-name" { (p.name) }
+				p class="ui-row-sub" { (p.kind.label()) " · " (host_of(&p.base_url)) }
 			}
-			div class="ui-gp-foot" {
-				span class="ui-gp-uses" { (used_by(ctx, p)) }
-				span class="ui-infra-note" { "Added " (relative_time(p.created_at, now)) }
-			}
+			(state_mark(Status::Running, "Connected"))
+			(row_menu(p, can_test, can_delete, ctx.team.id))
 		}
-	}
+		div class="ui-gp-foot" {
+			span class="ui-gp-uses" { (used_by(ctx, p)) }
+			span class="ui-infra-note" { "Added " (relative_time(p.created_at, now)) }
+		}
+	})
 }
 
 /// The name of the service a kind connects to.
@@ -199,27 +205,26 @@ fn service_name(kind: Kind) -> &'static str {
 }
 
 /// A kind nothing is connected to yet, with the button that connects it.
-fn connect_card(kind: Kind, dialog: &str, sub: &str) -> Markup {
-	html! {
-		li class="cn-card cn-card-flush ui-gp" {
-			div class="ui-gp-head" {
-				(tile())
-				div class="ui-row-main" {
-					h2 class="ui-row-name" { (service_name(kind)) }
-					p class="ui-row-sub" { (sub) }
-				}
-			}
-			div class="ui-gp-foot" {
-				span class="ui-infra-note" { "Not connected" }
-				(dialogs::open_button(dialog, &button_class(Variant::Outline, Size::Sm), &html! {
-					"Connect" span class="ui-visually-hidden" { " " (service_name(kind)) }
-				}))
+fn connect_card(kind: Kind, dialog: Id<'static>, sub: &str) -> Markup {
+	gp_card(html! {
+		div class="ui-gp-head" {
+			(tile())
+			div class="ui-row-main" {
+				h2 class="ui-row-name" { (service_name(kind)) }
+				p class="ui-row-sub" { (sub) }
 			}
 		}
-	}
+		div class="ui-gp-foot" {
+			span class="ui-infra-note" { "Not connected" }
+			(Button::new("Connect")
+				.size(Size::Small)
+				.trailing(html! { span class="ui-visually-hidden" { " " (service_name(kind)) } })
+				.opens(dialog))
+		}
+	})
 }
 
-const KINDS: [(Kind, &str, &str); 4] = [
+const KINDS: [(Kind, Id<'static>, &str); 4] = [
 	(Kind::GithubApp, dialogs::GITHUB, "GitHub App"),
 	(Kind::Gitlab, dialogs::GITLAB, "gitlab.com or self-managed"),
 	(Kind::Gitea, dialogs::GITEA, "Gitea or Forgejo"),
@@ -228,43 +233,39 @@ const KINDS: [(Kind, &str, &str); 4] = [
 
 /// A repository by its address needs no provider: it is a choice when creating an application.
 fn any_url_card(ctx: &TeamCtx) -> Markup {
-	html! {
-		li class="cn-card cn-card-flush ui-gp" {
-			div class="ui-gp-head" {
-				(tile())
-				div class="ui-row-main" {
-					h2 class="ui-row-name" { "Any git URL" }
-					p class="ui-row-sub" { "HTTPS, or SSH with a deploy key" }
-				}
-			}
-			div class="ui-gp-foot" {
-				span class="ui-infra-note" { "No connection needed" }
-				a class=(button_class(Variant::Outline, Size::Sm)) href={ "/teams/" (ctx.team.id) "/projects" } {
-					"Add" span class="ui-visually-hidden" { " an application from a git URL" }
-				}
+	gp_card(html! {
+		div class="ui-gp-head" {
+			(tile())
+			div class="ui-row-main" {
+				h2 class="ui-row-name" { "Any git URL" }
+				p class="ui-row-sub" { "HTTPS, or SSH with a deploy key" }
 			}
 		}
-	}
+		div class="ui-gp-foot" {
+			span class="ui-infra-note" { "No connection needed" }
+			(Button::link("Add", &format!("/teams/{}/projects", ctx.team.id))
+				.size(Size::Small)
+				.trailing(html! { span class="ui-visually-hidden" { " an application from a git URL" } }))
+		}
+	})
 }
 
 /// The header's menu: connect one more of any kind.
 fn add_menu() -> Markup {
-	html! {
-		(dropdown_menu(
-			"add-provider-menu",
-			&button_class(Variant::Default, Size::Md),
-			"Add provider",
-			&html! { (icon("plus")) "Add provider" },
-			&html! {
-				@for (kind, dialog, _) in KINDS {
-					button type="button" class=(MENU_ITEM) command="show-modal" commandfor=(dialog)
-						aria-haspopup="dialog" "data-on:click"={ "el.commandForElement || document.getElementById('" (dialog) "').showModal()" } {
-						(service_name(kind))
-					}
-				}
-			},
-		))
+	let mut menu =
+		Menu::new(Id::new("add-provider-menu"), Label("Add provider")).class("cn-button-primary");
+	for (kind, dialog, _) in KINDS {
+		let open = format!(
+			"el.commandForElement || document.getElementById('{}').showModal()",
+			dialog.as_str()
+		);
+		menu = menu.item(
+			Item::button(service_name(kind))
+				.opens(dialog)
+				.attr("data-on:click", open),
+		);
 	}
+	menu.render()
 }
 
 /// The repositories the applications clone through a provider, one row each.
@@ -296,12 +297,12 @@ fn repositories(ctx: &TeamCtx, providers: &[ProviderView]) -> Markup {
 		.collect();
 	html! {
 		@if !rows.is_empty() {
-			section class="cn-card cn-card-flush" aria-labelledby="repos-title" {
-				div class="cn-card-head" { h2 id="repos-title" class="cn-card-title" { "Repositories in use" } }
-				div class="cn-card-body" {
-					(table("repo-list", "Repositories in use", &["Repository", "Provider", "Apps"], &rows))
-				}
-			}
+			(Card::new()
+				.flush()
+				.title("Repositories in use")
+				.attr("role", "region")
+				.attr("aria-label", "Repositories in use")
+				.body(table("repo-list", "Repositories in use", &["Repository", "Provider", "Apps"], &rows)))
 		}
 	}
 }

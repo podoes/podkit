@@ -10,18 +10,22 @@ use std::time::{Duration, Instant};
 
 use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::Button;
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::SelectField;
+use chadcn_components::search_field::SearchField;
 use datastar::consts::ElementPatchMode;
 use futures_util::StreamExt;
 use futures_util::stream::{self, BoxStream};
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 use time::OffsetDateTime;
 use url::form_urlencoded;
 
-use crate::components::{
-	BUTTON_OUTLINE, CHECKBOX, INPUT, SELECT, chip, chip_group, icon, log_viewer,
-};
+use crate::components::{chip, chip_group, log_viewer};
 use crate::extract::TeamCtx;
 use crate::live::{Chunk, StoredLine, error_line, stored_log};
 use crate::{error, sse};
@@ -224,10 +228,6 @@ pub fn stream_url(team: TeamId) -> String {
 	format!("/teams/{team}/logs/stream")
 }
 
-fn select_option(value: &str, label: &str, selected: bool) -> Markup {
-	html! { option value=(value) selected[selected] { (label) } }
-}
-
 /// One chip per project and one for all of them; a picked resource marks its project.
 fn project_chips(panel: &Panel<'_>, p: &Params) -> Markup {
 	let mut projects: Vec<&str> = panel.sources.iter().map(|s| s.project.as_str()).collect();
@@ -263,60 +263,88 @@ pub fn panel(panel: &Panel<'_>, params: &Params) -> Markup {
 		}
 	};
 	let stream = p.href(&stream_url(panel.team), &[]);
+	let body = html! {
+		(search_form(panel, &p))
+		div class="ui-logs-chips" {
+			@if team_wide { (project_chips(panel, &p)) }
+			(chip_group("Level", &levels))
+		}
+	};
 	html! {
 		div class="flex flex-col gap-4" {
-			search class="cn-card cn-card-flush ui-logs-card" {
-				form class="ui-logs-form" method="get" action=(panel.action) aria-label="Search the stored logs" {
-					@for (k, v) in &panel.keep { input type="hidden" name=(k) value=(v); }
-					input type="hidden" name="level" value=(p.level());
-					@if !p.project.is_empty() { input type="hidden" name="project" value=(p.project); }
-					@if let Some(dep) = p.dep { input type="hidden" name="dep" value=(dep); }
-					// The team page starts the tail from its head.
-					@if team_wide && p.tails() { input type="hidden" name="tail" value="1"; }
-					div class="ui-field-icon ui-logs-q" {
-						(icon("search"))
-						input class=(INPUT) type="search" name="q" value=(p.q) maxlength="500" autocomplete="off" aria-label="Text"
-							autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="error, a request id, a pattern";
-					}
-					@if team_wide {
-						div class="ui-logs-pick" {
-							select class=(SELECT) name="r" aria-label="Resource" "data-on:change"=(SUBMIT) {
-								button { selectedcontent {} }
-								(select_option("", "All resources", p.r.is_empty()))
-								@for source in panel.sources {
-									(select_option(&source.service, &format!("{} ({})", source.title(), source.kind.label()), source.service == p.r))
-								}
-							}
-						}
-					}
-					div class="ui-logs-range" {
-						select class=(SELECT) name="range" aria-label="Range" "data-on:change"=(SUBMIT) {
-							button { selectedcontent {} }
-							@for (word, label, _) in RANGES {
-								(select_option(word, label, word == p.range()))
-							}
-						}
-					}
-					button type="submit" class=(BUTTON_OUTLINE) { "Search" }
-					div class="ui-logs-checks" {
-						div class="ui-check" {
-							input id="logs-regex" type="checkbox" class=(CHECKBOX) name="regex" value="1" checked[p.is_regex()];
-							label for="logs-regex" class="cursor-pointer" { "Regular expression" }
-						}
-						@if !team_wide {
-							div class="ui-check" {
-								input id="logs-tail" type="checkbox" class=(CHECKBOX) name="tail" value="1" checked[p.tails()];
-								label for="logs-tail" class="cursor-pointer" { "Live tail" }
-							}
-						}
-					}
-				}
-				div class="ui-logs-chips" {
-					@if team_wide { (project_chips(panel, &p)) }
-					(chip_group("Level", &levels))
+			search { (Card::new().flush().class("ui-logs-card").body(body)) }
+			(log_viewer(LOG_ID, "Stored logs", &stream))
+		}
+	}
+}
+
+fn resource_field(sources: &[Source], picked: &str) -> Markup {
+	let names: Vec<String> = sources
+		.iter()
+		.map(|s| format!("{} ({})", s.title(), s.kind.label()))
+		.collect();
+	sources
+		.iter()
+		.zip(&names)
+		.fold(
+			SelectField::new(Label("Resource"), "r")
+				.option("", "All resources")
+				.attr("data-on:change", SUBMIT),
+			|select, (source, name)| select.option(&source.service, name),
+		)
+		.selected(picked)
+		.render()
+}
+
+fn range_field(picked: &str) -> Markup {
+	RANGES
+		.iter()
+		.fold(
+			SelectField::new(Label("Range"), "range").attr("data-on:change", SUBMIT),
+			|select, (word, label, _)| select.option(word, label),
+		)
+		.selected(picked)
+		.render()
+}
+
+/// The search as a plain `GET` form: it works without script and its address can be shared.
+fn search_form(panel: &Panel<'_>, p: &Params) -> Markup {
+	let team_wide = panel.fixed.is_none();
+	html! {
+		form class="ui-logs-form" method="get" action=(panel.action) aria-label="Search the stored logs" {
+			@for (k, v) in &panel.keep { input type="hidden" name=(k) value=(v); }
+			input type="hidden" name="level" value=(p.level());
+			@if !p.project.is_empty() { input type="hidden" name="project" value=(p.project); }
+			@if let Some(dep) = p.dep { input type="hidden" name="dep" value=(dep); }
+			// The team page starts the tail from its head.
+			@if team_wide && p.tails() { input type="hidden" name="tail" value="1"; }
+			div class="ui-logs-q" {
+				(SearchField::new(Label("Text"), "q")
+					.value(&p.q)
+					.placeholder("error, a request id, a pattern")
+					.attr("maxlength", 500)
+					.attr("autocomplete", "off")
+					.attr("autocapitalize", "none")
+					.attr("autocorrect", "off")
+					.attr("spellcheck", "false"))
+			}
+			@if team_wide {
+				div class="ui-logs-pick" { (resource_field(panel.sources, &p.r)) }
+			}
+			div class="ui-logs-range" { (range_field(p.range())) }
+			(Button::new("Search").submit())
+			div class="ui-logs-checks" {
+				(Checkbox::new(Label("Regular expression"), "regex")
+					.id("logs-regex")
+					.value("1")
+					.checked(p.is_regex()))
+				@if !team_wide {
+					(Checkbox::new(Label("Live tail"), "tail")
+						.id("logs-tail")
+						.value("1")
+						.checked(p.tails()))
 				}
 			}
-			(log_viewer(LOG_ID, "Stored logs", &stream))
 		}
 	}
 }

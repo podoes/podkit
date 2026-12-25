@@ -5,7 +5,9 @@
 //! Each source is read only when the viewer may read it: deployments need `read application`
 //! and `read deployment`, the log needs `read audit`. With neither there is no panel.
 
-use maud::{Markup, html};
+use chadcn::Attributes;
+use chadcn_components::card::Card;
+use maud::{Markup, Render, html};
 use time::OffsetDateTime;
 
 use super::cards::relative_time;
@@ -193,8 +195,7 @@ pub fn panel(
 	link: Option<&(&str, String)>,
 	week: Option<&str>,
 ) -> Markup {
-	html! {
-		aside id="env-activity" class="cn-card cn-card-flush ui-res-activity" aria-labelledby="env-activity-h" {
+	let body = html! {
 			div class="ui-res-act-h" {
 				h2 id="env-activity-h" class="cn-card-title" { "Activity" }
 				@if let Some(week) = week { p class="ui-res-act-week" { (week) } }
@@ -232,8 +233,15 @@ pub fn panel(
 					}
 				}
 			}
-		}
-	}
+	};
+	Card::new()
+		.flush()
+		.class("ui-res-activity")
+		.attr("id", "env-activity")
+		.attr("role", "complementary")
+		.attr("aria-labelledby", "env-activity-h")
+		.body(body)
+		.render()
 }
 
 /// The panel for `view`, reading what the viewer may read; `None` when they may read

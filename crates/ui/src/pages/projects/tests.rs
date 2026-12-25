@@ -131,7 +131,7 @@ async fn the_grid_shows_projects_with_counts_logos_and_the_forms(db: PgPool) {
 	assert_contains(&body, "Web shop");
 	assert_contains(&body, "web-shop");
 	assert_contains(&body, "ui-proj-envs");
-	assert_contains(&body, ">production</li>");
+	assert_contains(&body, ">production</span></li>");
 	assert_contains(&body, "Never deployed");
 	assert_contains(&body, "No resources yet");
 	assert_contains(

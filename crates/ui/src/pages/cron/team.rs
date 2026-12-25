@@ -4,10 +4,11 @@ use axum::Router;
 use axum::extract::State;
 use axum::response::Response;
 use axum::routing::get;
+use chadcn_components::card::Card;
 use maud::{Markup, html};
 
 use super::task_table;
-use crate::components::{card, card_content, card_section, empty_state};
+use crate::components::empty_state;
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::Page;
@@ -33,10 +34,10 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					None,
 				))
 			} @else {
-				(card(&html! {
-					(card_section("Jobs", None, None))
-					(card_content(&task_table(&ctx, "team-cron-table", "Scheduled jobs of this team", tasks.iter().map(|t| (&t.view, Some(t.project.as_str()))))))
-				}))
+				(Card::new()
+					.flush()
+					.title("Jobs")
+					.body(task_table(&ctx, "team-cron-table", "Scheduled jobs of this team", tasks.iter().map(|t| (&t.view, Some(t.project.as_str()))))))
 			}
 	};
 	Ok(Page::new("Scheduled jobs")

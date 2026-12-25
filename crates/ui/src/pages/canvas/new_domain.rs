@@ -2,12 +2,13 @@
 
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
+use chadcn::{Attributes, Label};
+use chadcn_components::field::SelectField;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::components::{LABEL, SELECT};
 use crate::extract::TeamCtx;
 use crate::pages::apps::domains::{DomainSignals, add_domain_dialog, create_from};
 use crate::sse::js_string;
@@ -55,16 +56,19 @@ pub async fn markup(
 		tunnel = tunnel || cloudflare::tunnel_of(&s.db, server).await?.is_some();
 	}
 	let add = format!("evt.preventDefault(); @post({})", js_string(post));
-	let first = html! {
-		label class=(LABEL) {
-			"Application"
-			select class=(SELECT) required "data-bind:domain_app" {
-				button { selectedcontent {} }
-				option value="" { "Choose an application" }
-				@for n in apps(graph) { option value=(n.key.id) { (n.name) } }
-			}
-		}
-	};
+	let choices: Vec<(String, &str)> = apps(graph)
+		.map(|n| (n.key.id.to_string(), n.name.as_str()))
+		.collect();
+	let first = choices
+		.iter()
+		.fold(
+			SelectField::new(Label("Application"), "domain_app")
+				.required()
+				.option("", "Choose an application")
+				.flag("data-bind:domain_app"),
+			|select, (value, name)| select.option(value, name),
+		)
+		.render();
 	Ok(add_domain_dialog(
 		ctx.team.id,
 		&providers,

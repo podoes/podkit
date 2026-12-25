@@ -4,13 +4,14 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::routing::get;
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::icon;
 use maud::{Markup, html};
 use serde::Deserialize;
 
 use super::{new_url, task_table};
-use crate::components::{
-	Size, Variant, button_class, card, card_content, card_section, empty_state, icon,
-};
+use crate::components::{empty_state, glyph};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{Page, crumbs};
@@ -50,28 +51,36 @@ pub fn tab_card(
 		Kind::Exec,
 		Some(app.id),
 	);
+	let list = if tasks.is_empty() {
+		empty_state(
+			"clock",
+			"No scheduled commands.",
+			Some(if can_create {
+				"Add one to run a command in this app every hour, night or minute."
+			} else {
+				"Ask someone who can manage scheduled tasks to add one."
+			}),
+			None,
+		)
+	} else {
+		html! {
+			div class="ui-card-table" {
+				(task_table(ctx, "app-cron-table", "Scheduled commands of this application", tasks.iter().map(|t| (t, None))))
+			}
+		}
+	};
 	html! {
 		div id="cron-tab" class="flex flex-col gap-6" {
 			@if can_create {
 				div class="ui-page-actions" {
-					a href=(new) class=(button_class(Variant::Default, Size::Md)) { (icon("plus")) "Add a task" }
+					(Button::link("Add a task", &new).variant(Variant::Primary).icon(icon::PLUS))
 				}
 			}
-			(card(&html! {
-				(card_section("Scheduled commands", Some("Commands run inside this app's container on a schedule, for example php artisan schedule:run."), None))
-				@if tasks.is_empty() {
-					(card_content(&empty_state(
-						"clock",
-						"No scheduled commands.",
-						Some(if can_create { "Add one to run a command in this app every hour, night or minute." } else { "Ask someone who can manage scheduled tasks to add one." }),
-						None,
-					)))
-				} @else {
-					div class="ui-card-table" {
-						(task_table(ctx, "app-cron-table", "Scheduled commands of this application", tasks.iter().map(|t| (t, None))))
-					}
-				}
-			}))
+			(Card::new()
+				.flush()
+				.title("Scheduled commands")
+				.description("Commands run inside this app's container on a schedule, for example php artisan schedule:run.")
+				.body(list))
 		}
 	}
 }
@@ -101,12 +110,11 @@ async fn list_page(
 	};
 	let actions = html! {
 		@if can_create && let Some(env) = env {
-			a href=(new_url(ctx.team.id, project.id, env, Kind::Container, None)) class=(button_class(Variant::Outline, Size::Md)) {
-				(icon("box")) "One-shot container"
-			}
-			a href=(new_url(ctx.team.id, project.id, env, Kind::Exec, None)) class=(button_class(Variant::Default, Size::Md)) {
-				(icon("plus")) "Command in an app"
-			}
+			(Button::link("One-shot container", &new_url(ctx.team.id, project.id, env, Kind::Container, None))
+				.icon(glyph("box")))
+			(Button::link("Command in an app", &new_url(ctx.team.id, project.id, env, Kind::Exec, None))
+				.variant(Variant::Primary)
+				.icon(icon::PLUS))
 		}
 	};
 	let body = html! {
@@ -118,7 +126,7 @@ async fn list_page(
 					None,
 				))
 			} @else {
-				(card(&card_content(&task_table(&ctx, "cron-table", "Scheduled tasks of this project", tasks.iter().map(|t| (t, None))))))
+				(Card::new().flush().body(task_table(&ctx, "cron-table", "Scheduled tasks of this project", tasks.iter().map(|t| (t, None)))))
 			}
 	};
 	Ok(Page::new("Scheduled tasks")

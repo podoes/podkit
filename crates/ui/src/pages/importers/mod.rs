@@ -13,17 +13,22 @@ use axum::Router;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, InputKind, PasswordField, SelectField};
+use chadcn_components::icon as icons;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::iac::plan_view;
 use super::settings::{settings_body, settings_crumbs};
-use crate::components::{
-	BUTTON, CHECKBOX, INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class, card,
-	card_content, card_section, dialog, icon, logo,
-};
+use crate::act;
+use crate::components::{LogoSize, logo, radio_card, radio_cards};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::sse::js_string;
@@ -40,7 +45,7 @@ use podkit_core::state::AppState;
 mod tests;
 mod view;
 
-const DIALOG: &str = "import-apply";
+const DIALOG: Id<'static> = Id::new("import-apply");
 const TITLE: &str = "Import";
 
 pub fn router() -> Router<AppState> {
@@ -88,23 +93,26 @@ fn blurb(source: Source) -> &'static str {
 }
 
 fn start_card(mark: &Markup, title: &str, hint: &str, start: &Markup) -> Markup {
-	html! {
-		li class="cn-card cn-card-flush ui-import-card" {
-			(mark)
-			div {
-				h2 { (title) }
-				p { (hint) }
-			}
-			(start)
+	let body = html! {
+		(mark)
+		div {
+			h2 { (title) }
+			p { (hint) }
 		}
-	}
+		(start)
+	};
+	html! { li { (Card::new().flush().class("ui-import-card").body(body)) } }
 }
 
 /// One card per place to bring things from. A platform's card picks it in the form below and
 /// puts the keyboard in the address field.
 fn sources(ctx: &TeamCtx, ready: bool) -> Markup {
-	let start = button_class(Variant::Outline, Size::Md);
 	let projects = format!("/teams/{}/projects", ctx.team.id);
+	let start = |from: &str, href: &str| {
+		Button::link("Start", href)
+			.attr("aria-label", format_args!("Start with {from}"))
+			.render()
+	};
 	html! {
 		ul class="ui-import-cards" aria-label="Import from" {
 			@for source in Source::ALL {
@@ -112,128 +120,119 @@ fn sources(ctx: &TeamCtx, ready: bool) -> Markup {
 					"$imp_source = '{}'; const f = document.getElementById('imp-url'); f?.scrollIntoView({{ block: 'center' }}); f?.focus()",
 					source.as_str()
 				);
-				(start_card(&logo(source.as_str(), LogoSize::Md), source.label(), blurb(source), &html! {
-					button type="button" class=(start) disabled[!ready] aria-label={ "Start with " (source.label()) } "data-on:click"=(pick) { "Start" }
-				}))
+				(start_card(&logo(source.as_str(), LogoSize::Md), source.label(), blurb(source), &Button::new("Start")
+					.disabled(!ready)
+					.attr("aria-label", format_args!("Start with {}", source.label()))
+					.attr("data-on:click", &pick)
+					.render()))
 			}
-			(start_card(&logo("Compose", LogoSize::Md), "Compose file", "Paste it into a project", &html! {
-				a class=(start) href=(projects) aria-label="Start with a Compose file" { "Start" }
-			}))
-			(start_card(&logo("podkit", LogoSize::Md), "podkit export", "A podkit.toml from another podkit", &html! {
-				a class=(start) href={ "/teams/" (ctx.team.id) "/import" } aria-label="Start with a podkit export" { "Start" }
-			}))
+			(start_card(&logo("Compose", LogoSize::Md), "Compose file", "Paste it into a project",
+				&start("a Compose file", &projects)))
+			(start_card(&logo("podkit", LogoSize::Md), "podkit export", "A podkit.toml from another podkit",
+				&start("a podkit export", &format!("/teams/{}/import", ctx.team.id))))
 		}
 	}
 }
 
 /// Which platform the form reads, under the cards.
 fn source_picker() -> Markup {
-	html! {
-		fieldset class="ui-choice-grid" {
-			legend class="ui-visually-hidden" { "Import from" }
+	radio_cards(
+		"Import from",
+		&html! {
 			@for source in Source::ALL {
-				label class="ui-choice" {
-					input type="radio" name="source" value=(source.as_str()) "data-bind:imp_source";
-					span class="text-sm font-medium" { (source.label()) }
-				}
+				(radio_card("source", source.as_str(), source.label(), None, false, Some("imp_source")))
 			}
-		}
-	}
+		},
+	)
 }
 
 /// The help under the credential: what to make on each platform, shown for the one picked.
 fn credential_help() -> Markup {
 	let line = |source: Source, text: &str| {
 		html! {
-			span class="cn-help" "data-show"=(format!("$imp_source == '{}'", source.as_str())) style="display: none" {
+			span "data-show"=(format!("$imp_source == '{}'", source.as_str())) style="display: none" {
 				(text)
 			}
 		}
 	};
 	html! {
-		span id="imp-token-help" class="cn-help" {
-			(line(Source::Coolify, "A token with the read and read:sensitive abilities; without read:sensitive the variables come over without values."))
-			(line(Source::Dokploy, "An API key from the profile page of a user who can read the projects."))
-			(line(Source::Caprover, "The dashboard password. It is used to log in once; podkit only reads."))
-			span class="cn-help" { " It is used for this read only and is never stored." }
-		}
+		(line(Source::Coolify, "A token with the read and read:sensitive abilities; without read:sensitive the variables come over without values."))
+		(line(Source::Dokploy, "An API key from the profile page of a user who can read the projects."))
+		(line(Source::Caprover, "The dashboard password. It is used to log in once; podkit only reads."))
+		span { " It is used for this read only and is never stored." }
 	}
 }
 
 fn form(servers: &[(String, String)]) -> Markup {
+	let server = servers.iter().fold(
+		SelectField::new(Label("Put everything on"), "server")
+			.id("imp-server")
+			.required()
+			.help(
+				"The server the applications and databases run on. Move them later if you need to.",
+			)
+			.flag("data-bind:imp_server"),
+		|select, (name, _)| select.option(name, name),
+	);
 	html! {
 		(source_picker())
-		div class="cn-field" {
-			label for="imp-url" class=(LABEL) { "Address" }
-			input id="imp-url" name="url" class=(INPUT) type="url" required inputmode="url"
-				autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
-				placeholder="https://coolify.example.com" aria-describedby="imp-url-help"
-				"data-bind:imp_url";
-			span id="imp-url-help" class="cn-help" { "Where you open the platform in a browser." }
-		}
-		div class="cn-field" {
-			label for="imp-token" class=(LABEL) { "Credential" }
-			input id="imp-token" name="token" class=(INPUT) type="password" required
-				autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
-				aria-describedby="imp-token-help" "data-bind:imp_token";
-			(credential_help())
-		}
-		div class="cn-field" {
-			label for="imp-server" class=(LABEL) { "Put everything on" }
-			div class="cn-select" {
-				select id="imp-server" name="server" class=(SELECT) required aria-describedby="imp-server-help"
-					"data-bind:imp_server" {
-					button { selectedcontent {} }
-					@for (name, _) in servers { option value=(name) { (name) } }
-				}
-				(icon("chevron-down"))
-			}
-			span id="imp-server-help" class="cn-help" {
-				"The server the applications and databases run on. Move them later if you need to."
-			}
-		}
+		(Input::new(Label("Address"), "url")
+			.id("imp-url")
+			.kind(InputKind::Url)
+			.required()
+			.autocomplete("off")
+			.placeholder("https://coolify.example.com")
+			.help("Where you open the platform in a browser.")
+			.attr("inputmode", "url")
+			.attr("autocapitalize", "none")
+			.attr("autocorrect", "off")
+			.attr("spellcheck", "false")
+			.flag("data-bind:imp_url"))
+		(PasswordField::new(Label("Credential"), "token")
+			.id("imp-token")
+			.new_password()
+			.required()
+			.help(credential_help())
+			.attr("autocapitalize", "none")
+			.attr("autocorrect", "off")
+			.attr("spellcheck", "false")
+			.flag("data-bind:imp_token"))
+		(server)
 	}
 }
 
 fn apply_button() -> Markup {
-	html! {
-		button type="button" class=(BUTTON) command="show-modal" commandfor=(DIALOG)
-			aria-haspopup="dialog"
-			"data-on:click"=(format!("el.commandForElement || document.getElementById({}).showModal()", js_string(DIALOG))) {
-			(icon("check")) "Import\u{2026}"
-		}
-	}
+	Button::new("Import\u{2026}")
+		.variant(Variant::Primary)
+		.icon(icons::CHECK)
+		.opens(DIALOG)
+		.render()
 }
 
 fn apply_dialog(post_to: &str) -> Markup {
-	let post = format!("@post({})", js_string(post_to));
-	dialog(
-		DIALOG,
-		"Import into this team?",
-		Some("What the plan shows is made; nothing on the source is changed."),
-		&html! {
+	Dialog::new(DIALOG, "Import into this team?")
+		.description("What the plan shows is made; nothing on the source is changed.")
+		.body(html! {
 			div class="flex flex-col gap-3" {
 				p class="text-sm" {
 					"Variables are stored encrypted, like the ones you type in. Databases start empty: dump the data on the source and restore it here."
 				}
-				div class="ui-check" {
-					input id="imp-deploy" name="deploy" type="checkbox" class=(CHECKBOX) aria-describedby="imp-deploy-help"
-						"data-bind:imp_deploy";
-					label for="imp-deploy" class="cursor-pointer" { "Deploy after importing" }
-				}
-				p id="imp-deploy-help" class="cn-help pl-6" {
-					"Queue a deploy of every application and stack that is made. Leave it off to look first."
-				}
+				(Checkbox::new(Label("Deploy after importing"), "deploy")
+					.id("imp-deploy")
+					.help("Queue a deploy of every application and stack that is made. Leave it off to look first.")
+					.flag("data-bind:imp_deploy"))
 			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Not yet" }
-			}
-			button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post)
-				data-busy-label="Importing\u{2026}" "data-indicator:_applying" "data-attr:disabled"="$_applying" { "Import" }
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Not yet").closes(DIALOG).flag("autofocus"))
+			(Button::new("Import")
+				.variant(Variant::Primary)
+				.attr("data-on:click", act::post(post_to))
+				.attr("data-busy-label", "Importing\u{2026}")
+				.flag("data-indicator:_applying")
+				.attr("data-attr:disabled", "$_applying"))
+		})
+		.render()
 }
 
 fn signals(first_server: &str) -> String {
@@ -263,20 +262,15 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 		.map_err(|e| error::page(&ctx, &e))?;
 	let first = servers.first().map(|(n, _)| n.as_str()).unwrap_or_default();
 	let base = format!("/teams/{}/settings/import", ctx.team.id);
-	let plan_post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/plan"))
-	);
+	let plan_post = act::submit(&format!("{base}/plan"));
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(signals(first)) {
 			(sources(&ctx, !servers.is_empty()))
-			(card(&html! {
-				(card_section(
-					"Import from another platform",
-					Some("podkit reads the instance, shows what it would make and what it cannot, then imports. The source is only read."),
-					None,
-				))
-				(card_content(&html! {
+			(Card::new()
+				.flush()
+				.title("Import from another platform")
+				.description("podkit reads the instance, shows what it would make and what it cannot, then imports. The source is only read.")
+				.body(html! {
 					@if servers.is_empty() {
 						p class="text-sm" { "No server is ready yet. Add one under Servers, or wait until it answers." }
 					} @else {
@@ -284,14 +278,16 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 							(form(&servers))
 							(form_error())
 							div class="flex justify-end" {
-								button type="submit" class=(BUTTON) data-busy-label="Reading\u{2026}" "data-attr:disabled"="$_busy" {
-									(icon("upload")) "Read and plan"
-								}
+								(Button::new("Read and plan")
+									.variant(Variant::Primary)
+									.submit()
+									.icon(icons::UPLOAD)
+									.attr("data-busy-label", "Reading\u{2026}")
+									.attr("data-attr:disabled", "$_busy"))
 							}
 						}
 					}
 				}))
-			}))
 			(plan_view_empty())
 			(apply_dialog(&format!("{base}/apply")))
 		}
@@ -314,22 +310,18 @@ fn previewed(preview: &service::Preview) -> Markup {
 	let ok = !preview.has_issues() && preview.plans.iter().any(|p| !p.plan.changes.is_empty());
 	html! {
 		div id=(view::RESULT) aria-live="polite" class="flex flex-col gap-6" {
-			(card(&html! {
-				(card_section("What was read", None, None))
-				(card_content(&view::report(preview.source, &preview.report)))
-			}))
+			(Card::new().flush().title("What was read").body(view::report(preview.source, &preview.report)))
 			@if preview.plans.is_empty() {
-				(card(&html! {
-					(card_content(&html! { p class="text-sm" { "Nothing could be imported. The report above says why." } }))
-				}))
+				(Card::new().flush().body(html! { p class="text-sm" { "Nothing could be imported. The report above says why." } }))
 			} @else {
-				(card(&html! {
-					(card_section("What would be made", Some("Planned against this team. Nothing is made until you import."), None))
-					(card_content(&html! {
+				(Card::new()
+					.flush()
+					.title("What would be made")
+					.description("Planned against this team. Nothing is made until you import.")
+					.body(html! {
 						(plans)
 						@if ok { div class="ui-iac-foot" { (apply_button()) } }
 					}))
-				}))
 			}
 		}
 	}
@@ -408,7 +400,7 @@ fn closing(events: sse::Events) -> Response {
 	events
 		.and(sse::script(&format!(
 			"document.getElementById({})?.close()",
-			js_string(DIALOG)
+			js_string(DIALOG.as_str())
 		)))
 		.into_response()
 }

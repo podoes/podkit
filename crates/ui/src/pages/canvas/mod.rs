@@ -17,17 +17,18 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::icon as icons;
+use chadcn_components::menu::{Item, Menu};
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use self::popover::Mode;
 use self::view::{Cx, can_move, can_wire, panel, seen_of};
-use crate::components::{
-	MENU_ITEM, Size, Variant, button_class, dialog_open_button, dropdown_menu, empty_state, icon,
-	menu_label, menu_separator,
-};
+use crate::components::{empty_state, glyph, icon};
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
 use crate::pages::new_volume;
@@ -207,32 +208,34 @@ fn env_menu(
 		.iter()
 		.find(|e| e.slug == shown)
 		.map_or("All environments", |e| e.name.as_str());
-	let item = |slug: &str, label: &str| {
-		let current = slug == shown;
-		html! {
-			a href={ (url) "?env=" (slug) } class=(MENU_ITEM) aria-current=[current.then_some("page")] {
-				span class="ui-menu-grow" { (label) }
-				@if current { (icon("check")) }
-			}
+	let label = format!("Environment: {name}. Switch");
+	let mut entries: Vec<(&str, &str)> = environments
+		.iter()
+		.map(|e| (e.slug.as_str(), e.name.as_str()))
+		.collect();
+	let every = environments.len() > 1;
+	if every {
+		entries.push((ALL, "All environments"));
+	}
+	let hrefs: Vec<String> = entries
+		.iter()
+		.map(|(slug, _)| format!("{url}?env={slug}"))
+		.collect();
+	// The button draws the label it is given; its accessible name says what it does.
+	let mut menu = Menu::new(Id::new("canvas-env-menu"), Label(name))
+		.attr("aria-label", label)
+		.heading("Environments");
+	for (i, ((slug, text), href)) in entries.iter().zip(&hrefs).enumerate() {
+		if every && i == environments.len() {
+			menu = menu.separator();
 		}
-	};
-	dropdown_menu(
-		"canvas-env-menu",
-		&button_class(Variant::Outline, Size::Md),
-		&format!("Environment: {name}. Switch"),
-		&html! {
-			span { (name) }
-			(icon("chevron-down"))
-		},
-		&html! {
-			(menu_label("Environments"))
-			@for e in environments { (item(&e.slug, &e.name)) }
-			@if environments.len() > 1 {
-				(menu_separator())
-				(item(ALL, "All environments"))
-			}
-		},
-	)
+		let mut item = Item::link(text, href);
+		if *slug == shown {
+			item = item.icon(icons::CHECK).attr("aria-current", "page");
+		}
+		menu = menu.item(item);
+	}
+	menu.render()
 }
 
 impl Signals {
@@ -316,18 +319,14 @@ fn body(
 						a class="ui-range-link" href=(c.url("")) aria-current="true" { (icon("network")) "Canvas" }
 					}
 					@if new_volume {
-						(dialog_open_button(
-							new_volume::ID,
-							&button_class(Variant::Outline, Size::Md),
-							&html! { (icon("hard-drive")) "New volume" },
-						))
+						(Button::new("New volume")
+							.icon(glyph("hard-drive"))
+							.opens(Id::new(new_volume::ID)))
 					}
 					@if can_add_domain {
-						(dialog_open_button(
-							crate::pages::apps::domains::ADD,
-							&button_class(Variant::Outline, Size::Md),
-							&html! { (icon("globe")) "Add domain" },
-						))
+						(Button::new("Add domain")
+							.icon(glyph("globe"))
+							.opens(Id::new(crate::pages::apps::domains::ADD)))
 					}
 					// The empty state has its own create button: one main action per view.
 					@if !graph.nodes.is_empty() && picker::can_create_any(ctx) {
@@ -341,7 +340,9 @@ fn body(
 					"Nothing to connect yet",
 					Some("Resources in this environment show up here as a map. Drag from one to another to wire them together and inject the connection variables."),
 					Some(&html! {
-						a class=(button_class(Variant::Default, Size::Md)) href={ (back) "/create" } { (icon("plus")) span { "Create resource" } }
+						(Button::link("Create resource", &format!("{back}/create"))
+							.variant(Variant::Primary)
+							.icon(icons::PLUS))
 					}),
 				))
 			} @else {

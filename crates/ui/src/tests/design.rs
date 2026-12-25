@@ -6,13 +6,28 @@ use std::path::Path;
 /// here stays that way; the list grows until it names all of `pages`.
 const CONVERTED: &[&str] = &[
 	"apps",
+	"canvas",
+	"cron",
 	"domains",
+	"git_providers",
+	"iac",
+	"importers",
+	"in_env.rs",
+	"logs",
+	"mod.rs",
+	"notifications",
+	"presets",
+	"projects",
 	"quadlet.rs",
 	"registries",
+	"search",
 	"settings/appearance.rs",
 	"settings/policies.rs",
 	"settings/team.rs",
+	"shared_env.rs",
+	"templates",
 	"terminal.rs",
+	"uptime",
 ];
 
 /// What a converted folder has no use for: class constants, the helpers that only dress an

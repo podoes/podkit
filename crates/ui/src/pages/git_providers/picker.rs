@@ -4,10 +4,13 @@
 
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
-use maud::{Markup, html};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::field::{Input, InputKind, SelectField};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 
-use crate::components::{INPUT, LABEL, SELECT, Tone, icon};
+use crate::components::{Tone, badge, icon};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::sse::{self, js_string};
@@ -15,8 +18,6 @@ use podkit_core::git_providers::api::{Repo, RepoPage};
 use podkit_core::git_providers::service::{self, ProviderView};
 use podkit_core::ids::{GitProviderId, TeamId};
 use podkit_core::state::AppState;
-
-const HELP: &str = "text-xs font-normal text-muted-foreground";
 
 /// The id of the element the repository results replace.
 pub(in crate::pages) const RESULTS: &str = "repo-results";
@@ -48,24 +49,39 @@ pub(in crate::pages) fn provider_source_fields(team: TeamId, providers: &[Provid
 	}
 	let first_page = repos_expr(team, "1");
 	let on_provider = format!("$git_repo = ''; $_repo_q = ''; {first_page}");
+	let choices: Vec<(String, String)> = providers
+		.iter()
+		.map(|p| {
+			(
+				p.id.0.to_string(),
+				format!("{} \u{b7} {}", p.name, p.kind.label()),
+			)
+		})
+		.collect();
+	let provider = choices.iter().fold(
+		SelectField::new(Label("Git provider"), "git-provider")
+			.required()
+			.option("", "Choose a provider\u{2026}")
+			.flag("data-bind:git_provider_id")
+			.attr("data-on:change", &on_provider),
+		|select, (value, text)| select.option(value, text),
+	);
 	html! {
-		label class=(LABEL) {
-			"Git provider"
-			select class=(SELECT) required "data-bind:git_provider_id" "data-on:change"=(on_provider) {
-				button { selectedcontent {} }
-				option value="" { "Choose a provider\u{2026}" }
-				@for p in providers {
-					option value=(p.id.0) { (p.name) " \u{b7} " (p.kind.label()) }
-				}
-			}
-		}
+		(provider)
 		div class="flex flex-col gap-2" "data-show"="$git_provider_id !== ''" style="display: none" {
-			label class=(LABEL) "data-show"="$git_repo === ''" {
-				"Repository"
-				input class=(INPUT) type="search" autocomplete="off" spellcheck="false" autocapitalize="off"
-					placeholder="Search repositories\u{2026}" role="combobox" aria-controls=(RESULTS) aria-expanded="true"
-					"data-bind:_repo_q" "data-on:input__debounce.250ms"=(first_page);
-				span class=(HELP) { "The provider searches; podkit shows what its credentials can see." }
+			div "data-show"="$git_repo === ''" {
+				(Input::new(Label("Repository"), "repo-q")
+					.kind(InputKind::Search)
+					.autocomplete("off")
+					.placeholder("Search repositories\u{2026}")
+					.help("The provider searches; podkit shows what its credentials can see.")
+					.attr("spellcheck", "false")
+					.attr("autocapitalize", "off")
+					.attr("role", "combobox")
+					.attr("aria-controls", RESULTS)
+					.attr("aria-expanded", "true")
+					.flag("data-bind:_repo_q")
+					.attr("data-on:input__debounce.250ms", &first_page))
 			}
 			div id=(RESULTS) class="ui-repo-results" "data-show"="$git_repo === ''" {}
 			div class="flex flex-col gap-2" "data-show"="$git_repo !== ''" style="display: none" {
@@ -73,16 +89,23 @@ pub(in crate::pages) fn provider_source_fields(team: TeamId, providers: &[Provid
 				div class="ui-repo-chosen" {
 					(icon("git-branch"))
 					code class="font-mono break-all" "data-text"="$git_repo" {}
-					button type="button" class="ui-repo-change" "data-on:click"="$git_repo = ''; $_repo_q = ''" { "Change" }
+					(Button::new("Change")
+						.variant(Variant::Ghost)
+						.size(Size::Small)
+						.attr("data-on:click", "$git_repo = ''; $_repo_q = ''"))
 				}
 			}
 		}
-		label class=(LABEL) "data-show"="$git_repo !== ''" style="display: none" {
-			"Branch, tag or ref"
-			input class={ (INPUT) " font-mono" } type="text" list=(BRANCHES) placeholder="main" autocomplete="off"
-				spellcheck="false" "data-bind:git_ref";
+		div "data-show"="$git_repo !== ''" style="display: none" {
+			(Input::new(Label("Branch, tag or ref"), "git-ref")
+				.placeholder("main")
+				.autocomplete("off")
+				.help("Pick a branch from the list or type a tag. A push to this branch deploys the application.")
+				.class("font-mono")
+				.attr("list", BRANCHES)
+				.attr("spellcheck", "false")
+				.flag("data-bind:git_ref"))
 			datalist id=(BRANCHES) {}
-			span class=(HELP) { "Pick a branch from the list or type a tag. A push to this branch deploys the application." }
 		}
 	}
 }
@@ -106,10 +129,19 @@ fn repo_item(team: TeamId, repo: &Repo) -> Markup {
 		li {
 			button type="button" class="ui-repo-item" role="option" "data-on:click"=(pick) {
 				span class="ui-repo-name" { (repo.full_name) }
-				span class=(Tone::Neutral.badge_class()) { @if repo.private { "Private" } @else { "Public" } }
+				(badge(Tone::Neutral, if repo.private { "Private" } else { "Public" }))
 			}
 		}
 	}
+}
+
+fn pager(label: &str, off: bool, get: &str) -> Markup {
+	Button::new(label)
+		.variant(Variant::Ghost)
+		.size(Size::Small)
+		.disabled(off)
+		.attr("data-on:click", get)
+		.render()
 }
 
 /// The result list for one page, with previous and next when there are more.
@@ -125,11 +157,9 @@ pub(super) fn results(team: TeamId, page: u32, found: &RepoPage) -> Markup {
 			}
 			@if page > 1 || found.next_page.is_some() {
 				div class="ui-repo-pager" {
-					button type="button" class="ui-repo-change" disabled[page <= 1]
-						"data-on:click"=(repos_expr(team, &(page.saturating_sub(1)).to_string())) { "Previous" }
+					(pager("Previous", page <= 1, &repos_expr(team, &(page.saturating_sub(1)).to_string())))
 					span { "Page " (page) }
-					button type="button" class="ui-repo-change" disabled[found.next_page.is_none()]
-						"data-on:click"=(repos_expr(team, &(page + 1).to_string())) { "Next" }
+					(pager("Next", found.next_page.is_none(), &repos_expr(team, &(page + 1).to_string())))
 				}
 			}
 		}

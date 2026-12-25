@@ -6,14 +6,14 @@
 
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
-use maud::{Markup, html};
+use chadcn::Attributes;
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 
 use super::{Place, deploy, gallery};
-use crate::components::{
-	LogoSize, Priority, Size, Tone, Variant, badge, button_class, card, card_content, card_heading,
-	icon, image_logo, table,
-};
+use crate::components::{LogoSize, Priority, Tone, badge, glyph, icon, image_logo, table};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
@@ -41,11 +41,12 @@ fn web_link(url: Option<&str>) -> Option<&str> {
 }
 
 fn link_row(label: &str, url: &str) -> Markup {
-	html! {
-		a class=(button_class(Variant::Outline, Size::Sm)) href=(url) target="_blank" rel="noopener noreferrer" {
-			(label) (icon("external-link"))
-		}
-	}
+	Button::link(label, url)
+		.size(Size::Small)
+		.trailing(icon("external-link"))
+		.attr("target", "_blank")
+		.attr("rel", "noopener noreferrer")
+		.render()
 }
 
 fn services_card(l: &Loaded) -> Markup {
@@ -63,15 +64,17 @@ fn services_card(l: &Loaded) -> Markup {
 			]
 		})
 		.collect();
-	card(&html! {
-		(card_heading("Services", Some("What runs when you deploy it. Images come from public registries.")))
-		(card_content(&table(
+	Card::new()
+		.flush()
+		.title("Services")
+		.description("What runs when you deploy it. Images come from public registries.")
+		.body(table(
 			"tpl-services",
 			"Services of this template",
 			&["Service", "Image", "Reachable", "Keeps data"],
 			&rows,
-		)))
-	})
+		))
+		.render()
 }
 
 fn requirements_card(l: &Loaded) -> Markup {
@@ -82,9 +85,10 @@ fn requirements_card(l: &Loaded) -> Markup {
 		.filter(|s| s.domain_port.is_some())
 		.count();
 	let volumes = l.services.iter().any(|s| s.volumes);
-	card(&html! {
-		(card_heading("Requirements", None))
-		(card_content(&html! {
+	Card::new()
+		.flush()
+		.title("Requirements")
+		.body(html! {
 			ul class="flex flex-col gap-2 text-sm" {
 				li class="flex items-start gap-2" {
 					span class="mt-0.5 text-muted-foreground" { (icon("server")) }
@@ -127,8 +131,8 @@ fn requirements_card(l: &Loaded) -> Markup {
 					}
 				}
 			}
-		}))
-	})
+		})
+		.render()
 }
 
 fn variable_row(v: &VariableInfo) -> Markup {
@@ -172,9 +176,11 @@ fn variable_row(v: &VariableInfo) -> Markup {
 fn variables_card(vars: &[VariableInfo]) -> Markup {
 	let asked: Vec<&VariableInfo> = vars.iter().filter(|v| v.kind != "generated").collect();
 	let generated: Vec<&VariableInfo> = vars.iter().filter(|v| v.kind == "generated").collect();
-	card(&html! {
-		(card_heading("Variables", Some("What you can set when you deploy. The rest podkit makes for you.")))
-		(card_content(&html! {
+	Card::new()
+		.flush()
+		.title("Variables")
+		.description("What you can set when you deploy. The rest podkit makes for you.")
+		.body(html! {
 			@if vars.is_empty() {
 				p class="text-sm text-muted-foreground" { "Nothing to fill in. It deploys as it is." }
 			}
@@ -190,8 +196,8 @@ fn variables_card(vars: &[VariableInfo]) -> Markup {
 					@for v in &generated { (variable_row(v)) }
 				}
 			}
-		}))
-	})
+		})
+		.render()
 }
 
 fn can_deploy(ctx: &TeamCtx, l: &Loaded) -> bool {
@@ -262,11 +268,11 @@ async fn render(
 				&html! {
 					@if deployable {
 						div class="ui-app-actions" {
-							button type="button" class=(button_class(Variant::Default, Size::Md))
-								command="show-modal" commandfor=(deploy::DIALOG_ID) aria-haspopup="dialog"
-								"data-on:click"="el.commandForElement || document.getElementById('tpl-deploy').showModal()" {
-								(icon("rocket")) "Deploy"
-							}
+							(Button::new("Deploy")
+								.variant(Variant::Primary)
+								.icon(glyph("rocket"))
+								.opens(deploy::DIALOG_ID)
+								.attr("data-on:click", "el.commandForElement || document.getElementById('tpl-deploy').showModal()"))
 						}
 					}
 				},
@@ -302,14 +308,15 @@ async fn render(
 			(services_card(l))
 			(requirements_card(l))
 			@if !l.warnings.is_empty() {
-				(card(&html! {
-					(card_heading("Notes on this template", Some("podkit adjusts or ignores these compose settings when it deploys it.")))
-					(card_content(&html! {
+				(Card::new()
+					.flush()
+					.title("Notes on this template")
+					.description("podkit adjusts or ignores these compose settings when it deploys it.")
+					.body(html! {
 						ul class="flex list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground" {
 							@for w in &l.warnings { li { (w) } }
 						}
 					}))
-				}))
 			}
 			@if let Some(dialog) = &dialog { (dialog) }
 			@if open {

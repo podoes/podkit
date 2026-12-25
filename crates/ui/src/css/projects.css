@@ -113,8 +113,12 @@
 .ui-cv-batch-report dd { margin: 0; overflow-wrap: anywhere; }
 .ui-cv-batch-report dt { color: var(--muted-foreground); }
 .ui-cv-batch-err { font-size: var(--fs-sm); color: var(--destructive); }
-.ui-cv-var { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--s-3); }
-.ui-cv-var > label { overflow-wrap: anywhere; }
+.ui-cv-var { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--s-3); }
+.ui-cv-var .cn-toggle-text { overflow-wrap: anywhere; }
+/* The row's checkbox says which variable it is: the field's own label is for a screen reader. */
+.ui-cv-var [data-ui="input"] > label,
+/* A filter's select says what it is by what is picked; its label is for a screen reader. */
+:is(.ui-proj-sort, .ui-res-type, .ui-logs-pick, .ui-logs-range) > [data-ui="select"] > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ui-ext-row { display: grid; grid-template-columns: minmax(0, 1fr) 9rem minmax(0, 1.5fr); grid-auto-flow: column; grid-auto-columns: max-content; gap: var(--s-2); }
 @media (max-width: 760px) { .ui-ext-row { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; } }
 
@@ -184,3 +188,14 @@ a.ui-cv-conn-n:hover { text-decoration: underline; }
 /* The network a node is on, on its top edge: a moved node may lie over another frame. */
 .ui-cv-tag { position: absolute; inset-block-start: -0.55rem; inset-inline-end: var(--s-4); max-inline-size: 60%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 var(--s-2); border: var(--bw) solid var(--border-strong); border-radius: var(--r-sm); background-color: var(--card); color: var(--muted-foreground); font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 1rem; }
 [data-lod="overview"] .ui-cv-tag { display: none; }
+
+/* Cards whose own class lays out their parts: the body wrapper takes no part in it. */
+.cn-card-flush:is(.ui-proj, .ui-attn, .ui-res-chart, .ui-res-mem, .ui-res-activity, .ui-res-panel, .ui-up, .ui-gp, .ui-import-card, .ui-logs-card) > .cn-card-body { display: contents; }
+/* A list item holding a card: the card takes the row's height. */
+.ui-gp-grid > li, .ui-import-cards > li { display: grid; }
+
+/* The wide dialog is a bottom sheet on a phone like the others, not a card short of one edge. */
+@media (max-width: 760px) { .cn-dialog.ui-dialog-wide { width: 100%; } }
+
+/* The list sets only the width of the line under its heading; chadcn's table brings no colour. */
+.ui-cv-list section > .cn-table { border-color: var(--border); }

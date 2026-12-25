@@ -7,7 +7,7 @@
 use crate::fmt;
 use maud::{Markup, html};
 
-use crate::components::Tone;
+use crate::components::{Tone, badge, table};
 use podkit_core::importers::{Counts, Level, Note, Parity, Report, Source};
 
 pub const RESULT: &str = "import-result";
@@ -58,30 +58,26 @@ fn counts(c: &Counts) -> Markup {
 
 /// Per kind of object: imported, left out, and settings without a field; the score above it.
 fn parity(score: usize, rows: &[Parity]) -> Markup {
+	let cells: Vec<Vec<Markup>> = rows
+		.iter()
+		.map(|p| {
+			vec![
+				html! { (p.kind.label()) },
+				html! { (p.mapped) },
+				html! { (p.skipped) },
+				html! { (p.unsupported) },
+			]
+		})
+		.collect();
 	html! {
 		section class="ui-import-group" aria-label="Parity" {
 			h3 class="ui-iac-sub" { "Parity " span class="cn-help" { (score) "% imported" } }
-			table {
-				caption class="ui-visually-hidden" { "What was imported, left out and not supported, by type" }
-				thead {
-					tr {
-						th scope="col" { "Type" }
-						th scope="col" { "Imported" }
-						th scope="col" { "Left out" }
-						th scope="col" { "Not supported" }
-					}
-				}
-				tbody {
-					@for p in rows {
-						tr {
-							th scope="row" { (p.kind.label()) }
-							td data-label="Imported" { (p.mapped) }
-							td data-label="Left out" { (p.skipped) }
-							td data-label="Not supported" { (p.unsupported) }
-						}
-					}
-				}
-			}
+			(table(
+				"import-parity",
+				"What was imported, left out and not supported, by type",
+				&["Type", "Imported", "Left out", "Not supported"],
+				&cells,
+			))
 		}
 	}
 }
@@ -90,7 +86,7 @@ fn group(level: Level, notes: &[&Note]) -> Markup {
 	html! {
 		section class="ui-import-group" aria-label=(level_name(level)) {
 			h3 class="ui-iac-sub" {
-				span class=(level_tone(level).badge_class()) { (level_name(level)) }
+				(badge(level_tone(level), level_name(level)))
 				" " span class="cn-help" { (notes.len()) }
 			}
 			p class="cn-help" { (level_help(level)) }
@@ -112,7 +108,7 @@ pub fn report(source: Source, r: &Report) -> Markup {
 	html! {
 		div class="ui-iac" {
 			p class="ui-iac-sum" role="status" {
-				span class=(Tone::Success.badge_class()) { "Read from " (source.label()) }
+				(badge(Tone::Success, &format!("Read from {}", source.label())))
 				span class="cn-help" { "Nothing has been made yet." }
 			}
 			(counts(&r.counts))
