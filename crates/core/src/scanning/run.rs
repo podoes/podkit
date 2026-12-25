@@ -274,3 +274,20 @@ async fn rescan(
 	}
 	Ok(())
 }
+
+/// A failed scan never touches the resource it was scanning.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE image_scans SET status = 'failed', error = $2, finished_at = NOW()
+				WHERE id = $1 AND status IN ('queued', 'scanning')",
+	)
+	.bind(id)
+	.bind(failure.message("cancelled"))
+	.execute(&state.db)
+	.await?;
+	Ok(())
+}

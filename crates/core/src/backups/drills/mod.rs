@@ -312,15 +312,8 @@ async fn mark_passed(db: impl PgExecutor<'_>, id: RestoreDrillId) -> Result<(), 
 ///
 /// # Errors
 /// A database error.
-pub async fn fail(
-	state: &AppState,
-	id: i64,
-	failure: &JobFailure,
-) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
-	let message = match failure {
-		JobFailure::Cancelled => "cancelled",
-		JobFailure::Failed(m) => m.as_str(),
-	};
+pub async fn fail(state: &AppState, id: i64, failure: &JobFailure) -> Result<(), sqlx::Error> {
+	let message = failure.message("cancelled");
 	sqlx::query(
 		"UPDATE restore_drills SET status = 'failed', error = $2, finished_at = NOW(),
 			duration_ms = (EXTRACT(EPOCH FROM (NOW() - started_at)) * 1000)::BIGINT
@@ -329,7 +322,8 @@ pub async fn fail(
 	.bind(id)
 	.bind(message)
 	.execute(&state.db)
-	.await
+	.await?;
+	Ok(())
 }
 
 // --- queueing ---------------------------------------------------------------------------

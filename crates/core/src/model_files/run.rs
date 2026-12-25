@@ -173,6 +173,23 @@ async fn finish(state: &AppState, log: &mut JobLog, file: &ModelFile) -> Result<
 	Ok(())
 }
 
+/// Ends the download. The volume keeps what was downloaded, so a retry resumes.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE model_files SET status = 'failed', error = $2, updated_at = NOW()
+				WHERE id = $1 AND status IN ('queued', 'downloading')",
+	)
+	.bind(id)
+	.bind(failure.message("cancelled"))
+	.execute(&state.db)
+	.await?;
+	Ok(())
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

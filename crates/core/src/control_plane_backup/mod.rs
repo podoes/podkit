@@ -653,11 +653,8 @@ pub async fn fail(
 	state: &AppState,
 	target_id: i64,
 	failure: &JobFailure,
-) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
-	let message = match failure {
-		JobFailure::Cancelled => "cancelled",
-		JobFailure::Failed(m) => m.as_str(),
-	};
+) -> Result<(), sqlx::Error> {
+	let message = failure.message("cancelled");
 	sqlx::query(
 		"UPDATE control_plane_backups SET status = 'failed', error = $2, finished_at = NOW()
 		WHERE id = $1 AND status IN ('queued', 'running')",
@@ -665,7 +662,8 @@ pub async fn fail(
 	.bind(target_id)
 	.bind(message)
 	.execute(&state.db)
-	.await
+	.await?;
+	Ok(())
 }
 
 /// The team that owns the target a backup went to: who hears about its outcome.

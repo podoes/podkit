@@ -23,7 +23,7 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{DatabaseId, ProjectId, ServerId, TeamId, UserId};
-use crate::jobs::{JobKind, LockKey};
+use crate::jobs::{JobFailure, JobKind, LockKey};
 use crate::servers::{self, Server};
 use crate::shared_env::resolve;
 use crate::state::AppState;
@@ -858,3 +858,13 @@ mod tests;
 
 #[cfg(test)]
 mod live_tests;
+
+/// Records on the pooler why its job did not succeed.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	set_message(&state.db, DatabaseId(id), failure.message("cancelled")).await?;
+	Ok(())
+}

@@ -392,3 +392,21 @@ pub async fn teardown(
 	}
 	notes
 }
+
+/// A failed start leaves the row (the sidecar may be half there) so the page can show why; a
+/// failed removal leaves it so the removal can be tried again.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE tailscale_exposures SET status = 'failed', error = $2, updated_at = NOW()
+				WHERE application_id = $1",
+	)
+	.bind(id)
+	.bind(failure.message("cancelled"))
+	.execute(&state.db)
+	.await?;
+	Ok(())
+}

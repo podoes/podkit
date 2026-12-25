@@ -9,7 +9,7 @@ pub mod worker;
 
 use sqlx::PgExecutor;
 
-use crate::ids::{JobId, ServerId, StackId};
+use crate::ids::{BucketId, DatabaseId, JobId, ServerId, StackId};
 use crate::state::AppState;
 
 pub use lock::LockKey;
@@ -264,6 +264,17 @@ pub enum JobFailure {
 	Failed(String),
 }
 
+impl JobFailure {
+	/// What to record: the failure's own words, or `cancelled` for a job the user cancelled.
+	#[must_use]
+	pub fn message<'a>(&'a self, cancelled: &'a str) -> &'a str {
+		match self {
+			Self::Cancelled => cancelled,
+			Self::Failed(message) => message,
+		}
+	}
+}
+
 /// Inserts a queued job and wakes the dispatcher. Jobs sharing a `lock`
 /// never run concurrently.
 pub async fn enqueue(
@@ -372,224 +383,64 @@ pub async fn active_exists(
 /// Reflects a failed or cancelled job onto the row it was acting on. A
 /// missing row is ignored; database errors are logged, not returned, because
 /// callers are already on a failure path.
-#[allow(clippy::too_many_lines, reason = "one arm per job kind")]
 pub async fn fail_target(state: &AppState, kind: JobKind, target_id: i64, failure: &JobFailure) {
 	let result = match kind {
-		JobKind::Deploy => {
-			let (status, message) = match failure {
-				JobFailure::Cancelled => ("cancelled", "cancelled"),
-				JobFailure::Failed(m) => ("failed", m.as_str()),
-			};
-			// The status guard keeps a deployment that already went live from being rewritten.
-			sqlx::query(
-				"UPDATE deployments SET status = $2, error_message = $3, finished_at = NOW()
-				WHERE id = $1 AND status IN ('queued', 'building', 'deploying')",
-			)
-			.bind(target_id)
-			.bind(status)
-			.bind(message)
-			.execute(&state.db)
-			.await
-		}
+		JobKind::Deploy => crate::deployments::job_failed(state, target_id, failure).await,
 		JobKind::ServerBootstrap => {
-			let message = match failure {
-				JobFailure::Cancelled => "agent bootstrap cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE servers SET status = 'unreachable', status_message = $2, updated_at = NOW()
-				WHERE id = $1",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
+			crate::servers::bootstrap::job_failed(state, target_id, failure).await
 		}
 		JobKind::DatabaseProvision
 		| JobKind::DatabaseStart
 		| JobKind::DatabaseStop
+		| JobKind::DatabaseRemove
+		| JobKind::DatabasePurge
 		| JobKind::PitrRestore => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE databases SET status = 'failed', status_message = $2, updated_at = NOW()
-				WHERE id = $1 AND status <> 'upgrading'",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
-		}
-		JobKind::DatabaseRemove | JobKind::DatabasePurge => {
-			sqlx::query("UPDATE databases SET status = 'failed', updated_at = NOW() WHERE id = $1")
-				.bind(target_id)
-				.execute(&state.db)
-				.await
+			crate::databases::run::job_failed(state, kind, target_id, failure).await
 		}
 		JobKind::BucketDeploy
 		| JobKind::BucketConfigure
 		| JobKind::BucketStop
 		| JobKind::BucketRemove
 		| JobKind::BucketPurge => {
-			crate::buckets::run::fail(state, kind, crate::ids::BucketId(target_id), failure).await
+			crate::buckets::run::fail(state, kind, BucketId(target_id), failure).await
 		}
 		JobKind::DatabasePooler => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			crate::databases::pooler::set_message(
-				&state.db,
-				crate::ids::DatabaseId(target_id),
-				message,
-			)
-			.await
+			crate::databases::pooler::job_failed(state, target_id, failure).await
 		}
 		JobKind::DatabaseUpgrade => {
-			crate::databases::upgrade::job_failed(state, crate::ids::DatabaseId(target_id), failure)
-				.await
+			crate::databases::upgrade::job_failed(state, DatabaseId(target_id), failure).await
 		}
-		JobKind::Backup => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			// The status guard keeps a finished backup from being rewritten.
-			sqlx::query(
-				"UPDATE backups SET status = 'failed', error = $2, finished_at = NOW()
-				WHERE id = $1 AND status IN ('queued', 'running')",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
-		}
-		// A failed restore leaves the dump intact and restorable, so it is
-		// reported on the database instead of the backup.
-		JobKind::Restore => {
-			let message = match failure {
-				JobFailure::Cancelled => "restore cancelled".to_owned(),
-				JobFailure::Failed(m) => format!("restore failed: {m}"),
-			};
-			sqlx::query(
-				"UPDATE databases SET status_message = $2, updated_at = NOW()
-				WHERE id = (SELECT database_id FROM backups WHERE id = $1)",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
-		}
+		JobKind::Backup => crate::backups::job_failed(state, target_id, failure).await,
+		JobKind::Restore => crate::backups::restore_failed(state, target_id, failure).await,
 		// The drill row says how it ended; the database and its backup are untouched.
 		JobKind::RestoreDrill => crate::backups::drills::fail(state, target_id, failure).await,
 		JobKind::PitrBase => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			crate::backups::pitr::fail_base(&state.db, target_id, message).await
+			crate::backups::pitr::fail_base(&state.db, target_id, failure.message("cancelled"))
+				.await
+				.map(drop)
 		}
 		JobKind::ControlPlaneBackup => {
 			crate::control_plane_backup::fail(state, target_id, failure).await
 		}
-		// The volume keeps what was downloaded, so a retry resumes.
 		JobKind::ModelDownload => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE model_files SET status = 'failed', error = $2, updated_at = NOW()
-				WHERE id = $1 AND status IN ('queued', 'downloading')",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
+			crate::model_files::run::job_failed(state, target_id, failure).await
 		}
-		// A failed removal leaves the row so it can be retried. A start or stop that
-		// fails after a removal was requested must not hide the removal.
 		JobKind::ModelStart | JobKind::ModelStop | JobKind::ModelRemove => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE models SET status = 'failed', error = $2, updated_at = NOW()
-				WHERE id = $1 AND ($3 OR status <> 'removing')",
-			)
-			.bind(target_id)
-			.bind(message)
-			.bind(kind == JobKind::ModelRemove)
-			.execute(&state.db)
-			.await
+			crate::models::run::job_failed(state, kind, target_id, failure).await
 		}
-		// A failed removal leaves the row so it can be retried.
 		JobKind::StackDeploy | JobKind::StackStop | JobKind::StackRemove | JobKind::StackPurge => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE stacks SET status = 'failed', status_message = $2, updated_at = NOW()
-				WHERE id = $1",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
+			crate::stacks::run::job_failed(state, target_id, failure).await
 		}
 		JobKind::StackRestartService => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE stack_services SET status = 'failed', status_message = $2, updated_at = NOW()
-				WHERE id = $1",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
+			crate::stacks::run::service_failed(state, target_id, failure).await
 		}
-		// A failed scan never touches the resource it was scanning.
-		JobKind::ImageScan => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE image_scans SET status = 'failed', error = $2, finished_at = NOW()
-				WHERE id = $1 AND status IN ('queued', 'scanning')",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
-		}
+		JobKind::ImageScan => crate::scanning::run::job_failed(state, target_id, failure).await,
 		// The daily rescan keeps the findings it had when it fails.
 		JobKind::ImageRescan => {
 			tracing::warn!(target_id, ?failure, "daily rescan did not finish");
 			return;
 		}
-		// The run row says how it ended; a cancelled one is the user's doing.
-		JobKind::CronRun => {
-			let (status, message) = match failure {
-				JobFailure::Cancelled => (crate::cron::RunStatus::Cancelled, "cancelled"),
-				JobFailure::Failed(m) => (crate::cron::RunStatus::Failed, m.as_str()),
-			};
-			crate::cron::store::mark_finished(
-				&state.db,
-				crate::ids::CronRunId(target_id),
-				status,
-				None,
-				Some(message),
-			)
-			.await
-		}
+		JobKind::CronRun => crate::cron::run::job_failed(state, target_id, failure).await,
 		JobKind::VolumeBackup => {
 			crate::volume_backups::fail_backup(state, target_id, failure).await
 		}
@@ -600,34 +451,15 @@ pub async fn fail_target(state: &AppState, kind: JobKind, target_id: i64, failur
 			crate::environments::clone::fail_clone(state, target_id, failure).await
 		}
 		JobKind::Preview => crate::previews::run::fail(state, target_id, failure).await,
-		// A failed start leaves the row (the sidecar may be half there) so the page can show
-		// why; a failed removal leaves it so the removal can be tried again.
 		JobKind::TailscaleStart | JobKind::TailscaleRemove => {
-			let message = match failure {
-				JobFailure::Cancelled => "cancelled",
-				JobFailure::Failed(m) => m.as_str(),
-			};
-			sqlx::query(
-				"UPDATE tailscale_exposures SET status = 'failed', error = $2, updated_at = NOW()
-				WHERE application_id = $1",
-			)
-			.bind(target_id)
-			.bind(message)
-			.execute(&state.db)
-			.await
+			crate::tailscale::run::job_failed(state, target_id, failure).await
 		}
 		// A move cut off after its switch is put back on the old server.
-		JobKind::ApplicationMove => crate::moves::fail_move(state, target_id, failure)
-			.await
-			.map(|()| sqlx::postgres::PgQueryResult::default()),
+		JobKind::ApplicationMove => crate::moves::fail_move(state, target_id, failure).await,
 		// The containers are still stopped: cut off, not failed, the job runs again.
-		JobKind::BundleRestart => crate::bundle::restart::fail(state, target_id, failure)
-			.await
-			.map(|()| sqlx::postgres::PgQueryResult::default()),
+		JobKind::BundleRestart => crate::bundle::restart::fail(state, target_id, failure).await,
 		// The report keeps what it said; the server stays draining.
-		JobKind::ServerDrain => crate::moves::fail_drain(state, target_id, failure)
-			.await
-			.map(|()| sqlx::postgres::PgQueryResult::default()),
+		JobKind::ServerDrain => crate::moves::fail_drain(state, target_id, failure).await,
 	};
 	if let Err(e) = result {
 		tracing::warn!(

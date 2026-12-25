@@ -541,6 +541,26 @@ async fn remove(
 		.map_err(|e| db_failure(&e))
 }
 
+/// A failed removal leaves the row so it can be retried. A start or stop that fails after a
+/// removal was requested must not hide the removal.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	kind: JobKind,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE models SET status = 'failed', error = $2, updated_at = NOW()
+				WHERE id = $1 AND ($3 OR status <> 'removing')",
+	)
+	.bind(id)
+	.bind(failure.message("cancelled"))
+	.bind(kind == JobKind::ModelRemove)
+	.execute(&state.db)
+	.await?;
+	Ok(())
+}
+
 #[cfg(test)]
 mod tests {
 	use sqlx::types::Json;

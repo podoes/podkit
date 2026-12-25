@@ -57,11 +57,8 @@ pub async fn fail(
 	state: &AppState,
 	target_id: i64,
 	failure: &JobFailure,
-) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
-	let message = match failure {
-		JobFailure::Cancelled => "cancelled".to_owned(),
-		JobFailure::Failed(m) => m.clone(),
-	};
+) -> Result<(), sqlx::Error> {
+	let message = failure.message("cancelled");
 	sqlx::query(
 		"UPDATE previews SET state = 'failed', detail = $2
 		WHERE id = $1 AND state IN ('queued', 'building')",
@@ -69,7 +66,8 @@ pub async fn fail(
 	.bind(PreviewId(target_id))
 	.bind(message.chars().take(500).collect::<String>())
 	.execute(&state.db)
-	.await
+	.await?;
+	Ok(())
 }
 
 /// Runs one preview job.

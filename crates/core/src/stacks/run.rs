@@ -622,3 +622,37 @@ fn describe(issues: &[compose::Issue]) -> String {
 		format!("compose file refused: {list}")
 	}
 }
+
+/// A failed removal leaves the row so it can be retried.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE stacks SET status = 'failed', status_message = $2, updated_at = NOW()
+				WHERE id = $1",
+	)
+	.bind(id)
+	.bind(failure.message("cancelled"))
+	.execute(&state.db)
+	.await?;
+	Ok(())
+}
+
+/// Records on the service why its restart did not succeed.
+pub(crate) async fn service_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE stack_services SET status = 'failed', status_message = $2, updated_at = NOW()
+				WHERE id = $1",
+	)
+	.bind(id)
+	.bind(failure.message("cancelled"))
+	.execute(&state.db)
+	.await?;
+	Ok(())
+}

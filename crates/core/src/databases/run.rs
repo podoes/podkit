@@ -528,3 +528,28 @@ async fn remove_database(
 		.await
 		.map_err(|e| db_failure(&e))
 }
+
+/// A failed job of the database itself leaves it failed; an upgrade keeps its own status.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	kind: JobKind,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	if matches!(kind, JobKind::DatabaseRemove | JobKind::DatabasePurge) {
+		sqlx::query("UPDATE databases SET status = 'failed', updated_at = NOW() WHERE id = $1")
+			.bind(id)
+			.execute(&state.db)
+			.await?;
+		return Ok(());
+	}
+	sqlx::query(
+		"UPDATE databases SET status = 'failed', status_message = $2, updated_at = NOW()
+				WHERE id = $1 AND status <> 'upgrading'",
+	)
+	.bind(id)
+	.bind(failure.message("cancelled"))
+	.execute(&state.db)
+	.await?;
+	Ok(())
+}

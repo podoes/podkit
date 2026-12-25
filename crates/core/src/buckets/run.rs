@@ -159,11 +159,8 @@ pub(crate) async fn fail(
 	kind: JobKind,
 	id: BucketId,
 	failure: &JobFailure,
-) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
-	let message = match failure {
-		JobFailure::Cancelled => "cancelled",
-		JobFailure::Failed(m) => m.as_str(),
-	};
+) -> Result<(), sqlx::Error> {
+	let message = failure.message("cancelled");
 	let message = if kind == JobKind::BucketConfigure {
 		format!("{NOT_APPLIED}: {message}")
 	} else {
@@ -178,7 +175,8 @@ pub(crate) async fn fail(
 	.bind(status)
 	.bind(message)
 	.execute(&s.db)
-	.await
+	.await?;
+	Ok(())
 }
 
 /// Runs one Bucket* job.

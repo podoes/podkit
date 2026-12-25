@@ -572,3 +572,24 @@ async fn emit(
 	}
 	crate::notifications::emit(state, notice).await;
 }
+
+/// The run row says how it ended; a cancelled one is the user's doing.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	let status = match failure {
+		JobFailure::Cancelled => RunStatus::Cancelled,
+		JobFailure::Failed(_) => RunStatus::Failed,
+	};
+	store::mark_finished(
+		&state.db,
+		CronRunId(id),
+		status,
+		None,
+		Some(failure.message("cancelled")),
+	)
+	.await?;
+	Ok(())
+}

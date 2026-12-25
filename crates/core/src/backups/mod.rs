@@ -767,6 +767,46 @@ pub async fn run_restore(
 	Ok(())
 }
 
+/// Ends the backup of a failed or cancelled job.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	// The status guard keeps a finished backup from being rewritten.
+	sqlx::query(
+		"UPDATE backups SET status = 'failed', error = $2, finished_at = NOW()
+				WHERE id = $1 AND status IN ('queued', 'running')",
+	)
+	.bind(id)
+	.bind(failure.message("cancelled"))
+	.execute(&state.db)
+	.await?;
+	Ok(())
+}
+
+/// A failed restore leaves the dump intact and restorable, so it is reported on the database
+/// instead of the backup.
+pub(crate) async fn restore_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	let message = match failure {
+		JobFailure::Cancelled => "restore cancelled".to_owned(),
+		JobFailure::Failed(m) => format!("restore failed: {m}"),
+	};
+	sqlx::query(
+		"UPDATE databases SET status_message = $2, updated_at = NOW()
+				WHERE id = (SELECT database_id FROM backups WHERE id = $1)",
+	)
+	.bind(id)
+	.bind(message)
+	.execute(&state.db)
+	.await?;
+	Ok(())
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

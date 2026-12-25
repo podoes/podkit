@@ -507,6 +507,23 @@ pub async fn enqueue_outdated(state: &AppState) -> Result<(), sqlx::Error> {
 	Ok(())
 }
 
+/// A server whose agent was not installed cannot be reached.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE servers SET status = 'unreachable', status_message = $2, updated_at = NOW()
+				WHERE id = $1",
+	)
+	.bind(id)
+	.bind(failure.message("agent bootstrap cancelled"))
+	.execute(&state.db)
+	.await?;
+	Ok(())
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

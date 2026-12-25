@@ -19,7 +19,7 @@ use time::OffsetDateTime;
 use crate::applications::Application;
 use crate::error::ServerError;
 use crate::ids::{ApplicationId, DeploymentId, UserId};
-use crate::jobs::{self, JobKind, LockKey};
+use crate::jobs::{self, JobFailure, JobKind, LockKey};
 use crate::state::AppState;
 
 pub use routes::{DeploymentResponse, diff_router, router};
@@ -737,6 +737,29 @@ pub async fn retire_others(
 		current.0,
 	)
 	.execute(db)
+	.await?;
+	Ok(())
+}
+
+/// Ends the deployment of a failed or cancelled job.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	let status = match failure {
+		JobFailure::Cancelled => "cancelled",
+		JobFailure::Failed(_) => "failed",
+	};
+	// The status guard keeps a deployment that already went live from being rewritten.
+	sqlx::query(
+		"UPDATE deployments SET status = $2, error_message = $3, finished_at = NOW()
+				WHERE id = $1 AND status IN ('queued', 'building', 'deploying')",
+	)
+	.bind(id)
+	.bind(status)
+	.bind(failure.message("cancelled"))
+	.execute(&state.db)
 	.await?;
 	Ok(())
 }

@@ -610,11 +610,8 @@ pub(crate) async fn job_failed(
 	state: &AppState,
 	database: DatabaseId,
 	failure: &JobFailure,
-) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
-	let message = match failure {
-		JobFailure::Cancelled => "cancelled",
-		JobFailure::Failed(m) => m.as_str(),
-	};
+) -> Result<(), sqlx::Error> {
+	let message = failure.message("cancelled");
 	let mut tx = state.db.begin().await?;
 	let ended: Option<Upgrade> = sqlx::query_as(
 		"UPDATE database_upgrades SET
@@ -631,7 +628,7 @@ pub(crate) async fn job_failed(
 	.fetch_optional(&mut *tx)
 	.await?;
 	let failed = ended.as_ref().is_some_and(|u| u.phase == Phase::Failed);
-	let done = sqlx::query(
+	sqlx::query(
 		"UPDATE databases SET status = CASE WHEN $2 THEN 'running' ELSE status END,
 			status_message = $3, updated_at = NOW()
 		WHERE id = $1 AND status = 'upgrading'",
@@ -651,7 +648,7 @@ pub(crate) async fn job_failed(
 		)
 		.await;
 	}
-	Ok(done)
+	Ok(())
 }
 
 /// Says how an upgrade ended. No data and nothing a server printed.
