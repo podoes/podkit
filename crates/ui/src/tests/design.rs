@@ -2,82 +2,19 @@
 
 use std::path::Path;
 
-/// The page folders and files that build their controls and cards with chadcn. One added
-/// here stays that way; the list grows until it names all of `pages`.
-const CONVERTED: &[&str] = &[
-	"account_security.rs",
-	"accounts",
-	"apps",
-	"backups",
-	"buckets",
-	"canvas",
-	"cloudflare",
-	"cron",
-	"databases",
-	"dns_providers",
-	"domains",
-	"external",
-	"firewall",
-	"git_providers",
-	"iac",
-	"importers",
-	"in_env.rs",
-	"infrastructure",
-	"keys",
-	"logs",
-	"mcp",
-	"mod.rs",
-	"models",
-	"networks",
-	"new_volume.rs",
-	"notifications",
-	"presets",
-	"profile",
-	"projects",
-	"quadlet.rs",
-	"registries",
-	"sandboxes",
-	"search",
-	"security",
-	"server_pick.rs",
-	"servers",
-	"settings",
-	"shared_env.rs",
-	"sign_in.rs",
-	"stacks",
-	"templates",
-	"terminal.rs",
-	"uptime",
-	"volume_backups.rs",
-];
-
-/// What a converted folder has no use for: class constants, the helpers that only dress an
-/// element up, and component classes written by hand.
+/// What a page has no use for: chadcn's classes written by hand.
 const BY_HAND: &[&str] = &[
-	"button_class",
-	"BUTTON",
-	"BUTTON_OUTLINE",
-	"BUTTON_DANGER",
-	"INPUT",
-	"LABEL",
-	"SELECT",
-	"TEXTAREA",
-	"CHECKBOX",
-	"SWITCH",
-	"MENU_ITEM",
-	"card_header",
-	"card_heading",
-	"card_section",
-	"card_content",
-	"card_footer",
-	"card_fields",
-	"dialog_cancel",
-	"dialog_open_button",
 	"ui-card",
+	"cn-badge",
 	"cn-button",
+	"cn-card",
+	"cn-checkbox",
 	"cn-input",
 	"cn-label",
-	"cn-card",
+	"cn-menu-danger",
+	"cn-menu-item",
+	"cn-switch",
+	"cn-textarea",
 ];
 
 fn sources(path: &Path, out: &mut Vec<(String, String)>) {
@@ -87,24 +24,26 @@ fn sources(path: &Path, out: &mut Vec<(String, String)>) {
 		}
 	} else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("tests.rs") {
 		let text = std::fs::read_to_string(path).unwrap();
-		// A file's own tests read the page they made.
-		let code = text.split("#[cfg(test)]").next().unwrap_or(&text);
-		out.push((path.display().to_string(), code.to_owned()));
+		out.push((path.display().to_string(), without_tests(&text).to_owned()));
 	}
+}
+
+/// A file's source up to its own test module, whose assertions read the page they made. A
+/// `#[cfg(test)]` on anything else (an import, `mod tests;`) cuts nothing off.
+fn without_tests(source: &str) -> &str {
+	let end = source
+		.match_indices("#[cfg(test)]\nmod ")
+		.find(|(at, found)| {
+			let line = source[at + found.len()..].lines().next();
+			line.is_some_and(|line| line.ends_with('{'))
+		})
+		.map_or(source.len(), |(at, _)| at);
+	&source[..end]
 }
 
 /// The words of a source line, with `-` part of a word so class names stay whole.
 fn words(line: &str) -> impl Iterator<Item = &str> {
 	line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
-}
-
-/// Whether podkit's `card` helper is imported; a page's own function may have the name.
-fn imports_card(source: &str) -> bool {
-	source
-		.split("use crate::components::")
-		.skip(1)
-		.filter_map(|rest| rest.split(';').next())
-		.any(|list| words(list).any(|word| word == "card"))
 }
 
 fn by_hand(source: &str) -> Vec<&'static str> {
@@ -115,27 +54,30 @@ fn by_hand(source: &str) -> Vec<&'static str> {
 			source
 				.lines()
 				.filter(|line| !line.trim_start().starts_with("//"))
-				.any(|line| words(line).any(|word| word == *wanted))
-				|| (*wanted == "card" && imports_card(source))
+				// `[&_.cn-label]:sr-only` styles a component's part; it draws none.
+				.any(|line| {
+					line.split_whitespace()
+						.filter(|part| !part.contains("[&"))
+						.any(|part| words(part).any(|word| word == *wanted))
+				})
 		})
 		.collect()
 }
 
 #[test]
-fn converted_pages_write_no_component_by_hand() {
-	let pages = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/pages");
-	for folder in CONVERTED {
-		let mut files = Vec::new();
-		sources(&pages.join(folder), &mut files);
-		assert!(!files.is_empty(), "no sources in {folder}");
-		for (path, source) in files {
-			let found = by_hand(&source);
-			assert!(
-				found.is_empty(),
-				"{path} uses {found:?}: build it with chadcn_components"
-			);
-		}
-	}
+fn pages_write_no_component_by_hand() {
+	let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+	let mut files = Vec::new();
+	sources(&src.join("pages"), &mut files);
+	sources(&src.join("lib.rs"), &mut files);
+	let bad: Vec<String> = files
+		.iter()
+		.filter_map(|(path, source)| {
+			let found = by_hand(source);
+			(!found.is_empty()).then(|| format!("{path}: {found:?}"))
+		})
+		.collect();
+	assert!(bad.is_empty(), "build these with chadcn_components: {bad:#?}");
 }
 
 /// The lines of the forms sent by a script that do not say `method` before `data-on:submit`.
@@ -199,12 +141,17 @@ fn a_form_without_a_method_is_found() {
 #[test]
 fn a_hand_written_component_is_found() {
 	assert_eq!(
-		by_hand(r#"button class=(button_class(Variant::Ghost, Size::Sm)) { "x" }"#),
-		["button_class"]
+		by_hand(r#"a class="cn-button cn-button-secondary" href="/" { "x" }"#),
+		["cn-button"]
 	);
 	assert_eq!(by_hand(r#"class list: "ui-card p-2""#), ["ui-card"]);
-	assert_eq!(by_hand("// card(..) in a comment"), [""; 0]);
-	assert_eq!(by_hand("Card::new().title(card_title)"), [""; 0]);
+	assert_eq!(by_hand("// cn-card in a comment"), [""; 0]);
+	assert_eq!(by_hand(r#"class="ui-card-action""#), [""; 0]);
+	assert_eq!(by_hand(r#"div class="p-1 [&_.cn-label]:sr-only""#), [""; 0]);
+	assert_eq!(
+		without_tests("#[cfg(test)]\nmod tests;\nfn a() {}\n#[cfg(test)]\nmod tests {\n}"),
+		"#[cfg(test)]\nmod tests;\nfn a() {}\n"
+	);
 }
 
 /// `build.rs` serves the scripts of the components it lists; one that is used and not listed
