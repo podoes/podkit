@@ -6,6 +6,7 @@
 //! carries it back. "Test login" in the add form sends the same signals as "Add" and stores
 //! nothing; a saved registry's own test button never receives the password at all.
 
+use crate::act;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -22,7 +23,6 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
-use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{RegistryId, TeamId};
@@ -86,21 +86,17 @@ fn registry_row(
 	can_delete: bool,
 ) -> Vec<Markup> {
 	let id = registry.id;
-	let open_delete = format!(
-		"$_del_id = {}; $_del_name = {}; $_delete_error = ''; el.commandForElement || document.getElementById('delete-registry-dialog').showModal()",
-		js_string(&id.to_string()),
-		js_string(&registry.name)
-	);
-	let open_edit = format!(
-		"$_ed_id = {}; $ed_name = {}; $ed_username = {}; $ed_password = ''; $_edit_error = ''; el.commandForElement || document.getElementById('edit-registry-dialog').showModal()",
-		js_string(&id.to_string()),
-		js_string(&registry.name),
-		js_string(&registry.username)
-	);
-	let test = format!(
-		"@post({})",
-		js_string(&format!("{}/{id}/test", registries_url(team)))
-	);
+	let open_delete = act::set("_del_id", &id.to_string())
+		.set("_del_name", &registry.name)
+		.set("_delete_error", "")
+		.open("delete-registry-dialog");
+	let open_edit = act::set("_ed_id", &id.to_string())
+		.set("ed_name", &registry.name)
+		.set("ed_username", &registry.username)
+		.set("ed_password", "")
+		.set("_edit_error", "")
+		.open("edit-registry-dialog");
+	let test = act::post(&format!("{}/{id}/test", registries_url(team)));
 	vec![
 		html! { (registry.name) },
 		html! { span class="ui-mono" { (registry.url) } },
@@ -132,10 +128,7 @@ fn registry_row(
 }
 
 fn delete_dialog(team: TeamId) -> Markup {
-	let action = format!(
-		"@post({} + $_del_id + '/delete')",
-		js_string(&format!("{}/", registries_url(team)))
-	);
+	let action = act::post_row(&registries_url(team), "_del_id", "delete");
 	dialog(
 		"delete-registry-dialog",
 		"Delete this registry?",
@@ -157,10 +150,7 @@ fn delete_dialog(team: TeamId) -> Markup {
 }
 
 fn edit_dialog(team: TeamId) -> Markup {
-	let action = format!(
-		"evt.preventDefault(); @post({} + $_ed_id + '/edit')",
-		js_string(&format!("{}/", registries_url(team)))
-	);
+	let action = act::on_submit(&act::post_row(&registries_url(team), "_ed_id", "edit"));
 	dialog(
 		"edit-registry-dialog",
 		"Edit registry",
@@ -195,14 +185,8 @@ fn edit_dialog(team: TeamId) -> Markup {
 const ADD_DIALOG: &str = "add-registry-dialog";
 
 fn add_dialog(team: TeamId) -> Markup {
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&registries_url(team))
-	);
-	let test = format!(
-		"@post({})",
-		js_string(&format!("{}/test", registries_url(team)))
-	);
+	let post = act::submit(&registries_url(team));
+	let test = act::post(&format!("{}/test", registries_url(team)));
 	dialog(
 		ADD_DIALOG,
 		"Add a registry",

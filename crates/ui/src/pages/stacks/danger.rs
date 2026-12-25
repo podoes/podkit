@@ -1,6 +1,7 @@
 //! The Advanced tab: remove the stack. The containers and the stack's network go; its
 //! volumes (the data) stay unless the box is ticked. The name has to be typed.
 
+use crate::act;
 use crate::pages::project_url;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -14,7 +15,7 @@ use crate::components::{BUTTON_DANGER, CHECKBOX, INPUT, LABEL, card, card_conten
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
-use crate::sse::{self, js_string};
+use crate::sse;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ProjectId, StackId, TeamId};
@@ -31,10 +32,7 @@ pub(super) async fn page(
 	}
 	let l = frame::load(&s, &ctx, project, id).await?;
 	let stack = l.stack();
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{}/remove", l.base(ctx.team.id)))
-	);
+	let post = act::submit(&format!("{}/remove", l.base(ctx.team.id)));
 	let signals = json!({ "confirm": "", "purge": false, "_error": "" });
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
@@ -56,7 +54,7 @@ pub(super) async fn page(
 						(form_error())
 						div {
 							button type="submit" class=(BUTTON_DANGER) "data-indicator:_busy"
-								"data-attr:disabled"=(format!("$_busy || $confirm !== {}", js_string(&stack.name))) { "Remove stack" }
+								"data-attr:disabled"=(act::busy_or("_busy", &act::differs("confirm", &stack.name))) { "Remove stack" }
 						}
 					}
 				}))

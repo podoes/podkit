@@ -5,6 +5,7 @@
 //! ever carries it back. The test button sends the same signals as the add button and stores
 //! nothing.
 
+use crate::act;
 use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, Query, State};
@@ -27,7 +28,6 @@ use crate::layout::{app_page, form_error};
 use crate::pages::apps::chrome;
 use crate::pages::databases::database_url;
 use crate::pages::stacks::stack_url;
-use crate::sse::js_string;
 use crate::status::Status;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
@@ -153,12 +153,11 @@ fn destination_row(target: &BackupTarget, covered: &[Covered], can_delete: bool)
 	} else {
 		format!("Stops backing up: {}.", affected.join(", "))
 	};
-	let open = format!(
-		"$_del_id = {}; $_del_name = {}; $_del_affects = {}; $_delete_error = ''; el.commandForElement || document.getElementById('delete-target-dialog').showModal()",
-		js_string(&target.id.0.to_string()),
-		js_string(&target.name),
-		js_string(&affects)
-	);
+	let open = act::set("_del_id", &target.id.0.to_string())
+		.set("_del_name", &target.name)
+		.set("_del_affects", &affects)
+		.set("_delete_error", "")
+		.open("delete-target-dialog");
 	let scheduled = using.clone().filter(|c| c.schedule.is_some()).count();
 	let used = match scheduled {
 		0 if using.count() > 0 => "Manual backups".to_owned(),
@@ -297,10 +296,7 @@ fn provider_picker() -> Markup {
 }
 
 fn delete_dialog(team: TeamId) -> Markup {
-	let action = format!(
-		"@post({} + $_del_id + '/delete')",
-		js_string(&format!("{}/", targets_url(team)))
-	);
+	let action = act::post_row(&targets_url(team), "_del_id", "delete");
 	dialog(
 		"delete-target-dialog",
 		"Delete this destination?",
@@ -323,14 +319,8 @@ fn delete_dialog(team: TeamId) -> Markup {
 }
 
 fn add_dialog(team: TeamId) -> Markup {
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&targets_url(team))
-	);
-	let test = format!(
-		"@post({})",
-		js_string(&format!("{}/test", targets_url(team)))
-	);
+	let post = act::submit(&targets_url(team));
+	let test = act::post(&format!("{}/test", targets_url(team)));
 	let hints = "({aws: 'https://s3.eu-west-1.amazonaws.com', r2: 'https://<account>.r2.cloudflarestorage.com', garage: 'https://s3.garage.example.com', other: 'https://s3.example.com'})[$_provider]";
 	dialog(
 		"add-destination-dialog",
@@ -431,13 +421,12 @@ async fn restore_panel(
 		"_dialog_error": "", "_close": "",
 	})
 	.to_string();
-	let labels = js_string(
-		&serde_json::to_string(&choices.iter().cloned().collect::<HashMap<_, _>>())
-			.unwrap_or_default(),
-	);
-	let open = format!(
-		"$_restore_label = JSON.parse({labels})[$restore_id]; $confirm = ''; $_dialog_error = ''; el.commandForElement || document.getElementById('restore-dialog').showModal()"
-	);
+	let labels = serde_json::to_string(&choices.iter().cloned().collect::<HashMap<_, _>>())
+		.unwrap_or_default();
+	let open = act::set_to("_restore_label", &act::lookup(&labels, "restore_id"))
+		.set("confirm", "")
+		.set("_dialog_error", "")
+		.open("restore-dialog");
 	Ok(Some(html! {
 		div id="restore" class="ui-restore" data-signals=(signals) {
 			(card(&html! {

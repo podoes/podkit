@@ -1,6 +1,7 @@
 //! A task's run history: the table (polled while a run is going), Run now, Cancel and the
 //! log of one run.
 
+use crate::act;
 use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
@@ -16,7 +17,6 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::live::job_log;
-use crate::sse::js_string;
 use crate::status::poll;
 use crate::{error, sse};
 use podkit_core::auth::SessionToken;
@@ -65,10 +65,7 @@ pub(super) fn section(
 	let rows: Vec<Vec<Markup>> = runs
 		.iter()
 		.map(|run| {
-			let cancel = format!(
-				"@post({})",
-				js_string(&format!("{base}/runs/{}/cancel", run.id.0))
-			);
+			let cancel = act::post(&format!("{base}/runs/{}/cancel", run.id.0));
 			vec![
 				html! { span class="whitespace-nowrap" { (fmt::utc(run.started_at.unwrap_or(run.created_at))) } },
 				html! { (trigger_text(run)) },
@@ -98,7 +95,7 @@ pub(super) fn section(
 			]
 		})
 		.collect();
-	let run_url = format!("@post({})", js_string(&format!("{base}/run")));
+	let run_url = act::post(&format!("{base}/run"));
 	let action = html! {
 		@if can_update {
 			button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(run_url)

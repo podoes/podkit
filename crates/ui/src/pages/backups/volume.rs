@@ -1,6 +1,7 @@
 //! One volume's own page: who mounts it, what it is, a file volume's content, a data volume's
 //! backups, and its removal. Browsing the files of a data volume is designed and coming later.
 
+use crate::act;
 use crate::fmt;
 use crate::pages::project_url;
 use axum::Router;
@@ -22,7 +23,6 @@ use crate::layout::{app_page, form_error};
 use crate::pages::apps::redeploy;
 use crate::pages::databases::resource_head;
 use crate::pages::volume_backups::{self as vb, Kind, Listing};
-use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::applications;
 use podkit_core::auth::permission::{Action, Resource};
@@ -204,7 +204,7 @@ fn dialog_error() -> Markup {
 }
 
 fn delete_dialog(base: &str, detail: &Detail) -> Markup {
-	let post = format!("@post({})", js_string(&format!("{base}/delete")));
+	let post = act::post(&format!("{base}/delete"));
 	let file = detail.summary.volume.kind == VolumeKind::File;
 	dialog(
 		"delete-volume-dialog",
@@ -288,14 +288,10 @@ fn mounted_by(ctx: &TeamCtx, project: &Project, base: &str, detail: &Detail) -> 
 		.mounted_by
 		.iter()
 		.map(|m| {
-			let post = format!(
-				"if (confirm({})) @post({})",
-				js_string(&format!(
-					"Detach {} from {}? The data stays; a running app is redeployed.",
-					detail.summary.volume.label, m.application
-				)),
-				js_string(&format!("{base}/detach/{}", m.application_id))
-			);
+			let post = act::post(&format!("{base}/detach/{}", m.application_id)).confirmed(&format!(
+				"Detach {} from {}? The data stays; a running app is redeployed.",
+				detail.summary.volume.label, m.application
+			));
 			let read_only = m.read_only || detail.summary.volume.kind == VolumeKind::File;
 			vec![
 				html! { a class="ui-link" href=(format!("{project_base}/apps/{}/volumes", m.application_id)) { (m.application) } },
@@ -334,10 +330,7 @@ fn file_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 		if !ctx.perms.can(Action::Create, Resource::Volume) {
 			return html! {};
 		}
-		let post = format!(
-			"evt.preventDefault(); @post({})",
-			js_string(&format!("{base}/new-file"))
-		);
+		let post = act::submit(&format!("{base}/new-file"));
 		return html! {
 			div id="new-file-volume" {
 				(card(&html! {
@@ -360,8 +353,8 @@ fn file_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 			(card_content(&html! { p class="ui-lede" { "Reading the content needs the permission to update volumes: it may hold secrets." } }))
 		});
 	};
-	let save = format!("@post({})", js_string(&format!("{base}/content")));
-	let save_and_redeploy = format!("@post({})", js_string(&format!("{base}/redeploy")));
+	let save = act::post(&format!("{base}/content"));
+	let save_and_redeploy = act::post(&format!("{base}/redeploy"));
 	let mounts = detail.summary.mounted_by.len();
 	card(&html! {
 		(card_section("Content", Some("Encrypted at rest and mounted read only. A save changes what the next deploy of each app writes."), None))
@@ -402,10 +395,7 @@ async fn attach_dialog(
 				.all(|m| m.application_id != a.id)
 		})
 		.collect();
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/attach"))
-	);
+	let post = act::submit(&format!("{base}/attach"));
 	Ok(dialog(
 		"attach-volume-dialog",
 		"Attach to an app",
@@ -548,10 +538,7 @@ async fn settings(
 	let (project, detail) = load(&s, &ctx, project, volume).await?;
 	let v = &detail.summary.volume;
 	let base = volume_url(ctx.team.id, project.id, v.id);
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/rename"))
-	);
+	let post = act::submit(&format!("{base}/rename"));
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(json!({ "_error": "", "name": v.label }).to_string()) {
 			(card(&html! {

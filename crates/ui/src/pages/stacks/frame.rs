@@ -1,6 +1,7 @@
 //! A stack page's frame: header (logo, name, status, server, live figures, Edit compose, Stop,
 //! Deploy, menu), the tab row and the actions of the header.
 
+use crate::act;
 use crate::fmt;
 use crate::pages::project_url;
 use axum::extract::{Path, State};
@@ -20,7 +21,7 @@ use crate::layout::{Crumb, app_page};
 use crate::pages::apps::chrome;
 use crate::pages::databases::resource_head;
 use crate::pages::security;
-use crate::sse::{self, js_string};
+use crate::sse;
 use crate::status::{Status, poll};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
@@ -235,7 +236,7 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 			_ => "",
 		}
 	);
-	let post = |action: &str| format!("@post({})", js_string(&format!("{base}{action}")));
+	let post = |action: &str| act::post(&format!("{base}{action}"));
 	let services = l
 		.detail
 		.services

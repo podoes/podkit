@@ -4,6 +4,7 @@
 //! Each row binds its own signals (`h<i>` for the hostname, `p<i>` for the port), `i` being
 //! the service's place in the name-sorted list, so one page can hold every row's form.
 
+use crate::act;
 use crate::pages::public_link;
 use std::collections::BTreeMap;
 
@@ -19,7 +20,7 @@ use crate::components::{
 	BUTTON, INPUT, Size, Variant, button_class, card, card_content, card_heading, empty_state, icon,
 };
 use crate::extract::TeamCtx;
-use crate::sse::{self, js_string};
+use crate::sse;
 use crate::{error, status::status_badge};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ProjectId, StackId, TeamId};
@@ -74,7 +75,7 @@ pub(super) async fn page(
 									}
 									@if can_update {
 										form class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem_auto]"
-											"data-on:submit"=(format!("evt.preventDefault(); @post({})", js_string(&format!("{base}/domains/{}", svc.name)))) {
+											"data-on:submit"=(act::submit(&format!("{base}/domains/{}", svc.name))) {
 											label class="flex flex-col gap-2 text-sm font-medium" {
 												span class="sr-only" { "Hostname for " (svc.name) }
 												input class=(INPUT) type="text" autocomplete="off" spellcheck="false"
@@ -88,7 +89,7 @@ pub(super) async fn page(
 												button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save" }
 												@if svc.domain.is_some() {
 													button type="button" class=(button_class(Variant::Outline, Size::Md))
-														"data-on:click"=(format!("@post({})", js_string(&format!("{base}/domains/{}/clear", svc.name)))) { "Remove" }
+														"data-on:click"=(act::post(&format!("{base}/domains/{}/clear", svc.name))) { "Remove" }
 												}
 											}
 										}

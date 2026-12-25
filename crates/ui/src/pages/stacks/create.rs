@@ -4,6 +4,7 @@
 //! passes here is accepted by Create. Every refused key comes back at once, with its
 //! service and path, in the panel under the file.
 
+use crate::act;
 use crate::pages::project_url;
 use std::collections::BTreeMap;
 
@@ -25,7 +26,7 @@ use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::pages::server_pick::{Picks, parse};
-use crate::sse::{self, js_string};
+use crate::sse;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{EnvironmentId, ProjectId, TeamId};
@@ -73,12 +74,7 @@ pub(super) async fn new_page(
 		Vec::new()
 	};
 	let base = project_url(ctx.team.id, project.id);
-	let post = |action: &str| {
-		format!(
-			"evt.preventDefault(); @post({})",
-			js_string(&format!("{base}/stacks{action}"))
-		)
-	};
+	let url = |action: &str| format!("{base}/stacks{action}");
 	let signals = json!({
 		"name": "",
 		"server": picks.servers().first().map(|x| x.id.0.to_string()).unwrap_or_default(),
@@ -94,7 +90,7 @@ pub(super) async fn new_page(
 			(card(&html! {
 				(card_header("New compose stack", Some("Paste a docker-compose.yml. podkit runs every service on one private network of the server you pick.")))
 				(card_content(&html! {
-					form class="flex flex-col gap-5" "data-on:submit"=(post("")) {
+					form class="flex flex-col gap-5" "data-on:submit"=(act::submit(&url(""))) {
 						div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
 							label class=(LABEL) {
 								"Name"
@@ -137,7 +133,7 @@ pub(super) async fn new_page(
 							button type="submit" class=(BUTTON) disabled[picks.servers().is_empty()]
 								"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create stack" }
 							button type="button" class=(button_class(Variant::Outline, Size::Md))
-								"data-on:click"=(post("/validate").replace("evt.preventDefault(); ", ""))
+								"data-on:click"=(act::post(&url("/validate")))
 								"data-indicator:_checking" "data-attr:disabled"="$_checking" { "Check file" }
 						}
 					}

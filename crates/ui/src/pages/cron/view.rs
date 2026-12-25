@@ -1,6 +1,7 @@
 //! A task's page: what it runs and when, Pause and Delete, the settings behind a save bar,
 //! the run history and the log of the selected run.
 
+use crate::act;
 use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, Query, State};
@@ -19,7 +20,6 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
-use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::cron::service::{self, TaskView};
@@ -56,13 +56,10 @@ fn facts(view: &TaskView) -> Markup {
 }
 
 fn delete_dialog(ctx: &TeamCtx, project: ProjectId, view: &TaskView) -> Markup {
-	let action = format!(
-		"@post({})",
-		js_string(&format!(
-			"{}/delete",
-			super::task_url(ctx.team.id, project, view.task.id)
-		))
-	);
+	let action = act::post(&format!(
+		"{}/delete",
+		super::task_url(ctx.team.id, project, view.task.id)
+	));
 	dialog(
 		"delete-cron-dialog",
 		"Delete this task?",
@@ -97,13 +94,10 @@ async fn body(
 	let can_update = ctx.perms.can(Action::Update, Resource::Cron);
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Cron);
 	let base = super::task_url(ctx.team.id, project.id, task.id);
-	let toggle = format!(
-		"@post({})",
-		js_string(&format!(
-			"{base}/{}",
-			if task.enabled { "pause" } else { "resume" }
-		))
-	);
+	let toggle = act::post(&format!(
+		"{base}/{}",
+		if task.enabled { "pause" } else { "resume" }
+	));
 	let signals = form::seed(
 		Some(task),
 		task.kind,
@@ -115,7 +109,7 @@ async fn body(
 	let kind = task.kind;
 	let settings = if can_update {
 		let choices = form::choices(s, ctx, project.id, task.environment_id).await?;
-		let save = format!("evt.preventDefault(); @post({})", js_string(&base));
+		let save = act::submit(&base);
 		html! {
 			form id="cron-settings" "data-on:submit"=(save) aria-label="Task settings" {
 				(card(&html! {

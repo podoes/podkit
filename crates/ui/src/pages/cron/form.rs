@@ -5,6 +5,7 @@
 //! other. The next five runs are shown under the schedule as the person types, read in the
 //! task's own time zone.
 
+use crate::act;
 use crate::extract::text_or_number;
 use crate::pages::project_url;
 use axum::Router;
@@ -26,7 +27,6 @@ use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
 use crate::pages::apps::app_url;
-use crate::sse::js_string;
 use crate::{pages::cron::cron_url, sse};
 use podkit_core::applications::service::{self as applications, ApplicationView};
 use podkit_core::auth::permission::{Action, Resource};
@@ -215,8 +215,8 @@ pub(super) fn upcoming(schedule_text: &str, timezone: &str) -> Result<Vec<Offset
 }
 
 /// A preset for the cron field: sets it and asks for the preview.
-fn preset(label: &str, cron: &str, preview: &str) -> Markup {
-	let click = format!("$schedule = {}; {preview}", js_string(cron));
+fn preset(label: &str, cron: &str, preview: &act::Js) -> Markup {
+	let click = act::set("schedule", cron).then(preview);
 	html! {
 		button type="button" class="ui-chip" "data-on:click"=(click) { (label) }
 	}
@@ -273,10 +273,7 @@ pub(super) fn fields(layout: &Layout<'_>) -> Markup {
 		timezone,
 		editing,
 	} = *layout;
-	let preview_call = format!(
-		"@post({})",
-		js_string(&format!("{}/preview", cron_url(ctx.team.id, project)))
-	);
+	let preview_call = act::post(&format!("{}/preview", cron_url(ctx.team.id, project)));
 	let exec = kind == Kind::Exec;
 	html! {
 		div class="ui-pair" {
@@ -498,10 +495,7 @@ async fn new_page(
 	let locked = app.is_some() && kind == Kind::Exec;
 	let signals = seed(None, kind, env.id, app).to_string();
 	let runs = upcoming("*/5 * * * *", "UTC");
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&cron_url(ctx.team.id, project.id))
-	);
+	let post = act::submit(&cron_url(ctx.team.id, project.id));
 	let back = app.map_or_else(
 		|| cron_url(ctx.team.id, project.id),
 		|a| format!("{}/cron", app_url(ctx.team.id, project.id, a)),

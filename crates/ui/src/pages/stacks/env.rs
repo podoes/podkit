@@ -2,6 +2,7 @@
 //! value goes in through the form and never comes back out. A variable the compose file
 //! uses and the stack lacks is called out with a button that fills in its name.
 
+use crate::act;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use datastar::axum::ReadSignals;
@@ -16,7 +17,7 @@ use crate::components::{
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
-use crate::sse::{self, js_string};
+use crate::sse;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ProjectId, StackId, TeamId};
 use podkit_core::stacks::service::{self, UpdateInput};
@@ -30,11 +31,8 @@ pub(super) async fn page(
 	let l = frame::load(&s, &ctx, project, id).await?;
 	let can_update = ctx.perms.can(Action::Update, Resource::Stack);
 	let base = l.base(ctx.team.id);
-	let set = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/env"))
-	);
-	let unset_url = js_string(&format!("{base}/env/unset"));
+	let set = act::submit(&format!("{base}/env"));
+	let unset = act::post(&format!("{base}/env/unset"));
 	let signals = json!({ "envKey": "", "envValue": "", "unsetKey": "", "_error": "" });
 	let mut keys = l.detail.env_keys.clone();
 	keys.sort();
@@ -48,7 +46,7 @@ pub(super) async fn page(
 							@for name in &l.detail.missing_vars {
 								li {
 									button type="button" class=(button_class(Variant::Outline, Size::Sm))
-										"data-on:click"=(format!("$envKey = {}; document.getElementById('env-value').focus()", js_string(name))) {
+										"data-on:click"=(act::set("envKey", name).focus("env-value")) {
 										span class="font-mono" { (name) } (icon("plus"))
 									}
 								}
@@ -70,7 +68,7 @@ pub(super) async fn page(
 									span class="text-sm text-muted-foreground" aria-label="value hidden" { "value hidden" }
 									@if can_update {
 										button type="button" class=(button_class(Variant::Ghost, Size::Sm))
-											"data-on:click"=(format!("$unsetKey = {}; @post({unset_url})", js_string(key))) {
+											"data-on:click"=(act::set("unsetKey", key).then(&unset)) {
 											(icon("trash-2")) span class="sr-only" { "Remove " (key) }
 										}
 									}

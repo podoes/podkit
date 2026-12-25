@@ -12,6 +12,7 @@
 //! or compose name is typed; the dialog only asks for it. S3 secrets never get here:
 //! the page names a destination and nothing else about it.
 
+use crate::act;
 use crate::fmt;
 use axum::Router;
 use axum::extract::State;
@@ -31,7 +32,7 @@ use crate::error;
 use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
 use crate::pages::databases::schedule_hint;
-use crate::sse::{self, js_string};
+use crate::sse;
 use crate::status::{Status, poll as poll_when};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::backups::BackupStatus;
@@ -170,17 +171,19 @@ fn history_actions(ctx: &TeamCtx, url: &str, v: &View, entry: &Entry) -> Markup 
 		&& backup.target_id.is_some();
 	let can_remove = ctx.perms.can(Action::Delete, Resource::Backup) && !backup.status.in_flight();
 	let label = fmt::utc(backup.created_at);
-	let open = |dialog: &str, extra: &str| {
-		format!(
-			"$vb_url = {}; $vb_backup = '{}'; $vb_label = {}; $vb_when = {}; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; {extra}el.commandForElement || document.getElementById('{dialog}').showModal()",
-			js_string(url),
-			backup.id.0,
-			js_string(&v.subject.label),
-			js_string(&label),
-		)
+	let open = |dialog: &str| {
+		act::set("vb_url", url)
+			.set("vb_backup", &backup.id.0.to_string())
+			.set("vb_label", &v.subject.label)
+			.set("vb_when", &label)
+			.set("vb_confirm", "")
+			.set("vb_mode", "same")
+			.set("vb_new", "")
+			.set("_vb_error", "")
+			.open(dialog)
 	};
-	let restore = open("vb-restore-dialog", "");
-	let delete = open("vb-delete-dialog", "");
+	let restore = open("vb-restore-dialog");
+	let delete = open("vb-delete-dialog");
 	html! {
 		@if can_restore || can_remove {
 			(dropdown_menu(
@@ -260,17 +263,18 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 	let keep = policy.map_or(podkit_core::volume_backups::DEFAULT_KEEP, |p| p.keep);
 	let schedule = policy.and_then(|p| p.schedule.as_deref());
 
-	let start = format!("@post({})", js_string(url));
-	let settings = format!(
-		"$vb_url = {}; $vb_target = '{}'; $vb_schedule = {}; $vb_keep = '{keep}'; $vb_consistency = '{}'; $_vb_error = ''; @post({}); el.commandForElement || document.getElementById('vb-settings-dialog').showModal()",
-		js_string(url),
-		policy
-			.and_then(|p| p.target_id)
-			.map_or(String::new(), |t| t.0.to_string()),
-		js_string(schedule.unwrap_or("")),
-		consistency.as_str(),
-		js_string(&format!("{url}/schedule")),
-	);
+	let start = act::post(url);
+	let target = policy
+		.and_then(|p| p.target_id)
+		.map_or(String::new(), |t| t.0.to_string());
+	let settings = act::set("vb_url", url)
+		.set("vb_target", &target)
+		.set("vb_schedule", schedule.unwrap_or(""))
+		.set("vb_keep", &keep.to_string())
+		.set("vb_consistency", consistency.as_str())
+		.set("_vb_error", "")
+		.then(&act::post(&format!("{url}/schedule")))
+		.open("vb-settings-dialog");
 	let action = html! {
 		div class="flex flex-wrap items-center gap-2" {
 			@if can_start {
@@ -350,10 +354,7 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 /// A hidden element that closes the dialog around it when the server sets `_vb_close` to
 /// the dialog's id.
 fn closer(id: &str) -> Markup {
-	let effect = format!(
-		"if ($_vb_close === {}) {{ el.closest('dialog').close(); $_vb_close = '' }}",
-		js_string(id)
-	);
+	let effect = act::close_when("_vb_close", id);
 	html! { span hidden "data-effect"=(effect) {} }
 }
 
@@ -363,8 +364,8 @@ fn dialog_error() -> Markup {
 	}
 }
 
-fn preset(label: &str, cron: &str, preview: &str) -> Markup {
-	let click = format!("$vb_schedule = {}; {preview}", js_string(cron));
+fn preset(label: &str, cron: &str, preview: &act::Js) -> Markup {
+	let click = act::set("vb_schedule", cron).then(preview);
 	html! { button type="button" class="ui-chip" "data-on:click"=(click) { (label) } }
 }
 
@@ -373,8 +374,8 @@ fn settings_dialog(
 	destinations: &[(BackupTargetId, String)],
 	can_add: bool,
 ) -> Markup {
-	let save = "evt.preventDefault(); @post($vb_url + '/settings')";
-	let preview = "@post($vb_url + '/schedule')";
+	let save = act::on_submit(&act::post_at("vb_url", "settings"));
+	let preview = act::post_at("vb_url", "schedule");
 	dialog(
 		"vb-settings-dialog",
 		"Volume backups",
@@ -402,9 +403,9 @@ fn settings_dialog(
 					(schedule_hint(None))
 				}
 				div class="ui-chips" role="group" aria-label="Schedule presets" {
-					(preset("Every hour", "0 * * * *", preview))
-					(preset("Daily at 03:00", "0 3 * * *", preview))
-					(preset("Weekly, Sunday 03:00", "0 3 * * 0", preview))
+					(preset("Every hour", "0 * * * *", &preview))
+					(preset("Daily at 03:00", "0 3 * * *", &preview))
+					(preset("Weekly, Sunday 03:00", "0 3 * * 0", &preview))
 				}
 				label class=(LABEL) {
 					"Backups to keep"
@@ -432,7 +433,7 @@ fn settings_dialog(
 }
 
 fn restore_dialog(kind: Kind) -> Markup {
-	let action = "@post($vb_url + '/' + $vb_backup + '/restore')";
+	let action = act::post_row_at("vb_url", "vb_backup", "restore");
 	// The button stays off until the path or name matches; the service checks it again.
 	let off = "$_vb_restoring || $vb_confirm !== $vb_label || ($vb_mode === 'new' && $vb_new.trim() === '')";
 	dialog(
@@ -480,7 +481,7 @@ fn restore_dialog(kind: Kind) -> Markup {
 }
 
 fn delete_dialog() -> Markup {
-	let action = "@post($vb_url + '/' + $vb_backup + '/delete')";
+	let action = act::post_row_at("vb_url", "vb_backup", "delete");
 	dialog(
 		"vb-delete-dialog",
 		"Delete this backup?",

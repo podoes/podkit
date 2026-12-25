@@ -7,6 +7,7 @@
 //! is queued or running; the schedule form sits outside it so polling never resets a
 //! choice being made.
 
+use crate::act;
 use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
@@ -26,7 +27,6 @@ use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
 use crate::pages::databases::database_url;
 use crate::sse;
-use crate::sse::js_string;
 use crate::status::poll;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::backups::drills::schedule::Settings;
@@ -143,7 +143,7 @@ fn last_result(drill: &Drill) -> Markup {
 fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 	let active = o.entries.iter().any(|e| in_flight(e.drill.status));
 	let can_run = ctx.perms.can(Action::Create, Resource::Backup);
-	let start = format!("@post({})", js_string(base));
+	let start = act::post(base);
 	let action = html! {
 		@if can_run {
 			@match &o.can_run {
@@ -220,10 +220,7 @@ fn schedule_card(ctx: &TeamCtx, base: &str, settings: &Settings) -> Markup {
 			}))
 		});
 	}
-	let save = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/schedule"))
-	);
+	let save = act::submit(&format!("{base}/schedule"));
 	card(&html! {
 		form id="drill-schedule" "data-on:submit"=(save) {
 			(card_section("Drill schedule", Some("Off by default. Drills run in UTC and use the newest succeeded backup."), None))

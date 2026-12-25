@@ -2,6 +2,7 @@
 //! is checked against the stack's variables first (`stacks::service::update`), so a file
 //! that could not deploy is refused with every offending key and nothing is stored.
 
+use crate::act;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use datastar::axum::ReadSignals;
@@ -40,10 +41,7 @@ pub(super) async fn page(
 fn content(ctx: &TeamCtx, l: &Loaded) -> Markup {
 	let can_update = ctx.perms.can(Action::Update, Resource::Stack);
 	let yaml = &l.stack().compose_yaml;
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		crate::sse::js_string(&format!("{}/compose", l.base(ctx.team.id)))
-	);
+	let post = act::submit(&format!("{}/compose", l.base(ctx.team.id)));
 	let signals = json!({ "compose": yaml, "_error": "" });
 	html! {
 		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {

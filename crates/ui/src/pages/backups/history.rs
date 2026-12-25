@@ -8,6 +8,7 @@
 //! patching the history section (`#backup-section`): picking a destination is what lets a
 //! backup start, so the section's button and its message change without a reload.
 
+use crate::act;
 use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
@@ -29,7 +30,6 @@ use crate::pages::apps::chrome;
 use crate::pages::databases::{
 	SettingsSignals, Tab, database_url, forbid_unless_allowed, load, page, reloaded, schedule_hint,
 };
-use crate::sse::js_string;
 use crate::status::{Status, poll};
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
@@ -70,20 +70,19 @@ fn actions(ctx: &TeamCtx, entry: &Entry) -> Markup {
 		&& backup.target_id.is_some();
 	let can_remove = ctx.perms.can(Action::Delete, Resource::Backup) && !backup.status.in_flight();
 	let label = fmt::utc(backup.created_at);
-	let restore = format!(
-		"$restore_id = '{}'; $confirm = ''; $_dialog_error = ''; $_restore_label = {}; el.commandForElement || document.getElementById('restore-dialog').showModal()",
-		backup.id.0,
-		js_string(&label)
-	);
+	let restore = act::set("restore_id", &backup.id.0.to_string())
+		.set("confirm", "")
+		.set("_dialog_error", "")
+		.set("_restore_label", &label)
+		.open("restore-dialog");
 	let what = match backup.size_bytes {
 		Some(size) => format!("{label}, {}", fmt::binary_size(size)),
 		None => label.clone(),
 	};
-	let delete = format!(
-		"$backup_id = '{}'; $_delete_label = {}; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()",
-		backup.id.0,
-		js_string(&what)
-	);
+	let delete = act::set("backup_id", &backup.id.0.to_string())
+		.set("_delete_label", &what)
+		.set("_dialog_error", "")
+		.open("delete-backup-dialog");
 	html! {
 		@if can_restore || can_remove {
 			(dropdown_menu(
@@ -137,7 +136,7 @@ fn status_cell(entry: &Entry) -> Markup {
 fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 	let in_flight = o.entries.iter().any(|e| e.backup.status.in_flight());
 	let can_create = ctx.perms.can(Action::Create, Resource::Backup);
-	let start = format!("@post({})", js_string(base));
+	let start = act::post(base);
 	let rows: Vec<Vec<Markup>> = o
 		.entries
 		.iter()
@@ -181,8 +180,8 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 // --- the schedule -------------------------------------------------------------------------
 
 /// A preset for the cron field: sets it and asks for the preview.
-fn preset(label: &str, cron: &str, preview: &str) -> Markup {
-	let click = format!("$backup_schedule = {}; {preview}", js_string(cron));
+fn preset(label: &str, cron: &str, preview: &act::Js) -> Markup {
+	let click = act::set("backup_schedule", cron).then(preview);
 	html! {
 		button type="button" class="ui-chip" "data-on:click"=(click) { (label) }
 	}
@@ -220,11 +219,8 @@ async fn schedule_card(
 		.await
 		.map_err(|e| error::page(ctx, &e))?;
 	let db_base = database_url(ctx.team.id, database.project_id, database.id);
-	let save = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{db_base}/backups/settings"))
-	);
-	let preview_call = format!("@post({})", js_string(&format!("{db_base}/schedule")));
+	let save = act::submit(&format!("{db_base}/backups/settings"));
+	let preview_call = act::post(&format!("{db_base}/schedule"));
 	let pitr = supports_pitr(database.engine());
 	Ok(card(&html! {
 		form id="schedule" "data-on:submit"=(save) {
@@ -304,7 +300,7 @@ fn pitr_card(
 			]
 		})
 		.collect();
-	let restore = format!("@post({})", js_string(&format!("{base}/pitr/restore")));
+	let restore = act::post(&format!("{base}/pitr/restore"));
 	card(&html! {
 		(card_section(
 			"Point-in-time recovery",
@@ -412,10 +408,7 @@ async fn pitr_restore(
 /// A hidden element that closes the dialog around it when the server sets `_close` to the
 /// dialog's id, so an action can close the form it came from.
 pub(super) fn closer(id: &str) -> Markup {
-	let effect = format!(
-		"if ($_close === {}) {{ el.closest('dialog').close(); $_close = '' }}",
-		js_string(id)
-	);
+	let effect = act::close_when("_close", id);
 	html! { span hidden "data-effect"=(effect) {} }
 }
 
@@ -428,12 +421,9 @@ fn dialog_error() -> Markup {
 /// The typed confirmation of a restore. `base` is the database's Backups address and `users`
 /// the applications that hold its address, so the dialog names what will see the old data.
 pub(super) fn restore_dialog(base: &str, name: &str, users: &[String]) -> Markup {
-	let action = format!(
-		"@post({} + $restore_id + '/restore')",
-		js_string(&format!("{base}/"))
-	);
+	let action = act::post_row(base, "restore_id", "restore");
 	// The button stays off until the name matches; the service checks it again.
-	let differs = format!("$confirm !== {}", js_string(name));
+	let off = act::busy_or("_restoring", &act::differs("confirm", name));
 	dialog(
 		"restore-dialog",
 		"Restore this backup?",
@@ -468,16 +458,13 @@ pub(super) fn restore_dialog(base: &str, name: &str, users: &[String]) -> Markup
 					"data-on:click"="$restore_id = ''; $confirm = ''; $_dialog_error = ''" { "Cancel" }
 			}
 			button type="button" class=(BUTTON_DANGER) "data-on:click"=(action) "data-indicator:_restoring"
-				"data-attr:disabled"={ "$_restoring || " (differs) } disabled data-busy-label="Queuing\u{2026}" { "Restore and overwrite" }
+				"data-attr:disabled"=(off) disabled data-busy-label="Queuing\u{2026}" { "Restore and overwrite" }
 		},
 	)
 }
 
 fn delete_dialog(base: &str) -> Markup {
-	let action = format!(
-		"@post({} + $backup_id + '/delete')",
-		js_string(&format!("{base}/"))
-	);
+	let action = act::post_row(base, "backup_id", "delete");
 	dialog(
 		"delete-backup-dialog",
 		"Delete this backup?",

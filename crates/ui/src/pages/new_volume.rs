@@ -1,6 +1,7 @@
 //! "New volume", the one dialog of the canvas and the environment page: a Podman volume on a
 //! server, a text file mounted read only, a folder of a granted volume source, or memory.
 
+use crate::act;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
@@ -16,7 +17,6 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::pages::backups::volume_url;
-use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::environments::Environment;
 use podkit_core::error::ServerError;
@@ -56,7 +56,7 @@ pub async fn markup(
 		"/teams/{team}/projects/{project}/volumes/new{}",
 		if canvas { "?canvas=true" } else { "" }
 	);
-	let submit = format!("evt.preventDefault(); @post({})", js_string(&url));
+	let submit = act::submit(&url);
 	let signals = json!({
 		"vol_name": "", "vol_kind": "data", "vol_server": "", "vol_content": "",
 		"vol_source": "", "vol_subpath": "", "vol_size": "64",
