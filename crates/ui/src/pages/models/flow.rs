@@ -13,7 +13,7 @@ use serde::Deserialize;
 use super::index::progress_bar;
 use super::{catalog_url, crumbs, download_url, flow_steps, model_url, models_url};
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::catalog::service as catalog_service;
 use podkit_core::catalog::{self, Recipe, suggest};
@@ -505,7 +505,13 @@ async fn log(
 			&s,
 			job,
 			"download-log",
-			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+			StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Role(Action::Read, Resource::ModelFile),
+			),
 		),
 		Err(e) => error::action(&e),
 	}

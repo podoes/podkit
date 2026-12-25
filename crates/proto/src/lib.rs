@@ -45,6 +45,10 @@ pub struct Health {
 	/// Podman's own default class. Absent from an older agent.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub default_runtime: Option<String>,
+	/// Containers podkit did not make that the server's Traefik routes because it is not yet
+	/// limited to podkit's own. Absent from an older agent, and once it is limited.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub unfiltered_routes: Vec<String>,
 }
 
 /// A [`Health::features`] entry: the agent checks out the exact `commit` of a [`Source::Git`]

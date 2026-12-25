@@ -67,13 +67,8 @@ impl World {
 	/// Alice owns a team with one project and an application (5002) whose newest deployment
 	/// is running in `CONTAINER`; a fake agent answers on the local server's socket.
 	async fn new(db: PgPool) -> Self {
-		Self::with_recheck(db, crate::auth::access::RECHECK).await
-	}
-
-	/// The same, with open terminals asking again this often.
-	async fn with_recheck(db: PgPool, recheck: Duration) -> Self {
 		let mut state = tests::state(db.clone());
-		state.access_recheck = recheck;
+		state.access_recheck = Duration::from_millis(50);
 		let socket = state.config.local_agent_socket.clone();
 		let app = crate::routes::routes(state).await.unwrap();
 		let (session, team) = user_with_team(&app, "alice").await;
@@ -199,6 +194,66 @@ fn fake_agent(socket: &std::path::Path, log: Arc<Mutex<AgentLog>>) {
 }
 
 // --- who may open it ---------------------------------------------------------------------
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn an_open_terminal_ends_once_the_role_no_longer_allows_it(db: PgPool) {
+	let w = World::new(db).await;
+	let (bob, _) = user_with_team(&w.app, "bob").await;
+	add_member(&w.db, w.team, "bob").await;
+	user_with_team(&w.app, "carol").await;
+	let carol = tests::user_id(&w.db, "carol").await;
+	let bob_id = tests::user_id(&w.db, "bob").await;
+	tests::join_as_project_reader(&w.db, w.team, carol, 88001).await;
+	sqlx::query(
+		"INSERT INTO role_permissions (role_id, permission_id) SELECT 88001, id FROM permissions
+		WHERE (action = 'create' AND resource = 'terminal')
+			OR (action = 'read' AND resource = 'application')",
+	)
+	.execute(&w.db)
+	.await
+	.unwrap();
+	let set_role = async |role: i64| {
+		sqlx::query("UPDATE team_members SET role_id = $1 WHERE team_id = $2 AND user_id = $3")
+			.bind(role)
+			.bind(w.team)
+			.bind(bob_id)
+			.execute(&w.db)
+			.await
+			.unwrap();
+	};
+
+	// The terminal permission and the application's: losing either ends it.
+	for (action, resource) in [("create", "terminal"), ("read", "application")] {
+		set_role(1).await;
+		let mut ws = w.open(&w.path(), &bob).await.expect("opens");
+		set_role(88001).await;
+		assert!(
+			tokio::time::timeout(Duration::from_millis(400), ws.next())
+				.await
+				.is_err(),
+			"ended on a role that allows it"
+		);
+		tests::revoke_permission(&w.db, 88001, action, resource).await;
+		tokio::time::timeout(Duration::from_secs(5), async {
+			while let Some(Ok(frame)) = ws.next().await {
+				if matches!(frame, Message::Close(_)) {
+					break;
+				}
+			}
+		})
+		.await
+		.unwrap_or_else(|_| panic!("the terminal outlived {action} {resource}"));
+		sqlx::query(
+			"INSERT INTO role_permissions (role_id, permission_id)
+			SELECT 88001, id FROM permissions WHERE action = $1 AND resource = $2",
+		)
+		.bind(action)
+		.bind(resource)
+		.execute(&w.db)
+		.await
+		.unwrap();
+	}
+}
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn no_session_is_401(db: PgPool) {
@@ -620,7 +675,7 @@ async fn ended_with(ws: &mut tokio_tungstenite::WebSocketStream<TcpStream>) -> S
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_tokens_terminal_ends_when_the_token_is_revoked(db: PgPool) {
-	let w = World::with_recheck(db, Duration::from_millis(40)).await;
+	let w = World::new(db).await;
 	let (secret, id) = make_token(&w, &w.session, "shells", json!(["exec"])).await;
 	let mut ws = w.open(&w.path(), &secret).await.expect("opens");
 	let (s, body) = call(
@@ -638,7 +693,7 @@ async fn a_tokens_terminal_ends_when_the_token_is_revoked(db: PgPool) {
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_tokens_terminal_ends_when_its_owner_loses_the_permission(db: PgPool) {
-	let w = World::with_recheck(db, Duration::from_millis(40)).await;
+	let w = World::new(db).await;
 	let (bob, _) = user_with_team(&w.app, "bob").await;
 	add_member(&w.db, w.team, "bob").await;
 	let set_role = |role: i64| {

@@ -20,7 +20,8 @@ use crate::pages::apps::chrome;
 use crate::pages::security;
 use crate::{error, sse};
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
+use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ProjectId, StackId, TeamId};
 use podkit_core::jobs::JobStatus;
 use podkit_core::scanning::Subject;
@@ -110,7 +111,13 @@ pub(super) async fn deployment_log(
 			&s,
 			d.job.map(|(job, _)| job),
 			"deploy-log",
-			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+			StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Role(Action::Read, Resource::Stack),
+			),
 		),
 		Err(e) => stream_failure(&e, "deploy-log"),
 	}
@@ -246,7 +253,13 @@ pub(super) async fn logs_stream(
 		Ok(events) => container_log(
 			events,
 			"stack-log",
-			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+			StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Role(Action::Read, Resource::Stack),
+			),
 		),
 		Err(e) => stream_failure(&e, "stack-log"),
 	}

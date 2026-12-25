@@ -45,6 +45,7 @@ fn fake_agent(state: &AppState, features: &[&str]) -> Arc<Agent> {
 		egress: None,
 		runtimes: Vec::new(),
 		default_runtime: None,
+		unfiltered_routes: Vec::new(),
 	};
 	let (puts, deletes, held, tests) = (agent.clone(), agent.clone(), agent.clone(), agent.clone());
 	let app = Router::new()

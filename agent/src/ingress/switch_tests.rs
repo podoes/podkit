@@ -100,6 +100,9 @@ impl Fake {
 						(StatusCode::NOT_FOUND, Body::from(r#"{"message":"no"}"#))
 					};
 				}
+				if path.ends_with("/containers/json") {
+					return (StatusCode::OK, Body::from("[]"));
+				}
 				if method == Method::DELETE {
 					return (StatusCode::NO_CONTENT, Body::empty());
 				}

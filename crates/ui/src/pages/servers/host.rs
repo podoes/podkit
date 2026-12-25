@@ -27,7 +27,7 @@ use crate::pages::projects::cards::relative_time;
 use crate::pages::terminal;
 use crate::{error, sse};
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ServerId, TeamId};
@@ -476,7 +476,13 @@ async fn logs(
 		Ok(events) => container_log(
 			events,
 			LOG_ID,
-			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+			StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Host(Action::Read, id),
+			),
 		),
 		Err(e) => log_failure(LOG_ID, &e),
 	}

@@ -27,7 +27,7 @@ use crate::sse::js_string;
 use crate::status::{poll, status_badge};
 use crate::{error, shell, sse};
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::environments::clone::plan::Plan;
 use podkit_core::environments::clone::service::{self, Input};
@@ -532,7 +532,13 @@ async fn log_stream(
 			&s,
 			clone.job_id,
 			"clone-log",
-			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+			StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Role(Action::Read, Resource::Project),
+			),
 		),
 		Err(e) => log_failure(&e),
 	}

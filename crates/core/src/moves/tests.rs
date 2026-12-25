@@ -458,6 +458,7 @@ fn fake_agent(state: &AppState) {
 					egress: None,
 					runtimes: Vec::new(),
 					default_runtime: None,
+					unfiltered_routes: Vec::new(),
 				})
 			}),
 		)

@@ -16,7 +16,8 @@ use super::{ServiceStatus, Stack, StackService, StackStatus};
 use crate::applications::routes::log_events;
 use crate::auth::AuthUser;
 use crate::auth::SessionToken;
-use crate::auth::access::StreamAccess;
+use crate::auth::access::{Need, StreamAccess};
+use crate::auth::permission::{Action, Resource};
 use crate::change::Change;
 use crate::environments::EnvironmentFilter;
 use crate::error::{AppResult, ServerError};
@@ -383,7 +384,13 @@ async fn logs(
 		params.follow,
 	)
 	.await?;
-	let access = StreamAccess::watch(&s, token, user.id, team);
+	let access = StreamAccess::watch(
+		&s,
+		token,
+		user.id,
+		team,
+		Need::Role(Action::Read, Resource::Stack),
+	);
 	Ok(Sse::new(log_events(events, access)).keep_alive(KeepAlive::default()))
 }
 

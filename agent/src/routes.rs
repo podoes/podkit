@@ -340,10 +340,11 @@ const HEALTH_PROBE: std::time::Duration = std::time::Duration::from_secs(3);
 
 async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 	let podman = ctx.podman();
-	let (version, host, egress) = tokio::join!(
+	let (version, host, egress, unfiltered) = tokio::join!(
 		tokio::time::timeout(HEALTH_PROBE, podman.version()),
 		tokio::time::timeout(HEALTH_PROBE, podman.host_facts()),
 		crate::egress::status(&podman),
+		tokio::time::timeout(HEALTH_PROBE, crate::ingress::unfiltered_routes(&podman)),
 	);
 	let podman_version = match version {
 		Ok(version) => version.map_err(|e| ApiError::podman("podman unreachable", &e))?,
@@ -388,6 +389,8 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 		egress: Some(egress),
 		runtimes: crate::runtimes::started(),
 		default_runtime,
+		// Best effort, like the facts above.
+		unfiltered_routes: unfiltered.ok().and_then(Result::ok).unwrap_or_default(),
 	}))
 }
 
@@ -2176,6 +2179,9 @@ mod ingress_setup_tests {
 			let (now, most) = (seen_now.clone(), seen_most.clone());
 			async move {
 				let path = uri.path();
+				if path.ends_with("/containers/json") {
+					return (StatusCode::OK, "[]".to_owned());
+				}
 				if method == Method::DELETE && path.ends_with("/podkit-podgate-provider") {
 					let at_once = now.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
 					most.fetch_max(at_once, std::sync::atomic::Ordering::SeqCst);
@@ -2269,6 +2275,9 @@ mod ingress_setup_tests {
 				if method == Method::POST && path.ends_with("/networks/create") {
 					return (StatusCode::OK, r#"{"Id":"n","Warning":""}"#.to_owned());
 				}
+				if path.ends_with("/containers/json") {
+					return (StatusCode::OK, "[]".to_owned());
+				}
 				if path.contains("/images/") && path.ends_with("/json") {
 					return (StatusCode::OK, r#"{"Id":"sha256:0"}"#.to_owned());
 				}
@@ -2312,6 +2321,9 @@ mod ingress_setup_tests {
 			let gate = seen.clone();
 			async move {
 				let path = uri.path();
+				if path.ends_with("/containers/json") {
+					return (StatusCode::OK, "[]".to_owned());
+				}
 				if method == Method::DELETE && path.ends_with("/podkit-podgate-provider") {
 					gate.removing.notify_one();
 					gate.release.notified().await;

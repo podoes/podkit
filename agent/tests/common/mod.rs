@@ -884,7 +884,7 @@ pub async fn network_handling(proxy: proto::Proxy, port: u16, net_a: &str, net_b
 	let start_app = |name: &'static str, service: &'static str, host: &'static str, net: String| {
 		let podman = podman.clone();
 		async move {
-			let mut labels = ingress::routing_labels(service, &[host.to_string()], 8080);
+			let mut labels = routed_labels(service, &[host.to_string()], 8080);
 			labels.push((ingress::NETWORK_LABEL.to_string(), net.clone()));
 			podman.create_network(&net, false).await.unwrap();
 			podman
@@ -1012,4 +1012,11 @@ pub async fn network_handling(proxy: proto::Proxy, port: u16, net_a: &str, net_b
 	};
 	row.print();
 	clean_proxy_networks(&podman, &[APP_A, APP_B], &[net_a, net_b]).await;
+}
+
+/// The labels a routed application container carries: the proxy watches only podkit's.
+pub fn routed_labels(service: &str, hosts: &[String], port: u16) -> Vec<(String, String)> {
+	let mut labels = ingress::routing_labels(service, hosts, port);
+	labels.push(("podkit.service".to_string(), service.to_string()));
+	labels
 }

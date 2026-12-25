@@ -414,6 +414,7 @@ fn only_an_answered_health_check_without_the_feature_earns_the_attached_switch_w
 		egress: None,
 		runtimes: Vec::new(),
 		default_runtime: None,
+		unfiltered_routes: Vec::new(),
 	};
 	assert!(super::service::attached_switch(&Ok(health(&["tunnel"]))));
 	assert!(!super::service::attached_switch(&Ok(health(&[

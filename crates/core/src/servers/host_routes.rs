@@ -11,7 +11,8 @@ use serde::Deserialize;
 
 use super::host::{self, Listing};
 use crate::applications::routes::log_events;
-use crate::auth::access::StreamAccess;
+use crate::auth::access::{Need, StreamAccess};
+use crate::auth::permission::Action;
 use crate::auth::{AuthUser, SessionToken};
 use crate::error::AppResult;
 use crate::ids::{ServerId, TeamId};
@@ -93,7 +94,7 @@ async fn logs(
 		params.follow,
 	)
 	.await?;
-	let access = StreamAccess::watch(&s, token, id, team);
+	let access = StreamAccess::watch(&s, token, id, team, Need::Host(Action::Read, server));
 	Ok(Sse::new(log_events(events, access)).keep_alive(KeepAlive::default()))
 }
 

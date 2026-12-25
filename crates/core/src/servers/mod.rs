@@ -575,14 +575,17 @@ pub async fn mark_unreachable(
 	Ok(())
 }
 
-pub async fn mark_active(db: impl sqlx::PgExecutor<'_>, id: ServerId) -> Result<(), sqlx::Error> {
-	sqlx::query!(
-		r#"
-			UPDATE servers SET status = 'active', status_message = NULL
-			WHERE id = $1 AND (status <> 'active' OR status_message IS NOT NULL)
-		"#,
-		id as ServerId
+pub async fn mark_active(
+	db: impl sqlx::PgExecutor<'_>,
+	id: ServerId,
+	warning: Option<&str>,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE servers SET status = 'active', status_message = $2
+		WHERE id = $1 AND (status <> 'active' OR status_message IS DISTINCT FROM $2)",
 	)
+	.bind(id)
+	.bind(warning)
 	.execute(db)
 	.await?;
 	Ok(())

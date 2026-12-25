@@ -98,7 +98,7 @@ async fn open(
 		Err(rejection) => return rejection.into_response(),
 	};
 	let (cols, rows) = (q.cols.unwrap_or(80), q.rows.unwrap_or(24));
-	let who = prepared.who();
+	let (who, needs) = (prepared.who(), prepared.needs());
 	let (session, agent) = match service::open(&s, prepared, cols, rows, q.exec).await {
 		Ok(opened) => opened,
 		Err(e) => return e.into_response(),
@@ -108,14 +108,8 @@ async fn open(
 		// A terminal is a shell in a container: it does not outlive the access that opened it.
 		let ended = async {
 			// `caller` answered, so there is a credential.
-			let Some(token) = &raw else { return };
-			if token.starts_with(tokens::PREFIX) {
-				tokio::select! {
-					() = access::ended(&s, token, who) => {}
-					() = service::permission_lost(&s, who) => {}
-				}
-			} else {
-				access::ended(&s, token, who).await;
+			if let Some(token) = &raw {
+				access::ended(&s, token, who, &needs).await;
 			}
 		};
 		let outcome = run(socket, agent.socket, options, ended).await;
@@ -265,7 +259,8 @@ mod access_tests {
 
 	use sqlx::PgPool;
 
-	use crate::auth::access;
+	use crate::auth::access::{self, Need};
+	use crate::auth::permission::{Action, Resource};
 	use crate::ids::{TeamId, UserId};
 	use crate::tests::{app, db_test, join_by_invite, signup, state, user_id, user_with_team};
 
@@ -284,8 +279,10 @@ mod access_tests {
 		let who = (bob_id, TeamId(team));
 		let mut s = state(db.clone());
 		s.access_recheck = Duration::from_millis(40);
+		// Holds for every member, so only leaving the team can take it away.
+		let needs = [Need::Role(Action::Read, Resource::Project)];
 
-		let stays = access::ended(&s, &bob, who);
+		let stays = access::ended(&s, &bob, who, &needs);
 		assert!(
 			tokio::time::timeout(Duration::from_millis(300), stays)
 				.await
@@ -296,7 +293,7 @@ mod access_tests {
 		crate::members::service::remove(&db, alice_id, TeamId(team), bob_id)
 			.await
 			.unwrap();
-		tokio::time::timeout(Duration::from_secs(5), access::ended(&s, &bob, who))
+		tokio::time::timeout(Duration::from_secs(5), access::ended(&s, &bob, who, &needs))
 			.await
 			.expect("the terminal outlived the person's membership");
 	}

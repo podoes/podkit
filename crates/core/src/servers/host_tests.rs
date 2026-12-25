@@ -21,14 +21,14 @@ const PLAIN: &str = "11111111111111111111111111111111111111111111111111111111111
 type Log = Arc<Mutex<Vec<String>>>;
 
 /// An agent with one plain container and one of podkit's, which records what it is asked.
-fn fake_agent(socket: &PathBuf, features: &'static str, log: Log) {
+fn fake_agent(socket: &PathBuf, features: &'static str, health: &'static str, log: Log) {
 	let app = Router::new().fallback(move |method: Method, uri: Uri, body: Bytes| {
 		let log = log.clone();
 		async move {
 			let path = uri.path().to_owned();
 			if path == "/v1/health" {
 				return json_of(&format!(
-					r#"{{"version":"0.9.0","podman_version":"5","features":[{features}]}}"#
+					r#"{{"version":"0.9.0","podman_version":"5","features":[{features}]{health}}}"#
 				));
 			}
 			log.lock()
@@ -90,6 +90,11 @@ struct World {
 
 impl World {
 	async fn new(db: PgPool) -> Self {
+		Self::reporting(db, "").await
+	}
+
+	/// With `health` added to what the agent says of itself.
+	async fn reporting(db: PgPool, health: &'static str) -> Self {
 		let state = tests::state(db.clone());
 		let app = crate::routes::routes(state.clone()).await.unwrap();
 		let (admin, admin_team) = user_with_team(&app, "alice").await;
@@ -102,6 +107,7 @@ impl World {
 		fake_agent(
 			&state.config.local_agent_socket,
 			r#""host-containers""#,
+			health,
 			log.clone(),
 		);
 		Self {
@@ -409,6 +415,136 @@ async fn a_prune_sends_what_was_chosen_keeps_rollback_images_and_is_recorded(db:
 	assert_eq!(diff["volumes"], json!(["orphan"]));
 }
 
+/// The agent is told only about images that can run on its host: what is placed there, and what
+/// the teams that own or borrow it could bring there.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_server_is_not_told_another_teams_images(db: PgPool) {
+	let w = World::new(db).await;
+	let server = w.remote(w.bob_team).await;
+	let (carol, carol_team) = user_with_team(&w.app, "carol").await;
+	sqlx::query("INSERT INTO server_grants (server_id, team_id) VALUES ($1, $2)")
+		.bind(server)
+		.bind(carol_team)
+		.execute(&w.db)
+		.await
+		.unwrap();
+
+	// Every team's resources are on its `local` server, which is not this host.
+	for (id, team, session, name) in [
+		(6101, w.admin_team, &w.admin, "alice"),
+		(6102, w.bob_team, &w.bob, "bob"),
+		(6103, carol_team, &carol, "carol"),
+	] {
+		let (s, project) = w
+			.call(
+				"POST",
+				&format!("/api/v1/teams/{team}/projects"),
+				session,
+				Some(json!({ "name": name, "slug": name })),
+			)
+			.await;
+		assert!(s.is_success(), "{project}");
+		let project = project["id"].as_i64().unwrap();
+		sqlx::query(
+			"INSERT INTO applications
+				(id, project_id, server_id, name, slug, repo_url, source_kind, image, container_port)
+			VALUES ($1, $2, $3, $4, $4, NULL, 'image', $4 || '/app:1', 3000)",
+		)
+		.bind(id)
+		.bind(project)
+		.bind(tests::server_id(&w.db, team).await)
+		.bind(name)
+		.execute(&w.db)
+		.await
+		.unwrap();
+		tests::insert_deployment(
+			&w.db,
+			id,
+			id + 1000,
+			"stopped",
+			Some(&format!("{name}/rollback:1")),
+			None,
+		)
+		.await;
+		let (s, stack) = w
+			.call(
+				"POST",
+				&format!("/api/v1/teams/{team}/projects/{project}/stacks"),
+				session,
+				Some(json!({
+					"name": "shop", "server_id": tests::server_id(&w.db, team).await,
+					"compose_yaml": format!("services:\n  web:\n    image: {name}/stack:1\n"),
+				})),
+			)
+			.await;
+		assert!(s.is_success(), "{stack}");
+	}
+
+	let url = World::url(w.bob_team, server, "/reclaimable");
+	let (s, body) = w.call("GET", &url, &w.bob, None).await;
+	assert_eq!(s, StatusCode::OK, "{body}");
+	let asked = w.asked();
+	let sent: Value = serde_json::from_str(
+		asked
+			.last()
+			.unwrap()
+			.split_once("/v1/host/reclaimable ")
+			.unwrap()
+			.1,
+	)
+	.unwrap();
+	let mut kept: Vec<&str> = sent["keep_images"]
+		.as_array()
+		.unwrap()
+		.iter()
+		.filter_map(Value::as_str)
+		.collect();
+	kept.sort_unstable();
+	assert_eq!(
+		kept,
+		[
+			"bob/app:1",
+			"bob/rollback:1",
+			"bob/stack:1",
+			"carol/app:1",
+			"carol/rollback:1",
+			"carol/stack:1",
+		]
+	);
+}
+
+/// The server's page names what Traefik routes that podkit did not make, and stops once the agent
+/// no longer reports it. Another team's row of this machine learns no names.
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn the_server_page_says_which_routed_containers_podkit_did_not_make(db: PgPool) {
+	let w = World::reporting(db, r#","unfiltered_routes":["podkit-dash","whoami"]"#).await;
+	// Bob's row of this machine, made before the remote one so the lookup finds it.
+	let bobs = tests::server_id(&w.db, w.bob_team).await;
+	let remote = w.remote(w.bob_team).await;
+	crate::servers::sync::sweep(&w.state).await;
+	let message = async |id: i64| -> Option<String> {
+		sqlx::query_scalar("SELECT status_message FROM servers WHERE id = $1")
+			.bind(id)
+			.fetch_one(&w.db)
+			.await
+			.unwrap()
+	};
+	let expected = "Traefik also routes containers podkit did not make: podkit-dash, whoami. Their \
+		labels could take an application's route. Remove each and run it again with the label \
+		podkit.service=<its name>, then deploy an application that has a domain: podkit then limits \
+		Traefik to its own containers.";
+	assert_eq!(message(remote).await.as_deref(), Some(expected));
+	let admins = tests::server_id(&w.db, w.admin_team).await;
+	assert_eq!(message(admins).await.as_deref(), Some(expected));
+	assert_eq!(message(bobs).await, None);
+
+	// An agent that reports nothing any more takes the message off.
+	crate::servers::mark_active(&w.db, crate::ids::ServerId(remote), None)
+		.await
+		.unwrap();
+	assert_eq!(message(remote).await, None);
+}
+
 #[db_test(migrator = "crate::db::MIGRATOR")]
 async fn an_action_names_a_full_id_is_recorded_and_an_old_agent_is_named(db: PgPool) {
 	let w = World::new(db).await;
@@ -442,7 +578,7 @@ async fn an_action_names_a_full_id_is_recorded_and_an_old_agent_is_named(db: PgP
 
 	let old = w.remote(w.bob_team).await;
 	let socket = w.state.config.local_agent_socket.with_file_name("old.sock");
-	fake_agent(&socket, r#""canary""#, Log::default());
+	fake_agent(&socket, r#""canary""#, "", Log::default());
 	w.state.agents.route_to(crate::ids::ServerId(old), socket);
 	let (s, body) = w
 		.call(

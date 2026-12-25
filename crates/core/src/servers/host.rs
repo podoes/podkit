@@ -379,14 +379,34 @@ pub async fn act(
 	Ok(())
 }
 
-/// The images a later deploy may run as they are, on whichever server: what every deployment
-/// (a rollback reuses it), application and stack service names.
-async fn kept_images(db: &PgPool) -> Result<Vec<String>, sqlx::Error> {
+/// The images a later deploy may run on this host as they are: what the deployments (a rollback
+/// reuses one), applications and stack services name. The list goes to the server's agent, so it
+/// holds only the resources placed on the host and those of the teams that own or borrow a row of
+/// it, whose pools, failover and moves can bring a resource here without pulling again.
+async fn kept_images(db: &PgPool, id: ServerId) -> Result<Vec<String>, sqlx::Error> {
+	let hosts: Vec<i64> = super::host_ids(db, id)
+		.await?
+		.into_iter()
+		.map(|h| h.0)
+		.collect();
 	sqlx::query_scalar(
-		"SELECT image_tag::text FROM deployments WHERE image_tag IS NOT NULL
-		UNION SELECT image FROM applications WHERE image IS NOT NULL
-		UNION SELECT image FROM stack_services WHERE image <> ''",
+		"WITH teams_here AS (
+			SELECT team_id FROM servers WHERE id = ANY($1)
+			UNION SELECT team_id FROM server_grants WHERE server_id = ANY($1)
+		), apps AS (
+			SELECT a.id, a.image FROM applications a JOIN projects p ON p.id = a.project_id
+			WHERE a.server_id = ANY($1) OR p.team_id IN (SELECT team_id FROM teams_here)
+		), services AS (
+			SELECT s.image FROM stack_services s JOIN stacks k ON k.id = s.stack_id
+			JOIN projects p ON p.id = k.project_id
+			WHERE k.server_id = ANY($1) OR p.team_id IN (SELECT team_id FROM teams_here)
+		)
+		SELECT d.image_tag::text FROM deployments d JOIN apps ON apps.id = d.application_id
+			WHERE d.image_tag IS NOT NULL
+		UNION SELECT image FROM apps WHERE image IS NOT NULL
+		UNION SELECT image FROM services WHERE image <> ''",
 	)
+	.bind(&hosts)
 	.fetch_all(db)
 	.await
 }
@@ -403,7 +423,7 @@ pub async fn reclaimable(
 ) -> AppResult<Reclaimable> {
 	let server = access(&s.db, caller, team, id, Action::Read).await?;
 	let request = ReclaimableRequest {
-		keep_images: kept_images(&s.db).await?,
+		keep_images: kept_images(&s.db, server.id).await?,
 	};
 	client(s, &server).await?.reclaimable(&request).await
 }
@@ -425,7 +445,7 @@ pub async fn prune(
 	let images: HashSet<String> = images.into_iter().collect();
 	let volumes: HashSet<String> = volumes.into_iter().collect();
 	let request = PruneRequest {
-		keep_images: kept_images(&s.db).await?,
+		keep_images: kept_images(&s.db, server.id).await?,
 		images: images.into_iter().collect(),
 		volumes: volumes.into_iter().collect(),
 	};

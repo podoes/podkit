@@ -919,6 +919,7 @@ async fn failover_a_renewal_that_fails_may_still_have_reached_the_agent_so_the_w
 		egress: None,
 		runtimes: Vec::new(),
 		default_runtime: None,
+		unfiltered_routes: Vec::new(),
 	};
 	super::renew(&w.state, &server, &client, &health).await;
 

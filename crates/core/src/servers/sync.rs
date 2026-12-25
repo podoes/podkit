@@ -7,12 +7,14 @@ use std::time::Duration;
 use axum::http::Method;
 use futures_util::StreamExt;
 use proto::{ContainerInfo, ContainerState};
+use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
 
 use super::{Server, ServerStatus};
 use crate::agents::AgentClient;
 use crate::error::ServerError;
-use crate::ids::{ApplicationId, DatabaseId, DeploymentId, ServerId};
+use crate::ids::{ApplicationId, DatabaseId, DeploymentId, ServerId, UserId};
+use crate::quotas::service::is_instance_admin;
 use crate::state::AppState;
 
 const INTERVAL: Duration = Duration::from_secs(30);
@@ -91,6 +93,40 @@ async fn probe(state: &AppState, server: &Server) -> Probe {
 	Ok((client, health))
 }
 
+/// What the server's page says while its Traefik also routes containers podkit did not make. On
+/// `local`, which every team has a row of, only the instance administrator's team is told: the
+/// names of the machine's containers are theirs, as in the host view.
+async fn route_warning(
+	db: &PgPool,
+	server: &Server,
+	names: &[String],
+) -> Result<Option<String>, sqlx::Error> {
+	if names.is_empty() {
+		return Ok(None);
+	}
+	if server.is_local {
+		let members: Vec<i64> =
+			sqlx::query_scalar("SELECT user_id FROM team_members WHERE team_id = $1")
+				.bind(server.team_id)
+				.fetch_all(db)
+				.await?;
+		let mut admins_team = false;
+		for user in members {
+			admins_team |= is_instance_admin(db, UserId(user)).await?;
+		}
+		if !admins_team {
+			return Ok(None);
+		}
+	}
+	Ok(Some(format!(
+		"Traefik also routes containers podkit did not make: {}. Their labels could take an \
+		 application's route. Remove each and run it again with the label \
+		 podkit.service=<its name>, then deploy an application that has a domain: podkit then \
+		 limits Traefik to its own containers.",
+		names.join(", ")
+	)))
+}
+
 /// Everything that follows from a server's check: its status, then, when it answered, the
 /// work the agent's answer makes possible.
 async fn settle(state: &AppState, server: &Server, probe: Probe) {
@@ -98,7 +134,13 @@ async fn settle(state: &AppState, server: &Server, probe: Probe) {
 		Ok(answer) => answer,
 		Err(message) => return mark_unreachable(state, server, &message).await,
 	};
-	if let Err(e) = super::mark_active(&state.db, server.id).await {
+	let warning = route_warning(&state.db, server, &health.unfiltered_routes)
+		.await
+		.unwrap_or_else(|e| {
+			tracing::warn!(server = %server.id, error = %e, "status sync could not read who to tell about routes");
+			None
+		});
+	if let Err(e) = super::mark_active(&state.db, server.id, warning.as_deref()).await {
 		tracing::warn!(server = %server.id, error = %e, "status sync could not mark server active");
 	}
 	if let Err(e) = super::record_podman(&state.db, server.id, &health).await {
