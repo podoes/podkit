@@ -1,10 +1,11 @@
 //! The preflight verdicts, and the upgrade state machine against a stand-in agent.
 //! `cargo test -p podkit-core --lib -- databases::upgrade`.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use axum::body::Bytes;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
@@ -141,6 +142,10 @@ struct Agent {
 	/// Whether deploys fail.
 	deploy_fails: Mutex<bool>,
 	probe: Mutex<UpgradeProbe>,
+	/// The data volumes deployed, the latest last: what the agent records.
+	served: Mutex<Vec<String>>,
+	/// Volumes that are gone.
+	missing: Mutex<Vec<String>>,
 }
 
 impl Agent {
@@ -162,6 +167,7 @@ fn ndjson(event: &proto::Event) -> axum::response::Response {
 		.into_response()
 }
 
+#[allow(clippy::too_many_lines, reason = "one stand-in route after another")]
 fn serve_agent(state: &AppState) -> Arc<Agent> {
 	let agent = Arc::new(Agent::default());
 	*agent.probe.lock().unwrap() = probe();
@@ -182,6 +188,11 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 			post(|State(a): State<Arc<Agent>>, body: Bytes| async move {
 				let spec: Value = serde_json::from_slice(&body).unwrap();
 				let service = spec["service"].as_str().unwrap().to_owned();
+				if let Some(volume) = spec["volumes"][0]["name"].as_str() {
+					let mut served = a.served.lock().unwrap();
+					served.retain(|v| v != volume);
+					served.push(volume.to_owned());
+				}
 				a.record("deploy", spec);
 				if *a.deploy_fails.lock().unwrap() {
 					return ndjson(&proto::Event::Failed {
@@ -219,7 +230,15 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 			delete(|State(a): State<Arc<Agent>>| async move {
 				a.record("clear", Value::Null);
 				StatusCode::NO_CONTENT
-			}),
+			})
+			.get(
+				|State(a): State<Arc<Agent>>, Query(q): Query<HashMap<String, String>>| async move {
+					Json(proto::DatabaseVolumes {
+						served: a.served.lock().unwrap().clone(),
+						exists: !a.missing.lock().unwrap().contains(&q["volume"]),
+					})
+				},
+			),
 		)
 		.route(
 			"/v1/services/{name}",
@@ -233,9 +252,24 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 		.route(
 			"/v1/volumes/{name}",
 			delete(
-				|State(a): State<Arc<Agent>>, Path(name): Path<String>| async move {
+				|State(a): State<Arc<Agent>>,
+				 Path(name): Path<String>,
+				 Query(q): Query<HashMap<String, String>>| async move {
+					let served = a.served.lock().unwrap().clone();
+					let kept = match q.get("unless").map(String::as_str) {
+						Some("served") => served.contains(&name),
+						Some("serving") => served.last() == Some(&name),
+						_ => false,
+					};
+					if kept {
+						return (
+							StatusCode::CONFLICT,
+							Json(json!({ "error": proto::VOLUME_KEPT })),
+						)
+							.into_response();
+					}
 					a.record("delete_volume", json!(name));
-					StatusCode::NO_CONTENT
+					StatusCode::NO_CONTENT.into_response()
 				},
 			),
 		)
@@ -803,6 +837,132 @@ async fn a_database_without_the_limits_the_quota_asks_for_is_never_stopped(db: P
 		.await;
 	assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
 	assert_eq!(f.row(id).await, ("running".to_owned(), "18".to_owned()));
+}
+
+async fn queue_upgrade_job(f: &Fx, id: i64) {
+	jobs::enqueue(
+		&f.state,
+		JobKind::DatabaseUpgrade,
+		crate::ids::ServerId(f.server),
+		id,
+		format!("db:{id}"),
+	)
+	.await
+	.unwrap();
+}
+
+/// The records as a backup taken during the copy has them, after an upgrade that had finished.
+async fn restore_to_copying(f: &Fx, id: i64) {
+	sqlx::query(
+		"UPDATE database_upgrades SET phase = 'copying', kept_until = NULL, finished_at = NULL",
+	)
+	.execute(&f.db)
+	.await
+	.unwrap();
+	sqlx::query("UPDATE databases SET version = '17', generation = 0, status = 'upgrading'")
+		.execute(&f.db)
+		.await
+		.unwrap();
+	queue_upgrade_job(f, id).await;
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_restore_from_before_the_upgrade_ended_keeps_the_new_volume_and_serves_it(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.database().await;
+	f.upgrade(id).await;
+	f.run(JobKind::DatabaseUpgrade, id).await.unwrap();
+	let upgrade = f.upgrade_id(id).await;
+	f.agent.take();
+
+	restore_to_copying(&f, id).await;
+	f.run(JobKind::DatabaseUpgrade, id).await.unwrap();
+	let asked = f.agent.take();
+	assert_eq!(volumes_deleted(&asked), Vec::<String>::new());
+	assert_eq!(deployed(&asked), new_server(id, upgrade));
+	assert_eq!(f.row(id).await, ("running".to_owned(), "18".to_owned()));
+	let status = f.status(id).await;
+	assert_eq!(status["phase"], "done");
+	assert_eq!(status["kept_version"], "17");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_restore_from_before_a_roll_back_keeps_the_old_version_serving(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.database().await;
+	f.upgrade(id).await;
+	f.run(JobKind::DatabaseUpgrade, id).await.unwrap();
+	let upgrade = f.upgrade_id(id).await;
+	// The server went back to the old volume afterwards.
+	f.agent
+		.served
+		.lock()
+		.unwrap()
+		.push(format!("podkit-db-{id}-data"));
+	f.agent.take();
+
+	restore_to_copying(&f, id).await;
+	f.run(JobKind::DatabaseUpgrade, id).await.unwrap();
+	let asked = f.agent.take();
+	assert_eq!(volumes_deleted(&asked), Vec::<String>::new());
+	assert_eq!(deployed(&asked), old_server(id));
+	let status = f.status(id).await;
+	assert_eq!(status["phase"], "rolled_back");
+	assert_eq!(status["kept_version"], "18");
+	// The new copy goes when its retention ends, as it is not the one serving.
+	sqlx::query("UPDATE database_upgrades SET kept_until = NOW()")
+		.execute(&f.db)
+		.await
+		.unwrap();
+	queue_upgrade_job(&f, id).await;
+	f.run(JobKind::DatabaseUpgrade, id).await.unwrap();
+	assert_eq!(
+		volumes_deleted(&f.agent.take()),
+		[
+			format!("podkit-db-{id}-data-g{upgrade}"),
+			format!("podkit-db-{id}-wal-g{upgrade}"),
+		]
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn the_copy_the_server_ran_last_is_never_deleted_or_rolled_back_over(db: PgPool) {
+	let f = Fx::new(db).await;
+	let id = f.database().await;
+	f.upgrade(id).await;
+	f.run(JobKind::DatabaseUpgrade, id).await.unwrap();
+	let old = format!("podkit-db-{id}-data");
+
+	f.agent.missing.lock().unwrap().push(old.clone());
+	let (s, body) = f
+		.send(
+			"POST",
+			&format!("/databases/{id}/upgrade/rollback"),
+			Some(json!({ "confirm": "pg" })),
+		)
+		.await;
+	assert_eq!(s, StatusCode::CONFLICT, "{body}");
+	assert_eq!(
+		body["error"],
+		"the PostgreSQL 17 data is no longer on the server"
+	);
+
+	// The records call the old copy unused; the server ran it last.
+	f.agent.served.lock().unwrap().push(old);
+	f.agent.take();
+	let (s, body) = f
+		.send(
+			"DELETE",
+			&format!("/databases/{id}/upgrade/kept-copy"),
+			None,
+		)
+		.await;
+	assert_eq!(s, StatusCode::ACCEPTED, "{body}");
+	f.run(JobKind::DatabaseUpgrade, id).await.unwrap();
+	assert_eq!(volumes_deleted(&f.agent.take()), Vec::<String>::new());
+	let status = f.status(id).await;
+	assert_eq!(status["error"], proto::VOLUME_KEPT);
+	assert!(status["kept_version"].is_null(), "{status}");
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]

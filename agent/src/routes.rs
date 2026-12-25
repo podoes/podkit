@@ -113,7 +113,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/database-upgrades/probe", post(database_upgrade_probe))
 		.route(
 			"/v1/database-upgrades/{database}",
-			delete(database_upgrade_clear),
+			get(database_upgrade_volumes).delete(database_upgrade_clear),
 		)
 		.route("/v1/containers/{id}/data", post(container_data))
 		.route("/v1/containers/{id}/terminal", get(container_terminal))
@@ -285,9 +285,9 @@ async fn image_import(
 	Ok(Json(proto::ImageImported { image_id: id }))
 }
 
-struct ApiError {
-	status: StatusCode,
-	message: String,
+pub(crate) struct ApiError {
+	pub(crate) status: StatusCode,
+	pub(crate) message: String,
 }
 
 impl ApiError {
@@ -1402,19 +1402,69 @@ async fn delete_service(
 	Ok(StatusCode::NO_CONTENT)
 }
 
-async fn delete_volume(
+#[derive(serde::Deserialize)]
+pub(crate) struct DeleteVolumeQuery {
+	/// Answer `409` with [`proto::VOLUME_KEPT`] for a volume a database has served from.
+	pub(crate) unless: Option<crate::upgrade::Unless>,
+}
+
+fn record_failed(e: &std::io::Error) -> ApiError {
+	ApiError::new(
+		StatusCode::INTERNAL_SERVER_ERROR,
+		format!("the record of served volumes: {e}"),
+	)
+}
+
+pub(crate) async fn delete_volume(
 	State(ctx): State<Arc<Ctx>>,
 	Path(name): Path<String>,
+	Query(query): Query<DeleteVolumeQuery>,
 ) -> Result<StatusCode, ApiError> {
 	check_ref(&name)?;
-	match ctx.podman().remove_volume(&name).await {
-		Ok(()) => Ok(StatusCode::NO_CONTENT),
-		Err(e) if e.is_not_found() => Ok(StatusCode::NO_CONTENT),
-		Err(e) => Err(ApiError::podman(
-			&format!("removing volume {name} failed"),
-			&e,
-		)),
+	if let Some(unless) = query.unless
+		&& crate::upgrade::keeps(&ctx.data_dir, &name, unless)
+			.await
+			.map_err(|e| record_failed(&e))?
+	{
+		return Err(ApiError::new(StatusCode::CONFLICT, proto::VOLUME_KEPT));
 	}
+	match ctx.podman().remove_volume(&name).await {
+		Ok(()) => {}
+		Err(e) if e.is_not_found() => {}
+		Err(e) => {
+			return Err(ApiError::podman(
+				&format!("removing volume {name} failed"),
+				&e,
+			));
+		}
+	}
+	crate::upgrade::forget_served(&ctx.data_dir, &name)
+		.await
+		.map_err(|e| record_failed(&e))?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(serde::Deserialize)]
+struct VolumeQuery {
+	volume: String,
+}
+
+async fn database_upgrade_volumes(
+	State(ctx): State<Arc<Ctx>>,
+	Path(database): Path<i64>,
+	Query(query): Query<VolumeQuery>,
+) -> Result<Json<proto::DatabaseVolumes>, ApiError> {
+	check_ref(&query.volume)?;
+	Ok(Json(proto::DatabaseVolumes {
+		served: crate::upgrade::served(&ctx.data_dir, database)
+			.await
+			.map_err(|e| record_failed(&e))?,
+		exists: ctx
+			.podman()
+			.volume_exists(&query.volume)
+			.await
+			.map_err(|e| ApiError::podman("cannot look up the volume", &e))?,
+	}))
 }
 
 /// Runs [`crate::ingress::ensure`] on its own task: a caller that gives up (a dashboard served by

@@ -228,6 +228,21 @@ async fn check_agent(s: &AppState, database: &Database, client: &AgentClient) ->
 	)))
 }
 
+/// What the database's server knows of its data volumes.
+async fn volumes(
+	client: &AgentClient,
+	database: DatabaseId,
+	volume: &str,
+) -> AppResult<proto::DatabaseVolumes> {
+	client
+		.json(
+			Method::GET,
+			&format!("/v1/database-upgrades/{database}?volume={volume}"),
+			None::<&()>,
+		)
+		.await
+}
+
 /// Asks the database's server and runs every check. Changes nothing.
 pub(crate) async fn check(
 	s: &AppState,
@@ -497,6 +512,16 @@ pub async fn roll_back(
 		));
 	}
 	check_limits(s, team, &database).await?;
+	// Restored records can offer a copy the server deleted since; starting on a missing volume
+	// would make an empty database.
+	let client = client_of(s, team, &database).await?;
+	let old = super::run::data_volume(database.id, upgrade.from_generation);
+	if !volumes(&client, database.id, &old).await?.exists {
+		return Err(ServerError::Conflict(format!(
+			"the PostgreSQL {} data is no longer on the server",
+			upgrade.from_version
+		)));
+	}
 	let mut tx = s.db.begin().await?;
 	let moved = sqlx::query(
 		"UPDATE database_upgrades SET phase = 'rolling_back', kept_until = NULL, error = NULL,

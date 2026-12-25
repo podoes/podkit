@@ -16,6 +16,7 @@ use crate::agents::AgentClient;
 use crate::backups::{self, drills};
 use crate::databases::run::{data_volume, provision, wal_volume};
 use crate::databases::{self, Database, engines};
+use crate::error::ServerError;
 use crate::jobs::{self, Job, JobFailure, JobKind};
 use crate::logs::JobLog;
 use crate::notifications::event::EventKind;
@@ -30,7 +31,7 @@ fn db_failure(e: &sqlx::Error) -> JobFailure {
 	failed("database error")
 }
 
-fn agent_failure(e: &crate::error::ServerError) -> JobFailure {
+fn agent_failure(e: &ServerError) -> JobFailure {
 	warn!("agent request failed: {e}");
 	failed("server agent unavailable")
 }
@@ -93,7 +94,9 @@ pub async fn run(
 	let open = super::open(&state.db, database.id)
 		.await
 		.map_err(|e| db_failure(&e))?;
-	if let Some(upgrade) = open {
+	if let Some(upgrade) = open
+		&& !follow_server(state, job, cancel, log, database, client, &upgrade).await?
+	{
 		match upgrade.phase {
 			Phase::Queued => start(state, job, cancel, log, database, client, &upgrade).await?,
 			// The job that was preparing is gone; nothing was touched.
@@ -122,6 +125,53 @@ pub async fn run(
 		}
 	}
 	delete_expired(state, log, database, client).await
+}
+
+/// Puts records that are behind the server right: podkit's own database can be restored from a
+/// backup taken before an upgrade ended. Whichever of the two versions the server ran last
+/// serves and the other is kept. Returns whether it ended the upgrade that way.
+async fn follow_server(
+	state: &AppState,
+	job: &Job,
+	cancel: &CancellationToken,
+	log: &mut JobLog,
+	database: &Database,
+	client: &AgentClient,
+	upgrade: &Upgrade,
+) -> Result<bool, JobFailure> {
+	if upgrade.phase == Phase::RollingBack {
+		return Ok(false);
+	}
+	let old = data_volume(database.id, upgrade.from_generation);
+	let new = data_volume(database.id, upgrade.id);
+	let served = super::volumes(client, database.id, &new)
+		.await
+		.map_err(|e| agent_failure(&e))?
+		.served;
+	if !served.contains(&new) {
+		return Ok(false);
+	}
+	if served.iter().rev().find(|v| **v == old || **v == new) == Some(&old) {
+		log.push(
+			Stream::System,
+			"the server is ahead of podkit's records: this upgrade ran and was rolled back",
+		)
+		.await;
+		set_phase(state, upgrade.id, Phase::RollingBack).await?;
+		finish_rollback(state, job, cancel, log, database, client, upgrade).await?;
+	} else if upgrade.phase == Phase::Swapped {
+		return Ok(false);
+	} else {
+		log.push(
+			Stream::System,
+			"the server is ahead of podkit's records: this upgrade had finished",
+		)
+		.await;
+		clear(client, database).await?;
+		swap(state, upgrade).await?;
+		finish(state, job, cancel, log, database, client, upgrade).await?;
+	}
+	Ok(true)
 }
 
 /// From the request to the swap: checks again, backs up, stops the old server and copies.
@@ -614,22 +664,50 @@ async fn delete_expired(
 			continue;
 		};
 		clear(client, database).await?;
-		for volume in [
-			data_volume(database.id, generation),
-			wal_volume(database.id, generation),
-		] {
+		// The agent refuses what these records wrongly call unused: a failed upgrade's copy
+		// never served, and the other kept copies are not the one that served last.
+		let unless = if upgrade.phase == Phase::Failed {
+			"served"
+		} else {
+			"serving"
+		};
+		let data = data_volume(database.id, generation);
+		let kept = match client
+			.send(
+				Method::DELETE,
+				&format!("/v1/volumes/{data}?unless={unless}"),
+			)
+			.await
+		{
+			Ok(()) => false,
+			Err(ServerError::Conflict(m)) if m == proto::VOLUME_KEPT => true,
+			Err(e) => return Err(agent_failure(&e)),
+		};
+		if !kept {
+			let wal = wal_volume(database.id, generation);
 			client
-				.send(Method::DELETE, &format!("/v1/volumes/{volume}"))
+				.send(Method::DELETE, &format!("/v1/volumes/{wal}"))
 				.await
 				.map_err(|e| agent_failure(&e))?;
 		}
-		sqlx::query("UPDATE database_upgrades SET kept_until = NULL WHERE id = $1")
-			.bind(upgrade.id)
-			.execute(&state.db)
-			.await
-			.map_err(|e| db_failure(&e))?;
-		log.push(Stream::System, "removed the copy whose retention ended")
-			.await;
+		sqlx::query(
+			"UPDATE database_upgrades SET kept_until = NULL, error = COALESCE($2, error)
+			WHERE id = $1",
+		)
+		.bind(upgrade.id)
+		.bind(kept.then_some(proto::VOLUME_KEPT))
+		.execute(&state.db)
+		.await
+		.map_err(|e| db_failure(&e))?;
+		log.push(
+			Stream::System,
+			if kept {
+				proto::VOLUME_KEPT
+			} else {
+				"removed the copy whose retention ended"
+			},
+		)
+		.await;
 	}
 	Ok(())
 }
