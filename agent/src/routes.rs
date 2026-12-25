@@ -417,6 +417,7 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_REQUEST_LOG.to_owned(),
 			proto::FEATURE_LOG_TEAMS.to_owned(),
 			proto::bundle::FEATURE_BUNDLE.to_owned(),
+			proto::upload::FEATURE_UPLOAD.to_owned(),
 			proto::host::FEATURE_HOST_CONTAINERS.to_owned(),
 			proto::FEATURE_TERMINAL_EXEC.to_owned(),
 			proto::bucket::FEATURE_BUCKETS.to_owned(),

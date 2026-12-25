@@ -106,6 +106,7 @@ pub mod templates;
 pub mod terminal;
 pub mod throttle;
 pub mod two_factor;
+pub mod uploads;
 pub mod uptime;
 pub mod validate;
 pub mod volume_backups;

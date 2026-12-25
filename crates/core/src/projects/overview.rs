@@ -814,7 +814,8 @@ pub async fn environment_view(
 					crate::logos::for_image(image),
 					image.clone(),
 				),
-				(None, None) => (None, None, String::new()),
+				// Neither: the directory `podkit up` sent.
+				(None, None) => (None, None, "Uploaded with podkit up".to_owned()),
 			};
 			resources.push(ResourceCard {
 				kind: ResourceKind::Application,

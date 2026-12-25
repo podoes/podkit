@@ -23,7 +23,8 @@ use crate::previews::{self, Pin};
 use crate::servers::Server;
 use crate::state::AppState;
 use crate::{
-	deployments, env_vars, links, networks, predeploy, registries, scope, shared_env, volumes,
+	deployments, env_vars, links, networks, predeploy, registries, scope, shared_env, uploads,
+	volumes,
 };
 
 const LOST_CONNECTION: &str = "lost connection to server agent";
@@ -116,7 +117,7 @@ pub async fn run(
 	// A git application is built before anything starts: on its own server (taking one of
 	// its build places), or on a build server and moved over.
 	let mut build_slot = None;
-	if application.source_kind == SourceKind::Git && deployment.image_tag.is_none() {
+	if application.source_kind != SourceKind::Image && deployment.image_tag.is_none() {
 		let plan = builds::plan_for(&state.db, team, application.id, server.id)
 			.await
 			.map_err(|e| db_failure(&e))?;
@@ -180,6 +181,15 @@ pub async fn run(
 	if let Source::Git { commit, build, .. } = &spec.source {
 		require_commit_pin(state, &application, &client, commit.as_deref()).await?;
 		require_build_modes(state, &application, &client, build).await?;
+	}
+	// Held until the build has read it; dropping it removes the copy on the server.
+	let mut _staged = None;
+	if let Source::Upload { path, build, .. } = &mut spec.source {
+		require_build_modes(state, &application, &client, build).await?;
+		let (guard, at) =
+			uploads::stage::stage(state, &client, &server.name, deployment.id).await?;
+		*path = at;
+		_staged = Some(guard);
 	}
 	let admitted = crate::quotas::guard::deploy(&state.db, team, &spec)
 		.await
@@ -411,17 +421,7 @@ async fn build_elsewhere(
 			builder.name
 		)));
 	}
-	let Source::Git {
-		repo_url,
-		git_ref,
-		commit,
-		auth,
-		build,
-		..
-	} = app_source(state, application, deployment).await?
-	else {
-		return Err(failed("application has no repository"));
-	};
+	let source = app_source(state, application, deployment).await?;
 	log.push(
 		proto::Stream::System,
 		&format!("building on {}", builder.name),
@@ -432,8 +432,36 @@ async fn build_elsewhere(
 		warn!(server = %builder.id, "cannot reach the build server's agent: {e}");
 		failed("the build server's agent is unavailable")
 	})?;
-	require_commit_pin(state, application, &builder_client, commit.as_deref()).await?;
+	let mut _staged = None;
+	let (repo_url, git_ref, commit, auth, build, upload) = match source {
+		Source::Git {
+			repo_url,
+			git_ref,
+			commit,
+			auth,
+			build,
+			..
+		} => (repo_url, git_ref, commit, auth, build, None),
+		Source::Upload { sha256, build, .. } => {
+			let (guard, path) =
+				uploads::stage::stage(state, &builder_client, &builder.name, deployment.id).await?;
+			_staged = Some(guard);
+			(
+				String::new(),
+				String::new(),
+				Some(sha256),
+				GitAuth::None,
+				build,
+				Some(path),
+			)
+		}
+		Source::Image { .. } => return Err(failed("application has no source to build")),
+	};
+	if upload.is_none() {
+		require_commit_pin(state, application, &builder_client, commit.as_deref()).await?;
+	}
 	require_build_modes(state, application, &builder_client, &build).await?;
+	let uploaded = upload.is_some();
 	let request = proto::BuildRequest {
 		service: format!("app-{}", application.id),
 		repo_url,
@@ -445,6 +473,7 @@ async fn build_elsewhere(
 			allow_private_git: Some(state.outbound.allow_private()),
 			..plan.options()
 		},
+		upload,
 	};
 	let admitted = crate::quotas::guard::build(&state.db, team, &request)
 		.await
@@ -459,7 +488,8 @@ async fn build_elsewhere(
 	})?;
 	builds::delivery::deliver(&builder_client, &target, &image, cancel, log).await?;
 	deployment.image_tag = Some(image);
-	deployment.commit_sha = Some(commit_sha);
+	// An archive's build is named by its digest, which is no commit.
+	deployment.commit_sha = (!uploaded).then_some(commit_sha);
 	Ok(())
 }
 
@@ -843,14 +873,14 @@ pub(crate) async fn current_spec(
 			.await
 			.map_err(|e| db_failure(&e))?,
 	};
-	let unbuilt_git = deployment.is_none() && application.source_kind == SourceKind::Git;
+	let unbuilt = deployment.is_none() && application.source_kind != SourceKind::Image;
 	let deployment = deployment.unwrap_or_else(|| Deployment {
 		id: DeploymentId(0),
 		application_id: application.id,
 		status: DeploymentStatus::Queued,
 		commit_sha: None,
 		// Stands in for the build, which a view never starts; replaced below.
-		image_tag: unbuilt_git.then(|| format!("podkit-app-{}:latest", application.id)),
+		image_tag: unbuilt.then(|| format!("podkit-app-{}:latest", application.id)),
 		container_id: None,
 		error_message: None,
 		started_at: None,
@@ -860,14 +890,23 @@ pub(crate) async fn current_spec(
 	});
 	let (_, server) = load_server(state, application).await?;
 	let (mut spec, _) = build_spec(state, application, &deployment, &server).await?;
-	if unbuilt_git {
-		spec.source = Source::Git {
-			repo_url: application.repo_url.clone().unwrap_or_default(),
-			git_ref: application.git_ref.clone(),
-			commit: None,
-			auth: GitAuth::None,
-			build: build_for(state, application).await?,
-			options: proto::BuildOptions::default(),
+	if unbuilt {
+		let build = build_for(state, application).await?;
+		spec.source = match application.source_kind {
+			SourceKind::Upload => Source::Upload {
+				path: String::new(),
+				sha256: String::new(),
+				build,
+				options: proto::BuildOptions::default(),
+			},
+			_ => Source::Git {
+				repo_url: application.repo_url.clone().unwrap_or_default(),
+				git_ref: application.git_ref.clone(),
+				commit: None,
+				auth: GitAuth::None,
+				build,
+				options: proto::BuildOptions::default(),
+			},
 		};
 	}
 	Ok(spec)
@@ -1047,6 +1086,19 @@ pub(crate) async fn app_source(
 					.await
 					.map_err(|e| db_failure(&e))?
 			},
+		}),
+		SourceKind::Upload => Ok(Source::Upload {
+			// Where the archive is on the server that builds is known once it is sent.
+			path: String::new(),
+			sha256: uploads::store::of_deployment(&state.db, deployment.id)
+				.await
+				.map_err(|e| db_failure(&e))?
+				.map(|u| u.sha256)
+				.unwrap_or_default(),
+			build: build_for(state, application).await?,
+			options: builds::options_for(&state.db, application)
+				.await
+				.map_err(|e| db_failure(&e))?,
 		}),
 	}
 }

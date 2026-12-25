@@ -359,6 +359,13 @@ async fn capture(
 	)
 	.await?;
 	let mut warnings = copied_passwords(state, &ids, &secrets.0).await?;
+	for environment in doc.environments.values() {
+		for (name, _) in environment.apps.iter().filter(|(_, app)| app.upload) {
+			warnings.push(format!(
+				"the code of {name} was uploaded with `podkit up` and is not in the bundle: run `podkit up` for it after the import"
+			));
+		}
+	}
 	let items = items(state, &ids, &doc, &mut left_out).await?;
 
 	// Every target and agent is found before anything is stopped.

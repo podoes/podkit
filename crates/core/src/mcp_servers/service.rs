@@ -171,6 +171,7 @@ pub async fn create(
 			environment_id: input.environment_id,
 			git_provider_id: None,
 			git_repo: String::new(),
+			upload: false,
 		},
 	)
 	.await?;

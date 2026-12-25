@@ -395,7 +395,7 @@ pub async fn deploy<'a>(
 	active(db, team).await?;
 	let what = format!("container {}", spec.service);
 	sane(&what, spec.memory_bytes, spec.cpu_cores)?;
-	if let Source::Git { options, .. } = &spec.source {
+	if let Source::Git { options, .. } | Source::Upload { options, .. } = &spec.source {
 		build_options(db, team, &what, options).await?;
 	}
 	if let Some(r) = &spec.replicas {

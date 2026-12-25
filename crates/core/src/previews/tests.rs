@@ -2531,7 +2531,7 @@ async fn built_source(r: &Rig, p: &Preview) -> Result<proto::Source, crate::jobs
 fn commit_of(source: proto::Source) -> Option<String> {
 	match source {
 		proto::Source::Git { commit, .. } => commit,
-		proto::Source::Image { .. } => panic!("a git source"),
+		proto::Source::Image { .. } | proto::Source::Upload { .. } => panic!("a git source"),
 	}
 }
 

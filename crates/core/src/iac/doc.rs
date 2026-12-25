@@ -180,8 +180,8 @@ impl StaticDoc {
 	}
 }
 
-/// An application: a git repository that is built, or an image that is pulled. Exactly one of
-/// `repo` and `image` is set.
+/// An application: a git repository that is built, an image that is pulled, or a directory
+/// uploaded with `podkit up`. Exactly one of `repo`, `image` and `upload` is set.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AppDoc {
@@ -209,6 +209,10 @@ pub struct AppDoc {
 	pub predeploy_timeout: Option<u32>,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub image: Option<String>,
+	/// Deployed with `podkit up`: the file names no code, and an apply does not deploy the
+	/// application until something is uploaded.
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	pub upload: bool,
 	pub port: i32,
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub memory_mb: Option<i32>,
@@ -435,6 +439,7 @@ mod tests {
 			static_site: None,
 			predeploy_command: None,
 			predeploy_timeout: None,
+			upload: false,
 			dockerfile: Some("Dockerfile".into()),
 			image: None,
 			port: 8080,

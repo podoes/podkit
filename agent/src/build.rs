@@ -8,7 +8,7 @@ use proto::{BuildRequest, Event};
 use tokio::sync::mpsc;
 
 use crate::Ctx;
-use crate::deploy::build_git_image;
+use crate::deploy::{Code, build_image_from};
 
 /// Whether `service` is safe in an image tag.
 fn valid_service(service: &str) -> bool {
@@ -34,17 +34,23 @@ pub fn valid_image_reference(reference: &str) -> bool {
 /// ([`Event::Built`] or [`Event::Failed`]) unless the client went away.
 pub async fn run(ctx: Arc<Ctx>, req: BuildRequest, tx: mpsc::Sender<Event>) {
 	let terminal = if valid_service(&req.service) {
-		match build_git_image(
+		let code = match &req.upload {
+			Some(path) => Code::Upload {
+				path,
+				sha256: req.commit.as_deref().unwrap_or_default(),
+			},
+			None => Code::Git {
+				repo_url: &req.repo_url,
+				git_ref: &req.git_ref,
+				commit: req.commit.as_deref(),
+				auth: &req.auth,
+			},
+		};
+		match build_image_from(
 			&ctx,
 			&ctx.podman(),
 			&req.service,
-			(
-				&req.repo_url,
-				&req.git_ref,
-				req.commit.as_deref(),
-				&req.auth,
-				&req.build,
-			),
+			(code, &req.build),
 			&req.options,
 			&tx,
 		)

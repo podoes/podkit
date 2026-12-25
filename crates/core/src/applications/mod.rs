@@ -60,6 +60,8 @@ pub enum SourceKind {
 	Git,
 	/// Pulled from a registry as `image`.
 	Image,
+	/// An archive sent by `podkit up` and built on the server.
+	Upload,
 }
 
 impl SourceKind {
@@ -68,6 +70,7 @@ impl SourceKind {
 		match self {
 			Self::Git => "git",
 			Self::Image => "image",
+			Self::Upload => "upload",
 		}
 	}
 }

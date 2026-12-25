@@ -3295,3 +3295,50 @@ async fn a_copy_of_a_connection_string_converts_and_a_new_password_offers_a_rede
 	assert_eq!(count(&db, "deployments").await, before + 1);
 	assert!(!f.seen.borrow().iter().any(|body| body.contains(&url)));
 }
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn an_uploaded_application_shows_its_archive_and_offers_no_webhook(db: PgPool) {
+	let mut f = Fixture::new(&db).await;
+	let (status, made) = call(
+		&f.app,
+		"POST",
+		&format!(
+			"/api/v1/teams/{}/projects/{}/applications",
+			f.team, f.project
+		),
+		Some(&f.token),
+		Some(json!({ "name": "site", "slug": "site", "upload": true,
+			"server_id": f.server, "container_port": 80 })),
+	)
+	.await;
+	assert_eq!(status, StatusCode::OK, "{made}");
+	f.application = made["id"].as_i64().unwrap();
+	sqlx::query(
+		"INSERT INTO app_uploads (application_id, sha256, size_bytes, uploaded_by)
+		SELECT $1, 'ab', 1500000, id FROM users WHERE name = 'alice'",
+	)
+	.bind(f.application)
+	.execute(&f.db)
+	.await
+	.unwrap();
+
+	for tab in ["", "settings", "build"] {
+		let (status, page) = f.get(&f.url(tab)).await;
+		assert_eq!(status, StatusCode::OK, "{tab}");
+		assert_contains(&page, "1.5 MB, uploaded ");
+		assert_contains(&page, "by alice");
+		assert_not_contains(&page, &format!("/apps/{}/webhooks", f.application));
+		assert_not_contains(&page, &format!("/apps/{}/previews", f.application));
+	}
+	// The settings form saves without any repository field.
+	let mut form = f.form(
+		"site",
+		json!({ "name": "Site 2", "container_port": "8080" }),
+	);
+	form["repo_url"] = json!("");
+	let body = f.post(&f.url("settings"), &form).await;
+	assert_contains(&body, "Settings saved");
+
+	let (status, _) = f.get(&f.url("webhooks")).await;
+	assert_eq!(status, StatusCode::NOT_FOUND);
+}
