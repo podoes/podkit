@@ -83,12 +83,35 @@ cargo sqlx prepare --workspace -- --all-targets
 CI runs with `SQLX_OFFLINE=true` against the committed `.sqlx/` cache, so
 commit it along with your migration.
 
-## Commit / PR style
+## Branches and pull requests
 
-- Keep commits focused; conventional-commit-style subjects
-  (`feat:`, `fix:`, `chore:`, ...) are preferred but not enforced.
-- Fill out the PR template checklist.
-- Link the issue you're closing, if any.
+- `main` is the only long-lived branch. Every change reaches it through a pull request from a
+  short-lived branch, and every check must pass.
+- A pull request is squashed into one commit, and its title becomes the commit's subject. Write
+  the title as a conventional commit (`feat:`, `fix:`, `chore:`, ...), and keep one topic per
+  pull request.
+- GitHub deletes the branch after the merge.
+- Fill out the PR template checklist, and link the issue you're closing, if any.
+- Renovate opens its updates once a week. Small ones share a pull request that merges when it is
+  green. Major versions, minor versions of 0.x packages, and the images podkit installs on a
+  server wait for a person.
+
+## Releases
+
+1. Open a pull request titled `chore(release): vX.Y.Z`. It sets the version in `Cargo.toml` and
+   adds a `## vX.Y.Z` section at the top of `CHANGELOG.md`. Write the section for the person who
+   upgrades, with the upgrade notes first.
+2. After it merges, run the live tests on that commit: `gh workflow run live.yml --ref main`.
+3. When `CI` and `live` are green on the commit, tag it:
+   `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`.
+
+CI refuses a tag that differs from `Cargo.toml`, has no section in the changelog, or has no green
+`live` run on its commit. Otherwise it publishes the image and the release, with that section as
+its text. A published version tag is never moved: fix a mistake with a new version.
+
+To fix an old version, branch `release/X.Y` from its last tag and open the pull request against
+that branch. Push the merged commit to a `live/X.Y` branch to run the live tests on it. Bring the
+fix to `main` as well.
 
 ## Reporting bugs / requesting features
 

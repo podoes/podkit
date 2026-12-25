@@ -171,6 +171,7 @@ jobs:
     name: e2e / map
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       issues: read
     env:
@@ -187,6 +188,8 @@ jobs:
         run: prova check --changed origin/${{ github.base_ref }}
       - if: github.ref_type == 'tag'
         run: prova check --release
+      - if: github.ref_type == 'tag'
+        run: scripts/release-check.sh "$GITHUB_REF_NAME" "$GITHUB_SHA"
 
   e2e-bins:
     name: e2e / binaries
@@ -382,6 +385,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v7
       - name: create the release
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
@@ -390,4 +394,5 @@ jobs:
           fi
           flags=()
           [[ $GITHUB_REF_NAME == *-* ]] && flags+=(--prerelease)
-          gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag "${flags[@]}"
+          scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag "${flags[@]}"
