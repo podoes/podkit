@@ -146,72 +146,23 @@ light stylesheet; only the shadows are repeated for light.
 
 ## Components
 
-Each is a function or constant set in `crates/ui/src/components/<name>.rs`, shown on
-`/_ui`. Datastar attributes cannot pass through a maud function, so any element that
-carries them (inputs with `data-bind`, buttons with `data-on:click`) is written in the page
-with the class constants (`BUTTON`, `INPUT`, `LABEL`, `TEXTAREA`, `SELECT`, `MENU_ITEM`, …)
-or `button_class(variant, size)`.
+Controls, cards, fields, dialogs, menus, tables, badges and empty states are chadcn's
+(`chadcn_components`); its gallery shows each in every state. A page uses them directly and adds
+Datastar attributes with `.attr()` and `.flag()`. `crates/ui/src/components/` holds only what
+chadcn has no part for, or what carries a rule of podkit's own.
 
-General do's and don'ts:
-
-- **Do** one `Default` (primary) button per view; the rest `Outline`/`Ghost`.
+- **Do** one primary button per view; the rest secondary or ghost.
 - **Do** give every icon-only control an accessible name.
-- **Don't** invent a variant or hand-roll a control: add it to the system.
+- **Don't** write chadcn's classes by hand in a page (`tests/design.rs` fails on it).
 - **Don't** put user data through `PreEscaped`; every component escapes its inputs.
 - **Don't** convey state by color alone: a dot or badge always carries its word.
 
-### Button (`button.rs`)
+### Badge and status (`badge.rs`)
 
-Variants: `Default` (the main action), `Secondary`, `Outline` (usual second button),
-`Ghost` (toolbars, rows), `Destructive` (deletes or stops), `Link`. Sizes `Sm` (36px), `Md`
-(40), `Lg` (44), `Icon` (40 square); 44px minimum on touch screens (handled in CSS). Fields are
-42px high.
-`BUTTON`, `BUTTON_OUTLINE`, `BUTTON_DANGER` are the legacy constants (default, outline, and
-a quiet bordered destructive). `link_button` renders an `<a>` styled as a button.
-Do: use `Destructive` only behind a confirmation dialog. Don't: put two `Default` buttons
-side by side; use a button for navigation (use a link).
-
-### Icon button (`button.rs`)
-
-`icon_button(variant, label, icon)`: square, `aria-label` required.
-
-### Input, textarea, select, checkbox, switch, label, help and error text (`field.rs`)
-
-`text_field`, `textarea_field`, `select_field`, `checkbox_field`, `switch_field` render a
-whole group (label for the control, help, error, `aria-describedby`, `aria-invalid`).
-`help_text(id, text)` is muted; `error_text(id, text)` is `role="alert"`.
-Invalid styling uses `:user-invalid`: a field turns rose after the user touched it, never on
-load; a server-side error sets `aria-invalid="true"` and renders `error_text`.
-The select is a native `<select>`; with `appearance: base-select` support (Chrome, Safari)
-the picker is styled too, elsewhere the platform picker stays. Passwords are never echoed.
-Do: a visible label on every control; put the format in help text. Don't: use placeholder
-text as a label; use a switch for a form answer (it applies at once).
-
-### Card (`card.rs`)
-
-`card`, `card_header` (an `<h1>`), `card_section` (an `<h2>` with an optional action),
-`card_content`, `card_footer` (actions at the end), `card_title`, `card_description`.
-A card is a container-query container: its header wraps the action below the text when the
-card is narrow, and a footer stacks. Do: one subject per card. Don't: nest cards.
-The head has no divider: its space separates it from the body, `--card-pad` (22px, 16px on a
-phone) on every side.
-
-### Logo card (`card.rs`, `logo.rs`)
-
-`link_card(href, logo, title, description, meta)`: one service or resource; the title's
-link covers the whole card, so there is a single tab stop. In wide containers the logo sits
-beside the text, in narrow ones above. Use it in a `ui-card-grid` (auto-fill columns).
-`logo(name, LogoSize::{Sm, Md, Lg})` shows the mark when podkit has one (Simple Icons, in
-the text color, so it reads in both schemes), else two letters on one of six solid tints. A
-database engine is always letters on its own tint (Pg, My, Mg, Rd, Vk).
-It is decorative; the title carries the name. Add marks in
-`scripts/vendor-ui-assets.py`, not by hand.
-
-### Badge and status dot (`badge.rs`)
-
-`badge(Tone, text)` labels a fact. `status_dot(Status)` and `status_badge(Status)` show the
-state of something that runs as a shaped mark and its word, with no pill: **Running**,
-**Building**, **Deploying**, **Failed**, **Stopped**, **Pending**, **Unreachable**. Status colors:
+`badge(Tone, text)` labels a fact. `status_badge(Status)` shows the state of something that runs
+as a shaped mark and its word, with no pill: **Running**, **Building**, **Deploying**, **Failed**,
+**Stopped**, **Pending**, **Unreachable**. `state_mark(status, word)` and `unchecked_mark(word)`
+use a page's own word.
 
 | Status | Tone | Dot | Meaning |
 |---|---|---|---|
@@ -224,33 +175,19 @@ state of something that runs as a shaped mark and its word, with no pill: **Runn
 
 Page-specific enums (deployment, server, backup) map onto these through `ui::status`.
 
-### Tabs (`tabs.rs`)
+### Tables, tabs and menus (`table.rs`, `tabs.rs`, `menu.rs`)
 
-`tabs(label, &[TabItem { label, href, current }])`: plain links in a `<nav>`, the current
-one has `aria-current="page"`. Each click is a page load. Scrolls sideways when narrow.
-Don't: use it for a client-side panel switch.
-
-### Table (`table.rs`)
-
-Rows are at least 56px with soft dividers, column names are 13px and muted, `code` and
-`.ui-cell-mono` draw code-like values in mono, and links are ink with a soft underline (orange
-only on hover). A row's actions go behind `row_menu`.
-
-`table(id, caption, headers, rows)`: semantic `<table>`, sticky header, first cell of each
-row a row header, wrapped in a keyboard-focusable named region that scrolls. Below 36rem of
-its own width every row becomes a block and each cell shows its column name. Truncate long
-cells with `truncate` and a `title`, never wrap them into narrow columns. Do: right-align
-nothing but numbers; put row actions in a last-column menu.
+`table(id, caption, headers, rows)` is a table whose first cell is the row header; on a narrow
+screen every row becomes a block. A row's actions go behind `row_menu`. `tabs` are links, one
+per page of a section; `tabs_with_soon` tags the ones that do nothing yet.
 
 ### Page layout (`layout_kit.rs`)
 
 `page_head(title, lede, actions)`: the actions stay on the title's line and the lede wraps under
-the title. `grid_2`, `grid_3` and `grid_main` (wide and narrow) become one column below 1000px.
-`stat_strip(label, &[Stat])` is the page's figures in one card. `filter_bar` with `search_field`
-sits over a list. `radio_cards` and `radio_card` are one choice per card, and `code_block(label,
-code)` is text to copy. `notice(kind, body, action)` (`banner.rs`) is a banner with rich text;
-`state_mark(status, word)` and `unchecked_mark(word)` (`badge.rs`) are status shapes with a
-page's own word.
+the title. `grid_2` and `grid_main` (wide and narrow) become one column below 1000px.
+`stat_strip(label, &[Stat])` is the page's figures in one card. `radio_cards` and `radio_card`
+are one choice per card, and `code_block(label, code)` is text to copy. `notice(kind, body,
+action)` (`banner.rs`) is a banner with rich text.
 
 ### Coming later (`coming_later.rs`)
 
@@ -269,12 +206,11 @@ toggle, the metrics range and the log levels use it. Tabs are for the sections o
 radios and checkboxes are painted without a class. `details.ui-disclosure` folds away what most
 people never touch. A file input keeps the native control, with its button drawn.
 
-### Steps, ring, memory bar, meters (`stepper.rs`, `ring.rs`, `memory_bar.rs`, `progress.rs`, `usage_meter.rs`)
+### Meters (`ring.rs`, `memory_bar.rs`, `progress.rs`, `usage_meter.rs`)
 
-`stepper(label, steps, current)` is a bar per step over its name. `ring(label, percent,
-MeterLevel)` is a server row's percentage. `memory_bar(&[(name, bytes)], total)` shows who uses
-a server's memory, largest first, five parts at most. A progress bar is orange while something
-moves; a quota meter is sand, turning amber and rose with its words.
+`ring(label, percent, MeterLevel)` is a server row's percentage. `memory_bar(&[(name, bytes)],
+total)` shows who uses a server's memory, largest first, five parts at most. A progress bar is
+orange while something moves; a quota meter is sand, turning amber and rose with its words.
 
 ### Chart and metrics section (`ui/charts.rs`, `components/metrics.rs`)
 
@@ -298,34 +234,6 @@ answers with `sse::patch(&resource_charts(..))` from `metrics::service`. Do: pas
 (`from`, `to`) so an empty hour still shows an hour. Don't: bridge a gap, draw a chart for no
 readings (say so instead), or put a figure in a chart that is not in its table.
 
-### Dialog (`dialog.rs`)
-
-A native modal `<dialog>`, on the popover surface with its actions at the end. `dialog_open_button(id, class, label)` renders the invoker
-(`command="show-modal" commandfor=…`) plus a Datastar fallback for browsers without invoker
-commands. The browser provides the inert page, focus trap, focus return, Esc and
-`::backdrop`; do not add `role="dialog"`, `aria-modal`, a focus trap or an Esc handler.
-`Dismiss::Esc` (default for confirmations and forms) or `Dismiss::EscOrOutside` (read-only
-content). Put `autofocus` on the safe action in a destructive confirmation, on the first
-field in a form. Close with `<form method="dialog">` buttons (`dialog_cancel`). The enter
-and exit use `@starting-style` and discrete transitions; Firefox and Safari skip the exit
-animation (graceful).
-Don't: open a dialog from a dialog; put a toast behind a modal.
-
-### Dropdown menu (`menu.rs`)
-
-`dropdown_menu(id, trigger_class, label, trigger, items)` with `menu_link`, `menu_label`,
-`menu_separator` and command buttons using `MENU_ITEM` / `MENU_ITEM_DANGER`. A popover
-anchored below its trigger with flip fallbacks (a bottom sheet where anchor positioning is
-missing). Esc and a click outside close it; `podkit.js` adds arrow keys, Home/End, roles
-and `aria-expanded`. Use it for actions on one thing; navigation is `tabs` or the sidebar.
-
-### Tooltip (`tooltip.rs`)
-
-`tooltip(id, text, trigger)`: shows on hover and keyboard focus, above the control, flipping
-below at the viewport edge; stays open while the pointer is over it; Esc hides it. Give the
-trigger `aria-describedby=<id>`. A tooltip names or clarifies a control; it is never the
-only place something needed is said (touch users do not see it).
-
 ### Toast region and toast (`toast.rs`)
 
 `toast_region()` is on every page (`<section id="toasts" aria-live="polite">`).
@@ -346,41 +254,6 @@ The one way a settings form is saved: it shows only while the form differs from 
 Signals are page-wide, so a page with two such forms gives each a scope (`save_bar_in`); debug
 builds refuse to render a page where two bars share a snapshot. Every signal a form posts is
 seeded with the saved value, or saving an untouched field would send it empty.
-
-### Skeleton (`skeleton.rs`)
-
-`skeleton("h-4 w-40")`: the shape of what is loading, `aria-hidden`; mark the region
-`aria-busy="true"`. Match the final size so the page does not jump.
-
-### Empty state (`empty_state.rs`)
-
-An icon, a headline that says what is missing, one sentence, at most one action. "No
-applications yet. Deploy a repository or a template to see it here. [Create application]".
-
-### Breadcrumb (`breadcrumb.rs`)
-
-`breadcrumb(&[(label, Some(href)) …, (label, None)])`: links down to the current page,
-which is `aria-current="page"`. Separators are decoration.
-
-### Avatar (`avatar.rs`)
-
-Initials in a round tile, `role="img"` named by the person. There are no profile pictures.
-
-### Kbd (`kbd.rs`)
-
-`kbd("Esc")`, `kbd_combo(&["Ctrl", "K"])`: a hint, not a shortcut handler.
-
-### Icon (`icon.rs`)
-
-`icon(name)` / `icon_with(name, classes)`: a Lucide icon (ISC) from `/static/icons.svg`
-(hashed URL, `immutable`), `1em` square, in the text color, `aria-hidden`. The subset is
-listed in `scripts/vendor-ui-assets.py`; add a name there and re-run it. Prefer an icon
-plus text; icon-only needs an `aria-label` on its control.
-
-### Theme toggle (`theme_toggle.rs`)
-
-Three-button group (system, light, dark); a form posting to `/theme`. The shell offers the same
-choice in the account menu.
 
 ## App shell
 
@@ -558,7 +431,6 @@ Baseline widely available features need no fallback. Newer ones degrade as above
 |---|---|
 | `command` / `commandfor` | `podkit.js` does the toggle, show-modal and close; the dialog button also has a Datastar fallback that opens it |
 | Anchor positioning | menus become a bottom sheet; tooltips use plain absolute placement |
-| `appearance: base-select` | the platform select |
 | `@view-transition`, `startViewTransition` | instant navigation |
 | `closedby` | podkit.js closes on click outside |
 | `light-dark()` | needs a 2024 browser; no fallback |
