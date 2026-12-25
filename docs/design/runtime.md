@@ -151,7 +151,9 @@ Tested on Podman 6.2.1, rootless, kernel 6.18.67, against the Podman socket:
   ignored.** The handler never reads it
   ([source](https://github.com/containers/podman/blob/v6.2.1/pkg/api/handlers/compat/containers_create.go)).
 - `POST /libpod/containers/create` with `oci_runtime` is honoured, and answers
-  `requested OCI runtime runsc is not available` for a class the host lacks.
+  `requested OCI runtime runsc is not available` for a class the host lacks. Podman before
+  6.0 ignores this field too, so the agent reads the class back and refuses a container that
+  got another one.
 - `/info` lists every *configured* runtime name (`kata`, `runj`, ...), installed or not.
 
 So the agent needs one libpod create call for a container with a class, and must learn which

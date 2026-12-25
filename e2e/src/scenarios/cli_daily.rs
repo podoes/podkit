@@ -12,7 +12,7 @@ use tokio::sync::mpsc;
 
 use super::common::{add_image_app, local_server};
 use super::pitr::{create, database_ids, remove, running};
-use crate::ctx::{Ctx, fail};
+use crate::ctx::{Ctx, fail, until};
 
 /// An image that serves on port 80 and has `echo`.
 const IMAGE: &str = "docker.io/library/nginx:alpine";
@@ -175,11 +175,16 @@ async fn prove(ctx: &Ctx, project: &str, server: &Value, tokens: &mut Vec<Value>
 		.await
 		.map_err(fail)?;
 	let client = commands::client_command("postgres").map_err(fail)?;
-	let (code, printed) = exec(&cli.api, &database, &client, "SELECT 6 * 7;\n").await?;
-	ensure!(
-		code == 0 && printed.contains("42"),
-		"connect: status {code}, {printed:?}"
-	);
+	// "Running" is the container: Postgres still has to create the database in it.
+	until("connect answers 42", 60, || async {
+		let (code, printed) = exec(&cli.api, &database, &client, "SELECT 6 * 7;\n").await?;
+		ensure!(
+			code == 0 && printed.contains("42"),
+			"connect: status {code}, {printed:?}"
+		);
+		Ok(Some(()))
+	})
+	.await?;
 
 	let refused = token(ctx, &["read:sensitive", "write", "deploy"], tokens).await?;
 	let refused = Api::new(cli::client(), &ctx.url, &refused)

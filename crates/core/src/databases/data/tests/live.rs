@@ -46,6 +46,10 @@ impl Container {
 			args.extend(["-e", e]);
 		}
 		args.push(image);
+		if tag == "mysql" {
+			let engine = crate::databases::engines::spec(proto::Engine::Mysql);
+			args.extend(engine.command.unwrap());
+		}
 		if tag == "other" {
 			// A database server that is not podkit's: no label.
 			let at = args.iter().position(|a| *a == "--label").unwrap();
@@ -412,7 +416,8 @@ SQL");
 			"MYSQL_PASSWORD=secret",
 			"MYSQL_DATABASE=podkit",
 		],
-		"MYSQL_PWD=secret mysql -h127.0.0.1 -uroot -e 'SELECT 1'",
+		// The port is only the real server's, and its socket opens a moment later.
+		"export MYSQL_PWD=secret; mysql -h127.0.0.1 -uroot -e 'SELECT 1' && mysql -uroot -e 'SELECT 1'",
 	)
 	.await;
 	let (ok, out) = mysql.sh(r#"MYSQL_PWD=secret mysql -upodkit podkit <<'SQL'

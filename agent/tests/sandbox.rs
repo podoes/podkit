@@ -151,7 +151,8 @@ async fn sandbox_live_runs_unprivileged_with_no_network_and_within_its_limits() 
 		},
 	)
 	.await;
-	// More memory than the limit: the kernel kills it, the sandbox stays.
+	// More memory than the limit: the kernel kills it, and on some hosts the shell with it. The
+	// sandbox stays, which the next command shows.
 	let oom = sh(
 		&podman,
 		&name,
@@ -159,7 +160,7 @@ async fn sandbox_live_runs_unprivileged_with_no_network_and_within_its_limits() 
 		60,
 	)
 	.await;
-	assert_eq!(oom.stdout, "137\n", "{oom:?}");
+	assert!(oom.stdout == "137\n" || oom.exit_code == 137, "{oom:?}");
 	// More processes than the limit: the forks fail.
 	let fork = sh(
 		&podman,
