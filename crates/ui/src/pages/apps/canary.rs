@@ -1,6 +1,11 @@
 //! The Canary page (`docs/canary.md`): roll a new release out beside the running one and promote
 //! it only while podgate sees it stay healthy.
 
+use chadcn::{Attributes, Label};
+use chadcn_components::button::Button;
+use chadcn_components::card::Card;
+use chadcn_components::field::Input;
+use maud::Render;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -10,14 +15,11 @@ use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::form::HELP;
 use super::{
+	titled,
 	AppPath, Tab, app_url, forbid_unless_allowed, load, page, refusals, saved_slot, switch_row,
 };
-use crate::components::{
-	INPUT, LABEL, Size, Variant, button_class, card, card_content, card_section, later_controls,
-	save_bar, save_bar_saved, soon_tag,
-};
+use crate::components::{later_controls, save_bar, save_bar_saved, soon_tag};
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
 use crate::{error, sse};
@@ -35,6 +37,16 @@ pub fn router() -> Router<AppState> {
 	)
 }
 
+fn number_field(label: &str, signal: &str, help: &str) -> Markup {
+	Input::new(Label(label), signal)
+		.autocomplete("off")
+		.help(help)
+		.attr("inputmode", "numeric")
+		.attr("pattern", "[0-9]*")
+		.attr("data-bind", signal)
+		.render()
+}
+
 fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 	let save = format!(
 		"evt.preventDefault(); @post({})",
@@ -50,29 +62,13 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 	})
 	.to_string();
 	let body = html! {
-		(card_content(&html! {
 			div class="flex flex-col gap-4" {
 				@if can_update {
 					(switch_row("cn-on", "cn_on", "Release new versions to a share of traffic first", None, false))
 					div class="grid grid-cols-1 gap-4 sm:grid-cols-3" "data-show"="$cn_on" {
-						label class=(LABEL) {
-							"Start with (percent of sessions)"
-							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
-								autocomplete="off" "data-bind:cn_step";
-							span class=(HELP) { "1 to 100. The first share, and what each interval adds." }
-						}
-						label class=(LABEL) {
-							"Interval (seconds)"
-							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
-								autocomplete="off" "data-bind:cn_interval";
-							span class=(HELP) { "How long the canary is watched before the next step." }
-						}
-						label class=(LABEL) {
-							"Error limit (per thousand)"
-							input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]*"
-								autocomplete="off" "data-bind:cn_limit";
-							span class=(HELP) { "1 to 1000 server errors per thousand responses." }
-						}
+						(number_field("Start with (percent of sessions)", "cn_step", "1 to 100. The first share, and what each interval adds."))
+						(number_field("Interval (seconds)", "cn_interval", "How long the canary is watched before the next step."))
+						(number_field("Error limit (per thousand)", "cn_limit", "1 to 1000 server errors per thousand responses."))
 					}
 				} @else {
 					p class="text-sm" {
@@ -92,23 +88,20 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 					". The first deploy of an application has nothing to roll out beside and goes out directly."
 				}
 			}
-		}))
 	};
-	let head = card_section(
+	let card = titled(
 		"Canary",
-		Some(
-			"Start a new release beside the running one and give it more of the traffic step by step. It is pulled back, and the running release keeps serving, when too many of its responses are server errors.",
-		),
-		None,
+		Some("Start a new release beside the running one and give it more of the traffic step by step. It is pulled back, and the running release keeps serving, when too many of its responses are server errors."),
+		body,
 	);
 	html! {
 		@if can_update {
 			form class="flex flex-col gap-6" data-signals=(signals) "data-on:submit"=(save) {
-				(card(&html! { (head) (body) }))
+				(card)
 				(save_bar(&["cn_on", "cn_step", "cn_interval", "cn_limit"]))
 			}
 		} @else {
-			(card(&html! { (head) (body) }))
+			(card)
 		}
 		(in_progress())
 	}
@@ -117,15 +110,22 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 /// The running rollout with its two decisions: designed, with nothing to show it from yet.
 /// podgate promotes or pulls a canary back on its own.
 fn in_progress() -> Markup {
-	card(&html! {
-		(card_section("Canary in progress", Some("A rollout's shares will show here while it runs, with a button to promote it or pull it back."), Some(&soon_tag())))
-		(card_content(&later_controls("canary-decide", &html! {
+	let body = later_controls(
+		"canary-decide",
+		&html! {
 			div class="flex flex-wrap gap-3" {
-				button type="button" class=(button_class(Variant::Secondary, Size::Md)) { "Promote to 100%" }
-				button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Roll back" }
+				(Button::new("Promote to 100%"))
+				(Button::new("Roll back"))
 			}
-		})))
-	})
+		},
+	);
+	Card::new()
+		.flush()
+		.title("Canary in progress")
+		.description("A rollout's shares will show here while it runs, with a button to promote it or pull it back.")
+		.action(soon_tag())
+		.body(body)
+		.render()
 }
 
 async fn canary_page(

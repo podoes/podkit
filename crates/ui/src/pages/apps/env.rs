@@ -11,16 +11,23 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::{Checkbox, Switch};
+use chadcn_components::field::{Input, TextArea};
+use chadcn_components::icon as glyph;
+use chadcn_components::menu::{Item, Menu};
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{AppPath, Tab, app_url, close_dialog, closer, load, page, saved_slot};
+use super::icons::{FILE_TEXT, LAYERS};
+use super::{AppPath, Tab, app_url, bleed_card, close_dialog, closer, load, page, saved_slot};
 use crate::components::{
-	BannerKind, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, Size, TEXTAREA, Tone, Variant, badge,
-	button_class, card, card_section, dialog, dialog_cancel, dialog_open_button, dropdown_menu,
-	empty_state, icon, later_notice, link_button, notice, soon_tag, table,
+	BannerKind, Tone, badge, dialog, empty_state, later_notice, notice, signal_error, soon_tag,
+	table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -113,24 +120,26 @@ fn row_menu(base: &str, var: &EnvVarKey, on: bool, can_mark: bool, can_delete: b
 			js_string(&format!("{base}/env/{}/{path}", var.id))
 		)
 	};
-	dropdown_menu(
-		&format!("env-menu-{}", var.id),
-		&button_class(Variant::Ghost, Size::Icon),
-		&format!("Actions for {}", var.key),
-		&icon("ellipsis"),
-		&html! {
-			@if can_mark {
-				button type="button" class=(MENU_ITEM) "data-on:click"=(post(if on { "preview/off" } else { "preview/on" })) {
-					@if on { "Withhold from previews" } @else { "Allow in previews" }
-				}
-			}
-			@if can_delete {
-				button type="button" class=(MENU_ITEM_DANGER) "data-on:click"=(post("delete")) {
-					(icon("trash-2")) "Delete"
-				}
-			}
-		},
-	)
+	let id = format!("env-menu-{}", var.id);
+	let label = format!("Actions for {}", var.key);
+	let mut menu = Menu::new(Id::new(&id), Label(&label)).icon_only(glyph::ELLIPSIS);
+	if can_mark {
+		let (text, path) = if on {
+			("Withhold from previews", "preview/off")
+		} else {
+			("Allow in previews", "preview/on")
+		};
+		menu = menu.item(Item::button(text).attr("data-on:click", post(path)));
+	}
+	if can_delete {
+		menu = menu.item(
+			Item::button("Delete")
+				.icon(glyph::TRASH)
+				.danger()
+				.attr("data-on:click", post("delete")),
+		);
+	}
+	html! { div class="ui-quiet-menu" { (menu) } }
 }
 
 /// How the deployed containers compare with the stored variables, by name. `None` before a
@@ -185,26 +194,33 @@ fn attention(ctx: &TeamCtx, base: &str, deployed: Option<&DeployDiff>) -> Markup
 		.collect()
 	});
 	let redeploy = format!("@post({})", js_string(&format!("{base}/deploy")));
+	let action = html! {
+		@if ctx.perms.can(Action::Create, Resource::Deployment) {
+			(Button::new("Redeploy").size(Size::Small).attr("data-on:click", &redeploy))
+		}
+	};
+	let body = html! {
+		div class="flex flex-col gap-4" {
+			@for (why, names) in &lines {
+				(notice(BannerKind::Warning, &html! {
+					@for (i, name) in names.iter().enumerate() {
+						@if i > 0 { ", " }
+						code { (name) }
+					}
+					": " (why) "."
+				}, None))
+			}
+		}
+	};
 	html! {
 		div id="env-attention" {
 			@if !lines.is_empty() {
-				section class="ui-box" aria-labelledby="attention-title" {
-					div class="ui-box-head" {
-						h2 id="attention-title" class="ui-box-title" { "Needs attention" }
-						@if ctx.perms.can(Action::Create, Resource::Deployment) {
-							button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(redeploy) { "Redeploy" }
-						}
-					}
-					@for (why, names) in &lines {
-						(notice(BannerKind::Warning, &html! {
-							@for (i, name) in names.iter().enumerate() {
-								@if i > 0 { ", " }
-								code { (name) }
-							}
-							": " (why) "."
-						}, None))
-					}
-				}
+				(Card::new()
+					.title("Needs attention")
+					.action(action)
+					.attr("role", "region")
+					.attr("aria-label", "Needs attention")
+					.body(body))
 			}
 		}
 	}
@@ -220,20 +236,20 @@ fn secrets_box(ctx: &TeamCtx, base: &str, status: &drift::Status) -> Markup {
 		js_string(&format!("{base}/env/secrets/redeploy/"))
 	);
 	let can_deploy = ctx.perms.can(Action::Create, Resource::Deployment);
-	html! {
-		div id="env-secrets" {
-			@if !status.references.is_empty() {
-				section class="ui-box" aria-labelledby="secrets-title" {
-					div class="ui-box-head" {
-						h2 id="secrets-title" class="ui-box-title" { "Secrets from providers" }
-						div class="flex gap-1" {
-							button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(again)
-								"data-indicator:_checking" "data-attr:disabled"="$_checking" { "Check" }
-							@if can_deploy && !status.changed.is_empty() {
-								button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(redeploy) { "Redeploy" }
-							}
-						}
-					}
+	let actions = html! {
+		div class="flex gap-1" {
+			(Button::new("Check")
+				.size(Size::Small)
+				.attr("data-on:click", &again)
+				.flag("data-indicator:_checking")
+				.attr("data-attr:disabled", "$_checking"))
+			@if can_deploy && !status.changed.is_empty() {
+				(Button::new("Redeploy").size(Size::Small).attr("data-on:click", &redeploy))
+			}
+		}
+	};
+	let body = html! {
+		div class="flex flex-col gap-4" {
 					div role="status" {
 						@if !status.changed.is_empty() {
 							(notice(BannerKind::Warning, &html! {
@@ -256,13 +272,21 @@ fn secrets_box(ctx: &TeamCtx, base: &str, status: &drift::Status) -> Markup {
 						}
 					}
 					@if can_deploy {
-						div class="ui-check-row" {
-							input id="secrets-redeploy" type="checkbox" switch role="switch" class="cn-switch"
-								checked[status.redeploy] "data-on:change"=(auto);
-							label for="secrets-redeploy" { "Redeploy when a referenced secret changes" }
-						}
+						(Switch::new(Label("Redeploy when a referenced secret changes"), "secrets-redeploy")
+							.checked(status.redeploy)
+							.attr("data-on:change", &auto))
 					}
-				}
+		}
+	};
+	html! {
+		div id="env-secrets" {
+			@if !status.references.is_empty() {
+				(Card::new()
+					.title("Secrets from providers")
+					.action(actions)
+					.attr("role", "region")
+					.attr("aria-label", "Secrets from providers")
+					.body(body))
 			}
 		}
 	}
@@ -325,15 +349,19 @@ fn references() -> Markup {
 		),
 	];
 	let later = [("${{app.<name>.url}}", "another application's private URL")];
-	html! {
-		section class="ui-box" aria-labelledby="references-title" {
-			h2 id="references-title" class="ui-box-title" { "What you can reference" }
-			p class="text-sm text-muted-foreground" { "A reference in a value is replaced at each deploy." }
-			(reference_list(&now))
-			(later_notice("Variables will also be able to point at other applications.", Some(&html! { "paste the value itself, or set it once as a shared variable." })))
-			(reference_list(&later))
-		}
-	}
+	Card::new()
+		.title("What you can reference")
+		.description("A reference in a value is replaced at each deploy.")
+		.attr("role", "region")
+		.attr("aria-label", "What you can reference")
+		.body(html! {
+			div class="flex flex-col gap-4" {
+				(reference_list(&now))
+				(later_notice("Variables will also be able to point at other applications.", Some(&html! { "paste the value itself, or set it once as a shared variable." })))
+				(reference_list(&later))
+			}
+		})
+		.render()
 }
 
 fn reference_list(kinds: &[(&str, &str)]) -> Markup {
@@ -406,8 +434,10 @@ fn name_cell(base: &str, var: &EnvVarKey, marks: &Marks) -> Markup {
 			div class="flex flex-wrap items-center gap-2" {
 				span class="text-xs text-muted-foreground break-all" { "copy of " (database) }
 				@if marks.can_convert {
-					button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(convert)
-						aria-label={ "Convert " (var.key) " to a reference to " (database) } { "Convert" }
+					(Button::new("Convert")
+						.size(Size::Small)
+						.attr("data-on:click", &convert)
+						.attr("aria-label", format_args!("Convert {} to a reference to {database}", var.key)))
 				}
 			}
 		}
@@ -417,37 +447,31 @@ fn name_cell(base: &str, var: &EnvVarKey, marks: &Marks) -> Markup {
 /// The variables this application inherits from its team, project and environment: name,
 /// where each comes from and whether the application's own variable replaces it. Never values.
 fn inherited_card(inherited: &[Inherited]) -> Markup {
-	html! {
-		(card(&html! {
-			(card_section(
-				"Inherited variables",
-				Some("Set once for the team, project or environment. A variable of the same name set here wins."),
-				None,
-			))
-			div class="ui-card-list" {
-				div id="inherited-list" {
-					@if inherited.is_empty() {
-						(empty_state("layers", "Nothing inherited.", Some("Shared variables set for the team, project or environment show up here."), None))
-					} @else {
-						ul class="ui-card-rows" aria-label="Inherited variables" {
-							@for var in inherited {
-								li class=(ROW) {
-									div class="flex min-w-0 flex-col" {
-										code class="font-mono text-sm font-medium break-all" { (var.key) }
-										span class="text-xs text-muted-foreground" { "Value hidden" }
-									}
-									div class="ui-inherited-end" {
-										(badge(Tone::Neutral, var.level.label()))
-										@if var.overridden { (badge(Tone::Warning, "Overridden here")) }
-									}
-								}
+	let list = html! {
+		div id="inherited-list" {
+			@if inherited.is_empty() {
+				(empty_state("layers", "Nothing inherited.", Some("Shared variables set for the team, project or environment show up here."), None))
+			} @else {
+				ul class="ui-card-rows" aria-label="Inherited variables" {
+					@for var in inherited {
+						li class=(ROW) {
+							div class="flex min-w-0 flex-col" {
+								code class="font-mono text-sm font-medium break-all" { (var.key) }
+								span class="text-xs text-muted-foreground" { "Value hidden" }
+							}
+							div class="ui-inherited-end" {
+								(badge(Tone::Neutral, var.level.label()))
+								@if var.overridden { (badge(Tone::Warning, "Overridden here")) }
 							}
 						}
 					}
 				}
 			}
-		}))
-	}
+		}
+	};
+	bleed_card("Inherited variables", list)
+		.description("Set once for the team, project or environment. A variable of the same name set here wins.")
+		.render()
 }
 
 fn bulk_report(report: Option<&BulkReport>) -> Markup {
@@ -483,16 +507,25 @@ fn bulk_dialog(base: &str) -> Markup {
 		&html! {
 			div class="flex flex-col gap-4" {
 				(closer("env-bulk"))
-				textarea class={ (TEXTAREA) " min-h-56" } rows="10" autocomplete="off" spellcheck="false" autofocus
-					aria-label="Contents of a .env file" placeholder="KEY=value" "data-bind:env_bulk" {}
-				p class="text-sm text-destructive" role="alert" "data-show"="$_bulk_error" "data-text"="$_bulk_error" style="display: none" {}
+				(TextArea::new(Label("Contents of a .env file"), "env_bulk")
+					.rows(10)
+					.class("min-h-56 font-mono text-sm")
+					.attr("autocomplete", "off")
+					.attr("spellcheck", "false")
+					.attr("placeholder", "KEY=value")
+					.flag("autofocus")
+					.flag("data-bind:env_bulk"))
+				(signal_error("_bulk_error"))
 				(bulk_report(None))
 			}
 		},
 		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_bulk_busy" "data-attr:disabled"="$_bulk_busy" { "Import variables" }
+			(Button::new("Cancel").closes(Id::new("env-bulk")))
+			(Button::new("Import variables")
+				.variant(Variant::Primary)
+				.attr("data-on:click", post)
+				.flag("data-indicator:_bulk_busy")
+				.attr("data-attr:disabled", "$_bulk_busy"))
 		},
 	)
 }
@@ -544,30 +577,23 @@ async fn env_page(
 		}).to_string()) {
 			div class="ui-page-actions" {
 				@if can_create {
-					(dialog_open_button(ADD, &button_class(Variant::Default, Size::Md), &html! { (icon("plus")) "Add variable" }))
-					(dialog_open_button("env-bulk", &button_class(Variant::Outline, Size::Md), &html! { (icon("file-text")) "Edit as .env" }))
+					(Button::new("Add variable").variant(Variant::Primary).icon(glyph::PLUS).opens(Id::new(ADD)))
+					(Button::new("Edit as .env").icon(FILE_TEXT).opens(Id::new("env-bulk")))
 				}
-				(link_button(Variant::Outline, Size::Md, &shared, &html! { (icon("layers")) "Shared variables" }))
+				(Button::link("Shared variables", &shared).icon(LAYERS))
 				// Values are write-only in this version, so there is nothing to reveal yet.
-				label class="ui-env-reveal" {
-					input type="checkbox" class="cn-checkbox" disabled;
-					"Reveal values " (soon_tag())
+				div class="ui-env-reveal" {
+					(Checkbox::new(Label("Reveal values"), "env-reveal").disabled(true).help(soon_tag()))
 				}
 			}
 			(saved_slot(&ctx, &base, false))
 			@if !drift.references.is_empty() { div "data-init"=(check) {} }
 			(secrets_box(&ctx, &base, &drift))
-			(card(&html! {
-				(card_section(
-					"Variables",
-					Some("Values are encrypted and never shown again. Setting a name that exists replaces its value."),
-					None,
-				))
-				div class="ui-card-list" {
+			(bleed_card("Variables", html! {
 					div class="ui-card-slot" { (form_error()) }
 					(env_list(&base, &keys, can_delete, &marks, deployed.as_ref()))
-				}
-			}))
+				})
+				.description("Values are encrypted and never shown again. Setting a name that exists replaces its value."))
 			div class="ui-env-pair" {
 				(references())
 				(attention(&ctx, &base, deployed.as_ref()))
@@ -596,23 +622,35 @@ fn add_dialog(base: &str, team: TeamId, place: (ProjectId, EnvironmentId)) -> Ma
 		&html! {
 			form id="env-add-form" class="flex flex-col gap-4" "data-on:submit"=(set) {
 				(closer(ADD))
-				label class=(LABEL) {
-					"Name"
-					input class={ (INPUT) " font-mono" } type="text" required autofocus maxlength="255" placeholder="DATABASE_URL" autocomplete="off" spellcheck="false" "data-bind:env_key";
-				}
-				label class=(LABEL) {
-					"Value"
-					textarea id="env-value" class=(TEXTAREA) rows="3" autocomplete="off" spellcheck="false"
-						"data-bind:env_value" "data-on:input__debounce.300ms"=(suggest) {}
-				}
+				(Input::new(Label("Name"), "env_key")
+					.required()
+					.placeholder("DATABASE_URL")
+					.autocomplete("off")
+					.class("font-mono")
+					.attr("maxlength", 255)
+					.attr("spellcheck", "false")
+					.flag("autofocus")
+					.flag("data-bind:env_key"))
+				(TextArea::new(Label("Value"), "env_value")
+					.id("env-value")
+					.rows(3)
+					.class("font-mono text-sm")
+					.attr("autocomplete", "off")
+					.attr("spellcheck", "false")
+					.flag("data-bind:env_value")
+					.attr("data-on:input__debounce.300ms", &suggest))
 				(suggestions)
 				(form_error())
 			}
 		},
 		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="env-add-form" class=(button_class(Variant::Default, Size::Md))
-				"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save variable" }
+			(Button::new("Cancel").closes(Id::new(ADD)))
+			(Button::new("Save variable")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "env-add-form")
+				.flag("data-indicator:_busy")
+				.attr("data-attr:disabled", "$_busy"))
 		},
 	)
 }

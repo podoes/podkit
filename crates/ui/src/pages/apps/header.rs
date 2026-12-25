@@ -13,14 +13,17 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use maud::{Markup, html};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::field::Input;
+use chadcn_components::icon as glyph;
+use chadcn_components::menu::{Item, Menu};
+use maud::{Markup, Render, html};
 use serde_json::json;
 
+use super::icons::{ARROW_UP_RIGHT, REFRESH, ROCKET, SERVER, SQUARE, UNDO};
 use super::{AppPath, app_url, chrome, phone_head};
-use crate::components::{
-	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, Size, Status as Shape,
-	Variant, button_class, dialog, dropdown_menu, icon, menu_label, menu_separator,
-};
+use crate::components::{Status as Shape, dialog, icon, signal_error};
 use crate::extract::TeamCtx;
 use crate::pages::security;
 use crate::sse::js_string;
@@ -64,12 +67,12 @@ pub(super) fn deployment_url(base: &str, id: podkit_core::ids::DeploymentId) -> 
 
 /// The button that opens the deploy dialog. Only for someone who may deploy.
 fn deploy_button(base: &str) -> Markup {
-	html! {
-		button type="button" class=(BUTTON) command="show-modal" commandfor=(super::deploy_diff::DIALOG)
-			"data-on:click"=(super::deploy_diff::open_action(base)) {
-			(icon("rocket")) "Deploy"
-		}
-	}
+	Button::new("Deploy")
+		.variant(Variant::Primary)
+		.icon(ROCKET)
+		.opens(Id::new(super::deploy_diff::DIALOG))
+		.attr("data-on:click", super::deploy_diff::open_action(base))
+		.render()
 }
 
 fn open_dialog(id: &str) -> String {
@@ -81,15 +84,20 @@ fn open_dialog(id: &str) -> String {
 
 /// Rolls back to `target`, the newest build that is not live; disabled when there is none.
 fn roll_back_button(target: Option<&DeploymentView>) -> Markup {
-	html! {
-		@if let Some(target) = target {
-			button type="button" class=(BUTTON_OUTLINE) command="show-modal" commandfor="rollback-dialog"
-				"data-on:click"={ "$_action_error = ''; $_rb = '" (target.id) "'; " (open_dialog("rollback-dialog")) } {
-				(icon("undo-2")) "Roll back"
-			}
-		} @else {
-			button type="button" class=(BUTTON_OUTLINE) disabled { (icon("undo-2")) "Roll back" }
-		}
+	let button = Button::new("Roll back").icon(UNDO);
+	match target {
+		Some(target) => button
+			.opens(Id::new("rollback-dialog"))
+			.attr(
+				"data-on:click",
+				format!(
+					"$_action_error = ''; $_rb = '{}'; {}",
+					target.id,
+					open_dialog("rollback-dialog")
+				),
+			)
+			.render(),
+		None => button.disabled(true).render(),
 	}
 }
 
@@ -105,63 +113,79 @@ fn actions(ctx: &TeamCtx, app: &ApplicationView, rollback_to: Option<&Deployment
 	let running = app.latest == Some(DeploymentStatus::Running);
 	let can_restart = can_create && !busy && app.latest.is_some();
 	let post = |action: &str| format!("@post({})", js_string(&format!("{base}/{action}")));
-	let menu_class = button_class(Variant::Outline, Size::Icon);
-	let ghost = button_class(Variant::Ghost, Size::Md);
 	let can_move = super::move_app::allowed(ctx);
 	let has_menu = can_create || can_stop || can_delete || can_move;
+	let label = format!("Actions for {}", app.name);
+	let menu = has_menu.then(|| {
+		let mut menu = Menu::new(Id::new("app-menu"), Label(&label))
+			.icon_only(glyph::ELLIPSIS)
+			.heading("Application");
+		if can_create {
+			let item = Item::button("Restart").icon(REFRESH);
+			menu = menu.item(if can_restart {
+				item.attr("data-on:click", post("restart"))
+			} else {
+				item.disabled(true)
+			});
+		}
+		if can_stop && running {
+			menu = menu.item(
+				Item::button("Stop")
+					.icon(SQUARE)
+					.danger()
+					.class("ui-app-collapsed")
+					.attr("data-on:click", post("stop")),
+			);
+		}
+		if can_create {
+			let item = Item::button("Promote").icon(ARROW_UP_RIGHT);
+			// Only a running release has an image to promote.
+			menu = menu.item(if running {
+				item.opens(Id::new(super::promote::DIALOG))
+					.attr("data-on:click", super::promote::open_action(&base))
+			} else {
+				item.disabled(true)
+			});
+		}
+		if can_move {
+			menu = menu.item(
+				Item::button("Move to another server")
+					.icon(SERVER)
+					.opens(Id::new(super::move_app::DIALOG))
+					.attr("data-on:click", super::move_app::open_action(&base)),
+			);
+		}
+		if can_delete {
+			menu = menu.separator().item(
+				Item::button("Delete")
+					.icon(glyph::TRASH)
+					.danger()
+					.opens(Id::new("delete-dialog"))
+					.attr(
+						"data-on:click",
+						format!(
+							"$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; {}",
+							open_dialog("delete-dialog")
+						),
+					),
+			);
+		}
+		menu
+	});
+	let stop = Button::new("Stop")
+		.variant(Variant::Ghost)
+		.icon(SQUARE)
+		.class("ui-app-secondary");
 	html! {
 		div class="ui-app-actions" {
-			@if has_menu {
-				(dropdown_menu(
-					"app-menu",
-					&menu_class,
-					&format!("Actions for {}", app.name),
-					&icon("ellipsis"),
-					&html! {
-						(menu_label("Application"))
-						@if can_create {
-							@if can_restart {
-								button type="button" class=(MENU_ITEM) "data-on:click"=(post("restart")) { (icon("refresh-cw")) "Restart" }
-							} @else {
-								button type="button" class=(MENU_ITEM) disabled { (icon("refresh-cw")) "Restart" }
-							}
-						}
-						@if can_stop && running {
-							button type="button" class={ (MENU_ITEM_DANGER) " ui-app-collapsed" } "data-on:click"=(post("stop")) { (icon("square")) "Stop" }
-						}
-						@if can_create {
-							// Only a running release has an image to promote.
-							@if running {
-								button type="button" class=(MENU_ITEM) command="show-modal" commandfor=(super::promote::DIALOG)
-									"data-on:click"=(super::promote::open_action(&base)) {
-									(icon("arrow-up-right")) "Promote"
-								}
-							} @else {
-								button type="button" class=(MENU_ITEM) disabled { (icon("arrow-up-right")) "Promote" }
-							}
-						}
-						@if can_move {
-							button type="button" class=(MENU_ITEM) command="show-modal" commandfor=(super::move_app::DIALOG)
-								"data-on:click"=(super::move_app::open_action(&base)) {
-								(icon("server")) "Move to another server"
-							}
-						}
-						@if can_delete {
-							(menu_separator())
-							button type="button" class=(MENU_ITEM_DANGER) command="show-modal" commandfor="delete-dialog"
-								"data-on:click"={ "$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; " (open_dialog("delete-dialog")) } {
-								(icon("trash-2")) "Delete"
-							}
-						}
-					},
-				))
+			@if let Some(menu) = menu {
+				(menu)
 			}
 			@if can_stop {
 				@if running {
-					button type="button" class={ (ghost) " ui-app-secondary" } "data-on:click"=(post("stop"))
-						"data-attr:disabled"="$_acting" { (icon("square")) "Stop" }
+					(stop.attr("data-on:click", post("stop")).attr("data-attr:disabled", "$_acting"))
 				} @else {
-					button type="button" class={ (ghost) " ui-app-secondary" } disabled { (icon("square")) "Stop" }
+					(stop.disabled(true))
 				}
 			}
 			@if can_create {
@@ -267,12 +291,6 @@ pub(super) async fn state(
 	}
 }
 
-fn action_error_line() -> Markup {
-	html! {
-		p class="text-sm text-destructive" role="alert" "data-show"="$_action_error" "data-text"="$_action_error" style="display: none" {}
-	}
-}
-
 /// The newest build that is not live, which Roll back goes to.
 fn rollback_target(rows: &[DeploymentView]) -> Option<&DeploymentView> {
 	rows.iter().find(|d| d.can_rollback())
@@ -296,7 +314,7 @@ pub(super) fn deployments_header(
 					}
 				}
 			}
-			(action_error_line())
+			(signal_error("_action_error"))
 		}
 	}
 }
@@ -306,7 +324,7 @@ pub(super) fn deployments_header(
 pub(super) fn view_header(title: &str) -> Markup {
 	html! {
 		div class="ui-apphead ui-apphead-view" { h1 { (title) } }
-		(action_error_line())
+		(signal_error("_action_error"))
 	}
 }
 
@@ -375,7 +393,7 @@ pub async fn header(
 			@if let Some(t) = &newer {
 				(crate::pages::templates::newer_banner(ctx.team.id, t))
 			}
-			(action_error_line())
+			(signal_error("_action_error"))
 			@if let Some(live) = &replicas {
 				(super::replica_list::chips(live))
 			}
@@ -403,7 +421,10 @@ pub fn dialogs(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 	);
 	let delete = format!("@post({})", js_string(&format!("{base}/delete")));
 	let delete_anyway = format!("$force = true; {delete}");
-	let matches = format!("$confirm !== {}", js_string(&app.slug));
+	let busy_or_unconfirmed = format!("$_deleting || $confirm !== {}", js_string(&app.slug));
+	let confirm_label = format!("Type {} to confirm", app.slug);
+	let (rollback_dialog, delete_dialog) =
+		(Id::new("rollback-dialog"), Id::new("delete-dialog"));
 	html! {
 		(super::promote::dialog_for(ctx))
 		(super::move_app::dialog_for(ctx))
@@ -416,13 +437,17 @@ pub fn dialogs(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 				&html! {
 					div class="flex flex-col gap-3" {
 						p { "Roll back to deployment " strong class="font-mono" { "#" span "data-text"="$_rb" {} } "?" }
-						p class="text-sm text-destructive" role="alert" "data-show"="$_action_error" "data-text"="$_action_error" style="display: none" {}
+						(signal_error("_action_error"))
 					}
 				},
 				&html! {
-					form method="dialog" { button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep the current build" } }
-					button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(rollback)
-						"data-indicator:_acting" "data-attr:disabled"="$_acting" data-busy-label="Rolling back\u{2026}" { "Roll back" }
+					(Button::new("Keep the current build").closes(rollback_dialog).flag("autofocus"))
+					(Button::new("Roll back")
+						.variant(Variant::Primary)
+						.attr("data-on:click", rollback)
+						.flag("data-indicator:_acting")
+						.attr("data-attr:disabled", "$_acting")
+						.attr("data-busy-label", "Rolling back\u{2026}"))
 				},
 			))
 		}
@@ -433,12 +458,14 @@ pub fn dialogs(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 				Some("Deleting stops and removes the application's containers and volumes. This can't be undone."),
 				&html! {
 					div class="flex flex-col gap-3" {
-						label class=(LABEL) {
-							span class="leading-normal" { "Type " strong class="font-mono" { (app.slug) } " to confirm" }
-							input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
-								aria-label="Application slug" "data-bind:confirm";
-						}
-						p class="text-sm text-destructive" role="alert" "data-show"="$_delete_error" "data-text"="$_delete_error" style="display: none" {}
+						(Input::new(Label(&confirm_label), "confirm")
+							.id("delete-confirm")
+							.autocomplete("off")
+							.attr("spellcheck", "false")
+							.attr("autocapitalize", "off")
+							.attr("aria-label", "Application slug")
+							.flag("data-bind:confirm"))
+						(signal_error("_delete_error"))
 						p class="text-sm" "data-show"="$_force_offer" style="display: none" {
 							"The server does not answer, so its containers and volumes cannot be removed now. "
 							"Delete anyway removes the application from podkit and leaves them on the server for you to remove there."
@@ -446,14 +473,24 @@ pub fn dialogs(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 					}
 				},
 				&html! {
-					form method="dialog" {
-						button class=(button_class(Variant::Outline, Size::Md)) autofocus
-							"data-on:click"="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false" { "Cancel" }
-					}
-					button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-show"="$_force_offer" style="display: none"
-						"data-on:click"=(delete_anyway) "data-indicator:_deleting" "data-attr:disabled"={ "$_deleting || " (matches) } disabled { "Delete anyway" }
-					button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(delete)
-						"data-indicator:_deleting" "data-attr:disabled"={ "$_deleting || " (matches) } data-busy-label="Deleting\u{2026}" disabled { "Delete application" }
+					(Button::new("Cancel")
+						.closes(delete_dialog)
+						.flag("autofocus")
+						.attr("data-on:click", "$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false"))
+					(Button::new("Delete anyway")
+						.disabled(true)
+						.attr("data-show", "$_force_offer")
+						.attr("style", "display: none")
+						.attr("data-on:click", delete_anyway)
+						.flag("data-indicator:_deleting")
+						.attr("data-attr:disabled", &busy_or_unconfirmed))
+					(Button::new("Delete application")
+						.variant(Variant::DangerSolid)
+						.disabled(true)
+						.attr("data-on:click", delete)
+						.flag("data-indicator:_deleting")
+						.attr("data-attr:disabled", &busy_or_unconfirmed)
+						.attr("data-busy-label", "Deleting\u{2026}"))
 				},
 			))
 		}

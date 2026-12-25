@@ -4,6 +4,10 @@
 //! Linking is done from the model's own page (it owns the key, the served name and the
 //! preview of what changes), so the button here leads there.
 
+use chadcn::{Attributes, Id};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::icon as glyph;
+use maud::Render;
 use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, State};
@@ -11,11 +15,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use maud::{Markup, html};
 
-use super::{Tab, app_url, load, mcp_tab, page};
+use super::{Tab, app_url, bleed_card, load, mcp_tab, page, titled};
 use crate::components::{
-	LogoSize, Size, Stat, Tone, Variant, badge, button_class, card, card_content, card_section,
-	dialog, dialog_cancel, dialog_open_button, empty_state, icon, link_button, logo, stat_strip,
-	table,
+	LogoSize, Stat, Tone, badge, dialog, empty_state, logo, signal_error, stat_strip, table,
 };
 use crate::extract::TeamCtx;
 use crate::pages::projects::cards::status_line;
@@ -70,43 +72,40 @@ fn links_region(ctx: &TeamCtx, app: &ApplicationView, linked: &[Link]) -> Markup
 				status_line(ResourceStatus::Model(link.status)),
 				html! {
 					@if can_unlink {
-						(dialog_open_button(
-							&unlink_dialog(link.model_id),
-							&button_class(Variant::Ghost, Size::Sm),
-							&html! { "Unlink" },
-						))
+						(Button::new("Unlink")
+							.variant(Variant::Ghost)
+							.size(Size::Small)
+							.opens(Id::new(&unlink_dialog(link.model_id))))
 					}
 				},
 			]
 		})
 		.collect();
-	let browse = (can_browse && !rows.is_empty()).then(|| {
-		link_button(
-			Variant::Outline,
-			Size::Sm,
-			&catalog,
-			&html! { (icon("plus")) "Link a model" },
-		)
-	});
+	let browse = html! {
+		@if can_browse && !rows.is_empty() {
+			(Button::link("Link a model", &catalog).size(Size::Small).icon(glyph::PLUS))
+		}
+	};
 	let lead = format!(
 		"Each link gives {} the model's address and a key of its own, through the gateway. Changes apply on the next deploy.",
 		app.name
 	);
 	html! {
 		div id="linked-models" {
-			(card(&html! {
-				(card_section("Linked models", Some(&lead), browse.as_ref()))
+			(bleed_card("Linked models", html! {
 				@if rows.is_empty() {
 					(empty_state(
 						"brain",
 						"No model is linked to this application.",
 						Some("Open a model and link this application to let it call the model through the gateway."),
-						can_browse.then(|| link_button(Variant::Outline, Size::Md, &catalog, &html! { "Browse the model catalog" })).as_ref(),
+						can_browse.then(|| Button::link("Browse the model catalog", &catalog).render()).as_ref(),
 					))
 				} @else {
 					div class="ui-card-table" { (table("models-table", "Linked models", &["Model", "Through", "Status", ""], &rows)) }
 				}
-			}))
+			})
+			.description(&lead)
+			.action(browse))
 			@if can_unlink {
 				@for link in linked {
 					(dialog(
@@ -117,13 +116,14 @@ fn links_region(ctx: &TeamCtx, app: &ApplicationView, linked: &[Link]) -> Markup
 							app.name
 						)),
 						&html! {
-							p class="text-sm text-destructive" role="alert" "data-show"="$_models_error" "data-text"="$_models_error" style="display: none" {}
+							(signal_error("_models_error"))
 						},
 						&html! {
-							(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Keep the link" }))
-							button type="button" class=(button_class(Variant::Destructive, Size::Md))
-								"data-on:click"=(format!("@post({})", js_string(&format!("{base}/models/{}/unlink", link.model_id))))
-								data-busy-label="Unlinking\u{2026}" { "Unlink" }
+							(Button::new("Keep the link").closes(Id::new(&unlink_dialog(link.model_id))))
+							(Button::new("Unlink")
+								.variant(Variant::DangerSolid)
+								.attr("data-on:click", format!("@post({})", js_string(&format!("{base}/models/{}/unlink", link.model_id))))
+								.attr("data-busy-label", "Unlinking\u{2026}"))
 						},
 					))
 				}
@@ -147,17 +147,18 @@ fn usage_card(app: &ApplicationView, used: &AppUsage) -> Markup {
 		count(used.input_24h),
 		count(used.output_24h),
 	);
-	card(&html! {
-		(card_section(&format!("Usage from {}", app.name), Some("The last 24 hours, over every model."), None))
-		(card_content(&stat_strip(
+	titled(
+		&format!("Usage from {}", app.name),
+		Some("The last 24 hours, over every model."),
+		stat_strip(
 			"Model usage",
 			&[
 				Stat { label: "Requests", value: &requests, sub: None },
 				Stat { label: "Tokens in", value: &input, sub: None },
 				Stat { label: "Tokens out", value: &output, sub: None },
 			],
-		)))
-	})
+		),
+	)
 }
 
 /// The models linked to the application and what it used of them.

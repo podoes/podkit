@@ -6,10 +6,15 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use maud::{Markup, html};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::table::Table;
+use maud::{Markup, Render, html};
 
 use super::header::{action_error, fail};
-use crate::components::{Size, Variant, button_class, dialog, icon};
+use super::icons::ROCKET;
+use crate::components::{dialog, signal_error};
 use crate::extract::TeamCtx;
 use crate::sse;
 use crate::sse::js_string;
@@ -52,12 +57,17 @@ pub fn dialog_for(ctx: &TeamCtx, base: &str) -> Markup {
 			div id=(BODY) class="flex flex-col gap-3" {
 				p class="text-sm text-muted-foreground" { "Loading\u{2026}" }
 			}
-			p class="text-sm text-destructive" role="alert" "data-show"="$_action_error" "data-text"="$_action_error" style="display: none" {}
+			(signal_error("_action_error"))
 		},
 		&html! {
-			form method="dialog" { button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" } }
-			button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_acting" "data-attr:disabled"="$_acting" data-busy-label="Deploying\u{2026}" { (icon("rocket")) "Deploy" }
+			(Button::new("Cancel").closes(Id::new(DIALOG)).flag("autofocus"))
+			(Button::new("Deploy")
+				.variant(Variant::Primary)
+				.icon(ROCKET)
+				.attr("data-on:click", post)
+				.flag("data-indicator:_acting")
+				.attr("data-attr:disabled", "$_acting")
+				.attr("data-busy-label", "Deploying\u{2026}"))
 		},
 	)
 }
@@ -176,44 +186,41 @@ pub(super) fn changes_card(diff: &DeployDiff) -> Markup {
 			parts.join(" \u{b7} ")
 		}
 	});
-	html! {
-		section class="ui-box" aria-labelledby="changes-title" {
-			div {
-				h2 id="changes-title" class="ui-box-title" { "What changes" }
-				p class="ui-box-sub" { "What deploying now would change compared with what last went live. Variable names only, never a value." }
-			}
-			table class="ui-app-changes" {
-				thead {
-					tr {
-						th scope="col" { "Setting" }
-						th scope="col" { "Live (" (live) ")" }
-						th scope="col" { "Next deploy" }
-					}
-				}
-				tbody {
-					tr {
-						th scope="row" { "Source" }
-						td { code { (diff.source_was.as_ref().unwrap_or(&diff.source)) } }
-						td data-changed[diff.source_was.is_some()] { code { (diff.source) } }
-					}
-					@if let Some(env) = &env {
-						tr {
-							th scope="row" { "Variables" }
-							td { "as deployed" }
-							td data-changed[env != "unchanged"] { (env) }
-						}
-					}
-					@for change in &diff.settings {
-						tr {
-							th scope="row" { (change.name) }
-							td { (change.from.as_deref().unwrap_or("not set")) }
-							td data-changed { (change.to) }
-						}
-					}
-				}
-			}
-		}
-	}
+	// A value the next deploy changes is drawn in the warning colour.
+	let next = |changed: bool, value: Markup| {
+		html! { @if changed { span class="text-warning" { (value) } } @else { (value) } }
+	};
+	let live = format!("Live ({live})");
+	let table = Table::new(Label("What changes"))
+		.column("Setting")
+		.column(live.as_str())
+		.column("Next deploy")
+		.row_headers()
+		.stacked()
+		.row([
+			html! { "Source" },
+			html! { code { (diff.source_was.as_ref().unwrap_or(&diff.source)) } },
+			next(diff.source_was.is_some(), html! { code { (diff.source) } }),
+		]);
+	let table = env.iter().fold(table, |table, env| {
+		table.row([
+			html! { "Variables" },
+			html! { "as deployed" },
+			next(env != "unchanged", html! { (env) }),
+		])
+	});
+	let table = diff.settings.iter().fold(table, |table, change| {
+		table.row([
+			html! { (change.name) },
+			html! { (change.from.as_deref().unwrap_or("not set")) },
+			next(true, html! { (change.to) }),
+		])
+	});
+	Card::new()
+		.title("What changes")
+		.description("What deploying now would change compared with what last went live. Variable names only, never a value.")
+		.body(table.render())
+		.render()
 }
 
 /// The dialog's body, asked for each time it opens.

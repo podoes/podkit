@@ -6,6 +6,11 @@
 //! The card says what a preview gets, in one screen: a fresh empty database, only the
 //! variables marked "available to previews", caps lower than production.
 
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::disclosure::Disclosure;
+use chadcn_components::field::{Input, SelectField};
+use maud::Render;
 use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
@@ -17,8 +22,7 @@ use serde_json::{Value, json};
 
 use super::chrome::dot;
 use crate::components::{
-	INPUT, LABEL, SELECT, Size, Status as Shape, Tone, Variant, badge, button_class, card,
-	card_content, card_section, copy_field, empty_state, save_bar, soon_tag, table,
+	Status as Shape, Tone, badge, copy_field, empty_state, save_bar, soon_tag, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -30,7 +34,10 @@ use podkit_core::previews::service::{self, View};
 use podkit_core::previews::{PREVIEW_USER, Preview, Settings, State as PreviewState};
 use podkit_core::state::AppState;
 
-use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page, switch_row, toast_ok};
+use super::{
+	AppPath, Tab, app_url, bleed_card, forbid_unless_allowed, load, page, switch_row, titled,
+	toast_ok,
+};
 
 const HELP: &str = "cn-help";
 
@@ -70,74 +77,80 @@ fn signals(s: &Settings) -> Value {
 }
 
 fn number_field(label: &str, signal: &str, help: &str, placeholder: &str) -> Markup {
-	html! {
-		label class=(LABEL) {
-			(label)
-			input class=(INPUT) type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done"
-				placeholder=(placeholder) "data-bind"=(signal);
-			span class=(HELP) { (help) }
-		}
-	}
+	Input::new(Label(label), signal)
+		.autocomplete("off")
+		.placeholder(placeholder)
+		.help(help)
+		.attr("inputmode", "decimal")
+		.attr("enterkeyhint", "done")
+		.attr("data-bind", signal)
+		.render()
 }
 
 /// The wildcard domain and the DNS provider that proves its certificate.
 fn wildcard_fields(view: &View) -> Markup {
+	let providers: Vec<(String, String)> = view
+		.providers
+		.iter()
+		.map(|p| (p.id.to_string(), format!("{} ({})", p.name, p.zones.join(", "))))
+		.collect();
+	let provider = providers.iter().fold(
+		SelectField::new(Label("DNS provider"), "pv_provider")
+			.option("", "None")
+			.help(html! {
+				"Proves the wildcard certificate over DNS-01. Its zones must hold the domain. "
+				a class="underline" href=(crate::pages::dns_providers::url(view.team)) { "DNS providers" }
+			})
+			.attr("data-bind", "pv_provider"),
+		|select, (id, text)| select.option(id, text),
+	);
 	html! {
 		div class="ui-pair" {
-			label class=(LABEL) {
-				"Wildcard domain"
-				input class={ (INPUT) " font-mono" } type="text" autocomplete="off" autocapitalize="none" autocorrect="off"
-					spellcheck="false" placeholder="preview.example.com" "data-bind"="pv_domain";
-				span class=(HELP) {
-					"Empty: previews answer at their generated address over plain HTTP. With a domain, each is served at pr-<number>-<name>.<domain> over HTTPS, all under one wildcard certificate, so opening pull requests orders none. Point *.<domain> at this server in DNS."
-				}
-			}
-			label class=(LABEL) {
-				"DNS provider"
-				select class=(SELECT) "data-bind"="pv_provider" {
-					button { selectedcontent {} }
-					option value="" { "None" }
-					@for p in &view.providers {
-						option value=(p.id) { (p.name) " (" (p.zones.join(", ")) ")" }
-					}
-				}
-				span class=(HELP) {
-					"Proves the wildcard certificate over DNS-01. Its zones must hold the domain. "
-					a class="underline" href=(crate::pages::dns_providers::url(view.team)) { "DNS providers" }
-				}
-			}
+			(Input::new(Label("Wildcard domain"), "pv_domain")
+				.autocomplete("off")
+				.placeholder("preview.example.com")
+				.help("Empty: previews answer at their generated address over plain HTTP. With a domain, each is served at pr-<number>-<name>.<domain> over HTTPS, all under one wildcard certificate, so opening pull requests orders none. Point *.<domain> at this server in DNS.")
+				.class("font-mono")
+				.attr("autocapitalize", "none")
+				.attr("autocorrect", "off")
+				.attr("spellcheck", "false")
+				.attr("data-bind", "pv_domain"))
+			(provider)
 		}
 	}
 }
 
 fn fields(view: &View) -> Markup {
+	let command = Input::new(Label("After it starts, run"), "pv_command")
+		.autocomplete("off")
+		.placeholder("npm run migrate && npm run seed")
+		.help("Runs once inside the preview, for migrations and seed data. The preview's database starts empty, so this is how it gets its tables.")
+		.attr("maxlength", 500)
+		.attr("autocapitalize", "none")
+		.attr("autocorrect", "off")
+		.attr("spellcheck", "false")
+		.attr("data-bind", "pv_command");
+	let limits = html! {
+		div class="flex flex-col gap-4" {
+			(command)
+			(number_field("Open previews at most", "pv_max", "More pull requests wait for a free place.", "3"))
+			div class="ui-pair" {
+				(number_field("Memory (MB)", "pv_mem", "Empty: half of this application's limit, or 512.", "512"))
+				(number_field("CPU cores", "pv_cpu", "Empty: half of this application's limit, or 0.5.", "0.5"))
+			}
+			(switch_row("pv-fork", "pv_fork", "Give approved pull requests from forks the preview variables too", Some("Off: a fork gets no variables at all. Either way a fork waits until someone with write access comments /preview."), false))
+		}
+	};
 	html! {
 		(switch_row("pv-enabled", "pv_enabled", "A preview environment for each pull request", Some("Each pull request gets its own copy of this application at pr-<number>-<name>, with a fresh empty database. podkit comments the link on the pull request and removes everything when it closes."), false))
 		div class="flex flex-col gap-4" "data-show"="$pv_enabled" {
 			(wildcard_fields(view))
 			(number_field("Delete previews: when the pull request closes, or after this many idle days", "pv_ttl", "A preview with no new commit for this long is removed too.", "7"))
-			label class=(LABEL) {
-				span class="flex items-center gap-2" { "Databases for previews" (soon_tag()) }
-				select class=(SELECT) disabled { option { "A fresh, empty database" } }
-				span class=(HELP) { "Copying another environment's schema is coming later." }
-			}
-			details class="ui-disclosure" {
-				summary { "Commands and limits" }
-				div class="flex flex-col gap-4 pt-4" {
-					label class=(LABEL) {
-						"After it starts, run"
-						input class=(INPUT) type="text" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off"
-							spellcheck="false" placeholder="npm run migrate && npm run seed" "data-bind"="pv_command";
-						span class=(HELP) { "Runs once inside the preview, for migrations and seed data. The preview's database starts empty, so this is how it gets its tables." }
-					}
-					(number_field("Open previews at most", "pv_max", "More pull requests wait for a free place.", "3"))
-					div class="ui-pair" {
-						(number_field("Memory (MB)", "pv_mem", "Empty: half of this application's limit, or 512.", "512"))
-						(number_field("CPU cores", "pv_cpu", "Empty: half of this application's limit, or 0.5.", "0.5"))
-					}
-					(switch_row("pv-fork", "pv_fork", "Give approved pull requests from forks the preview variables too", Some("Off: a fork gets no variables at all. Either way a fork waits until someone with write access comments /preview."), false))
-				}
-			}
+			(SelectField::new(Label("Databases for previews"), "pv_databases")
+				.disabled(true)
+				.option("", "A fresh, empty database")
+				.help(html! { "Copying another environment's schema is coming later. " (soon_tag()) }))
+			(Disclosure::new(Label("Commands and limits"), limits))
 		}
 	}
 }
@@ -159,9 +172,10 @@ fn summary(view: &View) -> Markup {
 /// page's route.
 fn settings_card(base: &str, view: &View, can_edit: bool) -> Markup {
 	let edit = can_edit && view.has_provider;
-	let body = card(&html! {
-		(card_section("Previews", None, None))
-		(card_content(&html! {
+	let body = titled(
+		"Previews",
+		None,
+		html! {
 			div class="flex flex-col gap-4" {
 				@if !view.has_provider {
 					p class="text-sm text-muted-foreground" {
@@ -178,8 +192,8 @@ fn settings_card(base: &str, view: &View, can_edit: bool) -> Markup {
 					(summary(view))
 				}
 			}
-		}))
-	});
+		},
+	);
 	if !edit {
 		return body;
 	}
@@ -262,7 +276,7 @@ fn login(base: &str, p: &Preview, can_reveal: bool) -> Markup {
 		div id={ "preview-secret-" (p.id) } class="flex flex-col items-start gap-2" {
 			span class="text-muted-foreground" { "Sign in as " code { (PREVIEW_USER) } }
 			@if can_reveal {
-				button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(show) { "Show password" }
+				(Button::new("Show password").size(Size::Small).attr("data-on:click", &show))
 			}
 		}
 	}
@@ -298,8 +312,9 @@ pub fn list_card(base: &str, previews: &[Preview], rights: Rights) -> Markup {
 				html! { time datetime=(fmt::utc(p.last_activity_at)) { (fmt::utc(p.last_activity_at)) } },
 				html! {
 					@if rights.remove && p.state() != PreviewState::Removing {
-						button type="button" class=(button_class(Variant::Outline, Size::Sm))
-							"data-on:click"=(format!("@post({})", js_string(&format!("{base}/previews/{}/remove", p.id)))) { "Remove" }
+						(Button::new("Remove")
+							.size(Size::Small)
+							.attr("data-on:click", format!("@post({})", js_string(&format!("{base}/previews/{}/remove", p.id)))))
 					}
 				},
 			]
@@ -307,8 +322,7 @@ pub fn list_card(base: &str, previews: &[Preview], rights: Rights) -> Markup {
 		.collect();
 	html! {
 		div id="previews-list" {
-			(card(&html! {
-				(card_section("Open previews", Some("Pull requests that have a preview, or are waiting for one."), None))
+			(bleed_card("Open previews", html! {
 				@if rows.is_empty() {
 					(empty_state("git-branch", "No previews", Some("Open a pull request against this repository and its preview shows up here."), None))
 				} @else {
@@ -316,7 +330,8 @@ pub fn list_card(base: &str, previews: &[Preview], rights: Rights) -> Markup {
 						(table("previews-table", "Open previews", &["Pull request", "URL", "Status", "Updated", ""], &rows))
 					}
 				}
-			}))
+			})
+			.description("Pull requests that have a preview, or are waiting for one."))
 		}
 	}
 }

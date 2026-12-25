@@ -14,17 +14,18 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 
-use maud::{Markup, html};
+use chadcn::{Attributes, Id};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::card::Card;
+use maud::{Markup, Render, html};
 
 use time::OffsetDateTime;
 
 use super::chrome;
 use super::header::{action_error, deployment_url, deployments_header, fail};
+use super::icons::SQUARE;
 use super::{Tab, app_url, load, page, phone_head, recent_deployments};
-use crate::components::{
-	BannerKind, Size, Status as Shape, Variant, banner, button_class, empty_state, icon,
-	log_viewer_titled,
-};
+use crate::components::{BannerKind, Status as Shape, banner, empty_state, log_viewer_titled};
 use crate::extract::TeamCtx;
 use crate::live::job_log;
 use crate::pages::projects::cards::relative_time;
@@ -147,12 +148,14 @@ fn health_note(d: &DeploymentView) -> Option<String> {
 /// The button that opens the rollback dialog for deployment `id`.
 pub(super) fn rollback_button(id: DeploymentId, label: &str) -> Markup {
 	let fallback = "el.commandForElement || document.getElementById('rollback-dialog').showModal()";
-	html! {
-		button type="button" class=(button_class(Variant::Outline, Size::Sm)) command="show-modal" commandfor="rollback-dialog"
-			aria-haspopup="dialog" "data-on:click"={ "$_action_error = ''; $_rb = '" (id) "'; " (fallback) } {
-			(label)
-		}
-	}
+	Button::new(label)
+		.size(Size::Small)
+		.opens(Id::new("rollback-dialog"))
+		.attr(
+			"data-on:click",
+			format!("$_action_error = ''; $_rb = '{id}'; {fallback}"),
+		)
+		.render()
 }
 
 /// The word and shape of one row of a list, newest first: a release that stopped because a
@@ -240,8 +243,9 @@ fn row(
 			@if cancel || (can_create && d.can_rollback()) {
 				div class="ui-deps-actions" {
 					@if cancel {
-						button type="button" class=(button_class(Variant::Outline, Size::Sm))
-							"data-on:click"={ "@post(" (js_string(&format!("{url}/cancel"))) ")" } { "Cancel" }
+						(Button::new("Cancel")
+							.size(Size::Small)
+							.attr("data-on:click", format!("@post({})", js_string(&format!("{url}/cancel")))))
 					}
 					@if can_create && d.can_rollback() { (rollback_button(d.id, "Rollback")) }
 				}
@@ -320,19 +324,22 @@ fn view(
 	html! {
 		@if let Some(d) = current {
 			div class="ui-dep" {
-				section class="ui-box" aria-labelledby="deployments-title" {
-					h2 id="deployments-title" class="ui-box-title" { "Deployments" }
-					(table(ctx, app, rows, Some(d.id)))
-				}
-				div class="ui-box ui-dep-main" {
-					(status_card(ctx, app, d, scans.get(&d.id), gated))
-					(log_viewer_titled(
-						"build-log",
-						"Build log",
-						&format!("{}/log", deployment_url(&base, d.id)),
-						Some(&html! { "Build log " span class="ui-logbar-id" { "#" (d.id) } }),
-					))
-				}
+				(Card::new()
+					.title("Deployments")
+					.attr("role", "region")
+					.attr("aria-label", "Deployments")
+					.body(table(ctx, app, rows, Some(d.id))))
+				(Card::new().class("ui-dep-main").body(html! {
+					div class="flex flex-col gap-4" {
+						(status_card(ctx, app, d, scans.get(&d.id), gated))
+						(log_viewer_titled(
+							"build-log",
+							"Build log",
+							&format!("{}/log", deployment_url(&base, d.id)),
+							Some(&html! { "Build log " span class="ui-logbar-id" { "#" (d.id) } }),
+						))
+					}
+				}))
 			}
 		} @else {
 			(empty_state("rocket", "Nothing has been deployed yet.", Some("Deploy it and every attempt shows up here, with its log."), None))
@@ -512,9 +519,10 @@ fn status_card(
 					p class="ui-box-sub" { (message_of(d)) }
 				}
 				@if can_update && d.can_cancel() {
-					button type="button" class="cn-button cn-button-secondary ui-cancel" "data-on:click"={ "@post(" (js_string(&format!("{url}/cancel"))) ")" } {
-						(icon("square")) "Cancel deployment"
-					}
+					(Button::new("Cancel deployment")
+						.icon(SQUARE)
+						.class("ui-cancel")
+						.attr("data-on:click", format!("@post({})", js_string(&format!("{url}/cancel")))))
 				}
 			}
 			@if d.in_flight() { (stages(d, app.source_kind == SourceKind::Git, gated)) }

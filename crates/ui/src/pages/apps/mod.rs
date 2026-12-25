@@ -15,10 +15,16 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, header as http_header};
 use axum::response::{Redirect, Response};
-use maud::{Markup, html};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Switch;
+use chadcn_components::disclosure::Disclosure;
+use chadcn_components::field::SelectField;
+use maud::{Markup, PreEscaped, Render, html};
 
 use crate::components::{
-	LogoSize, MENU_ITEM, Size, Variant, button_class, dropdown_menu, icon, logo, menu_label,
+	BannerKind, LogoSize, dropdown_menu, icon, logo, menu_label, notice,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -57,6 +63,7 @@ mod general;
 mod git_tab;
 mod header;
 mod health;
+pub(crate) mod icons;
 mod logs;
 mod mcp_tab;
 mod models_tab;
@@ -333,7 +340,8 @@ fn switcher(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 		&html! {
 			(menu_label("Applications"))
 			@for r in siblings {
-				a href=(app_url(ctx.team.id, app.project_id, ApplicationId(r.id))) class=(MENU_ITEM)
+				// chadcn's `Item` takes text only, and these rows end in a state mark.
+				a href=(app_url(ctx.team.id, app.project_id, ApplicationId(r.id))) class="cn-menu-item"
 					aria-current=[(r.id == app.id.0).then_some("true")] {
 					span class="ui-menu-grow" { (r.name) }
 					(state_mark(r.kind, r.state))
@@ -541,10 +549,10 @@ async fn page(
 			(content)
 			// The design's overview has no audit table, so it waits behind a disclosure.
 			@if let Some((events, all)) = &activity {
-				details class="ui-app-activity" {
-					summary { "Activity: who changed this application, and when" }
-					(crate::components::activity_card(ctx.team.id, events, all))
-				}
+				(Disclosure::new(
+					Label("Activity: who changed this application, and when"),
+					crate::components::activity_card(ctx.team.id, events, all),
+				))
 			}
 			(header::dialogs(ctx, app))
 		}
@@ -588,12 +596,18 @@ fn saved_slot(ctx: &TeamCtx, base: &str, saved: bool) -> Markup {
 	html! {
 		div id="saved" {
 			@if saved {
-				div class="flex flex-wrap items-center justify-between gap-3 rounded-[length:var(--r-md)] border border-success/30 bg-success/15 px-4 py-3 text-sm" role="status" {
-					span { (SAVED) }
-					@if can_deploy {
-						button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(deploy) { "Redeploy now" }
-					}
-				}
+				(notice(
+					BannerKind::Success,
+					&html! { (SAVED) },
+					can_deploy
+						.then(|| {
+							Button::new("Redeploy now")
+								.size(Size::Small)
+								.attr("data-on:click", &deploy)
+								.render()
+						})
+						.as_ref(),
+				))
 			}
 		}
 	}
@@ -601,42 +615,66 @@ fn saved_slot(ctx: &TeamCtx, base: &str, saved: bool) -> Markup {
 
 /// An on/off setting bound to `signal`: title and help, with the switch at the end of the row.
 fn switch_row(id: &str, signal: &str, title: &str, help: Option<&str>, disabled: bool) -> Markup {
-	html! {
-		div class="ui-check-row" {
-			input id=(id) type="checkbox" switch role="switch" class="cn-switch" "data-bind"=(signal) disabled[disabled];
-			div class="min-w-0" {
-				label for=(id) class="ui-check-title" { (title) }
-				@if let Some(help) = help { small { (help) } }
-			}
-		}
+	let mut switch = Switch::new(Label(title), id)
+		.disabled(disabled)
+		.attr("data-bind", signal);
+	if let Some(help) = help {
+		switch = switch.help(help);
 	}
+	switch.render()
 }
 
-/// One option of a radio group bound to `signal`, drawn as a card. Put the cards in a
-/// `.ui-choice-grid` fieldset.
-fn choice_card(signal: &str, value: &str, checked: bool, title: &str, help: &str) -> Markup {
-	html! {
-		label class="ui-choice" {
-			input type="radio" name=(signal) value=(value) "data-bind"=(signal) checked[checked];
-			span class="font-medium" { (title) }
-			span class="cn-help" { (help) }
-		}
-	}
+/// A card with its title, the line under it and its content, the content inset and spaced.
+fn titled(title: &str, description: Option<&str>, body: Markup) -> Markup {
+	let card = Card::new().flush().title(title);
+	let card = match description {
+		Some(description) => card.description(description),
+		None => card,
+	};
+	card.body(body).render()
+}
+
+/// A card of a form: its title and the fields stacked under it.
+fn field_card(title: &str, description: Option<&str>, fields: &Markup) -> Markup {
+	titled(
+		title,
+		description,
+		html! { div class="flex flex-col gap-4" { (fields) } },
+	)
+}
+
+/// `select` around `<option>`s it can't be given one by one, such as disabled ones.
+fn select_of(select: SelectField<'_>, options: &Markup) -> Markup {
+	PreEscaped(select.render().into_string().replacen(
+		"</select>",
+		&format!("{}</select>", options.0),
+		1,
+	))
+}
+
+/// A card whose content is a list or table that reaches its edges.
+fn bleed_card<'a>(title: &'a str, body: Markup) -> Card<'a> {
+	Card::new()
+		.flush()
+		.class("ui-card-bleed")
+		.title(title)
+		.body(body)
 }
 
 /// Why a setting cannot be turned on yet.
 fn refusals(title: &str, why: &[String]) -> Markup {
 	html! {
 		@if !why.is_empty() {
-			div class="cn-notice cn-notice-warning" role="status" {
-				(icon("triangle-alert"))
-				div class="cn-notice-text" {
+			(notice(
+				BannerKind::Warning,
+				&html! {
 					b { (title) }
 					ul class="m-0 list-disc pl-5" {
 						@for reason in why { li { (reason) } }
 					}
-				}
-			}
+				},
+				None,
+			))
 		}
 	}
 }

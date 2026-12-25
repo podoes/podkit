@@ -13,11 +13,14 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id};
+use chadcn_components::button::{Button, Size, Variant};
 use maud::{Markup, html};
 
 use super::app_url;
 use super::header::{deployment_url, fail};
-use crate::components::{Size, Variant, button_class, dialog, icon};
+use super::icons::ARROW_UP_RIGHT;
+use crate::components::{dialog, signal_error};
 use crate::extract::TeamCtx;
 use crate::sse;
 use crate::sse::js_string;
@@ -66,10 +69,10 @@ pub fn dialog_for(ctx: &TeamCtx) -> Markup {
 			div id=(BODY) class="flex flex-col gap-3" {
 				p class="text-sm text-muted-foreground" { "Loading\u{2026}" }
 			}
-			p class="text-sm text-destructive" role="alert" "data-show"="$_action_error" "data-text"="$_action_error" style="display: none" {}
+			(signal_error("_action_error"))
 		},
 		&html! {
-			form method="dialog" { button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" } }
+			(Button::new("Cancel").closes(Id::new(DIALOG)).flag("autofocus"))
 		},
 	)
 }
@@ -180,10 +183,13 @@ fn destination_row(base: &str, plan: &Plan, d: &Destination, source: DeploymentI
 				}
 			}
 			@if d.matched.is_ok() {
-				button type="button" class=(button_class(Variant::Default, Size::Sm)) "data-on:click"=(post)
-					"data-indicator:_acting" "data-attr:disabled"="$_acting" {
-					(icon("arrow-up-right")) "Promote to " (d.environment.name)
-				}
+				(Button::new(&format!("Promote to {}", d.environment.name))
+					.variant(Variant::Primary)
+					.size(Size::Small)
+					.icon(ARROW_UP_RIGHT)
+					.attr("data-on:click", post)
+					.flag("data-indicator:_acting")
+					.attr("data-attr:disabled", "$_acting"))
 			}
 		}
 	}

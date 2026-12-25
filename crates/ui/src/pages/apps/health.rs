@@ -5,11 +5,13 @@
 //! The fields are signals of that form (`hc_*`), so its save bar and dirty dialog cover
 //! them. Nothing here reads the database: `service` hands over a [`HealthConfig`].
 
-use maud::{Markup, html};
+use chadcn::{Attributes, Label};
+use chadcn_components::choice::Segmented;
+use chadcn_components::field::Input;
+use maud::{Markup, Render, html};
 use serde_json::{Map, Value, json};
 
-use super::form::{AppSignals, HELP};
-use crate::components::{INPUT, LABEL};
+use super::form::AppSignals;
 use podkit_core::health_gate::service::HealthInput;
 use podkit_core::health_gate::{HealthConfig, Kind};
 
@@ -80,55 +82,47 @@ pub(super) fn input(sig: &AppSignals) -> Option<HealthInput> {
 }
 
 fn number(label: &str, signal: &str, help: &str) -> Markup {
-	html! {
-		label class=(LABEL) {
-			(label)
-			input class=(INPUT) type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off"
-				enterkeyhint="next" "data-bind"=(signal);
-			span class=(HELP) { (help) }
-		}
-	}
+	Input::new(Label(label), signal)
+		.autocomplete("off")
+		.help(help)
+		.attr("inputmode", "numeric")
+		.attr("pattern", "[0-9]{1,5}")
+		.attr("enterkeyhint", "next")
+		.attr("data-bind", signal)
+		.render()
 }
 
-fn mode_choice(value: &str, label: &str) -> Markup {
-	html! {
-		label class="flex items-center gap-2 text-sm font-normal" {
-			input type="radio" name="hc_mode" value=(value) "data-bind:hc_mode";
-			(label)
-		}
-	}
+/// A command or a path typed as it is: monospaced, nothing corrected or capitalised.
+fn literal<'a>(label: &'a str, signal: &'a str) -> Input<'a> {
+	Input::new(Label(label), signal)
+		.autocomplete("off")
+		.class("font-mono")
+		.attr("autocapitalize", "none")
+		.attr("autocorrect", "off")
+		.attr("spellcheck", "false")
+		.attr("data-bind", signal)
 }
 
 /// The fields. The checks and the rollback only show while the gate is on.
 pub(super) fn fields() -> Markup {
 	html! {
-		fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" {
-			legend class="mb-2 text-sm font-medium" { "Wait for the new container" }
-			div class="flex flex-wrap gap-x-6 gap-y-2" {
-				(mode_choice("off", "Don't wait"))
-				(mode_choice("http", "HTTP check"))
-				(mode_choice("command", "Command check"))
-			}
-			span class=(HELP) {
-				"With a check, a deploy starts the new container and keeps the old one serving until the check passes. "
-				"If it never does, the deploy fails and the old container stays."
-			}
-		}
+		(Segmented::new(Label("Wait for the new container"), "hc_mode")
+			.option("off", "Don't wait")
+			.option("http", "HTTP check")
+			.option("command", "Command check")
+			.help("With a check, a deploy starts the new container and keeps the old one serving until the check passes. If it never does, the deploy fails and the old container stays.")
+			.flag("data-bind:hc_mode"))
 		div class="flex flex-col gap-4" "data-show"="$hc_mode !== 'off'" {
 			div class="grid grid-cols-1 gap-4 sm:grid-cols-2" "data-show"="$hc_mode === 'http'" {
-				label class=(LABEL) {
-					"Path"
-					input class={ (INPUT) " font-mono" } type="text" placeholder="/health" autocomplete="off" autocapitalize="none"
-						autocorrect="off" spellcheck="false" "data-bind:hc_path";
-					span class=(HELP) { "Requested on the container's port, from inside the container." }
-				}
+				(literal("Path", "hc_path")
+					.placeholder("/health")
+					.help("Requested on the container's port, from inside the container."))
 				(number("Expected status", "hc_status", "The status that means healthy, such as 200."))
 			}
-			label class=(LABEL) "data-show"="$hc_mode === 'command'" {
-				"Command"
-				input class={ (INPUT) " font-mono" } type="text" placeholder="pg_isready -q" autocomplete="off" autocapitalize="none"
-					autocorrect="off" spellcheck="false" "data-bind:hc_command";
-				span class=(HELP) { "Run in the container with sh -c; exit code 0 is healthy. The image needs a shell." }
+			div "data-show"="$hc_mode === 'command'" {
+				(literal("Command", "hc_command")
+					.placeholder("pg_isready -q")
+					.help("Run in the container with sh -c; exit code 0 is healthy. The image needs a shell."))
 			}
 			div class="grid grid-cols-2 gap-4 sm:grid-cols-4" {
 				(number("Interval (s)", "hc_interval", "Between checks."))
