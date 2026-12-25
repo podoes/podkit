@@ -26,7 +26,7 @@ const BULK_LINES: usize = 500;
 // --- picking things by slug or id ---------------------------------------------------------
 
 /// Whether `item` is the one `wanted` names: its id, or its slug.
-fn names(item: &Value, wanted: &str) -> bool {
+pub(crate) fn names(item: &Value, wanted: &str) -> bool {
 	let wanted = wanted.trim();
 	item["slug"].as_str() == Some(wanted)
 		|| item["id"]
@@ -103,7 +103,7 @@ pub struct AppRef {
 }
 
 impl AppRef {
-	fn id(&self) -> i64 {
+	pub(crate) fn id(&self) -> i64 {
 		id_of(&self.app)
 	}
 
@@ -155,12 +155,12 @@ impl Ctx {
 		pick(&teams, wanted, "team", "--team").cloned()
 	}
 
-	async fn projects(&self, team: i64) -> Result<Vec<Value>> {
+	pub(crate) async fn projects(&self, team: i64) -> Result<Vec<Value>> {
 		let list = self.api.get(&format!("/teams/{team}/projects")).await?;
 		Ok(list.as_array().cloned().unwrap_or_default())
 	}
 
-	async fn apps_of(&self, team: i64, project: i64) -> Result<Vec<Value>> {
+	pub(crate) async fn apps_of(&self, team: i64, project: i64) -> Result<Vec<Value>> {
 		let list = self
 			.api
 			.get(&format!("/teams/{team}/projects/{project}/applications"))
@@ -168,7 +168,7 @@ impl Ctx {
 		Ok(list.as_array().cloned().unwrap_or_default())
 	}
 
-	fn wanted_project<'a>(&'a self, place: &'a Place) -> Option<&'a str> {
+	pub(crate) fn wanted_project<'a>(&'a self, place: &'a Place) -> Option<&'a str> {
 		place
 			.project
 			.as_deref()
@@ -511,7 +511,9 @@ pub async fn apps(ctx: &Ctx, place: &Place, json: bool) -> Result<()> {
 			.to_vec(),
 	];
 	for a in &all {
-		let source = if a["source_kind"].as_str() == Some("image") {
+		let source = if a["source_kind"].as_str() == Some("upload") {
+			"uploaded".to_owned()
+		} else if a["source_kind"].as_str() == Some("image") {
 			text(a, "image")
 		} else {
 			let repo = a["repo_url"]
@@ -996,7 +998,7 @@ async fn wait_for(ctx: &Ctx, app: &AppRef, id: i64, wait: Wait, to_stderr: bool)
 }
 
 /// Prints the outcome of a deploy or rollback and, with `--wait`, waits for it.
-async fn started(
+pub(crate) async fn started(
 	ctx: &Ctx,
 	app: &AppRef,
 	d: &Value,
