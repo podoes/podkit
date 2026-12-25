@@ -647,6 +647,7 @@ async fn a_token_made_beside_the_removal_does_not_survive_it(db: PgPool) {
 					name: format!("race{round}"),
 					scopes: vec![crate::auth::tokens::Scope::Read],
 					project_ids: Vec::new(),
+					ceiling: None,
 					expires_at: None,
 				},
 			)

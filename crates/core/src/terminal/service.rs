@@ -1,7 +1,7 @@
 //! Terminal use cases: who may open a shell in which container, the session record and its
 //! audit trail, the team's transcript option and reading transcripts back.
 //!
-//! Order of refusals (the tests pin it): a token without `root` is refused; someone outside
+//! Order of refusals (the tests pin it): a token without `exec` (or `root`) is refused; someone outside
 //! the team is told the team does not exist (404); a member without `create terminal` is
 //! refused (403); a resource that is not in this team's project is a 404.
 
@@ -11,14 +11,18 @@ use time::OffsetDateTime;
 use super::pump::{self, MAX_TRANSCRIPT, Outcome};
 use crate::agents::AgentTerminal;
 use crate::audit::{self, Diff, Target};
+use crate::auth::access::Need;
 use crate::auth::permission::{self, Action, Resource, authorize};
 use crate::auth::tokens::{Grant, Scope};
 use crate::deployments;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{
-	ApplicationId, DatabaseId, ProjectId, StackId, TeamId, TerminalSessionId, UserId,
+	ApplicationId, DatabaseId, ProjectId, SandboxId, ServerId, StackId, TeamId, TerminalSessionId,
+	UserId,
 };
+use crate::sandboxes;
 use crate::scope;
+use crate::servers::host;
 use crate::stacks;
 use crate::state::AppState;
 
@@ -29,6 +33,10 @@ pub enum Subject {
 	App(ApplicationId),
 	Database(DatabaseId),
 	Stack(StackId, String),
+	/// `sandbox-9`: a team's, in no project.
+	Sandbox(SandboxId),
+	/// `host-4-<full id>`: a container on server 4 that podkit did not make.
+	Host(ServerId, String),
 }
 
 impl Subject {
@@ -38,6 +46,18 @@ impl Subject {
 		match kind {
 			"app" => Some(Self::App(ApplicationId(number(rest)?))),
 			"database" => Some(Self::Database(DatabaseId(number(rest)?))),
+			"sandbox" => Some(Self::Sandbox(SandboxId(number(rest)?))),
+			"host" => {
+				let (server, container) = rest.split_once('-')?;
+				proto::host::is_full_id(container)
+					.then(|| {
+						Self::Host(
+							ServerId(number(server).unwrap_or_default()),
+							container.to_owned(),
+						)
+					})
+					.filter(|_| number(server).is_some())
+			}
 			"stack" => {
 				let (id, service) = rest.split_once('-')?;
 				let ok = !service.is_empty()
@@ -60,7 +80,21 @@ impl Subject {
 			Self::App(id) => format!("app-{id}"),
 			Self::Database(id) => format!("database-{id}"),
 			Self::Stack(id, service) => format!("stack-{id}-{service}"),
+			Self::Sandbox(id) => format!("sandbox-{id}"),
+			Self::Host(server, container) => format!("host-{server}-{container}"),
 		}
+	}
+
+	/// What a shell in it takes: asked before it opens and again while it is open.
+	const fn needs(&self) -> [Need; 2] {
+		let subject = match self {
+			Self::App(_) => Need::Role(Action::Read, Resource::Application),
+			Self::Database(_) => Need::Role(Action::Read, Resource::Database),
+			Self::Stack(..) => Need::Role(Action::Read, Resource::Stack),
+			Self::Sandbox(_) => Need::Role(Action::Create, Resource::Sandbox),
+			Self::Host(server, _) => Need::Host(Action::Read, *server),
+		};
+		[Need::Role(Action::Create, Resource::Terminal), subject]
 	}
 
 	const fn kind(&self) -> &'static str {
@@ -68,6 +102,8 @@ impl Subject {
 			Self::App(_) => "application",
 			Self::Database(_) => "database",
 			Self::Stack(..) => "stack",
+			Self::Sandbox(_) => "sandbox",
+			Self::Host(..) => "host_container",
 		}
 	}
 }
@@ -84,13 +120,16 @@ pub struct Caller {
 pub struct Prepared {
 	user: UserId,
 	team: TeamId,
-	project: ProjectId,
+	project: Option<ProjectId>,
 	server: crate::servers::Server,
 	container: String,
+	/// Where the agent serves this container: `/v1/containers` or the host view's.
+	agent_path: &'static str,
 	kind: &'static str,
 	target_id: i64,
 	name: String,
 	service: Option<String>,
+	needs: [Need; 2],
 }
 
 impl Prepared {
@@ -98,19 +137,57 @@ impl Prepared {
 	pub fn who(&self) -> (UserId, TeamId) {
 		(self.user, self.team)
 	}
+
+	/// What has to stay allowed while it is open.
+	pub fn needs(&self) -> [Need; 2] {
+		self.needs
+	}
 }
 
 /// An opened terminal: what the end of the session needs to write down.
 pub struct Session {
 	pub id: TerminalSessionId,
 	pub record: bool,
+	exec: bool,
 	ctx: audit::Ctx,
 	target_kind: &'static str,
 	target_id: i64,
 	name: String,
-	project: ProjectId,
+	project: Option<ProjectId>,
 	service: Option<String>,
 	started: OffsetDateTime,
+}
+
+/// A token reaches a shell only in its own team and projects: an application's, a database's
+/// or a stack's with `exec` (which `root` carries), anything else with `root`.
+fn check_token(
+	caller: &Caller,
+	team: TeamId,
+	project: Option<ProjectId>,
+	subject: &Subject,
+) -> AppResult<()> {
+	let Some(grant) = &caller.grant else {
+		return Ok(());
+	};
+	if grant.team != team {
+		return Err(ServerError::NotFound);
+	}
+	let need = match subject {
+		Subject::App(_) | Subject::Database(_) | Subject::Stack(..) => Scope::Exec,
+		Subject::Sandbox(_) | Subject::Host(..) => Scope::Root,
+	};
+	if !grant.allows(need) {
+		return Err(ServerError::MissingScope(need.as_str()));
+	}
+	if !project.map_or(!grant.is_limited(), |p| grant.sees(p)) {
+		return Err(ServerError::ProjectNotFound);
+	}
+	// These are in no project, so naming one the token sees does not reach them.
+	if grant.is_limited() && matches!(subject, Subject::Host(..) | Subject::Sandbox(_)) {
+		return Err(ServerError::NotFound);
+	}
+	audit::note_token(grant.token);
+	Ok(())
 }
 
 /// Runs every check and finds the container. The refusals come in the order of the module
@@ -122,32 +199,42 @@ pub async fn prepare(
 	s: &AppState,
 	caller: &Caller,
 	team: TeamId,
-	project: ProjectId,
+	project: Option<ProjectId>,
 	subject: &Subject,
 ) -> AppResult<Prepared> {
-	// A token reaches a shell only with `root`, and only in its own team and projects.
-	if let Some(grant) = &caller.grant {
-		if grant.team != team {
-			return Err(ServerError::NotFound);
-		}
-		if !grant.allows(Scope::Root) {
-			return Err(ServerError::MissingScope(Scope::Root.as_str()));
-		}
-		if !grant.sees(project) {
-			return Err(ServerError::ProjectNotFound);
-		}
-		audit::note_token(grant.token);
-	}
+	check_token(caller, team, project, subject)?;
 	if !permission::granted(&s.db, caller.user, team)
 		.await?
 		.is_member()
 	{
 		return Err(ServerError::NotFound);
 	}
-	authorize(&s.db, caller.user, team, Action::Create, Resource::Terminal).await?;
+	let needs = subject.needs();
+	for need in needs {
+		need.check(&s.db, caller.user, team).await?;
+	}
 
+	// Everything but a sandbox lives in a project.
+	let in_project = || project.ok_or(ServerError::NotFound);
 	let (server_id, container, target_id, name, service) = match subject {
+		Subject::Host(server, container) => {
+			host_container(s, caller, team, *server, container).await?
+		}
+		Subject::Sandbox(id) => {
+			let sandbox = sandboxes::find(&s.db, team, *id)
+				.await?
+				.ok_or(ServerError::NotFound)?;
+			sandboxes::service::running(&sandbox)?;
+			(
+				sandbox.server_id,
+				Some(sandbox.container()),
+				sandbox.id.0,
+				sandbox.name,
+				None,
+			)
+		}
 		Subject::App(id) => {
+			let project = in_project()?;
 			let app = scope::application(&s.db, team, project, *id).await?;
 			let running = deployments::latest_running(&s.db, app.id).await?;
 			(
@@ -159,11 +246,11 @@ pub async fn prepare(
 			)
 		}
 		Subject::Database(id) => {
-			let db = scope::database(&s.db, team, project, *id).await?;
+			let db = scope::database(&s.db, team, in_project()?, *id).await?;
 			(db.server_id, db.container_id, db.id.0, db.name, None)
 		}
 		Subject::Stack(id, service) => {
-			let stack = scope::stack(&s.db, team, project, *id).await?;
+			let stack = scope::stack(&s.db, team, in_project()?, *id).await?;
 			let svc = stacks::find_service(&s.db, stack.id, service)
 				.await?
 				.ok_or(ServerError::NotFound)?;
@@ -181,18 +268,48 @@ pub async fn prepare(
 			"It isn't running, so there is no shell to open.".to_owned(),
 		));
 	};
-	let server = scope::server(&s.db, team, server_id).await?;
+	let server = if matches!(subject, Subject::Sandbox(_)) {
+		// It may run on a server lent to the team; the shell is in the team's own container.
+		scope::placeable_server(&s.db, team, server_id).await?
+	} else {
+		scope::server(&s.db, team, server_id).await?
+	};
 	Ok(Prepared {
 		user: caller.user,
 		team,
 		project,
 		server,
 		container,
+		agent_path: if matches!(subject, Subject::Host(..)) {
+			"/v1/host/containers"
+		} else {
+			"/v1/containers"
+		},
 		kind: subject.kind(),
 		target_id,
 		name,
 		service,
+		needs,
 	})
+}
+
+/// A container podkit did not make, as [`prepare`] takes it: refused here, before anything is
+/// recorded, when the caller may not reach the host or it is podkit's.
+async fn host_container(
+	s: &AppState,
+	caller: &Caller,
+	team: TeamId,
+	server: ServerId,
+	container: &str,
+) -> AppResult<(ServerId, Option<String>, i64, String, Option<String>)> {
+	let found = host::inspect(s, caller, team, server, container, false).await?;
+	Ok((
+		server,
+		Some(found.id.clone()),
+		server.0,
+		found.name,
+		Some(found.id),
+	))
 }
 
 /// Connects to the container's agent and records the start.
@@ -205,9 +322,31 @@ pub async fn open(
 	prepared: Prepared,
 	cols: u16,
 	rows: u16,
+	exec: bool,
 ) -> AppResult<(Session, AgentTerminal)> {
+	// A sandbox's commands go through its own API, which audits and masks them; a host
+	// container gets a shell only.
+	if exec && matches!(prepared.kind, "sandbox" | "host_container") {
+		return Err(ServerError::Validation(
+			"Only an application, database or stack service runs a command here.".to_owned(),
+		));
+	}
 	let client = s.agents.client(s, &prepared.server).await?;
-	let agent = client.terminal(&prepared.container, cols, rows).await?;
+	let agent = if exec {
+		client
+			.exec(
+				&prepared.server.name,
+				prepared.agent_path,
+				&prepared.container,
+				cols,
+				rows,
+			)
+			.await?
+	} else {
+		client
+			.terminal(prepared.agent_path, &prepared.container, cols, rows)
+			.await?
+	};
 
 	let record = sqlx::query_scalar!(
 		"SELECT terminal_record FROM teams WHERE id = $1",
@@ -232,6 +371,7 @@ pub async fn open(
 	let session = Session {
 		id,
 		record,
+		exec,
 		ctx: audit::by(prepared.user, prepared.team),
 		target_kind: prepared.kind,
 		target_id: prepared.target_id,
@@ -256,9 +396,11 @@ pub async fn open(
 
 impl Session {
 	fn target(&self) -> Target {
-		Target::new(self.target_kind, self.target_id)
-			.named(self.name.clone())
-			.in_project(self.project)
+		let target = Target::new(self.target_kind, self.target_id).named(self.name.clone());
+		match self.project {
+			Some(project) => target.in_project(project),
+			None => target,
+		}
 	}
 
 	/// The options the copy loop runs with.
@@ -266,6 +408,7 @@ impl Session {
 		pump::Options {
 			idle: pump::IDLE_TIMEOUT,
 			record: self.record.then_some(MAX_TRANSCRIPT),
+			exec: self.exec,
 		}
 	}
 }
@@ -273,6 +416,15 @@ impl Session {
 /// Writes down how the session ended: the row, the transcript if the team records, and the
 /// audit event. Keystrokes are never part of it, only how many there were.
 pub async fn finish(s: &AppState, session: &Session, outcome: &Outcome) {
+	// Its idle timeout starts again when the shell closes.
+	if session.target_kind == "sandbox"
+		&& let Err(e) = sqlx::query("UPDATE sandboxes SET last_activity_at = NOW() WHERE id = $1")
+			.bind(session.target_id)
+			.execute(&s.db)
+			.await
+	{
+		tracing::warn!("noting a sandbox's activity: {e}");
+	}
 	let ended = sqlx::query!(
 		"UPDATE terminal_sessions
 		SET ended_at = NOW(), end_reason = $2, transcript = $3, transcript_truncated = $4

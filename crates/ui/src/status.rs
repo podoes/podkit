@@ -10,6 +10,7 @@ use maud::{Markup, html};
 use super::components::Tone;
 use super::sse::js_string;
 use podkit_core::backups::BackupStatus;
+use podkit_core::buckets::BucketStatus;
 use podkit_core::databases::DatabaseStatus;
 use podkit_core::deployments::DeploymentStatus;
 use podkit_core::environments::clone::CloneStatus;
@@ -138,12 +139,13 @@ impl Status for DatabaseStatus {
 			Self::Stopped => "Stopped",
 			Self::Failed => "Failed",
 			Self::Deleting => "Deleting",
+			Self::Upgrading => "Upgrading",
 		}
 	}
 
 	fn tone(self) -> Tone {
 		match self {
-			Self::Pending => Tone::Progress,
+			Self::Pending | Self::Upgrading => Tone::Progress,
 			Self::Running => Tone::Success,
 			Self::Stopped => Tone::Neutral,
 			Self::Failed => Tone::Danger,
@@ -153,7 +155,7 @@ impl Status for DatabaseStatus {
 
 	fn in_flight(self) -> bool {
 		match self {
-			Self::Pending | Self::Deleting => true,
+			Self::Pending | Self::Deleting | Self::Upgrading => true,
 			Self::Running | Self::Stopped | Self::Failed => false,
 		}
 	}
@@ -272,6 +274,32 @@ impl Status for StackStatus {
 	}
 }
 
+impl Status for BucketStatus {
+	fn label(self) -> &'static str {
+		match self {
+			Self::Pending => "Pending",
+			Self::Running => "Running",
+			Self::Stopped => "Stopped",
+			Self::Failed => "Failed",
+			Self::Deleting => "Deleting",
+		}
+	}
+
+	fn tone(self) -> Tone {
+		match self {
+			Self::Pending => Tone::Progress,
+			Self::Running => Tone::Success,
+			Self::Stopped => Tone::Neutral,
+			Self::Failed => Tone::Danger,
+			Self::Deleting => Tone::Warning,
+		}
+	}
+
+	fn in_flight(self) -> bool {
+		matches!(self, Self::Pending | Self::Deleting)
+	}
+}
+
 impl Status for ServiceStatus {
 	fn label(self) -> &'static str {
 		match self {
@@ -347,6 +375,7 @@ mod tests {
 			DatabaseStatus::Stopped,
 			DatabaseStatus::Failed,
 			DatabaseStatus::Deleting,
+			DatabaseStatus::Upgrading,
 		] {
 			assert!(status_badge(s).0.contains(s.label()));
 		}

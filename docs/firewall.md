@@ -14,6 +14,21 @@ if the file mode were wrong). It owns exactly one table, `inet podkit`: every sc
 starts with `add table inet podkit` / `delete table inet podkit` and never names another table or
 flushes the ruleset. Docker, Podman/netavark, `fail2ban` or your own tables are left alone.
 
+## A machine several teams use
+
+A machine has one firewall. Several server rows can be that machine: every team's `local` server,
+or the same remote host (hostname, SSH port and agent socket) added by several teams. They show
+one rule set, and only its owner changes it:
+
+| Server | Who changes the firewall | Everyone else |
+|---|---|---|
+| `local` | the instance administrator | reads it |
+| remote | the team whose row is the oldest one with a working agent (so the team that lends a server, not a borrower) | reads it |
+
+When the owner's row or team is deleted, the rules stay with the machine and the next team
+controls them. Rules saved on several rows before this are not merged, because a merge could open
+a port one of them closed: the set that was applied last is kept, else the owner's draft.
+
 ## What the rules are
 
 | Chain | Rule |

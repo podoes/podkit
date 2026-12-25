@@ -46,7 +46,7 @@ pub struct UsageLine {
 }
 
 /// The meters a [`UsageReport`] can carry.
-pub const METERS: [&str; 7] = [
+pub const METERS: [&str; 8] = [
 	"cpu_seconds",
 	"memory_gb_hours",
 	"disk_gb_hours",
@@ -54,6 +54,7 @@ pub const METERS: [&str; 7] = [
 	"egress_bytes",
 	"model_tokens",
 	"build_minutes",
+	"sandbox_hours",
 ];
 
 /// One team's usage for one hour. Reporting the same hour twice is possible (metering

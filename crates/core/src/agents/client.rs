@@ -91,7 +91,7 @@ fn lenient_events(
 /// The requests that create a container from a spec carrying limits. They go through
 /// [`AgentClient::deploy`], [`AgentClient::cron_run`] and [`AgentClient::build`], which take what
 /// [`crate::quotas::guard`] admitted; every other method of the client refuses them.
-const LAUNCH_PATHS: [&str; 3] = ["/v1/deploy", "/v1/cron/run", "/v1/build"];
+const LAUNCH_PATHS: [&str; 4] = ["/v1/deploy", "/v1/cron/run", "/v1/build", "/v1/sandboxes"];
 
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 /// `df` and `nvidia-smi` may each take a few seconds on a busy host.
@@ -233,17 +233,14 @@ impl AgentClient {
 		Ok((id, body))
 	}
 
-	/// Loads the archive `body` on this server as `reference` and returns the content id of
-	/// the image it now has. There is no overall timeout: a big image takes as long as the
-	/// wire does, and dropping the future closes the connection, which stops the load.
-	///
-	/// # Errors
-	/// See [`AgentClient::health`]; the source stream failing is an error too.
-	pub async fn import_image(
+	/// Sends `body` as the request body, unbuffered and with no overall timeout.
+	async fn upload(
 		&self,
-		reference: &str,
+		method: Method,
+		uri: String,
+		content_type: &str,
 		body: BoxStream<'static, Result<Bytes, ServerError>>,
-	) -> Result<proto::ImageImported, ServerError> {
+	) -> Result<Response<Incoming>, ServerError> {
 		use http_body_util::StreamBody;
 		let body = StreamBody::new(body.map(|chunk| {
 			chunk
@@ -252,13 +249,10 @@ impl AgentClient {
 		}))
 		.boxed_unsync();
 		let request = Request::builder()
-			.method(Method::POST)
-			.uri(format!(
-				"/v1/images/import?reference={}",
-				urlencode(reference)
-			))
+			.method(method)
+			.uri(uri)
 			.header(HOST, "agent")
-			.header(CONTENT_TYPE, "application/x-tar")
+			.header(CONTENT_TYPE, content_type)
 			.body(body)
 			.map_err(|e| {
 				tracing::error!(error = %e, "invalid agent request");
@@ -282,7 +276,125 @@ impl AgentClient {
 			.send_request(request)
 			.await
 			.map_err(unavailable("agent request"))?;
-		let resp = ok_or_error(resp).await?;
+		ok_or_error(resp).await
+	}
+
+	/// Refuses to start a bundle transfer with an agent that has no route for it.
+	///
+	/// # Errors
+	/// It is too old, named by its version, or does not answer.
+	pub async fn require_bundle(&self, server: &str) -> Result<(), ServerError> {
+		let health = self.health().await?;
+		if health
+			.features
+			.iter()
+			.any(|f| f == proto::bundle::FEATURE_BUNDLE)
+		{
+			return Ok(());
+		}
+		Err(ServerError::Conflict(format!(
+			"the agent of {server} (version {}) is too old to export or import data: update podkit-agent",
+			health.version
+		)))
+	}
+
+	/// The staged file at `path`, streamed.
+	///
+	/// # Errors
+	/// As [`AgentClient::export_image`].
+	pub async fn bundle_read(
+		&self,
+		path: &str,
+	) -> Result<BoxStream<'static, Result<Bytes, ServerError>>, ServerError> {
+		let uri = format!("/v1/bundle/file?path={}", urlencode(path));
+		let resp = ok_or_error(self.request(Method::GET, &uri, None)?.await?).await?;
+		let tunnel = self.tunnel.clone();
+		Ok(http_body_util::BodyStream::new(resp.into_body())
+			.filter_map(move |frame| {
+				let _keep = &tunnel;
+				std::future::ready(match frame {
+					Ok(frame) => frame.into_data().ok().map(Ok),
+					Err(e) => Some(Err(unavailable("read a bundle file")(e))),
+				})
+			})
+			.boxed())
+	}
+
+	/// Stages `body` on this server, which refuses it past `size` bytes or `raw_bytes`
+	/// inflated.
+	///
+	/// # Errors
+	/// As [`AgentClient::import_image`].
+	pub async fn bundle_write(
+		&self,
+		name: &str,
+		size: u64,
+		raw_bytes: u64,
+		body: BoxStream<'static, Result<Bytes, ServerError>>,
+	) -> Result<proto::bundle::StagedFile, ServerError> {
+		let uri = format!(
+			"/v1/bundle/file?name={}&size={size}&raw_bytes={raw_bytes}",
+			urlencode(name)
+		);
+		let resp = self
+			.upload(Method::PUT, uri, "application/gzip", body)
+			.await?;
+		let bytes = resp
+			.into_body()
+			.collect()
+			.await
+			.map_err(unavailable("read agent response"))?
+			.to_bytes();
+		serde_json::from_slice(&bytes).map_err(|e| {
+			tracing::warn!("agent answered a staged file badly: {e}");
+			ServerError::AgentUnavailable
+		})
+	}
+
+	/// Size and checksums of a file the agent made.
+	///
+	/// # Errors
+	/// See [`AgentClient::health`].
+	pub async fn bundle_measure(
+		&self,
+		path: &str,
+	) -> Result<proto::bundle::StagedFile, ServerError> {
+		// Reading the whole file back takes as long as the file is big.
+		self.json_within(
+			Duration::from_secs(3600),
+			Method::POST,
+			"/v1/bundle/measure",
+			Some(&proto::bundle::StagedPath {
+				path: path.to_owned(),
+			}),
+		)
+		.await
+	}
+
+	/// Removes a staged file.
+	///
+	/// # Errors
+	/// See [`AgentClient::health`].
+	pub async fn bundle_delete(&self, path: &str) -> Result<(), ServerError> {
+		let uri = format!("/v1/bundle/file?path={}", urlencode(path));
+		self.send(Method::DELETE, &uri).await
+	}
+
+	/// Loads the archive `body` on this server as `reference` and returns the content id of
+	/// the image it now has. There is no overall timeout: a big image takes as long as the
+	/// wire does, and dropping the future closes the connection, which stops the load.
+	///
+	/// # Errors
+	/// See [`AgentClient::health`]; the source stream failing is an error too.
+	pub async fn import_image(
+		&self,
+		reference: &str,
+		body: BoxStream<'static, Result<Bytes, ServerError>>,
+	) -> Result<proto::ImageImported, ServerError> {
+		let uri = format!("/v1/images/import?reference={}", urlencode(reference));
+		let resp = self
+			.upload(Method::POST, uri, "application/x-tar", body)
+			.await?;
 		let bytes = resp
 			.into_body()
 			.collect()
@@ -390,6 +502,40 @@ impl AgentClient {
 	/// See [`AgentClient::json`].
 	pub async fn log_config(&self, config: &proto::LogConfig) -> Result<(), ServerError> {
 		self.send_json(Method::PUT, "/v1/logs/config", config).await
+	}
+
+	/// Tells the agent which applications of its server log their requests.
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn request_log_config(
+		&self,
+		config: &proto::requests::RequestLogConfig,
+	) -> Result<proto::requests::RequestLogStatus, ServerError> {
+		self.json_within(
+			REQUEST_TIMEOUT,
+			Method::PUT,
+			"/v1/requests/config",
+			Some(config),
+		)
+		.await
+	}
+
+	/// Searches one application's request log.
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn request_search(
+		&self,
+		req: &proto::requests::RequestSearchRequest,
+	) -> Result<proto::requests::RequestSearchResult, ServerError> {
+		self.json_within_messages(
+			REQUEST_TIMEOUT,
+			Method::POST,
+			"/v1/requests/search",
+			Some(req),
+		)
+		.await
 	}
 
 	/// What the agent's log store holds and how forwarding is doing.
@@ -568,13 +714,50 @@ impl AgentClient {
 		self.json_within(REQUEST_TIMEOUT, method, path, body).await
 	}
 
+	/// What a prune of the host would remove (`POST /v1/host/reclaimable`).
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn reclaimable(
+		&self,
+		request: &proto::host::ReclaimableRequest,
+	) -> Result<proto::host::Reclaimable, ServerError> {
+		self.json(Method::POST, "/v1/host/reclaimable", Some(request))
+			.await
+	}
+
+	/// Removes what a preview showed (`POST /v1/host/prune`).
+	///
+	/// # Errors
+	/// See [`AgentClient::json`].
+	pub async fn prune_host(
+		&self,
+		request: &proto::host::PruneRequest,
+	) -> Result<proto::host::Pruned, ServerError> {
+		self.json_within(PRUNE_TIMEOUT, Method::POST, "/v1/host/prune", Some(request))
+			.await
+	}
+
 	/// Expects a 2xx response and ignores its body.
 	///
 	/// # Errors
 	/// See [`AgentClient::json`].
 	pub async fn send(&self, method: Method, path: &str) -> Result<(), ServerError> {
+		self.send_within(REQUEST_TIMEOUT, method, path).await
+	}
+
+	/// [`AgentClient::send`] for a call the agent may take longer than usual to answer.
+	///
+	/// # Errors
+	/// As [`AgentClient::send`].
+	pub async fn send_within(
+		&self,
+		limit: Duration,
+		method: Method,
+		path: &str,
+	) -> Result<(), ServerError> {
 		let request = self.request(method, path, None);
-		with_timeout(REQUEST_TIMEOUT, async {
+		with_timeout(limit, async {
 			let resp = ok_or_error(request?.await?).await?;
 			drain(resp).await
 		})
@@ -649,6 +832,32 @@ impl AgentClient {
 		.await
 	}
 
+	/// Opens the socket a sandbox's command streams over; the caller sends the command first
+	/// (`agent/src/sandbox_stream.rs`). Dropping it kills the command.
+	///
+	/// # Errors
+	/// `AgentUnavailable` when the agent does not take it.
+	pub async fn sandbox_stream(&self, container: &str) -> Result<AgentTerminal, ServerError> {
+		let stream = with_timeout(HEALTH_TIMEOUT, async {
+			UnixStream::connect(&self.socket)
+				.await
+				.map_err(unavailable("connect to agent"))
+		})
+		.await?;
+		let uri = format!("ws://agent/v1/sandboxes/{container}/exec/stream");
+		let handshake = tokio_tungstenite::client_async(uri, stream);
+		let (socket, _) = with_timeout(REQUEST_TIMEOUT, async {
+			handshake
+				.await
+				.map_err(unavailable("agent stream handshake"))
+		})
+		.await?;
+		Ok(AgentTerminal {
+			socket,
+			_tunnel: self.tunnel.clone(),
+		})
+	}
+
 	/// Opens an interactive shell in `container` and returns the agent's WebSocket (the
 	/// frames are described at [`proto::TerminalControl`]). The handshake happens here, so
 	/// a container that is gone or not running fails now, before the caller upgrades its
@@ -659,7 +868,47 @@ impl AgentClient {
 	/// `AgentUnavailable` otherwise.
 	pub async fn terminal(
 		&self,
+		containers: &str,
 		container: &str,
+		cols: u16,
+		rows: u16,
+	) -> Result<AgentTerminal, ServerError> {
+		self.socket_to(containers, container, "terminal", cols, rows)
+			.await
+	}
+
+	/// Opens the socket a command is run over (`GET /v1/containers/{container}/command`).
+	///
+	/// # Errors
+	/// As [`AgentClient::terminal`], and `Conflict` naming `server` when its agent is too old.
+	pub async fn exec(
+		&self,
+		server: &str,
+		containers: &str,
+		container: &str,
+		cols: u16,
+		rows: u16,
+	) -> Result<AgentTerminal, ServerError> {
+		let health = self.health().await?;
+		if !health
+			.features
+			.iter()
+			.any(|f| f == proto::FEATURE_TERMINAL_EXEC)
+		{
+			return Err(ServerError::Conflict(format!(
+				"the agent of server {server} (version {}) is too old to run a command: update podkit-agent",
+				health.version
+			)));
+		}
+		self.socket_to(containers, container, "command", cols, rows)
+			.await
+	}
+
+	async fn socket_to(
+		&self,
+		containers: &str,
+		container: &str,
+		route: &str,
 		cols: u16,
 		rows: u16,
 	) -> Result<AgentTerminal, ServerError> {
@@ -671,7 +920,7 @@ impl AgentClient {
 				.map_err(unavailable("connect to agent"))
 		})
 		.await?;
-		let uri = format!("ws://agent/v1/containers/{container}/terminal?cols={cols}&rows={rows}");
+		let uri = format!("ws://agent{containers}/{container}/{route}?cols={cols}&rows={rows}");
 		let handshake = tokio_tungstenite::client_async(uri, stream);
 		match with_timeout(REQUEST_TIMEOUT, async { Ok(handshake.await) }).await? {
 			Ok((socket, _)) => Ok(AgentTerminal {
@@ -745,6 +994,37 @@ impl AgentClient {
 		let body = encode(Some(spec.get()))?;
 		self.events_of(self.send_request(Method::POST, "/v1/deploy", body)?)
 			.await
+	}
+
+	/// Has the agent create and start a sandbox (`POST /v1/sandboxes`).
+	///
+	/// # Errors
+	/// As [`AgentClient::sandbox`].
+	pub async fn create_sandbox(
+		&self,
+		spec: Admitted<'_, proto::sandbox::SandboxSpec>,
+	) -> Result<(), ServerError> {
+		self.require_egress(spec.get().egress.as_ref()).await?;
+		let body = encode(Some(spec.get()))?;
+		let request = self.send_request(Method::POST, "/v1/sandboxes", body);
+		sandbox_answer(crate::sandboxes::service::CREATE_LIMIT, request)
+			.await
+			.map(drop)
+	}
+
+	/// A call about a sandbox that exists. What the agent refuses is returned in its words.
+	///
+	/// # Errors
+	/// `Validation`, `Conflict`, `PayloadTooLarge` or `AgentFailed` with the agent's reason;
+	/// `AgentUnavailable` when it cannot be asked.
+	pub async fn sandbox(
+		&self,
+		method: Method,
+		path: &str,
+		body: Option<Bytes>,
+		limit: Duration,
+	) -> Result<Bytes, ServerError> {
+		sandbox_answer(limit, self.request(method, path, body)).await
 	}
 
 	/// Refuses to send a mount an older agent would turn into an empty named volume.
@@ -986,6 +1266,35 @@ async fn drain(resp: Response<Incoming>) -> Result<(), ServerError> {
 }
 
 /// The whole body of an answer, refused past [`MAX_ANSWER_BYTES`].
+async fn sandbox_answer<F>(
+	limit: Duration,
+	request: Result<F, ServerError>,
+) -> Result<Bytes, ServerError>
+where
+	F: Future<Output = Result<Response<Incoming>, ServerError>>,
+{
+	with_timeout(limit, async {
+		let resp = request?.await?;
+		let status = resp.status();
+		if status.is_success() {
+			return answer_bytes(resp).await;
+		}
+		let bytes = read_limited(resp.into_body(), MAX_ERROR_BODY_BYTES).await?;
+		let Ok(answer) = serde_json::from_slice::<proto::ErrorBody>(&bytes) else {
+			tracing::warn!(%status, "the agent refused a sandbox call without a reason");
+			return Err(ServerError::AgentUnavailable);
+		};
+		let reason = reason_of(&answer.error);
+		Err(match status {
+			StatusCode::BAD_REQUEST | StatusCode::NOT_FOUND => ServerError::Validation(reason),
+			StatusCode::CONFLICT => ServerError::Conflict(reason),
+			StatusCode::PAYLOAD_TOO_LARGE => ServerError::PayloadTooLarge(reason),
+			_ => ServerError::AgentFailed(reason),
+		})
+	})
+	.await
+}
+
 async fn answer_bytes(resp: Response<Incoming>) -> Result<Bytes, ServerError> {
 	read_limited(resp.into_body(), MAX_ANSWER_BYTES).await
 }

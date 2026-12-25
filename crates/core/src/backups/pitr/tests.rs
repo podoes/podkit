@@ -65,22 +65,31 @@ fn segments(from: u32, to: u32, first: OffsetDateTime) -> Vec<WalObjectInfo> {
 #[test]
 fn keys_live_under_the_prefix_by_database() {
 	assert_eq!(
-		wal_key(&target(""), DatabaseId(7), "000000010000000000000003"),
+		wal_key(&target(""), DatabaseId(7), 0, "000000010000000000000003"),
 		"pitr/db-7/wal/000000010000000000000003.gz"
 	);
 	assert_eq!(
 		wal_key(
 			&target("backups"),
 			DatabaseId(7),
+			0,
 			"000000010000000000000003"
 		),
 		"backups/pitr/db-7/wal/000000010000000000000003.gz"
 	);
 	assert_eq!(
-		base_key(&target("a/b/"), DatabaseId(7), at(6, 3, 0)),
+		base_key(&target("a/b/"), DatabaseId(7), 0, at(6, 3, 0)),
 		"a/b/pitr/db-7/base/20261206T030000Z.tar.gz"
 	);
-	assert_eq!(wal_prefix(&target("x"), DatabaseId(7)), "x/pitr/db-7/wal/");
+	assert_eq!(
+		wal_prefix(&target("x"), DatabaseId(7), 0),
+		"x/pitr/db-7/wal/"
+	);
+	// After an upgrade the new cluster's segments must not overwrite the old one's.
+	assert_eq!(
+		wal_key(&target("x"), DatabaseId(7), 3, "000000010000000000000003"),
+		"x/pitr/db-7/g3/wal/000000010000000000000003.gz"
+	);
 }
 
 #[test]

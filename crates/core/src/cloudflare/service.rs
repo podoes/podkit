@@ -282,10 +282,13 @@ pub async fn enable(
 	let account = find_account(&s.db, team, account)
 		.await?
 		.ok_or(ServerError::NotFound)?;
-	if tunnel_of(&s.db, server.id).await?.is_some() {
-		return Err(ServerError::Conflict(
-			"this server already has a Cloudflare Tunnel".to_owned(),
-		));
+	// One agent runs one `cloudflared`: a tunnel of any row of the host takes its place.
+	for row in crate::servers::host_ids(&s.db, server.id).await? {
+		if tunnel_of(&s.db, row).await?.is_some() {
+			return Err(ServerError::Conflict(
+				"this server already has a Cloudflare Tunnel".to_owned(),
+			));
+		}
 	}
 	if s.config.ingress_for(&server).proxy != proto::Proxy::Traefik {
 		return Err(ServerError::Validation(

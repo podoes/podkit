@@ -137,6 +137,7 @@ pub async fn delete(s: &AppState, user: UserId, team: TeamId, confirm: &str) -> 
 		return Err(ServerError::Validation(format!("Type {slug} to confirm.")));
 	}
 	let gone = crate::admin::service::remove_team(db, team).await?;
+	crate::sandboxes::sweeper::kick(s, gone.sandboxes);
 	crate::networks::cleanup::kick(s, gone.servers);
 	crate::admin::service::record(
 		db,

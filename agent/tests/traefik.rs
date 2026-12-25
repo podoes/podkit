@@ -89,7 +89,7 @@ async fn traefik_routes_to_app_container_via_docker_labels() {
 			image: "podkit-ingress-test:latest".to_string(),
 			// no host publish, reached only via Traefik + the shared network
 			network: NETWORK.to_string(),
-			labels: ingress::routing_labels("ingress-test", &[hostname.to_string()], 8080),
+			labels: common::routed_labels("ingress-test", &[hostname.to_string()], 8080),
 			..Default::default()
 		})
 		.await
@@ -260,7 +260,7 @@ async fn traefik_starts_cleanly_with_acme_configured() {
 	common::build_busybox_app(&podman, "podkit-acme-test:latest", "acme-sibling-ok").await;
 
 	let hostname = "acme-test.127-0-0-1.sslip.io";
-	let mut labels = ingress::routing_labels("acme-test", &[hostname.to_string()], 8080);
+	let mut labels = common::routed_labels("acme-test", &[hostname.to_string()], 8080);
 	labels.extend(ingress::secure_routing_labels(
 		"acme-test",
 		&["acme-test.example.invalid".to_string()],
@@ -420,6 +420,7 @@ async fn redirects_headers_and_raw_labels_work_through_a_real_traefik() {
 			https_port: Some(port + 1),
 			edge_hosts: Vec::new(),
 			tunnel_hosts: Vec::new(),
+			request_log: false,
 			access: Some(AccessRules {
 				redirect_https: true,
 				redirect_permanent: true,
@@ -649,6 +650,7 @@ async fn http_01_is_issued_while_plain_http_redirects_to_https() {
 			https_port: Some(secure_port),
 			edge_hosts: Vec::new(),
 			tunnel_hosts: Vec::new(),
+			request_log: false,
 			access: Some(AccessRules {
 				redirect_https: true,
 				redirect_permanent: true,

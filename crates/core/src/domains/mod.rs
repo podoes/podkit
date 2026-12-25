@@ -1,7 +1,9 @@
 //! Custom hostnames routed to an application (table `custom_domains`).
 
 use crate::error::{AppResult, ServerError};
-use crate::ids::{ApplicationId, DnsProviderId, DomainId, ServerId, TeamId};
+use crate::ids::{
+	ApplicationId, BucketId, DnsProviderId, DomainId, ServerId, StackServiceId, TeamId,
+};
 use crate::state::AppState;
 
 pub mod routes;
@@ -245,7 +247,11 @@ pub async fn free_counterparts(
 	let held: Vec<String> = sqlx::query_scalar(
 		"SELECT hostname FROM custom_domains WHERE hostname = ANY($1) OR hostname LIKE '*.%'
 		UNION ALL
-		SELECT '*.' || wildcard_domain FROM preview_settings WHERE wildcard_domain IS NOT NULL",
+		SELECT '*.' || wildcard_domain FROM preview_settings WHERE wildcard_domain IS NOT NULL
+		UNION ALL
+		SELECT domain FROM stack_services WHERE domain = ANY($1)
+		UNION ALL
+		SELECT d FROM buckets, unnest(ARRAY[domain, former_domain]) d WHERE d = ANY($1)",
 	)
 	.bind(&others)
 	.fetch_all(db)
@@ -274,6 +280,89 @@ fn under_wildcard(base: &str, name: &str) -> bool {
 	name.strip_suffix(base)
 		.and_then(|label| label.strip_suffix('.'))
 		.is_some_and(|label| !label.is_empty() && !label.contains('.'))
+}
+
+/// What is asking for a hostname.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Claimant {
+	/// Applications of one team share a host, each under its own path prefix.
+	Application(ApplicationId),
+	StackService(StackServiceId),
+	Bucket(BucketId),
+}
+
+/// Makes the claims of `host` wait for each other until the transaction ends.
+pub(crate) async fn lock_host(
+	conn: &mut sqlx::PgConnection,
+	host: &str,
+) -> Result<(), sqlx::Error> {
+	for key in [host, wildcard_lock_key(host)] {
+		sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
+			.bind(key)
+			.execute(&mut *conn)
+			.await?;
+	}
+	Ok(())
+}
+
+/// Whether another team, or another stack service or bucket, holds exactly `host`. A bucket
+/// still holds the domain it was moved or closed from until a deploy has taken its route down.
+/// Applications of `team` do not count for an application: their paths are checked by the caller.
+pub(crate) async fn host_in_use(
+	db: impl sqlx::PgExecutor<'_>,
+	host: &str,
+	team: TeamId,
+	claimant: Claimant,
+) -> Result<bool, sqlx::Error> {
+	let (own_team, service, bucket) = match claimant {
+		Claimant::Application(_) => (Some(team), None, None),
+		Claimant::StackService(id) => (None, Some(id), None),
+		Claimant::Bucket(id) => (None, None, Some(id)),
+	};
+	sqlx::query_scalar(
+		"SELECT EXISTS (SELECT 1 FROM custom_domains d
+				JOIN applications a ON a.id = d.application_id
+				JOIN projects p ON p.id = a.project_id
+				WHERE d.hostname = $1 AND p.team_id IS DISTINCT FROM $2)
+			OR EXISTS (SELECT 1 FROM stack_services WHERE domain = $1 AND id IS DISTINCT FROM $3)
+			OR EXISTS (SELECT 1 FROM buckets
+				WHERE (domain = $1 OR former_domain = $1) AND id IS DISTINCT FROM $4)",
+	)
+	.bind(host)
+	.bind(own_team)
+	.bind(service)
+	.bind(bucket)
+	.fetch_one(db)
+	.await
+}
+
+/// Takes the locks of `host` in `tx` and refuses it unless `claimant` of `team` may serve it on
+/// `server`. The claim is written in `tx`.
+///
+/// # Errors
+/// `DomainTaken`, a wildcard of another team, or the database fails.
+pub(crate) async fn claim_host(
+	db: &sqlx::PgPool,
+	tx: &mut sqlx::PgConnection,
+	team: TeamId,
+	server: ServerId,
+	host: &str,
+	claimant: Claimant,
+) -> AppResult<()> {
+	lock_host(tx, host).await?;
+	check_other_teams_wildcards(db, team, server, host).await?;
+	if host_in_use(&mut *tx, host, team, claimant).await? {
+		return Err(ServerError::DomainTaken);
+	}
+	// The other spelling of a domain whose application redirects it: that name is spoken for.
+	let app = match claimant {
+		Claimant::Application(id) => id,
+		_ => ApplicationId(0),
+	};
+	if !host.starts_with("*.") && is_taken_by_www_redirect(&mut *tx, app, host).await? {
+		return Err(ServerError::DomainTaken);
+	}
+	Ok(())
 }
 
 /// Refuses `host` (an exact name, or `*.base` for a wildcard) when another team on the same host
@@ -309,6 +398,17 @@ pub async fn check_other_teams_wildcards(
 				JOIN applications a ON a.id = ps.application_id
 				JOIN projects p ON p.id = a.project_id
 				WHERE ps.wildcard_domain IS NOT NULL
+			UNION ALL
+			SELECT ss.domain, k.server_id, p.team_id FROM stack_services ss
+				JOIN stacks k ON k.id = ss.stack_id
+				JOIN projects p ON p.id = k.project_id
+				WHERE ss.domain IS NOT NULL
+			UNION ALL
+			SELECT d, b.server_id, p.team_id FROM buckets b
+				CROSS JOIN LATERAL unnest(ARRAY[b.domain, b.former_domain]) d
+				JOIN environments e ON e.id = b.environment_id
+				JOIN projects p ON p.id = e.project_id
+				WHERE d IS NOT NULL
 		) h
 		WHERE h.team_id <> $2 AND h.server_id = ANY($1)",
 	)

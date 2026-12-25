@@ -84,11 +84,24 @@ fn bearer(req: &Request) -> Option<String> {
 
 /// The scope a request needs, from its method and last path segment.
 pub fn required_scope(method: &Method, segments: &[&str]) -> Scope {
-	if method == Method::GET || method == Method::HEAD || method == Method::OPTIONS {
+	// A streamed command opens with a GET and runs one.
+	if segments.last() == Some(&"stream")
+		&& segments.contains(&"exec")
+		&& segments.contains(&"sandboxes")
+	{
+		Scope::Deploy
+	} else if method == Method::GET || method == Method::HEAD || method == Method::OPTIONS {
 		Scope::Read
-	} else if method == Method::DELETE {
+	} else if method == Method::DELETE
+		// Stopping a sandbox throws its files away.
+		|| (segments.last() == Some(&"kill") && segments.contains(&"sandboxes"))
+		// Pruning a host removes its images and volumes for good.
+		|| (segments.last() == Some(&"prune") && segments.contains(&"host"))
+	{
 		Scope::Delete
 	} else if segments.last() == Some(&"plan")
+		// An export changes nothing either; what it reveals needs `read:sensitive`.
+		|| segments.last() == Some(&"bundle-export")
 		// Asking what a preset needs changes nothing either.
 		|| (segments.last() == Some(&"needs") && segments.contains(&"presets"))
 	{
@@ -97,6 +110,8 @@ pub fn required_scope(method: &Method, segments: &[&str]) -> Scope {
 	} else if segments.last().is_some_and(|s| DEPLOY_VERBS.contains(s))
 		// Running a scheduled task runs a command: as much a deploy as a restart is.
 		|| (segments.last() == Some(&"run") && segments.contains(&"cron"))
+		// A command in a sandbox is one too.
+		|| (segments.last() == Some(&"exec") && segments.contains(&"sandboxes"))
 		// Check now deploys the new image it finds.
 		|| (segments.last() == Some(&"check") && segments.contains(&"auto-update"))
 	{
@@ -133,6 +148,14 @@ pub fn check(grant: &Grant, method: &Method, path: &str) -> Result<(), ServerErr
 	if in_team && id(segments.get(1)) != Some(grant.team.0) {
 		return Err(ServerError::NotFound);
 	}
+	// A team's sandbox classes, like its limits, are the instance administrator's.
+	if in_team
+		&& segments.get(2) == Some(&"sandboxes")
+		&& segments.get(3) == Some(&"runtimes")
+		&& method != Method::GET
+	{
+		return Err(ServerError::Forbidden);
+	}
 	// A team's limits are set by the instance administrator, not by a team's token.
 	if in_team && segments.get(2) == Some(&"usage") && segments.get(3) == Some(&"limits") {
 		return Err(ServerError::Forbidden);
@@ -158,7 +181,8 @@ pub fn check(grant: &Grant, method: &Method, path: &str) -> Result<(), ServerErr
 		("teams", None, m) if m != Method::GET => Scope::Root,
 		_ => required_scope(method, &segments),
 	};
-	if grant.allows(need) {
+	let sandboxes = in_team && segments.get(2) == Some(&"sandboxes");
+	if grant.allows(need) || (sandboxes && grant.allows(Scope::Sandbox)) {
 		Ok(())
 	} else {
 		Err(ServerError::MissingScope(need.as_str()))

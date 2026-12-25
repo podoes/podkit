@@ -136,6 +136,30 @@ run = ["bin/podkit-e2e", "scenario", "deployments.predeploy.live"]
 timeout_secs = 1500
 
 [[scenario]]
+id = "cli.daily.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "cli.daily.live"]
+timeout_secs = 1500
+
+[[scenario]]
+id = "sandboxes.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "sandboxes.live"]
+timeout_secs = 1500
+
+[[scenario]]
+id = "sandboxes.allowlist.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "sandboxes.allowlist.live"]
+timeout_secs = 1500
+
+[[scenario]]
+id = "servers.containers.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "servers.containers.live"]
+timeout_secs = 900
+
+[[scenario]]
 id = "autodeploy.forgejo"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "autodeploy.forgejo"]
@@ -154,10 +178,46 @@ run = ["bin/podkit-e2e", "scenario", "pitr.restore.garage"]
 timeout_secs = 1800
 
 [[scenario]]
+id = "logs.forwarding.teams"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "logs.forwarding.teams"]
+timeout_secs = 900
+
+[[scenario]]
+id = "apps.requests.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "apps.requests.live"]
+timeout_secs = 900
+
+[[scenario]]
 id = "databases.pooler.live"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "databases.pooler.live"]
 timeout_secs = 1800
+
+[[scenario]]
+id = "databases.upgrade.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "databases.upgrade.live"]
+timeout_secs = 2400
+
+[[scenario]]
+id = "databases.upgrade.interrupted"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "databases.upgrade.interrupted"]
+timeout_secs = 2400
+
+[[scenario]]
+id = "databases.upgrade.pitr"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "databases.upgrade.pitr"]
+timeout_secs = 2400
+
+[[scenario]]
+id = "databases.dataview.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "databases.dataview.live"]
+timeout_secs = 1200
 
 [[scenario]]
 id = "failover.edge"
@@ -188,6 +248,12 @@ id = "iac.podgate"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "iac.podgate"]
 timeout_secs = 1200
+
+[[scenario]]
+id = "bundle.roundtrip"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "bundle.roundtrip"]
+timeout_secs = 1800
 
 [[scenario]]
 id = "auth.password.change"
@@ -251,6 +317,12 @@ id = "egress.limit.live"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "egress.limit.live"]
 timeout_secs = 1200
+
+[[scenario]]
+id = "buckets.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "buckets.live"]
+timeout_secs = 1800
 
 [[scenario]]
 id = "volumes.backup.live"
@@ -365,6 +437,26 @@ paths = ["crates/core/src/predeploy/**", "agent/src/predeploy.rs", "agent/tests/
 scenarios = ["deployments.predeploy.live"]
 
 [[feature]]
+id = "cli.daily"
+title = "Run, exec, shell, connect, status, variables and sandboxes from the command line"
+doc = "docs/cli.md"
+paths = ["cli/src/**", "crates/core/src/terminal/**", "agent/src/terminal.rs", "crates/core/src/env_vars/**"]
+scenarios = ["cli.daily.live"]
+unproven = [
+	{ what = "an interactive terminal from the command line: raw mode, window resize and restoring the terminal after a signal or a panic", issue = 463, blocks_release = false },
+]
+
+[[feature]]
+id = "sandboxes"
+title = "Run untrusted code in short-lived, locked down containers"
+doc = "docs/sandboxes.md"
+paths = ["crates/core/src/sandboxes/**", "crates/proto/src/sandbox.rs", "agent/src/sandbox.rs", "agent/src/sandbox_stream.rs", "agent/src/sandbox_proxy/**", "agent/tests/sandbox.rs", "agent/tests/sandbox_proxy.rs", "crates/outbound/src/allow.rs", "crates/outbound/src/scrub.rs", "crates/ui/src/pages/sandboxes/**"]
+scenarios = ["sandboxes.live", "sandboxes.allowlist.live"]
+unproven = [
+	{ what = "a sandbox in the runsc or runc class", issue = 579, blocks_release = false },
+]
+
+[[feature]]
 id = "canary"
 title = "Promote a new version gradually with a canary ramp"
 doc = "docs/canary.md"
@@ -438,6 +530,20 @@ paths = ["crates/core/src/databases/pooler.rs", "agent/src/pooler.rs"]
 scenarios = ["databases.pooler.live"]
 
 [[feature]]
+id = "database_upgrade"
+title = "Upgrade Postgres to a newer major version, with a preflight and a roll back"
+doc = "docs/database-upgrades.md"
+paths = ["crates/core/src/databases/upgrade/**", "agent/src/upgrade.rs", "crates/ui/src/pages/databases/upgrade.rs"]
+scenarios = ["databases.upgrade.live", "databases.upgrade.interrupted", "databases.upgrade.pitr"]
+
+[[feature]]
+id = "database_data_view"
+title = "Browse the tables of a database, run read-only SQL and edit single rows"
+doc = "docs/data-view.md"
+paths = ["crates/core/src/databases/data.rs", "crates/core/src/databases/data/**", "crates/proto/src/data.rs", "agent/src/data.rs", "agent/src/data/**", "crates/ui/src/pages/databases/data.rs", "crates/ui/src/pages/databases/data/**"]
+scenarios = ["databases.dataview.live"]
+
+[[feature]]
 id = "shared_env"
 title = "Share environment variables and encrypted secrets across applications"
 doc = "docs/secrets.md"
@@ -462,6 +568,17 @@ paths = ["crates/core/src/external_resources/**", "crates/ui/src/pages/external/
 scenarios = ["secrets.openbao.rotate"]
 
 [[feature]]
+id = "buckets"
+title = "Host S3-compatible storage buckets and wire applications and stacks to them"
+doc = "docs/buckets.md"
+paths = ["crates/core/src/buckets/**", "crates/ui/src/pages/buckets/**", "agent/src/bucket.rs", "crates/proto/src/bucket.rs"]
+scenarios = ["buckets.live"]
+unproven = [
+	{ what = "a database backup written to a bucket at its public domain restores: the lab's control plane does not trust the certificate authority its proxy orders from", issue = 469, blocks_release = false },
+	{ what = "anonymous read on a prefix through a real proxy", issue = 469, blocks_release = false },
+]
+
+[[feature]]
 id = "ssh_keys"
 title = "Manage the SSH keys podkit uses to reach servers and git hosts"
 doc = "docs/install.md"
@@ -484,6 +601,13 @@ title = "Add a remote server over SSH and run workloads on it through an agent"
 doc = "docs/install.md"
 paths = ["crates/core/src/servers/**", "crates/core/src/agents/**", "agent/src/**", "crates/core/src/moves/**", "crates/core/src/placement/**", "crates/verified/src/placement.rs", "crates/ui/src/pages/servers/**", "crates/ui/src/pages/server_pick.rs"]
 scenarios = ["servers.remote.rootless", "servers.remote.rootful", "rootless.dns.recovery", "smoke.servers"]
+
+[[feature]]
+id = "servers.containers"
+title = "See every container on a server, act on the ones podkit did not make, and prune what is unused"
+doc = "docs/containers.md"
+paths = ["crates/core/src/servers/host*.rs", "agent/src/host.rs", "agent/src/host/**", "agent/src/managed.rs", "agent/tests/host.rs", "crates/proto/src/host.rs", "crates/ui/src/pages/servers/host*.rs"]
+scenarios = ["servers.containers.live"]
 
 [[feature]]
 id = "install.local"
@@ -519,6 +643,9 @@ title = "Apply per-server firewall rules with the podkit firewall daemon"
 doc = "docs/firewall.md"
 paths = ["crates/firewall/src/**", "crates/core/src/firewall/**", "crates/ui/src/pages/firewall/**"]
 scenarios = ["smoke.firewall"]
+unproven = [
+	{ what = "two teams' server rows of one machine against a real helper", issue = 595, blocks_release = false },
+]
 
 [[feature]]
 id = "access_rules"
@@ -570,12 +697,23 @@ paths = ["crates/core/src/iac/**", "crates/core/src/presets/**", "crates/ui/src/
 scenarios = ["smoke.iac", "iac.podgate"]
 
 [[feature]]
+id = "bundles"
+title = "Move a project and its data to another podkit as one sealed bundle"
+doc = "docs/iac/bundles.md"
+paths = ["crates/core/src/bundle/**", "agent/src/bundle.rs", "crates/proto/src/bundle.rs", "cli/src/files.rs"]
+scenarios = ["bundle.roundtrip"]
+unproven = [
+	{ what = "a bundle moving between two podkit instances: the scenario exports, deletes and imports on one", issue = 471, blocks_release = false },
+]
+
+[[feature]]
 id = "models"
 title = "Download and serve AI models from Hugging Face"
 doc = "docs/models-ui.md"
 paths = ["crates/core/src/models/**", "crates/core/src/model_files/**", "crates/core/src/catalog/**", "crates/core/src/links/**", "crates/ui/src/pages/models/**"]
 scenarios = ["smoke.models"]
 unproven = [
+	{ what = "two teams' model keys and same-named MCP servers behind one real gateway", issue = 595, blocks_release = false },
 	{ what = "GPU passthrough into the container of a deploy", issue = 484, blocks_release = false },
 	{ what = "which HostConfig exposes the GPU", issue = 485, blocks_release = false },
 ]
@@ -605,8 +743,15 @@ scenarios = ["smoke.notifications"]
 id = "logs"
 title = "Read and search application logs"
 doc = "docs/api.md"
-paths = ["crates/core/src/logs.rs", "crates/core/src/log_search/**", "crates/ui/src/pages/logs/**"]
-scenarios = ["smoke.logs"]
+paths = ["crates/core/src/logs.rs", "crates/core/src/log_search/**", "agent/src/logstore/**", "crates/ui/src/pages/logs/**"]
+scenarios = ["smoke.logs", "logs.forwarding.teams"]
+
+[[feature]]
+id = "request_log"
+title = "Record, search and tail the requests the proxy serves an application"
+doc = "docs/request-log.md"
+paths = ["crates/core/src/request_log/**", "agent/src/requestlog.rs", "agent/src/requestlog/**", "crates/ui/src/pages/apps/requests.rs", "crates/proto/src/requests.rs"]
+scenarios = ["apps.requests.live"]
 
 [[feature]]
 id = "terminal"
@@ -736,7 +881,7 @@ scenarios = ["trusted.proxies.rootless"]
 id = "ui.polish"
 title = "Keep the dashboard components and layout consistent"
 doc = "docs/ui.md"
-paths = ["crates/ui/src/components/**", "crates/ui/src/*.rs", "crates/ui/src/*.css", "crates/ui/src/pages/mod.rs", "crates/ui/src/pages/soon.rs", "crates/ui/src/pages/sandboxes/**", "crates/ui/src/pages/buckets/**", "crates/ui/src/pages/domains/**", "crates/ui/src/css/**", "crates/core/src/search/**", "crates/ui/src/pages/search/**", "crates/ui/src/shell/**", "crates/core/src/sidebar/**", "crates/ui/static/side.js"]
+paths = ["crates/ui/src/components/**", "crates/ui/src/*.rs", "crates/ui/src/*.css", "crates/ui/src/pages/*.rs", "crates/ui/src/pages/sandboxes/**", "crates/ui/src/pages/buckets/**", "crates/ui/src/pages/domains/**", "crates/ui/src/css/**", "crates/core/src/search/**", "crates/ui/src/pages/search/**", "crates/ui/src/shell/**", "crates/core/src/sidebar/**", "crates/ui/static/side.js"]
 scenarios = ["smoke.polish"]
 
 [lab.debian]

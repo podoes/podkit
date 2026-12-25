@@ -283,6 +283,10 @@ async fn execute(
 		.map(str::to_owned)
 		.collect();
 	crate::sources::preflight(&podman, &spec.volumes, &replaced).await?;
+	// Before anything is retired or started: a volume that serves unrecorded could be deleted.
+	crate::upgrade::mark_served(&ctx.data_dir, &spec.volumes)
+		.await
+		.map_err(|e| format!("cannot record the data volume: {e}"))?;
 	for name in existing.iter().filter_map(crate::podman::summary_name) {
 		if names.iter().any(|n| retires_first(spec.strategy, name, n)) {
 			retire(&podman, &ctx.supervisor, name, true).await;
@@ -836,6 +840,14 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 			validate_access(&spec.service, access)?;
 		}
 		validate_www(routing)?;
+		if routing
+			.paths
+			.iter()
+			.filter_map(|p| p.upstream_host.as_deref())
+			.any(|h| !ingress::valid_host(h, false))
+		{
+			return Err("invalid upstream host".to_string());
+		}
 		validate_raw_routers(&spec.service, routing)?;
 		validate_edge_hosts(&spec.ingress, routing)?;
 		validate_tunnel_hosts(&spec.ingress, routing)?;
@@ -1039,7 +1051,7 @@ fn check_gpu_support(request: &GpuRequest, cdi: &Cdi, kfd_present: bool) -> Resu
 
 /// The Traefik labels of a routed service: the network to reach it on, its routers and the
 /// middlewares of its access rules. Nothing for a service that is not routed.
-fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
+pub(crate) fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 	let (Some(routing), Some(port)) = (&spec.routing, spec.container_port) else {
 		return Vec::new();
 	};
@@ -1081,6 +1093,19 @@ fn traefik_labels(spec: &DeploySpec) -> Vec<(String, String)> {
 		));
 		ingress::adapt_labels_for_podgate(&mut labels, routing);
 		labels.extend(spec.sleep.map(ingress::sleep_labels).into_iter().flatten());
+	} else if routing.request_log {
+		let logged: Vec<_> = labels
+			.iter()
+			.filter_map(|(key, _)| key.strip_suffix(".rule"))
+			.filter(|router| router.starts_with("traefik.http.routers."))
+			.map(|router| {
+				(
+					format!("{router}.observability.accesslogs"),
+					"true".to_string(),
+				)
+			})
+			.collect();
+		labels.extend(logged);
 	}
 	labels
 }
@@ -1213,6 +1238,7 @@ fn container_spec(
 		network,
 		aliases,
 		ipv4: None,
+		network_of: None,
 		extra_networks,
 		labels,
 		binds: spec
@@ -1554,6 +1580,7 @@ mod tests {
 				access: None,
 				edge_hosts: Vec::new(),
 				tunnel_hosts: Vec::new(),
+				request_log: false,
 			}),
 			network_aliases: vec!["db".to_string()],
 			volumes: vec![],
@@ -1812,6 +1839,7 @@ mod tests {
 			prefix: "/api".to_string(),
 			strip: false,
 			provider: Some(5),
+			upstream_host: None,
 		}];
 		assert_eq!(challenge(&path).as_deref(), Some("dns-01"));
 
@@ -1894,6 +1922,37 @@ mod tests {
 			"*.shop.example.com".to_string(),
 		];
 		s
+	}
+
+	#[test]
+	fn every_router_of_a_logging_application_logs_and_no_router_of_another() {
+		let logged = |spec: &DeploySpec| {
+			traefik_labels(spec)
+				.into_iter()
+				.filter(|(k, _)| k.contains(".observability."))
+				.collect::<Vec<_>>()
+		};
+		let mut s = spec();
+		s.ingress.private = Some(proto::PrivateEntry {
+			host_ip: "10.0.0.2".to_string(),
+			port: 8480,
+		});
+		let routing = s.routing.as_mut().unwrap();
+		routing.https_hosts = vec!["x.example.com".to_string()];
+		routing.edge_hosts = vec!["x.example.com".to_string()];
+		assert_eq!(logged(&s), []);
+		s.routing.as_mut().unwrap().request_log = true;
+		let on = |router: &str| {
+			(
+				format!("traefik.http.routers.{router}.observability.accesslogs"),
+				"true".to_string(),
+			)
+		};
+		let mut got = logged(&s);
+		got.sort();
+		assert_eq!(got, [on("app-1-edge"), on("app-1-secure"), on("app-1")]);
+		s.ingress.proxy = proto::Proxy::Podgate;
+		assert_eq!(logged(&s), []);
 	}
 
 	#[test]
@@ -2630,6 +2689,7 @@ mod tests {
 			prefix: prefix.to_string(),
 			strip: false,
 			provider: None,
+			upstream_host: None,
 		}];
 		routing.access = Some(proto::AccessRules {
 			redirect_https: true,
@@ -2688,6 +2748,7 @@ mod tests {
 			prefix: "/api".to_string(),
 			strip: true,
 			provider: None,
+			upstream_host: None,
 		}];
 		let labels = traefik_labels(&s);
 		let chain: Vec<&str> = labels
@@ -2973,6 +3034,7 @@ mod tests {
 					access: None,
 					edge_hosts: Vec::new(),
 					tunnel_hosts: Vec::new(),
+					request_log: false,
 				});
 				s.container_port = Some(80);
 			})

@@ -390,7 +390,8 @@ pub async fn inherited(
 /// whoever writes the reference can read what it resolves to from inside the resource. A
 /// database's password takes what revealing it takes; a secret takes `read secret_provider`
 /// (the provider's assignments limit where it resolves); an external resource's variable takes
-/// `read external_resource`. An API token needs `read:sensitive` for any of them.
+/// `read external_resource`; a bucket's keys take what revealing them takes, `read bucket` and
+/// `update bucket`. An API token needs `read:sensitive` for any of them.
 ///
 /// # Errors
 /// `Forbidden` without `read database` and `update database`, the two revealing takes, or
@@ -401,13 +402,14 @@ pub async fn authorize_refs<'a>(
 	team: TeamId,
 	values: impl IntoIterator<Item = &'a str>,
 ) -> AppResult<()> {
-	let (mut password, mut secret, mut external) = (false, false, false);
+	let (mut password, mut secret, mut external, mut bucket) = (false, false, false, false);
 	for r in values.into_iter().flat_map(resolve::refs) {
 		password |= r.reads_password();
 		secret |= r.scope == RefScope::Secret;
 		external |= r.scope == RefScope::Ext;
+		bucket |= r.scope == RefScope::Bucket && r.field.is_some_and(crate::buckets::is_secret);
 	}
-	if password || secret || external {
+	if password || secret || external || bucket {
 		crate::auth::tokens::require_reveal()?;
 	}
 	if password {
@@ -420,6 +422,11 @@ pub async fn authorize_refs<'a>(
 	}
 	if external {
 		authorize(db, user, team, Action::Read, Resource::ExternalResource).await?;
+	}
+	if bucket {
+		for action in [Action::Read, Action::Update] {
+			authorize(db, user, team, action, Resource::Bucket).await?;
+		}
 	}
 	Ok(())
 }

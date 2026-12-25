@@ -53,7 +53,7 @@ pub(super) async fn page(
 			terminal::panel(
 				&s,
 				&ctx,
-				l.project.id,
+				Some(l.project.id),
 				&Subject::Stack(l.stack().id, service.to_owned()),
 				"service",
 				&name,
@@ -65,7 +65,7 @@ pub(super) async fn page(
 			terminal::panel(
 				&s,
 				&ctx,
-				l.project.id,
+				Some(l.project.id),
 				&Subject::Stack(l.stack().id, String::new()),
 				"stack",
 				&l.stack().name,

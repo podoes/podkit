@@ -112,6 +112,7 @@ async fn egress_health() -> Json<proto::Health> {
 		egress: None,
 		runtimes: Vec::new(),
 		default_runtime: None,
+		unfiltered_routes: Vec::new(),
 	})
 }
 

@@ -539,6 +539,7 @@ mod tests {
 			access: None,
 			edge_hosts: Vec::new(),
 			tunnel_hosts: Vec::new(),
+			request_log: false,
 		}
 	}
 
@@ -653,6 +654,7 @@ mod tests {
 			prefix: "/api".to_string(),
 			strip: true,
 			provider: None,
+			upstream_host: None,
 		}];
 		let http = config(r);
 		let router = &http["routers"]["app-1-secure-path0"];
@@ -1000,6 +1002,7 @@ mod tests {
 					prefix: "/api/".into(),
 					strip: false,
 					provider: None,
+					upstream_host: None,
 				}];
 			})
 			.contains("invalid path prefix")

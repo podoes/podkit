@@ -156,6 +156,7 @@ pub struct Resources {
 	/// Volumes made on their own; the others go with their applications.
 	pub volumes: i64,
 	pub external_resources: i64,
+	pub buckets: i64,
 	/// Servers the team added; the `local` server (this host) is not counted.
 	pub servers: i64,
 	/// Model downloads of the team: their volumes stay on the host when the rows go.
@@ -181,6 +182,7 @@ impl Resources {
 			+ self.stacks
 			+ self.volumes
 			+ self.external_resources
+			+ self.buckets
 			+ self.servers
 			+ self.model_files
 			+ self.tunnels
@@ -200,6 +202,7 @@ impl Resources {
 			(self.stacks, "stack"),
 			(self.volumes, "volume"),
 			(self.external_resources, "external resource"),
+			(self.buckets, "storage bucket"),
 			(self.servers, "server"),
 			(self.model_files, "model file"),
 			(self.tunnels, "tunnel"),
@@ -722,6 +725,8 @@ async fn resources(db: impl sqlx::PgExecutor<'_>, team: TeamId) -> Result<Resour
 				JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1 AND v.standalone) AS volumes,
 			(SELECT COUNT(*) FROM external_resources x JOIN environments e ON e.id = x.environment_id
 				JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1) AS external_resources,
+			(SELECT COUNT(*) FROM buckets b JOIN environments e ON e.id = b.environment_id
+				JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1) AS buckets,
 			(SELECT COUNT(*) FROM servers s WHERE s.team_id = $1 AND NOT s.is_local) AS servers,
 			(SELECT COUNT(*) FROM model_files f WHERE f.team_id = $1) AS model_files,
 			(SELECT COUNT(*) FROM volume_sources r JOIN servers s ON s.id = r.server_id
@@ -859,6 +864,7 @@ pub async fn delete_team(s: &AppState, admin: UserId, id: TeamId) -> AppResult<(
 	let db = &s.db;
 	require(db, admin).await?;
 	let gone = remove_team(db, id).await?;
+	crate::sandboxes::sweeper::kick(s, gone.sandboxes);
 	crate::networks::cleanup::kick(s, gone.servers);
 	record(
 		db,
@@ -880,6 +886,9 @@ pub(crate) struct Removed {
 	/// the delete: the team's own `local` server goes with it, so the caller (which has the
 	/// networks removed with [`crate::networks::cleanup::kick`]) cannot look it up again.
 	pub servers: Vec<crate::servers::Server>,
+	/// The team's sandboxes, whose containers the caller has removed with
+	/// [`crate::sandboxes::sweeper::kick`].
+	pub sandboxes: crate::sandboxes::sweeper::Left,
 }
 
 /// The one place a team is deleted, for the administrator and for an Owner: locks the team
@@ -927,6 +936,13 @@ pub(crate) async fn remove_team(db: &PgPool, id: TeamId) -> AppResult<Removed> {
 	for server in held {
 		servers.extend(crate::servers::find(&mut *tx, server).await?);
 	}
+	let sandboxes = crate::sandboxes::sweeper::of_team(&mut tx, id).await?;
+	let own: Vec<i64> = sqlx::query_scalar("SELECT id FROM servers WHERE team_id = $1")
+		.bind(id.0)
+		.fetch_all(&mut *tx)
+		.await?;
+	let own: Vec<ServerId> = own.into_iter().map(ServerId).collect();
+	crate::firewall::hand_over(&mut tx, &own).await?;
 	sqlx::query("DELETE FROM teams WHERE id = $1")
 		.bind(id.0)
 		.execute(&mut *tx)
@@ -936,6 +952,7 @@ pub(crate) async fn remove_team(db: &PgPool, id: TeamId) -> AppResult<Removed> {
 		name,
 		slug,
 		servers,
+		sandboxes,
 	})
 }
 
@@ -960,6 +977,10 @@ async fn borrowers(
 			SELECT p.team_id FROM stacks r JOIN projects p ON p.id = r.project_id
 				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
 			UNION ALL
+			SELECT p.team_id FROM buckets r JOIN environments e ON e.id = r.environment_id
+				JOIN projects p ON p.id = e.project_id
+				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
+			UNION ALL
 			SELECT p.team_id FROM cron_tasks r JOIN projects p ON p.id = r.project_id
 				JOIN servers s ON s.id = r.server_id WHERE s.team_id = $1
 			UNION ALL
@@ -969,6 +990,9 @@ async fn borrowers(
 			UNION ALL
 			SELECT r.team_id FROM model_files r JOIN servers s ON s.id = r.server_id
 				WHERE s.team_id = $1
+			UNION ALL
+			SELECT r.team_id FROM sandboxes r JOIN servers s ON s.id = r.server_id
+				WHERE s.team_id = $1 AND r.status IN ('creating', 'running')
 		) b JOIN teams t ON t.id = b.team_id
 		WHERE b.team_id <> $1
 		GROUP BY t.id, t.name ORDER BY t.name, t.id",

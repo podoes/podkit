@@ -154,6 +154,9 @@ pub struct ContainerSpec {
 	/// No network at all, loopback only (`--network none`); `network` and
 	/// `extra_networks` must then be empty.
 	pub no_network: bool,
+	/// Shares the network of this container (`--network container:NAME`); `network` and
+	/// `extra_networks` must then be empty.
+	pub network_of: Option<String>,
 	/// Outbound limits of a limited team's container; see [`crate::egress`].
 	pub egress: Option<proto::Egress>,
 	/// Settings only compose stacks use. `restart`, `isolated`, `net_aliases`
@@ -882,7 +885,7 @@ impl Podman {
 		});
 		let image = self.checked_image(&spec).await?;
 		check_limits(spec.memory_bytes, spec.cpu_cores).map_err(PodmanError::Build)?;
-		crate::egress::admit(spec.egress.as_ref(), &spec.name)
+		let _admitted = crate::egress::admit(spec.egress.as_ref(), &spec.name)
 			.await
 			.map_err(PodmanError::Build)?;
 		// podman only accepts whole nano-cpus, so truncation is exact enough.
@@ -943,7 +946,10 @@ impl Podman {
 						binds: (!spec.binds.is_empty()).then_some(spec.binds),
 						memory: spec.memory_bytes,
 						nano_cpus,
-						network_mode: spec.no_network.then(|| "none".to_string()),
+						network_mode: spec
+							.network_of
+							.map(|other| format!("container:{other}"))
+							.or_else(|| spec.no_network.then(|| "none".to_string())),
 						readonly_rootfs: o.read_only.then_some(true),
 						init: o.init.then_some(true),
 						tmpfs: (!o.tmpfs.is_empty() || !spec.tmpfs.is_empty()).then(|| {
@@ -1020,9 +1026,18 @@ impl Podman {
 	/// # Errors
 	/// Podman rejects the request.
 	pub async fn start(&self, name: &str) -> Result<(), PodmanError> {
-		self.docker
+		match self
+			.docker
 			.start_container(name, None::<StartContainerOptions>)
-			.await?;
+			.await
+		{
+			// 304: it runs already.
+			Ok(_)
+			| Err(bollard::errors::Error::DockerResponseServerError {
+				status_code: 304, ..
+			}) => {}
+			Err(e) => return Err(e.into()),
+		}
 		if let Err(message) = crate::egress::after_start(self, name).await {
 			let _ = self.stop(name).await;
 			return Err(PodmanError::Build(message));
@@ -1039,6 +1054,40 @@ impl Podman {
 			.stop_container(name, None::<StopContainerOptions>)
 			.await?;
 		Ok(())
+	}
+
+	/// Stops a container, giving it `seconds` to end by itself before it is killed. One that
+	/// is already stopped or gone is fine.
+	///
+	/// # Errors
+	/// Podman rejects the request.
+	pub async fn stop_within(&self, name: &str, seconds: i32) -> Result<(), PodmanError> {
+		let options = StopContainerOptions {
+			t: Some(seconds),
+			..StopContainerOptions::default()
+		};
+		match self.docker.stop_container(name, Some(options)).await {
+			Ok(_)
+			| Err(bollard::errors::Error::DockerResponseServerError {
+				status_code: 304 | 404,
+				..
+			}) => Ok(()),
+			Err(e) => Err(e.into()),
+		}
+	}
+
+	/// Whether a volume of this name exists.
+	///
+	/// # Errors
+	/// Podman rejects the request.
+	pub async fn volume_exists(&self, name: &str) -> Result<bool, PodmanError> {
+		match self.docker.inspect_volume(name).await {
+			Ok(_) => Ok(true),
+			Err(bollard::errors::Error::DockerResponseServerError {
+				status_code: 404, ..
+			}) => Ok(false),
+			Err(e) => Err(e.into()),
+		}
 	}
 
 	/// Force-removes a container; a missing one is fine. Removals of containers that share a
@@ -1248,11 +1297,37 @@ impl Podman {
 			.map(|item| item.map_err(PodmanError::from))
 	}
 
+	/// Starts `cmd` in a running container and hands back its stdin and output, for a command
+	/// that is talked to for as long as it runs.
+	///
+	/// # Errors
+	/// Podman is unreachable or refuses the exec.
+	pub async fn exec_duplex(
+		&self,
+		container: &str,
+		cmd: &[&str],
+	) -> Result<bollard::exec::StartExecResults, PodmanError> {
+		let created = self
+			.docker
+			.create_exec(
+				container,
+				bollard::exec::CreateExecOptions::<String> {
+					attach_stdin: Some(true),
+					attach_stdout: Some(true),
+					cmd: Some(cmd.iter().map(|c| (*c).to_owned()).collect()),
+					..Default::default()
+				},
+			)
+			.await?;
+		Ok(self.docker.start_exec(&created.id, None).await?)
+	}
+
 	/// Runs `cmd` in a running container and returns its exit status and stdout. Stderr is
 	/// dropped. Nothing is written to the command's stdin.
 	///
 	/// # Errors
-	/// Podman is unreachable or refuses the exec (no such container, not running).
+	/// Podman is unreachable or refuses the exec (no such container, not running), or the
+	/// command writes more than [`EXEC_OUTPUT_MAX`] bytes to stdout.
 	pub async fn exec_output(
 		&self,
 		container: &str,
@@ -1270,16 +1345,12 @@ impl Podman {
 				},
 			)
 			.await?;
-		let mut stdout = Vec::new();
-		if let bollard::exec::StartExecResults::Attached { mut output, .. } =
-			self.docker.start_exec(&created.id, None).await?
-		{
-			while let Some(item) = output.next().await {
-				if let LogOutput::StdOut { message } | LogOutput::Console { message } = item? {
-					stdout.extend_from_slice(&message);
-				}
+		let stdout = match self.docker.start_exec(&created.id, None).await? {
+			bollard::exec::StartExecResults::Attached { output, .. } => {
+				collect_stdout(output).await?
 			}
-		}
+			bollard::exec::StartExecResults::Detached => Vec::new(),
+		};
 		// Podman can report the exec as still running for a moment after its output closed.
 		for _ in 0..20 {
 			let info = self.docker.inspect_exec(&created.id).await?;
@@ -1468,9 +1539,44 @@ fn lists_rootless(options: &[String]) -> bool {
 		.any(|o| o.split(',').any(|kv| kv.trim() == "name=rootless"))
 }
 
+/// The most of a command's stdout [`Podman::exec_output`] keeps: what runs in a container
+/// decides how much it writes, and the agent's memory is every team's.
+pub const EXEC_OUTPUT_MAX: usize = 16 << 20;
+
+async fn collect_stdout(
+	output: impl Stream<Item = Result<LogOutput, bollard::errors::Error>>,
+) -> Result<Vec<u8>, PodmanError> {
+	let mut output = std::pin::pin!(output);
+	let mut stdout = Vec::new();
+	while let Some(item) = output.next().await {
+		if let LogOutput::StdOut { message } | LogOutput::Console { message } = item? {
+			if message.len() > EXEC_OUTPUT_MAX - stdout.len() {
+				return Err(PodmanError::Invalid(format!(
+					"the command wrote more than {} MB",
+					EXEC_OUTPUT_MAX >> 20
+				)));
+			}
+			stdout.extend_from_slice(&message);
+		}
+	}
+	Ok(stdout)
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[tokio::test]
+	async fn an_endless_output_without_a_newline_is_refused_at_the_cap() {
+		let chunk = bytes::Bytes::from(vec![b'x'; 64 << 10]);
+		let endless = stream::repeat_with(move || {
+			Ok(LogOutput::StdOut {
+				message: chunk.clone(),
+			})
+		});
+		let refused = collect_stdout(endless).await.unwrap_err();
+		assert_eq!(refused.to_string(), "the command wrote more than 16 MB");
+	}
 
 	#[test]
 	fn a_limited_container_drops_the_capabilities_that_change_its_address() {

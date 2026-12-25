@@ -256,6 +256,7 @@ struct ResourcesResponse {
 	databases: i64,
 	models: i64,
 	stacks: i64,
+	buckets: i64,
 	servers: i64,
 	model_files: i64,
 	tunnels: i64,
@@ -275,6 +276,7 @@ impl From<&TeamDetail> for ResourcesResponse {
 			databases: r.databases,
 			models: r.models,
 			stacks: r.stacks,
+			buckets: r.buckets,
 			servers: r.servers,
 			model_files: r.model_files,
 			tunnels: r.tunnels,
@@ -400,6 +402,8 @@ struct StoppedResponse {
 	databases: u32,
 	models: u32,
 	stacks: u32,
+	buckets: u32,
+	sandboxes: u32,
 	failed: Vec<String>,
 }
 
@@ -410,6 +414,8 @@ impl From<Stopped> for StoppedResponse {
 			databases: s.databases,
 			models: s.models,
 			stacks: s.stacks,
+			buckets: s.buckets,
+			sandboxes: s.sandboxes,
 			failed: s.failed,
 		}
 	}

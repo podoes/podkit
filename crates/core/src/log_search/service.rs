@@ -34,6 +34,7 @@ fn invalid(what: &str) -> ServerError {
 struct Row {
 	retention_days: i32,
 	max_mb: i32,
+	request_max_mb: i32,
 	export_kind: Option<String>,
 	export_url: Option<String>,
 	export_tenant: Option<String>,
@@ -41,7 +42,7 @@ struct Row {
 }
 
 const ROW: &str =
-	"SELECT retention_days, max_mb, export_kind, export_url, export_tenant, export_authorization
+	"SELECT retention_days, max_mb, request_max_mb, export_kind, export_url, export_tenant, export_authorization
 	FROM log_settings WHERE team_id = $1";
 
 impl Row {
@@ -61,6 +62,7 @@ impl Row {
 		Settings {
 			retention_days: self.retention_days,
 			max_mb: self.max_mb,
+			request_max_mb: self.request_max_mb,
 			export,
 		}
 	}
@@ -95,6 +97,9 @@ pub(super) async fn sealed_authorization(db: &PgPool, team: TeamId) -> AppResult
 pub struct SettingsInput {
 	pub retention_days: i32,
 	pub max_mb: i32,
+	/// The most the request logs of one server take; left out keeps what is set.
+	#[serde(default)]
+	pub request_max_mb: Option<i32>,
 	/// `loki`, `otlp`, or empty for no forwarding.
 	#[serde(default)]
 	pub export_kind: String,
@@ -116,6 +121,7 @@ pub struct SettingsInput {
 pub struct Valid {
 	pub retention_days: i32,
 	pub max_mb: i32,
+	pub request_max_mb: Option<i32>,
 	pub export: Option<(ExportKind, String, Option<String>)>,
 	pub authorization: Option<String>,
 	pub clear_authorization: bool,
@@ -134,6 +140,14 @@ pub fn validate(input: &SettingsInput) -> AppResult<Valid> {
 	if !(MIN_MAX_MB..=1_048_576).contains(&input.max_mb) {
 		return Err(ServerError::Validation(format!(
 			"the size cap is {MIN_MAX_MB} MB or more per server"
+		)));
+	}
+	if input
+		.request_max_mb
+		.is_some_and(|mb| !(MIN_MAX_MB..=1_048_576).contains(&mb))
+	{
+		return Err(ServerError::Validation(format!(
+			"the request log cap is {MIN_MAX_MB} MB or more per server"
 		)));
 	}
 	let kind = input.export_kind.trim();
@@ -173,6 +187,7 @@ pub fn validate(input: &SettingsInput) -> AppResult<Valid> {
 	Ok(Valid {
 		retention_days: input.retention_days,
 		max_mb: input.max_mb,
+		request_max_mb: input.request_max_mb,
 		authorization: (export.is_some() && !authorization.is_empty())
 			.then(|| authorization.to_owned()),
 		clear_authorization: input.clear_authorization || export.is_none(),
@@ -215,11 +230,12 @@ pub async fn update_settings(
 		|| crate::net::destination::moved(before.export.as_ref().map(|e| e.url.as_str()), url);
 	sqlx::query(
 		"INSERT INTO log_settings (team_id, retention_days, max_mb, export_kind, export_url,
-			export_tenant, export_authorization)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+			export_tenant, export_authorization, request_max_mb)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $9)
 		ON CONFLICT (team_id) DO UPDATE SET
 			retention_days = EXCLUDED.retention_days,
 			max_mb = EXCLUDED.max_mb,
+			request_max_mb = EXCLUDED.request_max_mb,
 			export_kind = EXCLUDED.export_kind,
 			export_url = EXCLUDED.export_url,
 			export_tenant = EXCLUDED.export_tenant,
@@ -237,6 +253,7 @@ pub async fn update_settings(
 	.bind(tenant)
 	.bind(&sealed)
 	.bind(clear_authorization)
+	.bind(v.request_max_mb.unwrap_or(before.request_max_mb))
 	.execute(&s.db)
 	.await?;
 	let after = stored(&s.db, team).await?;
@@ -248,6 +265,11 @@ pub async fn update_settings(
 			i64::from(after.retention_days),
 		)
 		.changed("max_mb", i64::from(before.max_mb), i64::from(after.max_mb))
+		.changed(
+			"request_max_mb",
+			i64::from(before.request_max_mb),
+			i64::from(after.request_max_mb),
+		)
 		.changed(
 			"export_kind",
 			before.export.as_ref().map_or("none", |e| e.kind.as_str()),

@@ -34,6 +34,7 @@
 
 use std::borrow::Cow;
 
+use proto::sandbox::{SandboxNetwork, SandboxSpec};
 use proto::{BuildOptions, BuildRequest, CronRunRequest, CronTarget, DeploySpec, Egress, Source};
 use sqlx::PgPool;
 
@@ -312,6 +313,21 @@ async fn charged(db: &PgPool, team: TeamId, service: &str) -> AppResult<Option<C
 		);
 		return Ok(found.map(|_| row(fixed.0, fixed.1, 1, false)));
 	}
+	if let Some(id) = id_after(service, "bucket-") {
+		let found: Option<(i64,)> = sqlx::query_as(
+			"SELECT b.id FROM buckets b JOIN environments e ON e.id = b.environment_id
+			JOIN projects p ON p.id = e.project_id WHERE b.id = $1 AND p.team_id = $2",
+		)
+		.bind(id)
+		.bind(team.0)
+		.fetch_optional(db)
+		.await?;
+		let fixed = (
+			Some(i64::from(crate::buckets::MEMORY_MB)),
+			Some(f64::from(crate::buckets::CPU)),
+		);
+		return Ok(found.map(|_| row(fixed.0, fixed.1, 1, false)));
+	}
 	if let Some(id) = id_after(service, "model-") {
 		let found: Option<(Option<i32>,)> = sqlx::query_as(
 			"SELECT m.memory_limit_mb FROM models m
@@ -514,6 +530,42 @@ pub async fn cron_run<'a>(
 	}
 	let egress = crate::egress::stamp(db, team, limited.is_some()).await?;
 	Ok(admit(request, egress))
+}
+
+impl Stamped for SandboxSpec {
+	fn egress(&self) -> Option<&Egress> {
+		self.egress.as_ref()
+	}
+
+	fn set_egress(&mut self, egress: Option<Egress>) {
+		self.egress = egress;
+	}
+}
+
+/// Checks a sandbox. Its CPU and memory were counted when its record was made; a team with
+/// outbound limits has them on every sandbox with a network too.
+///
+/// # Errors
+/// [`ServerError::QuotaExceeded`] saying which invariant the request breaks, or the team is
+/// suspended.
+pub async fn sandbox<'a>(
+	db: &PgPool,
+	team: TeamId,
+	spec: &'a SandboxSpec,
+) -> AppResult<Admitted<'a, SandboxSpec>> {
+	active(db, team).await?;
+	sane(
+		&format!("sandbox {}", spec.name),
+		Some(spec.memory_bytes),
+		Some(spec.cpu_cores),
+	)?;
+	// An allow list leads out too: the agent puts the limits on its proxy.
+	let egress = if spec.network == SandboxNetwork::None {
+		None
+	} else {
+		crate::egress::stamp(db, team, Team::of(db, team).await?.is_some()).await?
+	};
+	Ok(admit(spec, egress))
 }
 
 /// Checks a build on a build server.

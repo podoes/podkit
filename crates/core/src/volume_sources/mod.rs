@@ -190,19 +190,26 @@ async fn one(db: &PgPool, id: VolumeSourceId) -> AppResult<Source> {
 	find(db, id).await?.ok_or(ServerError::NotFound)
 }
 
-/// The volumes on a source, of one team or of all, as `name (team)`.
+/// The volumes on a source, and the sandboxes whose container may still have it mounted, of one
+/// team or of all, as `name (team)`.
 async fn used_by(
 	db: impl sqlx::PgExecutor<'_>,
 	id: VolumeSourceId,
 	team: Option<TeamId>,
 ) -> Result<Vec<String>, sqlx::Error> {
 	sqlx::query_scalar(
-		"SELECT v.label || ' (' || t.name || ')' FROM volumes v
-		JOIN environments e ON e.id = v.environment_id
-		JOIN projects p ON p.id = e.project_id
-		JOIN teams t ON t.id = p.team_id
-		WHERE v.source_id = $1 AND ($2::BIGINT IS NULL OR t.id = $2)
-		ORDER BY t.name, v.label",
+		"SELECT label FROM (
+			SELECT v.label || ' (' || t.name || ')' AS label FROM volumes v
+			JOIN environments e ON e.id = v.environment_id
+			JOIN projects p ON p.id = e.project_id
+			JOIN teams t ON t.id = p.team_id
+			WHERE v.source_id = $1 AND ($2::BIGINT IS NULL OR t.id = $2)
+			UNION ALL
+			SELECT 'sandbox ' || s.name || ' (' || t.name || ')' FROM sandboxes s
+			JOIN teams t ON t.id = s.team_id
+			WHERE NOT s.removed AND s.workspace->>'kind' = 'source'
+				AND s.workspace->>'source_id' = $1::TEXT AND ($2::BIGINT IS NULL OR t.id = $2)
+		) u ORDER BY label",
 	)
 	.bind(id)
 	.bind(team)
@@ -280,16 +287,41 @@ pub async fn mount(
 		.bind(volume)
 		.fetch_one(db)
 		.await?;
+	Ok(folder(root, relabel, isolation, team, &subpath))
+}
+
+/// The folder of `subpath` under a source's root that is `team`'s.
+fn folder(
+	root: String,
+	relabel: Relabel,
+	isolation: Isolation,
+	team: TeamId,
+	subpath: &str,
+) -> proto::VolumeSource {
 	let subpath = match isolation {
-		Isolation::Whole => subpath,
+		Isolation::Whole => subpath.to_owned(),
 		Isolation::PerTeam if subpath.is_empty() => format!("team-{team}"),
 		Isolation::PerTeam => format!("team-{team}/{subpath}"),
 	};
-	Ok(proto::VolumeSource::HostPath {
+	proto::VolumeSource::HostPath {
 		root,
 		subpath,
 		relabel: relabel == Relabel::Shared,
-	})
+	}
+}
+
+impl Source {
+	/// What the agent is told to mount for `team`'s `subpath` of this source.
+	#[must_use]
+	pub fn folder(&self, team: TeamId, subpath: &str) -> proto::VolumeSource {
+		folder(
+			self.root.clone(),
+			self.relabel,
+			self.isolation,
+			team,
+			subpath,
+		)
+	}
 }
 
 /// Every source with its grants; instance administrator only.

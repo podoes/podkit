@@ -1,18 +1,24 @@
 //! The scenarios `prova.toml` names; each is one function, registered here by id.
 
 mod apps;
+mod buckets;
 mod builds;
+mod bundle;
 mod canary;
 mod canvas;
+mod cli_daily;
 mod common;
 mod containers;
+mod dataview;
 mod dns;
 mod dogfood;
 mod egress;
 mod failover;
 mod forgejo;
+mod host_containers;
 mod iac;
 mod install;
+mod log_teams;
 mod mcp;
 mod password;
 mod pitr;
@@ -20,12 +26,17 @@ mod pooler;
 mod predeploy;
 mod proxy;
 mod quadlet;
+mod requests;
+mod sandbox_allowlist;
+mod sandboxes;
 mod secrets;
 mod servers;
 mod sleep;
 mod templates;
 mod tls;
 mod trusted_proxies;
+mod upgrade;
+mod upgrade_faults;
 mod volumes;
 
 use anyhow::Result;
@@ -66,6 +77,14 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("sleep.agent.restart", scenario!(sleep::agent_restart)),
 	("canary.promote.live", scenario!(canary::promote_live)),
 	("deployments.predeploy.live", scenario!(predeploy::live)),
+	("apps.requests.live", scenario!(requests::live)),
+	("logs.forwarding.teams", scenario!(log_teams::live)),
+	("sandboxes.live", scenario!(sandboxes::live)),
+	(
+		"sandboxes.allowlist.live",
+		scenario!(sandbox_allowlist::live),
+	),
+	("servers.containers.live", scenario!(host_containers::live)),
 	("secrets.openbao.rotate", scenario!(secrets::openbao)),
 	("canvas.batch.apply", scenario!(canvas::batch_apply)),
 	("canvas.volume.mounts", scenario!(canvas::volume_mounts)),
@@ -73,6 +92,13 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("previews.forgejo", scenario!(forgejo::previews)),
 	("pitr.restore.garage", scenario!(pitr::restore_garage)),
 	("databases.pooler.live", scenario!(pooler::live)),
+	("databases.upgrade.live", scenario!(upgrade::live)),
+	(
+		"databases.upgrade.interrupted",
+		scenario!(upgrade_faults::interrupted),
+	),
+	("databases.upgrade.pitr", scenario!(upgrade_faults::pitr)),
+	("databases.dataview.live", scenario!(dataview::live)),
 	("failover.edge", scenario!(failover::edge)),
 	("proxy.switch.live", scenario!(proxy::switch_live)),
 	("dns.paths.podgate", scenario!(dns::paths_podgate)),
@@ -81,6 +107,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 		scenario!(templates::paths_podgate),
 	),
 	("iac.podgate", scenario!(iac::podgate)),
+	("bundle.roundtrip", scenario!(bundle::roundtrip)),
 	(
 		"trusted.proxies.rootless",
 		scenario!(trusted_proxies::rootless_client_address),
@@ -90,8 +117,10 @@ pub static REGISTRY: &[(&str, Run)] = &[
 		scenario!(trusted_proxies::rootless_dns_recovery),
 	),
 	("mcp.stdio", scenario!(mcp::stdio_lists_projects)),
+	("cli.daily.live", scenario!(cli_daily::live)),
 	("builds.remote", scenario!(builds::remote)),
 	("egress.limit.live", scenario!(egress::limit_live)),
+	("buckets.live", scenario!(buckets::live)),
 	("volumes.backup.live", scenario!(volumes::backup_live)),
 	("volumes.sources.live", scenario!(volumes::sources_live)),
 	("quadlet.export.live", scenario!(quadlet::export_live)),

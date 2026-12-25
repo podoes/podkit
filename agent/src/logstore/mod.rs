@@ -2,8 +2,10 @@
 //!
 //! The agent follows the logs of every podkit container (Podman's logs API with timestamps)
 //! into rotating per-resource files under `<data dir>/logs/` (see [`files`]), keeps them for
-//! the team's chosen days and bytes, answers searches over them ([`search`]) and, when the
-//! team asked, forwards every line to Loki or an OTLP collector ([`export`]).
+//! the owning team's chosen days and bytes, answers searches over them ([`search`]) and, when
+//! that team asked, forwards every line to its Loki or OTLP collector ([`export`]). One host
+//! serves several teams: who owns which service is part of the settings ([`LogConfig::teams`]),
+//! and a line of a service nobody claims is stored and forwarded nowhere.
 //!
 //! It is built to stay small: one task per running container, each holding a line buffer
 //! and a Podman stream; one open file per active resource, closed when idle; searches that
@@ -16,14 +18,14 @@ pub mod export;
 pub mod files;
 pub mod search;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, RwLock};
 
-use proto::{LogConfig, LogExport, LogRecord, LogSearchRequest, LogSearchResult, LogStatus};
+use proto::{LogConfig, LogRecord, LogSearchRequest, LogSearchResult, LogStatus, LogTeam};
 
 use self::export::{Counters, Exporter, Outgoing};
 use self::files::Files;
@@ -50,13 +52,80 @@ pub struct BadConfig(pub String);
 pub struct LogStore {
 	files: Files,
 	config: RwLock<LogConfig>,
-	exporter: Mutex<Option<Exporter>>,
-	counters: Arc<Counters>,
+	/// Who owns what and where it goes. One lock: a line is never routed by the owners of one
+	/// configuration to the backends of another.
+	routing: Mutex<Routing>,
 	/// Last line time stored per container name, so a follower that starts again does not
 	/// store a line twice.
 	cursors: Mutex<HashMap<String, i64>>,
 	cursors_dirty: Mutex<bool>,
 	following: AtomicU64,
+}
+
+#[derive(Default)]
+struct Routing {
+	/// The team of each service in the settings.
+	owners: HashMap<String, i64>,
+	/// The running forwarder of each team that has one: its own queue and task, so a slow
+	/// backend delays no other team's lines.
+	exporters: HashMap<i64, Exporter>,
+	/// Lines dropped by team; kept when a forwarder is replaced.
+	counters: BTreeMap<i64, Arc<Counters>>,
+}
+
+impl Routing {
+	/// Moves from the settings `old` to `new`. A forwarder whose backend did not change stays,
+	/// with its queue.
+	fn apply(&mut self, old: &[LogTeam], new: &[LogTeam]) {
+		self.owners = new
+			.iter()
+			.flat_map(|t| t.services.iter().map(|s| (s.clone(), t.id)))
+			.collect();
+		let export = |teams: &[LogTeam], id: i64| {
+			teams
+				.iter()
+				.find(|t| t.id == id)
+				.and_then(|t| t.export.clone())
+		};
+		self.exporters
+			.retain(|id, _| export(new, *id) == export(old, *id));
+		// Needs a Tokio runtime to forward.
+		if tokio::runtime::Handle::try_current().is_err() {
+			return;
+		}
+		for team in new {
+			let Some(export) = &team.export else { continue };
+			if !self.exporters.contains_key(&team.id) {
+				let counters = Arc::clone(self.counters.entry(team.id).or_default());
+				self.exporters
+					.insert(team.id, Exporter::start(export.clone(), counters));
+			}
+		}
+	}
+
+	fn offer(&self, svc: &str, records: &[LogRecord]) {
+		let Some(exporter) = self
+			.owners
+			.get(owned_as(svc))
+			.and_then(|team| self.exporters.get(team))
+		else {
+			return;
+		};
+		for record in records {
+			exporter.offer(Outgoing {
+				svc: svc.to_owned(),
+				record: record.clone(),
+			});
+		}
+	}
+}
+
+/// The name a service is owned under: its own, or `stack-3` for `stack-3-web`.
+fn owned_as(svc: &str) -> &str {
+	match svc.strip_prefix("stack-").and_then(|rest| rest.find('-')) {
+		Some(end) => &svc[.."stack-".len() + end],
+		None => svc,
+	}
 }
 
 fn registry() -> &'static Mutex<HashMap<PathBuf, Arc<LogStore>>> {
@@ -79,11 +148,25 @@ fn default_config() -> LogConfig {
 		retention_days: DEFAULT_RETENTION_DAYS,
 		max_bytes: DEFAULT_MAX_BYTES,
 		export: None,
+		teams: Vec::new(),
 	}
 }
 
+/// The ranges [`LogStore::set_config`] accepts, for one team's settings or the unclaimed rest.
+fn check(retention_days: u32, max_bytes: u64) -> Result<(), BadConfig> {
+	if !(1..=MAX_RETENTION_DAYS).contains(&retention_days) {
+		return Err(BadConfig(format!(
+			"retention must be between 1 and {MAX_RETENTION_DAYS} days"
+		)));
+	}
+	if max_bytes < MIN_MAX_BYTES {
+		return Err(BadConfig("the size cap must be at least 16 MiB".to_owned()));
+	}
+	Ok(())
+}
+
 /// Writes `bytes` to `path` readable by the agent's user only (the config holds a secret).
-fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 	let tmp = path.with_extension("tmp");
 	let mut file = std::fs::OpenOptions::new()
 		.write(true)
@@ -116,18 +199,16 @@ impl LogStore {
 			.ok()
 			.and_then(|b| serde_json::from_slice::<HashMap<String, i64>>(&b).ok())
 			.unwrap_or_default();
-		let counters = Arc::new(Counters::default());
-		let store = Self {
+		let mut routing = Routing::default();
+		routing.apply(&[], &config.teams);
+		Self {
 			files,
 			config: RwLock::new(config),
-			exporter: Mutex::new(None),
-			counters,
+			routing: Mutex::new(routing),
 			cursors: Mutex::new(cursors),
 			cursors_dirty: Mutex::new(false),
 			following: AtomicU64::new(0),
-		};
-		store.restart_exporter();
-		store
+		}
 	}
 
 	#[must_use]
@@ -149,20 +230,8 @@ impl LogStore {
 			.clone()
 	}
 
-	fn exporter(&self) -> MutexGuard<'_, Option<Exporter>> {
-		self.exporter.lock().unwrap_or_else(PoisonError::into_inner)
-	}
-
-	/// (Re)starts forwarding as the config says. Needs a Tokio runtime when forwarding.
-	fn restart_exporter(&self) {
-		let wanted: Option<LogExport> = self.config().export;
-		let mut slot = self.exporter();
-		*slot = None;
-		if let Some(export) = wanted
-			&& tokio::runtime::Handle::try_current().is_ok()
-		{
-			*slot = Some(Exporter::start(export, Arc::clone(&self.counters)));
-		}
+	fn routing(&self) -> MutexGuard<'_, Routing> {
+		self.routing.lock().unwrap_or_else(PoisonError::into_inner)
 	}
 
 	/// Replaces the retention and forwarding settings, keeps them across restarts and applies
@@ -171,28 +240,32 @@ impl LogStore {
 	/// # Errors
 	/// The numbers are out of range, or the settings cannot be written.
 	pub fn set_config(&self, config: LogConfig) -> Result<(), BadConfig> {
-		if !(1..=MAX_RETENTION_DAYS).contains(&config.retention_days) {
-			return Err(BadConfig(format!(
-				"retention must be between 1 and {MAX_RETENTION_DAYS} days"
-			)));
+		check(config.retention_days, config.max_bytes)?;
+		for team in &config.teams {
+			check(team.retention_days, team.max_bytes)?;
+			if let Some(export) = &team.export
+				&& !(export.url.starts_with("http://") || export.url.starts_with("https://"))
+			{
+				return Err(BadConfig(
+					"the export address must start with http:// or https://".to_owned(),
+				));
+			}
 		}
-		if config.max_bytes < MIN_MAX_BYTES {
-			return Err(BadConfig("the size cap must be at least 16 MiB".to_owned()));
-		}
-		if let Some(export) = &config.export
-			&& !(export.url.starts_with("http://") || export.url.starts_with("https://"))
-		{
-			return Err(BadConfig(
-				"the export address must start with http:// or https://".to_owned(),
-			));
+		// A control plane from before per-team settings: whose line is whose is unknown here,
+		// so nothing is forwarded rather than one team's lines to another's backend.
+		if config.export.is_some() && config.teams.is_empty() {
+			tracing::warn!(
+				"the control plane is older than this agent: logs are not forwarded until it is updated"
+			);
 		}
 		let json = serde_json::to_vec(&config).map_err(|e| BadConfig(e.to_string()))?;
-		write_private(&self.dir().join(CONFIG_FILE), &json)
-			.map_err(|e| BadConfig(format!("could not save the log settings: {e}")))?;
-		let changed_export = self.config().export != config.export;
-		*self.config.write().unwrap_or_else(PoisonError::into_inner) = config;
-		if changed_export {
-			self.restart_exporter();
+		{
+			let mut routing = self.routing();
+			write_private(&self.dir().join(CONFIG_FILE), &json)
+				.map_err(|e| BadConfig(format!("could not save the log settings: {e}")))?;
+			let mut current = self.config.write().unwrap_or_else(PoisonError::into_inner);
+			routing.apply(&current.teams, &config.teams);
+			*current = config;
 		}
 		self.maintain();
 		Ok(())
@@ -204,15 +277,13 @@ impl LogStore {
 	/// The disk refuses the write.
 	pub fn append(&self, svc: &str, records: &[LogRecord]) -> std::io::Result<()> {
 		self.files.append(svc, records)?;
-		if let Some(exporter) = self.exporter().as_ref() {
-			for record in records {
-				exporter.offer(Outgoing {
-					svc: svc.to_owned(),
-					record: record.clone(),
-				});
-			}
-		}
+		self.forward(svc, records);
 		Ok(())
+	}
+
+	/// Offers lines, stored here or elsewhere, to the forwarding of the team that owns `svc`.
+	pub(crate) fn forward(&self, svc: &str, records: &[LogRecord]) {
+		self.routing().offer(svc, records);
 	}
 
 	/// Runs a search on a blocking thread: it reads files.
@@ -233,12 +304,19 @@ impl LogStore {
 	/// What the logs take and how forwarding is doing.
 	pub fn status(&self) -> LogStatus {
 		let (bytes, files, oldest) = self.files.usage();
+		let dropped_by_team: BTreeMap<i64, u64> = self
+			.routing()
+			.counters
+			.iter()
+			.map(|(team, c)| (*team, c.dropped.load(Ordering::Relaxed)))
+			.collect();
 		LogStatus {
 			bytes,
 			files,
 			following: self.following.load(Ordering::Relaxed),
-			export_dropped: self.counters.dropped.load(Ordering::Relaxed),
+			export_dropped: dropped_by_team.values().sum(),
 			oldest,
+			dropped_by_team,
 		}
 	}
 
@@ -249,9 +327,21 @@ impl LogStore {
 	/// Retention, idle writers and the cursor file; once a minute.
 	pub fn maintain(&self) {
 		let config = self.config();
-		let removed = self
-			.files
-			.enforce(config.retention_days, config.max_bytes, files::now());
+		let teams: HashMap<&str, &LogTeam> = config
+			.teams
+			.iter()
+			.flat_map(|t| t.services.iter().map(move |s| (s.as_str(), t)))
+			.collect();
+		let now = files::now();
+		let removed = self.files.enforce_groups(|svc| {
+			// Team ids are positive: 0 is the group of everything unclaimed.
+			let (group, days, max_bytes) = teams
+				.get(owned_as(svc))
+				.map_or((0, config.retention_days, config.max_bytes), |t| {
+					(t.id, t.retention_days, t.max_bytes)
+				});
+			(now - i64::from(days) * 86_400_000, group, max_bytes)
+		});
 		if removed.files > 0 {
 			tracing::info!(
 				files = removed.files,
@@ -341,6 +431,7 @@ mod tests {
 			retention_days: days,
 			max_bytes: max,
 			export: None,
+			teams: Vec::new(),
 		}
 	}
 
@@ -376,20 +467,129 @@ mod tests {
 		assert!(store.set_config(config(10_000, 1 << 30)).is_err());
 		assert!(store.set_config(config(7, 1024)).is_err());
 		let mut bad = config(7, 1 << 30);
-		bad.export = Some(LogExport {
-			kind: proto::LogExportKind::Loki,
-			url: "ftp://x".into(),
-			authorization: None,
-			tenant: None,
-			labels: Vec::new(),
-			allow_private: false,
-		});
+		bad.teams = vec![LogTeam {
+			id: 1,
+			retention_days: 7,
+			max_bytes: 1 << 30,
+			export: Some(export("ftp://x")),
+			services: Vec::new(),
+		}];
 		assert!(store.set_config(bad).is_err());
 		assert_eq!(
 			store.config(),
 			config(7, 1 << 30),
 			"a refusal changes nothing"
 		);
+	}
+
+	fn export(url: &str) -> proto::LogExport {
+		proto::LogExport {
+			kind: proto::LogExportKind::Loki,
+			url: url.into(),
+			authorization: None,
+			tenant: None,
+			labels: Vec::new(),
+			allow_private: false,
+		}
+	}
+
+	fn team(id: i64, url: Option<&str>, services: &[&str]) -> LogTeam {
+		LogTeam {
+			id,
+			retention_days: 7,
+			max_bytes: MIN_MAX_BYTES,
+			export: url.map(export),
+			services: services.iter().map(|s| (*s).to_owned()).collect(),
+		}
+	}
+
+	/// Which teams' queues one line too many of `svc` overflows: on a current-thread runtime no
+	/// exporter runs while the test holds the thread, so the drop is counted against its team.
+	fn overflowed(store: &LogStore, svc: &str) -> BTreeMap<i64, u64> {
+		let before = store.status().dropped_by_team;
+		let lines: Vec<LogRecord> = (0..=export::QUEUE)
+			.map(|i| record(files::now() + i64::try_from(i).unwrap(), "x"))
+			.collect();
+		store.append(svc, &lines).unwrap();
+		store
+			.status()
+			.dropped_by_team
+			.into_iter()
+			.map(|(id, n)| (id, n - before[&id]))
+			.filter(|(_, n)| *n > 0)
+			.collect()
+	}
+
+	#[tokio::test]
+	async fn logstore_a_line_goes_only_to_the_team_that_owns_its_service() {
+		let dir = tempfile::tempdir().unwrap();
+		let logs = dir.path().join("logs");
+		let store = LogStore::open(&logs);
+		let mut shared = config(7, MIN_MAX_BYTES);
+		// The host-wide target is for agents without per-team settings; it must not count here.
+		shared.export = Some(export("http://127.0.0.1:1/everything"));
+		shared.teams = vec![
+			team(1, Some("http://127.0.0.1:1/a"), &["app-1", "stack-4"]),
+			team(2, Some("http://127.0.0.1:1/b"), &["app-2"]),
+			team(3, None, &["app-3"]),
+		];
+		store.set_config(shared).unwrap();
+		for (svc, owner) in [("app-1", 1), ("stack-4-web", 1), ("app-2", 2)] {
+			let lost = overflowed(&store, svc);
+			assert_eq!(lost.keys().copied().collect::<Vec<_>>(), [owner], "{svc}");
+		}
+		// A team without forwarding, a service not yet told of, and a near miss of a stack.
+		for svc in ["app-3", "app-9", "stack-40-web", "app-10"] {
+			assert_eq!(overflowed(&store, svc), BTreeMap::new(), "{svc}");
+		}
+		assert_eq!(
+			store.status().export_dropped,
+			store.status().dropped_by_team.values().sum::<u64>()
+		);
+		// Saved with each team's settings, so a restarted agent keeps them apart.
+		drop(store);
+		let again = LogStore::open(&logs);
+		assert_eq!(again.config().teams.len(), 3);
+	}
+
+	#[tokio::test]
+	async fn logstore_settings_of_an_older_control_plane_forward_nothing() {
+		let dir = tempfile::tempdir().unwrap();
+		let store = LogStore::open(&dir.path().join("logs"));
+		// What a control plane without per-team settings sends: one target for the host.
+		let old: LogConfig = serde_json::from_value(serde_json::json!({
+			"retention_days": 7, "max_bytes": MIN_MAX_BYTES,
+			"export": { "kind": "loki", "url": "http://127.0.0.1:1", "labels": [["team", "a"]] },
+		}))
+		.unwrap();
+		store.set_config(old).unwrap();
+		let lines: Vec<LogRecord> = (0..=export::QUEUE)
+			.map(|_| record(files::now(), "x"))
+			.collect();
+		store.append("app-1", &lines).unwrap();
+		assert_eq!(store.status().export_dropped, 0, "nothing was queued");
+		assert!(store.routing().exporters.is_empty());
+	}
+
+	#[test]
+	fn logstore_a_noisy_team_evicts_only_its_own_lines() {
+		let dir = tempfile::tempdir().unwrap();
+		let store = LogStore::open(&dir.path().join("logs"));
+		let mut shared = config(7, 1 << 30);
+		shared.teams = vec![team(1, None, &["app-1"]), team(2, None, &["app-2"])];
+		let now = files::now();
+		store
+			.append("app-2", &[record(now - 60_000, "quiet")])
+			.unwrap();
+		let line = "x".repeat(4096);
+		for i in 0..6000 {
+			store.append("app-1", &[record(now + i, &line)]).unwrap();
+		}
+		assert!(store.files().usage().0 > MIN_MAX_BYTES);
+		store.set_config(shared).unwrap();
+		let size = |svc: &str| -> u64 { store.files().segments(svc).iter().map(|s| s.size).sum() };
+		assert!(size("app-1") <= MIN_MAX_BYTES, "{}", size("app-1"));
+		assert_eq!(store.files().segments("app-2").len(), 1, "older, and kept");
 	}
 
 	#[test]

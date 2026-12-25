@@ -3,10 +3,15 @@
 pub mod bootstrap;
 pub mod hardware;
 pub mod health;
+pub mod host;
+mod host_routes;
+#[cfg(test)]
+mod host_tests;
 mod routes;
 pub mod service;
 pub mod sync;
 
+pub use host_routes::router as host_router;
 pub use routes::router;
 
 use base64::Engine;
@@ -570,14 +575,17 @@ pub async fn mark_unreachable(
 	Ok(())
 }
 
-pub async fn mark_active(db: impl sqlx::PgExecutor<'_>, id: ServerId) -> Result<(), sqlx::Error> {
-	sqlx::query!(
-		r#"
-			UPDATE servers SET status = 'active', status_message = NULL
-			WHERE id = $1 AND (status <> 'active' OR status_message IS NOT NULL)
-		"#,
-		id as ServerId
+pub async fn mark_active(
+	db: impl sqlx::PgExecutor<'_>,
+	id: ServerId,
+	warning: Option<&str>,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE servers SET status = 'active', status_message = $2
+		WHERE id = $1 AND (status <> 'active' OR status_message IS DISTINCT FROM $2)",
 	)
+	.bind(id)
+	.bind(warning)
 	.execute(db)
 	.await?;
 	Ok(())

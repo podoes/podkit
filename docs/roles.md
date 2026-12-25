@@ -8,7 +8,7 @@ podkit ships five built-in roles, the same in every team and never editable, and
 | --- | --- |
 | **Owner** | Everything, including deleting the team. |
 | **Admin** | Everything an Owner can do except ending the team. See below. |
-| **Developer** | Builds and runs what the team deploys. Reads the rest. |
+| **Developer** | Builds and runs what the team deploys. Reads the rest, except [host containers](containers.md). |
 | **Member** | Reads. The role an invite or an added member gets unless you pick another. |
 | **Viewer** | The same permissions as Member, named for intent. A test keeps the two identical. |
 
@@ -48,12 +48,16 @@ Each cell lists the actions the role has on the resource, as `CRUD`: **C**reate,
 | Members' API tokens | `-R-D` | `----` | `----` | `----` | `----` |
 | Secret providers | `CRUD` | `CRUD` | `-R--` | `-R--` | `-R--` |
 | External resources | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Sandboxes | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Database upgrades | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
+| Host containers | `CRUD` | `CRUD` | `----` | `----` | `----` |
+| Storage buckets | `CRUD` | `CRUD` | `CRUD` | `-R--` | `-R--` |
 <!-- matrix:end -->
 
 Choices behind the table:
 
 - **Admin** is Owner without `delete team` and without `create team`. Only the instance administrator creates teams (see `TEAM_CREATION`), so `create team` is in no role a team can hand out. An Admin can still invite, add and change members, but never grants or changes a role that can do more than their own, so an Admin can't make an Owner or touch one.
-- **Developer** reads what Member reads and works with what a team deploys: projects, applications, deployments, environment variables, domains, databases, external resources, volumes, models, stacks, scheduled tasks and uptime checks in full. It creates backups and backup destinations but can't delete them, runs image scans, ignores their findings and changes their settings, and saves log searches. It opens a terminal: that is one permission, `create terminal`, which reaches the team's own applications, databases and stacks and never the host. Servers, SSH keys, registries, git providers and notification channels are read only. It can't manage members, invites or roles, change team settings, read the audit log or change limits.
+- **Developer** reads what Member reads and works with what a team deploys: projects, applications, deployments, environment variables, domains, databases, database upgrades (a permission of their own, since an upgrade takes the database offline), external resources, storage buckets, volumes, models, stacks, scheduled tasks and uptime checks in full. It creates backups and backup destinations but can't delete them, runs image scans, ignores their findings and changes their settings, and saves log searches. It opens a terminal: that is one permission, `create terminal`, which reaches the team's own applications, databases and stacks and never the host. Servers, SSH keys, registries, git providers and notification channels are read only. It can't manage members, invites or roles, change team settings, read the audit log or change limits.
 - **Viewer** and **Member** are the same set. A later migration that gives Member a permission must give it to Viewer too; the test fails otherwise.
 - Nobody holds `update quota`: a team's limits are the instance administrator's to change, not a role's.
 

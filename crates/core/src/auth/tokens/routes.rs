@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use time::{Duration, OffsetDateTime};
 
 use super::service::{self, CreateInput};
-use super::{ApiToken, Scope};
+use super::{ApiToken, Ceiling, Scope};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApiTokenId, ProjectId, TeamId};
@@ -23,11 +23,14 @@ pub fn router() -> Router<AppState> {
 #[derive(Deserialize)]
 struct CreateTokenRequest {
 	name: String,
-	/// `read`, `read:sensitive`, `write`, `deploy`, `delete`, `root`.
+	/// `read`, `read:sensitive`, `write`, `deploy`, `delete`, `exec`, `root`.
 	scopes: Vec<String>,
 	/// Limits the token to these projects. Empty or omitted means every project.
 	#[serde(default)]
 	project_ids: Vec<ProjectId>,
+	/// What the token's sandboxes may be at most; needs the `sandbox` scope.
+	#[serde(default)]
+	sandbox_ceiling: Option<Ceiling>,
 	/// Days until the token stops working. Omitted means it never expires.
 	#[serde(default)]
 	expires_in_days: Option<u32>,
@@ -41,6 +44,7 @@ pub(crate) struct TokenResponse {
 	prefix: String,
 	scopes: Vec<&'static str>,
 	project_ids: Vec<ProjectId>,
+	sandbox_ceiling: Option<Ceiling>,
 	/// Unix seconds.
 	expires_at: Option<i64>,
 	last_used_at: Option<i64>,
@@ -55,6 +59,7 @@ impl From<&ApiToken> for TokenResponse {
 			prefix: t.prefix.clone(),
 			scopes: t.scopes.iter().map(|s| s.as_str()).collect(),
 			project_ids: t.project_ids.clone(),
+			sandbox_ceiling: t.ceiling.clone(),
 			expires_at: t.expires_at.map(OffsetDateTime::unix_timestamp),
 			last_used_at: t.last_used_at.map(OffsetDateTime::unix_timestamp),
 			created_at: t.created_at.unix_timestamp(),
@@ -107,6 +112,7 @@ async fn create(
 		name: body.name,
 		scopes: parse_scopes(&body.scopes)?,
 		project_ids: body.project_ids,
+		ceiling: body.sandbox_ceiling,
 		expires_at: expiry(body.expires_in_days)?,
 	};
 	let created = service::create(&s.db, user.id, team, input).await?;

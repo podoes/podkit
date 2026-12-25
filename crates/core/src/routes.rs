@@ -10,13 +10,14 @@ use crate::billing;
 use crate::error::AppResult;
 use crate::state::AppState;
 use crate::{
-	admin, applications, audit, auth, auto_update, avatars, backups, canary, catalog, cloudflare,
-	control_plane_backup, cron, databases, deployments, dns_providers, domains, edge, egress,
-	env_vars, environments, external_resources, failover, git_providers, iac, importers, links,
-	log_search, logos, mcp, mcp_servers, members, metrics, model_files, models, moves, networks,
-	notifications, predeploy, presets, projects, quadlet, quotas, registries, scanning,
-	secret_providers, servers, sleep, ssh_keys, stacks, tailscale, teams, templates, terminal,
-	uptime, volume_backups, volume_sources, volumes, webhooks,
+	admin, applications, audit, auth, auto_update, avatars, backups, buckets, bundle, canary,
+	catalog, cloudflare, control_plane_backup, cron, databases, deployments, dns_providers,
+	domains, edge, egress, env_vars, environments, external_resources, failover, git_providers,
+	iac, importers, links, log_search, logos, mcp, mcp_servers, members, metrics, model_files,
+	models, moves, networks, notifications, predeploy, presets, projects, quadlet, quotas,
+	registries, request_log, sandboxes, scanning, secret_providers, servers, sleep, ssh_keys,
+	stacks, tailscale, teams, templates, terminal, uptime, volume_backups, volume_sources, volumes,
+	webhooks,
 };
 
 const APP: &str = "/teams/{team_id}/projects/{project_id}/applications/{application_id}";
@@ -71,7 +72,9 @@ pub async fn routes_with(
 		)
 		.nest(
 			"/teams/{team_id}/projects/{project_id}",
-			iac::router().merge(quadlet::routes::router()),
+			iac::router()
+				.merge(quadlet::routes::router())
+				.merge(bundle::export_router()),
 		)
 		.nest("/teams/{team_id}/quadlet", quadlet::routes::team_router())
 		.nest(
@@ -79,6 +82,7 @@ pub async fn routes_with(
 			cron::router(),
 		)
 		.nest("/teams/{team_id}/import", iac::import_router())
+		.nest("/teams/{team_id}/bundles", bundle::import_router())
 		.nest("/teams/{team_id}/presets", presets::router())
 		.nest("/instance/quota-defaults", quotas::defaults_router())
 		.nest("/instance/users", admin::users_router())
@@ -96,6 +100,10 @@ pub async fn routes_with(
 		)
 		.nest("/teams/{team_id}/importers", importers::router())
 		.nest("/teams/{team_id}/servers", servers::router())
+		.nest(
+			"/teams/{team_id}/servers/{server_id}/host",
+			servers::host_router(),
+		)
 		.nest("/teams/{team_id}/ssh-keys", ssh_keys::router())
 		.nest("/teams/{team_id}/git-providers", git_providers::router())
 		.nest(
@@ -108,6 +116,10 @@ pub async fn routes_with(
 		.nest("/teams/{team_id}/notifications", notifications::router())
 		.nest("/teams/{team_id}/uptime", uptime::router())
 		.nest("/teams/{team_id}/terminal", terminal::router())
+		.nest(
+			"/teams/{team_id}/database-data",
+			databases::data::settings_router(),
+		)
 		.nest("/teams/{team_id}/logs", log_search::router())
 		.nest("/teams/{team_id}/tailscale", tailscale::router())
 		.nest(&format!("{APP}/tailscale"), tailscale::application_router())
@@ -143,6 +155,7 @@ pub async fn routes_with(
 			"/teams/{team_id}/projects/{project_id}/applications",
 			applications::router(),
 		)
+		.nest(&format!("{APP}/requests"), request_log::router())
 		.nest(&format!("{APP}/deployments"), deployments::router())
 		.nest(&format!("{APP}/auto-update"), auto_update::router())
 		.nest(
@@ -158,6 +171,11 @@ pub async fn routes_with(
 		.nest(&format!("{APP}/predeploy"), predeploy::router())
 		.nest(&format!("{APP}/deploy-diff"), deployments::diff_router())
 		.nest(&format!("{APP}/volumes"), volumes::app_router())
+		.nest("/teams/{team_id}/sandboxes", sandboxes::routes::router())
+		.nest(
+			"/teams/{team_id}/projects/{project_id}/buckets",
+			buckets::router(),
+		)
 		.nest(
 			"/teams/{team_id}/projects/{project_id}/external-resources",
 			external_resources::routes::router(),

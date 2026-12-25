@@ -72,6 +72,67 @@ async fn read_until(
 	assert!(found.is_ok(), "never saw {needle:?}; printed: {printed:?}");
 }
 
+/// Runs one command over the server's WebSocket, sending `input` and then its end; the
+/// standard output and error, and the exit status.
+async fn command(
+	addr: std::net::SocketAddr,
+	uri: &str,
+	token: &str,
+	command: String,
+	input: &[u8],
+) -> (String, String, Option<i64>) {
+	let mut req = uri.into_client_request().unwrap();
+	req.headers_mut().insert(
+		axum::http::header::AUTHORIZATION,
+		format!("Bearer {token}").parse().unwrap(),
+	);
+	let stream = TcpStream::connect(addr).await.unwrap();
+	let (ws, _) = tokio_tungstenite::client_async(req, stream).await.unwrap();
+	let (mut to, mut from) = ws.split();
+	to.send(Message::Text(command.into())).await.unwrap();
+	let send = async {
+		for chunk in input.chunks(32 * 1024) {
+			to.send(Message::Binary(chunk.to_vec().into()))
+				.await
+				.unwrap();
+		}
+		let eof = serde_json::to_string(&TerminalControl::Eof).unwrap();
+		to.send(Message::Text(eof.into())).await.unwrap();
+	};
+	let receive = async {
+		let (mut out, mut err) = (Vec::new(), Vec::new());
+		while let Some(Ok(message)) = from.next().await {
+			match message {
+				Message::Binary(b) if b[0] == proto::EXEC_STDERR => err.extend_from_slice(&b[1..]),
+				Message::Binary(b) => out.extend_from_slice(&b[1..]),
+				Message::Text(t) => {
+					let code = match serde_json::from_str(t.as_str()).unwrap() {
+						TerminalNotice::Exit { code } => code,
+						TerminalNotice::Error { message } => panic!("{message}"),
+					};
+					return (
+						String::from_utf8(out).unwrap(),
+						String::from_utf8(err).unwrap(),
+						code,
+					);
+				}
+				_ => {}
+			}
+		}
+		panic!("closed without a status");
+	};
+	// A command that exits without reading its input may close first.
+	let receive = std::pin::pin!(receive);
+	tokio::time::timeout(Duration::from_secs(30), async {
+		tokio::select! {
+			done = receive => done,
+			() = async { send.await; std::future::pending().await } => unreachable!(),
+		}
+	})
+	.await
+	.expect("the command did not end")
+}
+
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
 #[ignore = "runs a real container in the Podman named by PODKIT_LIVE_PODMAN_SOCKET, pulls busybox"]
 async fn terminal_live_echo_hi_comes_back_through_the_websocket(db: PgPool) {
@@ -127,9 +188,12 @@ async fn terminal_live_echo_hi_comes_back_through_the_websocket(db: PgPool) {
 		tokio::spawn(async move {
 			let _ = axum::serve(tcp, app).await;
 		});
-		let uri = format!(
-			"ws://{addr}/ws/terminal/app-5002?team={team}&project={project}&cols=100&rows=30"
-		);
+		let uri_for = |exec: bool| {
+			format!(
+				"ws://{addr}/ws/terminal/app-5002?team={team}&project={project}&cols=100&rows=30&exec={exec}"
+			)
+		};
+		let uri = uri_for(false);
 		let mut req = uri.into_client_request().unwrap();
 		req.headers_mut().insert(
 			axum::http::header::AUTHORIZATION,
@@ -188,6 +252,45 @@ async fn terminal_live_echo_hi_comes_back_through_the_websocket(db: PgPool) {
 		.expect("an exit notice");
 		assert_eq!(notice, TerminalNotice::Exit { code: Some(3) });
 
+		// A command gets its argv as it is, its input up to the end, both streams apart and
+		// its status.
+		let exec = |tty: bool, argv: &[&str]| {
+			serde_json::to_string(&TerminalControl::Exec {
+				argv: argv.iter().map(|a| (*a).to_owned()).collect(),
+				tty,
+			})
+			.unwrap()
+		};
+		let script = "printf '[%s]' \"$@\"; cat; printf oops >&2; exit 7";
+		let large = "x".repeat(4 * 1024 * 1024);
+		for (input, argv) in [
+			("piped\n", ["sh", "-c", script, "sh", "a  b", "$HOME"]),
+			// More than every buffer on the way holds, printed back while it is read.
+			(large.as_str(), ["sh", "-c", script, "sh", "a", "b"]),
+		] {
+			let (stdout, stderr, code) = command(
+				addr,
+				&uri_for(true),
+				&token,
+				exec(false, &argv),
+				input.as_bytes(),
+			)
+			.await;
+			let echoed = format!("[{}][{}]{input}", argv[4], argv[5]);
+			assert_eq!(stdout.len(), echoed.len());
+			assert!(stdout == echoed, "the output differs");
+			assert_eq!((stderr.as_str(), code), ("oops", Some(7)));
+		}
+		let (stdout, _, code) = command(
+			addr,
+			&uri_for(true),
+			&token,
+			exec(true, &["sh", "-c", "sleep 1; test -t 1 && stty size"]),
+			b"",
+		)
+		.await;
+		assert_eq!((stdout.as_str(), code), ("30 100\r\n", Some(0)));
+
 		// Start and end are in the audit log.
 		let mut actions: Vec<String> = Vec::new();
 		for _ in 0..100 {
@@ -197,16 +300,23 @@ async fn terminal_live_echo_hi_comes_back_through_the_websocket(db: PgPool) {
 			.fetch_all(&db)
 			.await
 			.unwrap();
-			if actions.len() == 2 {
+			if actions.len() == 8 {
 				break;
 			}
 			tokio::time::sleep(Duration::from_millis(100)).await;
 		}
-		assert_eq!(actions, ["terminal.start", "terminal.end"]);
-		let reason: String = sqlx::query_scalar("SELECT end_reason FROM terminal_sessions")
-			.fetch_one(&db)
-			.await
-			.unwrap();
+		// The shell and the three commands. An end is written after its socket closed, so it may
+		// follow the next start.
+		actions.sort();
+		assert_eq!(
+			actions,
+			[["terminal.end"; 4], ["terminal.start"; 4]].concat()
+		);
+		let reason: String =
+			sqlx::query_scalar("SELECT DISTINCT end_reason FROM terminal_sessions")
+				.fetch_one(&db)
+				.await
+				.unwrap();
 		assert_eq!(reason, "exited");
 	});
 	let result = futures_util::FutureExt::catch_unwind(outcome).await;

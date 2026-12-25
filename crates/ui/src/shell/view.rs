@@ -94,6 +94,7 @@ pub fn resource_url(ctx: &TeamCtx, project: &NavProject, resource: &NavResource)
 		ResourceKind::Stack => stacks::stack_url(team, project, id),
 		ResourceKind::Volume => format!("/teams/{team}/projects/{project}/volumes/{id}"),
 		ResourceKind::External => format!("/teams/{team}/projects/{project}/external/{id}"),
+		ResourceKind::Bucket => format!("/teams/{team}/projects/{project}/buckets/{id}"),
 		// The sidebar lists no domains.
 		ResourceKind::Domain => format!("/teams/{team}/projects/{project}"),
 	}

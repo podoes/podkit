@@ -8,7 +8,6 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
-use datastar::consts::ElementPatchMode;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
@@ -23,14 +22,14 @@ use crate::components::{
 	card, card_content, card_section, empty_state, grid_2, notice, save_bar, save_bar_saved, table,
 };
 use crate::extract::TeamCtx;
-use crate::live::job_log;
+use crate::live::{job_log, log_failure};
 use crate::pages::apps::chrome;
 use crate::pages::backups::history::human_size;
 use crate::pages::server_pick::{placed, placed_note};
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::backups::BackupStatus;
 use podkit_core::backups::service as backups;
@@ -490,21 +489,16 @@ async fn job_log_stream(
 			&s,
 			job,
 			"job-log",
-			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+			StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Role(Action::Read, Resource::Database),
+			),
 		),
 		Err(e) => log_failure("job-log", &e),
 	}
-}
-
-/// A log stream that could not start: say so inside the log and stop the "Live" indicator.
-pub(super) fn log_failure(target: &str, e: &ServerError) -> Response {
-	let message = error::message(e);
-	let line = html! {
-		div class="break-all whitespace-pre-wrap text-muted-foreground" { (message) }
-	};
-	sse::patch_into(&format!("#{target}"), ElementPatchMode::Append, &line)
-		.and(sse::signals(&json!({ "_live": false })))
-		.into_response()
 }
 
 // --- settings -----------------------------------------------------------------------------

@@ -14,7 +14,6 @@ use super::{
 };
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
-use crate::deployments::diff::{self, Fingerprint};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{
 	ApplicationId, BackupTargetId, DatabaseId, EnvironmentId, JobId, ProjectId, TeamId, UserId,
@@ -238,25 +237,14 @@ pub async fn outdated_consumers(
 		if references.is_empty() {
 			continue;
 		}
-		let deployed: Option<sqlx::types::Json<Fingerprint>> = sqlx::query_scalar(
-			"SELECT deployed_config FROM deployments
-			WHERE application_id = $1 AND deployed_config IS NOT NULL ORDER BY id DESC LIMIT 1",
+		let stale = resolve::outdated(
+			s,
+			database.project_id,
+			database.environment_id,
+			consumer.app,
+			references,
 		)
-		.bind(consumer.app)
-		.fetch_optional(&s.db)
 		.await?;
-		let Some(deployed) = deployed else {
-			continue;
-		};
-		let keys: Vec<String> = references.iter().map(|(k, _)| k.clone()).collect();
-		let now =
-			resolve::app_env(s, database.project_id, database.environment_id, references).await;
-		// A reference that no longer resolves is out of date too: the deploy says why.
-		let stale = now.map_or(true, |env| {
-			env.iter()
-				.filter(|(k, _)| keys.contains(k))
-				.any(|(k, v)| deployed.0.env.get(k) != Some(&diff::env_tag(&s.secrets, v)))
-		});
 		if stale {
 			outdated.push(consumer);
 		}
@@ -717,6 +705,7 @@ pub async fn update_settings(
 ) -> AppResult<(Database, bool)> {
 	authorize(&s.db, user, team, Action::Update, Resource::Database).await?;
 	let database = scope::database(&s.db, team, project, id).await?;
+	databases::upgrade::refuse_during(&s.db, database.id).await?;
 	crate::applications::service::validate_limits(body.memory_limit_mb, body.cpu_limit)?;
 	crate::quotas::required::required(&s.db, team).await?.keep(
 		"database",
@@ -847,6 +836,7 @@ async fn lifecycle(
 ) -> AppResult<Database> {
 	authorize(&s.db, user, team, Action::Update, Resource::Database).await?;
 	let database = scope::database(&s.db, team, project, id).await?;
+	databases::upgrade::refuse_during(&s.db, database.id).await?;
 	if matches!(kind, JobKind::DatabaseStart) {
 		crate::quotas::service::check_deploy(s, team, "database").await?;
 	}
@@ -961,6 +951,9 @@ pub async fn remove(
 		"database's name",
 	)
 	.await?;
+	if left_on.is_none() {
+		databases::upgrade::refuse_during(&s.db, database.id).await?;
+	}
 
 	databases::set_status(&s.db, database.id, DatabaseStatus::Deleting, None).await?;
 	database.status = DatabaseStatus::Deleting;

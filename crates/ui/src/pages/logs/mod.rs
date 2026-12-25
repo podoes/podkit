@@ -20,9 +20,9 @@ use serde_json::json;
 
 use self::history::{Panel, Params};
 use crate::components::{
-	CHECKBOX, INPUT, LABEL, Size, TabItem, Tone, Variant, button_class, card, card_content,
-	card_section, empty_state, icon, later_controls, later_notice, save_bar, save_bar_saved,
-	soon_tag, tabs,
+	BannerKind, CHECKBOX, INPUT, LABEL, Size, TabItem, Tone, Variant, button_class, card,
+	card_content, card_section, empty_state, icon, later_controls, later_notice, notice, save_bar,
+	save_bar_saved, soon_tag, tabs,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
@@ -30,7 +30,7 @@ use crate::sse::{self, js_string};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::TeamId;
 use podkit_core::log_search::service::{self, SettingsInput};
-use podkit_core::log_search::{MAX_RETENTION_DAYS, MIN_MAX_MB, Settings};
+use podkit_core::log_search::{MAX_RETENTION_DAYS, MIN_MAX_MB, Settings, sync};
 use podkit_core::state::AppState;
 
 const HELP: &str = "text-xs font-normal text-muted-foreground";
@@ -98,6 +98,9 @@ async fn page(
 		.await
 		.map_err(|e| error::page(&ctx, &e))?;
 	let can_edit = ctx.perms.can(Action::Update, Resource::Logs);
+	let withheld = sync::withheld(&s.db, ctx.team.id)
+		.await
+		.map_err(|e| error::page(&ctx, &e))?;
 	let panel = Panel {
 		team: ctx.team.id,
 		action: url(ctx.team.id),
@@ -142,15 +145,16 @@ async fn page(
 				(history::panel(&panel, &params))
 				(later_notice("A chart of lines over time, with errors marked, above the results.", None))
 			}
-			(settings_card(ctx.team.id, &settings, can_edit))
+			(settings_card(ctx.team.id, &settings, can_edit, &withheld))
 		}
 	};
 	Ok(app_page(&ctx, "Logs", &[("Logs", None)], &body))
 }
 
-const FIELDS: [&str; 7] = [
+const FIELDS: [&str; 8] = [
 	"retention_days",
 	"max_mb",
+	"request_max_mb",
 	"export_kind",
 	"export_url",
 	"export_tenant",
@@ -167,7 +171,21 @@ fn kind_choice(value: &str, label: &str) -> Markup {
 	}
 }
 
-fn settings_card(team: TeamId, settings: &Settings, can_edit: bool) -> Markup {
+/// Says which servers hold the team's lines back, under the forwarding setting.
+fn withheld_notice(servers: &[String]) -> Markup {
+	if servers.is_empty() {
+		return html! {};
+	}
+	notice(
+		BannerKind::Warning,
+		&html! {
+			"Not forwarded from " (servers.join(", ")) ": the agent there is older and another team uses the same host, so it cannot keep the teams' lines apart. Update podkit-agent there."
+		},
+		None,
+	)
+}
+
+fn settings_card(team: TeamId, settings: &Settings, can_edit: bool, withheld: &[String]) -> Markup {
 	let export = settings.export.as_ref();
 	if !can_edit {
 		return card(&html! {
@@ -179,6 +197,7 @@ fn settings_card(team: TeamId, settings: &Settings, can_edit: bool) -> Markup {
 				@if let Some(export) = export {
 					p class="mt-2 text-sm" { "Forwarded to " (export.kind.label()) "." }
 				}
+				(withheld_notice(withheld))
 				p class="mt-2 text-sm text-muted-foreground" { "Only people who can update logs may change this." }
 			}))
 		});
@@ -187,6 +206,7 @@ fn settings_card(team: TeamId, settings: &Settings, can_edit: bool) -> Markup {
 	let signals = json!({
 		"retention_days": settings.retention_days,
 		"max_mb": settings.max_mb,
+		"request_max_mb": settings.request_max_mb,
 		"export_kind": export.map_or("", |e| e.kind.as_str()),
 		"export_url": export.map_or("", |e| e.url.as_str()),
 		"export_tenant": export.and_then(|e| e.tenant.as_deref()).unwrap_or(""),
@@ -211,6 +231,11 @@ fn settings_card(team: TeamId, settings: &Settings, can_edit: bool) -> Markup {
 						input class=(INPUT) type="number" inputmode="numeric" required min=(MIN_MAX_MB) "data-bind:max_mb";
 						span class=(HELP) { "1024 MB is 1 GB." }
 					}
+					label class=(LABEL) {
+						"Request log cap per server (MB)"
+						input class=(INPUT) type="number" inputmode="numeric" required min=(MIN_MAX_MB) "data-bind:request_max_mb";
+						span class=(HELP) { "For applications that record requests." }
+					}
 				}
 				fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0" {
 					legend class="mb-2 text-sm font-medium" { "Forward every line to" }
@@ -219,6 +244,7 @@ fn settings_card(team: TeamId, settings: &Settings, can_edit: bool) -> Markup {
 						(kind_choice("loki", "Loki"))
 						(kind_choice("otlp", "OpenTelemetry (OTLP/HTTP)"))
 					}
+					(withheld_notice(withheld))
 					span class=(HELP) {
 						"Best effort: when the backend is slow or down, lines are dropped from the queue, never held back. They stay stored and searchable here."
 					}
@@ -266,6 +292,7 @@ fn settings_card(team: TeamId, settings: &Settings, can_edit: bool) -> Markup {
 struct Signals {
 	retention_days: i32,
 	max_mb: i32,
+	request_max_mb: Option<i32>,
 	export_kind: String,
 	export_url: String,
 	export_tenant: String,
@@ -282,6 +309,7 @@ async fn save(
 	let input = SettingsInput {
 		retention_days: sig.retention_days,
 		max_mb: sig.max_mb,
+		request_max_mb: sig.request_max_mb,
 		export_kind: sig.export_kind,
 		export_url: sig.export_url,
 		export_tenant: sig.export_tenant,

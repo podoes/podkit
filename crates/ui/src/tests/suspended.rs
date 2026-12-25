@@ -258,6 +258,7 @@ async fn suspended_every_route_treats_a_suspended_person_as_a_stranger(db: PgPoo
 			name: "leftover".to_owned(),
 			scopes: podkit_core::auth::tokens::Scope::ALL.to_vec(),
 			project_ids: Vec::new(),
+			ceiling: None,
 			expires_at: None,
 		},
 	)

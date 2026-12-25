@@ -194,36 +194,32 @@ pub async fn create(
 	};
 	let mut tx = db.begin().await?;
 	// Routes of one host are checked against each other: one at a time.
-	sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
-		.bind(&hostname)
-		.execute(&mut *tx)
-		.await?;
-	sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
-		.bind(super::wildcard_lock_key(&hostname))
-		.execute(&mut *tx)
-		.await?;
-	super::check_other_teams_wildcards(db, team, app.server_id, &hostname).await?;
-	let others: Vec<(i64, i64, Option<i64>, String, bool)> = sqlx::query_as(
-		"SELECT p.team_id, a.server_id, d.dns_provider_id, d.path_prefix, d.via_tunnel
+	super::claim_host(
+		db,
+		&mut tx,
+		team,
+		app.server_id,
+		&hostname,
+		super::Claimant::Application(app.id),
+	)
+	.await?;
+	// Only the team's own applications are left: one route per path.
+	let others: Vec<(i64, Option<i64>, String, bool)> = sqlx::query_as(
+		"SELECT a.server_id, d.dns_provider_id, d.path_prefix, d.via_tunnel
 		FROM custom_domains d
 		JOIN applications a ON a.id = d.application_id
-		JOIN projects p ON p.id = a.project_id
 		WHERE d.hostname = $1",
 	)
 	.bind(&hostname)
 	.fetch_all(&mut *tx)
 	.await?;
-	if others.iter().any(|o| o.0 != team.0 || o.3 == prefix) {
-		return Err(ServerError::DomainTaken);
-	}
-	// The other spelling of a domain whose application redirects it: that name is spoken for.
-	if !wildcard && super::is_taken_by_www_redirect(&mut *tx, app.id, &hostname).await? {
+	if others.iter().any(|o| o.2 == prefix) {
 		return Err(ServerError::DomainTaken);
 	}
 	if others
 		.iter()
-		.any(|o| o.1 != app.server_id.0 || o.2 != dns_provider.map(|p| p.0))
-		|| others.iter().any(|o| o.4 != input.via_tunnel)
+		.any(|o| o.0 != app.server_id.0 || o.1 != dns_provider.map(|p| p.0))
+		|| others.iter().any(|o| o.3 != input.via_tunnel)
 		|| (input.via_tunnel && !others.is_empty())
 	{
 		return Err(ServerError::Conflict(
@@ -345,14 +341,7 @@ pub async fn repoint(
 
 	let mut tx = db.begin().await?;
 	// The same locks as [`create`], then the application rows in id order.
-	sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
-		.bind(&hostname)
-		.execute(&mut *tx)
-		.await?;
-	sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
-		.bind(super::wildcard_lock_key(&hostname))
-		.execute(&mut *tx)
-		.await?;
+	super::lock_host(&mut tx, &hostname).await?;
 	let apps: Vec<bool> = sqlx::query_scalar(
 		"SELECT COALESCE(deleting_since > NOW() - INTERVAL '10 minutes', FALSE)
 		FROM applications WHERE id IN ($1, $2) ORDER BY id FOR UPDATE",

@@ -1,14 +1,16 @@
 //! `stop everything` of a suspended team: queues the stop of every running application,
-//! database, model and stack through the stop paths each already has. Reads and backups
+//! database, model, stack and storage bucket through the stop paths each already has, and ends
+//! its sandboxes.
+//! Reads and backups
 //! are untouched.
 
 use sqlx::PgPool;
 
 use crate::error::AppResult;
-use crate::ids::{ApplicationId, DatabaseId, ModelId, ProjectId, StackId, TeamId};
+use crate::ids::{ApplicationId, BucketId, DatabaseId, ModelId, ProjectId, StackId, TeamId};
 use crate::jobs::JobKind;
 use crate::state::AppState;
-use crate::{databases, deployments, models, scope, stacks};
+use crate::{databases, deployments, models, sandboxes, scope, stacks};
 
 /// What `stop everything` did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -17,6 +19,8 @@ pub struct Stopped {
 	pub databases: u32,
 	pub models: u32,
 	pub stacks: u32,
+	pub buckets: u32,
+	pub sandboxes: u32,
 	/// What could not be stopped (one sentence each); the rest was.
 	pub failed: Vec<String>,
 }
@@ -111,5 +115,33 @@ pub async fn everything(s: &AppState, team: TeamId) -> AppResult<Stopped> {
 			Err(e) => out.failed.push(format!("stack {id}: {e}")),
 		}
 	}
+	stop_buckets(s, team, &mut out).await?;
+	out.sandboxes = sandboxes::service::kill_all(s, team).await?;
 	Ok(out)
+}
+
+/// Queues the stop of every bucket whose engine may be running.
+async fn stop_buckets(s: &AppState, team: TeamId, out: &mut Stopped) -> AppResult<()> {
+	for (id, _) in ids(
+		&s.db,
+		"SELECT b.id, p.id FROM buckets b JOIN environments e ON e.id = b.environment_id
+		JOIN projects p ON p.id = e.project_id
+		WHERE p.team_id = $1 AND b.status NOT IN ('stopped', 'deleting') ORDER BY b.id",
+		team,
+	)
+	.await?
+	{
+		let queued = async {
+			let bucket = crate::buckets::find(&s.db, BucketId(id))
+				.await?
+				.ok_or(crate::error::ServerError::NotFound)?;
+			crate::buckets::run::enqueue(s, JobKind::BucketStop, &bucket).await
+		}
+		.await;
+		match queued {
+			Ok(()) => out.buckets += 1,
+			Err(e) => out.failed.push(format!("storage bucket {id}: {e}")),
+		}
+	}
+	Ok(())
 }

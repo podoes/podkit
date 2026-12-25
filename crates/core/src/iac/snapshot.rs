@@ -177,6 +177,8 @@ pub async fn read(state: &AppState, project: &Project, lookup: &Lookup) -> AppRe
 			// Volume sources and tmpfs are not part of the file format: left out, so applying
 			// it neither makes a named volume of one nor prunes it.
 			if shorthand || volume.source_id.is_some() || volume.kind == volumes::VolumeKind::Tmpfs
+				// A storage bucket is not part of the file format, so neither is its data.
+				|| crate::buckets::of_volume(db, volume.id).await?.is_some()
 			{
 				continue;
 			}

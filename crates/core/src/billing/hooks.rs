@@ -143,6 +143,7 @@ pub async fn usage_metered(s: &AppState, records: &[Record]) {
 			("egress_bytes", r.egress_bytes as f64),
 			("model_tokens", r.model_tokens as f64),
 			("build_minutes", r.build_minutes),
+			("sandbox_hours", r.sandbox_hours),
 		]
 		.into_iter()
 		.filter(|(_, q)| *q > 0.0)

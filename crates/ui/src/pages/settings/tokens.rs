@@ -33,10 +33,11 @@ use crate::pages::projects::cards::relative_time;
 use crate::sse::{self, js_string};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::auth::tokens::service::{self, CreateInput};
-use podkit_core::auth::tokens::{ApiToken, Scope, expiry};
+use podkit_core::auth::tokens::{ApiToken, Ceiling, Scope, expiry};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ApiTokenId, ProjectId, TeamId};
 use podkit_core::projects;
+use podkit_core::sandboxes::{RUNTIMES, SandboxNetwork};
 use podkit_core::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -65,6 +66,8 @@ fn blurb(scope: Scope) -> &'static str {
 		Scope::Write => "Create and update.",
 		Scope::Deploy => "Deploy, restart and stop.",
 		Scope::Delete => "Delete.",
+		Scope::Sandbox => "Everything about sandboxes, and nothing else.",
+		Scope::Exec => "Open shells and run commands in containers.",
 		Scope::Root => "Everything above, and managing API tokens.",
 	}
 }
@@ -191,6 +194,9 @@ fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 											}
 										}
 									}
+									@if let Some(ceiling) = &t.ceiling {
+										p class="ui-hint" { (ceiling_words(ceiling)) }
+									}
 								}
 								td data-label="Projects" {
 									@if t.project_ids.is_empty() {
@@ -256,6 +262,89 @@ pub fn revoke_dialog(team: TeamId, reload: bool) -> Markup {
 				"data-indicator:_revoking" "data-attr:disabled"="$_revoking" { "Revoke token" }
 		},
 	)
+}
+
+/// A sandbox ceiling in a line.
+fn ceiling_words(ceiling: &Ceiling) -> String {
+	let mut parts = Vec::new();
+	if let Some(network) = ceiling.network {
+		parts.push(format!("network up to {}", network.as_str()));
+	}
+	parts.push(
+		if ceiling.edit_allow_list {
+			"chooses allowed hosts"
+		} else {
+			"no allowed hosts of its own"
+		}
+		.to_owned(),
+	);
+	if !ceiling.runtimes.is_empty() {
+		parts.push(ceiling.runtimes.join(" or "));
+	}
+	if let Some(n) = ceiling.max_sandboxes {
+		parts.push(format!("{n} at once"));
+	}
+	if let Some(cpu) = ceiling.cpu {
+		parts.push(format!("{cpu} vCPU"));
+	}
+	if let Some(mb) = ceiling.memory_mb {
+		parts.push(format!("{mb} MB"));
+	}
+	if let Some(seconds) = ceiling.lifetime_s {
+		parts.push(format!("{} min", seconds / 60));
+	}
+	format!("Sandboxes: {}", parts.join(" \u{b7} "))
+}
+
+/// The limits of a `sandbox` token, shown once that scope is ticked.
+fn ceiling_fieldset() -> Markup {
+	let number = |signal: &str, label: &str, step: &str| {
+		html! {
+			label class=(LABEL) {
+				(label)
+				input class=(INPUT) type="number" min="0" step=(step) inputmode="decimal" autocomplete="off" "data-bind"=(signal);
+			}
+		}
+	};
+	html! {
+		fieldset class="ui-token-fieldset" data-show="$s_sandbox" style="display: none" {
+			legend { "Sandbox limits" }
+			div class="ui-check" {
+				input id="tok-c-on" type="checkbox" class=(CHECKBOX) "data-bind"="c_on";
+				label for="tok-c-on" class="cursor-pointer" { "Limit what its sandboxes can be. Set once, now." }
+			}
+			div class="flex flex-col gap-3" data-show="$c_on" style="display: none" {
+				div class="ui-pair" {
+					label class=(LABEL) {
+						"Widest network"
+						select class=(SELECT) "data-bind"="c_network" {
+							button type="button" { selectedcontent {} }
+							option value="none" { "No network" }
+							option value="allowlist" { "Listed hosts only" }
+							option value="open" { "Open" }
+						}
+					}
+					(number("c_max", "Most sandboxes at once", "1"))
+				}
+				div class="ui-pair" {
+					(number("c_cpu", "CPU cores each", "0.1"))
+					(number("c_memory", "Memory each, MB", "1"))
+				}
+				(number("c_minutes", "Longest lifetime, minutes", "1"))
+				div class="ui-check" {
+					input id="tok-c-edit" type="checkbox" class=(CHECKBOX) "data-bind"="c_edit";
+					label for="tok-c-edit" class="cursor-pointer" { "May choose which hosts an allow list holds" }
+				}
+				@for class in RUNTIMES {
+					@let id = format!("tok-c-{class}");
+					div class="ui-check" {
+						input id=(id) type="checkbox" class=(CHECKBOX) "data-bind"=(format!("c_{class}"));
+						label for=(id) class="cursor-pointer" { "Runtime class " code { (class) } " (none ticked: any)" }
+					}
+				}
+			}
+		}
+	}
 }
 
 fn scopes_fieldset() -> Markup {
@@ -333,6 +422,13 @@ fn signals(projects: &[projects::Project]) -> Value {
 	for p in projects {
 		s[format!("p{}", p.id.0)] = Value::Bool(false);
 	}
+	for flag in ["c_on", "c_edit", "c_crun", "c_runc", "c_runsc"] {
+		s[flag] = Value::Bool(false);
+	}
+	s["c_network"] = json!("allowlist");
+	for field in ["c_max", "c_cpu", "c_memory", "c_minutes"] {
+		s[field] = json!("");
+	}
 	s
 }
 
@@ -361,6 +457,7 @@ fn create_dialog(team: TeamId, list: &[projects::Project]) -> Markup {
 					}
 				}
 				(scopes_fieldset())
+				(ceiling_fieldset())
 				(projects_fieldset(list))
 				(form_error())
 			}
@@ -433,6 +530,46 @@ impl CreateSignals {
 		self.rest.get(key) == Some(&Value::Bool(true))
 	}
 
+	/// A number field: empty means no limit. The browser sends it as a number or as text.
+	fn number<T: std::str::FromStr>(&self, key: &str) -> Result<Option<T>, ServerError> {
+		let text = match self.rest.get(key) {
+			Some(Value::Number(n)) => n.to_string(),
+			Some(Value::String(s)) => s.trim().to_owned(),
+			_ => String::new(),
+		};
+		if text.is_empty() {
+			return Ok(None);
+		}
+		text.parse()
+			.map(Some)
+			.map_err(|_| ServerError::Validation("A sandbox limit is a number.".to_owned()))
+	}
+
+	fn ceiling(&self) -> Result<Option<Ceiling>, ServerError> {
+		if !self.ticked("s_sandbox") || !self.ticked("c_on") {
+			return Ok(None);
+		}
+		let network = match self.rest.get("c_network") {
+			Some(Value::String(s)) => SandboxNetwork::parse(s),
+			_ => None,
+		};
+		Ok(Some(Ceiling {
+			runtimes: RUNTIMES
+				.into_iter()
+				.filter(|c| self.ticked(&format!("c_{c}")))
+				.map(str::to_owned)
+				.collect(),
+			network,
+			edit_allow_list: self.ticked("c_edit"),
+			max_sandboxes: self.number("c_max")?,
+			cpu: self.number("c_cpu")?,
+			memory_mb: self.number("c_memory")?,
+			lifetime_s: self
+				.number::<i32>("c_minutes")?
+				.map(|m| m.saturating_mul(60)),
+		}))
+	}
+
 	fn input(&self) -> Result<CreateInput, ServerError> {
 		let days = match self.expires.trim() {
 			"" => None,
@@ -455,6 +592,7 @@ impl CreateSignals {
 				.filter(|s| self.ticked(&scope_signal(*s)))
 				.collect(),
 			project_ids,
+			ceiling: self.ceiling()?,
 			expires_at: expiry(days)?,
 		})
 	}

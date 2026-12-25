@@ -27,7 +27,8 @@ use crate::pages::projects::cards::relative_time;
 use crate::status::{Status, poll, status_badge};
 use crate::{error, sse};
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
+use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ServerId, TeamId};
 use podkit_core::infrastructure::service::{self as infrastructure_service, Tenant};
@@ -335,7 +336,7 @@ pub(super) fn delete_dialog(ctx: &TeamCtx, server: &Server, here: &[&str]) -> Ma
 					@if here.is_empty() {
 						"Nothing of yours runs on it."
 					} @else {
-						"Runs on it now: " (here.join(", ")) ". A server that still runs applications or databases is not deleted."
+						"Runs on it now: " (here.join(", ")) ". A server that still runs applications, databases or storage buckets is not deleted."
 					}
 				}
 				p { "Type " strong { (server.name) } " to confirm." }
@@ -598,7 +599,13 @@ async fn bootstrap_log(
 			&s,
 			found.bootstrap.map(|j| j.id),
 			LOG_ID,
-			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+			StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Role(Action::Read, Resource::Server),
+			),
 		),
 		Err(e) => error::action(&e),
 	}

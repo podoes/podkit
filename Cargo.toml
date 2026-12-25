@@ -24,7 +24,7 @@ strip = true
 panic = "abort"
 
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 authors = ["chikof"]
 license = "AGPL-3.0-or-later"
@@ -94,6 +94,9 @@ rusty-s3 = { version = "=0.12.0", default-features = false, features = ["rustcry
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider", "stream"] }
 lettre = { version = "=0.11.26", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls", "ring", "webpki-roots"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
+# The CA and certificates of a sandbox's credential proxy, and the roots it verifies upstreams by.
+ring = "=0.17.14"
+webpki-roots = "=1.0.12"
 rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 tower = { version = "=0.5.3", features = ["util"] }
 tower-http = { version = "=0.7.1", default-features = false, features = ["compression-gzip"] }

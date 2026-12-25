@@ -4,6 +4,10 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
+use tokio::net::TcpStream;
+use tokio_tungstenite::WebSocketStream;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::{self, http};
 
 use crate::ctx::{Ctx, until};
 
@@ -285,6 +289,56 @@ impl Session {
 			bail!("GET {path}: {status}");
 		}
 		Ok(text)
+	}
+
+	/// Whether `needle` arrives on an event stream that does not end by itself.
+	pub async fn first_events(&self, path: &str, needle: &str) -> Result<bool> {
+		let mut r = cli::client()
+			.get(format!("{}{path}", self.base))
+			.header("datastar-request", "true")
+			.header("cookie", &self.cookie)
+			.send()
+			.await
+			.with_context(|| format!("GET {path}"))?;
+		let status = r.status();
+		if !status.is_success() {
+			bail!("GET {path}: {status}");
+		}
+		let mut seen = String::new();
+		let read = async {
+			while let Some(chunk) = r.chunk().await? {
+				seen.push_str(&String::from_utf8_lossy(&chunk));
+				if seen.contains(needle) {
+					return Ok::<_, anyhow::Error>(true);
+				}
+			}
+			Ok(false)
+		};
+		tokio::time::timeout(std::time::Duration::from_secs(10), read)
+			.await
+			.unwrap_or(Ok(false))
+	}
+
+	/// The WebSocket a terminal page opens, as this session and from podkit's own origin.
+	pub async fn terminal(
+		&self,
+		path: &str,
+	) -> Result<WebSocketStream<TcpStream>, tungstenite::Error> {
+		let (_, authority) = self.base.split_once("://").unwrap_or(("", &self.base));
+		let authority = authority.trim_end_matches('/');
+		let mut request = format!("ws://{authority}{path}").into_client_request()?;
+		for (name, value) in [("cookie", &self.cookie), ("origin", &self.base)] {
+			request.headers_mut().insert(
+				name,
+				value
+					.parse()
+					.map_err(|e| tungstenite::Error::HttpFormat(http::Error::from(e)))?,
+			);
+		}
+		let stream = TcpStream::connect(authority).await?;
+		tokio_tungstenite::client_async(request, stream)
+			.await
+			.map(|(socket, _)| socket)
 	}
 
 	/// POST a form's signals to a page, as the page's own script does; the event stream that

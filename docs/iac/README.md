@@ -22,6 +22,16 @@ at it for completion and checking.
 
 ## Quick start
 
+With the command line (`podkit login` first):
+
+```sh
+podkit export --project shop -o podkit.toml
+podkit plan podkit.toml --project shop --secrets secrets.toml
+podkit apply podkit.toml --project shop --secrets secrets.toml   # --prune, --deploy
+```
+
+With the API:
+
 ```sh
 export PODKIT=http://127.0.0.1:8080
 export PK_TOKEN=pk_…                       # Settings → API tokens; `read` is enough to export and plan
@@ -269,7 +279,8 @@ Kept out of the first version, on purpose:
   file names. Manage them in their own pages.
 - **The automatic network of an environment**, which every environment gets.
 - **Database credentials**, which podkit generates.
-- A `podkit export | plan | apply` command line. The API above is what it would call.
+- **Data.** To move a project with its volumes, databases and secret values, use a
+  [bundle](bundles.md).
 
 ## Examples
 

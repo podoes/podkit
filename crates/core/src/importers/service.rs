@@ -179,6 +179,7 @@ fn take(
 		secrets: Secrets(secrets),
 		prune: true,
 		deploy: false,
+		reuse_networks: Vec::new(),
 	})
 }
 
@@ -230,6 +231,7 @@ pub async fn preview(
 			secrets: imported.secrets.clone(),
 			prune: true,
 			deploy: false,
+			reuse_networks: Vec::new(),
 		};
 		iac::import_plan(state, user, team, &input).await?
 	};

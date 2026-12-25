@@ -554,7 +554,7 @@ async fn quotas_model_tokens_count_per_month_and_cut_the_gateway_keys(db: PgPool
 	let server = ServerId(f.server);
 	f.limit(&[(QuotaKind::ModelTokens, Some(1000))]).await;
 	assert!(
-		service::keys_out_of_tokens(&f.db, server, now)
+		service::keys_out_of_tokens(&f.db, &[server.0], now)
 			.await
 			.unwrap()
 			.is_empty()
@@ -565,7 +565,7 @@ async fn quotas_model_tokens_count_per_month_and_cut_the_gateway_keys(db: PgPool
 
 	f.limit(&[(QuotaKind::ModelTokens, Some(600))]).await;
 	assert_eq!(
-		service::keys_out_of_tokens(&f.db, server, now)
+		service::keys_out_of_tokens(&f.db, &[server.0], now)
 			.await
 			.unwrap(),
 		vec!["hash-a".to_owned()]
@@ -858,11 +858,11 @@ async fn quotas_usage_exports_as_csv_and_the_export_is_audited(db: PgPool) {
 	let mut lines = csv.lines();
 	assert_eq!(
 		lines.next().unwrap(),
-		"time,cpu_seconds,memory_gb_hours,disk_gb_hours,gpu_hours,egress_bytes,model_tokens,build_minutes"
+		"time,cpu_seconds,memory_gb_hours,disk_gb_hours,gpu_hours,egress_bytes,model_tokens,build_minutes,sandbox_hours"
 	);
 	let row = lines.next().unwrap();
 	assert!(
-		row.ends_with(",120.5,0.0000,0.0000,0.0000,0,42,0.00"),
+		row.ends_with(",120.5,0.0000,0.0000,0.0000,0,42,0.00,0.0000"),
 		"{row}"
 	);
 	assert!(lines.next().is_none());

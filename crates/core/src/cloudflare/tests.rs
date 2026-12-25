@@ -232,6 +232,7 @@ fn fake_agent(state: &AppState, features: &[&str]) -> Arc<Agent> {
 		egress: None,
 		runtimes: Vec::new(),
 		default_runtime: None,
+		unfiltered_routes: Vec::new(),
 	};
 	let (puts, deletes, ensures, wiped, hung) = (
 		agent.clone(),
@@ -613,6 +614,7 @@ async fn a_podgate_server_is_refused_and_a_tunnel_the_agent_did_not_take_is_dele
 		egress: None,
 		runtimes: Vec::new(),
 		default_runtime: None,
+		unfiltered_routes: Vec::new(),
 	};
 	let broken = Router::new()
 		.route("/v1/health", get(move || async move { Json(health) }))
@@ -1331,4 +1333,23 @@ async fn an_account_whose_token_expired_takes_a_new_one_that_cloudflare_confirms
 	.await
 	.unwrap();
 	assert!(!diff.to_string().contains(API_TOKEN), "{diff}");
+}
+
+/// Two rows of one host are one agent, which runs one `cloudflared`: a second row's tunnel
+/// would take the first one's place.
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn a_host_with_a_tunnel_gets_no_second_one_through_another_row(db: PgPool) {
+	let r = Rig::new(db.clone()).await;
+	let account = r.account("prod").await;
+	assert_eq!(r.enable(account).await.0, StatusCode::OK);
+	let (_, bobs) = user_with_team(&r.app, "bob").await;
+	let other_row = server_id(&db, bobs).await;
+	sqlx::query("UPDATE server_tunnels SET server_id = $1")
+		.bind(other_row)
+		.execute(&db)
+		.await
+		.unwrap();
+	let (status, body) = r.enable(account).await;
+	assert_eq!(status, StatusCode::CONFLICT, "{body}");
+	assert_eq!(r.cf.tunnels.lock().unwrap().len(), 1);
 }

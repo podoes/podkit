@@ -5,7 +5,7 @@ use std::convert::Infallible;
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::{Path, Query, State, WebSocketUpgrade};
+use axum::extract::{DefaultBodyLimit, Path, Query, State, WebSocketUpgrade};
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
@@ -23,12 +23,57 @@ use serde::Deserialize;
 use tokio::sync::mpsc;
 use tracing::warn;
 
+use crate::host::{self, HostError};
 use crate::podman::{Podman, PodmanError, summary_name};
+use crate::sandbox::SandboxError;
 use crate::{Ctx, backup, deploy};
+use proto::host::{
+	HostAction, HostContainers, HostInspect, PruneRequest, Pruned, Reclaimable, ReclaimableRequest,
+};
+use proto::sandbox::{
+	SANDBOX_MAX_FILE, SANDBOX_PREFIX, SandboxAllow, SandboxBlocks, SandboxExec, SandboxExecResult,
+	SandboxFiles, SandboxSpec, SandboxState,
+};
 
 /// Events buffered between a job and the response body.
 const STREAM_CAPACITY: usize = 256;
 const DEFAULT_PREFIX: &str = "podkit-";
+
+/// The whole host, podkit's or not; see [`crate::host`].
+fn host_router() -> Router<Arc<Ctx>> {
+	Router::new()
+		.route("/v1/host/containers", get(host_list))
+		.route("/v1/host/containers/{id}", get(host_inspect))
+		.route("/v1/host/containers/{id}/logs", get(host_logs))
+		.route("/v1/host/containers/{id}/terminal", get(host_terminal))
+		.route("/v1/host/containers/{id}/{action}", post(host_action))
+		.route("/v1/host/reclaimable", post(host_reclaimable))
+		.route("/v1/host/prune", post(host_prune))
+}
+
+/// The sandboxes; see [`crate::sandbox`].
+fn sandbox_router() -> Router<Arc<Ctx>> {
+	Router::new()
+		.route("/v1/sandboxes", post(sandbox_create))
+		.route("/v1/sandbox-owners/{owner}", get(sandbox_owned))
+		.route(
+			"/v1/sandboxes/{name}",
+			get(sandbox_state).delete(sandbox_delete),
+		)
+		.route("/v1/sandboxes/{name}/exec", post(sandbox_exec))
+		.route("/v1/sandboxes/{name}/exec/stream", get(sandbox_stream))
+		.route(
+			"/v1/sandboxes/{name}/file",
+			get(sandbox_read)
+				.put(sandbox_write)
+				.layer(DefaultBodyLimit::max(SANDBOX_MAX_FILE)),
+		)
+		.route("/v1/sandboxes/{name}/files", get(sandbox_list))
+		.route(
+			"/v1/sandboxes/{name}/network",
+			get(sandbox_blocks).put(sandbox_allow),
+		)
+}
 
 /// Builds the router for all `/v1` routes.
 pub fn router(ctx: Arc<Ctx>) -> Router {
@@ -43,8 +88,11 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/logs/search", post(logs_search))
 		.route("/v1/logs/config", put(logs_config))
 		.route("/v1/logs/status", get(logs_status))
+		.route("/v1/requests/config", put(requests_config))
+		.route("/v1/requests/search", post(requests_search))
 		.route("/v1/deploy", post(deploy_route))
 		.route("/v1/containers", get(list_containers))
+		.merge(host_router())
 		.route("/v1/podgate/events", get(podgate_events))
 		.route("/v1/containers/{id}/start", post(start_container))
 		.route("/v1/containers/{id}/stop", post(stop_container))
@@ -52,7 +100,25 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/containers/{id}/exec", post(container_exec))
 		.route("/v1/containers/{id}/health", get(container_health))
 		.route("/v1/containers/{id}/pooler-auth", put(pooler_auth))
+		.route("/v1/containers/{id}/bucket", put(bucket_setup))
+		.route(
+			"/v1/containers/{id}/bucket-request",
+			post(bucket_request)
+				// The object in base64, and the request around it.
+				.layer(DefaultBodyLimit::max(
+					proto::bucket::MAX_OBJECT_BYTES * 4 / 3 + 64 * 1024,
+				)),
+		)
+		.route("/v1/database-upgrades", post(database_upgrade))
+		.route("/v1/database-upgrades/probe", post(database_upgrade_probe))
+		.route(
+			"/v1/database-upgrades/{database}",
+			get(database_upgrade_volumes).delete(database_upgrade_clear),
+		)
+		.route("/v1/containers/{id}/data", post(container_data))
 		.route("/v1/containers/{id}/terminal", get(container_terminal))
+		.merge(sandbox_router())
+		.route("/v1/containers/{id}/command", get(container_command))
 		.route("/v1/ingress/connections", get(ingress_connections))
 		.route("/v1/networks", get(list_networks).post(create_network))
 		.route(
@@ -85,6 +151,7 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/volume-backups/dump", post(volume_dump))
 		.route("/v1/volume-backups/upload", post(volume_upload))
 		.route("/v1/volume-backups/restore", post(volume_restore))
+		.merge(bundle_router())
 		.route("/v1/model-downloads", post(model_download_route))
 		.route("/v1/probes", post(probe_route))
 		.route("/v1/ingress/ensure", post(ensure_ingress))
@@ -108,6 +175,17 @@ pub fn router(ctx: Arc<Ctx>) -> Router {
 		.route("/v1/images/export", get(image_export))
 		.route("/v1/images/import", post(image_import))
 		.with_state(ctx)
+}
+
+fn bundle_router() -> Router<Arc<Ctx>> {
+	Router::new()
+		.route("/v1/bundle/measure", post(bundle_measure))
+		.route(
+			"/v1/bundle/file",
+			get(bundle_read).put(bundle_write).delete(bundle_delete),
+		)
+		.route("/v1/bundle/restore-volume", post(bundle_restore_volume))
+		.route("/v1/bundle/restore-database", post(bundle_restore_database))
 }
 
 async fn build_route(
@@ -207,9 +285,9 @@ async fn image_import(
 	Ok(Json(proto::ImageImported { image_id: id }))
 }
 
-struct ApiError {
-	status: StatusCode,
-	message: String,
+pub(crate) struct ApiError {
+	pub(crate) status: StatusCode,
+	pub(crate) message: String,
 }
 
 impl ApiError {
@@ -294,10 +372,11 @@ const HEALTH_PROBE: std::time::Duration = std::time::Duration::from_secs(3);
 
 async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 	let podman = ctx.podman();
-	let (version, host, egress) = tokio::join!(
+	let (version, host, egress, unfiltered) = tokio::join!(
 		tokio::time::timeout(HEALTH_PROBE, podman.version()),
 		tokio::time::timeout(HEALTH_PROBE, podman.host_facts()),
 		crate::egress::status(&podman),
+		tokio::time::timeout(HEALTH_PROBE, crate::ingress::unfiltered_routes(&podman)),
 	);
 	let podman_version = match version {
 		Ok(version) => version.map_err(|e| ApiError::podman("podman unreachable", &e))?,
@@ -330,17 +409,171 @@ async fn health(State(ctx): State<Arc<Ctx>>) -> Result<Json<Health>, ApiError> {
 			proto::FEATURE_DETACHED_PROXY_SWITCH.to_owned(),
 			proto::FEATURE_VOLUME_SOURCES.to_owned(),
 			proto::FEATURE_POOLER.to_owned(),
+			proto::data::FEATURE_DATA_VIEW.to_owned(),
 			proto::FEATURE_PREDEPLOY.to_owned(),
+			proto::FEATURE_SANDBOXES.to_owned(),
+			proto::FEATURE_SANDBOX_ALLOWLIST.to_owned(),
+			proto::FEATURE_DATABASE_UPGRADE.to_owned(),
+			proto::FEATURE_REQUEST_LOG.to_owned(),
+			proto::FEATURE_LOG_TEAMS.to_owned(),
+			proto::bundle::FEATURE_BUNDLE.to_owned(),
+			proto::host::FEATURE_HOST_CONTAINERS.to_owned(),
+			proto::FEATURE_TERMINAL_EXEC.to_owned(),
+			proto::bucket::FEATURE_BUCKETS.to_owned(),
 		],
 		rootless,
 		egress: Some(egress),
 		runtimes: crate::runtimes::started(),
 		default_runtime,
+		// Best effort, like the facts above.
+		unfiltered_routes: unfiltered.ok().and_then(Result::ok).unwrap_or_default(),
 	}))
 }
 
 async fn probe_source(Json(req): Json<proto::ProbeSourceRequest>) -> Result<StatusCode, ApiError> {
 	crate::sources::probe(&req.root).map_err(|m| ApiError::new(StatusCode::BAD_REQUEST, m))?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+impl From<SandboxError> for ApiError {
+	fn from(e: SandboxError) -> Self {
+		let status = match &e {
+			SandboxError::Invalid(_) => StatusCode::BAD_REQUEST,
+			SandboxError::NotFound(_) => StatusCode::NOT_FOUND,
+			SandboxError::NotRunning | SandboxError::Busy => StatusCode::CONFLICT,
+			SandboxError::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+			SandboxError::Failed(_) | SandboxError::Podman(_) => StatusCode::INTERNAL_SERVER_ERROR,
+		};
+		Self::new(status, e.to_string())
+	}
+}
+
+/// Creates and starts a sandbox. The work runs on even when the caller goes away, so a sandbox
+/// is never left half made.
+async fn sandbox_create(
+	State(ctx): State<Arc<Ctx>>,
+	Json(spec): Json<SandboxSpec>,
+) -> Result<StatusCode, ApiError> {
+	let podman = ctx.podman();
+	let data_dir = ctx.data_dir.clone();
+	tokio::spawn(async move { crate::sandbox::create(&podman, &data_dir, &spec).await })
+		.await
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+		.map_err(ApiError::from)?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+async fn sandbox_owned(
+	State(ctx): State<Arc<Ctx>>,
+	Path(owner): Path<String>,
+) -> Result<Json<Vec<String>>, ApiError> {
+	crate::sandbox::owned(&ctx.podman(), &owner)
+		.await
+		.map(Json)
+		.map_err(ApiError::from)
+}
+
+async fn sandbox_state(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+) -> Result<Json<SandboxState>, ApiError> {
+	crate::sandbox::state(&ctx.podman(), &name)
+		.await
+		.map(Json)
+		.map_err(ApiError::from)
+}
+
+async fn sandbox_delete(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+) -> Result<StatusCode, ApiError> {
+	crate::sandbox::delete(&ctx.podman(), &ctx.data_dir, &name)
+		.await
+		.map_err(ApiError::from)?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+async fn sandbox_exec(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	Json(request): Json<SandboxExec>,
+) -> Result<Json<SandboxExecResult>, ApiError> {
+	let podman = ctx.podman();
+	// Spawned so that the time limit is kept when the caller goes away.
+	tokio::spawn(async move { crate::sandbox::exec(&podman, &name, &request).await })
+		.await
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+		.map(Json)
+		.map_err(ApiError::from)
+}
+
+/// A command whose output comes as it is written; see [`crate::sandbox_stream`].
+async fn sandbox_stream(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	ws: WebSocketUpgrade,
+) -> Response {
+	let podman = ctx.podman();
+	ws.max_message_size(4 * proto::sandbox::SANDBOX_MAX_CMD)
+		.on_upgrade(move |socket| crate::sandbox_stream::serve(podman, name, socket))
+}
+
+#[derive(Debug, Deserialize)]
+struct PathQuery {
+	path: String,
+}
+
+async fn sandbox_read(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	Query(q): Query<PathQuery>,
+) -> Result<Vec<u8>, ApiError> {
+	crate::sandbox::read_file(&ctx.podman(), &name, &q.path)
+		.await
+		.map_err(ApiError::from)
+}
+
+async fn sandbox_write(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	Query(q): Query<PathQuery>,
+	content: Bytes,
+) -> Result<StatusCode, ApiError> {
+	crate::sandbox::write_file(&ctx.podman(), &name, &q.path, &content)
+		.await
+		.map_err(ApiError::from)?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+async fn sandbox_list(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	Query(q): Query<PathQuery>,
+) -> Result<Json<SandboxFiles>, ApiError> {
+	crate::sandbox::list_files(&ctx.podman(), &name, &q.path)
+		.await
+		.map(Json)
+		.map_err(ApiError::from)
+}
+
+async fn sandbox_blocks(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+) -> Result<Json<SandboxBlocks>, ApiError> {
+	crate::sandbox::blocks(&ctx.podman(), &name)
+		.await
+		.map(Json)
+		.map_err(ApiError::from)
+}
+
+async fn sandbox_allow(
+	State(ctx): State<Arc<Ctx>>,
+	Path(name): Path<String>,
+	Json(body): Json<SandboxAllow>,
+) -> Result<StatusCode, ApiError> {
+	crate::sandbox::set_allow(&ctx.data_dir, &name, &body.allow)
+		.await
+		.map_err(ApiError::from)?;
 	Ok(StatusCode::NO_CONTENT)
 }
 
@@ -534,6 +767,30 @@ async fn logs_config(
 
 async fn logs_status(State(ctx): State<Arc<Ctx>>) -> Json<proto::LogStatus> {
 	Json(crate::logstore::for_dir(&ctx.data_dir).status())
+}
+
+/// Which applications have a request log; see [`crate::requestlog`].
+async fn requests_config(
+	State(ctx): State<Arc<Ctx>>,
+	Json(config): Json<proto::requests::RequestLogConfig>,
+) -> Result<Json<proto::requests::RequestLogStatus>, ApiError> {
+	let store = crate::requestlog::for_dir(&ctx.data_dir);
+	tokio::task::spawn_blocking(move || store.set_config(config))
+		.await
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+		.map(Json)
+		.map_err(|e| ApiError::new(StatusCode::BAD_REQUEST, e.to_string()))
+}
+
+async fn requests_search(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::requests::RequestSearchRequest>,
+) -> Result<Json<proto::requests::RequestSearchResult>, ApiError> {
+	let store = crate::requestlog::for_dir(&ctx.data_dir);
+	tokio::task::spawn_blocking(move || store.search(&req))
+		.await
+		.map(Json)
+		.map_err(|e| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
 }
 
 async fn deploy_route(State(ctx): State<Arc<Ctx>>, Json(spec): Json<DeploySpec>) -> Response {
@@ -919,6 +1176,101 @@ struct TerminalQuery {
 	rows: Option<u16>,
 }
 
+impl From<HostError> for ApiError {
+	fn from(e: HostError) -> Self {
+		let status = match &e {
+			HostError::NotAnId => StatusCode::BAD_REQUEST,
+			HostError::NotFound => StatusCode::NOT_FOUND,
+			HostError::Managed => StatusCode::CONFLICT,
+			HostError::Podman(e) => return Self::podman("podman failed", e),
+		};
+		Self::new(status, e.to_string())
+	}
+}
+
+async fn host_list(State(ctx): State<Arc<Ctx>>) -> Result<Json<HostContainers>, ApiError> {
+	Ok(Json(host::list(&ctx.podman(), &host::host_of(&ctx)).await?))
+}
+
+#[derive(Deserialize)]
+struct RevealQuery {
+	#[serde(default)]
+	reveal: bool,
+}
+
+async fn host_inspect(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Query(query): Query<RevealQuery>,
+) -> Result<Json<HostInspect>, ApiError> {
+	Ok(Json(
+		host::inspect(&ctx.podman(), &host::host_of(&ctx), &id, query.reveal).await?,
+	))
+}
+
+async fn host_action(
+	State(ctx): State<Arc<Ctx>>,
+	Path((id, action)): Path<(String, String)>,
+) -> Result<StatusCode, ApiError> {
+	let action = HostAction::parse(&action)
+		.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "no such action"))?;
+	host::act(&ctx.podman(), &host::host_of(&ctx), &id, action).await?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+async fn host_logs(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Query(query): Query<LogsQuery>,
+) -> Result<Response, ApiError> {
+	let podman = ctx.podman();
+	host::unmanaged(&podman, &host::host_of(&ctx), &id).await?;
+	let follow = query.follow.unwrap_or(false);
+	Ok(ndjson(move |tx| {
+		stream_logs(podman, id, query.tail, follow, tx)
+	}))
+}
+
+async fn host_terminal(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Query(query): Query<TerminalQuery>,
+	ws: WebSocketUpgrade,
+) -> Result<Response, ApiError> {
+	let podman = ctx.podman();
+	host::unmanaged(&podman, &host::host_of(&ctx), &id).await?;
+	open_terminal(podman, &id, &query, ws).await
+}
+
+async fn host_reclaimable(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<ReclaimableRequest>,
+) -> Result<Json<Reclaimable>, ApiError> {
+	Ok(Json(
+		host::reclaimable(&ctx.podman(), &req.keep_images).await?,
+	))
+}
+
+async fn host_prune(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<PruneRequest>,
+) -> Result<Json<Pruned>, ApiError> {
+	Ok(Json(host::prune(&ctx.podman(), &req).await?))
+}
+
+async fn open_terminal(
+	podman: Podman,
+	id: &str,
+	query: &TerminalQuery,
+	ws: WebSocketUpgrade,
+) -> Result<Response, ApiError> {
+	let exec = crate::terminal::prepare(&podman, id)
+		.await
+		.map_err(|e| ApiError::podman("terminal failed", &e))?;
+	let size = crate::terminal::clamp_size(query.cols, query.rows);
+	Ok(ws.on_upgrade(move |socket| crate::terminal::serve(podman, exec, size, socket)))
+}
+
 /// An interactive shell in the container over a WebSocket (see [`crate::terminal`]). The
 /// exec is created before the upgrade, so a missing or stopped container is an ordinary
 /// 404 or 409 answer.
@@ -930,11 +1282,26 @@ async fn container_terminal(
 ) -> Result<Response, ApiError> {
 	check_ref(&id)?;
 	let podman = ctx.podman();
-	let exec = crate::terminal::prepare(&podman, &id)
-		.await
-		.map_err(|e| ApiError::podman("terminal failed", &e))?;
+	// A sandbox's shell, as its commands, needs the sandbox's network limits in force.
+	if id.starts_with(SANDBOX_PREFIX) {
+		crate::sandbox::ready(&podman, &id)
+			.await
+			.map_err(ApiError::from)?;
+	}
+	open_terminal(podman, &id, &query, ws).await
+}
+
+/// A command in the container over a WebSocket (see [`crate::terminal::serve_exec`]).
+async fn container_command(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Query(query): Query<TerminalQuery>,
+	ws: WebSocketUpgrade,
+) -> Result<Response, ApiError> {
+	check_ref(&id)?;
+	let podman = ctx.podman();
 	let size = crate::terminal::clamp_size(query.cols, query.rows);
-	Ok(ws.on_upgrade(move |socket| crate::terminal::serve(podman, exec, size, socket)))
+	Ok(ws.on_upgrade(move |socket| crate::terminal::serve_exec(podman, id, size, socket)))
 }
 
 async fn container_logs(
@@ -1035,19 +1402,69 @@ async fn delete_service(
 	Ok(StatusCode::NO_CONTENT)
 }
 
-async fn delete_volume(
+#[derive(serde::Deserialize)]
+pub(crate) struct DeleteVolumeQuery {
+	/// Answer `409` with [`proto::VOLUME_KEPT`] for a volume a database has served from.
+	pub(crate) unless: Option<crate::upgrade::Unless>,
+}
+
+fn record_failed(e: &std::io::Error) -> ApiError {
+	ApiError::new(
+		StatusCode::INTERNAL_SERVER_ERROR,
+		format!("the record of served volumes: {e}"),
+	)
+}
+
+pub(crate) async fn delete_volume(
 	State(ctx): State<Arc<Ctx>>,
 	Path(name): Path<String>,
+	Query(query): Query<DeleteVolumeQuery>,
 ) -> Result<StatusCode, ApiError> {
 	check_ref(&name)?;
-	match ctx.podman().remove_volume(&name).await {
-		Ok(()) => Ok(StatusCode::NO_CONTENT),
-		Err(e) if e.is_not_found() => Ok(StatusCode::NO_CONTENT),
-		Err(e) => Err(ApiError::podman(
-			&format!("removing volume {name} failed"),
-			&e,
-		)),
+	if let Some(unless) = query.unless
+		&& crate::upgrade::keeps(&ctx.data_dir, &name, unless)
+			.await
+			.map_err(|e| record_failed(&e))?
+	{
+		return Err(ApiError::new(StatusCode::CONFLICT, proto::VOLUME_KEPT));
 	}
+	match ctx.podman().remove_volume(&name).await {
+		Ok(()) => {}
+		Err(e) if e.is_not_found() => {}
+		Err(e) => {
+			return Err(ApiError::podman(
+				&format!("removing volume {name} failed"),
+				&e,
+			));
+		}
+	}
+	crate::upgrade::forget_served(&ctx.data_dir, &name)
+		.await
+		.map_err(|e| record_failed(&e))?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(serde::Deserialize)]
+struct VolumeQuery {
+	volume: String,
+}
+
+async fn database_upgrade_volumes(
+	State(ctx): State<Arc<Ctx>>,
+	Path(database): Path<i64>,
+	Query(query): Query<VolumeQuery>,
+) -> Result<Json<proto::DatabaseVolumes>, ApiError> {
+	check_ref(&query.volume)?;
+	Ok(Json(proto::DatabaseVolumes {
+		served: crate::upgrade::served(&ctx.data_dir, database)
+			.await
+			.map_err(|e| record_failed(&e))?,
+		exists: ctx
+			.podman()
+			.volume_exists(&query.volume)
+			.await
+			.map_err(|e| ApiError::podman("cannot look up the volume", &e))?,
+	}))
 }
 
 /// Runs [`crate::ingress::ensure`] on its own task: a caller that gives up (a dashboard served by
@@ -1330,6 +1747,34 @@ async fn pitr_relax(
 	ndjson(move |tx| crate::pitr::relax(ctx, req, tx))
 }
 
+async fn database_upgrade(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::UpgradeRunRequest>,
+) -> Response {
+	ndjson(move |tx| crate::upgrade::run(ctx, req, tx))
+}
+
+async fn database_upgrade_probe(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::UpgradeProbeRequest>,
+) -> Result<Json<proto::UpgradeProbe>, ApiError> {
+	check_ref(&req.container)?;
+	crate::upgrade::probe(&ctx, &req)
+		.await
+		.map(Json)
+		.map_err(|m| ApiError::new(StatusCode::CONFLICT, m))
+}
+
+async fn database_upgrade_clear(
+	State(ctx): State<Arc<Ctx>>,
+	Path(database): Path<i64>,
+) -> Result<StatusCode, ApiError> {
+	crate::upgrade::clear(&ctx.podman(), database)
+		.await
+		.map_err(|m| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, m))?;
+	Ok(StatusCode::NO_CONTENT)
+}
+
 async fn backup_drill(
 	State(ctx): State<Arc<Ctx>>,
 	Json(req): Json<proto::DrillRequest>,
@@ -1357,6 +1802,88 @@ async fn volume_restore(
 	Json(req): Json<VolumeRestoreRequest>,
 ) -> Response {
 	ndjson(move |tx| crate::volume_backup::restore(ctx, req, tx))
+}
+
+fn bundle_path(ctx: &Ctx, path: &str) -> Result<std::path::PathBuf, ApiError> {
+	crate::bundle::staged(ctx, path).map_err(|m| ApiError::new(StatusCode::BAD_REQUEST, m))
+}
+
+async fn bundle_measure(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::bundle::StagedPath>,
+) -> Result<Json<proto::bundle::StagedFile>, ApiError> {
+	let path = bundle_path(&ctx, &req.path)?;
+	crate::bundle::touch(&path);
+	// Made by this agent from its own volume or database: nothing to bound.
+	tokio::task::spawn_blocking(move || crate::bundle::measure(&path, u64::MAX))
+		.await
+		.map_err(std::io::Error::other)
+		.and_then(|r| r)
+		.map(Json)
+		.map_err(|e| {
+			ApiError::new(
+				StatusCode::INTERNAL_SERVER_ERROR,
+				format!("could not measure the file: {e}"),
+			)
+		})
+}
+
+async fn bundle_read(
+	State(ctx): State<Arc<Ctx>>,
+	Query(q): Query<proto::bundle::StagedPath>,
+) -> Result<Response, ApiError> {
+	let path = bundle_path(&ctx, &q.path)?;
+	crate::bundle::touch(&path);
+	let file = tokio::fs::File::open(path)
+		.await
+		.map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "no such file"))?;
+	Ok(Body::from_stream(tokio_util::io::ReaderStream::new(file)).into_response())
+}
+
+#[derive(Deserialize)]
+struct BundleWrite {
+	name: String,
+	size: u64,
+	raw_bytes: u64,
+}
+
+async fn bundle_write(
+	State(ctx): State<Arc<Ctx>>,
+	Query(q): Query<BundleWrite>,
+	body: Body,
+) -> Result<Json<proto::bundle::StagedFile>, ApiError> {
+	crate::bundle::receive(&ctx, &q.name, q.size, q.raw_bytes, body.into_data_stream())
+		.await
+		.map(Json)
+		.map_err(|m| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, m))
+}
+
+async fn bundle_delete(
+	State(ctx): State<Arc<Ctx>>,
+	Query(q): Query<proto::bundle::StagedPath>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+	let path = bundle_path(&ctx, &q.path)?;
+	match tokio::fs::remove_file(path).await {
+		Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(ApiError::new(
+			StatusCode::INTERNAL_SERVER_ERROR,
+			format!("could not remove the file: {e}"),
+		)),
+		_ => Ok(Json(serde_json::json!({}))),
+	}
+}
+
+async fn bundle_restore_volume(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::bundle::RestoreStagedVolume>,
+) -> Response {
+	ndjson(move |tx| crate::bundle::restore_volume(ctx, req, tx))
+}
+
+async fn bundle_restore_database(
+	State(ctx): State<Arc<Ctx>>,
+	Json(req): Json<proto::bundle::RestoreStagedDatabase>,
+) -> Response {
+	ndjson(move |tx| crate::bundle::restore_database(ctx, req, tx))
 }
 
 async fn gateway_config(
@@ -1471,10 +1998,20 @@ async fn pooler_auth(
 	Path(id): Path<String>,
 	Json(req): Json<proto::PoolerAuth>,
 ) -> Result<Json<proto::PoolerAuthResult>, ApiError> {
-	check_ref(&id)?;
+	let podman = database_container(&ctx, &id, "a pooler role is only made").await?;
+	crate::pooler::apply(podman.docker(), &id, &req)
+		.await
+		.map(Json)
+		.map_err(|message| ApiError::new(StatusCode::CONFLICT, message))
+}
+
+/// Podman, once `id` is known to be a database's container. `refusal` starts the answer to any
+/// other.
+async fn database_container(ctx: &Ctx, id: &str, refusal: &str) -> Result<Podman, ApiError> {
+	check_ref(id)?;
 	let podman = ctx.podman();
 	let info = podman
-		.inspect(&id)
+		.inspect(id)
 		.await
 		.map_err(|e| ApiError::podman("inspect failed", &e))?
 		.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, format!("container {id} not found")))?;
@@ -1485,10 +2022,80 @@ async fn pooler_auth(
 	if !is_database {
 		return Err(ApiError::new(
 			StatusCode::FORBIDDEN,
-			"a pooler role is only made in a database container",
+			format!("{refusal} in a database container"),
 		));
 	}
-	crate::pooler::apply(podman.docker(), &id, &req)
+	Ok(podman)
+}
+
+/// The bucket number of the bucket container `id`; anything else is refused.
+async fn bucket_container(
+	ctx: &Ctx,
+	id: &str,
+) -> Result<(Podman, i64, bollard::models::ContainerInspectResponse), ApiError> {
+	check_ref(id)?;
+	let podman = ctx.podman();
+	let info = podman
+		.inspect(id)
+		.await
+		.map_err(|e| ApiError::podman("inspect failed", &e))?
+		.ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, format!("container {id} not found")))?;
+	let bucket = info
+		.config
+		.as_ref()
+		.and_then(|c| c.labels.as_ref())
+		.and_then(|l| {
+			l.get("podkit.service")?
+				.strip_prefix("bucket-")?
+				.parse()
+				.ok()
+		})
+		.ok_or_else(|| {
+			ApiError::new(StatusCode::FORBIDDEN, "not a bucket's container".to_owned())
+		})?;
+	Ok((podman, bucket, info))
+}
+
+async fn bucket_setup(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Json(req): Json<proto::bucket::BucketSetup>,
+) -> Result<Json<proto::bucket::BucketState>, ApiError> {
+	let (podman, ..) = bucket_container(&ctx, &id).await?;
+	crate::bucket::apply(podman.docker(), &id, &req)
+		.await
+		.map(Json)
+		.map_err(|message| ApiError::new(StatusCode::CONFLICT, message))
+}
+
+async fn bucket_request(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Json(req): Json<proto::bucket::BucketRequest>,
+) -> Result<Json<proto::bucket::BucketResponse>, ApiError> {
+	let (podman, bucket, info) = bucket_container(&ctx, &id).await?;
+	crate::bucket::validate(&proto::bucket::host(bucket), &req)
+		.map_err(|message| ApiError::new(StatusCode::BAD_REQUEST, message))?;
+	let network = crate::networks::probe_network(
+		info.network_settings
+			.as_ref()
+			.and_then(|n| n.networks.as_ref())
+			.map(|n| n.keys().map(String::as_str).collect())
+			.unwrap_or_default(),
+	);
+	crate::bucket::request(&podman, &ctx.data_dir, &network, &req)
+		.await
+		.map(Json)
+		.map_err(|message| ApiError::new(StatusCode::CONFLICT, message))
+}
+
+async fn container_data(
+	State(ctx): State<Arc<Ctx>>,
+	Path(id): Path<String>,
+	Json(req): Json<proto::data::DataRequest>,
+) -> Result<Json<proto::data::DataResult>, ApiError> {
+	let podman = database_container(&ctx, &id, "statements are only run").await?;
+	crate::data::run(podman.docker(), &id, &req)
 		.await
 		.map(Json)
 		.map_err(|message| ApiError::new(StatusCode::CONFLICT, message))
@@ -1834,6 +2441,9 @@ mod ingress_setup_tests {
 			let (now, most) = (seen_now.clone(), seen_most.clone());
 			async move {
 				let path = uri.path();
+				if path.ends_with("/containers/json") {
+					return (StatusCode::OK, "[]".to_owned());
+				}
 				if method == Method::DELETE && path.ends_with("/podkit-podgate-provider") {
 					let at_once = now.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
 					most.fetch_max(at_once, std::sync::atomic::Ordering::SeqCst);
@@ -1927,6 +2537,9 @@ mod ingress_setup_tests {
 				if method == Method::POST && path.ends_with("/networks/create") {
 					return (StatusCode::OK, r#"{"Id":"n","Warning":""}"#.to_owned());
 				}
+				if path.ends_with("/containers/json") {
+					return (StatusCode::OK, "[]".to_owned());
+				}
 				if path.contains("/images/") && path.ends_with("/json") {
 					return (StatusCode::OK, r#"{"Id":"sha256:0"}"#.to_owned());
 				}
@@ -1970,6 +2583,9 @@ mod ingress_setup_tests {
 			let gate = seen.clone();
 			async move {
 				let path = uri.path();
+				if path.ends_with("/containers/json") {
+					return (StatusCode::OK, "[]".to_owned());
+				}
 				if method == Method::DELETE && path.ends_with("/podkit-podgate-provider") {
 					gate.removing.notify_one();
 					gate.release.notified().await;

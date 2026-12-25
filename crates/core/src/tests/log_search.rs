@@ -2,7 +2,7 @@
 //! The store is the agent's own (`agent::logstore`), so a search here runs the real query engine;
 //! only Podman and the collector are left out.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use agent::logstore::LogStore;
@@ -26,15 +26,18 @@ pub struct Seen {
 pub struct StubAgent {
 	pub store: Arc<LogStore>,
 	pub seen: Arc<Seen>,
-	/// What `/v1/logs/status` says was dropped on the way to the backend.
-	pub dropped: Arc<AtomicU64>,
+	/// What `/v1/logs/status` says was dropped on the way to the backend, by team.
+	pub dropped: Arc<Mutex<BTreeMap<i64, u64>>>,
+	/// What `/v1/health` names: the current agent's unless a test takes one away.
+	pub features: Arc<Mutex<Vec<String>>>,
 }
 
 #[derive(Clone)]
 struct Shared {
 	store: Arc<LogStore>,
 	seen: Arc<Seen>,
-	dropped: Arc<AtomicU64>,
+	dropped: Arc<Mutex<BTreeMap<i64, u64>>>,
+	features: Arc<Mutex<Vec<String>>>,
 }
 
 async fn search(
@@ -62,9 +65,19 @@ pub fn stub_agent(state: &AppState) -> StubAgent {
 	let shared = Shared {
 		store: Arc::new(LogStore::open(&dir)),
 		seen: Arc::new(Seen::default()),
-		dropped: Arc::new(AtomicU64::new(0)),
+		dropped: Arc::default(),
+		features: Arc::new(Mutex::new(vec![proto::FEATURE_LOG_TEAMS.to_owned()])),
 	};
 	let app = Router::new()
+		.route(
+			"/v1/health",
+			get(|State(a): State<Shared>| async move {
+				let features = a.features.lock().unwrap_or_else(PoisonError::into_inner);
+				Json(serde_json::json!({
+					"version": "0.2.0", "podman_version": "5", "features": *features,
+				}))
+			}),
+		)
 		.route("/v1/logs/search", post(search))
 		.route(
 			"/v1/logs/config",
@@ -82,8 +95,10 @@ pub fn stub_agent(state: &AppState) -> StubAgent {
 		.route(
 			"/v1/logs/status",
 			get(|State(a): State<Shared>| async move {
+				let dropped = a.dropped.lock().unwrap_or_else(PoisonError::into_inner);
 				Json(LogStatus {
-					export_dropped: a.dropped.load(Ordering::Relaxed),
+					export_dropped: dropped.values().sum(),
+					dropped_by_team: dropped.clone(),
 					..LogStatus::default()
 				})
 			}),
@@ -95,6 +110,7 @@ pub fn stub_agent(state: &AppState) -> StubAgent {
 		store: shared.store,
 		seen: shared.seen,
 		dropped: shared.dropped,
+		features: shared.features,
 	}
 }
 

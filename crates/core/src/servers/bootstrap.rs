@@ -200,6 +200,16 @@ async fn note(log: &mut JobLog, line: &str) {
 
 // --- the firewall helper (opt-in, root) ----------------------------------------------------
 
+/// The opt-in is part of the host's one rule set, whichever of its rows bootstraps.
+async fn wants_firewall_helper(db: &sqlx::PgPool, server: ServerId) -> bool {
+	let Ok(kept) = crate::firewall::keeper(db, server).await else {
+		return false;
+	};
+	crate::firewall::settings(db, kept.row)
+		.await
+		.is_ok_and(|s| s.install_helper)
+}
+
 /// Where the helper's binary lives: root-owned, so no one who owns the agent can swap it.
 const HELPER_DIR: &str = "/usr/local/lib/podkit";
 
@@ -394,10 +404,7 @@ pub async fn run(
 		Err(why) => note(log, &format!("DNS providers were not sent: {why}")).await,
 	}
 	// Opt-in: the root helper of the server firewall. Its failure leaves the agent running.
-	if crate::firewall::settings(&state.db, server.id)
-		.await
-		.is_ok_and(|s| s.install_helper)
-	{
+	if wants_firewall_helper(&state.db, server.id).await {
 		match install_helper(state, cancel, log, &target, &probe.arch, root).await {
 			Ok(()) => {}
 			Err(JobFailure::Cancelled) => return Err(JobFailure::Cancelled),

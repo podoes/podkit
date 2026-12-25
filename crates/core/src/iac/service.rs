@@ -16,7 +16,7 @@ use super::snapshot::{self, Lookup};
 use crate::audit::{self, Diff};
 use crate::auth::permission::{Action as Do, Resource, authorize};
 use crate::error::{AppResult, ServerError};
-use crate::ids::{ProjectId, TeamId, UserId};
+use crate::ids::{NetworkId, ProjectId, TeamId, UserId};
 use crate::projects::Project;
 use crate::scope;
 use crate::state::AppState;
@@ -29,6 +29,9 @@ pub struct Input {
 	pub prune: bool,
 	/// Apply only: deploy what was created or changed.
 	pub deploy: bool,
+	/// Networks of the project that have no member yet. A snapshot finds a network by its
+	/// members, so a resumed bundle import names the ones it made before it stopped.
+	pub reuse_networks: Vec<NetworkId>,
 }
 
 /// An apply that ran: the plan it followed and what happened.
@@ -43,7 +46,7 @@ fn bad(e: impl std::fmt::Display) -> ServerError {
 }
 
 /// Authorizes reading everything a file describes.
-async fn authorize_reads(state: &AppState, user: UserId, team: TeamId) -> AppResult<()> {
+pub(crate) async fn authorize_reads(state: &AppState, user: UserId, team: TeamId) -> AppResult<()> {
 	for resource in [
 		Resource::Project,
 		Resource::Application,
@@ -113,7 +116,29 @@ async fn prepare(
 	let mut desired = single(doc::parse(&input.text).map_err(bad)?)?;
 	fill_limits(state, team, &mut desired).await?;
 	let lookup = Lookup::load(state, user, team).await?;
-	let snapshot = snapshot::read(state, &project, &lookup).await?;
+	let mut snapshot = snapshot::read(state, &project, &lookup).await?;
+	for &id in &input.reuse_networks {
+		let Some(network) = crate::networks::find(&state.db, team, id).await? else {
+			continue;
+		};
+		let Some((server, _)) = lookup
+			.servers
+			.iter()
+			.find(|(_, s)| **s == network.server_id)
+		else {
+			continue;
+		};
+		let key = format!("{server}/{}", network.name);
+		if let std::collections::btree_map::Entry::Vacant(slot) = snapshot.ids.networks.entry(key) {
+			slot.insert(id);
+			snapshot.doc.networks.push(doc::NetworkDoc {
+				name: network.name,
+				server: server.clone(),
+				internal: network.internal,
+				members: Vec::new(),
+			});
+		}
+	}
 	let plan = compare(
 		&snapshot,
 		&desired,
@@ -253,7 +278,7 @@ fn needed(plan: &Plan, deploy: bool) -> Vec<(Do, Resource)> {
 	list
 }
 
-async fn authorize_plan(
+pub(crate) async fn authorize_plan(
 	state: &AppState,
 	user: UserId,
 	team: TeamId,
@@ -354,6 +379,7 @@ pub fn plan_of_new(slug: &str, desired: &ProjectDoc, lookup: &Lookup, secrets: S
 		secrets,
 		prune: true,
 		deploy: false,
+		reuse_networks: Vec::new(),
 	};
 	compare_docs(
 		&fresh_project(&desired.name),
@@ -509,6 +535,7 @@ pub async fn import_apply(
 				secrets: input.secrets.clone(),
 				prune: true,
 				deploy: input.deploy,
+				reuse_networks: Vec::new(),
 			};
 			match apply(state, user, team, made.id, &sub).await? {
 				Outcome::Done(applied) => {

@@ -28,6 +28,7 @@ skips=(
 )
 # Runnable once the workflow has set up what they need; without it they are skipped by name.
 command -v nixpacks >/dev/null || skips+=(nixpacks_output_builds_and_runs_via_podman)
+[ -n "${PODKIT_PRUNE_PODMAN_SOCKET:-}" ] || skips+=(a_prune_removes_what_was_previewed_and_is_still_unused)
 [ -n "${PODKIT_COMPOSE_CORPUS:-}" ] || skips+=(every_fully_supported_template_translates)
 [ -n "${PODKIT_LIVE_GGUF:-}" ] || skips+=(live_llama_cpu_serves_v1_models_on_the_podkit_network)
 # runs the helper in alpine with nft from /nix/store, and needs a static helper to run in alpine

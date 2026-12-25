@@ -27,8 +27,11 @@ deleted, and `No outbound` creates it without access to the outside.
 
 ## Cleanup of deleted environments
 
-A Podman network `podkit-env-<id>` belongs to an environment. When no environment
-has that id any more, the network is an orphan and podkit removes it:
+A Podman network `podkit-env-<id>` belongs to an environment. When podkit recorded the
+network and no environment has that id any more, the network is an orphan and podkit removes
+it. A network this database never had is left alone, so two podkit installations can share
+an agent. Networks of environments deleted before this release are not recorded: remove them
+with `podman network rm`.
 
 - Deleting an environment, a project or a team starts the removal on each server that
   held one of its networks. It runs in the background, so the delete answers first.
@@ -36,7 +39,7 @@ has that id any more, the network is an orphan and podkit removes it:
   server), so the removal runs once per agent.
 - Once an hour podkit does the same on every server, and once when it starts. Each
   sweep tries three times, 20 seconds apart, when no agent answers. This clears
-  networks left by an older version and by a delete made while the agent was down.
+  networks left by a delete made while the agent was down.
 - Removing a network takes Traefik (or podgate) off it, and that resets the
   connections open through a rootless proxy. So the removal waits until the proxy has
   no open connection, checking every 15 seconds, and goes ahead after 5 minutes

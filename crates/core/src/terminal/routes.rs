@@ -44,9 +44,12 @@ struct OpenQuery {
 	project: Option<ProjectId>,
 	cols: Option<u16>,
 	rows: Option<u16>,
+	/// Run a command the first frame names, not a shell.
+	#[serde(default)]
+	exec: bool,
 }
 
-/// Who is on the other end: a session cookie, or an API token (which needs `root`, checked
+/// Who is on the other end: a session cookie, or an API token (which needs `exec`, checked
 /// by [`service::prepare`]).
 async fn caller(s: &AppState, token: AppResult<SessionToken>) -> AppResult<Caller> {
 	let SessionToken(token) = token.map_err(|_| ServerError::InvalidToken)?;
@@ -79,10 +82,10 @@ async fn open(
 		let caller = caller(&s, token).await?;
 		// A path nobody could have a terminal at is the same 404 as one that is not theirs.
 		let subject = Subject::parse(&resource).ok_or(ServerError::NotFound)?;
-		let (Some(team), Some(project)) = (q.team, q.project) else {
+		let Some(team) = q.team else {
 			return Err(ServerError::NotFound);
 		};
-		let prepared = service::prepare(&s, &caller, team, project, &subject).await?;
+		let prepared = service::prepare(&s, &caller, team, q.project, &subject).await?;
 		Ok(prepared)
 	}
 	.await;
@@ -95,8 +98,8 @@ async fn open(
 		Err(rejection) => return rejection.into_response(),
 	};
 	let (cols, rows) = (q.cols.unwrap_or(80), q.rows.unwrap_or(24));
-	let who = prepared.who();
-	let (session, agent) = match service::open(&s, prepared, cols, rows).await {
+	let (who, needs) = (prepared.who(), prepared.needs());
+	let (session, agent) = match service::open(&s, prepared, cols, rows, q.exec).await {
 		Ok(opened) => opened,
 		Err(e) => return e.into_response(),
 	};
@@ -106,7 +109,7 @@ async fn open(
 		let ended = async {
 			// `caller` answered, so there is a credential.
 			if let Some(token) = &raw {
-				access::ended(&s, token, who).await;
+				access::ended(&s, token, who, &needs).await;
 			}
 		};
 		let outcome = run(socket, agent.socket, options, ended).await;
@@ -256,7 +259,8 @@ mod access_tests {
 
 	use sqlx::PgPool;
 
-	use crate::auth::access;
+	use crate::auth::access::{self, Need};
+	use crate::auth::permission::{Action, Resource};
 	use crate::ids::{TeamId, UserId};
 	use crate::tests::{app, db_test, join_by_invite, signup, state, user_id, user_with_team};
 
@@ -275,8 +279,10 @@ mod access_tests {
 		let who = (bob_id, TeamId(team));
 		let mut s = state(db.clone());
 		s.access_recheck = Duration::from_millis(40);
+		// Holds for every member, so only leaving the team can take it away.
+		let needs = [Need::Role(Action::Read, Resource::Project)];
 
-		let stays = access::ended(&s, &bob, who);
+		let stays = access::ended(&s, &bob, who, &needs);
 		assert!(
 			tokio::time::timeout(Duration::from_millis(300), stays)
 				.await
@@ -287,7 +293,7 @@ mod access_tests {
 		crate::members::service::remove(&db, alice_id, TeamId(team), bob_id)
 			.await
 			.unwrap();
-		tokio::time::timeout(Duration::from_secs(5), access::ended(&s, &bob, who))
+		tokio::time::timeout(Duration::from_secs(5), access::ended(&s, &bob, who, &needs))
 			.await
 			.expect("the terminal outlived the person's membership");
 	}

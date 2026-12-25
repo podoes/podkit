@@ -59,6 +59,7 @@ fn parts(status: ResourceStatus) -> (&'static str, Tone, bool) {
 		ResourceStatus::Database(s) => (s.label(), s.tone(), s.in_flight()),
 		ResourceStatus::Model(s) => (s.label(), s.tone(), s.in_flight()),
 		ResourceStatus::Stack(s) => (s.label(), s.tone(), s.in_flight()),
+		ResourceStatus::Bucket(s) => (s.label(), s.tone(), s.in_flight()),
 		// No run status: nothing draws it.
 		ResourceStatus::Volume | ResourceStatus::External => ("", Tone::Neutral, false),
 		ResourceStatus::Domain(cert) => match cert {

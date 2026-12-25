@@ -112,7 +112,7 @@ async fn a_preview_copying_an_application_and_the_delete_of_its_server_do_not_de
 	assert_eq!(status, StatusCode::CONFLICT, "{body}");
 	assert_eq!(
 		body["error"],
-		"This server still runs applications or databases. Remove them first."
+		"This server still runs applications, databases or storage buckets. Remove them first."
 	);
 	let applications: i64 =
 		sqlx::query_scalar("SELECT COUNT(*) FROM applications WHERE server_id = $1")
@@ -126,12 +126,14 @@ async fn a_preview_copying_an_application_and_the_delete_of_its_server_do_not_de
 /// Every table with a foreign key to `servers`, and what a delete of the server does with its
 /// rows. A table that is not here has not been read for its lock order against
 /// `servers::service::remove`: read it (the table is in `verification/README.md`), then add it.
-const SERVER_TABLES: [(&str, &str); 28] = [
+const SERVER_TABLES: [(&str, &str); 31] = [
 	("app_build_settings", "SET NULL"),
 	("application_moves", "SET NULL"),
 	("applications", "RESTRICT"),
 	("applications", "SET NULL"),
+	("buckets", "RESTRICT"),
 	("build_settings", "SET NULL"),
+	("bundle_stopped", "CASCADE"),
 	("control_plane_backup_settings", "SET NULL"),
 	("cron_tasks", "CASCADE"),
 	("databases", "RESTRICT"),
@@ -143,6 +145,7 @@ const SERVER_TABLES: [(&str, &str); 28] = [
 	("model_files", "RESTRICT"),
 	("models", "RESTRICT"),
 	("networks", "CASCADE"),
+	("sandboxes", "CASCADE"),
 	("server_build_settings", "CASCADE"),
 	("server_drains", "CASCADE"),
 	("server_drains", "SET NULL"),

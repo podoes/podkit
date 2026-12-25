@@ -114,10 +114,14 @@ pub enum EventKind {
 	/// The WAL of a point-in-time database is piling up in its spool instead of reaching the
 	/// backup target.
 	PitrArchiveBehind,
+	/// A database runs its new major version.
+	DatabaseUpgradeSucceeded,
+	/// A database's version upgrade failed and the old version still runs.
+	DatabaseUpgradeFailed,
 }
 
 impl EventKind {
-	pub const ALL: [Self; 32] = [
+	pub const ALL: [Self; 34] = [
 		Self::DeploySucceeded,
 		Self::DeployFailed,
 		Self::Rollback,
@@ -150,6 +154,8 @@ impl EventKind {
 		Self::SignInLocked,
 		Self::RestoreDrillFailed,
 		Self::PitrArchiveBehind,
+		Self::DatabaseUpgradeSucceeded,
+		Self::DatabaseUpgradeFailed,
 	];
 
 	pub fn as_str(self) -> &'static str {
@@ -186,6 +192,8 @@ impl EventKind {
 			Self::SignInLocked => "sign_in_locked",
 			Self::RestoreDrillFailed => "restore_drill_failed",
 			Self::PitrArchiveBehind => "pitr_archive_behind",
+			Self::DatabaseUpgradeSucceeded => "database_upgrade_succeeded",
+			Self::DatabaseUpgradeFailed => "database_upgrade_failed",
 		}
 	}
 
@@ -227,15 +235,20 @@ impl EventKind {
 			Self::SignInLocked => "Sign-in locked",
 			Self::RestoreDrillFailed => "Restore drill failed",
 			Self::PitrArchiveBehind => "WAL archive behind",
+			Self::DatabaseUpgradeSucceeded => "Database upgraded",
+			Self::DatabaseUpgradeFailed => "Database upgrade failed",
 		}
 	}
 
 	/// The heading its checkbox sits under.
 	pub fn group(self) -> &'static str {
 		match self {
-			Self::DeploySucceeded | Self::DeployFailed | Self::Rollback | Self::PreviewFailed => {
-				"Deploys"
-			}
+			Self::DeploySucceeded
+			| Self::DeployFailed
+			| Self::Rollback
+			| Self::PreviewFailed
+			| Self::DatabaseUpgradeSucceeded
+			| Self::DatabaseUpgradeFailed => "Deploys",
 			Self::ServerUnreachable
 			| Self::ServerRecovered
 			| Self::ServerHealthHeld
@@ -268,7 +281,8 @@ impl EventKind {
 			| Self::ServerRecovered
 			| Self::CronRecovered
 			| Self::UptimeUp
-			| Self::MetricRecovered => Severity::Info,
+			| Self::MetricRecovered
+			| Self::DatabaseUpgradeSucceeded => Severity::Info,
 			Self::DeployFailed
 			| Self::Rollback
 			| Self::BackupFailed
@@ -289,7 +303,8 @@ impl EventKind {
 			| Self::ImportFailed
 			| Self::QuotaWarning
 			| Self::QuotaExceeded
-			| Self::SignInLocked => Severity::Warning,
+			| Self::SignInLocked
+			| Self::DatabaseUpgradeFailed => Severity::Warning,
 			Self::ServerUnreachable
 			| Self::ServerDown
 			| Self::Vulnerability

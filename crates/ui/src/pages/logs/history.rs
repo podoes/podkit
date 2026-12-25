@@ -26,7 +26,8 @@ use crate::extract::TeamCtx;
 use crate::live::{Chunk, StoredLine, error_line, stored_log};
 use crate::{error, sse};
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
+use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::{AppResult, ServerError};
 use podkit_core::ids::{TeamId, UserId};
 use podkit_core::log_search::levels_for;
@@ -511,7 +512,13 @@ pub async fn stream(
 	stored_log(
 		chunks,
 		LOG_ID,
-		StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+		StreamAccess::watch(
+			&s,
+			token,
+			ctx.user.id,
+			ctx.team.id,
+			Need::Role(Action::Read, Resource::Logs),
+		),
 	)
 }
 

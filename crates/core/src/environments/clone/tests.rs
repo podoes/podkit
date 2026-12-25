@@ -1190,6 +1190,7 @@ async fn clone_env_migration_down_removes_the_table(db: PgPool) {
 #[test]
 fn clone_env_plan_of_an_empty_environment_is_just_the_environment() {
 	let snap = plan::Snapshot {
+		buckets: Vec::new(),
 		external: Vec::new(),
 		environment: crate::environments::Environment {
 			id: EnvironmentId(1),
@@ -1387,6 +1388,7 @@ async fn followups_clone_needs_the_cron_permissions_for_a_source_that_has_tasks(
 
 fn empty_snapshot(f: &Fx) -> plan::Snapshot {
 	plan::Snapshot {
+		buckets: Vec::new(),
 		external: Vec::new(),
 		environment: crate::environments::Environment {
 			id: f.source,

@@ -325,13 +325,16 @@ fn kind<S: serde::Serializer>(kind: &ResourceKind, s: S) -> Result<S::Ok, S::Err
 	s.serialize_str(kind.slug())
 }
 
-/// What the variables `(name, value)` read from external resources.
-pub(crate) fn reads<'a>(vars: impl IntoIterator<Item = (&'a str, &'a str)>) -> Vec<Read> {
+/// What the variables `(name, value)` read from the resources of `scope`.
+pub(crate) fn reads<'a>(
+	scope: RefScope,
+	vars: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Vec<Read> {
 	vars.into_iter()
 		.flat_map(|(name, value)| {
 			resolve::refs(value)
 				.into_iter()
-				.filter(|r| r.scope == RefScope::Ext)
+				.filter(|r| r.scope == scope)
 				.map(move |r| Read {
 					name: name.to_owned(),
 					resource: r.name.to_owned(),
@@ -341,10 +344,11 @@ pub(crate) fn reads<'a>(vars: impl IntoIterator<Item = (&'a str, &'a str)>) -> V
 		.collect()
 }
 
-/// Every application and stack of `environment` that reads from an external resource.
+/// Every application and stack of `environment` that reads from a resource of `scope`.
 pub(crate) async fn consumers(
 	s: &AppState,
 	environment: EnvironmentId,
+	scope: RefScope,
 ) -> Result<Vec<Consumer>, sqlx::Error> {
 	let rows: Vec<(i64, String, String, Vec<u8>)> = sqlx::query_as(
 		"SELECT a.id, a.name::TEXT, v.key::TEXT, v.value FROM env_vars v
@@ -359,7 +363,7 @@ pub(crate) async fn consumers(
 		let Ok(value) = s.secrets.decrypt(&sealed) else {
 			continue;
 		};
-		let found = reads([(key.as_str(), value.as_str())]);
+		let found = reads(scope, [(key.as_str(), value.as_str())]);
 		if found.is_empty() {
 			continue;
 		}
@@ -375,7 +379,7 @@ pub(crate) async fn consumers(
 	}
 	for stack in crate::stacks::list_by_environment(&s.db, environment).await? {
 		let env = crate::stacks::decrypt_env(&s.secrets, &stack).unwrap_or_default();
-		let found = reads(env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+		let found = reads(scope, env.iter().map(|(k, v)| (k.as_str(), v.as_str())));
 		if !found.is_empty() {
 			out.push(Consumer {
 				kind: ResourceKind::Stack,

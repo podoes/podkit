@@ -143,7 +143,7 @@ async fn iac_ui_the_project_page_exports_a_file_without_secrets(db: PgPool) {
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
-async fn iac_ui_the_export_page_offers_the_file_and_marks_bundles_as_later(db: PgPool) {
+async fn iac_ui_the_export_page_offers_the_file_the_bundle_and_the_import_command(db: PgPool) {
 	let w = World::new(db, "alice").await;
 	let (s, _, body) = get_html(&w.app, &w.page("/bundle"), Some(&w.cookie)).await;
 	assert_eq!(s, StatusCode::OK);
@@ -151,10 +151,9 @@ async fn iac_ui_the_export_page_offers_the_file_and_marks_bundles_as_later(db: P
 	assert_eq!(main.matches("<h1").count(), 1);
 	assert_contains(main, "Download podkit.toml");
 	assert_contains(main, "iac/export");
-	assert_contains(main, "Coming later");
-	// Nothing on the page can send a bundle or a passphrase anywhere.
-	assert_not_contains(main, "<form");
-	assert_contains(main, "class=\"ui-later-set\" id=\"bundle-export\" disabled");
+	assert_contains(main, "Export bundle");
+	assert_contains(main, "podkit project import shop.podkit");
+	assert_not_contains(main, "Coming later");
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]

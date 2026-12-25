@@ -19,6 +19,9 @@
 //! - **Nothing to learn from a refusal.** Every refusal is the same [`Denied`], whether the
 //!   address is forbidden or the name does not resolve, so the message is no probe.
 
+pub mod allow;
+pub mod scrub;
+
 use std::future::Future;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};

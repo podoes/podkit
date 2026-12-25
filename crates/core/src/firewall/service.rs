@@ -6,14 +6,16 @@ use podkit_firewall::protocol::{PreviewInfo, Request, Response, StatusInfo};
 use sqlx::PgPool;
 
 use super::{
-	MAX_RULES, NewRule, Rule, RuleInput, Settings, add_rule, delete_rule, parse_ssh_sources,
-	policy, rule_count, rules, set_enabled, set_install_helper, set_ssh_sources, settings,
+	Keeper, MAX_RULES, NewRule, Rule, RuleInput, Settings, add_rule, delete_rule, keeper,
+	parse_ssh_sources, policy, rule_count, rules, set_enabled, set_install_helper, set_ssh_sources,
+	settings,
 };
 use crate::agents::AgentClient;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{FirewallRuleId, ServerId, TeamId, UserId};
+use crate::quotas::service::is_instance_admin;
 use crate::scope;
 use crate::servers::Server;
 use crate::state::AppState;
@@ -46,6 +48,8 @@ pub struct View {
 	pub helper: Helper,
 	pub settings: Settings,
 	pub rules: Vec<Rule>,
+	/// Why this viewer may not change the firewall of the machine, whatever their role.
+	pub read_only: Option<&'static str>,
 }
 
 /// How an apply ended.
@@ -89,6 +93,8 @@ pub async fn get(
 ) -> AppResult<View> {
 	authorize(&state.db, user, team, Action::Read, Resource::Server).await?;
 	let server = scope::server(&state.db, team, server).await?;
+	let kept = keeper(&state.db, server.id).await?;
+	let read_only = read_only(&state.db, user, team, &server, kept).await?;
 	let helper = match client(state, &server).await {
 		Err(_) => Helper::Unreachable("podkit cannot reach the agent of this server".to_owned()),
 		Ok(c) => match c.firewall(&Request::Status).await {
@@ -104,21 +110,47 @@ pub async fn get(
 		},
 	};
 	Ok(View {
-		settings: settings(&state.db, server.id).await?,
-		rules: rules(&state.db, server.id).await?,
+		settings: settings(&state.db, kept.row).await?,
+		rules: rules(&state.db, kept.row).await?,
+		read_only,
 		helper,
 		server,
 	})
 }
 
+/// A machine has one firewall: see [`super`] for who owns it.
+async fn read_only(
+	db: &PgPool,
+	user: UserId,
+	team: TeamId,
+	server: &Server,
+	kept: Keeper,
+) -> AppResult<Option<&'static str>> {
+	Ok(if server.is_local {
+		(!is_instance_admin(db, user).await?).then_some(
+			"This is the podkit host, one machine for every team: only the instance administrator changes its firewall.",
+		)
+	} else {
+		(kept.team != team).then_some(
+			"Another team added this server first and controls its firewall, as one machine has one set of rules.",
+		)
+	})
+}
+
+/// The server to change, and the row that holds the rule set of its host.
 async fn target_server(
 	db: &PgPool,
 	user: UserId,
 	team: TeamId,
 	server: ServerId,
-) -> AppResult<Server> {
+) -> AppResult<(Server, ServerId)> {
 	authorize(db, user, team, Action::Update, Resource::Server).await?;
-	scope::server(db, team, server).await
+	let server = scope::server(db, team, server).await?;
+	let kept = keeper(db, server.id).await?;
+	if let Some(why) = read_only(db, user, team, &server, kept).await? {
+		return Err(ServerError::Conflict(why.to_owned()));
+	}
+	Ok((server, kept.row))
 }
 
 fn target(server: &Server) -> Target {
@@ -133,14 +165,14 @@ pub async fn add(
 	server: ServerId,
 	input: &RuleInput,
 ) -> AppResult<FirewallRuleId> {
-	let server = target_server(&state.db, user, team, server).await?;
+	let (server, row) = target_server(&state.db, user, team, server).await?;
 	let new: NewRule = input.parse()?;
-	if rule_count(&state.db, server.id).await? >= MAX_RULES {
+	if rule_count(&state.db, row).await? >= MAX_RULES {
 		return Err(ServerError::Validation(format!(
 			"A server can hold {MAX_RULES} allows."
 		)));
 	}
-	let id = add_rule(&state.db, server.id, &new).await?;
+	let id = add_rule(&state.db, row, &new).await?;
 	audit::log(
 		&state.db,
 		user,
@@ -164,8 +196,8 @@ pub async fn remove(
 	server: ServerId,
 	rule: FirewallRuleId,
 ) -> AppResult<()> {
-	let server = target_server(&state.db, user, team, server).await?;
-	let gone = delete_rule(&state.db, server.id, rule)
+	let (server, row) = target_server(&state.db, user, team, server).await?;
+	let gone = delete_rule(&state.db, row, rule)
 		.await?
 		.ok_or(ServerError::NotFound)?;
 	audit::log(
@@ -192,10 +224,10 @@ pub async fn save_ssh_sources(
 	server: ServerId,
 	raw: &str,
 ) -> AppResult<()> {
-	let server = target_server(&state.db, user, team, server).await?;
+	let (server, row) = target_server(&state.db, user, team, server).await?;
 	let sources = parse_ssh_sources(raw)?;
-	let before = settings(&state.db, server.id).await?.ssh_sources;
-	set_ssh_sources(&state.db, server.id, &sources).await?;
+	let before = settings(&state.db, row).await?.ssh_sources;
+	set_ssh_sources(&state.db, row, &sources).await?;
 	audit::log(
 		&state.db,
 		user,
@@ -208,9 +240,13 @@ pub async fn save_ssh_sources(
 	Ok(())
 }
 
-async fn wanted(state: &AppState, server: &Server) -> AppResult<podkit_firewall::policy::Policy> {
-	let settings = settings(&state.db, server.id).await?;
-	let rules = rules(&state.db, server.id).await?;
+async fn wanted(
+	state: &AppState,
+	server: &Server,
+	row: ServerId,
+) -> AppResult<podkit_firewall::policy::Policy> {
+	let settings = settings(&state.db, row).await?;
+	let rules = rules(&state.db, row).await?;
 	policy(server.ssh_port, &settings, &rules)
 }
 
@@ -222,8 +258,8 @@ pub async fn preview(
 	team: TeamId,
 	server: ServerId,
 ) -> AppResult<PreviewInfo> {
-	let server = target_server(&state.db, user, team, server).await?;
-	let policy = wanted(state, &server).await?;
+	let (server, row) = target_server(&state.db, user, team, server).await?;
+	let policy = wanted(state, &server, row).await?;
 	let client = client(state, &server).await?;
 	match ask(&client, &Request::Preview { policy }).await? {
 		Response::Preview(p) => Ok(p),
@@ -259,8 +295,8 @@ pub async fn apply(
 	team: TeamId,
 	server: ServerId,
 ) -> AppResult<Applied> {
-	let server = target_server(&state.db, user, team, server).await?;
-	let policy = wanted(state, &server).await?;
+	let (server, row) = target_server(&state.db, user, team, server).await?;
+	let policy = wanted(state, &server, row).await?;
 	let first = client(state, &server).await?;
 	let request = Request::Apply {
 		policy,
@@ -293,7 +329,7 @@ pub async fn apply(
 		.await;
 		return Err(e);
 	}
-	set_enabled(&state.db, server.id, true).await?;
+	set_enabled(&state.db, row, true).await?;
 	audit::log(
 		&state.db,
 		user,
@@ -313,10 +349,10 @@ pub async fn disable(
 	team: TeamId,
 	server: ServerId,
 ) -> AppResult<()> {
-	let server = target_server(&state.db, user, team, server).await?;
+	let (server, row) = target_server(&state.db, user, team, server).await?;
 	let client = client(state, &server).await?;
 	ask(&client, &Request::Disable).await?;
-	set_enabled(&state.db, server.id, false).await?;
+	set_enabled(&state.db, row, false).await?;
 	audit::log(
 		&state.db,
 		user,
@@ -339,13 +375,13 @@ pub async fn install_helper(
 	team: TeamId,
 	server: ServerId,
 ) -> AppResult<()> {
-	let server = target_server(&state.db, user, team, server).await?;
+	let (server, row) = target_server(&state.db, user, team, server).await?;
 	if server.is_local {
 		return Err(ServerError::Validation(
 			"The helper on the podkit host is installed by hand; see docs/firewall.md.".to_owned(),
 		));
 	}
-	set_install_helper(&state.db, server.id, true).await?;
+	set_install_helper(&state.db, row, true).await?;
 	audit::log(
 		&state.db,
 		user,

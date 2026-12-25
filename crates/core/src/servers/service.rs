@@ -543,7 +543,12 @@ pub async fn set_availability(
 
 /// What a team keeps that names a server and would go with it: each is listed by what a
 /// person called it, so that the refusal says what to remove first.
-const ATTACHED: [(&str, &str); 7] = [
+const ATTACHED: [(&str, &str); 8] = [
+	(
+		"sandboxes",
+		"SELECT name::TEXT FROM sandboxes WHERE server_id = $1
+		AND status IN ('creating', 'running') ORDER BY name",
+	),
 	(
 		"volume sources",
 		"SELECT name::TEXT FROM volume_sources WHERE server_id = $1 ORDER BY name",
@@ -620,6 +625,7 @@ pub async fn remove(s: &AppState, user: UserId, team: TeamId, id: ServerId) -> A
 		.bind(server.id)
 		.fetch_optional(&mut *tx)
 		.await?;
+	crate::firewall::hand_over(&mut tx, &[server.id]).await?;
 	let named = attached(&mut tx, server.id).await?;
 	if !named.is_empty() {
 		return Err(ServerError::Conflict(format!(
@@ -638,7 +644,7 @@ pub async fn remove(s: &AppState, user: UserId, team: TeamId, id: ServerId) -> A
 		.map_err(|e| {
 			if crate::db::is_reference_violation(&e) {
 				ServerError::Conflict(
-					"This server still runs applications or databases. Remove them first."
+					"This server still runs applications, databases or storage buckets. Remove them first."
 						.to_owned(),
 				)
 			} else {

@@ -29,7 +29,7 @@ use crate::{error, sse};
 use podkit_core::applications::service::{self as apps, ApplicationView};
 use podkit_core::applications::{BuildStrategy, SourceKind};
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::DeploymentStatus;
 use podkit_core::deployments::service::{self, DeploymentView};
@@ -523,7 +523,13 @@ async fn log_tail(
 			&s,
 			job,
 			&target,
-			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+			StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Role(Action::Read, Resource::Deployment),
+			),
 		),
 		Err(e) => stream_failure(&e, &target),
 	}

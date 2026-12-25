@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use time::{Duration, OffsetDateTime};
 
-use super::{ApiToken, Grant, PREFIX, Scope};
+use super::{ApiToken, Ceiling, Grant, PREFIX, Scope};
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::db::is_unique_violation;
@@ -27,6 +27,8 @@ pub struct CreateInput {
 	pub scopes: Vec<Scope>,
 	/// Empty means every project of the team.
 	pub project_ids: Vec<ProjectId>,
+	/// Only with the `sandbox` scope and without `root`.
+	pub ceiling: Option<Ceiling>,
 	pub expires_at: Option<OffsetDateTime>,
 }
 
@@ -64,6 +66,7 @@ impl From<Row> for ApiToken {
 			prefix: r.prefix,
 			scopes: parse_scopes(&r.scopes),
 			project_ids: r.project_ids.into_iter().map(ProjectId).collect(),
+			ceiling: None,
 			expires_at: r.expires_at,
 			last_used_at: r.last_used_at,
 			created_at: r.created_at,
@@ -96,6 +99,65 @@ fn validate(body: &CreateInput) -> AppResult<()> {
 		return Err(ServerError::Validation(
 			"The expiry must be in the future.".to_owned(),
 		));
+	}
+	if let Some(ceiling) = &body.ceiling {
+		check_ceiling(&body.scopes, ceiling)?;
+	}
+	Ok(())
+}
+
+fn check_ceiling(scopes: &[Scope], ceiling: &Ceiling) -> AppResult<()> {
+	let invalid = |m: &str| Err(ServerError::Validation(m.to_owned()));
+	// `root` could make a token without one.
+	if !scopes.contains(&Scope::Sandbox) || scopes.contains(&Scope::Root) {
+		return invalid("Sandbox limits go with the sandbox scope, and not with root.");
+	}
+	if ceiling
+		.runtimes
+		.iter()
+		.any(|r| !crate::sandboxes::RUNTIMES.contains(&r.as_str()))
+	{
+		return invalid("A runtime class is crun, runc or runsc.");
+	}
+	if ceiling.max_sandboxes.is_some_and(|n| n == 0 || n > 1000) {
+		return invalid("The most sandboxes is between 1 and 1000.");
+	}
+	if ceiling.cpu.is_some_and(|c| !(0.1..=256.0).contains(&c)) {
+		return invalid("The CPU limit is between 0.1 and 256 cores.");
+	}
+	if ceiling
+		.memory_mb
+		.is_some_and(|m| !(32..=1 << 20).contains(&m))
+	{
+		return invalid("The memory limit is between 32 MB and 1 TB.");
+	}
+	if ceiling
+		.lifetime_s
+		.is_some_and(|l| !(10..=crate::sandboxes::MAX_LIFETIME_S).contains(&l))
+	{
+		return invalid("The lifetime limit is between 10 seconds and 24 hours.");
+	}
+	Ok(())
+}
+
+/// Reads the ceilings of `tokens` into them.
+async fn with_ceilings<'a>(
+	db: &PgPool,
+	tokens: impl Iterator<Item = &'a mut ApiToken>,
+) -> AppResult<()> {
+	let mut tokens: Vec<&mut ApiToken> = tokens.collect();
+	let ids: Vec<i64> = tokens.iter().map(|t| t.id.0).collect();
+	let found: Vec<(i64, sqlx::types::Json<Ceiling>)> = sqlx::query_as(
+		"SELECT id, sandbox_ceiling FROM api_tokens
+		WHERE id = ANY($1) AND sandbox_ceiling IS NOT NULL",
+	)
+	.bind(ids)
+	.fetch_all(db)
+	.await?;
+	for (id, ceiling) in found {
+		if let Some(token) = tokens.iter_mut().find(|t| t.id.0 == id) {
+			token.ceiling = Some(ceiling.0);
+		}
 	}
 	Ok(())
 }
@@ -175,8 +237,16 @@ pub async fn create(
 			e.into()
 		}
 	})?;
+	let mut token: ApiToken = row.into();
+	if let Some(ceiling) = body.ceiling {
+		sqlx::query("UPDATE api_tokens SET sandbox_ceiling = $2 WHERE id = $1")
+			.bind(token.id)
+			.bind(sqlx::types::Json(&ceiling))
+			.execute(&mut *tx)
+			.await?;
+		token.ceiling = Some(ceiling);
+	}
 	tx.commit().await?;
-	let token: ApiToken = row.into();
 	audit::log(
 		db,
 		user,
@@ -197,6 +267,7 @@ pub async fn create(
 				"expires_at",
 				token.expires_at.map(OffsetDateTime::unix_timestamp),
 			)
+			.set("sandbox_ceiling", serde_json::json!(token.ceiling))
 			.secret("secret"),
 	)
 	.await;
@@ -223,7 +294,9 @@ pub async fn list(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<ApiT
 	)
 	.fetch_all(db)
 	.await?;
-	Ok(rows.into_iter().map(Into::into).collect())
+	let mut tokens: Vec<ApiToken> = rows.into_iter().map(Into::into).collect();
+	with_ceilings(db, tokens.iter_mut()).await?;
+	Ok(tokens)
 }
 
 /// Deletes one of the caller's tokens; it stops working at once. Someone else's token, or
@@ -327,7 +400,7 @@ pub async fn list_of_members(
 	)
 	.fetch_all(db)
 	.await?;
-	Ok(rows
+	let mut tokens: Vec<MemberToken> = rows
 		.into_iter()
 		.map(|r| MemberToken {
 			user_id: r.user_id,
@@ -343,7 +416,9 @@ pub async fn list_of_members(
 			}
 			.into(),
 		})
-		.collect())
+		.collect();
+	with_ceilings(db, tokens.iter_mut().map(|m| &mut m.token)).await?;
+	Ok(tokens)
 }
 
 /// Deletes a token another member made in the team; it stops working at once. Needs `delete
@@ -438,11 +513,25 @@ pub async fn resolve(db: &PgPool, raw: &str) -> Result<Grant, ServerError> {
 	{
 		tracing::warn!("failed to record API token use: {e}");
 	}
+	let scopes = parse_scopes(&row.scopes);
+	// Only a `sandbox` token can have one.
+	let ceiling = if scopes.contains(&Scope::Sandbox) {
+		sqlx::query_scalar::<_, Option<sqlx::types::Json<Ceiling>>>(
+			"SELECT sandbox_ceiling FROM api_tokens WHERE id = $1",
+		)
+		.bind(row.id)
+		.fetch_one(db)
+		.await?
+		.map(|c| c.0)
+	} else {
+		None
+	};
 	Ok(Grant {
+		ceiling,
 		token: row.id,
 		team: row.team_id,
 		user: row.user_id,
-		scopes: parse_scopes(&row.scopes),
+		scopes,
 		projects: row.project_ids.into_iter().map(ProjectId).collect(),
 	})
 }

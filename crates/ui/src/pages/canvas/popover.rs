@@ -402,8 +402,8 @@ fn unplanned(
 			Vec::new(),
 		);
 	};
-	if to.kind == ResourceKind::External || from.kind == ResourceKind::External {
-		let (app, external) = if from.kind == ResourceKind::External {
+	if to.kind.provides_variables() || from.kind.provides_variables() {
+		let (app, external) = if from.kind.provides_variables() {
 			(to, from)
 		} else {
 			(from, to)

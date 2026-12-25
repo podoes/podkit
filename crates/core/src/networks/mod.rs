@@ -372,6 +372,7 @@ pub fn importable_name(name: &str) -> bool {
 			proto::ENV_NETWORK_PREFIX,
 			proto::USER_NETWORK_PREFIX,
 			proto::STACK_NETWORK_PREFIX,
+			proto::sandbox::SANDBOX_PREFIX,
 		]
 		.iter()
 		.any(|p| name.starts_with(p))

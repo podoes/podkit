@@ -85,6 +85,19 @@ impl Containers<'_> {
 						out.extend(crate::moves::run::containers(self.client, app, &live).await);
 					}
 				}
+				// A bucket's engine writes to its volume too.
+				if let Some(bucket) = crate::buckets::of_volume(&self.state.db, id)
+					.await
+					.map_err(|e| db_failure(&e))?
+				{
+					out.extend(
+						crate::buckets::run::writer(self.client, &bucket)
+							.await
+							.map_err(|e| {
+								failed(format!("could not look at the bucket's engine: {e}"))
+							})?,
+					);
+				}
 				Ok(out)
 			}
 			Owner::Stack(stack) => Ok(stacks::list_services(&self.state.db, stack)
@@ -570,6 +583,16 @@ pub async fn run_restore(
 			.await;
 		containers.start(&stopped).await
 	};
+	// A bucket's restored metadata holds the keys of the backup's day.
+	if let Owner::Volume(id) = containers.subject.owner
+		&& let Some(bucket) = crate::buckets::of_volume(&state.db, id)
+			.await
+			.map_err(|e| db_failure(&e))?
+	{
+		crate::buckets::run::enqueue(state, crate::jobs::JobKind::BucketConfigure, &bucket)
+			.await
+			.map_err(|e| failed(e.to_string()))?;
+	}
 	restored?;
 	if !written {
 		return Err(failed(

@@ -526,6 +526,7 @@ pub async fn attach(
 	if claimed {
 		return Err(conflict("This volume is being deleted."));
 	}
+	crate::buckets::refuse_volume(&mut *tx, volume.id).await?;
 	if volume.environment_id != environment {
 		return Err(validation(format!(
 			"{} is in another environment than {}.",
@@ -718,6 +719,24 @@ async fn destroy(
 			mounters.join(", ")
 		)));
 	}
+	// A file volume's content is copied into a sandbox; a data volume is mounted.
+	if volume.kind == VolumeKind::Data {
+		let sandboxes: Vec<String> = sqlx::query_scalar(
+			"SELECT name FROM sandboxes WHERE NOT removed AND workspace->>'kind' = 'volume'
+				AND workspace->>'volume_id' = $1::TEXT ORDER BY name",
+		)
+		.bind(id)
+		.fetch_all(&mut *tx)
+		.await?;
+		if !sandboxes.is_empty() {
+			return Err(conflict(format!(
+				"{} is mounted by the sandboxes {}. Stop them first.",
+				volume.label,
+				sandboxes.join(", ")
+			)));
+		}
+	}
+	crate::buckets::refuse_volume(&mut *tx, id).await?;
 	super::claim(&mut *tx, &[id]).await?;
 	tx.commit().await?;
 

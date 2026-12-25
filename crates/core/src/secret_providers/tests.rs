@@ -72,7 +72,7 @@ async fn answer(
 	}
 }
 
-pub(super) async fn fake_vault() -> (String, Arc<Vault>) {
+pub(crate) async fn fake_vault() -> (String, Arc<Vault>) {
 	let vault = Arc::new(Vault::default());
 	vault.set("team/app", json!({ "key": VALUE, "other": OTHER }));
 	let app = Router::new()

@@ -84,7 +84,7 @@ pub async fn sidebar(
 			FROM applications a WHERE $2
 			UNION ALL
 			SELECT project_id, 2, 'database', id, environment_id, name::TEXT, engine::TEXT,
-				status = 'pending', status = 'failed' FROM databases WHERE $3
+				status IN ('pending', 'upgrading'), status = 'failed' FROM databases WHERE $3
 			UNION ALL
 			SELECT project_id, 3, 'model', id, environment_id, name::TEXT, NULL,
 				status = 'starting', status = 'failed' FROM models WHERE $4
@@ -98,6 +98,10 @@ pub async fn sidebar(
 			SELECT e.project_id, 6, 'external', x.id, x.environment_id, x.name::TEXT, x.preset::TEXT,
 				FALSE, FALSE FROM external_resources x JOIN environments e ON e.id = x.environment_id
 				WHERE $7
+			UNION ALL
+			SELECT e.project_id, 7, 'bucket', b.id, b.environment_id, b.name::TEXT, NULL,
+				b.status = 'pending', b.status = 'failed'
+				FROM buckets b JOIN environments e ON e.id = b.environment_id WHERE $8
 		) r ON r.project_id = p.id
 		LEFT JOIN environments e ON e.id = r.environment
 		WHERE p.team_id = $1
@@ -110,6 +114,7 @@ pub async fn sidebar(
 	.bind(can(Resource::Stack))
 	.bind(can(Resource::Volume))
 	.bind(can(Resource::ExternalResource))
+	.bind(can(Resource::Bucket))
 	.fetch_all(db)
 	.await?;
 

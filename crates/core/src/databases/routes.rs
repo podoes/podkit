@@ -2,18 +2,20 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::response::sse::{KeepAlive, Sse};
-use axum::routing::{get, post, put};
+use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
 use super::pooler::{self, PoolerInput, PoolerView};
 use super::service::{self, Connection, CreateInput, SettingsInput};
+use super::upgrade::{self, Phase, Report, Upgrade};
 use super::{Database, DatabaseStatus, EngineKind};
 use crate::applications::routes::log_events;
 use crate::auth::AuthUser;
 use crate::auth::SessionToken;
-use crate::auth::access::StreamAccess;
+use crate::auth::access::{Need, StreamAccess};
+use crate::auth::permission::{Action, Resource};
 use crate::environments::EnvironmentFilter;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{BackupTargetId, DatabaseId, EnvironmentId, ProjectId, ServerId, TeamId};
@@ -28,10 +30,18 @@ pub fn router() -> Router<AppState> {
 			"/{database_id}/pooler",
 			put(configure_pooler).delete(disable_pooler),
 		)
+		.route(
+			"/{database_id}/upgrade",
+			get(upgrade_status).post(start_upgrade),
+		)
+		.route("/{database_id}/upgrade/preflight", post(preflight))
+		.route("/{database_id}/upgrade/rollback", post(roll_back))
+		.route("/{database_id}/upgrade/kept-copy", delete(delete_kept))
 		.route("/{database_id}/start", post(start))
 		.route("/{database_id}/stop", post(stop))
 		.route("/{database_id}/restart", post(restart))
 		.route("/{database_id}/logs", get(logs))
+		.merge(super::data::router())
 }
 
 #[derive(Deserialize)]
@@ -283,6 +293,136 @@ async fn disable_pooler(
 	Ok(StatusCode::ACCEPTED)
 }
 
+#[derive(Deserialize)]
+struct VersionRequest {
+	version: String,
+}
+
+#[derive(Deserialize)]
+struct UpgradeRequest {
+	version: String,
+	/// Needed when the preflight has warnings.
+	#[serde(default)]
+	acknowledge_warnings: bool,
+}
+
+#[derive(Deserialize)]
+struct RollBackRequest {
+	/// The database's name: everything written since the upgrade is lost.
+	confirm: String,
+}
+
+#[derive(Serialize)]
+struct UpgradeView {
+	phase: Phase,
+	from_version: String,
+	to_version: String,
+	error: Option<String>,
+	/// Unix seconds.
+	started_at: i64,
+	/// Unix seconds.
+	finished_at: Option<i64>,
+	/// The version of the second copy still on the server, and until when.
+	kept_version: Option<String>,
+	/// Unix seconds.
+	kept_until: Option<i64>,
+	/// Whether rolling back is possible; it loses what was written since the upgrade.
+	can_roll_back: bool,
+}
+
+impl From<Upgrade> for UpgradeView {
+	fn from(u: Upgrade) -> Self {
+		Self {
+			phase: u.phase,
+			kept_version: u.kept_version().map(str::to_owned),
+			can_roll_back: u.can_roll_back(),
+			kept_until: u.kept_until.map(OffsetDateTime::unix_timestamp),
+			started_at: u.created_at.unix_timestamp(),
+			finished_at: u.finished_at.map(OffsetDateTime::unix_timestamp),
+			from_version: u.from_version,
+			to_version: u.to_version,
+			error: u.error,
+		}
+	}
+}
+
+#[derive(Serialize)]
+struct UpgradeStatus {
+	/// The majors the database can be upgraded to.
+	versions: Vec<&'static str>,
+	/// The newest upgrade, if there was one.
+	upgrade: Option<UpgradeView>,
+}
+
+/// Where the database's upgrade stands. Caller must hold `read database_upgrade`.
+async fn upgrade_status(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, id)): Path<(TeamId, ProjectId, DatabaseId)>,
+) -> AppResult<Json<UpgradeStatus>> {
+	let (database, latest) = upgrade::status(&s, user.id, team, project, id).await?;
+	Ok(Json(UpgradeStatus {
+		versions: upgrade::targets(&database),
+		upgrade: latest.map(UpgradeView::from),
+	}))
+}
+
+/// Checks what an upgrade would meet, changing nothing. Caller must hold
+/// `create database_upgrade`.
+async fn preflight(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, id)): Path<(TeamId, ProjectId, DatabaseId)>,
+	Json(body): Json<VersionRequest>,
+) -> AppResult<Json<Report>> {
+	let report = upgrade::run_preflight(&s, user.id, team, project, id, &body.version).await?;
+	Ok(Json(report))
+}
+
+/// Upgrades a Postgres database to a newer major. It is offline until the upgrade ends.
+/// Caller must hold `create database_upgrade`.
+async fn start_upgrade(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, id)): Path<(TeamId, ProjectId, DatabaseId)>,
+	Json(body): Json<UpgradeRequest>,
+) -> AppResult<(StatusCode, Json<UpgradeView>)> {
+	let started = upgrade::start(
+		&s,
+		user.id,
+		team,
+		project,
+		id,
+		&body.version,
+		body.acknowledge_warnings,
+	)
+	.await?;
+	Ok((StatusCode::ACCEPTED, Json(started.into())))
+}
+
+/// Goes back to the old version, losing what was written since. Caller must hold
+/// `update database_upgrade`.
+async fn roll_back(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, id)): Path<(TeamId, ProjectId, DatabaseId)>,
+	Json(body): Json<RollBackRequest>,
+) -> AppResult<StatusCode> {
+	upgrade::roll_back(&s, user.id, team, project, id, &body.confirm).await?;
+	Ok(StatusCode::ACCEPTED)
+}
+
+/// Deletes the second copy before its retention ends. Caller must hold
+/// `delete database_upgrade`.
+async fn delete_kept(
+	State(s): State<AppState>,
+	user: AuthUser,
+	Path((team, project, id)): Path<(TeamId, ProjectId, DatabaseId)>,
+) -> AppResult<StatusCode> {
+	upgrade::delete_kept(&s, user.id, team, project, id).await?;
+	Ok(StatusCode::ACCEPTED)
+}
+
 /// Starts the stopped container. Caller must hold `update database`.
 async fn start(
 	State(s): State<AppState>,
@@ -351,6 +491,12 @@ async fn logs(
 ) -> AppResult<impl IntoResponse> {
 	let events =
 		service::container_logs(&s, user.id, team, project, id, params.tail, params.follow).await?;
-	let access = StreamAccess::watch(&s, token, user.id, team);
+	let access = StreamAccess::watch(
+		&s,
+		token,
+		user.id,
+		team,
+		Need::Role(Action::Read, Resource::Database),
+	);
 	Ok(Sse::new(log_events(events, access)).keep_alive(KeepAlive::default()))
 }

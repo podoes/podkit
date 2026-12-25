@@ -19,19 +19,22 @@ pub fn allowed(ctx: &TeamCtx) -> bool {
 
 /// The warning over the terminal. `recorded` is the team's transcript option, `None` when it
 /// could not be read: then nothing is claimed either way (#565).
-fn warning(recorded: Option<bool>) -> Markup {
+fn warning(subject: &Subject, recorded: Option<bool>) -> Markup {
 	// A recording team reads so under the terminal.
 	let audit = if recorded == Some(false) {
 		"Every session is in the audit log, but what you type and see here is not recorded."
 	} else {
 		"Every session is in the audit log."
 	};
+	let inside = if matches!(subject, Subject::Sandbox(_)) {
+		"You are inside the sandbox, as its user. Whatever untrusted code ran here may have changed what you see."
+	} else {
+		"You are inside the running container. Changes made here are lost when it is replaced, except in its volumes."
+	};
 	banner(
 		BannerKind::Warning,
 		None,
-		&format!(
-			"You are inside the running container. Changes made here are lost when it is replaced, except in its volumes. {audit}"
-		),
+		&format!("{inside} {audit}"),
 		None,
 	)
 }
@@ -41,7 +44,7 @@ fn warning(recorded: Option<bool>) -> Markup {
 pub async fn panel(
 	s: &AppState,
 	ctx: &TeamCtx,
-	project: ProjectId,
+	project: Option<ProjectId>,
 	subject: &Subject,
 	what: &str,
 	name: &str,
@@ -58,16 +61,14 @@ pub async fn panel(
 	let recorded = service::recording(&s.db, ctx.user.id, ctx.team.id)
 		.await
 		.ok();
-	let socket = format!(
-		"/ws/terminal/{}?team={}&project={}",
-		subject.slug(),
-		ctx.team.id,
-		project
-	);
+	let mut socket = format!("/ws/terminal/{}?team={}", subject.slug(), ctx.team.id);
+	if let Some(project) = project {
+		socket = format!("{socket}&project={project}");
+	}
 	let label = format!("Terminal in {name}");
 	html! {
 		div class="flex flex-col gap-4" {
-			(warning(recorded))
+			(warning(subject, recorded))
 			(terminal(&Terminal {
 				label: &label,
 				socket: &socket,

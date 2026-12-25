@@ -272,6 +272,7 @@ fn app_on_b(service: &str, edge_hosts: &[&str], ip: IpAddr) -> DeploySpec {
 			access: None,
 			edge_hosts: edge_hosts.iter().map(ToString::to_string).collect(),
 			tunnel_hosts: vec![],
+			request_log: false,
 		}),
 		network_aliases: vec![],
 		volumes: vec![],
@@ -308,6 +309,7 @@ fn custom(hosts: &[&str]) -> Routing {
 		access: None,
 		edge_hosts: vec![],
 		tunnel_hosts: vec![],
+		request_log: false,
 	}
 }
 
@@ -347,6 +349,7 @@ fn table(ip: IpAddr, with_nine: bool) -> RemoteRoutes {
 		prefix: "/api".to_string(),
 		strip: true,
 		provider: None,
+		upstream_host: None,
 	}];
 	seven.access = Some(AccessRules {
 		redirect_https: true,

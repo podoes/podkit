@@ -9,9 +9,15 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 pub mod access;
+pub mod bucket;
+pub mod bundle;
 pub mod cidr;
+pub mod data;
 pub mod egress;
+pub mod host;
 pub mod quadlet;
+pub mod requests;
+pub mod sandbox;
 
 pub use egress::{Egress, EgressRules, EgressState, EgressStatus};
 
@@ -41,6 +47,10 @@ pub struct Health {
 	/// Podman's own default class. Absent from an older agent.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub default_runtime: Option<String>,
+	/// Containers podkit did not make that the server's Traefik routes because it is not yet
+	/// limited to podkit's own. Absent from an older agent, and once it is limited.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub unfiltered_routes: Vec<String>,
 }
 
 /// A [`Health::features`] entry: the agent checks out the exact `commit` of a [`Source::Git`]
@@ -103,9 +113,20 @@ pub const FEATURE_EGRESS: &str = "egress";
 /// field and would create a named volume, so the control plane checks this first.
 pub const FEATURE_VOLUME_SOURCES: &str = "volume-sources";
 
+/// A [`Health::features`] entry: the agent runs a given argv in a container over
+/// `GET /v1/containers/{id}/command`, with or without a TTY.
+pub const FEATURE_TERMINAL_EXEC: &str = "terminal-exec";
+
 /// A [`Health::features`] entry: the agent answers `PUT /v1/containers/{id}/pooler-auth`, which
 /// manages the login role a connection pooler looks passwords up with.
 pub const FEATURE_POOLER: &str = "database-pooler";
+
+/// A [`Health::features`] entry: the agent runs sandboxes (`/v1/sandboxes`).
+pub const FEATURE_SANDBOXES: &str = "sandboxes";
+
+/// A [`Health::features`] entry: the agent runs `allowlist` sandboxes and their proxy, with
+/// credential injection.
+pub const FEATURE_SANDBOX_ALLOWLIST: &str = "sandbox-allowlist";
 
 /// `PUT /v1/containers/{id}/pooler-auth` body, for a Postgres database container.
 #[derive(Clone, Serialize, Deserialize)]
@@ -152,7 +173,8 @@ pub fn pooler_setup_sql(owner: &str, password: &str) -> String {
 	let owner = literal(owner);
 	let password = literal(password);
 	format!(
-		"SET log_statement = 'none';
+		"SET search_path = pg_catalog, pg_temp;
+SET log_statement = 'none';
 SET log_min_duration_statement = -1;
 SET log_min_error_statement = 'panic';
 SET password_encryption = 'scram-sha-256';
@@ -187,7 +209,8 @@ SELECT current_setting('max_connections'), EXISTS (
 #[must_use]
 pub fn pooler_drop_sql() -> String {
 	format!(
-		"DROP SCHEMA IF EXISTS {POOLER_ROLE} CASCADE;
+		"SET search_path = pg_catalog, pg_temp;
+DROP SCHEMA IF EXISTS {POOLER_ROLE} CASCADE;
 DROP ROLE IF EXISTS {POOLER_ROLE};
 SELECT current_setting('max_connections'), false;
 "
@@ -197,6 +220,143 @@ SELECT current_setting('max_connections'), false;
 /// A [`Health::features`] entry: the agent runs [`DeploySpec::predeploy`]. An older agent ignores
 /// the field and would skip the command without a word, so the control plane checks this first.
 pub const FEATURE_PREDEPLOY: &str = "predeploy";
+
+/// A [`Health::features`] entry: the agent answers `/v1/database-upgrades`, which moves a
+/// Postgres database to a newer major version by dump and restore into a new volume.
+pub const FEATURE_DATABASE_UPGRADE: &str = "database-upgrade";
+
+/// [`Health::features`] value of an agent that records request logs: the `/v1/requests` routes
+/// and [`Routing::request_log`].
+pub const FEATURE_REQUEST_LOG: &str = "request-log";
+
+/// `POST /v1/database-upgrades/probe` body: what to find out before an upgrade. Read-only.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct UpgradeProbeRequest {
+	/// The running database container.
+	pub container: String,
+	/// Its superuser.
+	pub user: String,
+	/// The superuser's password.
+	pub password: String,
+	/// The image the upgrade would move to.
+	pub target_image: String,
+}
+
+impl std::fmt::Debug for UpgradeProbeRequest {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.debug_struct("UpgradeProbeRequest")
+			.field("container", &self.container)
+			.field("user", &self.user)
+			.field("target_image", &self.target_image)
+			.finish_non_exhaustive()
+	}
+}
+
+/// One database of the probed server.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpgradeDatabase {
+	/// Its name.
+	pub name: String,
+	/// Its size on disk; 0 when it takes no connections.
+	pub bytes: u64,
+	/// Its character set.
+	pub encoding: String,
+	/// Its collation.
+	pub collate: String,
+	/// Whether `ALLOW_CONNECTIONS` is on.
+	pub allow_connections: bool,
+	/// The extensions created in it.
+	#[serde(default)]
+	pub extensions: Vec<String>,
+}
+
+/// The answer to [`UpgradeProbeRequest`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpgradeProbe {
+	/// Every database but `template0`.
+	pub databases: Vec<UpgradeDatabase>,
+	/// The extensions the target image ships.
+	pub target_extensions: Vec<String>,
+	/// Free space where Podman keeps volumes, when it could be read.
+	pub free_bytes: Option<u64>,
+	/// The size of the write-ahead log.
+	pub wal_bytes: u64,
+	/// Client sessions, without the probe's own.
+	pub connections: u64,
+	/// Transactions prepared and not yet committed.
+	pub prepared_transactions: u64,
+	/// Replication slots.
+	pub replication_slots: u64,
+	/// Logical replication subscriptions.
+	pub subscriptions: u64,
+	/// Tablespaces other than the built-in ones.
+	pub tablespaces: u64,
+	/// Names of the settings changed with `ALTER SYSTEM`.
+	pub system_settings: Vec<String>,
+	/// `ALTER DATABASE .. SET` or `ALTER ROLE .. IN DATABASE .. SET` on `postgres` or
+	/// `template1`, which a dump of all databases does not carry.
+	pub maintenance_database_settings: u64,
+}
+
+/// The agent's answer when `new_volume` of an [`UpgradeRunRequest`] is already there. It
+/// touched nothing.
+pub const UPGRADE_TARGET_EXISTS: &str =
+	"the volume of the new version exists already and may hold newer data: it was left as it is";
+
+/// The agent's answer to `DELETE /v1/volumes/{name}?unless=..` when the database has served
+/// from the volume in the way `unless` names. It deleted nothing.
+pub const VOLUME_KEPT: &str = "the database has served from this volume: it was left on the server";
+
+/// `GET /v1/database-upgrades/{database}?volume=..` response: what the server itself knows of a
+/// database's data volumes, which a restored control plane cannot.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct DatabaseVolumes {
+	/// The data volumes a server of the database was started on for clients, the latest last.
+	pub served: Vec<String>,
+	/// Whether the volume asked about is there.
+	pub exists: bool,
+}
+
+/// `POST /v1/database-upgrades` body: copy `old_volume` into the new, empty `new_volume` of the
+/// new major. The database's containers are stopped and removed first; the old volume is left
+/// as it is. The answer is a stream ending in [`Event::Done`] once every row count and sequence
+/// of the copy matches, or [`Event::Failed`].
+#[derive(Clone, Serialize, Deserialize)]
+pub struct UpgradeRunRequest {
+	/// The database; its service is `db-{id}` and its volumes `podkit-db-{id}-…`.
+	pub database_id: i64,
+	/// The major the old data directory must be.
+	pub from_major: u32,
+	/// The image that runs the old data directory.
+	pub old_image: String,
+	/// The volume holding the old data directory.
+	pub old_volume: String,
+	/// Where the old image expects it.
+	pub old_data_path: String,
+	/// The image of the new major.
+	pub new_image: String,
+	/// The volume for the copy, which must not exist yet.
+	pub new_volume: String,
+	/// Where the new image expects it.
+	pub new_data_path: String,
+	/// The superuser.
+	pub user: String,
+	/// The superuser's password.
+	pub password: String,
+	/// The limit of each of the two temporary servers.
+	pub memory_bytes: Option<i64>,
+}
+
+impl std::fmt::Debug for UpgradeRunRequest {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		f.debug_struct("UpgradeRunRequest")
+			.field("database_id", &self.database_id)
+			.field("old_volume", &self.old_volume)
+			.field("new_volume", &self.new_volume)
+			.field("new_image", &self.new_image)
+			.finish_non_exhaustive()
+	}
+}
 
 /// How long one `PUT /v1/lease` keeps the named services running on the agent's own clock.
 /// The control plane renews it every sweep (30 s) and reschedules only after this and a margin
@@ -531,16 +691,43 @@ pub struct LogExport {
 	pub allow_private: bool,
 }
 
-/// `PUT /v1/logs/config` body: how long and how much the agent keeps, and where it forwards.
+/// A [`Health::features`] entry: the agent keeps and forwards logs per team, from
+/// [`LogConfig::teams`]. An older agent holds one forwarding target for the whole host.
+pub const FEATURE_LOG_TEAMS: &str = "log-teams";
+
+/// One team's settings on a host, and which of the agent's services are its own.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LogConfig {
-	/// Lines older than this many days are deleted.
+pub struct LogTeam {
+	/// The team.
+	pub id: i64,
+	/// Lines of its services older than this many days are deleted.
 	pub retention_days: u32,
-	/// The oldest files go while the logs take more than this many bytes.
+	/// Its oldest files go while its logs take more than this many bytes.
 	pub max_bytes: u64,
-	/// Forwarding, if any.
+	/// Where its lines are forwarded, if anywhere.
 	#[serde(default)]
 	pub export: Option<LogExport>,
+	/// The `podkit.service` values that are its own (`app-7`, `db-3`, `model-2`, and `stack-4`
+	/// for all the services of a stack).
+	pub services: Vec<String>,
+}
+
+/// `PUT /v1/logs/config` body: how long and how much the agent keeps, and where it forwards.
+/// One body for the whole host, whichever team's server row it is sent through.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LogConfig {
+	/// Lines of a service no team in [`Self::teams`] claims are deleted after this many days.
+	pub retention_days: u32,
+	/// The oldest of those lines go while they take more than this many bytes.
+	pub max_bytes: u64,
+	/// For an agent without [`FEATURE_LOG_TEAMS`], which forwards every line of the host here:
+	/// set only while one team uses the host. An agent with the feature ignores it.
+	#[serde(default)]
+	pub export: Option<LogExport>,
+	/// What each team using the host keeps and where its lines go. A line of a service none of
+	/// them claims is stored and forwarded nowhere.
+	#[serde(default)]
+	pub teams: Vec<LogTeam>,
 }
 
 /// `GET /v1/logs/status` answer.
@@ -557,6 +744,9 @@ pub struct LogStatus {
 	/// Unix milliseconds of the oldest stored line (by file), if any.
 	#[serde(default)]
 	pub oldest: Option<i64>,
+	/// [`Self::export_dropped`] by the team whose lines they were.
+	#[serde(default)]
+	pub dropped_by_team: std::collections::BTreeMap<i64, u64>,
 }
 /// `POST /v1/containers/{id}/exec` body. The agent runs the command only in a container of a
 /// tailnet sidecar service (`podkit.service` starting with [`TAILSCALE_SERVICE_PREFIX`]).
@@ -1492,6 +1682,10 @@ pub struct Routing {
 	/// with no TLS, since Cloudflare serves HTTPS. Exact names only. Absent in older payloads.
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub tunnel_hosts: Vec<String>,
+	/// Whether the proxy records each request of these hosts for the request log. Absent in
+	/// older payloads.
+	#[serde(default, skip_serializing_if = "std::ops::Not::not")]
+	pub request_log: bool,
 }
 
 /// A host served under a path prefix: `host` and the requests whose path is `prefix` or below it.
@@ -1507,6 +1701,10 @@ pub struct PathRoute {
 	/// Id of the [`DnsResolver`] that proves the host's certificate; `None` is HTTP-01.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub provider: Option<i64>,
+	/// The `Host` header the service sees in place of the one the client sent. Only for buckets,
+	/// whose agent feature gates it.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub upstream_host: Option<String>,
 }
 
 /// A host whose certificate a DNS provider proves.
@@ -2242,6 +2440,8 @@ pub enum Stream {
 	Stderr,
 	/// Generated by podkit.
 	System,
+	/// A request the proxy served, forwarded from the request log.
+	Request,
 	/// A stream a newer agent tags a line with and this build does not know.
 	#[serde(other)]
 	Unknown,
@@ -2479,7 +2679,7 @@ impl Engine {
 	pub fn stats_cmd(self) -> &'static str {
 		match self {
 			Self::Postgres => {
-				r#"PGOPTIONS='-c default_transaction_read_only=on' psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atq -c "SELECT numbackends || '|' || pg_database_size(datname) || '|' || (xact_commit + xact_rollback) || '|' FROM pg_stat_database WHERE datname = current_database()""#
+				r#"PGOPTIONS='-c default_transaction_read_only=on -c search_path=pg_catalog,pg_temp' psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atq -c "SELECT numbackends || '|' || pg_database_size(datname) || '|' || (xact_commit + xact_rollback) || '|' FROM pg_stat_database WHERE datname = current_database()""#
 			}
 			Self::Mysql => {
 				r#"MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -B -e "SET SESSION TRANSACTION READ ONLY; SELECT CONCAT_WS('|', (SELECT VARIABLE_VALUE FROM performance_schema.global_status WHERE VARIABLE_NAME = 'Threads_connected'), (SELECT COALESCE(SUM(data_length + index_length), 0) FROM information_schema.tables WHERE table_schema = '$MYSQL_DATABASE'), (SELECT VARIABLE_VALUE FROM performance_schema.global_status WHERE VARIABLE_NAME = 'Questions'), '')""#
@@ -2490,6 +2690,36 @@ impl Engine {
 			Self::Redis => {
 				r#"REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli INFO | tr -d '\r' | awk -F: '/^connected_clients:/{c=$2} /^used_memory:/{m=$2} /^total_commands_processed:/{o=$2} END{print c "||" o "|" m}'"#
 			}
+		}
+	}
+
+	/// Shell command that writes the dump a project bundle carries, to be restored into a
+	/// database with another password: no users, roles or grants. `None` for Redis.
+	///
+	/// `mongodump` cannot leave one database's collections out of an archive, so the `MongoDB`
+	/// dump is a tar of its directory output with `admin.system.*` (users, roles) removed.
+	#[must_use]
+	pub fn bundle_dump_cmd(self) -> Option<&'static str> {
+		match self {
+			Self::Postgres => Some(
+				r#"pg_dump --clean --if-exists --no-owner --no-privileges -U "$POSTGRES_USER" "$POSTGRES_DB""#,
+			),
+			Self::Mongodb => Some(
+				r#"d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && mongodump -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --out="$d" >&2 && rm -f "$d"/admin/system.* && tar -cf - -C "$d" ."#,
+			),
+			Self::Mysql | Self::Redis => self.dump_cmd(),
+		}
+	}
+
+	/// Shell command that restores what [`Engine::bundle_dump_cmd`] wrote, read from stdin.
+	#[must_use]
+	pub fn bundle_restore_cmd(self) -> Option<&'static str> {
+		match self {
+			// A subshell, so that a redirect of stdin after it reaches `tar`.
+			Self::Mongodb => Some(
+				r#"(d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && tar -xf - -C "$d" && cat >/dev/null && mongorestore --drop -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin "$d")"#,
+			),
+			Self::Postgres | Self::Mysql | Self::Redis => self.restore_cmd(),
 		}
 	}
 
@@ -2517,7 +2747,7 @@ impl Engine {
 	pub fn count_cmd(self) -> Option<&'static str> {
 		match self {
 			Self::Postgres => Some(
-				r#"PGOPTIONS='-c default_transaction_read_only=on' psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atq -c "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'""#,
+				r#"PGOPTIONS='-c default_transaction_read_only=on -c search_path=pg_catalog,pg_temp' psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atq -c "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'""#,
 			),
 			Self::Mysql => Some(
 				r#"mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -B -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'" "$MYSQL_DATABASE""#,
@@ -2570,6 +2800,9 @@ pub fn parse_table_count(output: &str) -> Result<u64, String> {
 /// `POST /v1/backups/dump` body.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DumpRequest {
+	/// Write [`Engine::bundle_dump_cmd`]'s dump, for a project bundle.
+	#[serde(default)]
+	pub bundle: bool,
 	/// Names the dump file `<data_dir>/backups/{backup_id}.gz`.
 	pub backup_id: i64,
 	/// Container to exec in.
@@ -3136,9 +3369,18 @@ pub const GATED_MODEL_MESSAGE: &str =
 /// container, [`TerminalNotice`] towards the browser.
 ///
 /// Agent route: `GET /v1/containers/{id}/terminal?cols=<n>&rows=<n>`.
+///
+/// `GET /v1/containers/{id}/command?cols=<n>&rows=<n>` ([`FEATURE_TERMINAL_EXEC`]) runs a command
+/// instead of a shell: the first frame towards the container is [`TerminalControl::Exec`],
+/// and every binary frame from it starts with one byte, [`EXEC_STDOUT`] or [`EXEC_STDERR`].
+/// The argv travels in a frame, not in the URL, which proxies log.
 pub const TERMINAL_MAX_COLS: u16 = 500;
 /// See [`TERMINAL_MAX_COLS`].
 pub const TERMINAL_MAX_ROWS: u16 = 200;
+/// The first byte of an exec's output frame: standard output, or all of a TTY's.
+pub const EXEC_STDOUT: u8 = 1;
+/// The first byte of an exec's output frame: standard error of a command without a TTY.
+pub const EXEC_STDERR: u8 = 2;
 
 /// A control message from the browser, as a JSON text frame.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -3151,6 +3393,15 @@ pub enum TerminalControl {
 		/// Height in lines.
 		rows: u16,
 	},
+	/// The command of an exec, its first frame.
+	Exec {
+		/// Run as it is: no shell joins or splits it.
+		argv: Vec<String>,
+		/// Whether to give it a terminal.
+		tty: bool,
+	},
+	/// The end of an exec's standard input.
+	Eof,
 }
 
 /// A message from the container side, as a JSON text frame.

@@ -7,7 +7,7 @@
 //! exactly as the JSON API does, so a forged POST is refused the same way.
 
 use axum::Router;
-use axum::extract::{Path, State};
+use axum::extract::{Form, Path, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -18,14 +18,15 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::components::{
-	BUTTON, CHECKBOX, LABEL, Size, Variant, button_class, card, card_content, card_section, dialog,
-	icon, later_controls, later_notice, page_head,
+	BUTTON, CHECKBOX, INPUT, LABEL, Size, Variant, button_class, card, card_content, card_section,
+	dialog, icon, later_notice, page_head,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
+use podkit_core::bundle;
 use podkit_core::error::{AppResult, ServerError};
 use podkit_core::iac::objects::Secrets;
 use podkit_core::iac::service::{self, ImportOutcome, Input, Outcome};
@@ -62,7 +63,7 @@ pub fn router() -> Router<AppState> {
 		// Under `iac` so that it cannot shadow an environment's slug.
 		.route(
 			"/teams/{team_id}/projects/{project_id}/iac/bundle",
-			get(bundle_page),
+			get(bundle_page).post(bundle_download),
 		)
 		.route("/teams/{team_id}/import", get(import_page))
 		.route("/teams/{team_id}/import/plan", post(import_plan))
@@ -126,6 +127,7 @@ impl Signals {
 			secrets,
 			prune: self.iac_prune,
 			deploy: self.iac_deploy,
+			reuse_networks: Vec::new(),
 		})
 	}
 }
@@ -380,54 +382,60 @@ fn closing(events: sse::Events) -> Response {
 
 // ----- export and import of a project
 
-/// The design's checklist of what a bundle holds, inert until bundles exist.
-fn bundle_form() -> Markup {
-	let part = |label: &str| {
-		html! {
-			label class="ui-check" {
-				input type="checkbox" class=(CHECKBOX) checked;
-				span { (label) }
-			}
-		}
-	};
+/// The bundle export: a plain form, so the browser writes the download straight to disk.
+fn bundle_form(action: &str, can_stop: bool, buckets: &[String]) -> Markup {
 	html! {
-		div class="flex flex-col gap-4" {
-			(part("Apps, stacks and their settings"))
-			(part("Domains and routes"))
-			(part("Volume definitions (no data)"))
-			(part("Variables, with secret values sealed to a key you choose"))
-			label class=(LABEL) {
-				"Seal secrets for"
-				select class="ui-field" { option { "A passphrase" } }
+		form method="post" action=(action) class="flex flex-col gap-4" {
+			p {
+				"One sealed file with the project, its secret values and the data of its volumes and databases. Nothing in it can be read without the key."
+			}
+			@if !buckets.is_empty() {
+				p { "Left out: the buckets " (buckets.join(", ")) " and their objects. Make them again where you import." }
 			}
 			label class=(LABEL) {
-				"Passphrase"
-				input class="ui-field" type="password" autocomplete="off";
+				"Passphrase, at least " (bundle::MIN_PASSPHRASE) " characters"
+				input class=(INPUT) type="password" name="passphrase" minlength=(bundle::MIN_PASSPHRASE) autocomplete="new-password";
+			}
+			label class=(LABEL) {
+				"Or an age public key"
+				input class=(INPUT) type="text" name="recipient" autocomplete="off" spellcheck="false" placeholder="age1…";
+			}
+			@if can_stop {
+				label class="ui-check text-sm" {
+					input type="checkbox" class=(CHECKBOX) name="stop" value="on";
+					"Stop the applications and stacks while their data is read"
+				}
 			}
 			div class="flex justify-end" {
-				button type="button" class=(button_class(Variant::Outline, Size::Md)) { (icon("download")) "Export bundle" }
+				button type="submit" class=(button_class(Variant::Default, Size::Md)) { (icon("download")) "Export bundle" }
 			}
 		}
 	}
 }
 
-fn bundle_drop() -> Markup {
-	html! {
-		div class="flex flex-col gap-4" {
-			label class="ui-iac-drop" {
-				(icon("upload"))
-				"Drop a podkit bundle here"
-				input class="ui-field" type="file";
-			}
-			label class=(LABEL) {
-				"Passphrase"
-				input class="ui-field" type="password" autocomplete="off" placeholder="To open sealed secrets";
-			}
-			div class="flex justify-end" {
-				button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Import" }
-			}
-		}
-	}
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct BundleForm {
+	passphrase: String,
+	recipient: String,
+	/// A checkbox is absent when unticked.
+	stop: Option<String>,
+}
+
+async fn bundle_download(
+	State(s): State<AppState>,
+	ctx: TeamCtx,
+	Path((_, project)): Path<(TeamId, ProjectId)>,
+	Form(form): Form<BundleForm>,
+) -> Result<Response, Response> {
+	let fail = |e: ServerError| error::page(&ctx, &e).into_response();
+	let options = bundle::export::Options {
+		seal: bundle::seal_of(Some(form.passphrase), Some(form.recipient)).map_err(fail)?,
+		stop: form.stop.is_some(),
+	};
+	bundle::download(&s, ctx.user.id, ctx.team.id, project, options)
+		.await
+		.map_err(fail)
 }
 
 async fn bundle_page(
@@ -443,11 +451,35 @@ async fn bundle_page(
 		.is_ok();
 	let base = iac_url(ctx.team.id, project.id);
 	let title = format!("Export {}", project.name);
+	let can_bundle = can_export
+		&& ctx.perms.can(Action::Read, Resource::Backup)
+		&& [
+			Resource::EnvVar,
+			Resource::Application,
+			Resource::Database,
+			Resource::Model,
+			Resource::Stack,
+			Resource::Volume,
+		]
+		.into_iter()
+		.all(|r| ctx.perms.can(Action::Update, r));
+	let can_stop = ctx.perms.can(Action::Update, Resource::Deployment)
+		&& ctx.perms.can(Action::Update, Resource::Stack);
+	let buckets: Vec<String> = if can_bundle {
+		podkit_core::buckets::list(&s.db, project.id, None)
+			.await
+			.map_err(|e| error::page(&ctx, &e.into()))?
+			.into_iter()
+			.map(|b| b.name)
+			.collect()
+	} else {
+		Vec::new()
+	};
 	let body = html! {
 		div class="ui-wide ui-page-body" {
 			(page_head(
 				&title,
-				Some("The project's settings: apps, databases, domains, volumes and variables. Data is not included; use backups for that."),
+				Some("The project and its data as one bundle, or its settings alone."),
 				None,
 			))
 			div class="ui-two" {
@@ -455,10 +487,13 @@ async fn bundle_page(
 					(card_section("Export", None, None))
 					(card_content(&html! {
 						div class="flex flex-col gap-4" {
+							@if can_bundle {
+								(bundle_form(&format!("{base}/bundle"), can_stop, &buckets))
+							}
 							@if can_export {
-								p { "Available now: the project as a podkit.toml, with secrets left as placeholders, or as Podman Quadlet units." }
+								p { "Without data: the project as a podkit.toml, with secrets left as placeholders, or as Podman Quadlet units." }
 								div class="flex flex-wrap gap-3" {
-									a class=(button_class(Variant::Default, Size::Md)) href=(format!("{base}/export")) download="podkit.toml" {
+									a class=(button_class(Variant::Outline, Size::Md)) href=(format!("{base}/export")) download="podkit.toml" {
 										(icon("download")) "Download podkit.toml"
 									}
 									a class=(button_class(Variant::Outline, Size::Md)) href=(crate::pages::quadlet::export_url(ctx.team.id, project.id)) {
@@ -468,8 +503,6 @@ async fn bundle_page(
 							} @else {
 								p { "Your role cannot export this project." }
 							}
-							(later_notice("One sealed bundle that carries the secret values too.", None))
-							(later_controls("bundle-export", &bundle_form()))
 						}
 					}))
 				}))
@@ -478,14 +511,19 @@ async fn bundle_page(
 					(card_content(&html! {
 						div class="flex flex-col gap-4" {
 							@if ctx.perms.can(Action::Create, Resource::Project) {
+								p { "Bundles are imported on the command line, which shows the plan first and makes a new project only with --apply:" }
+								pre class="whitespace-pre-wrap break-words text-sm" {
+									code { "podkit project import " (project.slug) ".podkit --map-server local=local\n" }
+									code { "podkit project import " (project.slug) ".podkit --map-server local=local --apply --deploy" }
+								}
 								p {
-									"Available now: "
-									a class="ui-link" href={ "/teams/" (ctx.team.id) "/import" } { "make new projects from a podkit.toml" }
+									"A podkit.toml alone: "
+									a class="ui-link" href={ "/teams/" (ctx.team.id) "/import" } { "make new projects from it" }
 									"."
 								}
+							} @else {
+								p { "Your role cannot create projects." }
 							}
-							(later_notice("Opening a bundle, with its conflicts shown before anything is made.", None))
-							(later_controls("bundle-import", &bundle_drop()))
 						}
 					}))
 				}))

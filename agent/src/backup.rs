@@ -386,10 +386,13 @@ async fn dump_inner(
 			sh_quote(&access.database)
 		),
 		(Some(_), _) => return Err("an explicit dump access is for postgres only".to_owned()),
-		(None, engine) => engine
-			.dump_cmd()
-			.ok_or("redis backups are not supported")?
-			.to_owned(),
+		(None, engine) => if req.bundle {
+			engine.bundle_dump_cmd()
+		} else {
+			engine.dump_cmd()
+		}
+		.ok_or("redis backups are not supported")?
+		.to_owned(),
 	};
 	let encryptor = req
 		.age_recipient
@@ -575,7 +578,7 @@ pub(crate) fn inflate<R: Read>(reader: R, out: &mpsc::Sender<io::Result<Bytes>>)
 /// Returns the decompressed chunk stream and the future that drives download and decompression.
 /// Both must be polled together; the future's error is the root cause when the stream ends in `Err`.
 fn decode_gzip(
-	resp: reqwest::Response,
+	body: DumpBytes,
 ) -> (
 	mpsc::Receiver<io::Result<Bytes>>,
 	impl Future<Output = Result<(), String>>,
@@ -585,10 +588,8 @@ fn decode_gzip(
 	let drive = async move {
 		let decoder =
 			tokio::task::spawn_blocking(move || inflate(ChannelReader::new(body_rx), &chunk_tx));
-		let mut body = Box::pin(resp.bytes_stream());
+		let mut body = body;
 		while let Some(item) = body.next().await {
-			let item = item
-				.map_err(|e| io::Error::other(format!("download interrupted: {}", http_error(e))));
 			let failed = item.is_err();
 			if body_tx.send(item).await.is_err() || failed {
 				break;
@@ -601,6 +602,35 @@ fn decode_gzip(
 			.map_err(|e| format!("decompress: {e}"))
 	};
 	(chunk_rx, drive)
+}
+
+/// Where a dump to restore is.
+#[derive(Clone, Copy)]
+pub(crate) enum DumpSource<'a> {
+	/// A presigned GET url; repeatable.
+	Url(&'a str),
+	/// A file of this server's backup directory.
+	File(&'a Path),
+}
+
+type DumpBytes = Pin<Box<dyn futures_util::Stream<Item = io::Result<Bytes>> + Send>>;
+
+async fn open_source(ctx: &Ctx, source: DumpSource<'_>) -> Result<DumpBytes, String> {
+	Ok(match source {
+		DumpSource::Url(url) => {
+			Box::pin(download(&ctx.http, url).await?.bytes_stream().map(|item| {
+				item.map_err(|e| {
+					io::Error::other(format!("download interrupted: {}", http_error(e)))
+				})
+			}))
+		}
+		DumpSource::File(path) => {
+			let file = tokio::fs::File::open(path)
+				.await
+				.map_err(|e| format!("open {}: {e}", path.display()))?;
+			Box::pin(ReaderStream::new(file))
+		}
+	})
 }
 
 pub(crate) async fn download(
@@ -660,23 +690,23 @@ async fn feed_stdin(
 
 async fn restore_stdin(
 	ctx: &Ctx,
-	req: &RestoreRequest,
+	container: &str,
 	cmd: &str,
-	resp: &mut Option<reqwest::Response>,
+	dump: &mut Option<DumpBytes>,
 	tx: &mpsc::Sender<Event>,
 ) -> Result<(), StdinError> {
 	let Exec {
 		id: exec_id,
 		output,
 		input,
-	} = exec_sh(&ctx.docker, &req.container, cmd.to_owned(), true)
+	} = exec_sh(&ctx.docker, container, cmd.to_owned(), true)
 		.await
 		.map_err(StdinError::Unavailable)?;
-	let Some(resp) = resp.take() else {
+	let Some(dump) = dump.take() else {
 		return Err(StdinError::Failed("download already consumed".to_owned()));
 	};
 
-	let (chunks, decode) = decode_gzip(resp);
+	let (chunks, decode) = decode_gzip(dump);
 	let mut stderr = StderrLines::default();
 	let result = {
 		let pipeline = async {
@@ -721,9 +751,9 @@ async fn restore_stdin(
 /// Decompresses to a host file, copies it into the container as a tar, and restores from the file.
 async fn restore_via_upload(
 	ctx: &Ctx,
-	req: &RestoreRequest,
+	container: &str,
 	cmd: &str,
-	resp: reqwest::Response,
+	dump: DumpBytes,
 	tx: &mpsc::Sender<Event>,
 ) -> Result<(), String> {
 	let dir = backups_dir(ctx).await?;
@@ -731,7 +761,7 @@ async fn restore_via_upload(
 	let guard = TempFile::new(dir.join(format!("{n}.restore")));
 	let mut file = create_private_file(&guard.path).await?;
 
-	let (mut chunks, decode) = decode_gzip(resp);
+	let (mut chunks, decode) = decode_gzip(dump);
 	let path = guard.path.clone();
 	let write = async move {
 		let mut size = 0u64;
@@ -773,19 +803,15 @@ async fn restore_via_upload(
 		.path(CONTAINER_RESTORE_DIR)
 		.build();
 	ctx.docker
-		.upload_to_container(
-			&req.container,
-			Some(options),
-			bollard::body_try_stream(body),
-		)
+		.upload_to_container(container, Some(options), bollard::body_try_stream(body))
 		.await
-		.map_err(|e| format!("copy dump into {}: {e}", req.container))?;
+		.map_err(|e| format!("copy dump into {container}: {e}"))?;
 	drop(guard);
 
 	let script = format!(
 		"{cmd} < {CONTAINER_RESTORE_PATH}; rc=$?; rm -f {CONTAINER_RESTORE_PATH}; exit $rc"
 	);
-	let exec = exec_sh(&ctx.docker, &req.container, script, false).await?;
+	let exec = exec_sh(&ctx.docker, container, script, false).await?;
 	let mut stderr = StderrLines::default();
 	drain_output(exec.output, tx, &mut stderr).await?;
 	let code = exit_code(&ctx.docker, &exec.id).await?;
@@ -800,13 +826,33 @@ pub(crate) async fn restore_inner(
 	req: &RestoreRequest,
 	tx: &mpsc::Sender<Event>,
 ) -> Result<(), String> {
-	let cmd = req
-		.engine
-		.restore_cmd()
-		.ok_or("redis restores are not supported")?;
-	let mut resp = Some(download(&ctx.http, &req.url).await?);
+	restore_from(
+		ctx,
+		&req.container,
+		engine_restore_cmd(req.engine)?,
+		DumpSource::Url(&req.url),
+		tx,
+	)
+	.await
+}
 
-	match restore_stdin(ctx, req, cmd, &mut resp, tx).await {
+fn engine_restore_cmd(engine: Engine) -> Result<&'static str, String> {
+	engine
+		.restore_cmd()
+		.ok_or_else(|| "redis restores are not supported".to_owned())
+}
+
+/// Feeds the gzip dump at `source` to the restore command `cmd` in `container`.
+pub(crate) async fn restore_from(
+	ctx: &Ctx,
+	container: &str,
+	cmd: &str,
+	source: DumpSource<'_>,
+	tx: &mpsc::Sender<Event>,
+) -> Result<(), String> {
+	let mut dump = Some(open_source(ctx, source).await?);
+
+	match restore_stdin(ctx, container, cmd, &mut dump, tx).await {
 		Ok(()) => Ok(()),
 		Err(StdinError::Failed(message)) => Err(message),
 		Err(StdinError::Unavailable(why)) => {
@@ -817,12 +863,12 @@ pub(crate) async fn restore_inner(
 					line: format!("exec stdin unavailable ({why}); restoring via file upload"),
 				})
 				.await;
-			let resp = match resp.take() {
-				Some(resp) => resp,
-				// The first attempt already consumed part of the body; presigned GETs are repeatable.
-				None => download(&ctx.http, &req.url).await?,
+			let dump = match dump.take() {
+				Some(dump) => dump,
+				// The first attempt already consumed part of it; the source is repeatable.
+				None => open_source(ctx, source).await?,
 			};
-			restore_via_upload(ctx, req, cmd, resp, tx).await
+			restore_via_upload(ctx, container, cmd, dump, tx).await
 		}
 	}
 }

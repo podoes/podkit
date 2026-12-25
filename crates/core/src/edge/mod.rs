@@ -77,17 +77,31 @@ pub async fn private_entry(
 	db: &PgPool,
 	server: &Server,
 ) -> Result<Option<PrivateEntry>, sqlx::Error> {
+	let host = servers::host_ids(db, server.id).await?;
 	let has_remote_apps: bool = sqlx::query_scalar(
 		"SELECT EXISTS (SELECT 1 FROM applications
-			WHERE server_id = $1 AND edge_server_id IS NOT NULL AND edge_server_id <> $1)",
+			WHERE server_id = ANY($1) AND edge_server_id IS NOT NULL AND edge_server_id <> server_id)",
 	)
-	.bind(server.id)
+	.bind(&host)
 	.fetch_one(db)
 	.await?;
 	if !has_remote_apps {
 		return Ok(None);
 	}
-	let Some(ip) = private_address(db, server.id).await? else {
+	// One proxy has one private listener, whichever row's push sets it up: the address is that
+	// of a row whose applications edges serve.
+	let ip = sqlx::query_scalar::<_, String>(
+		"SELECT s.private_address FROM servers s
+		WHERE s.id = ANY($1) AND s.private_address IS NOT NULL
+		ORDER BY EXISTS (SELECT 1 FROM applications a WHERE a.server_id = s.id
+			AND a.edge_server_id IS NOT NULL AND a.edge_server_id <> a.server_id) DESC, s.id
+		LIMIT 1",
+	)
+	.bind(&host)
+	.fetch_optional(db)
+	.await?
+	.and_then(|a| a.parse::<IpAddr>().ok());
+	let Some(ip) = ip else {
 		return Ok(None);
 	};
 	Ok(Some(PrivateEntry {
@@ -96,8 +110,9 @@ pub async fn private_entry(
 	}))
 }
 
-/// What the edge's proxy routes to other servers: every application that names `edge` as its
-/// edge and runs elsewhere, with a private address to reach it on. An application with no
+/// What the edge's proxy routes to other servers: every application that names a row of
+/// `edge`'s host as its edge and runs elsewhere, with a private address to reach it on. The
+/// proxy replaces its whole table, so one row's push names what every row's applications need. An application with no
 /// custom domain, or reachable only from inside, has nothing to route.
 ///
 /// # Errors
@@ -106,9 +121,9 @@ pub async fn table(state: &AppState, edge: &Server) -> Result<RemoteRoutes, Serv
 	let ingress = dns_providers::ingress_for(state, edge).await?;
 	let rows: Vec<(ApplicationId, ServerId)> = sqlx::query_as(
 		"SELECT id, server_id FROM applications
-		WHERE edge_server_id = $1 AND server_id <> $1 ORDER BY id",
+		WHERE edge_server_id = ANY($1) AND server_id <> edge_server_id ORDER BY id",
 	)
-	.bind(edge.id)
+	.bind(servers::host_ids(&state.db, edge.id).await?)
 	.fetch_all(&state.db)
 	.await?;
 	let mut routes = Vec::new();
@@ -146,6 +161,7 @@ pub async fn table(state: &AppState, edge: &Server) -> Result<RemoteRoutes, Serv
 				access: custom.access,
 				edge_hosts: Vec::new(),
 				tunnel_hosts: Vec::new(),
+				request_log: false,
 			},
 			backend: SocketAddr::new(ip, PRIVATE_ENTRY_PORT).to_string(),
 			health_path,

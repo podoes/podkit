@@ -21,7 +21,7 @@ use crate::extract::TeamCtx;
 use crate::live::container_log;
 use crate::pages::logs::history::{self, Panel};
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::deployments::service;
 use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
@@ -160,7 +160,13 @@ async fn logs_stream(
 		Ok(events) => container_log(
 			events,
 			"runtime-log",
-			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+			StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Role(Action::Read, Resource::Application),
+			),
 		),
 		Err(e) => stream_failure(&e, "runtime-log"),
 	}

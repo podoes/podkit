@@ -142,6 +142,7 @@ fn month_start(now: OffsetDateTime) -> OffsetDateTime {
 ///
 /// # Errors
 /// Database failures only.
+#[allow(clippy::too_many_lines, reason = "one query per kind")]
 pub async fn used(
 	db: impl PgExecutor<'_>,
 	team: TeamId,
@@ -166,6 +167,9 @@ pub async fn used(
 			"SELECT (SELECT COUNT(*) FROM environment_clones WHERE team_id = $1 AND environment_id IS NOT NULL)
 				+ (SELECT COUNT(*) FROM previews WHERE team_id = $1 AND environment_id IS NOT NULL)"
 		}
+		QuotaKind::Sandboxes => {
+			"SELECT COUNT(*) FROM sandboxes WHERE team_id = $1 AND status IN ('creating', 'running')"
+		}
 		QuotaKind::Gpus => {
 			"SELECT COUNT(*) FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1 AND m.gpu"
 		}
@@ -182,6 +186,8 @@ pub async fn used(
 				UNION ALL
 				SELECT 0.25::float8 FROM database_poolers q JOIN databases d ON d.id = q.database_id JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1 AND q.enabled
 				UNION ALL
+				SELECT 0.5::float8 FROM buckets b JOIN environments e ON e.id = b.environment_id JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1
+				UNION ALL
 				SELECT ss.cpu_millis / 1000.0 FROM stack_services ss
 					JOIN stacks s ON s.id = ss.stack_id JOIN projects p ON p.id = s.project_id
 					WHERE p.team_id = $1 AND ss.status <> 'removing'
@@ -189,6 +195,9 @@ pub async fn used(
 				SELECT r.cpu_millis / 1000.0 FROM cron_runs r
 					JOIN cron_tasks t ON t.id = r.task_id JOIN projects p ON p.id = t.project_id
 					WHERE p.team_id = $1 AND r.status = 'running'
+				UNION ALL
+				SELECT cpu_millis / 1000.0 FROM sandboxes
+					WHERE team_id = $1 AND status IN ('creating', 'running')
 			) x"
 		}
 		QuotaKind::MemoryMb => {
@@ -201,6 +210,8 @@ pub async fn used(
 				UNION ALL
 				SELECT 64::bigint FROM database_poolers q JOIN databases d ON d.id = q.database_id JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1 AND q.enabled
 				UNION ALL
+				SELECT 256::bigint FROM buckets b JOIN environments e ON e.id = b.environment_id JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1
+				UNION ALL
 				SELECT m.memory_limit_mb::bigint FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1
 				UNION ALL
 				SELECT ss.memory_mb FROM stack_services ss
@@ -210,22 +221,36 @@ pub async fn used(
 				SELECT r.memory_mb FROM cron_runs r
 					JOIN cron_tasks t ON t.id = r.task_id JOIN projects p ON p.id = t.project_id
 					WHERE p.team_id = $1 AND r.status = 'running'
+				UNION ALL
+				SELECT memory_mb::bigint FROM sandboxes
+					WHERE team_id = $1 AND status IN ('creating', 'running')
 			) x"
 		}
 		QuotaKind::DiskMb => {
-			// The latest volume size of each resource, if it was measured in the last day.
+			// The latest volume size of each resource, if it was measured in the last day, what
+			// request logs take, the second copy an upgraded database keeps, and the size limit
+			// of each storage bucket, or what it holds when that is more.
 			"WITH res AS (
 				SELECT 'application'::text AS kind, a.id AS rid FROM applications a JOIN projects p ON p.id = a.project_id WHERE p.team_id = $1
 				UNION ALL SELECT 'database', d.id FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
 				UNION ALL SELECT 'model', m.id FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1
 				UNION ALL SELECT 'stack', s.id FROM stacks s JOIN projects p ON p.id = s.project_id WHERE p.team_id = $1
 			)
-			SELECT COALESCE(CEIL(SUM(latest.volume_bytes) / 1048576.0), 0)::BIGINT FROM (
-				SELECT DISTINCT ON (e.kind, e.resource_id) e.volume_bytes
+			SELECT COALESCE(CEIL(SUM(x.bytes) / 1048576.0), 0)::BIGINT FROM (
+				(SELECT DISTINCT ON (e.kind, e.resource_id) e.volume_bytes AS bytes
 				FROM resource_extra_metrics e JOIN res r ON r.kind = e.kind AND r.rid = e.resource_id
 				WHERE e.volume_bytes IS NOT NULL AND e.at > NOW() - INTERVAL '1 day'
-				ORDER BY e.kind, e.resource_id, e.at DESC
-			) latest"
+				ORDER BY e.kind, e.resource_id, e.at DESC)
+				UNION ALL
+				SELECT q.bytes FROM request_logs q JOIN res r ON r.kind = 'application' AND r.rid = q.application_id
+				UNION ALL
+				SELECT GREATEST(b.size_limit_mb::bigint * 1048576, b.used_bytes) FROM buckets b
+				JOIN environments e ON e.id = b.environment_id
+				JOIN projects p ON p.id = e.project_id WHERE p.team_id = $1
+				UNION ALL
+				SELECT u.bytes FROM database_upgrades u JOIN res r ON r.kind = 'database' AND r.rid = u.database_id
+				WHERE u.kept_until IS NOT NULL OR u.phase IN ('swapped', 'rolling_back')
+			) x"
 		}
 		QuotaKind::ModelTokens => {
 			"SELECT COALESCE(SUM(input_tokens + output_tokens), 0)::BIGINT FROM model_usage WHERE team_id = $1 AND hour >= $2"
@@ -882,7 +907,7 @@ pub async fn evaluate_all(s: &AppState) {
 /// Database failures only.
 pub async fn keys_out_of_tokens(
 	db: &PgPool,
-	server: crate::ids::ServerId,
+	hosts: &[i64],
 	now: OffsetDateTime,
 ) -> Result<Vec<String>, sqlx::Error> {
 	sqlx::query_scalar(
@@ -896,14 +921,14 @@ pub async fn keys_out_of_tokens(
 		SELECT k.key_hash FROM gateway_keys k
 			JOIN applications a ON a.id = k.application_id
 			JOIN projects p ON p.id = a.project_id
-			WHERE a.server_id = $1 AND p.team_id IN (SELECT team_id FROM over)
+			WHERE a.server_id = ANY($1) AND p.team_id IN (SELECT team_id FROM over)
 		UNION
 		SELECT k.key_hash FROM playground_keys k
 			JOIN models m ON m.id = k.model_id
 			JOIN projects p ON p.id = m.project_id
-			WHERE m.server_id = $1 AND p.team_id IN (SELECT team_id FROM over)",
+			WHERE m.server_id = ANY($1) AND p.team_id IN (SELECT team_id FROM over)",
 	)
-	.bind(server.0)
+	.bind(hosts)
 	.bind(month_start(now))
 	.fetch_all(db)
 	.await
@@ -962,6 +987,8 @@ pub struct Bucket {
 	pub model_tokens: i64,
 	/// Minutes of builds.
 	pub build_minutes: f64,
+	/// Hours sandboxes ran.
+	pub sandbox_hours: f64,
 }
 
 /// The team's usage between `since` and `until`, oldest first; needs `read quota`.
@@ -986,7 +1013,8 @@ pub async fn history(
 			COALESCE(SUM(gpu_hours), 0)::float8 AS gpu_hours,
 			COALESCE(SUM(egress_bytes), 0)::BIGINT AS egress_bytes,
 			COALESCE(SUM(model_tokens), 0)::BIGINT AS model_tokens,
-			COALESCE(SUM(build_minutes), 0)::float8 AS build_minutes
+			COALESCE(SUM(build_minutes), 0)::float8 AS build_minutes,
+			COALESCE(SUM(sandbox_hours), 0)::float8 AS sandbox_hours
 		FROM usage_records
 		WHERE team_id = $1 AND hour >= $2 AND hour < $3
 		GROUP BY 1 ORDER BY 1 LIMIT $4",
@@ -1000,7 +1028,7 @@ pub async fn history(
 	.await?)
 }
 
-const CSV_HEADER: &str = "time,cpu_seconds,memory_gb_hours,disk_gb_hours,gpu_hours,egress_bytes,model_tokens,build_minutes\r\n";
+const CSV_HEADER: &str = "time,cpu_seconds,memory_gb_hours,disk_gb_hours,gpu_hours,egress_bytes,model_tokens,build_minutes,sandbox_hours\r\n";
 
 /// `buckets` as CSV: numbers and times only, so nothing needs quoting.
 #[must_use]
@@ -1010,7 +1038,7 @@ pub fn to_csv(buckets: &[Bucket]) -> String {
 		let time = b.at.format(&Rfc3339).unwrap_or_default();
 		let _ = write!(
 			out,
-			"{time},{:.1},{:.4},{:.4},{:.4},{},{},{:.2}\r\n",
+			"{time},{:.1},{:.4},{:.4},{:.4},{},{},{:.2},{:.4}\r\n",
 			b.cpu_seconds,
 			b.memory_gb_hours,
 			b.disk_gb_hours,
@@ -1018,6 +1046,7 @@ pub fn to_csv(buckets: &[Bucket]) -> String {
 			b.egress_bytes,
 			b.model_tokens,
 			b.build_minutes,
+			b.sandbox_hours,
 		);
 	}
 	out
@@ -1069,5 +1098,12 @@ pub async fn purge(db: &PgPool) {
 			.await;
 	if let Err(e) = result {
 		tracing::warn!("failed to purge old usage records: {e}");
+	}
+	// Metered within a day of ending; kept a week for a server that was off.
+	let runs = sqlx::query("DELETE FROM sandbox_runs WHERE ended_at < NOW() - INTERVAL '7 days'")
+		.execute(db)
+		.await;
+	if let Err(e) = runs {
+		tracing::warn!("failed to purge old sandbox runs: {e}");
 	}
 }

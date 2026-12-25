@@ -122,7 +122,7 @@ struct Signals {
 impl Signals {
 	/// What was picked of an external resource, when one end is one.
 	fn external(&self, from: NodeKey, to: NodeKey) -> Option<ExternalInput> {
-		if self.vars == 0 || ![from, to].iter().any(|k| k.kind == ResourceKind::External) {
+		if self.vars == 0 || ![from, to].iter().any(|k| k.kind.provides_variables()) {
 			return None;
 		}
 		let text = |key: String| {

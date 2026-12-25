@@ -87,8 +87,7 @@ async fn expect_wildcard(podman: &Podman, data: &std::path::Path, config: &Ingre
 	common::wait_for_traefik(HTTP_PORT).await;
 
 	common::build_busybox_app(podman, "podkit-dns-test:latest", "hello-over-dns").await;
-	let mut labels =
-		ingress::routing_labels("dns-app", &["dns-app.127-0-0-1.sslip.io".into()], 8080);
+	let mut labels = common::routed_labels("dns-app", &["dns-app.127-0-0-1.sslip.io".into()], 8080);
 	labels.extend(ingress::secure_routing_labels(
 		"dns-app",
 		&[],
@@ -270,7 +269,7 @@ async fn start_previews(podman: &Podman) -> Vec<String> {
 	for (n, name) in (1..=10).zip(&names) {
 		let service = format!("pr-{n}-web");
 		let mut labels =
-			ingress::routing_labels(&service, &[format!("{service}.127-0-0-1.sslip.io")], 8080);
+			common::routed_labels(&service, &[format!("{service}.127-0-0-1.sslip.io")], 8080);
 		labels.extend(ingress::secure_routing_labels(
 			&service,
 			&[],
@@ -401,6 +400,7 @@ async fn start_path_apps(podman: &Podman, host: &str) -> Vec<String> {
 		prefix: prefix.to_owned(),
 		strip,
 		provider: Some(1),
+		upstream_host: None,
 	};
 	common::build_busybox_app(podman, "podkit-path-root:latest", "root").await;
 	common::build_busybox_app(podman, "podkit-path-api:latest", "api").await;
@@ -412,7 +412,7 @@ async fn start_path_apps(podman: &Podman, host: &str) -> Vec<String> {
 	];
 	let mut names = Vec::new();
 	for (service, paths) in &apps {
-		let mut labels = ingress::routing_labels(service, &[], 8080);
+		let mut labels = common::routed_labels(service, &[], 8080);
 		if *service == "root" {
 			labels.extend(ingress::secure_routing_labels(
 				service,
@@ -593,6 +593,7 @@ async fn www_redirect_sends_the_other_spelling_to_the_domain_over_tls() {
 			https_port: Some(HTTPS_PORT),
 			edge_hosts: Vec::new(),
 			tunnel_hosts: Vec::new(),
+			request_log: false,
 			access: Some(AccessRules {
 				redirect_www: true,
 				redirect_permanent: true,

@@ -13,9 +13,13 @@ use std::io;
 pub mod api;
 pub mod args;
 pub mod commands;
+pub mod completion;
 pub mod config;
 pub mod dotenv;
+pub mod files;
 pub mod import;
+pub mod sandbox;
+pub mod session;
 pub mod sse;
 
 use serde_json::{Value, json};

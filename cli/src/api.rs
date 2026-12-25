@@ -3,6 +3,9 @@
 
 use reqwest::{Method, Response, StatusCode};
 use serde_json::Value;
+use tokio_tungstenite::WebSocketStream;
+use tokio_tungstenite::tungstenite::handshake::client::generate_key;
+use tokio_tungstenite::tungstenite::protocol::Role;
 
 /// Exit status for a usage or configuration mistake.
 pub const EXIT_USAGE: u8 = 2;
@@ -63,6 +66,14 @@ impl Api {
 		&self.base
 	}
 
+	/// A request to `/api/v1{path}` with the token, for a body or an answer that is
+	/// streamed.
+	pub fn request(&self, method: Method, path: &str) -> reqwest::RequestBuilder {
+		self.client
+			.request(method, self.url(path))
+			.bearer_auth(&self.token)
+	}
+
 	fn url(&self, path: &str) -> String {
 		format!("{}/api/v1{path}", self.base)
 	}
@@ -78,6 +89,11 @@ impl Api {
 				.header("content-type", "application/json")
 				.body(body.to_string());
 		}
+		self.checked(req).await
+	}
+
+	/// Sends `req`; an answer that is not a success is the refusal it says.
+	async fn checked(&self, req: reqwest::RequestBuilder) -> Result<Response> {
 		let response = req
 			.send()
 			.await
@@ -88,6 +104,32 @@ impl Api {
 		let status = response.status();
 		let text = response.text().await.unwrap_or_default();
 		Err(refused(status, &text))
+	}
+
+	/// `GET /api/v1{path}` as the bytes it answers.
+	///
+	/// # Errors
+	/// When podkit cannot be reached or refuses.
+	pub async fn get_bytes(&self, path: &str) -> Result<Vec<u8>> {
+		let response = self.send(Method::GET, path, None).await?;
+		let bytes = response
+			.bytes()
+			.await
+			.map_err(|e| Fail::new(format!("podkit's answer was cut off: {e}")))?;
+		Ok(bytes.into())
+	}
+
+	/// `PUT /api/v1{path}` with `content` as the body.
+	///
+	/// # Errors
+	/// When podkit cannot be reached or refuses.
+	pub async fn put_bytes(&self, path: &str, content: Vec<u8>) -> Result<()> {
+		let req = self
+			.client
+			.put(self.url(path))
+			.bearer_auth(&self.token)
+			.body(content);
+		self.checked(req).await.map(drop)
 	}
 
 	async fn json(&self, method: Method, path: &str, body: Option<&Value>) -> Result<Value> {
@@ -135,25 +177,55 @@ impl Api {
 		self.json(Method::DELETE, path, None).await
 	}
 
+	/// Opens the WebSocket at `path`, which is from podkit's root, not under `/api/v1`.
+	///
+	/// # Errors
+	/// When podkit cannot be reached or refuses.
+	pub async fn socket(&self, path: &str) -> Result<WebSocketStream<reqwest::Upgraded>> {
+		let unreachable =
+			|e: reqwest::Error| Fail::new(format!("could not reach podkit at {}: {e}", self.base));
+		// The upgrade is HTTP/1.1's; `self.client` installed the TLS provider.
+		let client = reqwest::Client::builder()
+			.http1_only()
+			.build()
+			.map_err(unreachable)?;
+		let response = client
+			.get(format!("{}{path}", self.base))
+			.bearer_auth(&self.token)
+			.header("connection", "upgrade")
+			.header("upgrade", "websocket")
+			.header("sec-websocket-version", "13")
+			.header("sec-websocket-key", generate_key())
+			.send()
+			.await
+			.map_err(unreachable)?;
+		let status = response.status();
+		if status != StatusCode::SWITCHING_PROTOCOLS {
+			let body = response.text().await.unwrap_or_default();
+			// The terminal answers a refusal as the API does, a proxy in front may not.
+			return Err(if status.is_success() {
+				Fail::new(format!(
+					"podkit answered {status} instead of opening a WebSocket: does the proxy in front of it pass upgrades?"
+				))
+			} else {
+				refused(status, &body)
+			});
+		}
+		let stream = response.upgrade().await.map_err(unreachable)?;
+		Ok(WebSocketStream::from_raw_socket(stream, Role::Client, None).await)
+	}
+
 	/// `GET /api/v1{path}` as server-sent events; read it with [`crate::sse::Parser`].
 	///
 	/// # Errors
 	/// When podkit cannot be reached or refuses.
 	pub async fn events(&self, path: &str) -> Result<Response> {
-		let response = self
+		let req = self
 			.client
 			.get(self.url(path))
 			.bearer_auth(&self.token)
-			.header("accept", "text/event-stream")
-			.send()
-			.await
-			.map_err(|e| Fail::new(format!("could not reach podkit at {}: {e}", self.base)))?;
-		if response.status().is_success() {
-			return Ok(response);
-		}
-		let status = response.status();
-		let text = response.text().await.unwrap_or_default();
-		Err(refused(status, &text))
+			.header("accept", "text/event-stream");
+		self.checked(req).await
 	}
 }
 

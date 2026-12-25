@@ -666,7 +666,12 @@ pub(crate) async fn build_spec(
 		.map_err(|e| db_failure(&e))?;
 	let aliases: Vec<String> = mcp
 		.iter()
-		.map(|_| crate::mcp_servers::alias(&application.slug))
+		.flat_map(|_| {
+			[
+				crate::mcp_servers::alias(&application.slug),
+				crate::mcp_servers::unique_alias(application.id),
+			]
+		})
 		// A tailnet sidecar reaches the application through this alias.
 		.chain(
 			crate::tailscale::service::wants_alias(&state.db, application.id)
@@ -692,6 +697,9 @@ pub(crate) async fn build_spec(
 			})?,
 		});
 	}
+	let request_log = crate::request_log::service::enabled(&state.db, application.id)
+		.await
+		.map_err(|e| db_failure(&e))?;
 	// Internal-only takes the application off the ingress, the way an MCP server is.
 	let routing = (mcp.is_none() && !custom.internal_only).then(|| {
 		let http_hosts = vec![applications::public_hostname(&application.slug, server)];
@@ -706,6 +714,7 @@ pub(crate) async fn build_spec(
 				access: custom.access.clone(),
 				edge_hosts: custom.hosts(),
 				tunnel_hosts: Vec::new(),
+				request_log,
 			},
 			None => Routing {
 				http_hosts,
@@ -717,6 +726,7 @@ pub(crate) async fn build_spec(
 				access: custom.access.clone(),
 				edge_hosts: Vec::new(),
 				tunnel_hosts: custom.tunnel_hosts.clone(),
+				request_log,
 			},
 		}
 	});

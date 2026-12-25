@@ -8,13 +8,13 @@ use axum::response::Response;
 use axum::routing::get;
 use maud::{Markup, html};
 
-use super::general::log_failure;
 use super::{Tab, database_url, load, page};
 use crate::components::{card, card_content, card_section, empty_state, log_viewer};
 use crate::extract::TeamCtx;
-use crate::live::container_log;
+use crate::live::{container_log, log_failure};
 use podkit_core::auth::SessionToken;
-use podkit_core::auth::access::StreamAccess;
+use podkit_core::auth::access::{Need, StreamAccess};
+use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::databases::service;
 use podkit_core::ids::{DatabaseId, ProjectId, TeamId};
 use podkit_core::state::AppState;
@@ -78,7 +78,13 @@ async fn logs_stream(
 		Ok(events) => container_log(
 			events,
 			"container-log",
-			StreamAccess::watch(&s, token, ctx.user.id, ctx.team.id),
+			StreamAccess::watch(
+				&s,
+				token,
+				ctx.user.id,
+				ctx.team.id,
+				Need::Role(Action::Read, Resource::Database),
+			),
 		),
 		Err(e) => log_failure("container-log", &e),
 	}

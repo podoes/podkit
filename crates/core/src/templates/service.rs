@@ -418,7 +418,15 @@ async fn deploy_stack(
 					d.host
 				)));
 			}
-			if stacks::hostname_in_use(&s.db, &d.host, crate::ids::StackServiceId(0)).await? {
+			// Asked before the stack is made; `set_domain` claims the name under its lock.
+			if crate::domains::host_in_use(
+				&s.db,
+				&d.host,
+				team,
+				crate::domains::Claimant::StackService(crate::ids::StackServiceId(0)),
+			)
+			.await?
+			{
 				last = ServerError::DomainTaken;
 				if body.inputs.is_empty() {
 					continue;

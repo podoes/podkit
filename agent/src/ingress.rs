@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::time::Duration;
 
+use bollard::models::ContainerInspectResponse;
 use futures_util::StreamExt;
 use proto::cidr::{self, Cidr};
 use proto::{
@@ -47,6 +48,47 @@ const API_PORT: u16 = 8083;
 /// Traefik's default (0.1, 0.3, 1.2, 5).
 const LATENCY_BUCKETS: &str = "0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5,10";
 
+/// Where Traefik writes its access log: a tmpfs of its own, so the unmasked lines of the
+/// routers that log never reach a disk. [`crate::requestlog`] empties it.
+pub(crate) const ACCESS_LOG_DIR: &str = "/run/podkit-access";
+/// The size of that tmpfs. A full one drops lines; requests are served all the same.
+const ACCESS_LOG_MB: u32 = 16;
+/// What of a request Traefik writes down. Everything else, every header included, is left out.
+const ACCESS_LOG_FIELDS: [&str; 9] = [
+	"StartUTC",
+	"RequestMethod",
+	"RequestHost",
+	"RequestPath",
+	"DownstreamStatus",
+	"Duration",
+	"DownstreamContentSize",
+	"ClientHost",
+	"RouterName",
+];
+
+/// The access log, off on every entrypoint so that only a router that asks for it is logged
+/// (`traefik.http.routers.<name>.observability.accesslogs`).
+fn access_log_command(entrypoints: &[&str]) -> Vec<String> {
+	let mut command = vec![
+		"--accesslog=true".to_string(),
+		format!("--accesslog.filepath={ACCESS_LOG_DIR}/access.log"),
+		"--accesslog.format=json".to_string(),
+		"--accesslog.fields.defaultmode=drop".to_string(),
+		"--accesslog.fields.headers.defaultmode=drop".to_string(),
+	];
+	command.extend(
+		ACCESS_LOG_FIELDS
+			.iter()
+			.map(|f| format!("--accesslog.fields.names.{f}=keep")),
+	);
+	command.extend(
+		entrypoints
+			.iter()
+			.map(|e| format!("--entrypoints.{e}.observability.accesslogs=false")),
+	);
+	command
+}
+
 /// Name of the entrypoint on the private address ([`Ingress::private`]).
 pub(crate) const PRIVATE_ENTRYPOINT: &str = "private";
 
@@ -56,10 +98,57 @@ pub(crate) const TUNNEL_ENTRYPOINT: &str = "tunnel";
 /// Where the directory of the file provider is mounted in Traefik.
 const DYNAMIC_DIR_IN_CONTAINER: &str = "/dynamic";
 
+/// Limits Traefik to the containers podkit labels. `traefik.enable` alone is any container on the
+/// host: one podkit did not make could join an application's load balancer, take its host or,
+/// reusing a router name, switch it off.
+const PODKIT_ONLY: &str = "--providers.docker.constraints=LabelRegex(`podkit.service`,`.+`)";
+
+fn is_filtered(traefik: &ContainerInspectResponse) -> bool {
+	traefik
+		.config
+		.as_ref()
+		.and_then(|c| c.cmd.as_ref())
+		.is_some_and(|cmd| cmd.iter().any(|a| a == PODKIT_ONLY))
+}
+
+/// The running containers that ask to be routed without podkit having made them, by name: a
+/// proxy limited to podkit's would take them off the air (the dashboard's own relay is one).
+async fn unlabelled_routed(podman: &Podman) -> Result<Vec<String>, PodmanError> {
+	let mut names: Vec<String> = podman
+		.labeled_containers("traefik.enable=true")
+		.await?
+		.into_iter()
+		.filter(|c| {
+			c.labels
+				.as_ref()
+				.and_then(|l| l.get("podkit.service"))
+				.is_none_or(String::is_empty)
+		})
+		.filter_map(|c| {
+			let name = c.names?.into_iter().next()?;
+			Some(name.trim_start_matches('/').to_owned())
+		})
+		.collect();
+	names.sort();
+	Ok(names)
+}
+
+/// What the running Traefik routes that podkit did not make; empty once it is limited to
+/// podkit's containers, and without a Traefik.
+///
+/// # Errors
+/// Podman is unreachable.
+pub(crate) async fn unfiltered_routes(podman: &Podman) -> Result<Vec<String>, PodmanError> {
+	match podman.inspect(TRAEFIK_CONTAINER_NAME).await? {
+		Some(traefik) if !is_filtered(&traefik) => unlabelled_routed(podman).await,
+		_ => Ok(Vec::new()),
+	}
+}
+
 /// The Traefik command line for `ingress`; `file_provider` adds the one that reads the routes
 /// other servers' applications are served by ([`crate::remote_routes`]), and `tunnel`, the address
 /// of the server's `cloudflared`, the `tunnel` entrypoint it forwards to.
-fn traefik_command(
+pub(crate) fn traefik_command(
 	ingress: &Ingress,
 	file_provider: bool,
 	tunnel: Option<std::net::Ipv4Addr>,
@@ -68,6 +157,7 @@ fn traefik_command(
 		"--providers.docker=true".to_string(),
 		"--providers.docker.endpoint=unix:///var/run/docker.sock".to_string(),
 		"--providers.docker.exposedbydefault=false".to_string(),
+		PODKIT_ONLY.to_string(),
 		"--entrypoints.web.address=:80".to_string(),
 		// Prometheus metrics on a loopback-only entrypoint, per service (not per router).
 		format!("--entrypoints.metrics.address={METRICS_ADDRESS}:{METRICS_PORT}"),
@@ -141,6 +231,17 @@ fn traefik_command(
 			command.extend(dns_resolver_command(ingress, email, resolver));
 		}
 	}
+	let mut entrypoints = vec!["web", "metrics", "traefik"];
+	if ingress.private.is_some() {
+		entrypoints.push(PRIVATE_ENTRYPOINT);
+	}
+	if tunnel.is_some() {
+		entrypoints.push(TUNNEL_ENTRYPOINT);
+	}
+	if ingress.acme_email.is_some() {
+		entrypoints.push("websecure");
+	}
+	command.extend(access_log_command(&entrypoints));
 	command
 }
 
@@ -247,6 +348,9 @@ struct TraefikPlan {
 	env: Vec<(String, String)>,
 	/// The binds of the DNS providers' secrets.
 	solver_binds: Vec<String>,
+	/// Whether it is limited to podkit's containers: held back while that would cut a route off,
+	/// and once applied it stays, whatever starts later.
+	filtered: bool,
 }
 
 /// Checks the configuration `ingress` describes for Traefik and prepares what it needs on the
@@ -262,7 +366,14 @@ async fn plan_traefik(
 
 	let file_provider = crate::remote_routes::present(data_dir).await?;
 	let tunnel = crate::tunnel::address(podman, data_dir).await?;
+	let filtered = podman
+		.inspect(TRAEFIK_CONTAINER_NAME)
+		.await?
+		.as_ref()
+		.is_some_and(is_filtered)
+		|| unlabelled_routed(podman).await?.is_empty();
 	let mut plan = TraefikPlan {
+		filtered,
 		file_provider,
 		tunnel,
 		env: Vec::new(),
@@ -292,8 +403,12 @@ async fn ensure_planned_traefik(
 		tunnel,
 		mut env,
 		solver_binds,
+		filtered,
 	} = plan;
-	let hash = config_hash(ingress, podman_socket, file_provider, tunnel);
+	let mut hash = config_hash(ingress, podman_socket, file_provider, tunnel);
+	if filtered {
+		hash = sha256_hex(&format!("{hash}|podkit-only"));
+	}
 	if let Some(info) = podman.inspect(TRAEFIK_CONTAINER_NAME).await? {
 		let current = info
 			.config
@@ -314,7 +429,10 @@ async fn ensure_planned_traefik(
 
 	pull_missing(podman, TRAEFIK_IMAGE).await?;
 
-	let command = traefik_command(ingress, file_provider, tunnel);
+	let mut command = traefik_command(ingress, file_provider, tunnel);
+	if !filtered {
+		command.retain(|a| a != PODKIT_ONLY);
+	}
 	let published_ports = published_ports(ingress);
 	let mut binds = vec![format!("{podman_socket}:/var/run/docker.sock")];
 	if file_provider {
@@ -351,6 +469,7 @@ async fn ensure_planned_traefik(
 			labels: vec![(CONFIG_HASH_LABEL.to_string(), hash)],
 			binds,
 			env,
+			tmpfs: vec![(ACCESS_LOG_DIR.to_string(), ACCESS_LOG_MB)],
 			..Default::default()
 		})
 		.await?;
@@ -985,7 +1104,7 @@ fn config_hash(
 	tunnel: Option<std::net::Ipv4Addr>,
 ) -> String {
 	let mut input = format!(
-		"{TRAEFIK_IMAGE}|{}|{}|{:?}|{podman_socket}|per-network-routing|metrics-v1|api-v1|{LATENCY_BUCKETS}",
+		"{TRAEFIK_IMAGE}|{}|{}|{:?}|{podman_socket}|per-network-routing|metrics-v1|api-v1|access-log-v1|{LATENCY_BUCKETS}",
 		ingress.http_port, ingress.https_port, ingress.acme_email
 	);
 	// Only with a test CA, so an install without one keeps its hash and its Traefik.
@@ -1602,6 +1721,17 @@ pub fn path_labels(service: &str, paths: &[PathRoute]) -> Vec<(String, String)> 
 			labels.push((
 				format!("traefik.http.middlewares.{middleware}.stripprefix.prefixes"),
 				path.prefix.clone(),
+			));
+			labels.push((
+				format!("traefik.http.routers.{router}.middlewares"),
+				middleware,
+			));
+		}
+		if let Some(host) = &path.upstream_host {
+			let middleware = format!("{router}-host");
+			labels.push((
+				format!("traefik.http.middlewares.{middleware}.headers.customrequestheaders.Host"),
+				host.clone(),
 			));
 			labels.push((
 				format!("traefik.http.routers.{router}.middlewares"),
@@ -2558,6 +2688,7 @@ mod tests {
 					prefix: (*prefix).to_string(),
 					strip: false,
 					provider: None,
+					upstream_host: None,
 				})
 				.collect(),
 			access: Some(AccessRules {
@@ -2570,6 +2701,7 @@ mod tests {
 			https_port: None,
 			edge_hosts: Vec::new(),
 			tunnel_hosts: Vec::new(),
+			request_log: false,
 		}
 	}
 
@@ -2693,6 +2825,7 @@ mod tests {
 			prefix: prefix.to_string(),
 			strip,
 			provider,
+			upstream_host: None,
 		};
 		let paths = [route("/api", true, None), route("/api/v1", false, Some(3))];
 		let labels = path_labels("app-1", &paths);
@@ -2996,10 +3129,11 @@ mod tests {
 		let on = traefik_command(&ingress(80), false, Some(cloudflared));
 		assert!(!off.iter().any(|c| c.contains("entrypoints.tunnel")));
 		assert_eq!(
-			on[off.len()..],
+			on.iter().filter(|c| !off.contains(c)).collect::<Vec<_>>(),
 			[
 				"--entrypoints.tunnel.address=:8081",
 				"--entrypoints.tunnel.forwardedheaders.trustedips=10.89.0.254/32",
+				"--entrypoints.tunnel.observability.accesslogs=false",
 			]
 		);
 		assert!(
@@ -3208,5 +3342,116 @@ mod tests {
 		.map(|(k, v)| (k.to_owned(), v.to_owned()))
 		.collect();
 		assert_eq!(traefik_services(&labels), ["api", "web"]);
+	}
+}
+
+#[cfg(test)]
+mod filter_tests {
+	use std::sync::{Arc, Mutex};
+
+	use axum::body::{Body, Bytes};
+	use axum::http::{Method, StatusCode, Uri};
+	use proto::Ingress;
+
+	use super::{PODKIT_ONLY, ensure_traefik, unfiltered_routes};
+	use crate::podman::Podman;
+
+	/// A Podman with `routed` containers and, with `cmd`, a Traefik started with it; records the
+	/// containers it is asked to create.
+	fn fake(
+		routed: &'static str,
+		cmd: Option<String>,
+	) -> (tempfile::TempDir, Podman, Arc<Mutex<Vec<String>>>) {
+		let created = Arc::new(Mutex::new(Vec::<String>::new()));
+		let seen = created.clone();
+		let app = axum::Router::new().fallback(move |method: Method, uri: Uri, body: Bytes| {
+			let (seen, cmd) = (seen.clone(), cmd.clone());
+			async move {
+				let path = uri.path().to_owned();
+				let ok = |b: String| (StatusCode::OK, Body::from(b));
+				if method == Method::POST && path.ends_with("/containers/create") {
+					seen.lock()
+						.unwrap()
+						.push(String::from_utf8_lossy(&body).into_owned());
+					return (
+						StatusCode::CREATED,
+						Body::from(r#"{"Id":"t","Warnings":[]}"#),
+					);
+				}
+				if path.ends_with("/containers/json") {
+					return ok(routed.to_owned());
+				}
+				if path.ends_with("/containers/podkit-traefik/json") {
+					return match cmd {
+						Some(cmd) => ok(serde_json::json!({
+							"Config": { "Cmd": [cmd], "Labels": {} },
+						})
+						.to_string()),
+						None => (StatusCode::NOT_FOUND, Body::from(r#"{"message":"no"}"#)),
+					};
+				}
+				if path.ends_with("/networks/create") {
+					return (
+						StatusCode::CREATED,
+						Body::from(r#"{"Id":"n","Warning":""}"#),
+					);
+				}
+				if path.contains("/images/") {
+					return ok(r#"{"Id":"sha256:aaa","Config":{}}"#.to_owned());
+				}
+				ok("{}".to_owned())
+			}
+		});
+		let dir = tempfile::tempdir().unwrap();
+		let socket = dir.path().join("podman.sock");
+		let listener = tokio::net::UnixListener::bind(&socket).unwrap();
+		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+		let podman = Podman::connect(&socket.display().to_string()).unwrap();
+		(dir, podman, created)
+	}
+
+	const RELAY: &str = r#"[{"Id":"r","Names":["/podkit-dash"],"Labels":{"traefik.enable":"true"}},
+		{"Id":"a","Names":["/app-1-x"],"Labels":{"traefik.enable":"true","podkit.service":"app-1"}}]"#;
+	const OWN: &str = r#"[{"Id":"a","Names":["/app-1-x"],
+		"Labels":{"traefik.enable":"true","podkit.service":"app-1"}}]"#;
+
+	/// Whether the Traefik that `ensure` created is limited to podkit's containers.
+	async fn created_filtered(routed: &'static str, cmd: Option<String>) -> bool {
+		let (dir, podman, created) = fake(routed, cmd);
+		let ingress = Ingress {
+			http_port: 80,
+			https_port: 443,
+			acme_email: None,
+			proxy: proto::Proxy::Traefik,
+			acme_directory: None,
+			acme_ca_file: None,
+			dns: Vec::new(),
+			private: None,
+		};
+		ensure_traefik(&podman, &ingress, "/run/podman.sock", dir.path())
+			.await
+			.unwrap();
+		let created = created.lock().unwrap();
+		assert_eq!(created.len(), 1);
+		assert!(created[0].contains("--providers.docker.exposedbydefault=false"));
+		created[0].contains("providers.docker.constraints")
+	}
+
+	#[tokio::test]
+	async fn the_filter_waits_while_it_would_cut_a_route_off_and_then_stays() {
+		assert!(created_filtered(OWN, None).await);
+		assert!(!created_filtered(RELAY, None).await);
+		assert!(!created_filtered(RELAY, Some("--old".to_owned())).await);
+		assert!(created_filtered(RELAY, Some(PODKIT_ONLY.to_owned())).await);
+	}
+
+	#[tokio::test]
+	async fn only_an_unfiltered_proxy_reports_what_podkit_did_not_make() {
+		let (_dir, podman, _) = fake(RELAY, Some("--old".to_owned()));
+		assert_eq!(unfiltered_routes(&podman).await.unwrap(), ["podkit-dash"]);
+		let (_dir, podman, _) = fake(RELAY, Some(PODKIT_ONLY.to_owned()));
+		assert!(unfiltered_routes(&podman).await.unwrap().is_empty());
+		let (_dir, podman, _) = fake(RELAY, None);
+		assert!(unfiltered_routes(&podman).await.unwrap().is_empty());
 	}
 }

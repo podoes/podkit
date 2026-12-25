@@ -31,7 +31,7 @@ pub const DEPLOY_DEADLINE_MINUTES: std::ops::RangeInclusive<u32> = 10..=1440;
 /// How long a job that was told to stop at its deadline gets to clean up before it is dropped.
 const CANCEL_GRACE: Duration = Duration::from_secs(60);
 
-const INTERRUPTED: &str = "interrupted: podkit restarted";
+pub(crate) const INTERRUPTED: &str = "interrupted: podkit restarted";
 
 /// Serializes claims across every process over one database: a claim reads the running jobs
 /// to keep a lock key and a server within their limits, and two claims that read before either
@@ -46,7 +46,7 @@ pub struct Jobs {
 	/// Names this process in `jobs.claimed_by`, and is the advisory lock it holds on
 	/// `liveness` for as long as it lives: another process finds the jobs of a process that died
 	/// by taking that lock.
-	instance: i64,
+	pub(crate) instance: i64,
 	liveness: tokio::sync::Mutex<Option<sqlx::PgConnection>>,
 }
 
@@ -287,9 +287,9 @@ async fn claim_one(
 					ON (r.lock_key = 'volume:' || m.volume_id AND j.lock_key = 'app:' || m.application_id)
 						OR (r.lock_key = 'app:' || m.application_id AND j.lock_key = 'volume:' || m.volume_id)
 					WHERE r.status = 'running')
-				AND (j.kind IN ('image_scan', 'image_rescan', 'cron_run', 'environment_clone', 'preview', 'application_move', 'server_drain')
+				AND (j.kind IN ('image_scan', 'image_rescan', 'cron_run', 'environment_clone', 'preview', 'application_move', 'server_drain', 'bundle_restart')
 					OR (SELECT COUNT(*) FROM jobs r WHERE r.status = 'running' AND r.server_id = j.server_id
-						AND r.kind NOT IN ('image_scan', 'image_rescan', 'cron_run', 'environment_clone', 'preview', 'application_move', 'server_drain')) < $1)
+						AND r.kind NOT IN ('image_scan', 'image_rescan', 'cron_run', 'environment_clone', 'preview', 'application_move', 'server_drain', 'bundle_restart')) < $1)
 				AND NOT (j.kind = 'deploy' AND EXISTS (
 						SELECT 1 FROM deployments d JOIN applications a ON a.id = d.application_id
 						WHERE d.id = j.target_id AND a.canary IS NOT NULL)
@@ -491,7 +491,13 @@ async fn dispatch(
 		| JobKind::DatabaseRemove
 		| JobKind::DatabasePurge
 		| JobKind::DatabasePooler
+		| JobKind::DatabaseUpgrade
 		| JobKind::PitrRestore => crate::databases::run::run(state, job, token, log).await,
+		JobKind::BucketDeploy
+		| JobKind::BucketConfigure
+		| JobKind::BucketStop
+		| JobKind::BucketRemove
+		| JobKind::BucketPurge => crate::buckets::run::run(state, job, token, log).await,
 		JobKind::PitrBase => crate::backups::pitr::run_base(state, job, token, log).await,
 		JobKind::Backup => crate::backups::run_backup(state, job, token, log).await,
 		JobKind::Restore => crate::backups::run_restore(state, job, token, log).await,
@@ -528,6 +534,7 @@ async fn dispatch(
 		}
 		JobKind::ApplicationMove => crate::moves::run::run_move(state, job, token, log).await,
 		JobKind::ServerDrain => crate::moves::run::run_drain(state, job, token, log).await,
+		JobKind::BundleRestart => crate::bundle::restart::run(state, job, token).await,
 	}
 }
 

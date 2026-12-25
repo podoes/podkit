@@ -611,6 +611,7 @@ pub async fn run_backup(
 	count_source_tables(state, &p, cancel, log).await?;
 
 	let dump = DumpRequest {
+		bundle: false,
 		backup_id: p.backup.id.0,
 		container: p.container.clone(),
 		engine,

@@ -35,11 +35,19 @@ pub enum ResourceKind {
 	Volume,
 	/// A service outside podkit.
 	External,
+	/// A storage bucket.
+	Bucket,
 	/// A custom hostname. Only the canvas lists it.
 	Domain,
 }
 
 impl ResourceKind {
+	/// Whether it hands applications and stacks named variables.
+	#[must_use]
+	pub const fn provides_variables(self) -> bool {
+		matches!(self, Self::External | Self::Bucket)
+	}
+
 	#[must_use]
 	pub const fn label(self) -> &'static str {
 		match self {
@@ -49,6 +57,7 @@ impl ResourceKind {
 			Self::Stack => "Stack",
 			Self::Volume => "Volume",
 			Self::External => "External resource",
+			Self::Bucket => "Storage bucket",
 			Self::Domain => "Domain",
 		}
 	}
@@ -63,6 +72,7 @@ impl ResourceKind {
 			Self::Stack => "stack",
 			Self::Volume => "volume",
 			Self::External => "external",
+			Self::Bucket => "bucket",
 			Self::Domain => "domain",
 		}
 	}
@@ -76,6 +86,7 @@ impl ResourceKind {
 			Self::Stack,
 			Self::Volume,
 			Self::External,
+			Self::Bucket,
 			Self::Domain,
 		]
 		.into_iter()
@@ -98,6 +109,7 @@ pub enum ResourceStatus {
 	Domain(CertState),
 	/// An external resource has no status: podkit does not probe it.
 	External,
+	Bucket(crate::buckets::BucketStatus),
 }
 
 /// What is known of the certificate a domain is served with.
@@ -421,7 +433,7 @@ async fn states(db: &PgPool, team: TeamId, may: Readable) -> Result<Vec<StateRow
 			WHERE $2
 			UNION ALL
 			SELECT project_id, 'database', id, name::TEXT,
-				CASE status WHEN 'pending' THEN 'deploying' ELSE status END, NULL FROM databases WHERE $3
+				CASE WHEN status IN ('pending', 'upgrading') THEN 'deploying' ELSE status END, NULL FROM databases WHERE $3
 			UNION ALL
 			SELECT project_id, 'model', id, name::TEXT,
 				CASE status WHEN 'starting' THEN 'deploying' ELSE status END, NULL FROM models WHERE $4

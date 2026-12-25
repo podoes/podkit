@@ -9,7 +9,7 @@ use cli::api::{EXIT_USAGE, Fail};
 use cli::args::{self, Command, USAGE};
 use cli::commands::{self, Ctx, Push};
 use cli::config::{self, Settings};
-use cli::{Target, import, relay};
+use cli::{Target, completion, files, import, relay, sandbox};
 use tokio::io::BufReader;
 
 fn env(k: &str) -> Option<String> {
@@ -28,7 +28,10 @@ async fn main() -> ExitCode {
 	match run(command).await {
 		Ok(()) => ExitCode::SUCCESS,
 		Err(f) => {
-			eprintln!("podkit: {}", f.message);
+			// A command that ran in a container has already said what went wrong.
+			if !f.message.is_empty() {
+				eprintln!("podkit: {}", f.message);
+			}
 			ExitCode::from(f.code)
 		}
 	}
@@ -54,6 +57,7 @@ fn ctx(place: &args::Place) -> Result<Ctx, Fail> {
 	Ctx::new(settings(place.team.as_deref(), place.project.as_deref())?)
 }
 
+#[allow(clippy::too_many_lines, reason = "one arm per command")]
 async fn run(command: Command) -> Result<(), Fail> {
 	match command {
 		Command::Help(None) => print!("{USAGE}"),
@@ -64,7 +68,36 @@ async fn run(command: Command) -> Result<(), Fail> {
 		},
 		Command::Version => println!("podkit {}", env!("CARGO_PKG_VERSION")),
 		Command::Mcp => return mcp().await,
+		Command::Completion(shell) => print!("{}", completion::script(shell)),
+		Command::Sandbox(place, command) => {
+			sandbox::run(&ctx(&place)?, &place, command).await?;
+		}
+		Command::Run { app, place, argv } => {
+			commands::run(&ctx(&place)?, &place, &app, &argv).await?;
+		}
+		Command::Exec {
+			target,
+			place,
+			argv,
+		} => commands::exec(&ctx(&place)?, &place, &target, &argv).await?,
+		Command::Connect { database, place } => {
+			commands::connect(&ctx(&place)?, &place, &database).await?;
+		}
+		Command::Status { place, json } => commands::status(&ctx(&place)?, &place, json).await?,
+		Command::EnvLs { app, place, json } => {
+			commands::env_ls(&ctx(&place)?, &place, &app, json).await?;
+		}
+		Command::EnvSet {
+			app,
+			place,
+			key,
+			value,
+		} => commands::env_set(&ctx(&place)?, &place, &app, &key, value).await?,
+		Command::EnvUnset { app, place, key } => {
+			commands::env_unset(&ctx(&place)?, &place, &app, &key).await?;
+		}
 		Command::Import(args) => return run_import(args).await,
+		Command::Files(args) => return run_files(args).await,
 		Command::Login { url, token, place } => {
 			let current = settings(None, None)?;
 			commands::login(&config_path()?, &current, url, token, place).await?;
@@ -164,6 +197,15 @@ async fn mcp() -> Result<(), Fail> {
 	)
 	.await
 	.map_err(|e| Fail::new(format!("podkit mcp: {e}")))
+}
+
+async fn run_files(args: Vec<String>) -> Result<(), Fail> {
+	if args.iter().any(|a| a == "--help" || a == "-h") {
+		print!("{}", files::USAGE);
+		return Ok(());
+	}
+	let parsed = files::parse(args)?;
+	files::run(&ctx(&parsed.place)?, parsed).await
 }
 
 async fn run_import(args: Vec<String>) -> Result<(), Fail> {

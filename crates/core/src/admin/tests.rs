@@ -459,7 +459,7 @@ async fn the_administrator_reaches_the_lists_and_the_details(db: PgPool) {
 		detail["resources"],
 		json!({
 			"applications": 0, "databases": 0, "models": 0, "stacks": 0, "servers": 0,
-			"model_files": 0, "tunnels": 0, "dns_providers": 0, "volume_sources": 0, "control_plane_backup": false,
+			"model_files": 0, "tunnels": 0, "dns_providers": 0, "volume_sources": 0, "buckets": 0, "control_plane_backup": false,
 			"borrowers": [], "deletable": true, "blockers": []
 		})
 	);
@@ -1268,6 +1268,7 @@ fn fake_agent(st: &AppState) -> Arc<Mutex<Vec<String>>> {
 					egress: None,
 					runtimes: Vec::new(),
 					default_runtime: None,
+					unfiltered_routes: Vec::new(),
 				})
 			}),
 		)
@@ -1593,7 +1594,7 @@ async fn suspending_with_stop_queues_the_stops(db: PgPool) {
 	assert_eq!(s, StatusCode::OK, "{b}");
 	assert_eq!(
 		b["stopped"],
-		json!({ "applications": 1, "databases": 1, "models": 0, "stacks": 0, "failed": [] })
+		json!({ "applications": 1, "databases": 1, "models": 0, "stacks": 0, "buckets": 0, "sandboxes": 0, "failed": [] })
 	);
 	assert_eq!(*stopped.lock().unwrap(), ["c1"]);
 	let status: String = sqlx::query_scalar(
@@ -1848,7 +1849,7 @@ async fn the_team_detail_lists_what_blocks_a_delete_in_the_words_of_the_409(db: 
 	assert_eq!(s, StatusCode::OK, "{b}");
 	let empty = json!({
 		"applications": 0, "databases": 0, "models": 0, "stacks": 0, "servers": 0,
-		"model_files": 0, "tunnels": 0, "dns_providers": 0, "volume_sources": 0, "control_plane_backup": false,
+		"model_files": 0, "tunnels": 0, "dns_providers": 0, "volume_sources": 0, "buckets": 0, "control_plane_backup": false,
 		"borrowers": [], "deletable": true, "blockers": [],
 	});
 	assert_eq!(b["resources"], empty, "{b}");
