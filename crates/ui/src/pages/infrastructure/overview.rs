@@ -9,17 +9,21 @@ use std::collections::HashMap;
 
 use axum::extract::State;
 use axum::response::Response;
-use maud::{Markup, html};
+use chadcn::Attributes;
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::icon as chad;
+use maud::{Markup, Render, html};
 
 use super::{Tab, busiest, crumbs, setup, setup_url, tabs};
 use crate::charts::sparkline;
 use crate::components::{
-	BannerKind, Size, Stat, Status, Tone, Variant, badge, banner, empty_state, icon, link_button,
-	stat_strip, table,
+	BannerKind, Stat, Status, Tone, badge, banner, empty_state, icon, stat_strip, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
+use crate::pages::servers::kit::region_card;
 use crate::pages::servers::{
 	detail_url, hardware_parts, list_url, local_badge, percent, server_mark,
 };
@@ -320,12 +324,10 @@ fn attention(
 ) -> Option<Markup> {
 	let team = ctx.team.id;
 	let open = |href: String, name: &str| {
-		link_button(
-			Variant::Outline,
-			Size::Sm,
-			&href,
-			&html! { "Open" span class="ui-visually-hidden" { " " (name) } },
-		)
+		Button::link("Open", &href)
+			.size(Size::Small)
+			.trailing(html! { span class="ui-visually-hidden" { " " (name) } })
+			.render()
 	};
 	let mut items = Vec::new();
 	for card in &o.servers {
@@ -375,12 +377,9 @@ fn attention(
 		));
 	}
 	(!items.is_empty()).then(|| {
-		html! {
-			section class="cn-card cn-card-flush" aria-labelledby="infra-attention" {
-				div class="cn-card-head" { h2 id="infra-attention" class="cn-card-title" { "Needs attention" } }
-				div class="cn-card-body" { @for item in &items { (item) } }
-			}
-		}
+		region_card("Needs attention")
+			.body(html! { @for item in &items { (item) } })
+			.render()
 	})
 }
 
@@ -492,31 +491,34 @@ fn place_row(ctx: &TeamCtx, p: &Place) -> Vec<Markup> {
 
 fn what_runs_where(ctx: &TeamCtx, places: &[Place]) -> Markup {
 	let rows: Vec<Vec<Markup>> = places.iter().map(|p| place_row(ctx, p)).collect();
-	let can_create = ctx.perms.can(Action::Create, Resource::Project);
-	let heading = html! { h2 id="infra-where" class="cn-card-title" { "What runs where" } };
-	html! {
-		@if rows.is_empty() {
-			section class="cn-card cn-card-flush" aria-labelledby="infra-where" {
-				div class="cn-card-head" { (heading) }
-				(empty_state(
-					"rocket",
-					"Nothing runs yet",
-					Some("A resource shows up here with its server, its networks and its address as soon as you make one."),
-					can_create.then(|| link_button(
-						Variant::Default,
-						Size::Md,
-						&format!("/teams/{}/projects", ctx.team.id),
-						&html! { "Go to projects" },
-					)).as_ref(),
-				))
-			}
-		} @else {
-			details class="cn-card cn-card-flush ui-infra-where" {
-				summary class="cn-card-head" {
-					(heading)
+	if rows.is_empty() {
+		let can_create = ctx.perms.can(Action::Create, Resource::Project);
+		let projects = format!("/teams/{}/projects", ctx.team.id);
+		let go = can_create.then(|| {
+			Button::link("Go to projects", &projects)
+				.variant(Variant::Primary)
+				.render()
+		});
+		return region_card("What runs where")
+			.body(empty_state(
+				"rocket",
+				"Nothing runs yet",
+				Some("A resource shows up here with its server, its networks and its address as soon as you make one."),
+				go.as_ref(),
+			))
+			.render();
+	}
+	// The card is the fold: its own padding moves inside it.
+	Card::new()
+		.flush()
+		.class("[&>.cn-card-body]:p-0")
+		.body(html! {
+			details class="ui-infra-where" {
+				summary class="cn-card-head px-[22px] pt-5 pb-2" {
+					h2 class="cn-card-title" { "What runs where" }
 					span class="ui-infra-note" { (fmt::counted(places.len(), "resource")) }
 				}
-				div class="cn-card-body" {
+				div class="grid gap-5 px-[var(--card-pad)] pt-1 pb-[var(--card-pad)]" {
 					(table(
 						"what-runs-where",
 						"Every resource with its server, networks and address",
@@ -525,8 +527,8 @@ fn what_runs_where(ctx: &TeamCtx, places: &[Place]) -> Markup {
 					))
 				}
 			}
-		}
-	}
+		})
+		.render()
 }
 
 pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
@@ -562,12 +564,24 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 		expiring.as_deref().unwrap_or_default(),
 	);
 	let servers_url = list_url(ctx.team.id);
-	let all_servers = link_button(
-		Variant::Outline,
-		Size::Sm,
-		&servers_url,
-		&html! { "All servers" },
-	);
+	let all_servers = Button::link("All servers", &servers_url)
+		.size(Size::Small)
+		.render();
+	let server_rows = html! {
+		ul class="ui-infra-list" {
+			@for card in &overview.servers {
+				(server_row(
+					&ctx,
+					&overview,
+					card,
+					health.get(&card.server.id).and_then(|a| a.state),
+					draining.contains(&card.server.id),
+				))
+			}
+		}
+	};
+	let setup_url = setup_url(ctx.team.id);
+	let add_url = format!("{servers_url}?add=true");
 	let body = html! {
 		div class="ui-page-body" {
 			header class="ui-page-head" {
@@ -577,10 +591,10 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 				}
 				div class="ui-page-actions" {
 					@if !overview.setup.steps.is_empty() && !overview.setup.shown() {
-						(link_button(Variant::Outline, Size::Md, &setup_url(ctx.team.id), &html! { "Setup" }))
+						(Button::link("Setup", &setup_url))
 					}
 					@if ctx.perms.can(Action::Create, Resource::Server) {
-						(link_button(Variant::Default, Size::Md, &format!("{servers_url}?add=true"), &html! { (icon("plus")) "Add server" }))
+						(Button::link("Add server", &add_url).variant(Variant::Primary).icon(chad::PLUS))
 					}
 				}
 			}
@@ -588,25 +602,9 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 			(figures(&overview, &health, draining.len(), expiring.as_ref().map(Vec::len)))
 			@if overview.setup.shown() { (setup::checklist(&ctx, &overview.setup)) }
 			div class=(if attention.is_some() { "ui-infra-cols" } else { "ui-infra" }) {
-				section class="cn-card cn-card-flush" aria-labelledby="infra-servers" {
-					div class="cn-card-head" {
-						h2 id="infra-servers" class="cn-card-title" { "Servers" }
-						div class="ui-card-action" { (all_servers) }
-					}
-					div class="cn-card-body" {
-						ul class="ui-infra-list" {
-							@for card in &overview.servers {
-								(server_row(
-									&ctx,
-									&overview,
-									card,
-									health.get(&card.server.id).and_then(|a| a.state),
-									draining.contains(&card.server.id),
-								))
-							}
-						}
-					}
-				}
+				(region_card("Servers")
+					.action(html! { div class="ui-card-action" { (all_servers) } })
+					.body(server_rows))
 				@if let Some(attention) = &attention { (attention) }
 			}
 			(busiest::section(&ctx, &top))

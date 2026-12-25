@@ -2,11 +2,12 @@
 //! the most CPU or memory, answer the most 5xx responses, or restart the most. It reads
 //! `metrics::service::busiest`, which scopes to the team and to the kinds the person may read.
 
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 
 use super::overview::{kind_label, resource_href};
 use crate::charts::{Unit, format_value};
 use crate::extract::TeamCtx;
+use crate::pages::servers::kit::region_card;
 use podkit_core::metrics::overview::{Busiest, Busy};
 
 fn row(ctx: &TeamCtx, r: &Busy, figure: &str) -> Markup {
@@ -50,26 +51,20 @@ fn error_figure(r: &Busy) -> String {
 
 /// The section, or nothing when no resource has a figure to show.
 pub(super) fn section(ctx: &TeamCtx, top: &Busiest) -> Markup {
-	html! {
-		@if !top.is_empty() {
-			section class="cn-card cn-card-flush" aria-labelledby="infra-busy" {
-				div class="cn-card-head" {
-					div {
-						h2 id="infra-busy" class="cn-card-title" { "Busiest resources" }
-						p class="cn-card-text" { "Averages over the last hour; restarts over the last 24 hours." }
-					}
-				}
-				div class="cn-card-body" {
-					div class="ui-busy" {
-						(list(ctx, "CPU", &top.by_cpu, |r| format_value(Unit::Percent, r.cpu.unwrap_or(0.0))))
-						(list(ctx, "Memory", &top.by_memory, |r| format_value(Unit::Bytes, r.mem.unwrap_or(0.0))))
-						(list(ctx, "5xx responses", &top.by_errors, error_figure))
-						(list(ctx, "Crashes and restarts", &top.by_restarts, |r| r.restarts.to_string()))
-					}
-				}
-			}
-		}
+	if top.is_empty() {
+		return html! {};
 	}
+	region_card("Busiest resources")
+		.description("Averages over the last hour; restarts over the last 24 hours.")
+		.body(html! {
+			div class="ui-busy" {
+				(list(ctx, "CPU", &top.by_cpu, |r| format_value(Unit::Percent, r.cpu.unwrap_or(0.0))))
+				(list(ctx, "Memory", &top.by_memory, |r| format_value(Unit::Bytes, r.mem.unwrap_or(0.0))))
+				(list(ctx, "5xx responses", &top.by_errors, error_figure))
+				(list(ctx, "Crashes and restarts", &top.by_restarts, |r| r.restarts.to_string()))
+			}
+		})
+		.render()
 }
 
 #[cfg(test)]

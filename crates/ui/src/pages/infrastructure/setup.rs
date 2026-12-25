@@ -6,17 +6,20 @@
 
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
-use maud::{Markup, html};
+use chadcn::Attributes;
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 
 use super::{crumbs, overview_url, setup_url};
-use crate::components::{
-	BUTTON, BUTTON_OUTLINE, BannerKind, Current, Size, Tone, Variant, badge, banner, button_class,
-	card, card_content, empty_state, icon, link_button, stepper,
+use crate::components::{glyph, 
+	BannerKind, Current, Tone, badge, banner, empty_state, icon, stepper,
 };
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
+use crate::pages::servers::kit::region_card;
 use crate::sse::{self, js_string};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
@@ -69,38 +72,35 @@ pub(super) fn checklist(ctx: &TeamCtx, view: &SetupView) -> Markup {
 	let current = view
 		.current
 		.and_then(|c| view.steps.iter().find(|s| s.step == c));
-	html! {
-		section class="cn-card cn-card-flush" aria-labelledby="setup-title" {
-			div class="cn-card-head" {
-				div {
-					h2 id="setup-title" class="cn-card-title" { "Set up your infrastructure" }
-					p class="cn-card-text" {
-						(view.done_count()) " of " (view.steps.len()) " steps done."
-						@if let Some(detail) = current.and_then(|s| s.checks.first()) { " Next: " (detail.detail) }
-					}
+	let mut progress = format!("{} of {} steps done.", view.done_count(), view.steps.len());
+	if let Some(detail) = current.and_then(|s| s.checks.first()) {
+		progress.push_str(" Next: ");
+		progress.push_str(&detail.detail);
+	}
+	region_card("Set up your infrastructure")
+		.description(&progress)
+		.action(html! {
+			div class="ui-card-action" {
+				@if can_update {
+					(Button::new("Dismiss").attr("data-on:click", &dismiss))
 				}
-				div class="ui-card-action" {
-					@if can_update {
-						button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(dismiss) { "Dismiss" }
-					}
-					(link_button(Variant::Outline, Size::Md, &next, &html! { "Continue setup" }))
-				}
+				(Button::link("Continue setup", &next))
 			}
-			div class="cn-card-body" {
-				ol class="ui-setup-steps" aria-label="Setup steps" {
-					@for step in &view.steps {
-						li {
-							a href=(step_url(team, step.step)) {
-								(mark(step.state))
-								(step.step.label())
-								span class="ui-visually-hidden" { " (" (step.state.label()) ")" }
-							}
+		})
+		.body(html! {
+			ol class="ui-setup-steps" aria-label="Setup steps" {
+				@for step in &view.steps {
+					li {
+						a href=(step_url(team, step.step)) {
+							(mark(step.state))
+							(step.step.label())
+							span class="ui-visually-hidden" { " (" (step.state.label()) ")" }
 						}
 					}
 				}
 			}
-		}
-	}
+		})
+		.render()
 }
 
 /// Where a line of a step leads, and what the link says. A link that creates something is
@@ -163,16 +163,16 @@ fn check_row(ctx: &TeamCtx, step: Step, check: &Check) -> Markup {
 						@if can_update {
 							@let verb = if check.state == StepState::Skipped { "unskip" } else { "skip" };
 							@let url = format!("{}/{verb}/{}", setup_url(team), item.slug());
-							button type="button" class=(button_class(Variant::Ghost, Size::Sm))
-								"data-on:click"={ "@post(" (js_string(&url)) ")" } {
-								@if check.state == StepState::Skipped { "Undo skip" } @else { "Skip" }
-								span class="ui-visually-hidden" { " " (item.label()) }
-							}
+							(Button::new(if check.state == StepState::Skipped { "Undo skip" } else { "Skip" })
+								.variant(Variant::Ghost)
+								.size(Size::Small)
+								.trailing(html! { span class="ui-visually-hidden" { " " (item.label()) } })
+								.attr("data-on:click", format_args!("@post({})", js_string(&url))))
 						}
 					}
 				}
-				@if let Some((label, href)) = link {
-					a class=(button_class(Variant::Outline, Size::Sm)) href=(href) { (label) }
+				@if let Some((label, href)) = &link {
+					(Button::link(label, href).size(Size::Small))
 				}
 			}
 		}
@@ -230,26 +230,18 @@ fn proxy_facts(view: &SetupView) -> Markup {
 }
 
 fn step_card(ctx: &TeamCtx, view: &SetupView, sv: &StepView) -> Markup {
-	let heading = html! {
-		span class="ui-todo-title" {
-			(sv.step.label())
-			(badge(tone(sv.state), sv.state.label()))
-		}
-	};
-	card(&html! {
-		div class="cn-card-head" {
-			div {
-				h2 class="cn-card-title" { (heading) }
-				p class="cn-card-text" { (intro(sv.step)) }
-			}
-		}
-		(card_content(&html! {
+	Card::new()
+		.flush()
+		.title(sv.step.label())
+		.description(intro(sv.step))
+		.action(badge(tone(sv.state), sv.state.label()))
+		.body(html! {
 			@if sv.step == Step::Proxy { (proxy_facts(view)) }
 			ul class="ui-todo" aria-label={ (sv.step.label()) " status" } {
 				@for check in &sv.checks { (check_row(ctx, sv.step, check)) }
 			}
-		}))
-	})
+		})
+		.render()
 }
 
 #[derive(Deserialize)]
@@ -281,6 +273,7 @@ pub(super) async fn page(
 	let at = asked
 		.or(view.current)
 		.and_then(|st| view.steps.iter().position(|v| v.step == st));
+	let overview = overview_url(team);
 	let body = html! {
 		div class="ui-page-body" {
 			header class="ui-page-head" {
@@ -289,19 +282,17 @@ pub(super) async fn page(
 					p class="ui-lede" { "Six steps from a bare host to a first deploy. Skip what you do not need; podkit marks a step done when it finds the work." }
 				}
 				div class="ui-page-actions" {
-					a class=(button_class(Variant::Outline, Size::Md)) href=(overview_url(team)) { "Back to overview" }
+					(Button::link("Back to overview", &overview))
 					@if can_update && !view.steps.is_empty() {
-						@if view.progress.dismissed {
-							button type="button" class=(BUTTON_OUTLINE)
-								"data-on:click"={ "@post(" (js_string(&format!("{}/reopen", setup_url(team)))) ")" } {
-								"Show on the overview again"
-							}
-						} @else {
-							button type="button" class=(BUTTON_OUTLINE)
-								"data-on:click"={ "@post(" (js_string(&format!("{}/dismiss", setup_url(team)))) ")" } {
-								"Dismiss"
-							}
-						}
+						@let (label, verb) = if view.progress.dismissed {
+							("Show on the overview again", "reopen")
+						} else {
+							("Dismiss", "dismiss")
+						};
+						(Button::new(label).attr(
+							"data-on:click",
+							format_args!("@post({})", js_string(&format!("{}/{verb}", setup_url(team)))),
+						))
 					}
 				}
 			}
@@ -321,14 +312,14 @@ pub(super) async fn page(
 				(step_card(&ctx, &view, &view.steps[at]))
 				nav class="ui-setup-nav" aria-label="Setup navigation" {
 					@if at > 0 {
-						a class=(button_class(Variant::Outline, Size::Md)) href=(step_url(team, view.steps[at - 1].step)) {
-							(icon("arrow-left")) "Back"
-						}
+						(Button::link("Back", &step_url(team, view.steps[at - 1].step)).icon(glyph("arrow-left")))
 					} @else { span {} }
 					@if let Some(next) = view.steps.get(at + 1) {
-						a class=(BUTTON) href=(step_url(team, next.step)) { "Next: " (next.step.label()) (icon("arrow-right")) }
+						(Button::link(&format!("Next: {}", next.step.label()), &step_url(team, next.step))
+							.variant(Variant::Primary)
+							.trailing(glyph("arrow-right").render()))
 					} @else {
-						a class=(BUTTON) href=(overview_url(team)) { "Finish" }
+						(Button::link("Finish", &overview).variant(Variant::Primary))
 					}
 				}
 			}
