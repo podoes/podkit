@@ -108,7 +108,7 @@ dependencies = [
 
 [[package]]
 name = "agent"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "age",
  "axum",
@@ -826,7 +826,7 @@ dependencies = [
 
 [[package]]
 name = "cli"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axum",
  "futures-util",
@@ -1010,7 +1010,7 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
 name = "crypto"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "age",
  "anyhow",
@@ -3295,7 +3295,7 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "outbound"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axum",
  "bytes",
@@ -3557,7 +3557,7 @@ dependencies = [
 
 [[package]]
 name = "podkit-billing"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "thiserror 2.0.21",
  "tokio",
@@ -3565,14 +3565,14 @@ dependencies = [
 
 [[package]]
 name = "podkit-cloud"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "podkit-billing",
 ]
 
 [[package]]
 name = "podkit-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "age",
  "agent",
@@ -3640,7 +3640,7 @@ dependencies = [
 
 [[package]]
 name = "podkit-e2e"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -3656,7 +3656,7 @@ dependencies = [
 
 [[package]]
 name = "podkit-firewall"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "better-tracing",
  "proto",
@@ -3669,7 +3669,7 @@ dependencies = [
 
 [[package]]
 name = "podkit-ui"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "agent",
  "axum",
@@ -3863,7 +3863,7 @@ dependencies = [
 
 [[package]]
 name = "proto"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4619,7 +4619,7 @@ dependencies = [
 
 [[package]]
 name = "server"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axum",
  "better-tracing",
@@ -5841,7 +5841,7 @@ checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
 
 [[package]]
 name = "verified"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "vstd",
 ]
