@@ -14,20 +14,24 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use base64::Engine;
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input, PasswordField, SelectField};
+use chadcn_components::file_drop::FileDrop;
+use chadcn_components::icon as icons;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde_json::{Value, json};
 
 use super::iac::plan_view;
-use crate::components::{
-	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, LogoSize, SELECT, Size, TabItem, Tone, Variant,
-	badge, button_class, card, card_content, card_section, dialog, dialog_open_button, empty_state,
-	icon, logo, table, tabs,
-};
+use crate::components::{Confirm, LogoSize, TabItem, Tone, badge, empty_state, logo, table, tabs};
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
 use crate::sse::js_string;
-use crate::{error, sse};
+use crate::{act, error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::{AppResult, ServerError};
 use podkit_core::ids::{PresetId, ProjectId, TeamId};
@@ -40,7 +44,6 @@ mod canvas;
 #[cfg(test)]
 mod tests;
 
-const APPLY_DIALOG: &str = "preset-apply";
 /// The largest file taken from the form.
 const MAX_FILE: usize = 1024 * 1024;
 
@@ -166,47 +169,43 @@ fn preset_row(
 		},
 		html! {
 			div class="flex justify-end gap-2" {
-				a class=(button_class(Variant::Outline, Size::Sm)) href=(href) aria-label={ "Use " (name) } { "Use" }
+				(Button::link("Use", href)
+					.size(Size::Small)
+					.attr("aria-label", format_args!("Use {name}")))
 				@if let Some(remove) = remove { (remove) }
 			}
 		},
 	]
 }
 
-const REMOVE_DIALOG: &str = "preset-remove";
+const REMOVE_DIALOG: Id<'static> = Id::new("preset-remove");
 
 /// The button of one kept preset: it says which one, and asks.
 fn remove_button(id: PresetId, name: &str) -> Markup {
-	let ask = format!(
-		"$_remove_id = {}; $_remove_name = {}; document.getElementById({}).showModal()",
-		js_string(&id.to_string()),
-		js_string(name),
-		js_string(REMOVE_DIALOG)
-	);
-	html! {
-		button type="button" class=(button_class(Variant::Ghost, Size::Sm)) aria-haspopup="dialog"
-			aria-label={ "Remove " (name) } "data-on:click"=(ask) { "Remove" }
-	}
+	let ask = act::set("_remove_id", &id.to_string())
+		.set("_remove_name", name)
+		.open(REMOVE_DIALOG.as_str());
+	Button::new("Remove")
+		.variant(Variant::Ghost)
+		.size(Size::Small)
+		.opens(REMOVE_DIALOG)
+		.attr("aria-label", format_args!("Remove {name}"))
+		.attr("data-on:click", ask)
+		.render()
 }
 
 fn remove_dialog(team: TeamId) -> Markup {
-	let post = format!(
-		"@post({} + $_remove_id + '/remove')",
-		js_string(&format!("{}/kept/", base(team)))
-	);
-	dialog(
-		REMOVE_DIALOG,
+	let post = act::post_row(&format!("{}/kept", base(team)), "_remove_id", "remove");
+	Confirm::new(
+		REMOVE_DIALOG.as_str(),
 		"Remove this preset?",
-		Some("Projects that were made from it stay as they are."),
-		&html! { p class="text-sm font-medium" "data-text"="$_remove_name" {} },
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_removing" "data-attr:disabled"="$_removing" { "Remove" }
-		},
+		"Remove",
+		post,
 	)
+	.description("Projects that were made from it stay as they are.")
+	.body(html! { p class="text-sm font-medium" "data-text"="$_remove_name" {} })
+	.busy("_removing")
+	.render()
 }
 
 fn keep_signals() -> String {
@@ -216,13 +215,54 @@ fn keep_signals() -> String {
 /// The two ways a preset is made, under the words that say so.
 fn how_card(ctx: &TeamCtx, projects: &[podkit_core::projects::service::ProjectSummary]) -> Markup {
 	let here = base(ctx.team.id);
-	let keep_post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{here}/keep"))
-	);
-	card(&html! {
-		(card_section("How presets are made", None, None))
-		(card_content(&html! {
+	let keep_post = act::submit(&format!("{here}/keep"));
+	let save = html! {
+		div class="ui-stack" {
+			h3 class="font-medium" { "Save a project as a preset" }
+			p class="text-sm text-muted-foreground" { "You read what will be kept before it is saved." }
+			@if projects.is_empty() {
+				p class="text-sm text-muted-foreground" { "This team has no project yet." }
+			} @else {
+				ul class="flex flex-wrap gap-2" {
+					@for p in projects {
+						li {
+							(Button::link(&p.project.name, &format!("{here}/save/{}", p.project.id))
+								.size(Size::Small))
+						}
+					}
+				}
+			}
+		}
+	};
+	let keep = html! {
+		div class="ui-stack" {
+			h3 class="font-medium" { "Keep a preset from a file" }
+			p class="text-sm text-muted-foreground" { "A podkit.toml with one project. It is marked unofficial: nobody here wrote it." }
+			form class="flex flex-col gap-4" data-signals=(keep_signals()) "data-on:submit"=(keep_post) "data-indicator:_busy" {
+				(Input::new(Label("Name"), "pk_name")
+					.id("pk-name")
+					.required()
+					.attr("maxlength", 120)
+					.flag("data-bind:pk_name"))
+				(FileDrop::new(Label("File"), "pk_file")
+					.id("pk-file")
+					.required()
+					.accept(".toml,application/toml,text/plain")
+					.flag("data-bind:pk_file"))
+				(form_error())
+				div class="flex justify-end" {
+					(Button::new("Keep")
+						.submit()
+						.icon(icons::UPLOAD)
+						.attr("data-attr:disabled", "$_busy"))
+				}
+			}
+		}
+	};
+	Card::new()
+		.flush()
+		.title("How presets are made")
+		.body(html! {
 			(empty_state(
 				"layers",
 				"Presets for the whole team",
@@ -233,42 +273,11 @@ fn how_card(ctx: &TeamCtx, projects: &[podkit_core::projects::service::ProjectSu
 				None,
 			))
 			div class="ui-two" {
-				div class="ui-stack" {
-					h3 class="font-medium" { "Save a project as a preset" }
-					p class="text-sm text-muted-foreground" { "You read what will be kept before it is saved." }
-					@if projects.is_empty() {
-						p class="text-sm text-muted-foreground" { "This team has no project yet." }
-					} @else {
-						ul class="flex flex-wrap gap-2" {
-							@for p in projects {
-								li {
-									a class=(button_class(Variant::Outline, Size::Sm)) href={ (here) "/save/" (p.project.id) } { (p.project.name) }
-								}
-							}
-						}
-					}
-				}
-				div class="ui-stack" {
-					h3 class="font-medium" { "Keep a preset from a file" }
-					p class="text-sm text-muted-foreground" { "A podkit.toml with one project. It is marked unofficial: nobody here wrote it." }
-					form class="flex flex-col gap-4" data-signals=(keep_signals()) "data-on:submit"=(keep_post) "data-indicator:_busy" {
-						label class=(LABEL) for="pk-name" {
-							"Name"
-							input id="pk-name" class=(INPUT) type="text" required maxlength="120" "data-bind:pk_name";
-						}
-						label class=(LABEL) for="pk-file" {
-							"File"
-							input id="pk-file" class=(INPUT) type="file" required accept=".toml,application/toml,text/plain" "data-bind:pk_file";
-						}
-						(form_error())
-						div class="flex justify-end" {
-							button type="submit" class=(BUTTON_OUTLINE) "data-attr:disabled"="$_busy" { (icon("upload")) "Keep" }
-						}
-					}
-				}
+				(save)
+				(keep)
 			}
-		}))
-	})
+		})
+		.render()
 }
 
 async fn list(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
@@ -320,14 +329,18 @@ async fn list(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				}
 				@if can_keep {
 					div class="ui-page-actions" {
-						a class=(button_class(Variant::Default, Size::Md)) href="#new-preset" { (icon("plus")) "New preset" }
+						(Button::link("New preset", "#new-preset")
+							.variant(Variant::Primary)
+							.icon(icons::PLUS))
 					}
 				}
 			}
 			(section_tabs(ctx.team.id, true))
-			(card(&html! {
-				(card_section("Presets", Some("Apply one and choose which of your servers each part runs on."), None))
-				(card_content(&html! {
+			(Card::new()
+				.flush()
+				.title("Presets")
+				.description("Apply one and choose which of your servers each part runs on.")
+				.body(html! {
 					@if rows.is_empty() {
 						p class="text-sm text-muted-foreground" { "None yet." }
 					} @else {
@@ -339,7 +352,6 @@ async fn list(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 						}
 					}
 				}))
-			}))
 			@if can_remove && !kept.is_empty() { (remove_dialog(ctx.team.id)) }
 			@if can_keep {
 				div id="new-preset" { (how_card(&ctx, &projects)) }
@@ -426,10 +438,7 @@ async fn save_page(
 		.and_then(|d| d.projects.into_values().next())
 		.map(|p| p.name)
 		.unwrap_or_default();
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{}/save/{project}", base(ctx.team.id)))
-	);
+	let post = act::submit(&format!("{}/save/{project}", base(ctx.team.id)));
 	let body = html! {
 		div class="ui-page-body" data-signals=(save_signals(&name)) {
 			header class="ui-page-head" {
@@ -441,36 +450,35 @@ async fn save_page(
 					}
 				}
 			}
-			(card(&html! {
-				(card_section("What is kept", None, None))
-				(card_content(&html! {
-					ul class="text-sm list-disc pl-5" {
-						li { "No secret: each one is a placeholder that whoever applies the preset fills in." }
-						li { "No server, SSH key or registry of this team: each reads " code { "${choose}" } "." }
-						li { "No hostname, and no application slug of its own: both are unique on an install. A slug is made from the project the preset is applied to." }
-					}
-					div class="mt-4" { (canvas::canvas(&file)) }
-					pre class="ui-iac-pre mt-4" tabindex="0" aria-label="The preset file" { (file) }
-				}))
+			(Card::new().flush().title("What is kept").body(html! {
+				ul class="text-sm list-disc pl-5" {
+					li { "No secret: each one is a placeholder that whoever applies the preset fills in." }
+					li { "No server, SSH key or registry of this team: each reads " code { "${choose}" } "." }
+					li { "No hostname, and no application slug of its own: both are unique on an install. A slug is made from the project the preset is applied to." }
+				}
+				div class="mt-4" { (canvas::canvas(&file)) }
+				pre class="ui-iac-pre mt-4" tabindex="0" aria-label="The preset file" { (file) }
 			}))
-			(card(&html! {
-				(card_section("Name it", None, None))
-				(card_content(&html! {
-					form class="flex flex-col gap-4" "data-on:submit"=(post) "data-indicator:_busy" {
-						label class=(LABEL) for="pv-name" {
-							"Name"
-							input id="pv-name" class=(INPUT) type="text" required maxlength="120" "data-bind:pv_name";
-						}
-						label class=(LABEL) for="pv-description" {
-							"Description (optional)"
-							input id="pv-description" class=(INPUT) type="text" maxlength="500" "data-bind:pv_description";
-						}
-						(form_error())
-						div class="flex justify-end" {
-							button type="submit" class=(BUTTON) "data-attr:disabled"="$_busy" { (icon("check")) "Save as a preset" }
-						}
+			(Card::new().flush().title("Name it").body(html! {
+				form class="flex flex-col gap-4" "data-on:submit"=(post) "data-indicator:_busy" {
+					(Input::new(Label("Name"), "pv_name")
+						.id("pv-name")
+						.required()
+						.attr("maxlength", 120)
+						.flag("data-bind:pv_name"))
+					(Input::new(Label("Description (optional)"), "pv_description")
+						.id("pv-description")
+						.attr("maxlength", 500)
+						.flag("data-bind:pv_description"))
+					(form_error())
+					div class="flex justify-end" {
+						(Button::new("Save as a preset")
+							.variant(Variant::Primary)
+							.submit()
+							.icon(icons::CHECK)
+							.attr("data-attr:disabled", "$_busy"))
 					}
-				}))
+				}
 			}))
 		}
 	};
@@ -550,6 +558,19 @@ fn apply_signals(asked: &Asked) -> String {
 
 /// One picker per place: the object it is for, and the team's own to choose from.
 fn pickers(legend: &str, prefix: &str, slots: &[Slot], have: &[String], none: &str) -> Markup {
+	let picker = |i: usize, slot: &Slot| {
+		let id = format!("{prefix}-{i}");
+		let signal = format!("ps_{prefix}_{i}");
+		have.iter()
+			.fold(
+				SelectField::new(Label(&slot.at), &id)
+					.required()
+					.option("", "Choose\u{2026}")
+					.attr("data-bind", &signal),
+				|select, name| select.option(name, name),
+			)
+			.render()
+	};
 	html! {
 		@if !slots.is_empty() {
 			fieldset class="flex flex-col gap-3" {
@@ -557,42 +578,86 @@ fn pickers(legend: &str, prefix: &str, slots: &[Slot], have: &[String], none: &s
 				@if have.is_empty() {
 					p class="text-sm text-destructive" role="alert" { (none) }
 				}
-				@for (i, slot) in slots.iter().enumerate() {
-					label class=(LABEL) for={ (prefix) "-" (i) } {
-						(slot.at)
-						select id={ (prefix) "-" (i) } class=(SELECT) required
-							"data-bind"=(format!("ps_{prefix}_{i}")) {
-							option value="" { "Choose\u{2026}" }
-							@for name in have { option value=(name) { (name) } }
-						}
-					}
-				}
+				@for (i, slot) in slots.iter().enumerate() { (picker(i, slot)) }
 			}
 		}
 	}
 }
 
+const APPLY_DIALOG: Id<'static> = Id::new("preset-apply");
+
 fn apply_dialog(post_to: &str, name: &str) -> Markup {
-	let post = format!("@post({})", js_string(post_to));
-	dialog(
-		APPLY_DIALOG,
-		&format!("Apply {name}?"),
-		Some(
+	Dialog::new(APPLY_DIALOG, &format!("Apply {name}?"))
+		.description(
 			"It is planned again against what exists now, then applied. A change that fails stops the rest, and what was made before it stays.",
-		),
-		&html! {
+		)
+		.body(html! {
 			p class="text-sm" "data-show"="$ps_deploy" style="display: none" {
 				"Deploy is on: what the preset makes is deployed."
 			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Not yet" }
+		})
+		.footer(html! {
+			(Button::new("Not yet").closes(APPLY_DIALOG).flag("autofocus"))
+			(Button::new("Apply")
+				.variant(Variant::Primary)
+				.attr("data-on:click", act::post(post_to))
+				.flag("data-indicator:_applying")
+				.attr("data-attr:disabled", "$_applying"))
+		})
+		.render()
+}
+
+/// The secret a preset asks for, typed in and never written back.
+fn secret_field(i: usize, name: &str, help: Option<&String>) -> Markup {
+	let id = format!("ps-secret-{i}");
+	let signal = format!("ps_secret_{i}");
+	let mut field = PasswordField::new(Label(name), &id)
+		.new_password()
+		.required()
+		.attr("data-bind", &signal);
+	if let Some(help) = help {
+		field = field.help(help);
+	}
+	field.render()
+}
+
+/// Where the preset goes: a new project with its own name, or one that exists.
+fn target_fields(projects: &[podkit_core::projects::service::ProjectSummary]) -> Markup {
+	let existing: Vec<(String, String)> = projects
+		.iter()
+		.map(|p| {
+			(
+				p.project.id.to_string(),
+				format!(
+					"The project {} (its parts are added, nothing is removed)",
+					p.project.name
+				),
+			)
+		})
+		.collect();
+	let target = existing.iter().fold(
+		SelectField::new(Label("Apply it to"), "ps-target")
+			.option("new", "A new project")
+			.flag("data-bind:ps_target"),
+		|select, (value, text)| select.option(value, text),
+	);
+	html! {
+		fieldset class="flex flex-col gap-3" {
+			legend class="font-medium" { "Project" }
+			(target)
+			div class="flex flex-col gap-3" "data-show"="$ps_target == 'new'" {
+				(Input::new(Label("Name"), "ps_name")
+					.id("ps-name")
+					.attr("maxlength", 120)
+					.flag("data-bind:ps_name"))
+				(Input::new(Label("Slug"), "ps_slug")
+					.id("ps-slug")
+					.help("Lowercase letters, digits and hyphens. Applications are named after it.")
+					.attr("maxlength", 60)
+					.flag("data-bind:ps_slug"))
 			}
-			button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_applying" "data-attr:disabled"="$_applying" { "Apply" }
-		},
-	)
+		}
+	}
 }
 
 #[allow(
@@ -613,10 +678,7 @@ async fn apply_page(
 		.await
 		.map_err(fail)?;
 	let here = format!("{}/{source}/{id}", base(ctx.team.id));
-	let plan_post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{here}/plan"))
-	);
+	let plan_post = act::submit(&format!("{here}/plan"));
 	let body = html! {
 		div class="ui-page-body" data-signals=(apply_signals(&asked)) {
 			header class="ui-page-head" {
@@ -631,44 +693,21 @@ async fn apply_page(
 			}
 			(canvas::canvas(&preset.file))
 			@if preset.unofficial {
-				(card(&html! {
-					(card_section(
-						"This preset came from a file",
-						Some("Nobody at podkit or in this team wrote it. Read all of it before you apply it: it says what will run on your servers."),
-						None,
-					))
-					(card_content(&html! {
+				(Card::new()
+					.flush()
+					.title("This preset came from a file")
+					.description("Nobody at podkit or in this team wrote it. Read all of it before you apply it: it says what will run on your servers.")
+					.body(html! {
 						pre class="ui-iac-pre" tabindex="0" aria-label="The preset file" { (preset.file) }
 					}))
-				}))
 			}
-			(card(&html! {
-				(card_section("Where it goes, and what only you can answer", Some("Nothing is made until you apply."), None))
-				(card_content(&html! {
+			(Card::new()
+				.flush()
+				.title("Where it goes, and what only you can answer")
+				.description("Nothing is made until you apply.")
+				.body(html! {
 					form class="flex flex-col gap-6" "data-on:submit"=(plan_post) "data-indicator:_busy" {
-						fieldset class="flex flex-col gap-3" {
-							legend class="font-medium" { "Project" }
-							label class=(LABEL) for="ps-target" {
-								"Apply it to"
-								select id="ps-target" class=(SELECT) "data-bind:ps_target" {
-									option value="new" { "A new project" }
-									@for p in &projects {
-										option value=(p.project.id) { "The project " (p.project.name) " (its parts are added, nothing is removed)" }
-									}
-								}
-							}
-							div class="flex flex-col gap-3" "data-show"="$ps_target == 'new'" {
-								label class=(LABEL) for="ps-name" {
-									"Name"
-									input id="ps-name" class=(INPUT) type="text" maxlength="120" "data-bind:ps_name";
-								}
-								label class=(LABEL) for="ps-slug" {
-									"Slug"
-									input id="ps-slug" class=(INPUT) type="text" maxlength="60" aria-describedby="ps-slug-help" "data-bind:ps_slug";
-									span id="ps-slug-help" class="cn-help" { "Lowercase letters, digits and hyphens. Applications are named after it." }
-								}
-							}
-						}
+						(target_fields(&projects))
 						(pickers("A server for each part", "server", &asked.needs.servers, &asked.available.servers,
 							"This team has no server yet: add one under Servers first."))
 						(pickers("An SSH key to clone with", "key", &asked.needs.deploy_keys, &asked.available.ssh_keys,
@@ -679,14 +718,7 @@ async fn apply_page(
 							fieldset class="flex flex-col gap-3" {
 								legend class="font-medium" { "Secrets to fill in" }
 								@for (i, name) in asked.needs.secrets.iter().enumerate() {
-									label class=(LABEL) for={ "ps-secret-" (i) } {
-										(name)
-										input id={ "ps-secret-" (i) } class=(INPUT) type="password" required autocomplete="off"
-											"data-bind"=(format!("ps_secret_{i}"));
-										@if let Some(help) = preset.secret_help.get(name) {
-											span class="cn-help" { (help) }
-										}
-									}
+									(secret_field(i, name, preset.secret_help.get(name)))
 								}
 							}
 						}
@@ -696,17 +728,17 @@ async fn apply_page(
 								(asked.needs.generated.join(", ")) "."
 							}
 						}
-						div class="ui-check" {
-							input id="ps-deploy" type="checkbox" class=(CHECKBOX) "data-bind:ps_deploy";
-							label for="ps-deploy" class="cursor-pointer" { "Deploy after applying" }
-						}
+						(Checkbox::new(Label("Deploy after applying"), "ps-deploy")
+							.flag("data-bind:ps_deploy"))
 						(form_error())
 						div class="flex justify-end" {
-							button type="submit" class=(BUTTON) "data-attr:disabled"="$_busy" { "Plan" }
+							(Button::new("Plan")
+								.variant(Variant::Primary)
+								.submit()
+								.attr("data-attr:disabled", "$_busy"))
 						}
 					}
 				}))
-			}))
 			(plan_view::empty())
 			(apply_dialog(&format!("{here}/apply"), &preset.name))
 		}
@@ -787,11 +819,11 @@ async fn plan(
 	};
 	match planned.await {
 		Ok(plan) => {
-			let apply = dialog_open_button(
-				APPLY_DIALOG,
-				BUTTON,
-				&html! { (icon("check")) "Apply\u{2026}" },
-			);
+			let apply = Button::new("Apply\u{2026}")
+				.variant(Variant::Primary)
+				.icon(icons::CHECK)
+				.opens(APPLY_DIALOG)
+				.render();
 			sse::patch(&plan_view::planned(&plan, Some(&apply)))
 				.and(sse::signals(&json!({ "_error": "" })))
 				.into_response()
@@ -805,7 +837,7 @@ fn closing(events: sse::Events) -> Response {
 	events
 		.and(sse::script(&format!(
 			"document.getElementById({})?.close()",
-			js_string(APPLY_DIALOG)
+			js_string(APPLY_DIALOG.as_str())
 		)))
 		.into_response()
 }
