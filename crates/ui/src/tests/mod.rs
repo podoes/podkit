@@ -3,6 +3,7 @@
 //! variants over the whole router, pages included.
 
 mod access_rules;
+mod action_snapshots;
 mod administration;
 mod api_tokens;
 mod avatars;
