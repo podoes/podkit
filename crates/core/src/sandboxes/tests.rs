@@ -53,7 +53,10 @@ impl Agent {
 	}
 }
 
-#[allow(clippy::too_many_lines, reason = "one stub agent, one route after another")]
+#[allow(
+	clippy::too_many_lines,
+	reason = "one stub agent, one route after another"
+)]
 fn serve_agent(state: &AppState) -> Arc<Agent> {
 	let agent = Arc::new(Agent::default());
 	agent
@@ -159,23 +162,25 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 		)
 		.route(
 			"/v1/sandboxes/{name}/exec/stream",
-			get(|State(a): State<Arc<Agent>>, ws: axum::extract::WebSocketUpgrade| async move {
-				ws.on_upgrade(move |mut socket| async move {
-					use axum::extract::ws::Message;
-					let Some(Ok(Message::Text(command))) = socket.recv().await else {
-						return;
-					};
-					a.record("stream", serde_json::from_str(command.as_str()).unwrap());
-					let chunks = a.exec.lock().unwrap()["chunks"].clone();
-					for chunk in chunks.as_array().into_iter().flatten() {
-						let mut bytes = vec![1];
-						bytes.extend(chunk.as_str().unwrap().as_bytes());
-						let _ = socket.send(Message::Binary(bytes.into())).await;
-					}
-					let end = json!({ "exit_code": 3, "timed_out": false, "truncated": false });
-					let _ = socket.send(Message::Text(end.to_string().into())).await;
-				})
-			}),
+			get(
+				|State(a): State<Arc<Agent>>, ws: axum::extract::WebSocketUpgrade| async move {
+					ws.on_upgrade(move |mut socket| async move {
+						use axum::extract::ws::Message;
+						let Some(Ok(Message::Text(command))) = socket.recv().await else {
+							return;
+						};
+						a.record("stream", serde_json::from_str(command.as_str()).unwrap());
+						let chunks = a.exec.lock().unwrap()["chunks"].clone();
+						for chunk in chunks.as_array().into_iter().flatten() {
+							let mut bytes = vec![1];
+							bytes.extend(chunk.as_str().unwrap().as_bytes());
+							let _ = socket.send(Message::Binary(bytes.into())).await;
+						}
+						let end = json!({ "exit_code": 3, "timed_out": false, "truncated": false });
+						let _ = socket.send(Message::Text(end.to_string().into())).await;
+					})
+				},
+			),
 		)
 		.with_state(agent.clone());
 	let listener = tokio::net::UnixListener::bind(&state.config.local_agent_socket).unwrap();

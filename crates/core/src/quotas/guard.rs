@@ -313,6 +313,21 @@ async fn charged(db: &PgPool, team: TeamId, service: &str) -> AppResult<Option<C
 		);
 		return Ok(found.map(|_| row(fixed.0, fixed.1, 1, false)));
 	}
+	if let Some(id) = id_after(service, "bucket-") {
+		let found: Option<(i64,)> = sqlx::query_as(
+			"SELECT b.id FROM buckets b JOIN environments e ON e.id = b.environment_id
+			JOIN projects p ON p.id = e.project_id WHERE b.id = $1 AND p.team_id = $2",
+		)
+		.bind(id)
+		.bind(team.0)
+		.fetch_optional(db)
+		.await?;
+		let fixed = (
+			Some(i64::from(crate::buckets::MEMORY_MB)),
+			Some(f64::from(crate::buckets::CPU)),
+		);
+		return Ok(found.map(|_| row(fixed.0, fixed.1, 1, false)));
+	}
 	if let Some(id) = id_after(service, "model-") {
 		let found: Option<(Option<i32>,)> = sqlx::query_as(
 			"SELECT m.memory_limit_mb FROM models m

@@ -643,7 +643,7 @@ pub async fn remove(s: &AppState, user: UserId, team: TeamId, id: ServerId) -> A
 		.map_err(|e| {
 			if crate::db::is_reference_violation(&e) {
 				ServerError::Conflict(
-					"This server still runs applications or databases. Remove them first."
+					"This server still runs applications, databases or storage buckets. Remove them first."
 						.to_owned(),
 				)
 			} else {

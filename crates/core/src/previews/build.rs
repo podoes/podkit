@@ -195,7 +195,7 @@ pub async fn make(
 				Fate::Rewrite { ref template } => Some((v.key.as_str(), template.as_str())),
 				Fate::Drop(_) => None,
 			});
-	let reads = external_resources::reads(kept_values);
+	let reads = external_resources::reads(crate::shared_env::resolve::RefScope::Ext, kept_values);
 	let mut external = external_resources::list(&s.db, project, Some(app.environment_id)).await?;
 	for x in &mut external {
 		x.vars.retain(|v| {
@@ -207,6 +207,7 @@ pub async fn make(
 	external.retain(|x| !x.vars.is_empty());
 	let snap = Snapshot {
 		external,
+		buckets: Vec::new(),
 		environment,
 		servers: HashMap::new(),
 		apps: vec![AppSnap {

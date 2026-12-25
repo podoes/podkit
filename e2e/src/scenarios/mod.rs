@@ -1,6 +1,7 @@
 //! The scenarios `prova.toml` names; each is one function, registered here by id.
 
 mod apps;
+mod buckets;
 mod builds;
 mod bundle;
 mod canary;
@@ -119,6 +120,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("cli.daily.live", scenario!(cli_daily::live)),
 	("builds.remote", scenario!(builds::remote)),
 	("egress.limit.live", scenario!(egress::limit_live)),
+	("buckets.live", scenario!(buckets::live)),
 	("volumes.backup.live", scenario!(volumes::backup_live)),
 	("volumes.sources.live", scenario!(volumes::sources_live)),
 	("quadlet.export.live", scenario!(quadlet::export_live)),

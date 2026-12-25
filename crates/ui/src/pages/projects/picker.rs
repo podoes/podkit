@@ -49,15 +49,13 @@ enum Link {
 	TeamPage { path: &'static str },
 	/// A page under the environment.
 	InEnv { path: &'static str },
-	/// A later feature's page, under the environment.
-	SoonInEnv { path: &'static str },
 	/// A later feature with no page yet.
 	Soon,
 }
 
 impl Link {
 	const fn soon(self) -> bool {
-		matches!(self, Self::SoonInEnv { .. } | Self::Soon)
+		matches!(self, Self::Soon)
 	}
 
 	fn href(self, at: &Place) -> Option<String> {
@@ -73,10 +71,6 @@ impl Link {
 			Self::InEnv { path } => format!(
 				"/teams/{}/projects/{}/{}{path}?{}",
 				at.team, at.project, at.env, at.query
-			),
-			Self::SoonInEnv { path } => format!(
-				"/teams/{}/projects/{}/{}{path}",
-				at.team, at.project, at.env
 			),
 			Self::Soon => return None,
 		})
@@ -208,17 +202,17 @@ const KINDS: &[Kind] = &[
 		&[Resource::Volume],
 		Link::Soon,
 	),
-	later(
-		"bucket",
-		"Storage",
-		"Storage bucket",
-		"S3-compatible storage hosted by podkit, private by default.",
-		"archive",
-		&[Resource::Volume],
-		Link::SoonInEnv {
+	Kind {
+		key: "bucket",
+		group: "Storage",
+		title: "Storage bucket",
+		summary: "S3-compatible storage hosted by podkit, private by default.",
+		mark: Mark::Icon("archive"),
+		needs: &[Resource::Bucket],
+		link: Link::InEnv {
 			path: "/buckets/new",
 		},
-	),
+	},
 	Kind {
 		key: "stack",
 		group: "More",
@@ -446,7 +440,10 @@ mod tests {
 			by("template"),
 			"/teams/1/projects/2/templates?environment=3"
 		);
-		assert_eq!(by("bucket"), "/teams/1/projects/2/production/buckets/new");
+		assert_eq!(
+			by("bucket"),
+			"/teams/1/projects/2/production/buckets/new?environment=3"
+		);
 		assert_eq!(
 			by("external"),
 			"/teams/1/projects/2/production/external/new?environment=3"

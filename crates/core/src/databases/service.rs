@@ -14,7 +14,6 @@ use super::{
 };
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
-use crate::deployments::diff::{self, Fingerprint};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{
 	ApplicationId, BackupTargetId, DatabaseId, EnvironmentId, JobId, ProjectId, TeamId, UserId,
@@ -238,25 +237,14 @@ pub async fn outdated_consumers(
 		if references.is_empty() {
 			continue;
 		}
-		let deployed: Option<sqlx::types::Json<Fingerprint>> = sqlx::query_scalar(
-			"SELECT deployed_config FROM deployments
-			WHERE application_id = $1 AND deployed_config IS NOT NULL ORDER BY id DESC LIMIT 1",
+		let stale = resolve::outdated(
+			s,
+			database.project_id,
+			database.environment_id,
+			consumer.app,
+			references,
 		)
-		.bind(consumer.app)
-		.fetch_optional(&s.db)
 		.await?;
-		let Some(deployed) = deployed else {
-			continue;
-		};
-		let keys: Vec<String> = references.iter().map(|(k, _)| k.clone()).collect();
-		let now =
-			resolve::app_env(s, database.project_id, database.environment_id, references).await;
-		// A reference that no longer resolves is out of date too: the deploy says why.
-		let stale = now.map_or(true, |env| {
-			env.iter()
-				.filter(|(k, _)| keys.contains(k))
-				.any(|(k, v)| deployed.0.env.get(k) != Some(&diff::env_tag(&s.secrets, v)))
-		});
 		if stale {
 			outdated.push(consumer);
 		}

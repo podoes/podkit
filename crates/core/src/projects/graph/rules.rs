@@ -256,7 +256,8 @@ impl Plan {
 		let external = matches!(self.intent, Intent::External { .. });
 		if external {
 			let consumer = self.ends().0.kind;
-			out.push((Action::Read, Resource::ExternalResource));
+			let provider = self.ends().1.kind;
+			out.push((Action::Read, permission(provider)));
 			out.push((Action::Update, permission(consumer)));
 		}
 		for step in &self.steps {
@@ -325,7 +326,16 @@ const fn permission(kind: ResourceKind) -> Resource {
 		ResourceKind::Stack => Resource::Stack,
 		ResourceKind::Volume => Resource::Volume,
 		ResourceKind::External => Resource::ExternalResource,
+		ResourceKind::Bucket => Resource::Bucket,
 		ResourceKind::Domain => Resource::Domain,
+	}
+}
+
+/// The reference a variable of an external resource or a storage bucket is written as.
+pub(super) fn provider_reference(kind: ResourceKind, name: &str, key: &str) -> Option<String> {
+	match kind {
+		ResourceKind::Bucket => resolve::bucket_reference(name, key),
+		_ => resolve::external_reference(name, key),
 	}
 }
 
@@ -393,7 +403,7 @@ pub fn check(graph: &Graph, a: &Node, b: &Node) -> Result<Intent, Refusal> {
 	} else {
 		(a, b)
 	};
-	if a.key.kind == ResourceKind::External || b.key.kind == ResourceKind::External {
+	if a.key.kind.provides_variables() || b.key.kind.provides_variables() {
 		return external(a, b);
 	}
 	if b.key.kind == ResourceKind::Volume || a.key.kind == ResourceKind::Volume {
@@ -460,7 +470,10 @@ pub fn check(graph: &Graph, a: &Node, b: &Node) -> Result<Intent, Refusal> {
 /// name: [`plan`] checks the names.
 fn external(a: &Node, b: &Node) -> Result<Intent, Refusal> {
 	let Some(data) = b.external.as_ref().filter(|_| a.is_consumer()) else {
-		return refuse("Only apps and stacks can use an external resource");
+		return refuse(match b.key.kind {
+			ResourceKind::Bucket => "Only apps and stacks can use a storage bucket",
+			_ => "Only apps and stacks can use an external resource",
+		});
 	};
 	if a.wired.iter().any(|(to, _)| *to == b.key) {
 		return refuse(format!("{} is already connected to {}", a.name, b.name));
@@ -522,7 +535,7 @@ fn with_vars(
 		if vars[..at].iter().any(|(_, n)| n == name) {
 			return refuse(format!("{name} is picked twice"));
 		}
-		if resolve::external_reference(&to.name, key).is_none() {
+		if provider_reference(provider.kind, &to.name, key).is_none() {
 			return refuse(format!("{} can't be referenced", to.name));
 		}
 	}
@@ -551,6 +564,12 @@ fn route(graph: &Graph, domain: &Node, app: &Node) -> Result<Intent, Refusal> {
 			routes.len()
 		));
 	};
+	if route.to.kind == ResourceKind::Bucket {
+		return refuse(format!(
+			"{} belongs to a storage bucket: change it on the bucket's page",
+			domain.name
+		));
+	}
 	if route.to == app.key {
 		return refuse(format!("{} already points at {}", domain.name, app.name));
 	}
@@ -854,7 +873,7 @@ pub fn unplan(graph: &Graph, edge: &Edge) -> Result<Plan, Refusal> {
 	let mut steps = Vec::new();
 	let intent = match edge.kind {
 		// One link stands for every variable that reads the resource.
-		EdgeKind::Variable if edge.to.kind == ResourceKind::External => {
+		EdgeKind::Variable if edge.to.kind.provides_variables() => {
 			let vars: Vec<(String, String)> = graph
 				.node(edge.from)
 				.map(|n| {
@@ -947,7 +966,7 @@ fn rewire(graph: &mut Graph, at: usize) {
 	let node = &graph.nodes[at];
 	graph
 		.edges
-		.retain(|e| !(e.from == node.key && e.to.kind == ResourceKind::External));
+		.retain(|e| !(e.from == node.key && e.to.kind.provides_variables()));
 	graph.edges.extend(external_edges(node));
 }
 

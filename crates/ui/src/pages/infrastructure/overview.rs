@@ -41,6 +41,7 @@ pub(crate) fn resource_href(team: TeamId, project: i64, kind: &str, id: i64) -> 
 		"application" => format!("{base}/apps/{id}"),
 		"database" => format!("{base}/databases/{id}"),
 		"model" => format!("{base}/models/{id}"),
+		"bucket" => format!("{base}/buckets/{id}"),
 		_ => format!("{base}/stacks/{id}"),
 	}
 }
@@ -50,6 +51,7 @@ pub(crate) fn kind_label(kind: &str) -> &'static str {
 		"application" => "Application",
 		"database" => "Database",
 		"model" => "Model",
+		"bucket" => "Storage bucket",
 		_ => "Stack",
 	}
 }

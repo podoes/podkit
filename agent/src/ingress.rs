@@ -1726,6 +1726,17 @@ pub fn path_labels(service: &str, paths: &[PathRoute]) -> Vec<(String, String)> 
 				middleware,
 			));
 		}
+		if let Some(host) = &path.upstream_host {
+			let middleware = format!("{router}-host");
+			labels.push((
+				format!("traefik.http.middlewares.{middleware}.headers.customrequestheaders.Host"),
+				host.clone(),
+			));
+			labels.push((
+				format!("traefik.http.routers.{router}.middlewares"),
+				middleware,
+			));
+		}
 	}
 	labels
 }
@@ -2676,6 +2687,7 @@ mod tests {
 					prefix: (*prefix).to_string(),
 					strip: false,
 					provider: None,
+					upstream_host: None,
 				})
 				.collect(),
 			access: Some(AccessRules {
@@ -2812,6 +2824,7 @@ mod tests {
 			prefix: prefix.to_string(),
 			strip,
 			provider,
+			upstream_host: None,
 		};
 		let paths = [route("/api", true, None), route("/api/v1", false, Some(3))];
 		let labels = path_labels("app-1", &paths);

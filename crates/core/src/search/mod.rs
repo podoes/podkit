@@ -22,6 +22,7 @@ pub enum Kind {
 	Model,
 	Volume,
 	External,
+	Bucket,
 	Server,
 }
 

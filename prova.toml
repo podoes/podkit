@@ -319,6 +319,12 @@ run = ["bin/podkit-e2e", "scenario", "egress.limit.live"]
 timeout_secs = 1200
 
 [[scenario]]
+id = "buckets.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "buckets.live"]
+timeout_secs = 1800
+
+[[scenario]]
 id = "volumes.backup.live"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "volumes.backup.live"]
@@ -560,6 +566,17 @@ title = "Name a service outside podkit and wire applications and stacks to its v
 doc = "docs/external-resources.md"
 paths = ["crates/core/src/external_resources/**", "crates/ui/src/pages/external/**"]
 scenarios = ["secrets.openbao.rotate"]
+
+[[feature]]
+id = "buckets"
+title = "Host S3-compatible storage buckets and wire applications and stacks to them"
+doc = "docs/buckets.md"
+paths = ["crates/core/src/buckets/**", "crates/ui/src/pages/buckets/**", "agent/src/bucket.rs", "crates/proto/src/bucket.rs"]
+scenarios = ["buckets.live"]
+unproven = [
+	{ what = "a database backup written to a bucket at its public domain restores: the lab's control plane does not trust the certificate authority its proxy orders from", issue = 469, blocks_release = false },
+	{ what = "anonymous read on a prefix through a real proxy", issue = 469, blocks_release = false },
+]
 
 [[feature]]
 id = "ssh_keys"

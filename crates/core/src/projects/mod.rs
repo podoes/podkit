@@ -157,6 +157,10 @@ pub async fn resources(
 				JOIN environments e ON e.id = v.environment_id
 				WHERE e.project_id = $1 AND v.standalone
 			UNION ALL
+			SELECT 'storage bucket', b.name, 5, b.id FROM buckets b
+				JOIN environments e ON e.id = b.environment_id
+				WHERE e.project_id = $1
+			UNION ALL
 			SELECT 'external resource', x.name, 5, x.id FROM external_resources x
 				JOIN environments e ON e.id = x.environment_id
 				WHERE e.project_id = $1

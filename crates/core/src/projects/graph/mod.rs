@@ -42,8 +42,8 @@ use crate::volumes::{self, VolumeKind};
 use crate::{env_vars, scope};
 
 /// A resource of the graph: its kind and id. The wire format is `a-12`, `d-3`, `m-5`, `s-2`
-/// (application, database, model, stack), `v-4` a volume, `x-3` an external resource, `w-7` a
-/// domain (the id of its oldest route in one environment); it is what `id="n-…"`, `data-targets` and the
+/// (application, database, model, stack), `v-4` a volume, `x-3` an external resource, `b-6` a
+/// storage bucket, `w-7` a domain (the id of its oldest route in one environment); it is what `id="n-…"`, `data-targets` and the
 /// signals carry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
@@ -53,13 +53,14 @@ pub struct NodeKey {
 }
 
 impl NodeKey {
-	const KINDS: [ResourceKind; 7] = [
+	const KINDS: [ResourceKind; 8] = [
 		ResourceKind::Application,
 		ResourceKind::Database,
 		ResourceKind::Model,
 		ResourceKind::Stack,
 		ResourceKind::Volume,
 		ResourceKind::External,
+		ResourceKind::Bucket,
 		ResourceKind::Domain,
 	];
 
@@ -76,6 +77,7 @@ impl NodeKey {
 			ResourceKind::Stack => 's',
 			ResourceKind::Volume => 'v',
 			ResourceKind::External => 'x',
+			ResourceKind::Bucket => 'b',
 			ResourceKind::Domain => 'w',
 		}
 	}
@@ -187,7 +189,7 @@ pub struct Node {
 	/// The names of the env vars an application has (never the values).
 	pub env_keys: Vec<String>,
 	pub scan: Option<Scan>,
-	/// Set on an external resource.
+	/// Set on an external resource and a storage bucket.
 	pub external: Option<ExternalData>,
 	/// What an application or stack reads from external resources: the resource and the
 	/// name of the node's own variable, in order.
@@ -215,7 +217,8 @@ pub struct DomainData {
 	pub tunnel: bool,
 }
 
-/// What the rules and the pages need to know of an external resource.
+/// What the rules and the pages need to know of a resource that provides variables: an external
+/// resource or a storage bucket.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExternalData {
 	/// The names of its variables, in order.
@@ -272,6 +275,7 @@ impl Node {
 			| ResourceKind::Stack
 			| ResourceKind::Volume
 			| ResourceKind::External
+			| ResourceKind::Bucket
 			| ResourceKind::Domain => None,
 		}
 	}
@@ -544,10 +548,15 @@ async fn variable_edges(s: &AppState, nodes: &mut [Node], edges: &mut Vec<Edge>)
 	};
 	let dbs = providers(ResourceKind::Database);
 	let externals = providers(ResourceKind::External);
-	let external_of = |name: &str, environment: EnvironmentId| {
-		externals
-			.iter()
-			.find(|(_, e, n)| *e == environment && n == name)
+	let buckets = providers(ResourceKind::Bucket);
+	let provider_of = |r: &resolve::Reference<'_>, environment: EnvironmentId| {
+		let of = match r.scope {
+			resolve::RefScope::Ext => &externals,
+			resolve::RefScope::Bucket => &buckets,
+			_ => return None,
+		};
+		of.iter()
+			.find(|(_, e, n)| *e == environment && n == r.name)
 			.map(|(key, ..)| *key)
 	};
 	let database_ids: Vec<i64> = dbs.iter().map(|(key, ..)| key.id).collect();
@@ -579,9 +588,7 @@ async fn variable_edges(s: &AppState, nodes: &mut [Node], edges: &mut Vec<Edge>)
 			node.env_keys.push(key.clone());
 			let refs = resolve::refs(&value);
 			for r in &refs {
-				if r.scope == resolve::RefScope::Ext
-					&& let Some(to) = external_of(r.name, node.environment)
-				{
+				if let Some(to) = provider_of(r, node.environment) {
 					node.wired.push((to, key.clone()));
 				}
 			}
@@ -660,6 +667,72 @@ fn size_text(bytes: i32) -> String {
 	} else {
 		format!("{} KB", bytes.saturating_add(512) / 1024)
 	}
+}
+
+/// The storage buckets of the project as nodes, and the domain a public one is reached at.
+async fn bucket_nodes(
+	s: &AppState,
+	project: ProjectId,
+	nodes: &mut Vec<Node>,
+	edges: &mut Vec<Edge>,
+) -> AppResult<()> {
+	for bucket in crate::buckets::list(&s.db, project, None).await? {
+		let key = NodeKey::new(ResourceKind::Bucket, bucket.id.0);
+		let node = Node {
+			key,
+			name: bucket.name.clone(),
+			detail: bucket.space(),
+			mark: None,
+			logo_url: None,
+			status: ResourceStatus::Bucket(bucket.status),
+			environment: bucket.environment_id,
+			server: Some(bucket.server_id),
+			nets: Vec::new(),
+			var: None,
+			pooled: false,
+			env_keys: Vec::new(),
+			scan: None,
+			external: Some(ExternalData {
+				keys: crate::buckets::FIELDS.map(str::to_owned).to_vec(),
+			}),
+			wired: Vec::new(),
+			volume: None,
+			data_refusal: None,
+			domain: None,
+			edge_served: false,
+			address_rules: false,
+			secret_changed: false,
+		};
+		if let Some(host) = &bucket.domain {
+			// Its own id space is free: a domain's and a bucket's ids never collide.
+			let domain = NodeKey::new(ResourceKind::Domain, bucket.id.0);
+			nodes.push(Node {
+				key: domain,
+				name: host.clone(),
+				detail: match bucket.public {
+					crate::buckets::Public::Read => format!("Read {}", bucket.public_prefix),
+					_ => "S3 API".to_owned(),
+				},
+				status: ResourceStatus::Domain(CertState::Unchecked),
+				external: None,
+				domain: Some(DomainData {
+					app: key,
+					tunnel: false,
+				}),
+				..node.clone()
+			});
+			edges.push(Edge {
+				from: domain,
+				to: key,
+				kind: EdgeKind::Route,
+				label: String::new(),
+				read_only: false,
+				network: None,
+			});
+		}
+		nodes.push(node);
+	}
+	Ok(())
 }
 
 /// The volumes of the project as nodes, with a mount edge per application that mounts one.
@@ -987,6 +1060,12 @@ pub async fn build(
 		.is_ok()
 	{
 		external_nodes(s, project.id, &mut nodes).await?;
+	}
+	if authorize(&s.db, user, team, Action::Read, Resource::Bucket)
+		.await
+		.is_ok()
+	{
+		bucket_nodes(s, project.id, &mut nodes, &mut edges).await?;
 	}
 
 	if authorize(&s.db, user, team, Action::Read, Resource::EnvVar)

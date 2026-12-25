@@ -2,6 +2,7 @@
 
 pub mod aardvark;
 mod backup;
+pub mod bucket;
 pub mod build;
 pub mod build_cache;
 pub mod bundle;

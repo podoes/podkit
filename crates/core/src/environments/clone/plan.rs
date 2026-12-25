@@ -77,6 +77,8 @@ pub struct Snapshot {
 	pub volumes: Vec<Volume>,
 	/// The external resources, values sealed.
 	pub external: Vec<external_resources::Stored>,
+	/// The names of the storage buckets, which are not copied.
+	pub buckets: Vec<String>,
 }
 
 impl Snapshot {
@@ -188,12 +190,17 @@ pub async fn load(s: &AppState, team: TeamId, environment: Environment) -> AppRe
 	)
 	.await?;
 	let env_networks = networks::list_by_environment(db, team, environment.id).await?;
-	let volumes =
+	let mut volumes =
 		volumes::list_for_environment(db, environment.project_id, Some(environment.id)).await?;
 	let external =
 		external_resources::list(db, environment.project_id, Some(environment.id)).await?;
+	let buckets = crate::buckets::list(db, environment.project_id, Some(environment.id)).await?;
+	// A bucket's data goes with its bucket, which is not copied.
+	volumes.retain(|v| !buckets.iter().any(|b| b.volume_id == v.id));
+	let buckets = buckets.into_iter().map(|b| b.name).collect();
 	Ok(Snapshot {
 		external,
+		buckets,
 		environment,
 		servers,
 		apps,
@@ -418,6 +425,12 @@ impl Plan {
 					.map(|x| x.resource.name.as_str())
 					.collect::<Vec<_>>()
 					.join(", ")
+			));
+		}
+		if !snap.buckets.is_empty() {
+			notes.push(format!(
+				"Storage buckets are not copied: {}. A variable that reads one fails the deploy until a bucket of that name is made in the new environment.",
+				snap.buckets.join(", ")
 			));
 		}
 		if snap.is_empty() {

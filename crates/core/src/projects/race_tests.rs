@@ -417,7 +417,7 @@ async fn a_server_delete_that_meets_a_create_is_refused_and_the_create_stands(db
 		assert_eq!(s, StatusCode::CONFLICT, "round {round}: {body}");
 		assert_eq!(
 			body["error"],
-			"This server still runs applications or databases. Remove them first."
+			"This server still runs applications, databases or storage buckets. Remove them first."
 		);
 		assert_eq!(
 			rows_pointing_at(&db, "servers", server).await,

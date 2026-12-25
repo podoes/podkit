@@ -30,6 +30,16 @@ pub enum JobKind {
 	DatabasePurge,
 	/// `target_id` is a database id. Makes its connection pooler match its settings.
 	DatabasePooler,
+	/// `target_id` is a bucket id. Deploys its engine and sets it up.
+	BucketDeploy,
+	/// `target_id` is a bucket id. Brings a running engine in line with the row.
+	BucketConfigure,
+	/// `target_id` is a bucket id.
+	BucketStop,
+	/// `target_id` is a bucket id. Removes the bucket and keeps its data volume.
+	BucketRemove,
+	/// `target_id` is a bucket id. Like [`JobKind::BucketRemove`], and deletes the volume.
+	BucketPurge,
 	/// `target_id` is a database id. Takes its open version upgrade or roll back one phase
 	/// further, and removes copies whose retention ended.
 	DatabaseUpgrade,
@@ -286,6 +296,13 @@ pub async fn fail_target(state: &AppState, kind: JobKind, target_id: i64, failur
 				.bind(target_id)
 				.execute(&state.db)
 				.await
+		}
+		JobKind::BucketDeploy
+		| JobKind::BucketConfigure
+		| JobKind::BucketStop
+		| JobKind::BucketRemove
+		| JobKind::BucketPurge => {
+			crate::buckets::run::fail(state, kind, crate::ids::BucketId(target_id), failure).await
 		}
 		JobKind::DatabasePooler => {
 			let message = match failure {

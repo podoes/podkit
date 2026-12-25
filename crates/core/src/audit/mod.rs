@@ -290,6 +290,7 @@ into_i64!(
 	DomainId,
 	VolumeId,
 	ExternalResourceId,
+	BucketId,
 	DatabaseId,
 	BackupTargetId,
 	DnsProviderId,

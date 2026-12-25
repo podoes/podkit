@@ -6,7 +6,8 @@
 //! `${{shared.KEY}}` is what the shared layers resolve for `KEY`, `${{db.<name>.url}}` (also
 //! `host`, `port`, `user`, `password`, `name`) is read from the database of that name in the
 //! resource's own environment, `${{ext.<name>.<KEY>}}` from an external resource of that
-//! environment ([`crate::external_resources`]), `${{secret.<provider>.<ref>}}` from an
+//! environment ([`crate::external_resources`]), `${{bucket.<name>.<FIELD>}}` from a storage bucket
+//! of that environment ([`crate::buckets`]), `${{secret.<provider>.<ref>}}` from an
 //! external secret manager ([`crate::secret_providers`]). Text of an unknown scope is left as it is. A reference that
 //! names nothing is an error, never an empty string. What replaces a reference is never
 //! scanned again. A shared value may hold secret references and no other: secrets are read
@@ -15,7 +16,7 @@
 //! Secrets are read only inside a job ([`crate::secret_providers::session`]); anywhere else
 //! their references stay as written.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
 use crypto::age::SecretBox;
@@ -63,6 +64,14 @@ pub enum ResolveError {
 	NoExternal { owner: String, reference: String },
 	#[error("{owner} refers to {reference}: the external resource has no variable of that name")]
 	ExternalKey { owner: String, reference: String },
+	#[error(
+		"{owner} refers to {reference}, but this environment has no storage bucket of that name"
+	)]
+	NoBucket { owner: String, reference: String },
+	#[error(
+		"{owner} refers to {reference}: a bucket has S3_ENDPOINT, S3_BUCKET, S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY and S3_FORCE_PATH_STYLE"
+	)]
+	BucketField { owner: String, reference: String },
 }
 
 fn describe_missing(owner: &str, keys: &[String]) -> String {
@@ -98,6 +107,8 @@ pub enum RefScope {
 	Secret,
 	/// `name` is the external resource, `field` its variable.
 	Ext,
+	/// `name` is the storage bucket, `field` its variable.
+	Bucket,
 }
 
 /// One `${{<scope>.<name>[.<field>]}}` of a value.
@@ -123,6 +134,7 @@ impl fmt::Display for Reference<'_> {
 			RefScope::Db => "db",
 			RefScope::Secret => "secret",
 			RefScope::Ext => "ext",
+			RefScope::Bucket => "bucket",
 		};
 		write!(f, "${{{{{scope}.{}", self.name)?;
 		if let Some(field) = self.field {
@@ -152,6 +164,10 @@ fn parse(body: &str) -> Option<Reference<'_>> {
 		"ext" => match rest.rsplit_once('.') {
 			Some((name, key)) => (RefScope::Ext, name, Some(key)),
 			None => (RefScope::Ext, rest, None),
+		},
+		"bucket" => match rest.rsplit_once('.') {
+			Some((name, field)) => (RefScope::Bucket, name, Some(field)),
+			None => (RefScope::Bucket, rest, None),
 		},
 		// A provider's name holds no dot; the reference after it may hold anything a path
 		// does, dots and slashes included.
@@ -278,6 +294,18 @@ pub fn external_reference(name: &str, key: &str) -> Option<String> {
 		scope: RefScope::Ext,
 		name,
 		field: Some(key),
+	};
+	let text = wanted.to_string();
+	(refs(&text) == [wanted]).then_some(text)
+}
+
+/// `${{bucket.<name>.<field>}}`; `None` for a name or field that no reference can hold.
+#[must_use]
+pub fn bucket_reference(name: &str, field: &str) -> Option<String> {
+	let wanted = Reference {
+		scope: RefScope::Bucket,
+		name,
+		field: Some(field),
 	};
 	let text = wanted.to_string();
 	(refs(&text) == [wanted]).then_some(text)
@@ -459,11 +487,24 @@ pub async fn app_env(
 
 	let databases = referenced_databases(s, environment, &own).await?;
 	let externals = external_resources::referenced(s, environment, &own).await?;
+	let bucket_names: BTreeSet<&str> = own
+		.iter()
+		.flat_map(|(_, value)| refs(value))
+		.filter(|r| r.scope == RefScope::Bucket)
+		.map(|r| r.name)
+		.collect();
+	let buckets =
+		crate::buckets::referenced(s, environment, bucket_names.into_iter().collect()).await?;
 
 	let session = session::current();
 	let secrets = match &session {
 		Some(session) => {
 			// What a job runs may print the connection string it was given.
+			for (field, value) in buckets.values().flatten() {
+				if crate::buckets::is_secret(field) {
+					session.redactor().add(value);
+				}
+			}
 			for (_, fields) in &databases {
 				for (_, password) in fields.iter().filter(|(field, _)| *field == "password") {
 					session.redactor().add(password);
@@ -491,7 +532,7 @@ pub async fn app_env(
 								wanted.extend(secret_refs(&format!("env var {key}"), &v.value));
 							}
 						}
-						RefScope::Db => {}
+						RefScope::Db | RefScope::Bucket => {}
 					}
 				}
 			}
@@ -524,6 +565,7 @@ pub async fn app_env(
 					secret_value(secrets, r).or_else(|| session.is_none().then(|| r.to_string()))
 				}
 				// A literal is taken as it is, never scanned again.
+				RefScope::Bucket => bucket_of(&buckets, r),
 				RefScope::Ext => external_of(&externals, r).map(|v| match v.source {
 					VarSource::Literal => v.value.clone(),
 					VarSource::Secret => fill(&v.value, secrets),
@@ -531,7 +573,7 @@ pub async fn app_env(
 			})
 		};
 		let resolved = expand(&secrets)
-			.map_err(|missing| unresolved(key, &missing, &databases, &externals))?;
+			.map_err(|missing| unresolved(key, &missing, &databases, &externals, &buckets))?;
 		if let Some(session) = &session
 			&& !secrets.is_empty()
 			// What a run outside a job gives, which is what a deployment keeps a tag of.
@@ -544,6 +586,7 @@ pub async fn app_env(
 				}
 				RefScope::Secret => Some(r.to_string()),
 				RefScope::Ext => external_of(&externals, r).map(|v| v.value.clone()),
+				RefScope::Bucket => bucket_of(&buckets, r),
 			})
 			&& template != resolved
 		{
@@ -552,6 +595,17 @@ pub async fn app_env(
 		out.push((key.clone(), resolved));
 	}
 	Ok(out)
+}
+
+fn bucket_of(
+	buckets: &HashMap<String, Vec<(&'static str, String)>>,
+	r: Reference<'_>,
+) -> Option<String> {
+	let (_, value) = buckets
+		.get(r.name)?
+		.iter()
+		.find(|(f, _)| Some(*f) == r.field)?;
+	Some(value.clone())
 }
 
 fn external_of<'a>(externals: &'a Referenced, r: Reference<'_>) -> Option<&'a Variable> {
@@ -564,8 +618,17 @@ fn unresolved(
 	missing: &[Reference<'_>],
 	databases: &[(String, Vec<(&'static str, String)>)],
 	externals: &Referenced,
+	buckets: &HashMap<String, Vec<(&'static str, String)>>,
 ) -> ResolveError {
 	let owner = format!("env var {key}");
+	if let Some(r) = missing.iter().find(|r| r.scope == RefScope::Bucket) {
+		let (owner, reference) = (owner, r.to_string());
+		return if buckets.contains_key(r.name) {
+			ResolveError::BucketField { owner, reference }
+		} else {
+			ResolveError::NoBucket { owner, reference }
+		};
+	}
 	if let Some(r) = missing.iter().find(|r| r.scope == RefScope::Ext) {
 		let reference = r.to_string();
 		return if externals.contains_key(r.name) {
@@ -751,4 +814,35 @@ mod tests {
 			"${{shared.B}}${{db.y.url}}"
 		);
 	}
+}
+
+/// Whether what `references` (variables of `app` that hold references) resolve to now differs
+/// from what its last successful deploy got. One never deployed is not.
+pub(crate) async fn outdated(
+	s: &AppState,
+	project: ProjectId,
+	environment: EnvironmentId,
+	app: crate::ids::ApplicationId,
+	references: Vec<(String, String)>,
+) -> Result<bool, sqlx::Error> {
+	let deployed: Option<sqlx::types::Json<crate::deployments::diff::Fingerprint>> =
+		sqlx::query_scalar(
+			"SELECT deployed_config FROM deployments
+			WHERE application_id = $1 AND deployed_config IS NOT NULL ORDER BY id DESC LIMIT 1",
+		)
+		.bind(app)
+		.fetch_optional(&s.db)
+		.await?;
+	let Some(deployed) = deployed else {
+		return Ok(false);
+	};
+	let keys: Vec<String> = references.iter().map(|(k, _)| k.clone()).collect();
+	// A reference that no longer resolves is out of date too: the deploy says why.
+	Ok(app_env(s, project, environment, references)
+		.await
+		.map_or(true, |env| {
+			env.iter().filter(|(k, _)| keys.contains(k)).any(|(k, v)| {
+				deployed.0.env.get(k) != Some(&crate::deployments::diff::env_tag(&s.secrets, v))
+			})
+		}))
 }

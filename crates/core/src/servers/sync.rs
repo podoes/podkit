@@ -191,7 +191,7 @@ async fn mark_unreachable(state: &AppState, server: &Server, message: &str) {
 	}
 }
 
-/// Marks deployments `crashed` and databases `failed` when the container the
+/// Marks deployments `crashed` and databases and storage buckets `failed` when the container the
 /// row says is running is gone or dead. An application being moved is left alone: for a
 /// while its live row's container is on the other server.
 async fn mark_crashed(
@@ -226,7 +226,14 @@ async fn mark_crashed(
 	)
 	.fetch_all(&state.db)
 	.await?;
-	if running.is_empty() && databases.is_empty() {
+	let buckets: Vec<(i64, String)> = sqlx::query_as(
+		"SELECT id, container_id::TEXT FROM buckets
+		WHERE server_id = $1 AND status = 'running' AND container_id IS NOT NULL",
+	)
+	.bind(server)
+	.fetch_all(&state.db)
+	.await?;
+	if running.is_empty() && databases.is_empty() && buckets.is_empty() {
 		return Ok(());
 	}
 
@@ -288,6 +295,22 @@ async fn mark_crashed(
 			let target = crate::notifications::hooks::database(&state.db, database.id.0).await;
 			crate::notifications::hooks::crashed(state, target, &message).await;
 		}
+	}
+
+	for (id, container_id) in &buckets {
+		let Some(message) = crash_message(container_id, &by_id, || format!("podkit-bucket-{id}"))
+		else {
+			continue;
+		};
+		tracing::warn!(bucket = id, "{message}");
+		sqlx::query(
+			"UPDATE buckets SET status = 'failed', status_message = $2
+			WHERE id = $1 AND status = 'running'",
+		)
+		.bind(id)
+		.bind(&message)
+		.execute(&state.db)
+		.await?;
 	}
 	Ok(())
 }

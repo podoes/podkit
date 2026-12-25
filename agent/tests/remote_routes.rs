@@ -349,6 +349,7 @@ fn table(ip: IpAddr, with_nine: bool) -> RemoteRoutes {
 		prefix: "/api".to_string(),
 		strip: true,
 		provider: None,
+		upstream_host: None,
 	}];
 	seven.access = Some(AccessRules {
 		redirect_https: true,

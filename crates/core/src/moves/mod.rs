@@ -148,6 +148,7 @@ impl DrainStatus {
 pub enum ItemKind {
 	Application,
 	Database,
+	Bucket,
 	Stack,
 	Model,
 	ModelFile,
@@ -160,6 +161,7 @@ impl ItemKind {
 		match self {
 			Self::Application => "application",
 			Self::Database => "database",
+			Self::Bucket => "storage bucket",
 			Self::Stack => "stack",
 			Self::Model => "model",
 			Self::ModelFile => "model file",

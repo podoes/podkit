@@ -18,7 +18,7 @@ use tower_cookies::Cookies;
 
 use crate::components::{
 	CHECKBOX, INPUT, LABEL, SELECT, Size, Tone, Variant, button_class, card, card_content,
-	card_section, dialog, dialog_cancel, icon, log_viewer, soon_tag,
+	card_section, dialog, dialog_cancel, icon, log_viewer,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
@@ -232,7 +232,7 @@ pub async fn clone_dialog(
 						li { (icon("check")) "Databases, stacks and models" }
 						li { (icon("check")) "Volumes and variables" }
 						li { (icon("check")) "External resources" }
-						li class="ui-clone-later" { (icon("minus")) "Storage buckets" (soon_tag()) }
+						li class="ui-clone-later" { (icon("minus")) "Storage buckets are not copied" }
 					}
 				}
 				fieldset class="ui-clone-options" {

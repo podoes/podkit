@@ -24,6 +24,7 @@ pub(super) const fn table(kind: ResourceKind) -> &'static str {
 		ResourceKind::Stack => "stacks",
 		ResourceKind::Volume => "volumes",
 		ResourceKind::External => "external_resources",
+		ResourceKind::Bucket => "buckets",
 		ResourceKind::Domain => "custom_domains",
 	}
 }
@@ -40,15 +41,20 @@ fn row(kind: ResourceKind) -> String {
 			"SELECT $1, id, environment_id, $3, $4 FROM {table}
 			WHERE id = $2 AND project_id = $5 FOR SHARE"
 		),
-		ResourceKind::Volume | ResourceKind::External => format!(
+		ResourceKind::Volume | ResourceKind::External | ResourceKind::Bucket => format!(
 			"SELECT $1, v.id, v.environment_id, $3, $4 FROM {table} v
 			JOIN environments e ON e.id = v.environment_id
 			WHERE v.id = $2 AND e.project_id = $5 FOR SHARE OF v"
 		),
+		// The domain node of a public storage bucket goes by the bucket's id.
 		ResourceKind::Domain => format!(
-			"SELECT $1, d.id, a.environment_id, $3, $4 FROM {table} d
-			JOIN applications a ON a.id = d.application_id
-			WHERE d.id = $2 AND a.project_id = $5 FOR SHARE OF d"
+			"SELECT $1, n.id, n.environment_id, $3, $4 FROM (
+				SELECT d.id, a.environment_id, a.project_id FROM {table} d
+					JOIN applications a ON a.id = d.application_id
+				UNION ALL
+				SELECT b.id, b.environment_id, e.project_id FROM buckets b
+					JOIN environments e ON e.id = b.environment_id WHERE b.domain IS NOT NULL
+			) n WHERE n.id = $2 AND n.project_id = $5"
 		),
 	}
 }

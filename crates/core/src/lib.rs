@@ -27,6 +27,7 @@ pub mod autodeploy;
 pub mod avatars;
 pub mod backups;
 pub mod billing;
+pub mod buckets;
 pub mod builds;
 pub mod bundle;
 pub mod canary;

@@ -312,7 +312,7 @@ pub struct Listed {
 const MAX_LIST_PAGES: usize = 1000;
 
 /// S3 answers keys URL-encoded (`+` is a space) because the request asks it to.
-fn decode_key(key: &str) -> String {
+pub(crate) fn decode_key(key: &str) -> String {
 	url::form_urlencoded::parse(format!("k={key}").as_bytes())
 		.next()
 		.map(|(_, v)| v.into_owned())

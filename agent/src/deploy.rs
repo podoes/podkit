@@ -836,6 +836,14 @@ fn validate(spec: &DeploySpec) -> Result<(), String> {
 			validate_access(&spec.service, access)?;
 		}
 		validate_www(routing)?;
+		if routing
+			.paths
+			.iter()
+			.filter_map(|p| p.upstream_host.as_deref())
+			.any(|h| !ingress::valid_host(h, false))
+		{
+			return Err("invalid upstream host".to_string());
+		}
 		validate_raw_routers(&spec.service, routing)?;
 		validate_edge_hosts(&spec.ingress, routing)?;
 		validate_tunnel_hosts(&spec.ingress, routing)?;
@@ -1827,6 +1835,7 @@ mod tests {
 			prefix: "/api".to_string(),
 			strip: false,
 			provider: Some(5),
+			upstream_host: None,
 		}];
 		assert_eq!(challenge(&path).as_deref(), Some("dns-01"));
 
@@ -2676,6 +2685,7 @@ mod tests {
 			prefix: prefix.to_string(),
 			strip: false,
 			provider: None,
+			upstream_host: None,
 		}];
 		routing.access = Some(proto::AccessRules {
 			redirect_https: true,
@@ -2734,6 +2744,7 @@ mod tests {
 			prefix: "/api".to_string(),
 			strip: true,
 			provider: None,
+			upstream_host: None,
 		}];
 		let labels = traefik_labels(&s);
 		let chain: Vec<&str> = labels

@@ -48,6 +48,8 @@ async fn peers(db: &PgPool, app: &Application) -> Result<Vec<String>, sqlx::Erro
 				WHERE environment_id = $1 AND server_id = $2 AND id <> $3
 			UNION ALL SELECT 'database', name FROM databases
 				WHERE environment_id = $1 AND server_id = $2
+			UNION ALL SELECT 'storage bucket', name FROM buckets
+				WHERE environment_id = $1 AND server_id = $2
 			UNION ALL SELECT 'model', name FROM models
 				WHERE environment_id = $1 AND server_id = $2
 		) p ORDER BY kind, name",
@@ -479,6 +481,7 @@ fn kept(kind: ItemKind, id: i64, name: String, project: Option<String>, why: &st
 }
 
 const DATABASE_KEPT: &str = "Databases are not moved: a copy needs a dump taken while nothing writes to it. Back it up, create it on the target, restore the backup there, then point the applications at it.";
+const BUCKET_KEPT: &str = "Storage buckets are not moved: create one on the target, copy the objects with an S3 client, then point the applications at it.";
 const STACK_KEPT: &str = "Stacks are not moved: create the stack on the target from its compose file, then remove it here.";
 const MODEL_KEPT: &str = "Models are not moved: their weights are a download on this server. Download the file on the target and make the model there.";
 const MODEL_FILE_KEPT: &str =
@@ -542,6 +545,16 @@ pub async fn inventory(
 	.await?
 	{
 		found.push(kept(ItemKind::Database, id, name, project, DATABASE_KEPT));
+	}
+	for (id, name, project) in named(
+		db,
+		"SELECT b.id, b.name, p.name FROM buckets b JOIN environments e ON e.id = b.environment_id
+		JOIN projects p ON p.id = e.project_id WHERE b.server_id = $1 ORDER BY b.name",
+		server.id,
+	)
+	.await?
+	{
+		found.push(kept(ItemKind::Bucket, id, name, project, BUCKET_KEPT));
 	}
 	for (id, name, project) in named(
 		db,

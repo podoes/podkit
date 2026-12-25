@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 pub mod access;
+pub mod bucket;
 pub mod bundle;
 pub mod cidr;
 pub mod data;
@@ -1686,6 +1687,10 @@ pub struct PathRoute {
 	/// Id of the [`DnsResolver`] that proves the host's certificate; `None` is HTTP-01.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub provider: Option<i64>,
+	/// The `Host` header the service sees in place of the one the client sent. Only for buckets,
+	/// whose agent feature gates it.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub upstream_host: Option<String>,
 }
 
 /// A host whose certificate a DNS provider proves.

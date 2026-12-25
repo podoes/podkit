@@ -184,7 +184,10 @@ fn mcp_bridge_args() -> Option<Result<(String, String, Vec<String>), String>> {
 	Some(Err(format!("--mcp-bridge needs -- and a command\n{USAGE}")))
 }
 
-#[allow(clippy::too_many_lines, reason = "one branch per way of running the binary")]
+#[allow(
+	clippy::too_many_lines,
+	reason = "one branch per way of running the binary"
+)]
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
 	// A container's health check is this binary: one request, then exit.
 	let args: Vec<String> = std::env::args().skip(1).collect();
