@@ -38,7 +38,9 @@ agent_anon_baseline_kb=1280
 # templates parsed; their logos stay on disk. Measured: server 9.5 MB with the catalog and
 # 5.2 MB without; agent 1.2 MB.
 server_used_anon_baseline_kb=10240
-agent_used_anon_baseline_kb=1280
+# v0.3.0's sandboxes, buckets and log store brought it to 1524 KB on CI, 12 KB under that budget, and
+# splitting the agent into more modules to 1540 KB. The baseline moves to 1344 KB (budget 1613 KB).
+agent_used_anon_baseline_kb=1344
 # Binary size, which follows code and dependencies. Fails over baseline + 10 %.
 # Measured: server 23528 KB (28960 KB while the templates were compiled in), agent 7872 KB.
 # On CI, main measured agent 8532 KB and server 24208 KB (the figures above are older). With the

@@ -415,7 +415,7 @@ title = "Describe the API in OpenAPI and generate a TypeScript client from it"
 doc = "docs/api.md"
 paths = ["crates/core/src/openapi/**"]
 unproven = [
-	{ what = "the description served by an installed podkit, and the generated client against it, in the lab", issue = 473, blocks_release = false },
+	{ what = "the description served by an installed podkit, and the generated client against it, in the lab", issue = 598, blocks_release = false },
 ]
 
 [[feature]]
