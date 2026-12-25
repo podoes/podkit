@@ -125,7 +125,9 @@ agent_used_anon_baseline_kb=1344
 # Storage buckets, project bundles, the sandbox proxy, the CLI's routes and the request log (#469,
 # #471, #460, #463, #465) took the server to 33916 KB on CI, 898 KB over that budget, so the baseline
 # moves to 31232 KB (budget 34355 KB). `age` was a dependency already.
-server_bin_baseline_kb=31232
+# The policy rules, their page and the API routes for them (#470) took the server from 34104 KB
+# to 34400 KB, 45 KB over that budget. No new dependency.
+server_bin_baseline_kb=31744
 # The runtime class probe and the create through the libpod API (#460) took the agent to 9884 KB on CI,
 # 28 KB over the budget of 9856 KB. v0.3.0 adds more to the agent, so the baseline moves to 9216 KB
 # (budget 10137 KB). No new dependency.
