@@ -9,26 +9,35 @@
 <span id="server-badge">
 <span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
 </span>
-<span class="cn-badge cn-badge-plain">Local</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="migrate-networks" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('migrate-networks').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
-</svg>Migrate</button>
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="import-network" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('import-network').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg>Import</button>
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="new-network" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-network').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>New network</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="migrate-networks" aria-haspopup="dialog" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
+</svg>
+<span>Migrate</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="import-network" aria-haspopup="dialog" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Import</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="new-network" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>New network</span>
+</button>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Server sections" class="cn-tabs">
@@ -55,9 +64,12 @@
 <a class="whitespace-nowrap text-sm font-medium hover:underline" href="/teams/1/projects/1/databases/1">Change the public port</a>
 </div>
 </div>
-<section id="network-list" class="cn-card cn-card-flush" aria-labelledby="networks-title">
+<div id="network-list">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Networks">
 <div class="cn-card-head">
-<h2 id="networks-title" class="cn-card-title">Networks</h2>
+<div>
+<h2 class="cn-card-title">Networks</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div data-ui="table" id="networks-table" role="region" aria-label="Networks on this server" tabindex="0" class="cn-table cn-table-stacked">
@@ -127,17 +139,20 @@
 </ul>
 </td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-ghost cn-button-square" command="show-modal" commandfor="delete-network-1" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-network-1').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Delete backplane" command="show-modal" commandfor="delete-network-1" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>
-<span class="sr-only">Delete backplane</span>
 </button>
 </td>
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 </div>
 <dialog data-ui="dialog" id="delete-network-1" closedby="any" aria-labelledby="delete-network-1-title" class="cn-dialog">
@@ -155,7 +170,7 @@
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Detach the resources on it first: 1 still is on this network.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
@@ -182,7 +197,7 @@
 </form>
 </dialog>
 </dialog>
-</section>
+</div>
 </div>
 <section class="ui-stack" aria-labelledby="policy-title" id="network-policy">
 <div>
@@ -190,7 +205,7 @@
 <p class="ui-lede">Resources on the same network reach each other; nothing reaches across networks. The badge says how each is reached from outside the server. Set access rules and internal only on an application's Access page.</p>
 </div>
 <div class="ui-two">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">production (Shop)</h2>
@@ -230,7 +245,7 @@
 </ul>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">backplane</h2>
@@ -266,15 +281,17 @@
 </header>
 <div class="cn-dialog-body">
 <form id="new-network-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/networks')">
-<div class="cn-field">
-<label for="net-name" class="cn-field cn-label">Name</label>
-<input id="net-name" class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus data-bind:net_name>
+<div data-ui="input" class="cn-field">
+<label for="net-name" class="cn-label">Name</label>
+<input id="net-name" name="net_name" type="text" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:net_name>
 </div>
-<div class="ui-check-row">
-<input id="net-internal" type="checkbox" switch role="switch" class="cn-switch" data-bind:net_internal>
-<div>
-<label for="net-internal" class="ui-check-title">No outbound access</label>
-<small>Containers on it can reach each other and nothing outside the server.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="net-internal" name="net_internal" type="checkbox" role="switch" aria-describedby="net-internal-help" class="cn-switch" data-bind:net_internal>
+<div class="cn-toggle-text">
+<label for="net-internal" class="cn-label">No outbound access</label>
+<p id="net-internal-help" class="cn-help">Containers on it can reach each other and nothing outside the server.</p>
+</div>
 </div>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
@@ -282,10 +299,12 @@
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="new-network-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Create network</button>
+<button data-ui="button" type="button" command="close" commandfor="new-network" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="new-network-form" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Create network</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="new-network-discard">
 <header class="cn-dialog-head">
@@ -319,22 +338,24 @@
 </header>
 <div class="cn-dialog-body">
 <form id="import-network-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/networks/import')">
-<div class="cn-field">
-<label for="import-name" class="cn-field cn-label">Podman network name</label>
-<input id="import-name" class="cn-input" type="text" required autocomplete="off" spellcheck="false" list="importable-networks" autofocus data-bind:import_name>
+<div data-ui="input" class="cn-field">
+<label for="import-name" class="cn-label">Podman network name</label>
+<input id="import-name" name="import_name" type="text" autocomplete="off" aria-describedby="import-name-help" required class="cn-input" spellcheck="false" list="importable-networks" autofocus data-bind:import_name>
+<p id="import-name-help" class="cn-help">No unmanaged networks were found. Type a name to check one.</p>
+</div>
 <datalist id="importable-networks">
 </datalist>
-<small class="text-xs text-muted-foreground">No unmanaged networks were found. Type a name to check one.</small>
-</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="import-network-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Import network</button>
+<button data-ui="button" type="button" command="close" commandfor="import-network" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="import-network-form" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Import network</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="import-network-discard">
 <header class="cn-dialog-head">
@@ -374,10 +395,12 @@
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/1/networks/migrate')" data-indicator:_busy data-attr:disabled="$_busy">Migrate networks</button>
+<button data-ui="button" type="button" command="close" commandfor="migrate-networks" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/1/networks/migrate')" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Migrate networks</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="migrate-networks-discard">
 <header class="cn-dialog-head">
@@ -411,7 +434,7 @@
 <span id="server-badge">
 <span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
 </span>
-<span class="cn-badge cn-badge-plain">Local</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
 </div>
@@ -442,9 +465,12 @@
 <a class="whitespace-nowrap text-sm font-medium hover:underline" href="/teams/1/projects/1/databases/1">Change the public port</a>
 </div>
 </div>
-<section id="network-list" class="cn-card cn-card-flush" aria-labelledby="networks-title">
+<div id="network-list">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Networks">
 <div class="cn-card-head">
-<h2 id="networks-title" class="cn-card-title">Networks</h2>
+<div>
+<h2 class="cn-card-title">Networks</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div data-ui="table" id="networks-table" role="region" aria-label="Networks on this server" tabindex="0" class="cn-table cn-table-stacked">
@@ -520,7 +546,8 @@
 </table>
 </div>
 </div>
-</section>
+</div>
+</div>
 </div>
 <section class="ui-stack" aria-labelledby="policy-title" id="network-policy">
 <div>
@@ -528,7 +555,7 @@
 <p class="ui-lede">Resources on the same network reach each other; nothing reaches across networks. The badge says how each is reached from outside the server. Set access rules and internal only on an application's Access page.</p>
 </div>
 <div class="ui-two">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">production (Shop)</h2>
@@ -568,7 +595,7 @@
 </ul>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">backplane</h2>
@@ -608,21 +635,30 @@
 <p class="ui-lede">Linux · 10.0.0.10:22</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="migrate-networks" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('migrate-networks').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
-</svg>Migrate</button>
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="import-network" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('import-network').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg>Import</button>
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="new-network" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-network').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>New network</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="migrate-networks" aria-haspopup="dialog" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
+</svg>
+<span>Migrate</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="import-network" aria-haspopup="dialog" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Import</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="new-network" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>New network</span>
+</button>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Server sections" class="cn-tabs">
@@ -636,9 +672,12 @@
 </div>
 <div class="ui-stack">
 <p class="ui-lede">Every environment gets a private network, so production and staging cannot reach each other. Create a network to connect resources on purpose.</p>
-<section id="network-list" class="cn-card cn-card-flush" aria-labelledby="networks-title">
+<div id="network-list">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Networks">
 <div class="cn-card-head">
-<h2 id="networks-title" class="cn-card-title">Networks</h2>
+<div>
+<h2 class="cn-card-title">Networks</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div data-ui="table" id="networks-table" role="region" aria-label="Networks on this server" tabindex="0" class="cn-table cn-table-stacked">
@@ -685,7 +724,8 @@
 </table>
 </div>
 </div>
-</section>
+</div>
+</div>
 </div>
 <section class="ui-stack" aria-labelledby="policy-title" id="network-policy">
 <div>
@@ -693,7 +733,7 @@
 <p class="ui-lede">Resources on the same network reach each other; nothing reaches across networks. The badge says how each is reached from outside the server. Set access rules and internal only on an application's Access page.</p>
 </div>
 <div class="ui-two">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Staging (Shop)</h2>
@@ -736,15 +776,17 @@
 </header>
 <div class="cn-dialog-body">
 <form id="new-network-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/networks')">
-<div class="cn-field">
-<label for="net-name" class="cn-field cn-label">Name</label>
-<input id="net-name" class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus data-bind:net_name>
+<div data-ui="input" class="cn-field">
+<label for="net-name" class="cn-label">Name</label>
+<input id="net-name" name="net_name" type="text" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:net_name>
 </div>
-<div class="ui-check-row">
-<input id="net-internal" type="checkbox" switch role="switch" class="cn-switch" data-bind:net_internal>
-<div>
-<label for="net-internal" class="ui-check-title">No outbound access</label>
-<small>Containers on it can reach each other and nothing outside the server.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="net-internal" name="net_internal" type="checkbox" role="switch" aria-describedby="net-internal-help" class="cn-switch" data-bind:net_internal>
+<div class="cn-toggle-text">
+<label for="net-internal" class="cn-label">No outbound access</label>
+<p id="net-internal-help" class="cn-help">Containers on it can reach each other and nothing outside the server.</p>
+</div>
 </div>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
@@ -752,10 +794,12 @@
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="new-network-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Create network</button>
+<button data-ui="button" type="button" command="close" commandfor="new-network" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="new-network-form" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Create network</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="new-network-discard">
 <header class="cn-dialog-head">
@@ -789,22 +833,24 @@
 </header>
 <div class="cn-dialog-body">
 <form id="import-network-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/networks/import')">
-<div class="cn-field">
-<label for="import-name" class="cn-field cn-label">Podman network name</label>
-<input id="import-name" class="cn-input" type="text" required autocomplete="off" spellcheck="false" list="importable-networks" autofocus data-bind:import_name>
+<div data-ui="input" class="cn-field">
+<label for="import-name" class="cn-label">Podman network name</label>
+<input id="import-name" name="import_name" type="text" autocomplete="off" aria-describedby="import-name-help" required class="cn-input" spellcheck="false" list="importable-networks" autofocus data-bind:import_name>
+<p id="import-name-help" class="cn-help">No unmanaged networks were found. Type a name to check one.</p>
+</div>
 <datalist id="importable-networks">
 </datalist>
-<small class="text-xs text-muted-foreground">No unmanaged networks were found. Type a name to check one.</small>
-</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="import-network-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Import network</button>
+<button data-ui="button" type="button" command="close" commandfor="import-network" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="import-network-form" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Import network</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="import-network-discard">
 <header class="cn-dialog-head">
@@ -844,10 +890,12 @@
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/10/networks/migrate')" data-indicator:_busy data-attr:disabled="$_busy">Migrate networks</button>
+<button data-ui="button" type="button" command="close" commandfor="migrate-networks" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/10/networks/migrate')" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Migrate networks</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="migrate-networks-discard">
 <header class="cn-dialog-head">

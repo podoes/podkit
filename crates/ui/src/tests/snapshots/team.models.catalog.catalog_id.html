@@ -14,14 +14,23 @@
 <section id="setup-step-2" class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-labelledby="setup-step-2-title">
 <h2 id="setup-step-2-title" class="text-base font-semibold">Server</h2>
 <form method="get" action="/teams/1/models/catalog/qwen3-8-flash-next" class="flex flex-col gap-3">
-<label class="cn-field cn-label">Server<select class="cn-input" name="server" data-on:change="el.form.requestSubmit()">
+<div data-ui="select" class="cn-field">
+<label for="server" class="cn-label">Server</label>
+<div class="cn-select">
+<select id="server" name="server" class="cn-input" data-on:change="el.form.requestSubmit()">
 <option value="1">local</option>
 <option value="10">edge-fra</option>
 <option value="11">new-box</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <noscript>
-<button type="submit" class="cn-button cn-button-secondary">Rate against this server</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Rate against this server</span>
+</button>
 </noscript>
 </form>
 <p class="text-sm text-muted-foreground">This server hasn't reported its hardware yet, so fit can't be rated.</p>
@@ -55,28 +64,46 @@
 <h2 id="setup-step-4-title" class="text-base font-semibold">Overrides</h2>
 <p class="text-sm text-muted-foreground">Optional. The defaults are fine for most models.</p>
 <div class="flex flex-col gap-4">
-<label class="cn-field cn-label">Project<select class="cn-input" required data-bind:project>
+<div data-ui="select" class="cn-field">
+<label for="setup-project" class="cn-label">Project</label>
+<div class="cn-select">
+<select id="setup-project" name="project" required class="cn-input" data-bind:project>
 <option value="2">Blog</option>
 <option value="1">Shop</option>
 </select>
-</label>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" data-bind:name>
-</label>
-<label class="cn-field cn-label">Name clients send as `model` (optional)<input class="cn-input" type="text" maxlength="100" placeholder="defaults to the slug" data-bind:served>
-</label>
-<label class="cn-field cn-label">Context size (tokens)<input class="cn-input" type="number" min="256" max="1048576" data-bind:ctx>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="setup-name" class="cn-label">Name</label>
+<input id="setup-name" name="name" type="text" required class="cn-input" maxlength="60" data-bind:name>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="setup-served" class="cn-label">Name clients send as `model` (optional)</label>
+<input id="setup-served" name="served" type="text" placeholder="defaults to the slug" class="cn-input" maxlength="100" data-bind:served>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="setup-ctx" class="cn-label">Context size (tokens)</label>
+<input id="setup-ctx" name="ctx" type="number" class="cn-input" min="256" max="1048576" data-bind:ctx>
+</div>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </section>
 <div class="flex flex-wrap gap-3">
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy || !$server">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg>Download</button>
-<a class="cn-button cn-button-secondary" href="/teams/1/models/catalog">Back to the catalog</a>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy || !$server">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Download</span>
+</button>
+<a data-ui="button" href="/teams/1/models/catalog" class="cn-button cn-button-secondary">
+<span>Back to the catalog</span>
+</a>
 </div>
 </form>
 </div>
@@ -99,14 +126,23 @@
 <section id="setup-step-2" class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-labelledby="setup-step-2-title">
 <h2 id="setup-step-2-title" class="text-base font-semibold">Server</h2>
 <form method="get" action="/teams/1/models/catalog/qwen3-8-flash-next" class="flex flex-col gap-3">
-<label class="cn-field cn-label">Server<select class="cn-input" name="server" data-on:change="el.form.requestSubmit()">
+<div data-ui="select" class="cn-field">
+<label for="server" class="cn-label">Server</label>
+<div class="cn-select">
+<select id="server" name="server" class="cn-input" data-on:change="el.form.requestSubmit()">
 <option value="1">local</option>
 <option value="10">edge-fra</option>
 <option value="11">new-box</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <noscript>
-<button type="submit" class="cn-button cn-button-secondary">Rate against this server</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Rate against this server</span>
+</button>
 </noscript>
 </form>
 <p class="text-sm text-muted-foreground">This server hasn't reported its hardware yet, so fit can't be rated.</p>
@@ -140,23 +176,38 @@
 <h2 id="setup-step-4-title" class="text-base font-semibold">Overrides</h2>
 <p class="text-sm text-muted-foreground">Optional. The defaults are fine for most models.</p>
 <div class="flex flex-col gap-4">
-<label class="cn-field cn-label">Project<select class="cn-input" required data-bind:project>
+<div data-ui="select" class="cn-field">
+<label for="setup-project" class="cn-label">Project</label>
+<div class="cn-select">
+<select id="setup-project" name="project" required class="cn-input" data-bind:project>
 <option value="2">Blog</option>
 <option value="1">Shop</option>
 </select>
-</label>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" data-bind:name>
-</label>
-<label class="cn-field cn-label">Name clients send as `model` (optional)<input class="cn-input" type="text" maxlength="100" placeholder="defaults to the slug" data-bind:served>
-</label>
-<label class="cn-field cn-label">Context size (tokens)<input class="cn-input" type="number" min="256" max="1048576" data-bind:ctx>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="setup-name" class="cn-label">Name</label>
+<input id="setup-name" name="name" type="text" required class="cn-input" maxlength="60" data-bind:name>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="setup-served" class="cn-label">Name clients send as `model` (optional)</label>
+<input id="setup-served" name="served" type="text" placeholder="defaults to the slug" class="cn-input" maxlength="100" data-bind:served>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="setup-ctx" class="cn-label">Context size (tokens)</label>
+<input id="setup-ctx" name="ctx" type="number" class="cn-input" min="256" max="1048576" data-bind:ctx>
+</div>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </section>
 <div class="flex flex-wrap gap-3">
-<a class="cn-button cn-button-secondary" href="/teams/1/models/catalog">Back to the catalog</a>
+<a data-ui="button" href="/teams/1/models/catalog" class="cn-button cn-button-secondary">
+<span>Back to the catalog</span>
+</a>
 </div>
 </form>
 </div>

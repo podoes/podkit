@@ -10,19 +10,24 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, IconButton, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::RadioCards;
+use chadcn_components::dialog::Dialog;
+use chadcn_components::field::{Input as TextInput, PasswordField, SelectField, TextArea};
+use chadcn_components::icon as chad;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use proto::DnsConfig;
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::components::{
-	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, SELECT, Size, TEXTAREA, Variant, button_class, card,
-	card_content, card_heading, card_section, dialog, dialog_cancel, dialog_open_button,
-	empty_state, icon, table,
-};
+use crate::act;
+use crate::components::{Confirm, empty_state, glyph, table};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
+use crate::pages::servers::kit::while_busy;
 use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
@@ -45,6 +50,8 @@ pub(crate) fn url(team: TeamId) -> String {
 }
 
 const FORM_DIALOG: &str = "dns-provider-dialog";
+const FORM_ID: Id<'static> = Id::new(FORM_DIALOG);
+const DELETE_DIALOG: Id<'static> = Id::new("delete-dns-dialog");
 const ALGORITHMS: [&str; 3] = ["hmac-sha256", "hmac-sha384", "hmac-sha512"];
 
 /// What the form starts with, and what **Cancel** puts back.
@@ -126,6 +133,9 @@ fn rows(
 				js_string(&p.id.0.to_string()),
 				js_string(&p.name)
 			);
+			let test = format!("Test {}", p.name);
+			let edit = format!("Edit {}", p.name);
+			let delete = format!("Delete {}", p.name);
 			vec![
 				html! { strong { (p.name) } },
 				html! { (kind_label(&p.config.0)) },
@@ -134,21 +144,23 @@ fn rows(
 				html! {
 					div class="flex gap-1 justify-end" {
 						@if can_update {
-							button type="button" class=(button_class(Variant::Ghost, Size::Sm))
-								aria-label={ "Test " (p.name) } "data-on:click"=(testing(team, p))
-								"data-indicator:_testing" "data-attr:disabled"="$_testing" { "Test" }
-							button type="button" class=(button_class(Variant::Ghost, Size::Icon))
-								aria-label={ "Edit " (p.name) } command="show-modal" commandfor=(FORM_DIALOG)
-								aria-haspopup="dialog" "data-on:click"=(editing(p)) {
-								(icon("pencil"))
-							}
+							(Button::new("Test")
+								.variant(Variant::Ghost)
+								.size(Size::Small)
+								.attr("aria-label", &test)
+								.attr("data-on:click", testing(team, p))
+								.flag("data-indicator:_testing")
+								.attr("data-attr:disabled", "$_testing"))
+							(IconButton::new(Label(&edit), glyph("pencil"))
+								.variant(Variant::Ghost)
+								.opens(FORM_ID)
+								.attr("data-on:click", editing(p)))
 						}
 						@if can_delete {
-							button type="button" class=(button_class(Variant::Ghost, Size::Icon))
-								aria-label={ "Delete " (p.name) } command="show-modal" commandfor="delete-dns-dialog"
-								aria-haspopup="dialog" "data-on:click"=(open) {
-								(icon("trash-2"))
-							}
+							(IconButton::new(Label(&delete), chad::TRASH)
+								.variant(Variant::Ghost)
+								.opens(DELETE_DIALOG)
+								.attr("data-on:click", &open))
 						}
 					}
 				},
@@ -158,30 +170,40 @@ fn rows(
 }
 
 fn delete_dialog(team: TeamId) -> Markup {
-	let action = format!(
-		"@post({} + $_del_id + '/delete')",
-		js_string(&format!("{}/", url(team)))
-	);
-	dialog(
-		"delete-dns-dialog",
+	let action = act::post_row(&url(team), "_del_id", "delete");
+	Confirm::new(
+		DELETE_DIALOG.as_str(),
 		"Delete this DNS provider?",
-		Some(
-			"Its credentials are removed from the servers. Certificates already issued stay valid until they expire.",
-		),
-		&html! {
-			div class="flex flex-col gap-3" {
-				p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" }
-				p class="text-sm text-destructive" role="alert" "data-show"="$_delete_error" "data-text"="$_delete_error" style="display: none" {}
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" { "Delete provider" }
-		},
+		"Delete provider",
+		action,
 	)
+	.description(
+		"Its credentials are removed from the servers. Certificates already issued stay valid until they expire.",
+	)
+	.stacked()
+	.body(html! { p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" } })
+	.error("_delete_error")
+	.render()
+}
+
+/// A field for a name, an address or a key: nothing corrected, nothing suggested.
+fn typed<'a>(label: &'a str, id: &'a str, placeholder: &'a str) -> TextInput<'a> {
+	TextInput::new(Label(label), id)
+		.autocomplete("off")
+		.placeholder(placeholder)
+		.class("font-mono")
+		.attr("spellcheck", "false")
+}
+
+/// The secret, under the name it has for one kind of provider. Both kinds bind one signal.
+fn secret_field<'a>(label: &'a str, id: &'a str) -> PasswordField<'a> {
+	PasswordField::new(Label(label), "secret")
+		.id(id)
+		.new_password()
+		.help(html! { span "data-show"="$_edit_id" style="display: none" { "Leave empty to keep the stored secret." } })
+		.class("font-mono")
+		.attr("spellcheck", "false")
+		.flag("data-bind:secret")
 }
 
 fn form_dialog(team: TeamId) -> Markup {
@@ -189,81 +211,63 @@ fn form_dialog(team: TeamId) -> Markup {
 	let save = format!(
 		"evt.preventDefault(); $_edit_id ? @post({base} + '/' + $_edit_id) : @post({base})"
 	);
-	dialog(
-		FORM_DIALOG,
-		"DNS provider",
-		Some(
+	let algorithm = ALGORITHMS.iter().fold(
+		SelectField::new(Label("Algorithm"), "algorithm"),
+		|select, algorithm| select.option(algorithm, algorithm),
+	);
+	Dialog::new(FORM_ID, "DNS provider")
+		.description(
 			"Answers ACME DNS-01 challenges. The secret is stored encrypted and never shown again.",
-		),
-		&html! {
+		)
+		.body(html! {
 			form id="dns-form" class="flex flex-col gap-4" "data-on:submit"=(save) {
-				label class=(LABEL) {
-					"Name"
-					input class=(INPUT) type="text" required maxlength="60" placeholder="internal-zone" autocomplete="off" "data-bind:name";
-				}
-				fieldset class="ui-choice-grid" {
-					legend class="ui-visually-hidden" { "Kind" }
-					label class="ui-choice" {
-						input type="radio" name="kind" value="rfc2136" "data-bind:kind";
-						span class="flex flex-col gap-0.5" {
-							span class="text-sm font-medium" { "RFC 2136" }
-							span class="text-xs text-muted-foreground" { "A dynamic update signed with a TSIG key" }
-						}
-					}
-					label class="ui-choice" {
-						input type="radio" name="kind" value="webhook" "data-bind:kind";
-						span class="flex flex-col gap-0.5" {
-							span class="text-sm font-medium" { "Webhook" }
-							span class="text-xs text-muted-foreground" { "Your service adds and removes the TXT record" }
-						}
-					}
-				}
-				label class=(LABEL) {
-					"Zones"
-					textarea class=(TEXTAREA) rows="2" required spellcheck="false" placeholder="example.com" "data-bind:zones" {}
-					span class="cn-help" { "One per line or separated by commas. A zone covers its subdomains." }
-				}
+				(TextInput::new(Label("Name"), "name")
+					.id("dns-name")
+					.required()
+					.placeholder("internal-zone")
+					.autocomplete("off")
+					.attr("maxlength", 60)
+					.flag("data-bind:name"))
+				(RadioCards::new(Label("Kind"), "kind")
+					.card("rfc2136", "RFC 2136", "A dynamic update signed with a TSIG key")
+					.card("webhook", "Webhook", "Your service adds and removes the TXT record")
+					.flag("data-bind:kind"))
+				(TextArea::new(Label("Zones"), "zones")
+					.id("dns-zones")
+					.rows(2)
+					.required()
+					.help("One per line or separated by commas. A zone covers its subdomains.")
+					.class("font-mono text-sm")
+					.attr("spellcheck", "false")
+					.attr("placeholder", "example.com")
+					.flag("data-bind:zones"))
 				div class="flex flex-col gap-4" "data-show"="$kind == 'rfc2136'" {
-					label class=(LABEL) {
-						"Name server"
-						input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" placeholder="ns1.example.com:53" "data-bind:ns_server";
-					}
+					(typed("Name server", "ns_server", "ns1.example.com:53").flag("data-bind:ns_server"))
 					div class="ui-pair" {
-						label class=(LABEL) {
-							"TSIG key name"
-							input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" placeholder="acme." "data-bind:key_name";
-						}
-						label class=(LABEL) {
-							"Algorithm"
-							select class=(SELECT) "data-bind:algorithm" {
-								button { selectedcontent {} }
-								@for algorithm in ALGORITHMS { option value=(algorithm) { (algorithm) } }
-							}
-						}
+						(typed("TSIG key name", "key_name", "acme.").flag("data-bind:key_name"))
+						(algorithm.flag("data-bind:algorithm"))
 					}
+					(secret_field("TSIG secret (base64)", "dns-secret-tsig"))
 				}
 				div class="flex flex-col gap-4" "data-show"="$kind == 'webhook'" {
-					label class=(LABEL) {
-						"Webhook URL"
-						input class={ (INPUT) " font-mono" } type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://dns.example.com/acme" "data-bind:url";
-						span class="cn-help" { "Gets POST <url>/present and <url>/cleanup with {\"fqdn\", \"value\"} as JSON. Use https. Plain http is only accepted for localhost." }
-					}
-				}
-				label class=(LABEL) {
-					span "data-text"="$kind == 'rfc2136' ? 'TSIG secret (base64)' : 'Basic-auth password (optional, user podkit)'" {}
-					input class={ (INPUT) " font-mono" } type="password" autocomplete="new-password" spellcheck="false" "data-bind:secret";
-					span class="cn-help" "data-show"="$_edit_id" style="display: none" { "Leave empty to keep the stored secret." }
+					(typed("Webhook URL", "url", "https://dns.example.com/acme")
+						.help("Gets POST <url>/present and <url>/cleanup with {\"fqdn\", \"value\"} as JSON. Use https. Plain http is only accepted for localhost.")
+						.attr("inputmode", "url")
+						.flag("data-bind:url"))
+					(secret_field("Basic-auth password (optional, user podkit)", "dns-secret-webhook"))
 				}
 				(form_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="submit" form="dns-form" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
-				span "data-text"="$_edit_id ? 'Save changes' : 'Add provider'" { "Add provider" }
-			}
-		},
-	)
+		})
+		.footer(html! {
+			(Button::new("Cancel").closes(FORM_ID))
+			(while_busy(Button::new("Add provider")
+				.variant(Variant::Primary)
+				.submit()
+				.attr("form", "dns-form")
+				.attr("data-text", "$_edit_id ? 'Save changes' : 'Add provider'")))
+		})
+		.render()
 }
 
 async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Response> {
@@ -300,13 +304,14 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				}
 				div class="ui-page-actions" {
 					@if can_update && !providers.is_empty() {
-						button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(resend)
-							"data-indicator:_resending" "data-attr:disabled"="$_resending" {
-							(icon("refresh-cw")) "Send again"
-						}
+						(Button::new("Send again")
+							.icon(glyph("refresh-cw"))
+							.attr("data-on:click", &resend)
+							.flag("data-indicator:_resending")
+							.attr("data-attr:disabled", "$_resending"))
 					}
 					@if can_create {
-						(dialog_open_button(FORM_DIALOG, BUTTON, &html! { (icon("plus")) "Add provider" }))
+						(Button::new("Add provider").variant(Variant::Primary).icon(chad::PLUS).opens(FORM_ID))
 					}
 				}
 			}
@@ -315,26 +320,25 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				"Testing " strong "data-text"="$_testing_name" {} ": this publishes a TXT record, looks for it and removes it. It takes a few seconds."
 			}
 			div id="dns-test-result" {}
-			section class="cn-card cn-card-flush" aria-labelledby="dns-title" {
-				div class="cn-card-head" { h2 id="dns-title" class="cn-card-title" { "Providers" } }
-				@if providers.is_empty() {
-					(empty_state(
+			(Card::new().flush()
+				.title("Providers")
+				.attr("role", "region")
+				.attr("aria-label", "Providers")
+				.body(if providers.is_empty() {
+					empty_state(
 						"globe",
 						"No DNS providers yet.",
 						Some(if can_create { "Add one. Its credentials are sent to your servers and used for DNS challenges." } else { "Ask someone who can manage domains to set one up." }),
 						None,
-					))
-				} @else {
-					div class="cn-card-body" {
-						(table(
-							"dns-provider-table",
-							"DNS providers",
-							&["Provider", "Kind", "Zones", "Secret", ""],
-							&rows(ctx.team.id, &providers, can_update, can_delete),
-						))
-					}
-				}
-			}
+					)
+				} else {
+					table(
+						"dns-provider-table",
+						"DNS providers",
+						&["Provider", "Kind", "Zones", "Secret", ""],
+						&rows(ctx.team.id, &providers, can_update, can_delete),
+					)
+				}))
 			(cloudflare_card(ctx.team.id))
 			@if can_create || can_update { (form_dialog(ctx.team.id)) }
 			@if can_delete { (delete_dialog(ctx.team.id)) }
@@ -350,14 +354,15 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 
 /// The design's Cloudflare card: the tunnel settings live on their own page.
 fn cloudflare_card(team: TeamId) -> Markup {
-	card(&html! {
-		(card_heading("Cloudflare", Some("podkit can publish an app through a Cloudflare Tunnel, so the server needs no open ports.")))
-		(card_content(&html! {
-			div {
-				a class=(BUTTON_OUTLINE) href={ "/teams/" (team) "/cloudflare" } { "Set up Cloudflare" }
-			}
-		}))
-	})
+	let setup = format!("/teams/{team}/cloudflare");
+	Card::new()
+		.flush()
+		.title("Cloudflare")
+		.description(
+			"podkit can publish an app through a Cloudflare Tunnel, so the server needs no open ports.",
+		)
+		.body(html! { div { (Button::link("Set up Cloudflare", &setup)) } })
+		.render()
 }
 
 #[derive(Deserialize, Default)]
@@ -496,44 +501,40 @@ fn step_label(kind: proto::DnsTestStepKind) -> &'static str {
 fn result_card(name: &str, tested: &Tested) -> Markup {
 	let report = &tested.report;
 	let verdict = if report.ok() { "passed" } else { "failed" };
-	html! {
-		div id="dns-test-result" {
-			(card(&html! {
-				(card_section(
-					&format!("Test of {name}: {verdict}"),
-					Some(&format!("Run on {} in the zone {}.", tested.server, tested.zone)),
-					None,
-				))
-				(card_content(&html! {
-					ol class="flex flex-col gap-2 text-sm" role="status" {
-						@for step in &report.steps {
-							li {
-								strong {
-									(step_label(step.step)) ": "
-									@match step.status {
-										proto::DnsTestStatus::Ok => { "passed" }
-										proto::DnsTestStatus::Warning => { span class="text-warning" { "warning" } }
-										proto::DnsTestStatus::Failed => { span class="text-destructive" { "failed" } }
-										proto::DnsTestStatus::Skipped => { "not checked" }
-										proto::DnsTestStatus::Unknown => { span class="text-warning" { "unknown" } }
-									}
-								}
-								br;
-								span class="text-muted-foreground" { (step.detail) }
+	let title = format!("Test of {name}: {verdict}");
+	let run = format!("Run on {} in the zone {}.", tested.server, tested.zone);
+	let card = Card::new()
+		.flush()
+		.title(&title)
+		.description(&run)
+		.body(html! {
+			ol class="flex flex-col gap-2 text-sm" role="status" {
+				@for step in &report.steps {
+					li {
+						strong {
+							(step_label(step.step)) ": "
+							@match step.status {
+								proto::DnsTestStatus::Ok => { "passed" }
+								proto::DnsTestStatus::Warning => { span class="text-warning" { "warning" } }
+								proto::DnsTestStatus::Failed => { span class="text-destructive" { "failed" } }
+								proto::DnsTestStatus::Skipped => { "not checked" }
+								proto::DnsTestStatus::Unknown => { span class="text-warning" { "unknown" } }
 							}
 						}
+						br;
+						span class="text-muted-foreground" { (step.detail) }
 					}
-					@if report.left_behind {
-						p class="mt-3 text-sm text-destructive" role="alert" {
-							"The record may still be in the zone. Remove the TXT record "
-							span class="ui-mono" { (report.record) } " with the value "
-							span class="ui-mono break-all" { (report.value) } " by hand."
-						}
-					}
-				}))
-			}))
-		}
-	}
+				}
+			}
+			@if report.left_behind {
+				p class="mt-3 text-sm text-destructive" role="alert" {
+					"The record may still be in the zone. Remove the TXT record "
+					span class="ui-mono" { (report.record) } " with the value "
+					span class="ui-mono break-all" { (report.value) } " by hand."
+				}
+			}
+		});
+	html! { div id="dns-test-result" { (card) } }
 }
 
 async fn test(

@@ -9,27 +9,30 @@
 <span id="server-badge">
 <span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
 </span>
-<span class="cn-badge cn-badge-plain">Local</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
 </div>
 <div class="ui-page-actions">
 <fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
 <p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<button type="button" class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
-<use href="/static/icons.svg?v=HASH#terminal">
-</use>
-</svg>Terminal<span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 19h8" />
+<path d="m4 17 6-6-6-6" />
+</svg>
+<span>Terminal</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </fieldset>
-<span data-on:click="@get('/teams/1/servers/1/drain/plan')">
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('drain-server').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="log-out">
-<use href="/static/icons.svg?v=HASH#log-out">
-</use>
-</svg>Drain server</button>
-</span>
+<button data-ui="button" type="button" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" class="cn-button cn-button-secondary" data-on:click="@get('/teams/1/servers/1/drain/plan')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m16 17 5-5-5-5" />
+<path d="M21 12H9" />
+<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+</svg>
+<span>Drain server</span>
+</button>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Server sections" class="cn-tabs">
@@ -50,21 +53,26 @@
 <form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/proxy')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Reverse proxy</legend>
-<label class="cn-field cn-label">Proxy<select class="cn-input" data-bind:ingress_proxy>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="ingress_proxy" class="cn-label">Proxy</label>
+<div class="cn-select">
+<select id="ingress_proxy" name="ingress_proxy" class="cn-input" data-bind:ingress_proxy>
 <option value="">Instance default (Traefik)</option>
 <option value="traefik">Traefik</option>
 <option value="podgate">podgate (experimental)</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </fieldset>
-<p class="text-sm text-destructive" role="alert" data-show="$_proxy_error" data-text="$_proxy_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_proxy_error" data-text="$_proxy_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_proxy_busy data-attr:disabled="$_proxy_busy">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_proxy_busy data-attr:disabled="$_proxy_busy">
+<span>Save</span>
+</button>
 </div>
 </form>
 </section>
@@ -72,19 +80,24 @@
 <h2 id="tunnel-title" class="ui-sec-h">Cloudflare Tunnel</h2>
 <p class="ui-lede">Reaches this server's domains through a tunnel that cloudflared holds open to Cloudflare, so the server needs no open ports. Cloudflare serves the HTTPS. Needs Traefik on this server.</p>
 <form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/tunnel')">
-<label class="cn-field cn-label">Cloudflare account<select class="cn-input" data-bind:tunnel_account>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="tunnel_account" class="cn-label">Cloudflare account</label>
+<div class="cn-select">
+<select id="tunnel_account" name="tunnel_account" class="cn-input" data-bind:tunnel_account>
 <option value="1">shop-cf</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_tunnel_busy data-attr:disabled="$_tunnel_busy">Turn on</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_tunnel_busy data-attr:disabled="$_tunnel_busy">
+<span>Turn on</span>
+</button>
 </div>
 </form>
-<p class="text-sm text-destructive" role="alert" data-show="$_tunnel_error" data-text="$_tunnel_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_tunnel_error" data-text="$_tunnel_error" style="display: none">
 </p>
 </section>
 <section class="ui-stack" aria-labelledby="availability-title" data-signals="{&quot;_avail_busy&quot;:false,&quot;_avail_error&quot;:&quot;&quot;,&quot;grace_min&quot;:3,&quot;private_address&quot;:&quot;&quot;}">
@@ -93,15 +106,21 @@
 <form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/availability')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Availability</legend>
-<label class="cn-field cn-label">Private address<input class="cn-input font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="10.0.0.12" data-bind:private_address>
-</label>
-<label class="cn-field cn-label">Grace window (minutes)<input class="cn-input" type="number" min="1" max="30" step="1" data-bind:grace_min>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="private_address" class="cn-label">Private address</label>
+<input id="private_address" name="private_address" type="text" placeholder="10.0.0.12" autocomplete="off" class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind:private_address>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="grace_min" class="cn-label">Grace window (minutes)</label>
+<input id="grace_min" name="grace_min" type="number" class="cn-input" min="1" max="30" step="1" data-bind:grace_min>
+</div>
 </fieldset>
-<p class="text-sm text-destructive" role="alert" data-show="$_avail_error" data-text="$_avail_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_avail_error" data-text="$_avail_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_avail_busy data-attr:disabled="$_avail_busy">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_avail_busy data-attr:disabled="$_avail_busy">
+<span>Save</span>
+</button>
 </div>
 </form>
 <p class="ui-lede">No change of state yet.</p>
@@ -112,13 +131,17 @@
 <form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/address')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Public address</legend>
-<label class="cn-field cn-label">IPv4 address<input class="cn-input font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="203.0.113.7" data-bind:public_address>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="public_address" class="cn-label">IPv4 address</label>
+<input id="public_address" name="public_address" type="text" placeholder="203.0.113.7" autocomplete="off" class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind:public_address>
+</div>
 </fieldset>
-<p class="text-sm text-destructive" role="alert" data-show="$_addr_error" data-text="$_addr_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_addr_error" data-text="$_addr_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_addr_busy data-attr:disabled="$_addr_busy">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_addr_busy data-attr:disabled="$_addr_busy">
+<span>Save</span>
+</button>
 </div>
 </form>
 </section>
@@ -129,12 +152,16 @@
 <p class="ui-lede">Not lent to any team.</p>
 </div>
 <form class="flex max-w-md flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/grants')">
-<label class="cn-field cn-label">Team slug<input class="cn-input font-mono" type="text" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="acme" data-bind:grant_slug>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_grant_error" data-text="$_grant_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="grant_slug" class="cn-label">Team slug</label>
+<input id="grant_slug" name="grant_slug" type="text" placeholder="acme" autocomplete="off" required class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind:grant_slug>
+</div>
+<p class="cn-error" role="alert" data-show="$_grant_error" data-text="$_grant_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_grant_busy data-attr:disabled="$_grant_busy">Lend this server</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_grant_busy data-attr:disabled="$_grant_busy">
+<span>Lend this server</span>
+</button>
 </div>
 </form>
 </section>
@@ -191,10 +218,12 @@
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/1/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">Drain</button>
+<button data-ui="button" type="button" command="close" commandfor="drain-server" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/1/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">
+<span>Drain</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="drain-server-discard">
 <header class="cn-dialog-head">
@@ -228,18 +257,20 @@
 <span id="server-badge">
 <span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
 </span>
-<span class="cn-badge cn-badge-plain">Local</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
 </div>
 <div class="ui-page-actions">
 <fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
 <p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<button type="button" class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
-<use href="/static/icons.svg?v=HASH#terminal">
-</use>
-</svg>Terminal<span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 19h8" />
+<path d="m4 17 6-6-6-6" />
+</svg>
+<span>Terminal</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </fieldset>
 </div>
@@ -262,18 +293,21 @@
 <form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/proxy')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
 <legend class="ui-visually-hidden">Reverse proxy</legend>
-<label class="cn-field cn-label">Proxy<select class="cn-input" data-bind:ingress_proxy>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="ingress_proxy" class="cn-label">Proxy</label>
+<div class="cn-select">
+<select id="ingress_proxy" name="ingress_proxy" class="cn-input" data-bind:ingress_proxy>
 <option value="">Instance default (Traefik)</option>
 <option value="traefik">Traefik</option>
 <option value="podgate">podgate (experimental)</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </fieldset>
-<p class="text-sm text-destructive" role="alert" data-show="$_proxy_error" data-text="$_proxy_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_proxy_error" data-text="$_proxy_error" style="display: none">
 </p>
 <p class="text-sm text-muted-foreground">Only people who can update servers may change this.</p>
 </form>
@@ -282,7 +316,7 @@
 <h2 id="tunnel-title" class="ui-sec-h">Cloudflare Tunnel</h2>
 <p class="ui-lede">Reaches this server's domains through a tunnel that cloudflared holds open to Cloudflare, so the server needs no open ports. Cloudflare serves the HTTPS. Needs Traefik on this server.</p>
 <p class="text-sm text-muted-foreground">Only people who can update servers may change this.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_tunnel_error" data-text="$_tunnel_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_tunnel_error" data-text="$_tunnel_error" style="display: none">
 </p>
 </section>
 <section class="ui-stack" aria-labelledby="availability-title" data-signals="{&quot;_avail_busy&quot;:false,&quot;_avail_error&quot;:&quot;&quot;,&quot;grace_min&quot;:3,&quot;private_address&quot;:&quot;&quot;}">
@@ -291,12 +325,16 @@
 <form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/availability')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
 <legend class="ui-visually-hidden">Availability</legend>
-<label class="cn-field cn-label">Private address<input class="cn-input font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="10.0.0.12" data-bind:private_address>
-</label>
-<label class="cn-field cn-label">Grace window (minutes)<input class="cn-input" type="number" min="1" max="30" step="1" data-bind:grace_min>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="private_address" class="cn-label">Private address</label>
+<input id="private_address" name="private_address" type="text" placeholder="10.0.0.12" autocomplete="off" class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind:private_address>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="grace_min" class="cn-label">Grace window (minutes)</label>
+<input id="grace_min" name="grace_min" type="number" class="cn-input" min="1" max="30" step="1" data-bind:grace_min>
+</div>
 </fieldset>
-<p class="text-sm text-destructive" role="alert" data-show="$_avail_error" data-text="$_avail_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_avail_error" data-text="$_avail_error" style="display: none">
 </p>
 <p class="text-sm text-muted-foreground">Only people who can update servers may change this.</p>
 </form>
@@ -308,10 +346,12 @@
 <form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/address')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
 <legend class="ui-visually-hidden">Public address</legend>
-<label class="cn-field cn-label">IPv4 address<input class="cn-input font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="203.0.113.7" data-bind:public_address>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="public_address" class="cn-label">IPv4 address</label>
+<input id="public_address" name="public_address" type="text" placeholder="203.0.113.7" autocomplete="off" class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind:public_address>
+</div>
 </fieldset>
-<p class="text-sm text-destructive" role="alert" data-show="$_addr_error" data-text="$_addr_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_addr_error" data-text="$_addr_error" style="display: none">
 </p>
 <p class="text-sm text-muted-foreground">Only people who can update servers may change this.</p>
 </form>
@@ -372,20 +412,23 @@
 <div class="ui-page-actions">
 <fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
 <p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<button type="button" class="cn-button cn-button-secondary">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
-<use href="/static/icons.svg?v=HASH#terminal">
-</use>
-</svg>Terminal<span class="ui-later-tag">Soon</span>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 19h8" />
+<path d="m4 17 6-6-6-6" />
+</svg>
+<span>Terminal</span>
+<span class="ui-later-tag">Soon</span>
 </button>
 </fieldset>
-<span data-on:click="@get('/teams/1/servers/10/drain/plan')">
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('drain-server').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="log-out">
-<use href="/static/icons.svg?v=HASH#log-out">
-</use>
-</svg>Drain server</button>
-</span>
+<button data-ui="button" type="button" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" class="cn-button cn-button-secondary" data-on:click="@get('/teams/1/servers/10/drain/plan')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m16 17 5-5-5-5" />
+<path d="M21 12H9" />
+<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+</svg>
+<span>Drain server</span>
+</button>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Server sections" class="cn-tabs">
@@ -406,21 +449,26 @@
 <form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/proxy')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Reverse proxy</legend>
-<label class="cn-field cn-label">Proxy<select class="cn-input" data-bind:ingress_proxy>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="ingress_proxy" class="cn-label">Proxy</label>
+<div class="cn-select">
+<select id="ingress_proxy" name="ingress_proxy" class="cn-input" data-bind:ingress_proxy>
 <option value="">Instance default (Traefik)</option>
 <option value="traefik">Traefik</option>
 <option value="podgate">podgate (experimental)</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </fieldset>
-<p class="text-sm text-destructive" role="alert" data-show="$_proxy_error" data-text="$_proxy_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_proxy_error" data-text="$_proxy_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_proxy_busy data-attr:disabled="$_proxy_busy">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_proxy_busy data-attr:disabled="$_proxy_busy">
+<span>Save</span>
+</button>
 </div>
 </form>
 </section>
@@ -428,19 +476,24 @@
 <h2 id="tunnel-title" class="ui-sec-h">Cloudflare Tunnel</h2>
 <p class="ui-lede">Reaches this server's domains through a tunnel that cloudflared holds open to Cloudflare, so the server needs no open ports. Cloudflare serves the HTTPS. Needs Traefik on this server.</p>
 <form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/tunnel')">
-<label class="cn-field cn-label">Cloudflare account<select class="cn-input" data-bind:tunnel_account>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="tunnel_account" class="cn-label">Cloudflare account</label>
+<div class="cn-select">
+<select id="tunnel_account" name="tunnel_account" class="cn-input" data-bind:tunnel_account>
 <option value="1">shop-cf</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_tunnel_busy data-attr:disabled="$_tunnel_busy">Turn on</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_tunnel_busy data-attr:disabled="$_tunnel_busy">
+<span>Turn on</span>
+</button>
 </div>
 </form>
-<p class="text-sm text-destructive" role="alert" data-show="$_tunnel_error" data-text="$_tunnel_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_tunnel_error" data-text="$_tunnel_error" style="display: none">
 </p>
 </section>
 <section class="ui-stack" aria-labelledby="availability-title" data-signals="{&quot;_avail_busy&quot;:false,&quot;_avail_error&quot;:&quot;&quot;,&quot;grace_min&quot;:3,&quot;private_address&quot;:&quot;&quot;}">
@@ -449,15 +502,21 @@
 <form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/availability')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Availability</legend>
-<label class="cn-field cn-label">Private address<input class="cn-input font-mono" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="10.0.0.12" data-bind:private_address>
-</label>
-<label class="cn-field cn-label">Grace window (minutes)<input class="cn-input" type="number" min="1" max="30" step="1" data-bind:grace_min>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="private_address" class="cn-label">Private address</label>
+<input id="private_address" name="private_address" type="text" placeholder="10.0.0.12" autocomplete="off" class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind:private_address>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="grace_min" class="cn-label">Grace window (minutes)</label>
+<input id="grace_min" name="grace_min" type="number" class="cn-input" min="1" max="30" step="1" data-bind:grace_min>
+</div>
 </fieldset>
-<p class="text-sm text-destructive" role="alert" data-show="$_avail_error" data-text="$_avail_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_avail_error" data-text="$_avail_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_avail_busy data-attr:disabled="$_avail_busy">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_avail_busy data-attr:disabled="$_avail_busy">
+<span>Save</span>
+</button>
 </div>
 </form>
 <p class="ui-lede">No change of state yet.</p>
@@ -469,12 +528,16 @@
 <p class="ui-lede">Not lent to any team.</p>
 </div>
 <form class="flex max-w-md flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/grants')">
-<label class="cn-field cn-label">Team slug<input class="cn-input font-mono" type="text" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="acme" data-bind:grant_slug>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_grant_error" data-text="$_grant_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="grant_slug" class="cn-label">Team slug</label>
+<input id="grant_slug" name="grant_slug" type="text" placeholder="acme" autocomplete="off" required class="cn-input font-mono" autocapitalize="none" spellcheck="false" data-bind:grant_slug>
+</div>
+<p class="cn-error" role="alert" data-show="$_grant_error" data-text="$_grant_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_grant_busy data-attr:disabled="$_grant_busy">Lend this server</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_grant_busy data-attr:disabled="$_grant_busy">
+<span>Lend this server</span>
+</button>
 </div>
 </form>
 </section>
@@ -511,17 +574,28 @@
 <h2 id="danger-title" class="ui-sec-h">Connection and removal</h2>
 <p class="ui-lede">Re-running the bootstrap reinstalls the agent and refreshes its service unit over SSH. Reset the host key only if you changed the host.</p>
 <div class="ui-row-actions">
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/servers/10/bootstrap')" data-indicator:_busy data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
-</svg>Re-run bootstrap</button>
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="reset-host-key" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('reset-host-key').showModal()">Reset host key</button>
-<button type="button" class="cn-button cn-button-danger" command="show-modal" commandfor="delete-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-server').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
-</svg>Delete server</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/servers/10/bootstrap')" data-indicator:_busy data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+<path d="M21 3v5h-5" />
+<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+<path d="M8 16H3v5" />
+</svg>
+<span>Re-run bootstrap</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="reset-host-key" aria-haspopup="dialog" class="cn-button cn-button-secondary">
+<span>Reset host key</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="delete-server" aria-haspopup="dialog" class="cn-button cn-button-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+</svg>
+<span>Delete server</span>
+</button>
 </div>
 </section>
 </div>
@@ -579,9 +653,11 @@
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Runs on it now: preview, legacy. A server that still runs applications, databases or storage buckets is not deleted.</p>
-<p>Type <strong>edge-fra</strong> to confirm.</p>
-<input class="cn-input" type="text" autocomplete="off" aria-label="Server name" data-bind:confirm>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<div data-ui="input" class="cn-field">
+<label for="delete-server-name" class="cn-label">Type edge-fra to confirm.</label>
+<input id="delete-server-name" name="confirm" type="text" autocomplete="off" class="cn-input" aria-label="Server name" data-bind:confirm>
+</div>
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>
@@ -631,10 +707,12 @@
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/10/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">Drain</button>
+<button data-ui="button" type="button" command="close" commandfor="drain-server" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/10/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">
+<span>Drain</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="drain-server-discard">
 <header class="cn-dialog-head">

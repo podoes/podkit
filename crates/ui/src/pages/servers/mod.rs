@@ -7,9 +7,9 @@
 //! never rendered back, into HTML or into a signal.
 
 use axum::Router;
-use maud::{Markup, html};
+use maud::Markup;
 
-use crate::components::{Status, TabItem, Tone, state_mark, tabs};
+use crate::components::{Status, TabItem, Tone, badge, state_mark, tabs};
 use crate::extract::TeamCtx;
 use crate::layout::Crumb;
 use podkit_core::ids::{ServerId, TeamId};
@@ -29,6 +29,7 @@ mod host;
 #[cfg(test)]
 mod host_tests;
 mod key_picker;
+pub(crate) mod kit;
 mod list;
 mod monitoring;
 mod proxy;
@@ -83,9 +84,7 @@ fn host_port(server: &Server) -> String {
 }
 
 pub(crate) fn local_badge() -> Markup {
-	html! {
-		span class=(Tone::Neutral.badge_class()) { "Local" }
-	}
+	badge(Tone::Neutral, "Local")
 }
 
 /// The one word for how a server is doing. What is wrong wins over what was asked for: an

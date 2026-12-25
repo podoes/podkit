@@ -11,22 +11,29 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::SelectField;
+use chadcn_components::icon as chad;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::{human_bytes, model_url, models_url, playground, state_of};
+use crate::act;
 use crate::components::{
-	BUTTON_DANGER, BUTTON_OUTLINE, Flavor, LABEL, LogoSize, MetricsSection, SELECT, Size, TabItem,
-	Tone, Variant, badge, button_class, card, card_content, card_section, dialog,
-	dialog_open_button, empty_state, icon, logo, metrics_section, resource_monitoring, table, tabs,
+	Flavor, LogoSize, MetricsSection, TabItem, Tone, badge, dialog, empty_state, glyph, logo,
+	metrics_section, resource_monitoring, table, tabs,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::live::{container_log, job_log, log_view};
 use crate::pages::databases::resource_head;
 use crate::pages::security;
+use crate::pages::servers::kit::while_busy;
 use crate::sse::js_string;
 use crate::status::{Status, poll};
 use crate::{error, sse};
@@ -209,12 +216,19 @@ fn header(
 					@if can_update && !removing {
 						div class="ui-app-actions" {
 							@if matches!(model.status, ModelStatus::Stopped | ModelStatus::Failed) {
-								button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(post("start")) data-busy-label="Starting\u{2026}" { (icon("play")) "Start" }
+								(Button::new("Start")
+									.variant(Variant::Primary)
+									.icon(glyph("play"))
+									.attr("data-on:click", post("start"))
+									.attr("data-busy-label", "Starting\u{2026}"))
 							}
 							@if matches!(model.status, ModelStatus::Running | ModelStatus::Starting) {
-								button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(post("stop")) { (icon("power")) "Stop" }
+								(Button::new("Stop").icon(glyph("power")).attr("data-on:click", post("stop")))
 							}
-							button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(post("restart")) data-busy-label="Restarting\u{2026}" { (icon("refresh-cw")) "Restart" }
+							(Button::new("Restart")
+								.icon(glyph("refresh-cw"))
+								.attr("data-on:click", post("restart"))
+								.attr("data-busy-label", "Restarting\u{2026}"))
 						}
 					}
 				},
@@ -231,59 +245,75 @@ fn header(
 
 fn general_tab(model: &Model, files: Option<&ModelFile>) -> Markup {
 	let spec = engines::spec(model.engine);
-	card(&html! {
-		(card_section("How it runs", Some("What this model is served with. Other containers on the server reach it at the internal URL."), None))
-		(card_content(&facts(&[
-				("Engine", html! { (spec.label) }),
-				("Recipe", html! {
+	Card::new()
+		.flush()
+		.title("How it runs")
+		.description(
+			"What this model is served with. Other containers on the server reach it at the internal URL.",
+		)
+		.body(facts(&[
+			("Engine", html! { (spec.label) }),
+			(
+				"Recipe",
+				html! {
 					@if let Some(f) = files {
 						code { (f.repo) } " @ " code { (f.revision.chars().take(8).collect::<String>()) }
 						@if !model.model_path.is_empty() { " · " code { (model.model_path) } }
 					} @else { "The weights were removed." }
-				}),
-				("Served as", html! { code { (model.served_name) } }),
-				("Internal URL", html! { code { (model.internal_url()) } }),
-				("Context", html! { (model.context_size) " tokens" }),
-				("Runs on", html! { @if model.gpu { "GPU" } @else { "CPU" } }),
-		])))
-	})
+				},
+			),
+			("Served as", html! { code { (model.served_name) } }),
+			("Internal URL", html! { code { (model.internal_url()) } }),
+			("Context", html! { (model.context_size) " tokens" }),
+			("Runs on", html! { @if model.gpu { "GPU" } @else { "CPU" } }),
+		]))
+		.render()
 }
 
 fn advanced_tab(ctx: &TeamCtx, model: &Model) -> Markup {
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Model);
 	let removing = model.status == ModelStatus::Removing;
-	let remove = format!(
-		"@post({})",
-		js_string(&url(ctx, model.project_id, model.id, "/remove"))
-	);
+	let remove = act::post(&url(ctx, model.project_id, model.id, "/remove"));
+	let engine = facts(&[
+		("Image", html! { code { (model.image) } }),
+		(
+			"Model file",
+			html! { code { @if model.model_path.is_empty() { "the whole download" } @else { (model.model_path) } } },
+		),
+		(
+			"Memory limit",
+			html! { @if let Some(mb) = model.memory_limit_mb { (mb) " MB" } @else { "None" } },
+		),
+		(
+			"Extra arguments",
+			html! { @if model.extra_args.0.is_empty() { "None" } @else { code { (model.extra_args.0.join(" ")) } } },
+		),
+	]);
+	let dialog_id = Id::new("remove-dialog");
 	html! {
 		div class="flex flex-col gap-6" {
-			(card(&html! {
-				(card_section("Engine settings", Some("Read only. The model's container is built from these when it starts."), None))
-				(card_content(&facts(&[
-					("Image", html! { code { (model.image) } }),
-					("Model file", html! { code { @if model.model_path.is_empty() { "the whole download" } @else { (model.model_path) } } }),
-					("Memory limit", html! { @if let Some(mb) = model.memory_limit_mb { (mb) " MB" } @else { "None" } }),
-					("Extra arguments", html! { @if model.extra_args.0.is_empty() { "None" } @else { code { (model.extra_args.0.join(" ")) } } }),
-				])))
-			}))
+			(Card::new().flush()
+				.title("Engine settings")
+				.description("Read only. The model's container is built from these when it starts.")
+				.body(engine))
 			@if can_delete && !removing {
-				(card(&html! {
-					(card_section("Remove this model", Some("Stops it and removes its container. The downloaded files stay on the server."), None))
-					(card_content(&html! {
-						(dialog_open_button("remove-dialog", BUTTON_DANGER, &html! { (icon("trash-2")) "Remove model" }))
+				(Card::new().flush()
+					.title("Remove this model")
+					.description("Stops it and removes its container. The downloaded files stay on the server.")
+					.body(html! {
+						(Button::new("Remove model").variant(Variant::Danger).icon(chad::TRASH).opens(dialog_id))
 					}))
-				}))
 				(dialog(
-					"remove-dialog",
+					dialog_id.as_str(),
 					&format!("Remove {}?", model.name),
 					Some("Applications linked to it lose it on their next deploy. The downloaded files stay."),
 					&html! {},
 					&html! {
-						form method="dialog" class="flex flex-col-reverse gap-2 sm:flex-row" {
-							button class=(BUTTON_OUTLINE) autofocus { "Keep it" }
-							button class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(remove) { "Remove" }
-						}
+						(Button::new("Keep it").closes(dialog_id).flag("autofocus"))
+						(Button::new("Remove")
+							.variant(Variant::DangerSolid)
+							.closes(dialog_id)
+							.attr("data-on:click", &remove))
 					},
 				))
 			}
@@ -295,10 +325,10 @@ fn logs_tab(ctx: &TeamCtx, model: &Model) -> Markup {
 	let logs_url = url(ctx, model.project_id, model.id, "/logs");
 	html! {
 		div id="model-log-card" {
-			(card(&html! {
-				(card_section("Log", Some(if model.container_id.is_some() { "The engine's own output." } else { "The deploy, until the engine has a container." }), None))
-				(card_content(&log_view("model-log", &logs_url)))
-			}))
+			(Card::new().flush()
+				.title("Log")
+				.description(if model.container_id.is_some() { "The engine's own output." } else { "The deploy, until the engine has a container." })
+				.body(log_view("model-log", &logs_url)))
 		}
 	}
 }
@@ -324,70 +354,72 @@ fn preview_table(vars: &[(String, String)]) -> Markup {
 fn links_card(ctx: &TeamCtx, model: &Model, links: &ModelLinks) -> Markup {
 	let can_link = ctx.perms.can(Action::Update, Resource::Application);
 	let unlink = |app: ApplicationId| {
-		format!(
-			"@post({})",
-			js_string(&url(
-				ctx,
-				model.project_id,
-				model.id,
-				&format!("/unlink?app={app}")
-			))
-		)
+		act::post(&url(
+			ctx,
+			model.project_id,
+			model.id,
+			&format!("/unlink?app={app}"),
+		))
 	};
 	let preview = format!(
 		"$linkApp && @get({})",
 		js_string(&url(ctx, model.project_id, model.id, "/link-preview"))
 	);
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&url(ctx, model.project_id, model.id, "/link"))
-	);
-	html! {
-		div id="model-links" {
-			(card(&html! {
-				(card_section("Linked applications", Some("A linked application reaches this model through the gateway with its own key. Changes apply on the application's next deploy."), None))
-				(card_content(&html! {
-					div class="flex flex-col gap-5" {
-						@if links.linked.is_empty() {
-							p class="text-sm text-muted-foreground" { "No application uses this model yet." }
-						} @else {
-							ul class="flex flex-col" {
-								@for app in &links.linked {
-									li class="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 text-sm first:border-t-0 first:pt-0" {
-										span class="flex items-center gap-2 font-medium" {
-											(app.name)
-											@if app.is_default { (badge(Tone::Neutral, "default")) }
-										}
-										@if can_link {
-											button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(unlink(app.application_id)) { "Unlink" }
-										}
-									}
-								}
+	let post = act::submit(&url(ctx, model.project_id, model.id, "/link"));
+	let apps: Vec<(String, &str)> = links
+		.linkable
+		.iter()
+		.map(|(id, name)| (id.0.to_string(), name.as_str()))
+		.collect();
+	let choose = apps
+		.iter()
+		.fold(
+			SelectField::new(Label("Link an application"), "linkApp")
+				.required()
+				.option("", "Choose…"),
+			|select, (id, name)| select.option(id, name),
+		)
+		.attr("data-bind", "linkApp")
+		.attr("data-on:change", &preview);
+	let body = html! {
+		div class="flex flex-col gap-5" {
+			@if links.linked.is_empty() {
+				p class="text-sm text-muted-foreground" { "No application uses this model yet." }
+			} @else {
+				ul class="flex flex-col" {
+					@for app in &links.linked {
+						li class="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 text-sm first:border-t-0 first:pt-0" {
+							span class="flex items-center gap-2 font-medium" {
+								(app.name)
+								@if app.is_default { (badge(Tone::Neutral, "default")) }
 							}
-						}
-						@if can_link && !links.linkable.is_empty() {
-							form class="flex flex-col gap-3 border-t border-border pt-5" "data-on:submit"=(post) {
-								label class=(LABEL) {
-									"Link an application"
-									select class=(SELECT) required "data-bind"="linkApp" "data-on:change"=(preview) {
-										option value="" { "Choose…" }
-										@for (id, name) in &links.linkable { option value=(id.0) { (name) } }
-									}
-								}
-								label class="flex items-center gap-2 text-sm" {
-									input type="checkbox" "data-bind"="linkDefault";
-									"Make it the model PODKIT_MODEL names"
-								}
-								(preview_table(&[]))
-								(form_error())
-								div {
-									button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Link" }
-								}
+							@if can_link {
+								(Button::new("Unlink").size(Size::Small).attr("data-on:click", unlink(app.application_id)))
 							}
 						}
 					}
-				}))
-			}))
+				}
+			}
+			@if can_link && !links.linkable.is_empty() {
+				form class="flex flex-col gap-3 border-t border-border pt-5" "data-on:submit"=(post) {
+					(choose)
+					(Checkbox::new(Label("Make it the model PODKIT_MODEL names"), "linkDefault")
+						.attr("data-bind", "linkDefault"))
+					(preview_table(&[]))
+					(form_error())
+					div {
+						(while_busy(Button::new("Link").variant(Variant::Primary).submit()))
+					}
+				}
+			}
+		}
+	};
+	html! {
+		div id="model-links" {
+			(Card::new().flush()
+				.title("Linked applications")
+				.description("A linked application reaches this model through the gateway with its own key. Changes apply on the application's next deploy.")
+				.body(body))
 		}
 	}
 }
@@ -414,15 +446,23 @@ fn usage_tab(rows: &[podkit_core::links::KeyUsage]) -> Markup {
 			]
 		})
 		.collect();
-	card(&html! {
-		(card_section("Usage", Some("Requests and tokens that went through the gateway, per key."), None))
-		(card_content(&table(
+	Card::new()
+		.flush()
+		.title("Usage")
+		.description("Requests and tokens that went through the gateway, per key.")
+		.body(table(
 			"model-usage",
 			"Usage by key",
-			&["Key", "Requests 24 h", "In / out 24 h", "Requests 7 d", "In / out 7 d"],
+			&[
+				"Key",
+				"Requests 24 h",
+				"In / out 24 h",
+				"Requests 7 d",
+				"In / out 7 d",
+			],
 			&table_rows,
-		)))
-	})
+		))
+		.render()
 }
 
 // --- the page -----------------------------------------------------------------------------

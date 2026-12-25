@@ -11,7 +11,7 @@ use axum::Router;
 use maud::{Markup, html};
 use serde::Deserialize;
 
-use crate::components::{LogoSize, Status as Shape, TabItem, Tone, logo, tabs};
+use crate::components::{LogoSize, Status as Shape, TabItem, Tone, badge, logo, tabs};
 use crate::extract::TeamCtx;
 use crate::layout::Crumb;
 use crate::pages::apps::chrome;
@@ -171,7 +171,7 @@ fn fit_label(kind: FitKind) -> (&'static str, Tone) {
 fn fit_badge(fit: &Fit) -> Markup {
 	let (label, tone) = fit_label(fit.kind);
 	html! {
-		span class=(tone.badge_class()) title=(fit.explanation) { (label) }
+		span title=(fit.explanation) { (badge(tone, label)) }
 	}
 }
 

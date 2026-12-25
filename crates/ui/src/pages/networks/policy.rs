@@ -5,9 +5,10 @@
 //! is how it can be reached from outside the server. Nothing here reads the database:
 //! `access_rules::policy` hands over a [`Policy`].
 
-use maud::{Markup, html};
+use chadcn_components::card::Card;
+use maud::{Markup, Render, html};
 
-use crate::components::{BannerKind, Tone, badge, banner, card, card_content, card_section};
+use crate::components::{BannerKind, Tone, badge, banner};
 use podkit_core::access_rules::policy::{Exposure, NetworkPolicy, Policy, PortWarning};
 use podkit_core::ids::TeamId;
 use podkit_core::networks::ResourceKind;
@@ -60,13 +61,15 @@ pub fn warnings(team: TeamId, list: &[PortWarning]) -> Markup {
 
 fn network_card(team: TeamId, n: &NetworkPolicy) -> Markup {
 	let count = n.members.len();
-	card(&html! {
-		(card_section(&n.network.name, Some(&if count == 1 {
-			"One resource. Nothing else shares this network.".to_owned()
-		} else {
-			format!("These {count} resources reach each other by name.")
-		}), None))
-		(card_content(&html! {
+	let text = if count == 1 {
+		"One resource. Nothing else shares this network.".to_owned()
+	} else {
+		format!("These {count} resources reach each other by name.")
+	};
+	Card::new().flush()
+		.title(&n.network.name)
+		.description(&text)
+		.body(html! {
 			ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label={ "Resources on " (n.network.name) } {
 				@for m in &n.members {
 					li class="flex flex-wrap items-center justify-between gap-2 text-sm" {
@@ -78,8 +81,8 @@ fn network_card(team: TeamId, n: &NetworkPolicy) -> Markup {
 					}
 				}
 			}
-		}))
-	})
+		})
+		.render()
 }
 
 /// The summary of who can reach whom on this server, one card per network that has members.

@@ -9,15 +9,18 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use chadcn::{Attributes, Id, Label};
+use chadcn_components::button::{Button, Variant};
+use chadcn_components::field::SelectField;
+use chadcn_components::icon as chad;
 use datastar::axum::ReadSignals;
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use time::OffsetDateTime;
 
 use super::detail_url;
-use crate::components::{
-	BUTTON, BUTTON_OUTLINE, SELECT, Tone, badge, dialog, dialog_open_button, icon,
-};
+use super::kit::while_busy;
+use crate::components::{Tone, badge, dialog, glyph};
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::sse::js_string;
@@ -33,6 +36,7 @@ use podkit_core::state::AppState;
 
 /// The id of the dialog.
 pub const DIALOG: &str = "drain-server";
+const DIALOG_ID: Id<'static> = Id::new(DIALOG);
 const BODY: &str = "drain-body";
 const SECTION: &str = "server-drain";
 
@@ -129,10 +133,9 @@ pub fn section(
 							". Nothing new is put on this server: it is left out of the create forms, and builds go elsewhere."
 						}
 						@if allowed(ctx) {
-							button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(undrain)
-								"data-indicator:_busy" "data-attr:disabled"="$_busy" {
-								(icon("x")) @if running { "Stop the drain" } @else { "Stop draining" }
-							}
+							(while_busy(Button::new(if running { "Stop the drain" } else { "Stop draining" })
+								.icon(chad::X)
+								.attr("data-on:click", &undrain)))
 						}
 					}
 				}
@@ -177,6 +180,54 @@ fn needs_backup(plan: &DrainPlan) -> bool {
 	})
 }
 
+/// The select of the server the applications move to; one that is not ready cannot be picked.
+fn target_select(plan: &DrainPlan, refresh: &str) -> Markup {
+	let options: Vec<(String, String, bool)> = plan
+		.targets
+		.iter()
+		.map(|t| {
+			let ready = t.status == ServerStatus::Active;
+			let note = if ready { "" } else { " (not ready)" };
+			(t.id.0.to_string(), format!("{}{note}", t.name), ready)
+		})
+		.collect();
+	options
+		.iter()
+		.fold(
+			SelectField::new(Label("Move the applications to"), "drain_target")
+				.option("", "Pick a server"),
+			|select, (value, text, ready)| {
+				if *ready {
+					select.option(value, text)
+				} else {
+					select.disabled_option(value, text)
+				}
+			},
+		)
+		.flag("data-bind:drain_target")
+		.attr("data-on:change", refresh)
+		.render()
+}
+
+/// The select of the backup destination volume data is copied through.
+fn backup_select(plan: &DrainPlan, refresh: &str) -> Markup {
+	let options: Vec<(String, &str)> = plan
+		.destinations
+		.iter()
+		.map(|d| (d.id.0.to_string(), d.name.as_str()))
+		.collect();
+	options
+		.iter()
+		.fold(
+			SelectField::new(Label("Copy volume data through"), "drain_backup")
+				.option("", "None: applications with volumes stay"),
+			|select, (value, text)| select.option(value, text),
+		)
+		.flag("data-bind:drain_backup")
+		.attr("data-on:change", refresh)
+		.render()
+}
+
 /// The dialog's body: the target, the destination for volume data, and each thing on the
 /// server with what would become of it.
 fn plan_markup(ctx: &TeamCtx, plan: &DrainPlan) -> Markup {
@@ -192,29 +243,9 @@ fn plan_markup(ctx: &TeamCtx, plan: &DrainPlan) -> Markup {
 			@if plan.targets.is_empty() {
 				p class="text-sm text-muted-foreground" { "This team has only one server. Add another to drain this one into." }
 			} @else {
-				label class="flex flex-col gap-2 text-sm" {
-					"Move the applications to"
-					select class=(SELECT) "data-bind:drain_target" "data-on:change"=(refresh) {
-						button { selectedcontent {} }
-						option value="" { "Pick a server" }
-						@for t in &plan.targets {
-							option value=(t.id.0) disabled[t.status != ServerStatus::Active] {
-								(t.name) @if t.status != ServerStatus::Active { " (not ready)" }
-							}
-						}
-					}
-				}
+				(target_select(plan, &refresh))
 				@if needs_backup(plan) {
-					label class="flex flex-col gap-2 text-sm" {
-						"Copy volume data through"
-						select class=(SELECT) "data-bind:drain_backup" "data-on:change"=(refresh) {
-							button { selectedcontent {} }
-							option value="" { "None: applications with volumes stay" }
-							@for d in &plan.destinations {
-								option value=(d.id.0) { (d.name) }
-							}
-						}
-					}
+					(backup_select(plan, &refresh))
 				}
 			}
 			@if plan.found.is_empty() {
@@ -248,11 +279,11 @@ pub fn open_button(ctx: &TeamCtx, server: &Server) -> Markup {
 			detail_url(ctx.team.id, server.id)
 		))
 	);
-	html! {
-		span "data-on:click"=(fetch) {
-			(dialog_open_button(DIALOG, BUTTON_OUTLINE, &html! { (icon("log-out")) "Drain server" }))
-		}
-	}
+	Button::new("Drain server")
+		.icon(glyph("log-out"))
+		.opens(DIALOG_ID)
+		.attr("data-on:click", fetch)
+		.render()
 }
 
 /// The dialog, with a placeholder body until the button asks for the real one.
@@ -280,11 +311,12 @@ pub fn dialog_for(ctx: &TeamCtx, server: &Server) -> Markup {
 			}
 		},
 		&html! {
-			form method="dialog" { button class=(BUTTON_OUTLINE) autofocus { "Cancel" } }
-			button type="button" class=(BUTTON) "data-on:click"=(post)
-				"data-indicator:_busy" "data-attr:disabled"="$_busy || $drain_target === ''" {
-				"Drain"
-			}
+			(Button::new("Cancel").closes(DIALOG_ID).flag("autofocus"))
+			(Button::new("Drain")
+				.variant(Variant::Primary)
+				.attr("data-on:click", &post)
+				.flag("data-indicator:_busy")
+				.attr("data-attr:disabled", "$_busy || $drain_target === ''"))
 		},
 	)
 }

@@ -7,18 +7,20 @@
 <p class="ui-lede">Give AI clients tools that act on your podkit, or on one app, with tokens you control.</p>
 </div>
 <div class="ui-page-actions">
-<a class="cn-button cn-button-primary" href="/teams/1/settings/api-tokens">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>New token</a>
+<a data-ui="button" href="/teams/1/settings/api-tokens" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 VERSION8.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>
+<span>New token</span>
+</a>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Models sections" class="cn-tabs">
 <a href="/teams/1/models" class="cn-tab">Models</a>
 <a href="/teams/1/models/mcp" aria-current="page" class="cn-tab">MCP</a>
 </nav>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Team MCP server</h2>
@@ -50,7 +52,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Tokens</h2>
@@ -79,13 +81,15 @@
 <td data-label="Name">ci</td>
 <td data-label="Scope">
 <span class="ui-chips">
-<span class="cn-badge cn-badge-plain">read</span>
-<span class="cn-badge cn-badge-plain">deploy</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">read</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">deploy</span>
 </span>
 </td>
 <td data-label="Last used">Never</td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-danger cn-button-sm" aria-label="Revoke ci" command="show-modal" commandfor="revoke-token-dialog" aria-haspopup="dialog" data-on:click="$_rev_id = '1'; $_rev_name = 'ci'; $_rev_error = ''; el.commandForElement || document.getElementById('revoke-token-dialog').showModal()">Revoke</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="revoke-token-dialog" aria-haspopup="dialog" class="cn-button cn-button-danger cn-button-sm" aria-label="Revoke ci" data-on:click="$_rev_id = '1'; $_rev_name = 'ci'; $_rev_error = ''; el.commandForElement || document.getElementById('revoke-token-dialog').showModal()">
+<span>Revoke</span>
+</button>
 </td>
 </tr>
 </tbody>
@@ -93,7 +97,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Apps that serve MCP</h2>
@@ -185,18 +189,20 @@
 <p class="ui-lede">Give AI clients tools that act on your podkit, or on one app, with tokens you control.</p>
 </div>
 <div class="ui-page-actions">
-<a class="cn-button cn-button-primary" href="/teams/1/settings/api-tokens">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>New token</a>
+<a data-ui="button" href="/teams/1/settings/api-tokens" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 VERSION8.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>
+<span>New token</span>
+</a>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Models sections" class="cn-tabs">
 <a href="/teams/1/models" class="cn-tab">Models</a>
 <a href="/teams/1/models/mcp" aria-current="page" class="cn-tab">MCP</a>
 </nav>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Team MCP server</h2>
@@ -228,7 +234,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Tokens</h2>
@@ -239,7 +245,7 @@
 <p class="text-sm text-muted-foreground">No token yet. An AI client signs in with one.</p>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Apps that serve MCP</h2>
@@ -331,18 +337,20 @@
 <p class="ui-lede">Give AI clients tools that act on your podkit, or on one app, with tokens you control.</p>
 </div>
 <div class="ui-page-actions">
-<a class="cn-button cn-button-primary" href="/teams/4/settings/api-tokens">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>New token</a>
+<a data-ui="button" href="/teams/4/settings/api-tokens" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 VERSION8.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>
+<span>New token</span>
+</a>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Models sections" class="cn-tabs">
 <a href="/teams/4/models" class="cn-tab">Models</a>
 <a href="/teams/4/models/mcp" aria-current="page" class="cn-tab">MCP</a>
 </nav>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Team MCP server</h2>
@@ -374,7 +382,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Tokens</h2>
@@ -385,7 +393,7 @@
 <p class="text-sm text-muted-foreground">No token yet. An AI client signs in with one.</p>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Apps that serve MCP</h2>

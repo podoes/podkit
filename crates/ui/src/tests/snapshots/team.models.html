@@ -7,18 +7,20 @@
 <p class="ui-lede">Open models on your own servers, reached by your apps through the podkit gateway.</p>
 </div>
 <div class="ui-page-actions">
-<a class="cn-button cn-button-primary" href="/teams/1/models/catalog">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Deploy model</a>
+<a data-ui="button" href="/teams/1/models/catalog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Deploy model</span>
+</a>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Models sections" class="cn-tabs">
 <a href="/teams/1/models" aria-current="page" class="cn-tab">Models</a>
 <a href="/teams/1/models/mcp" class="cn-tab">MCP</a>
 </nav>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Deployed models</h2>
@@ -44,7 +46,7 @@
 <span class="block text-xs font-normal text-muted-foreground">assistant</span>
 </th>
 <td data-label="Runtime">
-<span class="cn-badge cn-badge-plain">llama.cpp (CPU)</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">llama.cpp (CPU)</span>
 </td>
 <td data-label="Project">Shop</td>
 <td data-label="Server">local</td>
@@ -58,7 +60,7 @@
 <span class="block text-xs font-normal text-muted-foreground">coder</span>
 </th>
 <td data-label="Runtime">
-<span class="cn-badge cn-badge-plain">llama.cpp (CPU)</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">llama.cpp (CPU)</span>
 </td>
 <td data-label="Project">Shop</td>
 <td data-label="Server">local</td>
@@ -71,7 +73,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Downloads</h2>
@@ -114,7 +116,7 @@
 </div>
 </div>
 <div class="ui-two ui-two-wide">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">OpenAI-compatible endpoint</h2>
@@ -128,7 +130,7 @@
 <p class="cn-help">From an application linked to a model; the link sets both variables on its next deploy.</p>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Settings</h2>
@@ -141,26 +143,52 @@
 </div>
 <div id="hf-token" class="flex flex-col gap-4">
 <div class="flex items-center gap-3 text-sm">
-<span class="cn-badge cn-badge-plain">Not set</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Not set</span>
 <span class="text-muted-foreground">Public models download without one.</span>
 </div>
 <form class="flex flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/1/models/settings/token', {contentType: 'form'})">
-<label class="cn-field cn-label">Token<input class="cn-input" type="password" name="token" required maxlength="512" autocomplete="off" placeholder="hf_…">
-</label>
+<div data-ui="password" class="cn-field">
+<label for="hf-token-value" class="cn-label">Token</label>
+<div class="cn-password">
+<input id="hf-token-value" name="token" type="password" autocomplete="new-password" required class="cn-input" maxlength="512" placeholder="hf_…">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex gap-3">
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Save</span>
+</button>
 </div>
 </form>
 </div>
 <fieldset class="ui-later-set" id="idle-unload" disabled aria-describedby="idle-unload-why">
 <p id="idle-unload-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<label class="flex items-center justify-between gap-4 border-t border-border pt-4">
-<span class="flex items-center gap-2 text-sm font-medium">Unload models idle for 15 minutes<span class="ui-later-tag">Soon</span>
-</span>
-<input type="checkbox" role="switch" switch class="cn-switch" disabled>
-</label>
+<div class="border-t border-border pt-4">
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="idle_unload" name="idle_unload" type="checkbox" role="switch" aria-describedby="idle_unload-help" disabled class="cn-switch">
+<div class="cn-toggle-text">
+<label for="idle_unload" class="cn-label">Unload models idle for 15 minutes</label>
+<p id="idle_unload-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
+</div>
+</div>
+</div>
 </fieldset>
 </div>
 </div>
@@ -184,7 +212,7 @@
 <a href="/teams/1/models" aria-current="page" class="cn-tab">Models</a>
 <a href="/teams/1/models/mcp" class="cn-tab">MCP</a>
 </nav>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Deployed models</h2>
@@ -210,7 +238,7 @@
 <span class="block text-xs font-normal text-muted-foreground">assistant</span>
 </th>
 <td data-label="Runtime">
-<span class="cn-badge cn-badge-plain">llama.cpp (CPU)</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">llama.cpp (CPU)</span>
 </td>
 <td data-label="Project">Shop</td>
 <td data-label="Server">local</td>
@@ -224,7 +252,7 @@
 <span class="block text-xs font-normal text-muted-foreground">coder</span>
 </th>
 <td data-label="Runtime">
-<span class="cn-badge cn-badge-plain">llama.cpp (CPU)</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">llama.cpp (CPU)</span>
 </td>
 <td data-label="Project">Shop</td>
 <td data-label="Server">local</td>
@@ -237,7 +265,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Downloads</h2>
@@ -280,7 +308,7 @@
 </div>
 </div>
 <div class="ui-two ui-two-wide">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">OpenAI-compatible endpoint</h2>
@@ -294,7 +322,7 @@
 <p class="cn-help">From an application linked to a model; the link sets both variables on its next deploy.</p>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Settings</h2>
@@ -307,17 +335,25 @@
 </div>
 <div id="hf-token" class="flex flex-col gap-4">
 <div class="flex items-center gap-3 text-sm">
-<span class="cn-badge cn-badge-plain">Not set</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Not set</span>
 <span class="text-muted-foreground">Public models download without one.</span>
 </div>
 </div>
 <fieldset class="ui-later-set" id="idle-unload" disabled aria-describedby="idle-unload-why">
 <p id="idle-unload-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<label class="flex items-center justify-between gap-4 border-t border-border pt-4">
-<span class="flex items-center gap-2 text-sm font-medium">Unload models idle for 15 minutes<span class="ui-later-tag">Soon</span>
-</span>
-<input type="checkbox" role="switch" switch class="cn-switch" disabled>
-</label>
+<div class="border-t border-border pt-4">
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="idle_unload" name="idle_unload" type="checkbox" role="switch" aria-describedby="idle_unload-help" disabled class="cn-switch">
+<div class="cn-toggle-text">
+<label for="idle_unload" class="cn-label">Unload models idle for 15 minutes</label>
+<p id="idle_unload-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
+</div>
+</div>
+</div>
 </fieldset>
 </div>
 </div>
@@ -335,11 +371,13 @@
 <p class="ui-lede">Open models on your own servers, reached by your apps through the podkit gateway.</p>
 </div>
 <div class="ui-page-actions">
-<a class="cn-button cn-button-primary" href="/teams/4/models/catalog">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Deploy model</a>
+<a data-ui="button" href="/teams/4/models/catalog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Deploy model</span>
+</a>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Models sections" class="cn-tabs">
@@ -356,15 +394,17 @@
 <h2>No models yet</h2>
 <p>Pick one from the catalog to download and start it.</p>
 <div class="ui-empty-act">
-<a class="cn-button cn-button-primary" href="/teams/4/models/catalog">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Deploy model</a>
+<a data-ui="button" href="/teams/4/models/catalog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Deploy model</span>
+</a>
 </div>
 </div>
 <div class="ui-two ui-two-wide">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Settings</h2>
@@ -377,26 +417,52 @@
 </div>
 <div id="hf-token" class="flex flex-col gap-4">
 <div class="flex items-center gap-3 text-sm">
-<span class="cn-badge cn-badge-plain">Not set</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Not set</span>
 <span class="text-muted-foreground">Public models download without one.</span>
 </div>
 <form class="flex flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/4/models/settings/token', {contentType: 'form'})">
-<label class="cn-field cn-label">Token<input class="cn-input" type="password" name="token" required maxlength="512" autocomplete="off" placeholder="hf_…">
-</label>
+<div data-ui="password" class="cn-field">
+<label for="hf-token-value" class="cn-label">Token</label>
+<div class="cn-password">
+<input id="hf-token-value" name="token" type="password" autocomplete="new-password" required class="cn-input" maxlength="512" placeholder="hf_…">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex gap-3">
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Save</span>
+</button>
 </div>
 </form>
 </div>
 <fieldset class="ui-later-set" id="idle-unload" disabled aria-describedby="idle-unload-why">
 <p id="idle-unload-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<label class="flex items-center justify-between gap-4 border-t border-border pt-4">
-<span class="flex items-center gap-2 text-sm font-medium">Unload models idle for 15 minutes<span class="ui-later-tag">Soon</span>
-</span>
-<input type="checkbox" role="switch" switch class="cn-switch" disabled>
-</label>
+<div class="border-t border-border pt-4">
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="idle_unload" name="idle_unload" type="checkbox" role="switch" aria-describedby="idle_unload-help" disabled class="cn-switch">
+<div class="cn-toggle-text">
+<label for="idle_unload" class="cn-label">Unload models idle for 15 minutes</label>
+<p id="idle_unload-help" class="cn-help">
+<span class="ui-later-tag">Soon</span>
+</p>
+</div>
+</div>
+</div>
+</div>
 </fieldset>
 </div>
 </div>

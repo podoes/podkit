@@ -7,17 +7,21 @@
 <p class="ui-lede">Serve domains through a Cloudflare Tunnel from servers with no open ports. Turn a tunnel on in a server's settings, then pick it for a domain.</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="cloudflare-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('cloudflare-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add account</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="cloudflare-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add account</span>
+</button>
 </div>
 </header>
 <div class="ui-settings-main">
-<section class="cn-card cn-card-flush" aria-labelledby="accounts-title">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Accounts">
 <div class="cn-card-head">
-<h2 id="accounts-title" class="cn-card-title">Accounts</h2>
+<div>
+<h2 class="cn-card-title">Accounts</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div data-ui="table" id="cloudflare-table" role="region" aria-label="Cloudflare accounts" tabindex="0" class="cn-table cn-table-stacked">
@@ -41,10 +45,13 @@
 </td>
 <td class="cn-table-act">
 <div class="flex gap-1 justify-end">
-<button type="button" class="cn-button cn-button-ghost cn-button-square" aria-label="Delete shop-cf" data-on:click="@post('/teams/1/cloudflare/1/delete')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Delete shop-cf" class="cn-button cn-button-square cn-button-ghost" data-on:click="@post('/teams/1/cloudflare/1/delete')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>
 </button>
 </div>
@@ -54,7 +61,7 @@
 </table>
 </div>
 </div>
-</section>
+</div>
 <dialog data-ui="dialog" id="cloudflare-dialog" closedby="any" aria-labelledby="cloudflare-dialog-title" aria-describedby="cloudflare-dialog-description" class="cn-dialog">
 <header class="cn-dialog-head">
 <div>
@@ -70,23 +77,45 @@
 </header>
 <div class="cn-dialog-body">
 <form id="cloudflare-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/cloudflare')">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" placeholder="production" autocomplete="off" data-bind:name>
-</label>
-<label class="cn-field cn-label">Account id<input class="cn-input font-mono" type="text" required autocomplete="off" spellcheck="false" placeholder="32 hexadecimal characters" data-bind:account_id>
-<span class="cn-help">In the Cloudflare dashboard's address after /, and on the account's overview page.</span>
-</label>
-<label class="cn-field cn-label">API token<input class="cn-input font-mono" type="password" required autocomplete="new-password" spellcheck="false" data-bind:api_token>
-<span class="cn-help">Needs Account › Cloudflare Tunnel › Edit, Zone › DNS › Edit and Zone › Zone › Read.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="cloudflare-name" class="cn-label">Name</label>
+<input id="cloudflare-name" name="name" type="text" placeholder="production" autocomplete="off" required class="cn-input" maxlength="60" data-bind:name>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="cloudflare-account-id" class="cn-label">Account id</label>
+<input id="cloudflare-account-id" name="account_id" type="text" placeholder="32 hexadecimal characters" autocomplete="off" aria-describedby="cloudflare-account-id-help" required class="cn-input font-mono" spellcheck="false" data-bind:account_id>
+<p id="cloudflare-account-id-help" class="cn-help">In the Cloudflare dashboard's address after /, and on the account's overview page.</p>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="cloudflare-token" class="cn-label">API token</label>
+<div class="cn-password">
+<input id="cloudflare-token" name="api_token" type="password" autocomplete="new-password" aria-describedby="cloudflare-token-help" required class="cn-input font-mono" spellcheck="false" data-bind:api_token>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="cloudflare-token-help" class="cn-help">Needs Account › Cloudflare Tunnel › Edit, Zone › DNS › Edit and Zone › Zone › Read.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="cloudflare-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Add account</button>
+<button data-ui="button" type="button" command="close" commandfor="cloudflare-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="cloudflare-form" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Add account</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="cloudflare-dialog-discard">
 <header class="cn-dialog-head">
@@ -120,9 +149,11 @@
 </div>
 </header>
 <div class="ui-settings-main">
-<section class="cn-card cn-card-flush" aria-labelledby="accounts-title">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Accounts">
 <div class="cn-card-head">
-<h2 id="accounts-title" class="cn-card-title">Accounts</h2>
+<div>
+<h2 class="cn-card-title">Accounts</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div data-ui="table" id="cloudflare-table" role="region" aria-label="Cloudflare accounts" tabindex="0" class="cn-table cn-table-stacked">
@@ -153,7 +184,7 @@
 </table>
 </div>
 </div>
-</section>
+</div>
 </div>
 </div>
 </div>
@@ -168,18 +199,23 @@
 <p class="ui-lede">Serve domains through a Cloudflare Tunnel from servers with no open ports. Turn a tunnel on in a server's settings, then pick it for a domain.</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="cloudflare-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('cloudflare-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add account</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="cloudflare-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add account</span>
+</button>
 </div>
 </header>
 <div class="ui-settings-main">
-<section class="cn-card cn-card-flush" aria-labelledby="accounts-title">
+<div data-ui="card" class="cn-card cn-card-flush" role="region" aria-label="Accounts">
 <div class="cn-card-head">
-<h2 id="accounts-title" class="cn-card-title">Accounts</h2>
+<div>
+<h2 class="cn-card-title">Accounts</h2>
 </div>
+</div>
+<div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
@@ -190,7 +226,8 @@
 <h2>No Cloudflare accounts yet.</h2>
 <p>Add one to make tunnels with it.</p>
 </div>
-</section>
+</div>
+</div>
 <dialog data-ui="dialog" id="cloudflare-dialog" closedby="any" aria-labelledby="cloudflare-dialog-title" aria-describedby="cloudflare-dialog-description" class="cn-dialog">
 <header class="cn-dialog-head">
 <div>
@@ -206,23 +243,45 @@
 </header>
 <div class="cn-dialog-body">
 <form id="cloudflare-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/cloudflare')">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" placeholder="production" autocomplete="off" data-bind:name>
-</label>
-<label class="cn-field cn-label">Account id<input class="cn-input font-mono" type="text" required autocomplete="off" spellcheck="false" placeholder="32 hexadecimal characters" data-bind:account_id>
-<span class="cn-help">In the Cloudflare dashboard's address after /, and on the account's overview page.</span>
-</label>
-<label class="cn-field cn-label">API token<input class="cn-input font-mono" type="password" required autocomplete="new-password" spellcheck="false" data-bind:api_token>
-<span class="cn-help">Needs Account › Cloudflare Tunnel › Edit, Zone › DNS › Edit and Zone › Zone › Read.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="cloudflare-name" class="cn-label">Name</label>
+<input id="cloudflare-name" name="name" type="text" placeholder="production" autocomplete="off" required class="cn-input" maxlength="60" data-bind:name>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="cloudflare-account-id" class="cn-label">Account id</label>
+<input id="cloudflare-account-id" name="account_id" type="text" placeholder="32 hexadecimal characters" autocomplete="off" aria-describedby="cloudflare-account-id-help" required class="cn-input font-mono" spellcheck="false" data-bind:account_id>
+<p id="cloudflare-account-id-help" class="cn-help">In the Cloudflare dashboard's address after /, and on the account's overview page.</p>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="cloudflare-token" class="cn-label">API token</label>
+<div class="cn-password">
+<input id="cloudflare-token" name="api_token" type="password" autocomplete="new-password" aria-describedby="cloudflare-token-help" required class="cn-input font-mono" spellcheck="false" data-bind:api_token>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="cloudflare-token-help" class="cn-help">Needs Account › Cloudflare Tunnel › Edit, Zone › DNS › Edit and Zone › Zone › Read.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="cloudflare-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Add account</button>
+<button data-ui="button" type="button" command="close" commandfor="cloudflare-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="cloudflare-form" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Add account</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="cloudflare-dialog-discard">
 <header class="cn-dialog-head">
