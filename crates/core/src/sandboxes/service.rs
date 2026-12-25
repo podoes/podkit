@@ -727,6 +727,8 @@ pub async fn create(
 ) -> AppResult<Sandbox> {
 	allow(&s.db, caller, team, Action::Create).await?;
 	let image = image_of(&new)?.to_owned();
+	let _cleared =
+		crate::policies::check(&s.db, team, None, &[crate::policies::Fact::Image(&image)]).await?;
 	let ceiling = ceiling_of(caller);
 	let limits = limits_of(&new, ceiling)?;
 	check_variables(&new.env)?;

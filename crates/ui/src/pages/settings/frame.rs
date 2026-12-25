@@ -64,7 +64,9 @@ pub fn head(ctx: &TeamCtx) -> (&'static str, String) {
 		"settings/policies" => {
 			return (
 				"Policies",
-				format!("Rules every project in {team} will follow."),
+				format!(
+					"Rules every project in {team} follows. Instance rules come from the podkit admin and can't be loosened here."
+				),
 			);
 		}
 		"settings/secret-providers" => (

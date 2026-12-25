@@ -161,6 +161,10 @@ pub fn check(grant: &Grant, method: &Method, path: &str) -> Result<(), ServerErr
 	if in_team && segments.get(2) == Some(&"usage") && segments.get(3) == Some(&"limits") {
 		return Err(ServerError::Forbidden);
 	}
+	// An exception lifts an instance rule: the administrator's, in person.
+	if in_team && segments.get(2) == Some(&"policies") && segments.get(3) == Some(&"exceptions") {
+		return Err(ServerError::Forbidden);
+	}
 
 	let in_project = in_team && segments.get(2) == Some(&"projects") && segments.len() >= 4;
 	if in_project {
@@ -180,6 +184,8 @@ pub fn check(grant: &Grant, method: &Method, path: &str) -> Result<(), ServerErr
 		("teams", Some(&"members"), _) if segments.get(4) == Some(&"api-tokens") => Scope::Root,
 		("teams", Some(&"members" | &"invites" | &"roles"), m) if m != Method::GET => Scope::Root,
 		("teams", None, m) if m != Method::GET => Scope::Root,
+		// A rule a token could turn off would be no rule for it.
+		("teams", Some(&"policies"), m) if m != Method::GET => Scope::Root,
 		_ => required_scope(method, &segments),
 	};
 	let sandboxes = in_team && segments.get(2) == Some(&"sandboxes");

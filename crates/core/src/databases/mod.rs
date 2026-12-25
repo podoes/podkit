@@ -175,6 +175,8 @@ pub fn internal_url(secrets: &SecretBox, database: &Database) -> Result<String, 
 
 /// Fields needed to insert a new database row.
 pub struct NewDatabase {
+	/// The policy check of what the row asks for.
+	pub cleared: crate::policies::Cleared,
 	pub id: DatabaseId,
 	pub project_id: ProjectId,
 	/// Must belong to `project_id`; the composite foreign key enforces it.
@@ -191,6 +193,8 @@ pub struct NewDatabase {
 
 /// Full replacement of the editable settings.
 pub struct SettingsUpdate {
+	/// The policy check of what the row asks for.
+	pub cleared: crate::policies::Cleared,
 	pub public_port: Option<i32>,
 	pub memory_limit_mb: Option<i32>,
 	pub cpu_limit: Option<f32>,

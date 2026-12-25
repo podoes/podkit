@@ -204,6 +204,10 @@ pub enum ServerError {
 	#[error("{0}")]
 	QuotaExceeded(String),
 
+	/// A guardrail forbids it; the text names the rule and what to change.
+	#[error("{0}")]
+	PolicyBlocked(String),
+
 	#[error("you don't have permission to do that")]
 	Forbidden,
 
@@ -370,6 +374,7 @@ impl ServerError {
 			Self::QuotaExceeded(_) => StatusCode::PAYMENT_REQUIRED,
 			Self::Unprocessable { .. } => StatusCode::UNPROCESSABLE_ENTITY,
 			Self::Forbidden
+			| Self::PolicyBlocked(_)
 			| Self::TwoFactorRequired
 			| Self::MissingScope(_)
 			| Self::SetupTokenRequired

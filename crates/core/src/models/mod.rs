@@ -114,6 +114,8 @@ const COLUMNS: &str = "id, project_id, environment_id, server_id, model_files_id
 
 /// Fields needed to insert a new model.
 pub struct NewModel {
+	/// The policy check of the engine's image.
+	pub cleared: crate::policies::Cleared,
 	pub id: ModelId,
 	pub project_id: ProjectId,
 	/// Must belong to `project_id`; the composite foreign key enforces it.

@@ -15,10 +15,10 @@ use crate::{
 	catalog, cloudflare, control_plane_backup, cron, databases, deployments, dns_providers,
 	domains, edge, egress, env_vars, environments, external_resources, failover, git_providers,
 	iac, importers, links, log_search, logos, mcp, mcp_servers, members, metrics, model_files,
-	models, moves, networks, notifications, openapi, predeploy, presets, projects, quadlet, quotas,
-	registries, request_log, sandboxes, scanning, secret_providers, servers, sleep, ssh_keys,
-	stacks, tailscale, teams, templates, terminal, uploads, uptime, volume_backups, volume_sources,
-	volumes, webhooks,
+	models, moves, networks, notifications, openapi, policies, predeploy, presets, projects,
+	quadlet, quotas, registries, request_log, sandboxes, scanning, secret_providers, servers,
+	sleep, ssh_keys, stacks, tailscale, teams, templates, terminal, uploads, uptime,
+	volume_backups, volume_sources, volumes, webhooks,
 };
 
 const APP: &str = "/teams/{team_id}/projects/{project_id}/applications/{application_id}";
@@ -86,6 +86,7 @@ pub async fn routes_with(
 		.nest("/teams/{team_id}/bundles", bundle::import_router())
 		.nest("/teams/{team_id}/presets", presets::router())
 		.nest("/instance/quota-defaults", quotas::defaults_router())
+		.nest("/instance/policies", policies::routes::instance_router())
 		.nest("/instance/users", admin::users_router())
 		.nest("/instance/teams", admin::teams_router())
 		.nest("/instance/admin", admin::admin_router())
@@ -124,6 +125,7 @@ pub async fn routes_with(
 		.nest("/teams/{team_id}/logs", log_search::router())
 		.nest("/teams/{team_id}/tailscale", tailscale::router())
 		.nest(&format!("{APP}/tailscale"), tailscale::application_router())
+		.nest("/teams/{team_id}/policies", policies::routes::router())
 		.nest("/teams/{team_id}/usage", quotas::router())
 		.nest(
 			"/teams/{team_id}/servers/{server_id}/metrics",

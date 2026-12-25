@@ -477,6 +477,45 @@ pub async fn get(
 	})
 }
 
+/// The password of a fork preview's own login ([`super::PREVIEW_USER`]); needs `update
+/// application`. That it was shown is audited.
+///
+/// # Errors
+/// `Forbidden`; `NotFound` for a preview of another application, or one with no password.
+pub async fn reveal_password(
+	s: &AppState,
+	user: UserId,
+	team: TeamId,
+	project: ProjectId,
+	app: ApplicationId,
+	preview: PreviewId,
+) -> AppResult<String> {
+	authorize(&s.db, user, team, Action::Update, Resource::Application).await?;
+	let app = scope::application(&s.db, team, project, app).await?;
+	let sealed: Option<Vec<u8>> =
+		sqlx::query_scalar("SELECT password FROM previews WHERE id = $1 AND application_id = $2")
+			.bind(preview)
+			.bind(app.id)
+			.fetch_optional(&s.db)
+			.await?
+			.flatten();
+	let password = sealed
+		.and_then(|sealed| s.secrets.decrypt(&sealed).ok())
+		.ok_or(ServerError::NotFound)?;
+	audit::log(
+		&s.db,
+		user,
+		team,
+		"preview.reveal",
+		Target::new("application", app.id.0)
+			.named(&app.slug)
+			.in_project(project),
+		Diff::new().set("preview_id", preview.0),
+	)
+	.await;
+	Ok(password)
+}
+
 /// The keys of the application's variables that previews may read; needs `read env_var`.
 ///
 /// # Errors

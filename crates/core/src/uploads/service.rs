@@ -177,6 +177,7 @@ async fn ready(
 		)));
 	}
 	crate::moves::ensure_not_moving(&state.db, &app).await?;
+	crate::policies::service::check_application(&state.db, team, app.id).await?;
 	quotas::check_deploy_app(state, &app, "application", true).await?;
 	quotas::check_builds(state, &app).await?;
 	Ok(app)

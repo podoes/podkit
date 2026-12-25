@@ -523,6 +523,8 @@ pub async fn attach(
 	if volume.kind == VolumeKind::Data {
 		data_allowed(db, app.id).await?;
 	}
+	let resource = crate::policies::Resource::new(crate::policies::Kind::Application, app.id.0);
+	crate::policies::check_mount(db, team, Some(resource), volume.source_id, None).await?;
 
 	let mut tx = db.begin().await?;
 	let (server, environment) = lock_app(&mut tx, app.id).await?;

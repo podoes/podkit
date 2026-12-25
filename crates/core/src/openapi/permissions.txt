@@ -77,6 +77,7 @@ GET /api/v1/teams/{team_id}/notifications/deliveries notification:read
 GET /api/v1/teams/{team_id}/notifications/rules notification:read
 GET /api/v1/teams/{team_id}/notifications/settings notification:read
 GET /api/v1/teams/{team_id}/notifications/smtp notification:read
+GET /api/v1/teams/{team_id}/policies team:read
 GET /api/v1/teams/{team_id}/presets project:read
 GET /api/v1/teams/{team_id}/presets/from-project/{project_id} application:read cron:read database:read domain:read env_var:read model:read project:read registry:read server:read ssh_key:read stack:read volume:read
 GET /api/v1/teams/{team_id}/presets/{preset_id} project:read
@@ -359,6 +360,7 @@ PUT /api/v1/teams/{team_id}/huggingface-token model_file:update
 PUT /api/v1/teams/{team_id}/logs/settings logs:update
 PUT /api/v1/teams/{team_id}/notifications/settings notification:update
 PUT /api/v1/teams/{team_id}/notifications/smtp notification:update
+PUT /api/v1/teams/{team_id}/policies/rules/{rule} team:update
 PUT /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id}/auto-update application:update
 PUT /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id}/canary application:update
 PUT /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id}/edge application:update

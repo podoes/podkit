@@ -21,6 +21,9 @@
 //! launch first, whatever started it (a deploy, a restart, a scheduled run, a build, a
 //! failover), so a suspended team cannot start a container by any path.
 //!
+//! The guardrails ([`crate::policies`]) are judged here too, so no way of deploying can leave
+//! them out.
+//!
 //! Every team, limited or not, gets the sanity checks (no zero, negative or NaN limit). The
 //! agent refuses those too.
 //!
@@ -386,13 +389,56 @@ fn changes_addresses(cap: &str) -> bool {
 /// Checks a deploy spec. See the module docs.
 ///
 /// # Errors
-/// [`ServerError::QuotaExceeded`] saying which invariant the spec breaks.
+/// [`ServerError::PolicyBlocked`] naming a rule of [`crate::policies`] the spec breaks, or
+/// [`ServerError::QuotaExceeded`] saying which invariant it breaks.
 pub async fn deploy<'a>(
 	db: &PgPool,
 	team: TeamId,
 	spec: &'a DeploySpec,
 ) -> AppResult<Admitted<'a, DeploySpec>> {
 	active(db, team).await?;
+	crate::policies::spec(db, team, spec, None, None).await?;
+	limited(db, team, spec).await
+}
+
+/// [`deploy`] for putting what already ran back up: the policy rules do not judge again what
+/// the service last ran with, so they never take a running service down.
+///
+/// # Errors
+/// [`ServerError::QuotaExceeded`] saying which invariant the spec breaks.
+pub async fn rerun<'a>(
+	db: &PgPool,
+	team: TeamId,
+	spec: &'a DeploySpec,
+) -> AppResult<Admitted<'a, DeploySpec>> {
+	active(db, team).await?;
+	crate::policies::spec(db, team, spec, None, Some(&[])).await?;
+	limited(db, team, spec).await
+}
+
+/// [`deploy`], or with `keep` (what it goes back to ran with) [`rerun`], for an application, whose image may be a reused one:
+/// `origin` says where it came from ([`crate::policies::origin`]).
+///
+/// # Errors
+/// As [`deploy`].
+pub async fn app<'a>(
+	db: &PgPool,
+	team: TeamId,
+	spec: &'a DeploySpec,
+	origin: &[String],
+	keep: Option<&[String]>,
+) -> AppResult<Admitted<'a, DeploySpec>> {
+	active(db, team).await?;
+	crate::policies::spec(db, team, spec, Some(origin), keep).await?;
+	limited(db, team, spec).await
+}
+
+/// The limits' part of a deploy check. Only for a caller that refused a suspended team.
+async fn limited<'a>(
+	db: &PgPool,
+	team: TeamId,
+	spec: &'a DeploySpec,
+) -> AppResult<Admitted<'a, DeploySpec>> {
 	let what = format!("container {}", spec.service);
 	sane(&what, spec.memory_bytes, spec.cpu_cores)?;
 	if let Source::Git { options, .. } | Source::Upload { options, .. } = &spec.source {
@@ -554,6 +600,9 @@ pub async fn sandbox<'a>(
 	spec: &'a SandboxSpec,
 ) -> AppResult<Admitted<'a, SandboxSpec>> {
 	active(db, team).await?;
+	let _cleared =
+		crate::policies::check(db, team, None, &[crate::policies::Fact::Image(&spec.image)])
+			.await?;
 	sane(
 		&format!("sandbox {}", spec.name),
 		Some(spec.memory_bytes),
@@ -578,6 +627,30 @@ pub async fn build<'a>(
 	request: &'a BuildRequest,
 ) -> AppResult<Admitted<'a, BuildRequest>> {
 	active(db, team).await?;
+	crate::policies::build(db, team, request, false).await?;
+	build_limited(db, team, request).await
+}
+
+/// [`build`] for moving what already ran, as [`rerun`].
+///
+/// # Errors
+/// [`ServerError::QuotaExceeded`] saying which invariant the request breaks.
+pub async fn rebuild<'a>(
+	db: &PgPool,
+	team: TeamId,
+	request: &'a BuildRequest,
+) -> AppResult<Admitted<'a, BuildRequest>> {
+	active(db, team).await?;
+	crate::policies::build(db, team, request, true).await?;
+	build_limited(db, team, request).await
+}
+
+/// The limits' part of a build check, as [`limited`].
+async fn build_limited<'a>(
+	db: &PgPool,
+	team: TeamId,
+	request: &'a BuildRequest,
+) -> AppResult<Admitted<'a, BuildRequest>> {
 	build_options(
 		db,
 		team,

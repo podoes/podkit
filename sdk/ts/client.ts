@@ -1379,6 +1379,44 @@ export type PlacementPolicy = "pinned" | "spread" | "binpack";
 
 export type PlannedProjects = { projects: Array<ProjectPlan>; };
 
+export type PoliciesExceptionInput = { reason?: string; resource_id: Int64; resource_kind: PolicyResourceKind; rule: PolicyRuleName; };
+
+export type PoliciesView = { can_edit: boolean; exceptions: Array<PolicyException>; is_instance_admin: boolean; rules: Array<PolicyRule>; violations: Array<PolicyViolation>; };
+
+export type PolicyException = { created_at: string; reason: string; resource_id: Int64; resource_kind: string; rule: string; };
+
+/**
+ * Whose rule it is.
+ */
+export type PolicyLayer = "instance" | "team";
+
+/**
+ * What an exception is granted to, and what a violation is listed against.
+ */
+export type PolicyResourceKind = "application" | "database" | "stack" | "bucket" | "model" | "cron_task" | "git_provider";
+
+export type PolicyRule = { description: string; instance: PolicySetting | null; rule: PolicyRuleName; takes_list: boolean; team: PolicySetting | null; };
+
+/**
+ * One row of the table of rules.
+ */
+export type PolicyRuleName = "no_public_database_ports" | "allowed_registries" | "allowed_git_hosts" | "no_privileged_container_options" | "require_access_rules_on_public_apps";
+
+/**
+ * One layer's setting of a rule.
+ */
+export type PolicySetting = { allowed: Array<string>; enabled: boolean; };
+
+/**
+ * One layer's setting of a rule.
+ */
+export type PolicySettingInput = { allowed?: Array<string>; enabled: boolean; };
+
+/**
+ * A resource that breaks a rule.
+ */
+export type PolicyViolation = { id: Int64; kind: PolicyResourceKind; layer: PolicyLayer; name: string; project_id: Int64 | null; reason: string; rule: PolicyRuleName; };
+
 export type PoolMode = "transaction" | "session";
 
 export type PoolRequest = { server_ids: Array<Int64>; };
@@ -2290,6 +2328,13 @@ export class Podkit extends Client {
 	}
 
 	/**
+	 * `PUT /api/v1/instance/policies/{rule}`
+	 */
+	policiesSetInstance(rule: string, body: PolicySettingInput): Promise<void> {
+		return this.empty("PUT", `/api/v1/instance/policies/${encodeURIComponent(String(rule))}`, { body, contentType: "application/json" });
+	}
+
+	/**
 	 * `GET /api/v1/instance/quota-defaults`
 	 */
 	quotasGetDefaults(): Promise<DefaultsResponse> {
@@ -3113,6 +3158,34 @@ export class Podkit extends Client {
 	 */
 	notificationsPutSmtp(teamId: Int64, body: SmtpRequest): Promise<SavedAnswer> {
 		return this.json<SavedAnswer>("PUT", `/api/v1/teams/${encodeURIComponent(String(teamId))}/notifications/smtp`, { body, contentType: "application/json" });
+	}
+
+	/**
+	 * `GET /api/v1/teams/{team_id}/policies`
+	 */
+	policiesView(teamId: Int64): Promise<PoliciesView> {
+		return this.json<PoliciesView>("GET", `/api/v1/teams/${encodeURIComponent(String(teamId))}/policies`);
+	}
+
+	/**
+	 * `DELETE /api/v1/teams/{team_id}/policies/exceptions`
+	 */
+	policiesRevoke(teamId: Int64, body: PoliciesExceptionInput): Promise<void> {
+		return this.empty("DELETE", `/api/v1/teams/${encodeURIComponent(String(teamId))}/policies/exceptions`, { body, contentType: "application/json" });
+	}
+
+	/**
+	 * `POST /api/v1/teams/{team_id}/policies/exceptions`
+	 */
+	policiesGrant(teamId: Int64, body: PoliciesExceptionInput): Promise<void> {
+		return this.empty("POST", `/api/v1/teams/${encodeURIComponent(String(teamId))}/policies/exceptions`, { body, contentType: "application/json" });
+	}
+
+	/**
+	 * `PUT /api/v1/teams/{team_id}/policies/rules/{rule}`
+	 */
+	policiesSetTeam(teamId: Int64, rule: string, body: PolicySettingInput): Promise<void> {
+		return this.empty("PUT", `/api/v1/teams/${encodeURIComponent(String(teamId))}/policies/rules/${encodeURIComponent(String(rule))}`, { body, contentType: "application/json" });
 	}
 
 	/**

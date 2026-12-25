@@ -12458,6 +12458,252 @@
         ],
         "type": "object"
       },
+      "PoliciesExceptionInput": {
+        "properties": {
+          "reason": {
+            "default": "",
+            "type": "string"
+          },
+          "resource_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "resource_kind": {
+            "$ref": "#/components/schemas/PolicyResourceKind"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/PolicyRuleName"
+          }
+        },
+        "required": [
+          "resource_kind",
+          "resource_id",
+          "rule"
+        ],
+        "type": "object"
+      },
+      "PoliciesView": {
+        "properties": {
+          "can_edit": {
+            "description": "Whether the caller may set the team's rules.",
+            "type": "boolean"
+          },
+          "exceptions": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyException"
+            },
+            "type": "array"
+          },
+          "is_instance_admin": {
+            "description": "Whether the caller may set instance rules and grant exceptions.",
+            "type": "boolean"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyRule"
+            },
+            "type": "array"
+          },
+          "violations": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyViolation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules",
+          "violations",
+          "exceptions",
+          "can_edit",
+          "is_instance_admin"
+        ],
+        "type": "object"
+      },
+      "PolicyException": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "resource_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "resource_kind": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "resource_kind",
+          "resource_id",
+          "rule",
+          "reason",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "PolicyLayer": {
+        "description": "Whose rule it is.",
+        "enum": [
+          "instance",
+          "team"
+        ],
+        "type": "string"
+      },
+      "PolicyResourceKind": {
+        "description": "What an exception is granted to, and what a violation is listed against.",
+        "enum": [
+          "application",
+          "database",
+          "stack",
+          "bucket",
+          "model",
+          "cron_task",
+          "git_provider"
+        ],
+        "type": "string"
+      },
+      "PolicyRule": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "instance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicySetting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule": {
+            "$ref": "#/components/schemas/PolicyRuleName"
+          },
+          "takes_list": {
+            "type": "boolean"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicySetting"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "rule",
+          "description",
+          "takes_list",
+          "instance",
+          "team"
+        ],
+        "type": "object"
+      },
+      "PolicyRuleName": {
+        "description": "One row of the table of rules.",
+        "enum": [
+          "no_public_database_ports",
+          "allowed_registries",
+          "allowed_git_hosts",
+          "no_privileged_container_options",
+          "require_access_rules_on_public_apps"
+        ],
+        "type": "string"
+      },
+      "PolicySetting": {
+        "description": "One layer's setting of a rule.",
+        "properties": {
+          "allowed": {
+            "default": [],
+            "description": "Hosts, for the list rules.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "allowed"
+        ],
+        "type": "object"
+      },
+      "PolicySettingInput": {
+        "description": "One layer's setting of a rule.",
+        "properties": {
+          "allowed": {
+            "default": [],
+            "description": "Hosts, for the list rules.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "PolicyViolation": {
+        "description": "A resource that breaks a rule.",
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PolicyResourceKind"
+          },
+          "layer": {
+            "$ref": "#/components/schemas/PolicyLayer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/PolicyRuleName"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "project_id",
+          "rule",
+          "layer",
+          "reason"
+        ],
+        "type": "object"
+      },
       "PoolMode": {
         "enum": [
           "transaction",
@@ -21275,6 +21521,61 @@
         "x-podkit-session-only": true
       }
     },
+    "/api/v1/instance/policies/{rule}": {
+      "put": {
+        "operationId": "policiesSetInstance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicySettingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Refused or failed; the status says which."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "policies"
+        ],
+        "x-podkit-instance-admin": true,
+        "x-podkit-session-only": true
+      }
+    },
     "/api/v1/instance/quota-defaults": {
       "get": {
         "operationId": "quotasGetDefaults",
@@ -28919,6 +29220,239 @@
         ],
         "x-podkit-token-scopes": [
           "write"
+        ]
+      }
+    },
+    "/api/v1/teams/{team_id}/policies": {
+      "get": {
+        "operationId": "policiesView",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoliciesView"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Refused or failed; the status says which."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "policies"
+        ],
+        "x-podkit-permission": [
+          "team:read"
+        ],
+        "x-podkit-token-scopes": [
+          "read"
+        ]
+      }
+    },
+    "/api/v1/teams/{team_id}/policies/exceptions": {
+      "delete": {
+        "operationId": "policiesRevoke",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PoliciesExceptionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Refused or failed; the status says which."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "policies"
+        ],
+        "x-podkit-session-only": true
+      },
+      "post": {
+        "operationId": "policiesGrant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PoliciesExceptionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Refused or failed; the status says which."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "policies"
+        ],
+        "x-podkit-session-only": true
+      }
+    },
+    "/api/v1/teams/{team_id}/policies/rules/{rule}": {
+      "put": {
+        "operationId": "policiesSetTeam",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "rule",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicySettingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Refused or failed; the status says which."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "policies"
+        ],
+        "x-podkit-permission": [
+          "team:update"
+        ],
+        "x-podkit-token-scopes": [
+          "root"
         ]
       }
     },

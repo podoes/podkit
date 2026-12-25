@@ -76,6 +76,7 @@ pub mod networks;
 pub mod notifications;
 pub mod openapi;
 pub mod placement;
+pub mod policies;
 pub mod predeploy;
 pub mod presets;
 pub mod previews;

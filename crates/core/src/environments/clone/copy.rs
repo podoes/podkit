@@ -18,6 +18,7 @@ use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, DatabaseId, ModelId, ProjectId, StackId, TeamId, UserId};
 use crate::models::{self, ModelStatus, NewModel};
 use crate::networks::{self, ResourceKind};
+use crate::policies::Cleared;
 use crate::projects::graph::positions;
 use crate::projects::overview;
 use crate::quotas::required::Required;
@@ -61,6 +62,7 @@ pub async fn apply(
 	slug: &str,
 	options: &Options,
 	required: Required,
+	cleared: Cleared,
 ) -> AppResult<(Environment, Vec<Pair>)> {
 	let blank = options.secrets == Secrets::Blank;
 	let empty = if blank {
@@ -115,6 +117,7 @@ pub async fn apply(
 		let new = applications::insert(
 			&mut *conn,
 			NewApplication {
+				cleared,
 				id: ApplicationId::generate(),
 				project_id: project,
 				environment_id: env.id,
@@ -145,6 +148,7 @@ pub async fn apply(
 			},
 		)
 		.await?;
+		copy_protection(&mut *conn, old.id, new.id, true).await?;
 		// The clone builds the same archive as the original.
 		crate::uploads::store::copy_latest(&mut *conn, old.id, new.id).await?;
 		sqlx::query(
@@ -205,6 +209,7 @@ pub async fn apply(
 		let new = databases::insert(
 			&mut *conn,
 			NewDatabase {
+				cleared,
 				id: DatabaseId::generate(),
 				project_id: project,
 				environment_id: env.id,
@@ -256,6 +261,7 @@ pub async fn apply(
 		let new = stacks::insert(
 			&mut *conn,
 			NewStack {
+				cleared,
 				id: StackId::generate(),
 				project_id: project,
 				environment_id: env.id,
@@ -285,6 +291,7 @@ pub async fn apply(
 		let new = models::insert(
 			&mut *conn,
 			NewModel {
+				cleared,
 				id: ModelId::generate(),
 				project_id: project,
 				environment_id: env.id,
@@ -421,4 +428,36 @@ pub fn pair_of(pairs: &[Pair], kind: Kind, source: i64) -> Option<i64> {
 		.iter()
 		.find(|p| p.kind == kind && p.source == source)
 		.map(|p| p.id)
+}
+
+/// The copy is reached as narrowly as its source: internal only, the same allow and deny
+/// lists, and (with `users`) the same basic-auth users with their passwords as stored.
+pub(crate) async fn copy_protection(
+	conn: &mut PgConnection,
+	from: ApplicationId,
+	to: ApplicationId,
+	users: bool,
+) -> AppResult<()> {
+	sqlx::query(
+		"INSERT INTO access_rules (application_id, allow_cidrs, deny_cidrs, rate_average, \
+		 rate_burst, max_body_mb, security_headers, internal_only, redirect_https) \
+		 SELECT $1, allow_cidrs, deny_cidrs, rate_average, rate_burst, max_body_mb, \
+		 security_headers, internal_only, redirect_https FROM access_rules \
+		 WHERE application_id = $2",
+	)
+	.bind(to)
+	.bind(from)
+	.execute(&mut *conn)
+	.await?;
+	if users {
+		sqlx::query(
+			"INSERT INTO access_users (application_id, username, password_hash) \
+			 SELECT $1, username, password_hash FROM access_users WHERE application_id = $2",
+		)
+		.bind(to)
+		.bind(from)
+		.execute(conn)
+		.await?;
+	}
+	Ok(())
 }

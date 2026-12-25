@@ -130,6 +130,8 @@ pub struct Application {
 
 /// Fields needed to insert a new application row.
 pub struct NewApplication {
+	/// The policy check of what the row runs.
+	pub cleared: crate::policies::Cleared,
 	pub id: ApplicationId,
 	pub project_id: ProjectId,
 	/// Must belong to `project_id`; the composite foreign key enforces it.
@@ -169,6 +171,8 @@ pub enum RegistryChoice {
 /// Editable fields. `deploy_key_id`/`git_token`/`registry_auth` of `None`
 /// leave the stored value untouched. The source kind cannot change.
 pub struct ApplicationUpdate {
+	/// The policy check of what the row runs.
+	pub cleared: crate::policies::Cleared,
 	pub name: String,
 	pub slug: String,
 	pub repo_url: Option<String>,

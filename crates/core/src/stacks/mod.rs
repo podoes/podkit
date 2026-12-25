@@ -136,6 +136,8 @@ pub struct NewStack {
 	pub files: Vec<u8>,
 	pub source: String,
 	pub registry_id: Option<RegistryId>,
+	/// The policy check of what the row runs.
+	pub cleared: crate::policies::Cleared,
 }
 
 pub async fn insert(db: impl PgExecutor<'_>, new: NewStack) -> Result<Stack, sqlx::Error> {
@@ -214,6 +216,7 @@ pub async fn update(
 	compose_yaml: &str,
 	env: &[u8],
 	registry: Change<RegistryId>,
+	_cleared: crate::policies::Cleared,
 ) -> Result<Stack, sqlx::Error> {
 	sqlx::query_as::<_, Stack>(sqlx::AssertSqlSafe(format!(
 		"UPDATE stacks AS s SET name = $2, compose_yaml = $3, env = $4, updated_at = NOW(),

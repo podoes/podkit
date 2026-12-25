@@ -21,7 +21,7 @@ use crate::change::Change;
 use crate::db::is_unique_violation;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{EnvironmentId, JobId, ProjectId, RegistryId, StackId, TeamId, UserId};
-use crate::jobs::{self, JobKind, JobStatus, LockKey};
+use crate::jobs::{self, JobFailure, JobKind, JobStatus, LockKey};
 use crate::state::AppState;
 use crate::{environments, registries, scope, servers, stacks, validate};
 
@@ -115,6 +115,94 @@ fn domains_of(services: &[StackService]) -> BTreeMap<String, Domain> {
 			})
 		})
 		.collect()
+}
+
+/// What a deploy of the stored stack would start.
+///
+/// # Errors
+/// As [`check`], or a variable that is missing.
+pub(crate) async fn planned(s: &AppState, stack: &Stack) -> AppResult<translate::Plan> {
+	let env = effective_env(s, stack).await?;
+	let services = stacks::list_services(&s.db, stack.id).await?;
+	let files = files_of(s, stack)?;
+	let (_, plan) = check(
+		s,
+		stack.id,
+		&stack.compose_yaml,
+		&env,
+		&files,
+		&domains_of(&services),
+	)?;
+	Ok(plan)
+}
+
+/// The policy rules on what turning `stack` into `plan` turns on.
+async fn check_stack_change(
+	s: &AppState,
+	team: TeamId,
+	stack: &Stack,
+	plan: &translate::Plan,
+) -> AppResult<crate::policies::Cleared> {
+	let was = stored_facts(s, stack).await?;
+	let was: Vec<_> = was
+		.iter()
+		.filter_map(|k| crate::policies::Fact::parse(k))
+		.collect();
+	let resource = crate::policies::Resource::new(crate::policies::Kind::Stack, stack.id.0);
+	let after = facts_of(stack.id, &stack.source, plan);
+	crate::policies::check_change(&s.db, team, resource, &was, &after).await
+}
+
+/// The policy rules on a deploy of the stored stack, refused as a whole before the job
+/// replaces the services ahead of the one that breaks one. As in the job, a service that is
+/// what it last ran keeps that.
+async fn check_deploy_rules(s: &AppState, team: TeamId, stack: &Stack) -> AppResult<()> {
+	let rows = stacks::list_services(&s.db, stack.id).await?;
+	let plan = super::run::plan(s, stack, &rows)
+		.await
+		.map_err(|e| match e {
+			JobFailure::Failed(message) => ServerError::Validation(message),
+			JobFailure::Cancelled => ServerError::Internal,
+		})?;
+	for planned in &plan.services {
+		let row = rows.iter().find(|r| r.name == planned.name);
+		let again = row.is_none_or(|r| r.spec_hash.as_deref().is_none_or(|h| h == planned.hash));
+		let kept: Option<&[String]> = again.then_some(&[]);
+		crate::policies::spec(&s.db, team, &planned.spec, None, kept).await?;
+	}
+	Ok(())
+}
+
+/// What the rules see of a plan of the stack `stack`, made from `source`.
+fn facts_of<'a>(
+	stack: StackId,
+	source: &str,
+	plan: &'a translate::Plan,
+) -> Vec<crate::policies::Fact<'a>> {
+	let databases = crate::policies::template_databases(stack.0, source);
+	plan.services
+		.iter()
+		.flat_map(|p| crate::policies::stack_facts(&p.spec, &databases))
+		.collect()
+}
+
+/// The policy facts of the stored stack, as [`crate::policies::Fact::key`]s. A stack that no
+/// longer plans (a variable it needs went away) is read from the images of its services.
+///
+/// # Errors
+/// Database failures only.
+pub(crate) async fn stored_facts(s: &AppState, stack: &Stack) -> AppResult<Vec<String>> {
+	if let Ok(plan) = planned(s, stack).await {
+		return Ok(facts_of(stack.id, &stack.source, &plan)
+			.iter()
+			.map(crate::policies::Fact::key)
+			.collect());
+	}
+	Ok(stacks::list_services(&s.db, stack.id)
+		.await?
+		.iter()
+		.map(|v| crate::policies::Fact::Image(&v.image).key())
+		.collect())
 }
 
 /// Parses `yaml` against `env` and translates it for `stack`, so a request
@@ -411,6 +499,7 @@ pub async fn create(
 	if source.len() > 120 {
 		return Err(ServerError::Validation("source is too long".to_string()));
 	}
+	let cleared = crate::policies::check(&s.db, team, None, &facts_of(id, &source, &plan)).await?;
 
 	let mut quota_needs = vec![crate::quotas::service::Need::one(
 		crate::quotas::QuotaKind::Stacks,
@@ -437,6 +526,7 @@ pub async fn create(
 			},
 			source,
 			registry_id: body.registry,
+			cleared,
 		},
 	)
 	.await
@@ -687,6 +777,7 @@ pub async fn update(
 	let files = files_of(s, &stack)?;
 	let (compose, mut plan) = check(s, stack.id, &yaml, &env, &files, &domains_of(&services))?;
 	let reserved = reserve_check(s, team, stack.id, &mut plan).await?;
+	let cleared = check_stack_change(s, team, &stack, &plan).await?;
 
 	// What the new compose file reserves is counted against the limits in the transaction that
 	// writes it, beside what another request of the team reserves meanwhile.
@@ -707,6 +798,7 @@ pub async fn update(
 		&yaml,
 		&stacks::encrypt_env(&s.secrets, &env)?,
 		body.registry,
+		cleared,
 	)
 	.await
 	.map_err(unique_conflict)?;
@@ -760,17 +852,8 @@ pub async fn deploy(
 	if stack.status == StackStatus::Deleting {
 		return Err(ServerError::Conflict("stack is being deleted".to_string()));
 	}
-	let env = effective_env(s, &stack).await?;
-	let services = stacks::list_services(&s.db, stack.id).await?;
-	let files = files_of(s, &stack)?;
-	let (_, mut plan) = check(
-		s,
-		stack.id,
-		&stack.compose_yaml,
-		&env,
-		&files,
-		&domains_of(&services),
-	)?;
+	let mut plan = planned(s, &stack).await?;
+	check_deploy_rules(s, team, &stack).await?;
 	let reserved = reserve_check(s, team, stack.id, &mut plan).await?;
 	crate::quotas::service::check_deploy(s, team, "stack").await?;
 	stacks::set_reserved(&s.db, stack.id, &reserved).await?;
@@ -967,7 +1050,8 @@ pub async fn set_domain(
 		},
 	);
 	let files = files_of(s, &stack)?;
-	check(s, stack.id, &stack.compose_yaml, &env, &files, &domains)?;
+	let (_, plan) = check(s, stack.id, &stack.compose_yaml, &env, &files, &domains)?;
+	let _cleared = check_stack_change(s, team, &stack, &plan).await?;
 
 	let mut tx = s.db.begin().await?;
 	crate::domains::claim_host(
