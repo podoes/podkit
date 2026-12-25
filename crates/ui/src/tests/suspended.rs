@@ -19,6 +19,10 @@ const METHODS: [&str; 5] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 pub(super) const PUBLIC: &[(&str, &str)] = &[
 	("/health", "the load balancer's probe"),
 	(
+		"/api/v1/openapi.json",
+		"the description of the API, the same on every installation",
+	),
+	(
 		"/_test/live/",
 		"the live-view test harness, compiled into the tests only",
 	),
