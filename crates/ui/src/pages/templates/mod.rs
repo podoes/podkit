@@ -11,9 +11,10 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use chadcn_components::button::{Button, Variant};
 use maud::html;
 
-use crate::components::{BannerKind, Size, Variant, banner, button_class};
+use crate::components::{BannerKind, banner};
 use crate::extract::UiUser;
 use crate::{error, layout};
 
@@ -85,9 +86,8 @@ async fn market(
 				p class="ui-lede" {
 					"Its catalog may be older than the website's. The administrator can refresh it from the gallery."
 				}
-				a class=(button_class(Variant::Default, Size::Md)) href={ "/teams/" (team.id) "/templates" } {
-					"Open the gallery"
-				}
+				(Button::link("Open the gallery", &format!("/teams/{}/templates", team.id))
+					.variant(Variant::Primary))
 			},
 		)
 		.into_response(),
