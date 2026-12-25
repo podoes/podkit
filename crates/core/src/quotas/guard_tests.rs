@@ -717,14 +717,17 @@ fn no_limit_is_converted_outside_the_two_converters() {
 		("agent/src/build.rs", "assert_eq!(q.memory"),                // a unit test's expectation
 		("quotas/required.rs", "self.cpu_cores.map(|c| c as f32)"), // the instance's default, 1 to 256000 millicores
 		("quotas/service.rs", "x.cpu * 1000.0"), // the SQL mirror of cpu_millis_of, clamped to 65536 cores per row
-		("agent/src/podman.rs", "(cores * 1_000_000_000.0).ceil()"), // after check_limits, in the agent
-		("agent/src/podman.rs", ".map(|cores|"),                     // the line that follows
+		(
+			"agent/src/podman/containers.rs",
+			"(cores * 1_000_000_000.0).ceil()",
+		), // after check_limits, in the agent
+		("agent/src/podman/containers.rs", ".map(|cores|"), // the line that follows
 		("cron/run.rs", "app.memory_limit_mb.map(|mb|"), // the application's i32 MB, validate_limits
 		("iac/objects.rs", "let narrow = cpu as f32"), // compares a file's value with the stored REAL only
 		("proto/src/lib.rs", "cores as f32 >= MIN_CPU_CORES as f32"), // the floor's comparison, not a conversion
-		("agent/src/podman.rs", "c * BUILD_CPU_PERIOD"), // a build cap from guard::build, at least 1000 of 100000
-		("models/run.rs", "assert_eq!(spec.memory_bytes"), // a unit test's expectation
-		("quadlet.rs", "s.memory_bytes = Some(512"),     // a unit test's fixture
+		("agent/src/podman/images.rs", "c * BUILD_CPU_PERIOD"), // a build cap from guard::build, at least 1000 of 100000
+		("models/run.rs", "assert_eq!(spec.memory_bytes"),      // a unit test's expectation
+		("quadlet.rs", "s.memory_bytes = Some(512"),            // a unit test's fixture
 		("databases/pooler.rs", "i64::from(MEMORY_MB) * 1024 * 1024"), // the pooler's fixed 64 MB
 		("agent/src/runtimes.rs", "(cores * CPU_PERIOD as f64)"), // after check_limits, in the agent
 	];
