@@ -54,7 +54,13 @@ const FIRST_LINE_WAIT: Duration = Duration::from_secs(5);
 
 /// Writes the start time of its own process as the first line of stderr, then becomes the
 /// command, so everything the command starts is at least that old.
-const WRAPPER: &str = r#"read -r s </proc/$$/stat; printf '%s\n' "$s" >&2; exec "$@""#;
+///
+/// The command then offers itself to the kernel first. One that outgrows the memory limit is
+/// killed, but the kernel may go on before that memory is free, and could end the sandbox's own
+/// first process too.
+const WRAPPER: &str = r#"read -r s </proc/$$/stat; printf '%s\n' "$s" >&2
+{ echo 1000 >/proc/$$/oom_score_adj; } 2>/dev/null
+exec "$@""#;
 
 /// Stops, then kills, every process of the sandbox's user that started at or after `$1`, again
 /// until there is none new: a stopped process cannot fork, and `setsid` or a second fork changes

@@ -29,7 +29,7 @@ The request answers once the sandbox runs. Pulling a large image can take minute
 | `allow` | none | The hosts of an `allowlist` sandbox |
 | `runtime` | the server's default | `crun`, `runc` or `runsc`, as the server reports them |
 | `cpu` | `0.5` | Cores, at least 0.1 |
-| `memory_mb` | `512` | No swap beyond it |
+| `memory_mb` | `512` | No swap beyond it. A command that needs more is killed (exit code 137), and the sandbox stays |
 | `pids_limit` | `256` | Processes and threads |
 | `lifetime_s` | `3600` | At most 86400. Cannot be changed later |
 | `idle_timeout_s` | `300` | See [Time limits](#time-limits) |
