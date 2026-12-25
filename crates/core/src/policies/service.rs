@@ -6,7 +6,7 @@ use time::OffsetDateTime;
 
 use super::{Cleared, Fact, Kind, Layer, Policy, Resource, Rule, hosts, protected};
 use crate::audit::{self, Diff, Target};
-use crate::auth::permission::{Action, Resource as Permitted, authorize};
+use crate::auth::permission::{self, Action, Resource as Permitted, authorize};
 use crate::environments::clone::plan::Snapshot;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, TeamId, UserId};
@@ -97,9 +97,10 @@ pub async fn view(s: &AppState, user: UserId, team: TeamId) -> AppResult<View> {
 	if !admin {
 		authorize(&s.db, user, team, Action::Read, Permitted::Team).await?;
 	}
-	let can_edit = authorize(&s.db, user, team, Action::Update, Permitted::Team)
-		.await
-		.is_ok();
+	// What the page offers, not what this request needs.
+	let can_edit = permission::granted(&s.db, user, team)
+		.await?
+		.can(Action::Update, Permitted::Team);
 	Ok(View {
 		rules: rules(&s.db, team).await?,
 		violations: violations(s, team).await?,
