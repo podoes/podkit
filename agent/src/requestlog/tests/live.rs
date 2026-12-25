@@ -309,6 +309,7 @@ async fn a_foreign_containers_labels_cannot_take_an_applications_route() {
 	outcome.unwrap();
 }
 
+#[allow(clippy::too_many_lines, reason = "one live run, told in order")]
 async fn foreign_story(podman: Podman, socket: String) {
 	// A name no application on this host has.
 	const APP: &str = "app-990007";

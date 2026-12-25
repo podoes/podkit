@@ -119,9 +119,10 @@ async fn unlabelled_routed(podman: &Podman) -> Result<Vec<String>, PodmanError> 
 		.await?
 		.into_iter()
 		.filter(|c| {
-			!c.labels
+			c.labels
 				.as_ref()
-				.is_some_and(|l| l.get("podkit.service").is_some_and(|v| !v.is_empty()))
+				.and_then(|l| l.get("podkit.service"))
+				.is_none_or(String::is_empty)
 		})
 		.filter_map(|c| {
 			let name = c.names?.into_iter().next()?;
