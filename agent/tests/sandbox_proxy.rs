@@ -226,6 +226,8 @@ async fn sandbox_live_allowlist_reaches_listed_hosts_through_the_proxy_only() {
 	)
 	.unwrap();
 	let spec = SandboxSpec {
+		owner: "live-test".to_owned(),
+		builtin: false,
 		name: name.clone(),
 		image: SANDBOX_IMAGE.to_owned(),
 		runtime: "crun".to_owned(),

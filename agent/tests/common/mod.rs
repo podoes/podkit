@@ -1017,7 +1017,7 @@ pub async fn network_handling(proxy: proto::Proxy, port: u16, net_a: &str, net_b
 
 /// The labels a routed application container carries: the proxy watches only podkit's.
 pub fn routed_labels(service: &str, hosts: &[String], port: u16) -> Vec<(String, String)> {
-	let mut labels = ingress::routing_labels(service, hosts, port);
+	let mut labels = agent::ingress::routing_labels(service, hosts, port);
 	labels.push(("podkit.service".to_string(), service.to_string()));
 	labels
 }

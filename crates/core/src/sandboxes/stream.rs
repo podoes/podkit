@@ -22,6 +22,8 @@ use proto::sandbox::{
 use tokio_tungstenite::tungstenite::Message as Agent;
 
 use super::service::{self, Caller, Command, Opened};
+use crate::auth::access::Need;
+use crate::auth::permission::{Action, Resource};
 use crate::auth::{AuthUser, SessionToken, access};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{SandboxId, TeamId, UserId};
@@ -123,7 +125,8 @@ async fn run(
 	}
 	// One for each stream: a value cannot span both.
 	let mut masks = [opened.redactor.scrubber(), opened.redactor.scrubber()];
-	let ended = access::ended(&s, &credential, who);
+	let needs = [Need::Role(Action::Create, Resource::Sandbox)];
+	let ended = access::ended(&s, &credential, who, &needs);
 	tokio::pin!(ended);
 	let end = loop {
 		tokio::select! {
