@@ -143,23 +143,6 @@ impl Picks {
 		});
 		auto.chain(servers).collect()
 	}
-
-	/// The `<option>`s of the select: Auto first when there is a pool, then the servers.
-	pub fn options(&self) -> Markup {
-		html! {
-			@if !self.pool.is_empty() {
-				option value="spread" { "Auto: spread across the environment's pool" }
-				option value="binpack" { "Auto: fill servers one by one" }
-			}
-			@for server in &self.servers {
-				option value=(server.id.0) disabled[server.status != ServerStatus::Active] {
-					(server.name)
-					(self.lent_note(server))
-					@if server.status != ServerStatus::Active { " (" (server.status.label()) ")" }
-				}
-			}
-		}
-	}
 }
 
 /// What the select's value says: `spread`, `binpack` or a server's id.

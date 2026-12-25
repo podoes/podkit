@@ -5,13 +5,15 @@ use axum::Router;
 use axum::extract::{Form, Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, Variant};
 use chadcn_components::card::Card;
+use chadcn_components::choice::Checkbox;
+use chadcn_components::field::{Input, InputKind, SelectField, TextArea};
 use maud::{Markup, Render, html};
 use serde::Deserialize;
 
 use super::{mcp_url, new_url};
-use crate::components::{checkbox_field, select_field, text_field, textarea_field};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::pages::servers::kit::while_busy;
@@ -77,10 +79,13 @@ async fn page(
 		.iter()
 		.map(|s| (s.id.0.to_string(), s.name.clone()))
 		.collect();
-	let server_options: Vec<(&str, &str)> = server_options
-		.iter()
-		.map(|(v, t)| (v.as_str(), t.as_str()))
-		.collect();
+	let mut runs_on = server_options.iter().fold(
+		SelectField::new(Label("Runs on"), "server_id").id("mcp-server"),
+		|select, (value, text)| select.option(value, text),
+	);
+	if let Some((first, _)) = server_options.first() {
+		runs_on = runs_on.selected(first);
+	}
 	let post = format!(
 		"evt.preventDefault(); @post({}, {{contentType: 'form'}})",
 		crate::sse::js_string(&format!(
@@ -104,20 +109,24 @@ async fn page(
 			}
 			form class="flex flex-col gap-6" method="post" "data-on:submit"=(post) {
 				(fields("Server", None, &html! {
-					(text_field("mcp-name", "name", "Name", "text", None, Some("It is also the name in the gateway URL."), None))
-					(select_field("mcp-server", "server_id", "Runs on", &server_options, server_options.first().map(|(v, _)| *v), None, None))
+					(Input::new(Label("Name"), "name").id("mcp-name").help("It is also the name in the gateway URL."))
+					(runs_on)
 				}))
 				(fields("Source", Some("Fill in one. A private image or repository takes its credentials on the application's page afterwards."), &html! {
-					(text_field("mcp-image", "image", "Image", "text", None, Some("For example ghcr.io/acme/mcp-server:1.2"), None))
-					(text_field("mcp-repo", "repo_url", "Git repository", "url", None, Some("Built from its Dockerfile on the main branch."), None))
+					(Input::new(Label("Image"), "image").id("mcp-image").help("For example ghcr.io/acme/mcp-server:1.2"))
+					(Input::new(Label("Git repository"), "repo_url").id("mcp-repo").kind(InputKind::Url).help("Built from its Dockerfile on the main branch."))
 				}))
 				(fields("How it is reached", None, &html! {
-					(select_field("mcp-transport", "transport", "Transport", &[("stdio", "stdio, wrapped by podkit's bridge"), ("http", "Streamable HTTP, served by the image")], Some("stdio"), None, None))
-					(text_field("mcp-port", "container_port", "Port", "number", Some("8080"), Some("What the server, or the bridge for a stdio server, listens on."), None))
-					(text_field("mcp-path", "path", "Endpoint path", "text", Some("/mcp"), None, None))
-					(textarea_field("mcp-command", "command", "Command", None, Some("stdio only: one argument per line. Empty runs the image's own command."), None))
+					(SelectField::new(Label("Transport"), "transport")
+						.id("mcp-transport")
+						.option("stdio", "stdio, wrapped by podkit's bridge")
+						.option("http", "Streamable HTTP, served by the image")
+						.selected("stdio"))
+					(Input::new(Label("Port"), "container_port").id("mcp-port").kind(InputKind::Number).value("8080").help("What the server, or the bridge for a stdio server, listens on."))
+					(Input::new(Label("Endpoint path"), "path").id("mcp-path").value("/mcp"))
+					(TextArea::new(Label("Command"), "command").id("mcp-command").help("stdio only: one argument per line. Empty runs the image's own command.").class("font-mono text-sm"))
 				}))
-				(checkbox_field("mcp-deploy", "deploy", "Deploy it now", true, None))
+				(Checkbox::new(Label("Deploy it now"), "deploy").id("mcp-deploy").checked(true))
 				(form_error())
 				div class="flex flex-wrap items-center justify-end gap-2" {
 					(Button::link("Cancel", &back))

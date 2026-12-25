@@ -1,7 +1,6 @@
 # podkit design system
 
-The spec for the web UI. Every page card follows it; `/_ui` shows each piece in every
-state and both color schemes. Where this file and the code disagree, fix the one that is
+The spec for the web UI. Every page card follows it. Where this file and the code disagree, fix the one that is
 wrong in the same change.
 
 Code: tokens in `crates/ui/src/theme.css`, platform-feature rules in
@@ -566,10 +565,11 @@ Baseline widely available features need no fallback. Newer ones degrade as above
 
 ## Adding to the system
 
-1. Look for an existing component; extend it before adding one.
+1. Look for a chadcn component first; its gallery shows each one in every state. A file in
+   `components/` is for what chadcn has no part for.
 2. New components go in a NEW file under `crates/ui/src/components/`, with render tests
-   (aria attributes, escaping), a section in `/_ui` (`gallery.rs`) and an entry here.
+   (aria attributes, escaping) and an entry here.
 3. Classes: whole string literals; a utility encre-css knows or a `.ui-*` rule in
    `components.css`. `build.rs` fails the build on an unknown class.
 4. Use only tokens; no literal colors; motion inside `prefers-reduced-motion: no-preference`.
-5. Check `/_ui` in dark and light, at 1440 and 390px, with the keyboard.
+5. Check a page that uses it in dark and light, at 1440 and 390px, with the keyboard.

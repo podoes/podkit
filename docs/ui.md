@@ -17,8 +17,7 @@ there usable as a color.
 `crates/ui/src/components.css` holds what utilities can't express (dialogs,
 popovers, anchor positioning, view transitions, container queries). Fonts,
 icons and the one small `podkit.js` are vendored in `crates/ui/static/`, so the UI
-loads nothing from another origin. In a debug build (or with
-`PODKIT_UI_GALLERY=1`) a signed-in user can open `/_ui` to see every component.
+loads nothing from another origin.
 
 Write each class out in full inside a string literal under `crates/ui/src`.
 The build fails when a class in a `class` attribute, or in a `&str` constant in

@@ -6,6 +6,7 @@ mod access_rules;
 mod action_snapshots;
 mod administration;
 mod api_tokens;
+mod assets;
 mod avatars;
 mod cross_origin;
 mod design;

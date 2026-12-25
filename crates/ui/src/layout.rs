@@ -6,7 +6,7 @@ use super::assets::{
 	APPLE_TOUCH_ICON_HREF, CHADCN_JS_HREF, FAVICON_PNG_HREF, FAVICON_SVG_HREF, FEEDBACK_JS_HREF,
 	FONT_DISPLAY_HREF, FONT_MONO_HREF, FONT_SANS_HREF, NAV_JS_HREF, PAGE_JS_HREF, PODKIT_JS_HREF,
 };
-use super::components::{BUTTON_OUTLINE, icon, toast_region, toast_region_with};
+use super::components::{icon, toast_region, toast_region_with};
 use super::components::{page_head_parts, signal_error};
 use super::extract::TeamCtx;
 use super::pages::project_url;
@@ -111,7 +111,7 @@ pub fn auth_page(title: &str, signals: Option<&str>, card: &Markup) -> Markup {
 fn sign_out() -> Markup {
 	html! {
 		form method="post" action="/logout" {
-			button type="submit" class=(BUTTON_OUTLINE) { "Sign out" }
+			button type="submit" class="cn-button cn-button-secondary" { "Sign out" }
 		}
 	}
 }

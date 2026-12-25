@@ -6,7 +6,6 @@
 
 use maud::{Markup, html};
 
-use super::{BUTTON_DANGER, BUTTON_OUTLINE};
 use podkit_core::avatars::MAX_UPLOAD;
 
 static ACCEPT: &str = "image/png,image/jpeg,image/webp,image/gif";
@@ -52,9 +51,9 @@ pub fn avatar_field(field: &AvatarField<'_>) -> Markup {
 					p id=(hint_id) class="cn-help" { "PNG, JPEG, WebP or GIF, up to 2 MB. It is cropped to a square." }
 				}
 				div class="ui-form-actions" {
-					button type="submit" class=(BUTTON_OUTLINE) { "Upload picture" }
+					button type="submit" class="cn-button cn-button-secondary" { "Upload picture" }
 					@if let Some(remove) = field.remove_action {
-						button type="submit" class=(BUTTON_DANGER) formaction=(remove) formnovalidate { "Remove" }
+						button type="submit" class="cn-button cn-button-danger" formaction=(remove) formnovalidate { "Remove" }
 					}
 				}
 			}

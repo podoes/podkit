@@ -12,39 +12,14 @@
 //! takes chadcn's `discard_question` as its last child for the same.
 //!
 //! Put `autofocus` on the safe action (Cancel, Keep) of a destructive confirmation, or on
-//! the first field of a form. Close with `dialog_cancel` (a `<form method="dialog">`) or
-//! any `<form method="dialog">` button.
+//! the first field of a form. Close with any `<form method="dialog">` button.
 
 use chadcn::Id;
 use chadcn_components::dialog::Dialog;
 use maud::{Markup, PreEscaped, Render, html};
 
-use super::button::{BUTTON_DANGER, Size, Variant, button_class};
 use super::field::signal_error;
 use crate::act::{self, Js};
-use crate::sse::js_string;
-
-/// The button that opens the dialog `id`. `class` is a button class list.
-pub fn dialog_open_button(id: &str, class: &str, label: &Markup) -> Markup {
-	let fallback = format!(
-		"el.commandForElement || document.getElementById({}).showModal()",
-		js_string(id)
-	);
-	html! {
-		button type="button" class=(class) command="show-modal" commandfor=(id) aria-haspopup="dialog" "data-on:click"=(fallback) {
-			(label)
-		}
-	}
-}
-
-/// A button that closes the dialog around it without submitting anything.
-pub fn dialog_cancel(class: &str, label: &Markup) -> Markup {
-	html! {
-		form method="dialog" {
-			button class=(class) { (label) }
-		}
-	}
-}
 
 /// A modal dialog named by `title`: chadcn's `dialog`, which asks "Discard changes?" before
 /// Esc or a click outside throws typed input away. `body` is the content, `footer` the
@@ -207,9 +182,9 @@ impl<'a> Confirm<'a> {
 	fn confirm_button(&self) -> Markup {
 		let mut out = String::from("<button type=\"button\" class=\"");
 		if self.quiet {
-			BUTTON_DANGER.render_to(&mut out);
+			"cn-button cn-button-danger".render_to(&mut out);
 		} else {
-			button_class(Variant::Destructive, Size::Md).render_to(&mut out);
+			"cn-button cn-button-danger-solid".render_to(&mut out);
 		}
 		out.push_str("\" data-on:click=\"");
 		self.action.render_to(&mut out);
@@ -254,7 +229,7 @@ impl Render for Confirm<'_> {
 		};
 		let footer = html! {
 			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus[self.focus_keep]
+				button class="cn-button cn-button-secondary" autofocus[self.focus_keep]
 					"data-on:click"=[self.on_keep.as_ref()] { (self.keep) }
 			}
 			(self.confirm_button())
@@ -273,7 +248,7 @@ mod tests {
 			"Delete \"api\"?",
 			Some("This cannot be undone."),
 			&html! { "Type the name." },
-			&html! { (dialog_cancel("b", &html! { "Cancel" })) },
+			&html! { form method="dialog" { button { "Cancel" } } },
 		)
 		.into_string()
 	}
@@ -361,20 +336,5 @@ mod tests {
 			),
 			"{html}"
 		);
-	}
-
-	#[test]
-	fn the_opener_uses_the_invoker_and_a_datastar_fallback_that_escapes_the_id() {
-		let html = dialog_open_button("del", "c", &html! { "Delete" }).into_string();
-		assert!(html.contains("command=\"show-modal\""), "{html}");
-		assert!(html.contains("commandfor=\"del\""), "{html}");
-		assert!(html.contains("aria-haspopup=\"dialog\""), "{html}");
-		assert!(
-			html.contains("el.commandForElement || document.getElementById('del').showModal()"),
-			"{html}"
-		);
-		let nasty = dialog_open_button("');alert(1);//", "c", &html! {}).into_string();
-		assert!(!nasty.contains("alert(1);//\")"), "{nasty}");
-		assert!(!nasty.contains("getElementById('')"), "{nasty}");
 	}
 }

@@ -5,7 +5,6 @@
 use chadcn_components::page_head::PageHead;
 use maud::{Markup, Render, html};
 
-use super::button::{Size, Variant, button_class};
 use super::icon::icon;
 use super::menu::dropdown_menu;
 
@@ -44,11 +43,6 @@ pub fn grid_2(cards: &Markup) -> Markup {
 	html! { div class="ui-grid-2" { (cards) } }
 }
 
-/// Three cards side by side; one column below 1000px.
-pub fn grid_3(cards: &Markup) -> Markup {
-	html! { div class="ui-grid-3" { (cards) } }
-}
-
 /// A wide card with a narrow one beside it ("Servers" and "Needs attention").
 pub fn grid_main(cards: &Markup) -> Markup {
 	html! { div class="ui-grid-main" { (cards) } }
@@ -81,16 +75,11 @@ pub fn stat_strip(label: &str, stats: &[Stat<'_>]) -> Markup {
 pub fn row_menu(id: &str, label: &str, items: &Markup) -> Markup {
 	dropdown_menu(
 		id,
-		&button_class(Variant::Ghost, Size::Icon),
+		"cn-button cn-button-ghost cn-button-square",
 		label,
 		&icon("ellipsis"),
 		items,
 	)
-}
-
-/// A line of controls that narrow the list under it: a `search_field`, selects, chips.
-pub fn filter_bar(controls: &Markup) -> Markup {
-	html! { div class="ui-filter" role="search" { (controls) } }
 }
 
 /// A search input with its magnifier. `label` is its accessible name, not shown. For a
@@ -144,11 +133,22 @@ pub fn code_block(label: &str, code: &str) -> Markup {
 	html! {
 		div class="ui-code" {
 			pre tabindex="0" aria-label=(label) { (code) }
-			button type="button" class=(button_class(Variant::Outline, Size::Sm))
+			button type="button" class="cn-button cn-button-secondary cn-button-sm"
 				aria-label={ "Copy " (label) } "data-on:click"=(COPY_CODE) {
 				(icon("copy"))
 				span { "Copy" }
 			}
+		}
+	}
+}
+
+/// A large bordered link with a brand's mark before the words: chadcn's button takes only an
+/// icon there.
+pub fn mark_link(href: &str, mark: &Markup, label: &str) -> Markup {
+	html! {
+		a class="cn-button cn-button-secondary cn-button-lg ui-button-block" href=(href) {
+			(mark)
+			span { (label) }
 		}
 	}
 }

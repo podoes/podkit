@@ -17,7 +17,7 @@ use super::nav::{self, NavItem, PlaceGroup};
 use super::view::View;
 use super::{foot, resources};
 use crate::components::{
-	MENU_ITEM, MarkSize, dropdown_menu, icon, kbd, menu_label, menu_link, menu_separator,
+	MarkSize, dropdown_menu, icon, kbd, menu_label, menu_link, menu_separator,
 	team_mark, user_avatar,
 };
 use crate::extract::TeamCtx;
@@ -99,7 +99,7 @@ pub fn team_items(ctx: &TeamCtx) -> Markup {
 	html! {
 		(menu_label("Teams"))
 		@for team in &ctx.teams {
-			a href={ "/teams/" (team.id.0) "/projects" } class=(MENU_ITEM)
+			a href={ "/teams/" (team.id.0) "/projects" } class="cn-menu-item"
 				aria-current=[(team.id == ctx.team.id).then_some("true")] {
 				(team_mark(team, MarkSize::Small))
 				span class="ui-menu-grow" { (team.name) }
@@ -121,7 +121,7 @@ pub fn user_menu(ctx: &TeamCtx, id: &str) -> Markup {
 	let trigger = user_avatar(&ctx.user.name, ctx.user.id, ctx.user.avatar.as_deref());
 	let theme_item = |choice: Theme, label: &str, icon_name: &str| {
 		html! {
-			button type="submit" name="theme" value=(choice.as_str()) class=(MENU_ITEM) {
+			button type="submit" name="theme" value=(choice.as_str()) class="cn-menu-item" {
 				(icon(icon_name))
 				span class="ui-menu-grow" { (label) }
 				@if choice == current { (icon("check")) }
@@ -142,7 +142,7 @@ pub fn user_menu(ctx: &TeamCtx, id: &str) -> Markup {
 		}
 		(menu_separator())
 		form method="post" action="/logout" class="contents" {
-			button type="submit" class=(MENU_ITEM) {
+			button type="submit" class="cn-menu-item" {
 				(icon("log-out"))
 				span class="ui-menu-grow" { "Sign out" }
 			}

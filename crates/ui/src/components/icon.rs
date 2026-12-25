@@ -54,6 +54,7 @@ pub fn icon_with(name: &str, class: &str) -> Markup {
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use std::path::Path;
 
 	#[test]
 	fn an_icon_is_decorative_and_points_into_the_hashed_sprite() {
@@ -78,9 +79,35 @@ mod tests {
 		assert!(html.contains("&quot;"), "{html}");
 	}
 
+	/// The names written at `icon(..)`, `glyph(..)` and the empty states, read from the
+	/// sources: a misspelt one would draw nothing.
 	#[test]
-	fn every_icon_the_design_system_uses_is_in_the_sprite() {
-		for name in crate::gallery::ICON_NAMES {
+	fn every_icon_named_in_the_sources_is_in_the_sprite() {
+		fn walk(dir: &Path, found: &mut Vec<String>) {
+			for entry in std::fs::read_dir(dir).unwrap() {
+				let path = entry.unwrap().path();
+				if path.is_dir() {
+					walk(&path, found);
+				} else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("icon.rs") {
+					let source = std::fs::read_to_string(&path).unwrap();
+					for call in ["icon(", "icon_with(", "glyph(", "empty_state(", "later_empty("] {
+						found.extend(source.match_indices(call).filter_map(|(at, _)| {
+							// `cv_icon("..")` draws the canvas's own symbols.
+							if source[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_') {
+								return None;
+							}
+							let rest = source[at + call.len()..].trim_start();
+							let (name, _) = rest.strip_prefix('"')?.split_once('"')?;
+							Some(name.to_owned())
+						}));
+					}
+				}
+			}
+		}
+		let mut names = Vec::new();
+		walk(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut names);
+		assert!(names.len() > 50, "{}", names.len());
+		for name in names {
 			assert!(
 				ICONS_SVG.contains(&format!("<symbol id=\"{name}\"")),
 				"missing icon {name}"

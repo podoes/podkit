@@ -3,16 +3,13 @@
 //!
 //! Items are links (`menu_link`) or commands. A command carries Datastar attributes, so
 //! the page writes it with the class constants:
-//! `button type="button" class=(MENU_ITEM) "data-on:click"=... { "Redeploy" }`.
+//! `button type="button" class="cn-menu-item" "data-on:click"=... { "Redeploy" }`.
 //! A menu is for actions on one thing; navigation between sections is `tabs` or the
 //! sidebar.
 
 use chadcn::{Id, Label};
 use chadcn_components::menu::Menu;
 use maud::{Markup, Render, html};
-
-pub const MENU_ITEM: &str = "cn-menu-item";
-pub const MENU_ITEM_DANGER: &str = "cn-menu-item cn-menu-danger";
 
 /// A trigger button and its menu (chadcn's `menu`). `trigger_class` is a button class list
 /// (usually `button_class(Variant::Outline, Size::Icon)`), `trigger` its content, and `label`
@@ -33,7 +30,7 @@ pub fn dropdown_menu(
 
 /// A menu item that navigates.
 pub fn menu_link(href: &str, label: &Markup) -> Markup {
-	html! { a href=(href) class=(MENU_ITEM) { (label) } }
+	html! { a href=(href) class="cn-menu-item" { (label) } }
 }
 
 /// A non-interactive heading for a group of items.
@@ -59,7 +56,7 @@ mod tests {
 				(menu_label("App"))
 				(menu_link("/a", &html! { "Open" }))
 				(menu_separator())
-				button type="button" class=(MENU_ITEM_DANGER) { "Delete" }
+				button type="button" class="cn-menu-item cn-menu-danger" { "Delete" }
 			},
 		)
 		.into_string()

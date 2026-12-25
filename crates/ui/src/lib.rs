@@ -53,7 +53,6 @@ mod components;
 mod error;
 mod extract;
 mod fmt;
-mod gallery;
 mod layout;
 mod live;
 mod pages;
@@ -158,7 +157,6 @@ pub fn router() -> Router<AppState> {
 		.merge(pages::logs::router())
 		.merge(shell::router())
 		.merge(theme::router())
-		.merge(gallery::router())
 		.merge(test_routes())
 		.layer(middleware::from_fn(origin_guard))
 		.layer(middleware::from_fn(theme::scope))
@@ -246,10 +244,15 @@ fn provider_buttons(buttons: &[podkit_core::sso::providers::Button], next: &str)
 				.attr("data-passkey", "login")
 				.flag("hidden"))
 			@for b in buttons {
-				a class="cn-button cn-button-secondary cn-button-lg ui-button-block" href={ "/sso/" (b.id) "/start?next=" (query) } {
-					@if b.kind == podkit_core::sso::Kind::Github { (components::logo("github", components::LogoSize::Sm)) } @else { (icon("key-round")) }
-					span { "Sign in with " (b.name) }
-				}
+				(components::mark_link(
+					&format!("/sso/{}/start?next={query}", b.id),
+					&if b.kind == podkit_core::sso::Kind::Github {
+						components::logo("github", components::LogoSize::Sm)
+					} else {
+						icon("key-round")
+					},
+					&format!("Sign in with {}", b.name),
+				))
 			}
 			p class="cn-help" data-passkey-status role="status" {}
 			p class="cn-help" data-passkey-note hidden { "Passkeys need a secure connection (HTTPS)." }

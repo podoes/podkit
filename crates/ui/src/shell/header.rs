@@ -15,7 +15,7 @@ use super::foot;
 use super::nav::{self, NavItem};
 use super::palette;
 use super::view::{self, View};
-use crate::components::{MENU_ITEM, MarkSize, bell, dropdown_menu, icon, team_mark};
+use crate::components::{MarkSize, bell, dropdown_menu, icon, team_mark};
 use crate::extract::TeamCtx;
 use crate::layout::Crumb;
 
@@ -234,7 +234,7 @@ pub fn phone_nav(place: Option<&Place>) -> Markup {
 					},
 					&html! {
 						@for item in items {
-							a href=(item.href) class=(MENU_ITEM) aria-current=[is_current(item).then_some("page")] { (item.label) }
+							a href=(item.href) class="cn-menu-item" aria-current=[is_current(item).then_some("page")] { (item.label) }
 						}
 					},
 				))

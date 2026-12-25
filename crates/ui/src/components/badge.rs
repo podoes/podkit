@@ -102,11 +102,6 @@ pub fn status_badge(status: Status) -> Markup {
 	state_mark(status, status.label())
 }
 
-/// The same, under its older name: a mark and the word.
-pub fn status_dot(status: Status) -> Markup {
-	status_badge(status)
-}
-
 /// The mark of `status` with a word of the page's own: "Live" or "Online" (`Running`),
 /// "Draining" (`Unreachable`), "Replaced" (`Stopped`), "Down" (`Failed`).
 pub fn state_mark(status: Status, word: &str) -> Markup {

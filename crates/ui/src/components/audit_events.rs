@@ -8,7 +8,7 @@
 use crate::fmt;
 use maud::{Markup, html};
 
-use super::{card, card_content, card_heading, empty_state, table};
+use super::{empty_state, table};
 use podkit_core::audit::service::actor_label;
 use podkit_core::audit::{ActorKind, Event};
 use podkit_core::ids::TeamId;
@@ -120,22 +120,29 @@ pub fn audit_table(id: &str, caption: &str, team: TeamId, events: &[Event]) -> M
 /// The Activity card of a resource page: its latest events, and a way to the whole log.
 #[must_use]
 pub fn activity_card(team: TeamId, events: &[Event], all: &str) -> Markup {
-	card(&html! {
-		(card_heading("Activity", Some("Who changed this, and when. The newest events first.")))
-		(card_content(&html! {
-			@if events.is_empty() {
-				(empty_state(
-					"history",
-					"Nothing yet.",
-					Some("Changes made to this from now on show up here."),
-					None,
-				))
-			} @else {
-				(audit_table("activity", "Activity", team, events))
-				p class="cn-help" { a href=(all) class="ui-link" { "See the whole audit log" } }
+	html! {
+		div class="cn-card cn-card-flush" data-ui="card" {
+			div class="cn-card-head" {
+				div {
+					h2 class="cn-card-title" { "Activity" }
+					p class="cn-card-text" { "Who changed this, and when. The newest events first." }
+				}
 			}
-		}))
-	})
+			div class="cn-card-body" {
+				@if events.is_empty() {
+					(empty_state(
+						"history",
+						"Nothing yet.",
+						Some("Changes made to this from now on show up here."),
+						None,
+					))
+				} @else {
+					(audit_table("activity", "Activity", team, events))
+					p class="cn-help" { a href=(all) class="ui-link" { "See the whole audit log" } }
+				}
+			}
+		}
+	}
 }
 
 #[cfg(test)]

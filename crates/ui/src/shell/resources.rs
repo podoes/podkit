@@ -17,7 +17,7 @@ use podkit_core::sidebar::{Folder, ResourceRef};
 use super::sidebar::{state_mark, state_word};
 use super::view::{self, View};
 use crate::components::{
-	MENU_ITEM, MENU_ITEM_DANGER, dropdown_menu, icon, menu_link, menu_separator,
+	dropdown_menu, icon, menu_link, menu_separator,
 };
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
@@ -123,7 +123,7 @@ impl<'a> Rows<'a> {
 			.flatten();
 		let command = |action: &str, drop: &str, icon_name: &str, label: &str| {
 			html! {
-				button type="button" class=(MENU_ITEM) data-side-drop=[(!drop.is_empty()).then_some(drop)]
+				button type="button" class="cn-menu-item" data-side-drop=[(!drop.is_empty()).then_some(drop)]
 					"data-on:click"=(post(self.ctx, self.view, action)) {
 					(icon(icon_name)) (label)
 				}
@@ -131,7 +131,7 @@ impl<'a> Rows<'a> {
 		};
 		let items = html! {
 			@if can_deploy {
-				button type="button" class=(MENU_ITEM) "data-on:click"={ "@post(" (js_string(&format!("{url}/deploy"))) ")" } {
+				button type="button" class="cn-menu-item" "data-on:click"={ "@post(" (js_string(&format!("{url}/deploy"))) ")" } {
 					(icon("rocket")) "Deploy"
 				}
 			}
@@ -318,10 +318,10 @@ fn folder<'a>(
 			&format!("Actions for folder {}", f.name),
 			&icon("ellipsis"),
 			&html! {
-				button type="button" class=(MENU_ITEM) command="toggle-popover" commandfor=(rename) {
+				button type="button" class="cn-menu-item" command="toggle-popover" commandfor=(rename) {
 					(icon("pencil")) "Rename"
 				}
-				button type="button" class=(MENU_ITEM_DANGER) "data-on:click"=(post(ctx, view, &format!("{op}&op=delete"))) {
+				button type="button" class="cn-menu-item cn-menu-danger" "data-on:click"=(post(ctx, view, &format!("{op}&op=delete"))) {
 					(icon("x")) "Remove folder, keep " (noun)
 				}
 			},

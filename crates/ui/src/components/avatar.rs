@@ -26,14 +26,6 @@ fn initials(name: &str) -> String {
 	}
 }
 
-/// The monogram alone, for a name with no account behind it (the `/_ui` sheet).
-pub fn avatar(name: &str) -> Markup {
-	Avatar::new(Label(name), &initials(name))
-		.still()
-		.attr("data-h", super::logo::tint(name))
-		.render()
-}
-
 /// A person: their picture when `hash` says they have one, else the monogram.
 pub fn user_avatar(name: &str, user: UserId, hash: Option<&str>) -> Markup {
 	person(name, user, hash, "")
@@ -74,7 +66,7 @@ mod tests {
 
 	#[test]
 	fn the_avatar_is_an_image_named_by_the_person_and_escapes_it() {
-		let html = avatar("<script>x</script> Z").into_string();
+		let html = user_avatar("<script>x</script> Z", UserId(1), None).into_string();
 		assert!(html.contains("role=\"img\""), "{html}");
 		assert!(!html.contains("<script>"), "{html}");
 		assert!(html.contains("aria-label=\"&lt;script&gt;"), "{html}");
@@ -84,8 +76,8 @@ mod tests {
 	fn the_tint_is_one_of_six_and_stable_per_name() {
 		let mut seen = std::collections::BTreeSet::new();
 		for name in ["a", "b", "c", "d", "e", "f", "Ada", "Grace Hopper"] {
-			let html = avatar(name).into_string();
-			assert_eq!(html, avatar(name).into_string());
+			let html = user_avatar(name, UserId(1), None).into_string();
+			assert_eq!(html, user_avatar(name, UserId(1), None).into_string());
 			let h: u8 = html
 				.split("data-h=\"")
 				.nth(1)
@@ -101,7 +93,7 @@ mod tests {
 
 	#[test]
 	fn a_nameless_avatar_falls_back_to_a_question_mark() {
-		let html = avatar("  ").into_string();
+		let html = user_avatar("  ", UserId(1), None).into_string();
 		assert!(html.contains(">?</span>"), "{html}");
 		assert!(html.contains("data-h=\""), "{html}");
 	}

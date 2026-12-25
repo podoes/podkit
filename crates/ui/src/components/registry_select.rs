@@ -2,38 +2,44 @@
 //! a saved login is chosen instead of typed again. It binds the signal `registry_id`; an
 //! empty value means "no login" (a public image).
 
-use maud::{Markup, html};
+use chadcn::{Attributes, Label};
+use chadcn_components::field::SelectField;
+use maud::{Markup, Render, html};
 
-use super::field::{LABEL, SELECT};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{RegistryId, TeamId};
 use podkit_core::registries::Registry;
 
-const HELP: &str = "text-xs font-normal text-muted-foreground";
-
 /// The labelled select, with a link to where registries are managed.
 pub fn registry_select(registries: &[Registry], team: TeamId) -> Markup {
-	html! {
-		label class=(LABEL) {
-			"Registry"
-			select class=(SELECT) "data-bind:registry_id" {
-				button { selectedcontent {} }
-				option value="" { "None (public images)" }
-				@for registry in registries {
-					option value=(registry.id.0) { (registry.name) " \u{b7} " (registry.url) }
-				}
-			}
-			span class=(HELP) {
-				@if registries.is_empty() {
-					"No saved registries yet. "
-				} @else {
-					"The login used to pull private images. "
-				}
-				a class="underline underline-offset-2" href={ "/teams/" (team) "/registries" } { "Manage registries" }
-				"."
-			}
+	let help = html! {
+		@if registries.is_empty() {
+			"No saved registries yet. "
+		} @else {
+			"The login used to pull private images. "
 		}
-	}
+		a class="underline underline-offset-2" href={ "/teams/" (team) "/registries" } { "Manage registries" }
+		"."
+	};
+	let choices: Vec<(String, String)> = registries
+		.iter()
+		.map(|registry| {
+			(
+				registry.id.0.to_string(),
+				format!("{} \u{b7} {}", registry.name, registry.url),
+			)
+		})
+		.collect();
+	choices
+		.iter()
+		.fold(
+			SelectField::new(Label("Registry"), "registry_id")
+				.option("", "None (public images)")
+				.help(help)
+				.flag("data-bind:registry_id"),
+			|select, (value, text)| select.option(value, text),
+		)
+		.render()
 }
 
 /// The registry a form posted: `None` for an empty value, an error for anything that is not
