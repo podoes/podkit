@@ -5,11 +5,13 @@
 //! service and path, in the panel under the file.
 
 use crate::act;
+use crate::error::Fail;
 use crate::pages::project_url;
+use crate::sse::Events;
 use std::collections::BTreeMap;
 
 use axum::extract::{Path, Query, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -206,13 +208,11 @@ pub(super) async fn validate(
 	ctx: TeamCtx,
 	Path((_, project)): Path<(TeamId, ProjectId)>,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let env = parse_env(&sig.env_text)?;
-		service::validate(&s, ctx.user.id, ctx.team.id, project, &sig.compose, &env).await
-	}
-	.await;
-	match result {
+) -> Result<Events, Fail> {
+	let env = parse_env(&sig.env_text)?;
+	let checked =
+		service::validate(&s, ctx.user.id, ctx.team.id, project, &sig.compose, &env).await;
+	let panel = match checked {
 		Ok((warnings, missing)) => {
 			let notes: Vec<String> = warnings
 				.iter()
@@ -221,15 +221,14 @@ pub(super) async fn validate(
 					None => format!("{} ({})", w.message, w.path),
 				})
 				.collect();
-			sse::patch(&valid(PANEL, &notes, &missing))
-				.and(sse::error(""))
-				.into_response()
+			valid(PANEL, &notes, &missing)
 		}
 		Err(e) => match refusal(&e) {
-			Some(panel) => sse::patch(&panel).and(sse::error("")).into_response(),
-			None => error::action(&e),
+			Some(panel) => panel,
+			None => return Err(e.into()),
 		},
-	}
+	};
+	Ok(sse::patch(&panel).and(sse::error("")))
 }
 
 pub(super) async fn create(
@@ -237,55 +236,41 @@ pub(super) async fn create(
 	ctx: TeamCtx,
 	Path((_, project)): Path<(TeamId, ProjectId)>,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let server = parse(&sig.server)?;
-		let environment = match sig.environment.trim() {
-			"" => None,
-			raw => Some(EnvironmentId(raw.parse::<i64>().map_err(|_| {
-				ServerError::Validation("Unknown environment.".to_owned())
-			})?)),
-		};
-		let (stack, _) = service::create(
-			&s,
-			ctx.user.id,
-			ctx.team.id,
-			project,
-			CreateInput {
-				name: sig.name.clone(),
-				compose_yaml: sig.compose.clone(),
-				env: parse_env(&sig.env_text)?,
-				files: BTreeMap::new(),
-				server,
-				environment_id: environment,
-				source: None,
-				deploy: sig.deploy,
-				registry: registry_choice(&sig.registry_id)?,
-			},
-		)
-		.await?;
-		Ok::<_, ServerError>(stack)
-	}
-	.await;
-	match result {
-		Ok(stack) => {
-			let base = stack_url(ctx.team.id, project, stack.id.0);
-			sse::redirect(&if sig.deploy {
-				format!("{base}/deployments")
-			} else {
-				base
-			})
-			.into_response()
-		}
-		Err(e) => match refusal(&e) {
+) -> Result<Events, Fail> {
+	let server = parse(&sig.server)?;
+	let environment = match sig.environment.trim() {
+		"" => None,
+		raw => Some(EnvironmentId(raw.parse::<i64>().map_err(|_| {
+			ServerError::Validation("Unknown environment.".to_owned())
+		})?)),
+	};
+	let input = CreateInput {
+		name: sig.name.clone(),
+		compose_yaml: sig.compose.clone(),
+		env: parse_env(&sig.env_text)?,
+		files: BTreeMap::new(),
+		server,
+		environment_id: environment,
+		source: None,
+		deploy: sig.deploy,
+		registry: registry_choice(&sig.registry_id)?,
+	};
+	let (stack, _) = service::create(&s, ctx.user.id, ctx.team.id, project, input)
+		.await
+		.map_err(|e| match refusal(&e) {
 			Some(panel) => sse::patch(&panel)
 				.and(sse::error(
 					"The file was not accepted. See the problems above.",
 				))
-				.into_response(),
-			None => error::action(&e),
-		},
-	}
+				.into(),
+			None => Fail::from(e),
+		})?;
+	let base = stack_url(ctx.team.id, project, stack.id.0);
+	Ok(sse::redirect(&if sig.deploy {
+		format!("{base}/deployments")
+	} else {
+		base
+	}))
 }
 
 #[cfg(test)]

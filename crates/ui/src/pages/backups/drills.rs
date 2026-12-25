@@ -8,10 +8,11 @@
 //! choice being made.
 
 use crate::act;
+use crate::error::Fail;
 use crate::fmt;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
@@ -22,7 +23,6 @@ use crate::components::{
 	BUTTON, LABEL, SELECT, Size, Status as Shape, Variant, button_class, card, card_content,
 	card_section, empty_state, icon, signal_error, table,
 };
-use crate::error;
 use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
 use crate::pages::databases::database_url;
@@ -291,32 +291,26 @@ async fn drills_poll(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
-) -> Response {
-	match refreshed(&s, &ctx, project, database).await {
-		Ok(section) => sse::patch(&section).into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	Ok(sse::patch(&refreshed(&s, &ctx, project, database).await?))
 }
 
 async fn run_now(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
-) -> Response {
-	let result = async {
+) -> Result<Events, Fail> {
+	let section = async {
 		drills::run_now(&s, ctx.user.id, ctx.team.id, project, database).await?;
 		refreshed(&s, &ctx, project, database).await
 	}
-	.await;
-	match result {
-		Ok(section) => sse::patch(&section)
-			.and(sse::signals(&json!({ "_drill_error": "" })))
-			.and(sse::toast(
-				"Restore drill queued. The database itself is not touched.",
-			))
-			.into_response(),
-		Err(e) => sse::signals(&json!({ "_drill_error": error::message(&e) })).into_response(),
-	}
+	.await
+	.map_err(Fail::signal("_drill_error"))?;
+	Ok(sse::patch(&section)
+		.and(sse::signals(&json!({ "_drill_error": "" })))
+		.and(sse::toast(
+			"Restore drill queued. The database itself is not touched.",
+		)))
 }
 
 #[derive(Deserialize, Default)]
@@ -330,8 +324,8 @@ async fn save_schedule(
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
 	ReadSignals(sig): ReadSignals<ScheduleSignals>,
-) -> Response {
-	let result = drills::set_schedule(
+) -> Result<Events, Fail> {
+	let settings = drills::set_schedule(
 		&s,
 		ctx.user.id,
 		ctx.team.id,
@@ -339,14 +333,11 @@ async fn save_schedule(
 		database,
 		Some(&sig.drill_schedule),
 	)
-	.await;
-	match result {
-		Ok(settings) => sse::patch(&next_run(&settings))
-			.and(sse::signals(&json!({ "_drill_error": "" })))
-			.and(sse::toast("Drill schedule saved"))
-			.into_response(),
-		Err(e) => sse::signals(&json!({ "_drill_error": error::message(&e) })).into_response(),
-	}
+	.await
+	.map_err(Fail::signal("_drill_error"))?;
+	Ok(sse::patch(&next_run(&settings))
+		.and(sse::signals(&json!({ "_drill_error": "" })))
+		.and(sse::toast("Drill schedule saved")))
 }
 
 #[cfg(test)]

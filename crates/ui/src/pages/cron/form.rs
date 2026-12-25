@@ -6,10 +6,12 @@
 //! task's own time zone.
 
 use crate::act;
+use crate::error::Fail;
 use crate::extract::text_or_number;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, Query, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
@@ -543,16 +545,10 @@ async fn create(
 	ctx: TeamCtx,
 	Path((_, project)): Path<(TeamId, ProjectId)>,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let input = sig.create_input()?;
-		service::create(&s.db, ctx.user.id, ctx.team.id, project, input).await
-	}
-	.await;
-	match result {
-		Ok(task) => sse::redirect(&task_url(ctx.team.id, project, task.id)).into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	let input = sig.create_input()?;
+	let task = service::create(&s.db, ctx.user.id, ctx.team.id, project, input).await?;
+	Ok(sse::redirect(&task_url(ctx.team.id, project, task.id)))
 }
 
 /// The next runs for what is typed, patched under the field.
@@ -561,18 +557,15 @@ async fn preview(
 	ctx: TeamCtx,
 	Path((_, project)): Path<(TeamId, ProjectId)>,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let _ = project;
-	match service::preview(
+	let runs = service::preview(
 		&s.db,
 		ctx.user.id,
 		ctx.team.id,
 		&sig.schedule,
 		&sig.timezone,
 	)
-	.await
-	{
-		Ok(runs) => sse::patch(&hint(&runs, sig.timezone.trim())).into_response(),
-		Err(e) => error::action(&e),
-	}
+	.await?;
+	Ok(sse::patch(&hint(&runs, sig.timezone.trim())))
 }

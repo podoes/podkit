@@ -604,7 +604,7 @@ async fn save(
 		Ok(Err(hint)) => sse::patch(&hint)
 			.and(sse::signals(&json!({ "_error": "" })))
 			.into_response(),
-		Ok(Ok(((updated, true), _))) => reloaded(&ctx, &updated),
+		Ok(Ok(((updated, true), _))) => reloaded(&ctx, &updated).into_response(),
 		Ok(Ok(((_, false), runs))) => sse::patch(&schedule_hint(runs.as_ref()))
 			.and(sse::signals(&json!({ "_error": "" })))
 			.and(sse::toast("Settings saved"))

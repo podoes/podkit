@@ -2,11 +2,13 @@
 //! backups, and its removal. Browsing the files of a data volume is designed and coming later.
 
 use crate::act;
+use crate::error::Fail;
 use crate::fmt;
 use crate::pages::project_url;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::Render;
@@ -559,19 +561,17 @@ struct Signals {
 }
 
 /// Reloads the page, so every part of it shows the change.
-fn reload(url: &str, message: &str) -> Response {
-	sse::toast(message).and(sse::redirect(url)).into_response()
+fn reload(url: &str, message: &str) -> Events {
+	sse::toast(message).and(sse::redirect(url))
 }
 
 async fn remove(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, volume)): VolumePath,
-) -> Response {
-	match volumes::remove(&s, ctx.user.id, ctx.team.id, project, volume).await {
-		Ok(_) => sse::redirect(&project_url(ctx.team.id, project)).into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	volumes::remove(&s, ctx.user.id, ctx.team.id, project, volume).await?;
+	Ok(sse::redirect(&project_url(ctx.team.id, project)))
 }
 
 async fn attach(
@@ -579,47 +579,41 @@ async fn attach(
 	ctx: TeamCtx,
 	Path((_, project, volume)): VolumePath,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let app = sig
-			.attach_app
-			.parse()
-			.map(ApplicationId)
-			.map_err(|_| ServerError::Validation("Choose an app.".to_owned()))?;
-		volumes::attach(
-			&s.db,
-			ctx.user.id,
-			ctx.team.id,
-			project,
-			app,
-			volume,
-			sig.attach_path.trim(),
-			sig.attach_ro,
-		)
-		.await?;
-		redeploy(&s, &ctx, project, &[app]).await
-	}
-	.await;
-	match result {
-		Ok(_) => reload(&volume_url(ctx.team.id, project, volume), "Volume attached"),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	let app = sig
+		.attach_app
+		.parse()
+		.map(ApplicationId)
+		.map_err(|_| ServerError::Validation("Choose an app.".to_owned()))?;
+	volumes::attach(
+		&s.db,
+		ctx.user.id,
+		ctx.team.id,
+		project,
+		app,
+		volume,
+		sig.attach_path.trim(),
+		sig.attach_ro,
+	)
+	.await?;
+	redeploy(&s, &ctx, project, &[app]).await?;
+	Ok(reload(
+		&volume_url(ctx.team.id, project, volume),
+		"Volume attached",
+	))
 }
 
 async fn detach(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, volume, app)): Path<(TeamId, ProjectId, VolumeId, ApplicationId)>,
-) -> Response {
-	let result = async {
-		volumes::unlink(&s.db, ctx.user.id, ctx.team.id, project, app, volume).await?;
-		redeploy(&s, &ctx, project, &[app]).await
-	}
-	.await;
-	match result {
-		Ok(_) => reload(&volume_url(ctx.team.id, project, volume), "Volume detached"),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	volumes::unlink(&s.db, ctx.user.id, ctx.team.id, project, app, volume).await?;
+	redeploy(&s, &ctx, project, &[app]).await?;
+	Ok(reload(
+		&volume_url(ctx.team.id, project, volume),
+		"Volume detached",
+	))
 }
 
 async fn update_content(
@@ -642,13 +636,9 @@ async fn save_content(
 	ctx: TeamCtx,
 	Path((_, project, volume)): VolumePath,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	match update_content(&s, &ctx, project, volume, sig.content).await {
-		Ok(_) => sse::signals(&json!({ "_error": "" }))
-			.and(sse::toast("Saved. Apps write it on their next deploy."))
-			.into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	update_content(&s, &ctx, project, volume, sig.content).await?;
+	Ok(sse::error("").and(sse::toast("Saved. Apps write it on their next deploy.")))
 }
 
 async fn save_and_redeploy(
@@ -656,27 +646,19 @@ async fn save_and_redeploy(
 	ctx: TeamCtx,
 	Path((_, project, volume)): VolumePath,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let detail = update_content(&s, &ctx, project, volume, sig.content).await?;
-		let apps: Vec<_> = detail
-			.summary
-			.mounted_by
-			.iter()
-			.map(|m| m.application_id)
-			.collect();
-		redeploy(&s, &ctx, project, &apps).await
-	}
-	.await;
-	match result {
-		Ok(n) => sse::signals(&json!({ "_error": "" }))
-			.and(sse::toast(&format!(
-				"Saved. Redeploying {}.",
-				fmt::counted(n, "app")
-			)))
-			.into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	let detail = update_content(&s, &ctx, project, volume, sig.content).await?;
+	let apps: Vec<_> = detail
+		.summary
+		.mounted_by
+		.iter()
+		.map(|m| m.application_id)
+		.collect();
+	let n = redeploy(&s, &ctx, project, &apps).await?;
+	Ok(sse::error("").and(sse::toast(&format!(
+		"Saved. Redeploying {}.",
+		fmt::counted(n, "app")
+	))))
 }
 
 async fn new_file(
@@ -684,29 +666,23 @@ async fn new_file(
 	ctx: TeamCtx,
 	Path((_, project, volume)): VolumePath,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let here = volumes::get(&s, ctx.user.id, ctx.team.id, project, volume).await?;
-		let new = NewStandalone {
-			environment_id: Some(here.summary.volume.environment_id),
-			name: sig.file_name,
-			kind: VolumeKind::File,
-			server_id: None,
-			content: Some(sig.file_content.replace("\r\n", "\n")),
-			source_id: None,
-			subpath: None,
-			size_mb: None,
-		};
-		volumes::create_volume(&s, ctx.user.id, ctx.team.id, project, new).await
-	}
-	.await;
-	match result {
-		Ok(made) => reload(
-			&volume_url(ctx.team.id, project, made.id),
-			"File volume created",
-		),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	let here = volumes::get(&s, ctx.user.id, ctx.team.id, project, volume).await?;
+	let new = NewStandalone {
+		environment_id: Some(here.summary.volume.environment_id),
+		name: sig.file_name,
+		kind: VolumeKind::File,
+		server_id: None,
+		content: Some(sig.file_content.replace("\r\n", "\n")),
+		source_id: None,
+		subpath: None,
+		size_mb: None,
+	};
+	let made = volumes::create_volume(&s, ctx.user.id, ctx.team.id, project, new).await?;
+	Ok(reload(
+		&volume_url(ctx.team.id, project, made.id),
+		"File volume created",
+	))
 }
 
 async fn rename(
@@ -714,16 +690,14 @@ async fn rename(
 	ctx: TeamCtx,
 	Path((_, project, volume)): VolumePath,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let change = Change {
 		name: Some(sig.name),
 		content: None,
 	};
-	match volumes::update(&s, ctx.user.id, ctx.team.id, project, volume, change).await {
-		Ok(_) => reload(
-			&format!("{}/settings", volume_url(ctx.team.id, project, volume)),
-			"Saved",
-		),
-		Err(e) => error::action(&e),
-	}
+	volumes::update(&s, ctx.user.id, ctx.team.id, project, volume, change).await?;
+	Ok(reload(
+		&format!("{}/settings", volume_url(ctx.team.id, project, volume)),
+		"Saved",
+	))
 }

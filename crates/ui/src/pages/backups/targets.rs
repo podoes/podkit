@@ -6,10 +6,12 @@
 //! nothing.
 
 use crate::act;
+use crate::error::Fail;
 use crate::fmt;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, Query, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::Render;
@@ -575,11 +577,9 @@ async fn create_target(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	ReadSignals(sig): ReadSignals<TargetSignals>,
-) -> Response {
-	match targets::create(&s, ctx.user.id, ctx.team.id, sig.input()).await {
-		Ok(_) => sse::redirect(&targets_url(ctx.team.id)).into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	targets::create(&s, ctx.user.id, ctx.team.id, sig.input()).await?;
+	Ok(sse::redirect(&targets_url(ctx.team.id)))
 }
 
 /// Tries the bucket with the typed keys and stores nothing. The answer is one line under the
@@ -588,7 +588,7 @@ async fn test_target(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	ReadSignals(sig): ReadSignals<TargetSignals>,
-) -> Response {
+) -> Events {
 	let (text, ok) = match targets::test(&s, ctx.user.id, ctx.team.id, sig.input()).await {
 		Ok(()) => (
 			"Connected. The bucket answered and accepted the keys.".to_owned(),
@@ -596,16 +596,16 @@ async fn test_target(
 		),
 		Err(e) => (error::message(&e), false),
 	};
-	sse::signals(&json!({ "_test": text, "_test_ok": ok, "_error": "" })).into_response()
+	sse::signals(&json!({ "_test": text, "_test_ok": ok, "_error": "" }))
 }
 
 async fn remove_target(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, target)): Path<(TeamId, BackupTargetId)>,
-) -> Response {
-	match targets::remove(&s, ctx.user.id, ctx.team.id, target).await {
-		Ok(_) => sse::redirect(&targets_url(ctx.team.id)).into_response(),
-		Err(e) => sse::signals(&json!({ "_delete_error": error::message(&e) })).into_response(),
-	}
+) -> Result<Events, Fail> {
+	targets::remove(&s, ctx.user.id, ctx.team.id, target)
+		.await
+		.map_err(Fail::signal("_delete_error"))?;
+	Ok(sse::redirect(&targets_url(ctx.team.id)))
 }

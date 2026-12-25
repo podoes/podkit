@@ -2,9 +2,10 @@
 //! server, a text file mounted read only, a folder of a granted volume source, or memory.
 
 use crate::act;
+use crate::error::Fail;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, Query, State};
-use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
@@ -17,7 +18,7 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::pages::backups::volume_url;
-use crate::{error, sse};
+use crate::sse;
 use podkit_core::environments::Environment;
 use podkit_core::error::ServerError;
 use podkit_core::ids::{EnvironmentId, ProjectId, ServerId, TeamId, VolumeSourceId};
@@ -170,7 +171,7 @@ async fn create(
 	Path((_, project)): Path<(TeamId, ProjectId)>,
 	Query(from): Query<From>,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let mut new = NewStandalone {
 		environment_id: sig.vol_env.parse().ok().map(EnvironmentId),
 		name: sig.vol_name,
@@ -198,25 +199,23 @@ async fn create(
 		"source" => {
 			new.source_id = sig.vol_source.parse().ok().map(VolumeSourceId);
 			if new.source_id.is_none() {
-				return error::action(&ServerError::Validation("Choose a source.".to_owned()));
+				return Err(ServerError::Validation("Choose a source.".to_owned()).into());
 			}
 			new.subpath = Some(sig.vol_subpath);
 		}
 		_ => {
 			new.server_id = sig.vol_server.parse().ok().map(ServerId);
 			if new.server_id.is_none() {
-				return error::action(&ServerError::Validation("Pick a server.".to_owned()));
+				return Err(ServerError::Validation("Pick a server.".to_owned()).into());
 			}
 		}
 	}
-	match volumes::create_volume(&s, ctx.user.id, ctx.team.id, project, new).await {
+	let made = volumes::create_volume(&s, ctx.user.id, ctx.team.id, project, new).await?;
+	let then = if from.canvas {
 		// The staged list survives the reload, and a first volume needs the map drawn.
-		Ok(_) if from.canvas => sse::toast("Volume created")
-			.and(sse::script("location.reload()"))
-			.into_response(),
-		Ok(made) => sse::toast("Volume created")
-			.and(sse::redirect(&volume_url(ctx.team.id, project, made.id)))
-			.into_response(),
-		Err(e) => error::action(&e),
-	}
+		sse::script("location.reload()")
+	} else {
+		sse::redirect(&volume_url(ctx.team.id, project, made.id))
+	};
+	Ok(sse::toast("Volume created").and(then))
 }

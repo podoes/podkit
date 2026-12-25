@@ -8,6 +8,7 @@
 
 use crate::fmt;
 use crate::pages::project_url;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -380,14 +381,14 @@ async fn fragment(State(s): State<AppState>, ctx: TeamCtx, path: DbPath) -> Resp
 }
 
 /// Starts a lifecycle job and reloads the page, which then follows its log.
-pub(crate) fn reloaded(ctx: &TeamCtx, database: &Database) -> Response {
-	sse::redirect(&database_url(ctx.team.id, database.project_id, database.id)).into_response()
+pub(crate) fn reloaded(ctx: &TeamCtx, database: &Database) -> Events {
+	sse::redirect(&database_url(ctx.team.id, database.project_id, database.id))
 }
 
 async fn start(State(s): State<AppState>, ctx: TeamCtx, path: DbPath) -> Response {
 	let Path((_, project, database)) = path;
 	match service::start(&s, ctx.user.id, ctx.team.id, project, database).await {
-		Ok(d) => reloaded(&ctx, &d),
+		Ok(d) => reloaded(&ctx, &d).into_response(),
 		Err(e) => fail(&e),
 	}
 }
@@ -395,7 +396,7 @@ async fn start(State(s): State<AppState>, ctx: TeamCtx, path: DbPath) -> Respons
 async fn stop(State(s): State<AppState>, ctx: TeamCtx, path: DbPath) -> Response {
 	let Path((_, project, database)) = path;
 	match service::stop(&s, ctx.user.id, ctx.team.id, project, database).await {
-		Ok(d) => reloaded(&ctx, &d),
+		Ok(d) => reloaded(&ctx, &d).into_response(),
 		Err(e) => fail(&e),
 	}
 }
@@ -403,7 +404,7 @@ async fn stop(State(s): State<AppState>, ctx: TeamCtx, path: DbPath) -> Response
 async fn restart(State(s): State<AppState>, ctx: TeamCtx, path: DbPath) -> Response {
 	let Path((_, project, database)) = path;
 	match service::restart(&s, ctx.user.id, ctx.team.id, project, database).await {
-		Ok(d) => reloaded(&ctx, &d),
+		Ok(d) => reloaded(&ctx, &d).into_response(),
 		Err(e) => fail(&e),
 	}
 }

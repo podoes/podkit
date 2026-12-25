@@ -2,7 +2,9 @@
 //! log of one run.
 
 use crate::act;
+use crate::error::Fail;
 use crate::fmt;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -166,48 +168,38 @@ async fn runs_poll(
 	ctx: TeamCtx,
 	Path((_, project, task)): Path<(TeamId, ProjectId, CronTaskId)>,
 	axum::extract::Query(q): axum::extract::Query<PollQuery>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let selected = q.run.filter(|r| *r > 0).map(CronRunId);
-	match refreshed(&s, &ctx, project, task, selected).await {
-		Ok(section) => sse::patch(&section).into_response(),
-		Err(e) => error::action(&e),
-	}
+	let section = refreshed(&s, &ctx, project, task, selected).await?;
+	Ok(sse::patch(&section))
 }
 
 async fn run_now(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, task)): Path<(TeamId, ProjectId, CronTaskId)>,
-) -> Response {
-	let result = async {
+) -> Result<Events, Fail> {
+	let section = async {
 		let run = service::run_now(&s, ctx.user.id, ctx.team.id, project, task).await?;
 		refreshed(&s, &ctx, project, task, Some(run.id)).await
 	}
-	.await;
-	match result {
-		Ok(section) => sse::patch(&section)
-			.and(sse::toast("Run queued"))
-			.into_response(),
-		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
-	}
+	.await
+	.map_err(Fail::toast)?;
+	Ok(sse::patch(&section).and(sse::toast("Run queued")))
 }
 
 async fn cancel(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, task, run)): Path<(TeamId, ProjectId, CronTaskId, CronRunId)>,
-) -> Response {
-	let result = async {
+) -> Result<Events, Fail> {
+	let section = async {
 		service::cancel(&s, ctx.user.id, ctx.team.id, project, task, run).await?;
 		refreshed(&s, &ctx, project, task, Some(run)).await
 	}
-	.await;
-	match result {
-		Ok(section) => sse::patch(&section)
-			.and(sse::toast("Cancelling the run"))
-			.into_response(),
-		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
-	}
+	.await
+	.map_err(Fail::toast)?;
+	Ok(sse::patch(&section).and(sse::toast("Cancelling the run")))
 }
 
 async fn log(

@@ -3,8 +3,10 @@
 //! uses and the stack lacks is called out with a button that fills in its name.
 
 use crate::act;
+use crate::error::Fail;
+use crate::sse::Events;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -14,7 +16,6 @@ use super::frame::{self, Tab};
 use crate::components::{
 	BUTTON, INPUT, LABEL, Size, Variant, button_class, card, card_content, card_heading, icon,
 };
-use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::sse;
@@ -121,27 +122,17 @@ pub(super) async fn set(
 	ctx: TeamCtx,
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
 	ReadSignals(sig): ReadSignals<SetSignals>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let key = sig.key.trim().to_owned();
-	let result = service::update(
-		&s,
-		ctx.user.id,
-		ctx.team.id,
-		project,
-		id,
-		UpdateInput {
-			env_set: [(key, sig.value)].into_iter().collect(),
-			..UpdateInput::default()
-		},
-	)
-	.await;
-	match result {
-		Ok(_) => sse::reload().into_response(),
+	let input = UpdateInput {
+		env_set: [(key, sig.value)].into_iter().collect(),
+		..UpdateInput::default()
+	};
+	service::update(&s, ctx.user.id, ctx.team.id, project, id, input)
+		.await
 		// The value is not kept in the page after a refusal either.
-		Err(e) => sse::error(&error::message(&e))
-			.and(sse::signals(&json!({ "envValue": "" })))
-			.into_response(),
-	}
+		.map_err(|e| Fail::from(e).and(sse::signals(&json!({ "envValue": "" }))))?;
+	Ok(sse::reload())
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -156,21 +147,13 @@ pub(super) async fn unset(
 	ctx: TeamCtx,
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
 	ReadSignals(sig): ReadSignals<UnsetSignals>,
-) -> Response {
-	let result = service::update(
-		&s,
-		ctx.user.id,
-		ctx.team.id,
-		project,
-		id,
-		UpdateInput {
-			env_unset: vec![sig.key],
-			..UpdateInput::default()
-		},
-	)
-	.await;
-	match result {
-		Ok(_) => sse::reload().into_response(),
-		Err(e) => frame::fail_action(&e),
-	}
+) -> Result<Events, Fail> {
+	let input = UpdateInput {
+		env_unset: vec![sig.key],
+		..UpdateInput::default()
+	};
+	service::update(&s, ctx.user.id, ctx.team.id, project, id, input)
+		.await
+		.map_err(Fail::signal("_action_error"))?;
+	Ok(sse::reload())
 }

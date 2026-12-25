@@ -3,7 +3,9 @@
 //! services card re-renders itself every few seconds (the header's poll).
 
 use crate::act;
+use crate::error::Fail;
 use crate::pages::public_link;
+use crate::sse::Events;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use maud::{Markup, html};
@@ -217,8 +219,8 @@ pub(super) async fn restart(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, id, service)): Path<(TeamId, ProjectId, StackId, String)>,
-) -> Response {
-	match podkit_core::stacks::service::restart_service(
+) -> Result<Events, Fail> {
+	podkit_core::stacks::service::restart_service(
 		&s,
 		ctx.user.id,
 		ctx.team.id,
@@ -227,12 +229,9 @@ pub(super) async fn restart(
 		&service,
 	)
 	.await
-	{
-		Ok(_) => sse::redirect(&format!(
-			"{}/deployments",
-			super::stack_url(ctx.team.id, project, id.0)
-		))
-		.into_response(),
-		Err(e) => frame::fail_action(&e),
-	}
+	.map_err(Fail::signal("_action_error"))?;
+	Ok(sse::redirect(&format!(
+		"{}/deployments",
+		super::stack_url(ctx.team.id, project, id.0)
+	)))
 }

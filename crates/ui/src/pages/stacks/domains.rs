@@ -5,11 +5,13 @@
 //! the service's place in the name-sorted list, so one page can hold every row's form.
 
 use crate::act;
+use crate::error::Fail;
 use crate::pages::public_link;
+use crate::sse::Events;
 use std::collections::BTreeMap;
 
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -21,7 +23,7 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::sse;
-use crate::{error, status::status_badge};
+use crate::status::status_badge;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ProjectId, StackId, TeamId};
 use podkit_core::stacks::service;
@@ -140,42 +142,34 @@ pub(super) async fn set(
 	ctx: TeamCtx,
 	Path((_, project, id, name)): Path<(TeamId, ProjectId, StackId, String)>,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let i = index_of(&s, &ctx, project, id, &name).await?;
-		let host = text(&sig, &format!("h{i}"));
-		let port = match text(&sig, &format!("p{i}")).as_str() {
-			"" => None,
-			raw => Some(raw.parse::<u16>().map_err(|_| {
-				podkit_core::error::ServerError::Validation("The port must be a number.".to_owned())
-			})?),
-		};
-		service::set_domain(
-			&s,
-			ctx.user.id,
-			ctx.team.id,
-			project,
-			id,
-			&name,
-			&host,
-			port,
-		)
-		.await
-	}
-	.await;
-	match result {
-		Ok(_) => sse::reload().into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	let i = index_of(&s, &ctx, project, id, &name).await?;
+	let host = text(&sig, &format!("h{i}"));
+	let port = match text(&sig, &format!("p{i}")).as_str() {
+		"" => None,
+		raw => Some(raw.parse::<u16>().map_err(|_| {
+			podkit_core::error::ServerError::Validation("The port must be a number.".to_owned())
+		})?),
+	};
+	service::set_domain(
+		&s,
+		ctx.user.id,
+		ctx.team.id,
+		project,
+		id,
+		&name,
+		&host,
+		port,
+	)
+	.await?;
+	Ok(sse::reload())
 }
 
 pub(super) async fn clear(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, id, name)): Path<(TeamId, ProjectId, StackId, String)>,
-) -> Response {
-	match service::clear_domain(&s, ctx.user.id, ctx.team.id, project, id, &name).await {
-		Ok(_) => sse::reload().into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	service::clear_domain(&s, ctx.user.id, ctx.team.id, project, id, &name).await?;
+	Ok(sse::reload())
 }

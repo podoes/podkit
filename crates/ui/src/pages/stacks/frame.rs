@@ -2,18 +2,19 @@
 //! Deploy, menu), the tab row and the actions of the header.
 
 use crate::act;
+use crate::error::Fail;
 use crate::fmt;
 use crate::layout::crumbs;
+use crate::sse::Events;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use maud::{Markup, html};
-use serde_json::json;
 
 use super::stack_url;
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, BannerKind, LogoSize, MENU_ITEM, MENU_ITEM_DANGER, Priority, Size,
 	TabItem, Tone, Variant, badge, banner, button_class, dropdown_menu, icon, image_logo,
-	menu_link, menu_separator, tabs,
+	menu_link, menu_separator, signal_error, tabs,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -301,7 +302,7 @@ fn header(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> Markup {
 					div data-status-message { (banner(BannerKind::Error, Some("This stack failed."), message, None)) }
 				}
 			}
-			p class="text-sm text-destructive" role="alert" "data-show"="$_action_error" "data-text"="$_action_error" style="display: none" {}
+			(signal_error("_action_error"))
 		}
 	}
 }
@@ -373,36 +374,27 @@ pub(super) fn header_patch(ctx: &TeamCtx, l: &Loaded, tab: Tab) -> sse::Events {
 	sse::patch(&header(ctx, l, tab))
 }
 
-fn action_error(e: &ServerError) -> Response {
-	sse::signals(&json!({ "_action_error": error::message(e) })).into_response()
-}
-
 pub(super) async fn deploy(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
-) -> Response {
-	match service::deploy(&s, ctx.user.id, ctx.team.id, project, id).await {
-		Ok((stack, _)) => sse::redirect(&format!(
-			"{}/deployments",
-			stack_url(ctx.team.id, project, stack.id.0)
-		))
-		.into_response(),
-		Err(e) => action_error(&e),
-	}
+) -> Result<Events, Fail> {
+	let (stack, _) = service::deploy(&s, ctx.user.id, ctx.team.id, project, id)
+		.await
+		.map_err(Fail::signal("_action_error"))?;
+	Ok(sse::redirect(&format!(
+		"{}/deployments",
+		stack_url(ctx.team.id, project, stack.id.0)
+	)))
 }
 
 pub(super) async fn stop(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
-) -> Response {
-	match service::stop(&s, ctx.user.id, ctx.team.id, project, id).await {
-		Ok(_) => sse::reload().into_response(),
-		Err(e) => action_error(&e),
-	}
-}
-
-pub(super) fn fail_action(e: &ServerError) -> Response {
-	action_error(e)
+) -> Result<Events, Fail> {
+	service::stop(&s, ctx.user.id, ctx.team.id, project, id)
+		.await
+		.map_err(Fail::signal("_action_error"))?;
+	Ok(sse::reload())
 }

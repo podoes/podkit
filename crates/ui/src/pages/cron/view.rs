@@ -2,15 +2,16 @@
 //! the run history and the log of the selected run.
 
 use crate::act;
+use crate::error::Fail;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, Query, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
-use serde_json::json;
 
 use super::form::{self, FIELDS, Signals};
 use super::{cron_url, runs, target};
@@ -180,24 +181,15 @@ async fn save(
 	ctx: TeamCtx,
 	Path((_, project, task)): Path<(TeamId, ProjectId, CronTaskId)>,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let current = service::get(&s.db, ctx.user.id, ctx.team.id, project, task).await?;
-		let input = sig.update_input(&current.task)?;
-		service::update(&s.db, ctx.user.id, ctx.team.id, project, task, input).await
-	}
-	.await;
-	match result {
-		Ok(saved) => {
-			let runs = form::upcoming(&saved.schedule, &saved.timezone);
-			sse::patch(&form::hint(&runs, &saved.timezone))
-				.and(sse::signals(&json!({ "_error": "" })))
-				.and(sse::toast("Task saved"))
-				.and(save_bar_saved())
-				.into_response()
-		}
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	let current = service::get(&s.db, ctx.user.id, ctx.team.id, project, task).await?;
+	let input = sig.update_input(&current.task)?;
+	let saved = service::update(&s.db, ctx.user.id, ctx.team.id, project, task, input).await?;
+	let runs = form::upcoming(&saved.schedule, &saved.timezone);
+	Ok(sse::patch(&form::hint(&runs, &saved.timezone))
+		.and(sse::error(""))
+		.and(sse::toast("Task saved"))
+		.and(save_bar_saved()))
 }
 
 async fn set_enabled(
@@ -206,18 +198,18 @@ async fn set_enabled(
 	project: ProjectId,
 	task: CronTaskId,
 	on: bool,
-) -> Response {
-	match service::set_enabled(&s.db, ctx.user.id, ctx.team.id, project, task, on).await {
-		Ok(_) => sse::redirect(&super::task_url(ctx.team.id, project, task)).into_response(),
-		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
-	}
+) -> Result<Events, Fail> {
+	service::set_enabled(&s.db, ctx.user.id, ctx.team.id, project, task, on)
+		.await
+		.map_err(Fail::toast)?;
+	Ok(sse::redirect(&super::task_url(ctx.team.id, project, task)))
 }
 
 async fn pause(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, task)): Path<(TeamId, ProjectId, CronTaskId)>,
-) -> Response {
+) -> Result<Events, Fail> {
 	set_enabled(&s, &ctx, project, task, false).await
 }
 
@@ -225,7 +217,7 @@ async fn resume(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, task)): Path<(TeamId, ProjectId, CronTaskId)>,
-) -> Response {
+) -> Result<Events, Fail> {
 	set_enabled(&s, &ctx, project, task, true).await
 }
 
@@ -233,9 +225,9 @@ async fn delete(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, task)): Path<(TeamId, ProjectId, CronTaskId)>,
-) -> Response {
-	match service::remove(&s, ctx.user.id, ctx.team.id, project, task).await {
-		Ok(_) => sse::redirect(&cron_url(ctx.team.id, project)).into_response(),
-		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
-	}
+) -> Result<Events, Fail> {
+	service::remove(&s, ctx.user.id, ctx.team.id, project, task)
+		.await
+		.map_err(Fail::toast)?;
+	Ok(sse::redirect(&cron_url(ctx.team.id, project)))
 }

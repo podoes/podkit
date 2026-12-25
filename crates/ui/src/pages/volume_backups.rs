@@ -13,10 +13,11 @@
 //! the page names a destination and nothing else about it.
 
 use crate::act;
+use crate::error::Fail;
 use crate::fmt;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::State;
-use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::Render;
@@ -29,7 +30,6 @@ use crate::components::{
 	Variant, button_class, card, card_content, card_section, closer, dialog, dropdown_menu,
 	empty_state, icon, signal_error, table,
 };
-use crate::error;
 use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
 use crate::pages::databases::schedule_hint;
@@ -516,30 +516,21 @@ async fn refreshed(
 	Ok(section(ctx, &route_url(ctx, route), &view))
 }
 
-/// A failure of an action on the page, said above the cards.
-fn note(e: &podkit_core::error::ServerError) -> Response {
-	sse::signals(&json!({ "_vb_note": error::message(e) })).into_response()
-}
-
-async fn back_up(State(s): State<AppState>, ctx: TeamCtx, route: VolRoute) -> Response {
-	let result = async {
+async fn back_up(State(s): State<AppState>, ctx: TeamCtx, route: VolRoute) -> Result<Events, Fail> {
+	let card = async {
 		service::create(&s, ctx.user.id, ctx.team.id, route.project, &route.vol).await?;
 		refreshed(&s, &ctx, &route).await
 	}
-	.await;
-	match result {
-		Ok(card) => sse::patch(&card)
-			.and(sse::signals(&json!({ "_vb_note": "" })))
-			.into_response(),
-		Err(e) => note(&e),
-	}
+	.await
+	.map_err(Fail::signal("_vb_note"))?;
+	Ok(sse::patch(&card).and(sse::signals(&json!({ "_vb_note": "" }))))
 }
 
-async fn poll(State(s): State<AppState>, ctx: TeamCtx, route: VolRoute) -> Response {
-	match refreshed(&s, &ctx, &route).await {
-		Ok(card) => sse::patch(&card).into_response(),
-		Err(e) => note(&e),
-	}
+async fn poll(State(s): State<AppState>, ctx: TeamCtx, route: VolRoute) -> Result<Events, Fail> {
+	let card = refreshed(&s, &ctx, &route)
+		.await
+		.map_err(Fail::signal("_vb_note"))?;
+	Ok(sse::patch(&card))
 }
 
 fn number(value: &Value) -> Option<i64> {
@@ -592,8 +583,8 @@ async fn save_settings(
 	ctx: TeamCtx,
 	route: VolRoute,
 	ReadSignals(sig): ReadSignals<SettingsSignals>,
-) -> Response {
-	let result = async {
+) -> Result<Events, Fail> {
+	let card = async {
 		let input = sig.input()?;
 		service::save_settings(
 			&s,
@@ -606,16 +597,13 @@ async fn save_settings(
 		.await?;
 		refreshed(&s, &ctx, &route).await
 	}
-	.await;
-	match result {
-		Ok(card) => sse::patch(&card)
-			.and(sse::signals(
-				&json!({ "_vb_error": "", "_vb_close": "vb-settings-dialog" }),
-			))
-			.and(sse::toast("Backup settings saved"))
-			.into_response(),
-		Err(e) => sse::signals(&json!({ "_vb_error": error::message(&e) })).into_response(),
-	}
+	.await
+	.map_err(Fail::signal("_vb_error"))?;
+	Ok(sse::patch(&card)
+		.and(sse::signals(
+			&json!({ "_vb_error": "", "_vb_close": "vb-settings-dialog" }),
+		))
+		.and(sse::toast("Backup settings saved")))
 }
 
 async fn schedule_preview(
@@ -623,12 +611,12 @@ async fn schedule_preview(
 	ctx: TeamCtx,
 	route: VolRoute,
 	ReadSignals(sig): ReadSignals<SettingsSignals>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let schedule = sig.vb_schedule.trim();
 	if schedule.is_empty() {
-		return sse::patch(&schedule_hint(None)).into_response();
+		return Ok(sse::patch(&schedule_hint(None)));
 	}
-	match service::preview_schedule(
+	let runs = service::preview_schedule(
 		&s,
 		ctx.user.id,
 		ctx.team.id,
@@ -637,10 +625,8 @@ async fn schedule_preview(
 		schedule,
 	)
 	.await
-	{
-		Ok(runs) => sse::patch(&schedule_hint(Some(&runs))).into_response(),
-		Err(e) => note(&e),
-	}
+	.map_err(Fail::signal("_vb_note"))?;
+	Ok(sse::patch(&schedule_hint(Some(&runs))))
 }
 
 #[derive(Deserialize, Default)]
@@ -660,13 +646,13 @@ async fn restore(
 	ctx: TeamCtx,
 	route: VolRoute,
 	ReadSignals(sig): ReadSignals<RestoreSignals>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let mode = if sig.vb_mode == "new" {
 		RestoreMode::New
 	} else {
 		RestoreMode::Same
 	};
-	let result = async {
+	let card = async {
 		let backup = route.backup()?;
 		service::restore(
 			&s,
@@ -684,20 +670,17 @@ async fn restore(
 		.await?;
 		refreshed(&s, &ctx, &route).await
 	}
-	.await;
-	match result {
-		Ok(card) => sse::patch(&card)
-			.and(sse::signals(&json!({
-				"_vb_error": "", "vb_confirm": "", "vb_new": "", "_vb_close": "vb-restore-dialog",
-			})))
-			.and(sse::toast("Restore queued"))
-			.into_response(),
-		Err(e) => sse::signals(&json!({ "_vb_error": error::message(&e) })).into_response(),
-	}
+	.await
+	.map_err(Fail::signal("_vb_error"))?;
+	Ok(sse::patch(&card)
+		.and(sse::signals(&json!({
+			"_vb_error": "", "vb_confirm": "", "vb_new": "", "_vb_close": "vb-restore-dialog",
+		})))
+		.and(sse::toast("Restore queued")))
 }
 
-async fn remove(State(s): State<AppState>, ctx: TeamCtx, route: VolRoute) -> Response {
-	let result = async {
+async fn remove(State(s): State<AppState>, ctx: TeamCtx, route: VolRoute) -> Result<Events, Fail> {
+	let card = async {
 		let backup = route.backup()?;
 		service::remove(
 			&s,
@@ -710,16 +693,13 @@ async fn remove(State(s): State<AppState>, ctx: TeamCtx, route: VolRoute) -> Res
 		.await?;
 		refreshed(&s, &ctx, &route).await
 	}
-	.await;
-	match result {
-		Ok(card) => sse::patch(&card)
-			.and(sse::signals(
-				&json!({ "_vb_error": "", "_vb_close": "vb-delete-dialog" }),
-			))
-			.and(sse::toast("Backup deleted"))
-			.into_response(),
-		Err(e) => sse::signals(&json!({ "_vb_error": error::message(&e) })).into_response(),
-	}
+	.await
+	.map_err(Fail::signal("_vb_error"))?;
+	Ok(sse::patch(&card)
+		.and(sse::signals(
+			&json!({ "_vb_error": "", "_vb_close": "vb-delete-dialog" }),
+		))
+		.and(sse::toast("Backup deleted")))
 }
 
 /// What the Volumes tab of an application or stack needs to draw its backup cards.

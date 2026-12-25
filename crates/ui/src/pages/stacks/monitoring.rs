@@ -3,8 +3,10 @@
 //! charts alone. `metrics::service::stack` checks the permission and the team.
 
 use crate::components::{RangeQuery, now};
+use crate::error::Fail;
+use crate::sse::Events;
 use axum::extract::{Path, Query, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use maud::Markup;
 
 use super::frame::{self, Tab};
@@ -55,20 +57,16 @@ pub(super) async fn charts(
 	ctx: TeamCtx,
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
 	Query(query): Query<RangeQuery>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let range = query.range();
 	let team = ctx.team.id;
-	let points = metrics_service::stack(&s.db, ctx.user.id, team, project, id, range).await;
-	let extras = load_extras(&s.db, ctx.user.id, team, Target::Stack(project, id), range).await;
-	match (points, extras) {
-		(Ok(points), Ok(extras)) => sse::patch(&resource_monitoring(
-			Flavor::Stack,
-			&points,
-			&extras,
-			range,
-			now(),
-		))
-		.into_response(),
-		(Err(e), _) | (_, Err(e)) => error::action(&e),
-	}
+	let points = metrics_service::stack(&s.db, ctx.user.id, team, project, id, range).await?;
+	let extras = load_extras(&s.db, ctx.user.id, team, Target::Stack(project, id), range).await?;
+	Ok(sse::patch(&resource_monitoring(
+		Flavor::Stack,
+		&points,
+		&extras,
+		range,
+		now(),
+	)))
 }

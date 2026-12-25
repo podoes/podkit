@@ -7,9 +7,11 @@
 //! nothing; a saved registry's own test button never receives the password at all.
 
 use crate::act;
+use crate::error::Fail;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::Render;
@@ -327,11 +329,9 @@ async fn create(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	ReadSignals(sig): ReadSignals<RegistrySignals>,
-) -> Response {
-	match service::create(&s, ctx.user.id, ctx.team.id, sig.input()).await {
-		Ok(_) => sse::redirect(&registries_url(ctx.team.id)).into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	service::create(&s, ctx.user.id, ctx.team.id, sig.input()).await?;
+	Ok(sse::redirect(&registries_url(ctx.team.id)))
 }
 
 /// Tries the typed login and stores nothing. The answer is one line under the form; it never
@@ -340,13 +340,13 @@ async fn test_new(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	ReadSignals(sig): ReadSignals<RegistrySignals>,
-) -> Response {
+) -> Events {
 	let (text, ok) = match service::test_new(&s, ctx.user.id, ctx.team.id, None, sig.input()).await
 	{
 		Ok(outcome) => (outcome.message, outcome.ok),
 		Err(e) => (error::message(&e), false),
 	};
-	sse::signals(&json!({ "_test": text, "_test_ok": ok, "_error": "" })).into_response()
+	sse::signals(&json!({ "_test": text, "_test_ok": ok, "_error": "" }))
 }
 
 /// Tries a saved login from the team's local server and answers on the row.
@@ -354,7 +354,7 @@ async fn test_saved(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, registry)): Path<(TeamId, RegistryId)>,
-) -> Response {
+) -> Events {
 	let outcome = match service::test(&s, ctx.user.id, ctx.team.id, registry, None).await {
 		Ok(outcome) => outcome,
 		Err(e) => LoginOutcome {
@@ -362,7 +362,7 @@ async fn test_saved(
 			message: error::message(&e),
 		},
 	};
-	sse::patch(&test_line(&test_id(registry), Some(&outcome))).into_response()
+	sse::patch(&test_line(&test_id(registry), Some(&outcome)))
 }
 
 #[derive(Deserialize, Default)]
@@ -381,26 +381,25 @@ async fn edit(
 	ctx: TeamCtx,
 	Path((_, registry)): Path<(TeamId, RegistryId)>,
 	ReadSignals(sig): ReadSignals<EditSignals>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let input = UpdateInput {
 		name: sig.name.trim().to_owned(),
 		username: sig.username.trim().to_owned(),
 		password: Some(sig.password).filter(|p| !p.is_empty()),
 	};
-	match service::update(&s, ctx.user.id, ctx.team.id, registry, input).await {
-		Ok(_) => sse::redirect(&registries_url(ctx.team.id)).into_response(),
-		Err(e) => sse::signals(&json!({ "_edit_error": error::message(&e), "ed_password": "" }))
-			.into_response(),
-	}
+	service::update(&s, ctx.user.id, ctx.team.id, registry, input)
+		.await
+		.map_err(Fail::clearing("_edit_error", &["ed_password"]))?;
+	Ok(sse::redirect(&registries_url(ctx.team.id)))
 }
 
 async fn remove(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, registry)): Path<(TeamId, RegistryId)>,
-) -> Response {
-	match service::remove(&s.db, ctx.user.id, ctx.team.id, registry).await {
-		Ok(_) => sse::redirect(&registries_url(ctx.team.id)).into_response(),
-		Err(e) => sse::signals(&json!({ "_delete_error": error::message(&e) })).into_response(),
-	}
+) -> Result<Events, Fail> {
+	service::remove(&s.db, ctx.user.id, ctx.team.id, registry)
+		.await
+		.map_err(Fail::signal("_delete_error"))?;
+	Ok(sse::redirect(&registries_url(ctx.team.id)))
 }

@@ -9,10 +9,12 @@
 //! backup start, so the section's button and its message change without a reload.
 
 use crate::act;
+use crate::error::Fail;
 use crate::fmt;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::Render;
@@ -377,31 +379,23 @@ async fn pitr_restore(
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
 	ReadSignals(sig): ReadSignals<PitrRestoreSignals>,
-) -> Response {
-	let result = async {
-		pitr::restore(
-			&s,
-			ctx.user.id,
-			ctx.team.id,
-			project,
-			database,
-			pitr::RestoreInput {
-				target_time: parse_local(&sig.pitr_time)?,
-				name: sig.pitr_name,
-			},
-		)
-		.await
+) -> Result<Events, Fail> {
+	let copy = async {
+		let input = pitr::RestoreInput {
+			target_time: parse_local(&sig.pitr_time)?,
+			name: sig.pitr_name,
+		};
+		pitr::restore(&s, ctx.user.id, ctx.team.id, project, database, input).await
 	}
-	.await;
-	match result {
-		Ok(copy) => sse::signals(&json!({ "_pitr_error": "", "pitr_time": "", "pitr_name": "" }))
+	.await
+	.map_err(Fail::signal("_pitr_error"))?;
+	Ok(
+		sse::signals(&json!({ "_pitr_error": "", "pitr_time": "", "pitr_name": "" }))
 			.and(sse::toast(
 				"Restore queued. The new database appears when it has replayed the WAL.",
 			))
-			.and(sse::redirect(&database_url(ctx.team.id, project, copy.id)))
-			.into_response(),
-		Err(e) => sse::signals(&json!({ "_pitr_error": error::message(&e) })).into_response(),
-	}
+			.and(sse::redirect(&database_url(ctx.team.id, project, copy.id))),
+	)
 }
 
 // --- dialogs ------------------------------------------------------------------------------
@@ -536,29 +530,18 @@ async fn backups_poll(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
-) -> Response {
-	match refreshed(&s, &ctx, project, database).await {
-		Ok(list) => sse::patch(&list).into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	Ok(sse::patch(&refreshed(&s, &ctx, project, database).await?))
 }
 
 async fn back_up_now(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
-) -> Response {
-	let result = async {
-		backups::create(&s, ctx.user.id, ctx.team.id, project, database).await?;
-		refreshed(&s, &ctx, project, database).await
-	}
-	.await;
-	match result {
-		Ok(list) => sse::patch(&list)
-			.and(sse::signals(&json!({ "_error": "" })))
-			.into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	backups::create(&s, ctx.user.id, ctx.team.id, project, database).await?;
+	let list = refreshed(&s, &ctx, project, database).await?;
+	Ok(sse::patch(&list).and(sse::error("")))
 }
 
 /// Saves the schedule form. The settings are stored exactly as the Overview tab stores them
@@ -570,37 +553,25 @@ async fn save_settings(
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
 	ReadSignals(sig): ReadSignals<SettingsSignals>,
-) -> Response {
-	let result = async {
-		let input = sig.input()?;
-		// A bad cron is the field's problem; say it under the field.
-		let runs = sig
-			.schedule()
-			.map(|schedule| databases::upcoming_runs(schedule, databases::PREVIEW_RUNS));
-		if let Some(Err(_)) = &runs {
-			return Ok(Err(schedule_hint(runs.as_ref())));
-		}
-		let saved =
-			databases::update_settings(&s, ctx.user.id, ctx.team.id, project, database, input)
-				.await?;
-		Ok::<_, ServerError>(Ok((saved, runs)))
+) -> Result<Events, Fail> {
+	let input = sig.input()?;
+	// A bad cron is the field's problem; say it under the field.
+	let runs = sig
+		.schedule()
+		.map(|schedule| databases::upcoming_runs(schedule, databases::PREVIEW_RUNS));
+	if let Some(Err(_)) = &runs {
+		return Ok(sse::patch(&schedule_hint(runs.as_ref())).and(sse::error("")));
 	}
-	.await;
-	match result {
-		Ok(Err(hint)) => sse::patch(&hint)
-			.and(sse::signals(&json!({ "_error": "" })))
-			.into_response(),
-		Ok(Ok(((updated, true), _))) => reloaded(&ctx, &updated),
-		Ok(Ok(((_, false), runs))) => match refreshed(&s, &ctx, project, database).await {
-			Ok(history) => sse::patch(&schedule_hint(runs.as_ref()))
-				.and(sse::patch(&history))
-				.and(sse::signals(&json!({ "_error": "" })))
-				.and(sse::toast("Schedule saved"))
-				.into_response(),
-			Err(e) => error::action(&e),
-		},
-		Err(e) => error::action(&e),
+	let (updated, recreated) =
+		databases::update_settings(&s, ctx.user.id, ctx.team.id, project, database, input).await?;
+	if recreated {
+		return Ok(reloaded(&ctx, &updated));
 	}
+	let history = refreshed(&s, &ctx, project, database).await?;
+	Ok(sse::patch(&schedule_hint(runs.as_ref()))
+		.and(sse::patch(&history))
+		.and(sse::error(""))
+		.and(sse::toast("Schedule saved")))
 }
 
 #[derive(Deserialize, Default)]
@@ -614,8 +585,8 @@ async fn restore(
 	ctx: TeamCtx,
 	Path((_, project, database, backup)): Path<(TeamId, ProjectId, DatabaseId, BackupId)>,
 	ReadSignals(sig): ReadSignals<RestoreSignals>,
-) -> Response {
-	let result = backups::restore_confirmed(
+) -> Result<Events, Fail> {
+	backups::restore_confirmed(
 		&s,
 		ctx.user.id,
 		ctx.team.id,
@@ -624,36 +595,30 @@ async fn restore(
 		backup,
 		&sig.confirm,
 	)
-	.await;
-	match result {
-		Ok(_) => sse::signals(&json!({
-			"_dialog_error": "", "restore_id": "", "confirm": "", "_close": "restore-dialog",
-		}))
-		.and(sse::toast(
-			"Restore queued. The database is overwritten when it runs.",
-		))
-		.into_response(),
-		Err(e) => sse::signals(&json!({ "_dialog_error": error::message(&e) })).into_response(),
-	}
+	.await
+	.map_err(Fail::signal("_dialog_error"))?;
+	Ok(sse::signals(&json!({
+		"_dialog_error": "", "restore_id": "", "confirm": "", "_close": "restore-dialog",
+	}))
+	.and(sse::toast(
+		"Restore queued. The database is overwritten when it runs.",
+	)))
 }
 
 async fn remove_backup(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, database, backup)): Path<(TeamId, ProjectId, DatabaseId, BackupId)>,
-) -> Response {
-	let result = async {
+) -> Result<Events, Fail> {
+	let list = async {
 		backups::remove(&s, ctx.user.id, ctx.team.id, project, database, backup).await?;
 		refreshed(&s, &ctx, project, database).await
 	}
-	.await;
-	match result {
-		Ok(list) => sse::patch(&list)
-			.and(sse::signals(&json!({
-				"_dialog_error": "", "backup_id": "", "_close": "delete-backup-dialog",
-			})))
-			.and(sse::toast("Backup deleted"))
-			.into_response(),
-		Err(e) => sse::signals(&json!({ "_dialog_error": error::message(&e) })).into_response(),
-	}
+	.await
+	.map_err(Fail::signal("_dialog_error"))?;
+	Ok(sse::patch(&list)
+		.and(sse::signals(&json!({
+			"_dialog_error": "", "backup_id": "", "_close": "delete-backup-dialog",
+		})))
+		.and(sse::toast("Backup deleted")))
 }
