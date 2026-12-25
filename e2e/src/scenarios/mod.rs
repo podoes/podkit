@@ -35,6 +35,7 @@ mod sleep;
 mod templates;
 mod tls;
 mod trusted_proxies;
+mod up;
 mod upgrade;
 mod upgrade_faults;
 mod volumes;
@@ -118,6 +119,8 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	),
 	("mcp.stdio", scenario!(mcp::stdio_lists_projects)),
 	("cli.daily.live", scenario!(cli_daily::live)),
+	("up.deploy.live", scenario!(up::live)),
+	("up.unsafe.refused", scenario!(up::refused)),
 	("builds.remote", scenario!(builds::remote)),
 	("egress.limit.live", scenario!(egress::limit_live)),
 	("buckets.live", scenario!(buckets::live)),

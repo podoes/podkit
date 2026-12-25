@@ -398,7 +398,7 @@ pub async fn app_view(
 		strategy: application.build_strategy,
 		dockerfile_path: application.dockerfile_path,
 		static_site: super::static_settings(&s.db, application.id).await?,
-		git: application.source_kind == crate::applications::SourceKind::Git,
+		git: application.source_kind != crate::applications::SourceKind::Image,
 		team_server: team_settings.build_server_id,
 		servers,
 	})

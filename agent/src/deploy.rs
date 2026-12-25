@@ -205,7 +205,9 @@ async fn execute(
 	let podman = ctx.podman();
 
 	let (image, commit_sha) = match &spec.source {
-		Source::Git { .. } => build_from_git(ctx, &podman, spec, tx).await?,
+		Source::Git { .. } | Source::Upload { .. } => {
+			build_from_code(ctx, &podman, spec, tx).await?
+		}
 		Source::Image {
 			reference,
 			pull,
@@ -418,7 +420,7 @@ async fn execute(
 		sync_ingress_networks(&podman).await;
 	}
 
-	if matches!(spec.source, Source::Git { .. }) {
+	if matches!(spec.source, Source::Git { .. } | Source::Upload { .. }) {
 		prune_images(&podman, service).await;
 	}
 
@@ -631,7 +633,7 @@ async fn rollout(
 	)
 	.await;
 	cleanup.disarm();
-	if matches!(spec.source, Source::Git { .. }) {
+	if matches!(spec.source, Source::Git { .. } | Source::Upload { .. }) {
 		prune_images(&podman, &spec.service).await;
 	}
 	Ok(Event::Deployed {
@@ -1274,49 +1276,66 @@ fn container_spec(
 	}
 }
 
-/// Clones, builds, and returns the image tag and commit sha.
-async fn build_from_git(
+/// Where the code of a build comes from.
+pub(crate) enum Code<'a> {
+	/// `repo_url` at `git_ref`, or exactly `commit`.
+	Git {
+		repo_url: &'a str,
+		git_ref: &'a str,
+		commit: Option<&'a str>,
+		auth: &'a proto::GitAuth,
+	},
+	/// The staged archive of `podkit up`, named by its SHA-256.
+	Upload { path: &'a str, sha256: &'a str },
+}
+
+/// Fetches and builds a git or upload source; returns the image tag and, for git, the commit.
+async fn build_from_code(
 	ctx: &Ctx,
 	podman: &Podman,
 	spec: &DeploySpec,
 	tx: &mpsc::Sender<Event>,
 ) -> Result<(String, Option<String>), String> {
-	let Source::Git {
-		repo_url,
-		git_ref,
-		commit,
-		auth,
-		build,
-		options,
-	} = &spec.source
-	else {
-		return Err("not a git source".to_string());
+	let (code, build, options) = match &spec.source {
+		Source::Git {
+			repo_url,
+			git_ref,
+			commit,
+			auth,
+			build,
+			options,
+		} => (
+			Code::Git {
+				repo_url,
+				git_ref,
+				commit: commit.as_deref(),
+				auth,
+			},
+			build,
+			options,
+		),
+		Source::Upload {
+			path,
+			sha256,
+			build,
+			options,
+		} => (Code::Upload { path, sha256 }, build, options),
+		Source::Image { .. } => return Err("not a source to build".to_string()),
 	};
-	let (tag, commit_sha) = build_git_image(
-		ctx,
-		podman,
-		&spec.service,
-		(repo_url, git_ref, commit.as_deref(), auth, build),
-		options,
-		tx,
-	)
-	.await?;
-	Ok((tag, Some(commit_sha)))
+	let git = matches!(code, Code::Git { .. });
+	let (tag, commit_sha) =
+		build_image_from(ctx, podman, &spec.service, (code, build), options, tx).await?;
+	Ok((tag, git.then_some(commit_sha)))
 }
 
-/// Clones `repo_url` at `git_ref` and builds it into `podkit-<service>:<short sha>`; returns
-/// the tag and the commit. Shared by a deploy and by a build on a build server.
-pub(crate) async fn build_git_image(
+/// Fetches `code` and builds it into `podkit-<service>:<short revision>`; returns the tag and
+/// the revision (the commit, or the archive's SHA-256). Shared by a deploy and by a build on a
+/// build server.
+pub(crate) async fn build_image_from(
 	ctx: &Ctx,
 	podman: &Podman,
 	service: &str,
-	(repo_url, git_ref, commit, auth, build): (
-		&str,
-		&str,
-		Option<&str>,
-		&proto::GitAuth,
-		&proto::Build,
-	),
+	(code, build): (Code<'_>, &proto::Build),
 	options: &proto::BuildOptions,
 	tx: &mpsc::Sender<Event>,
 ) -> Result<(String, String), String> {
@@ -1326,20 +1345,35 @@ pub(crate) async fn build_git_image(
 		.map_err(|e| format!("cannot create workspace in {}: {e}", work_root.display()))?;
 
 	phase(tx, Phase::Cloning).await?;
-	log(tx, Stream::System, format!("cloning {git_ref}")).await?;
-	let prepared = source::prepare(
-		work.path(),
-		&ctx.data_dir,
-		repo_url,
-		(git_ref, commit),
-		auth,
-		build,
-		options.private_git_allowed(),
-	)
-	.await
+	let prepared = match code {
+		Code::Git {
+			repo_url,
+			git_ref,
+			commit,
+			auth,
+		} => {
+			log(tx, Stream::System, format!("cloning {git_ref}")).await?;
+			source::prepare(
+				work.path(),
+				&ctx.data_dir,
+				repo_url,
+				(git_ref, commit),
+				auth,
+				build,
+				options.private_git_allowed(),
+			)
+			.await
+		}
+		Code::Upload { path, sha256 } => {
+			log(tx, Stream::System, "unpacking the uploaded archive").await?;
+			let archive = crate::bundle::staged(ctx, path)?;
+			crate::bundle::touch(&archive);
+			source::prepare_upload(work.path(), &archive, sha256, build).await
+		}
+	}
 	.map_err(|e| e.to_string())?;
 	let short = &prepared.commit_sha[..prepared.commit_sha.len().min(12)];
-	log(tx, Stream::System, format!("checked out {short}")).await?;
+	log(tx, Stream::System, format!("source {short}")).await?;
 
 	phase(tx, Phase::Building).await?;
 	let tag = format!("podkit-{service}:{short}");

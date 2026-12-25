@@ -110,6 +110,9 @@ pub struct CreateApplicationRequest {
 	/// `owner/name` at the provider.
 	#[serde(default)]
 	pub git_repo: String,
+	/// Make an application that `podkit up` deploys: no `repo_url` and no `image`.
+	#[serde(default)]
+	pub upload: bool,
 }
 
 /// Same shape as `CreateApplicationRequest` minus `server_id` (moving an
@@ -288,11 +291,12 @@ pub async fn create(
 			environment_id: body.environment_id,
 			git_provider_id: body.git_provider_id,
 			git_repo: body.git_repo,
+			upload: body.upload,
 		},
 	)
 	.await?;
 	let mut response = ApplicationResponse::from(&created.app);
-	response.webhook_secret = Some(created.webhook_secret);
+	response.webhook_secret = created.webhook_secret;
 	response.notice = created.notice;
 	Ok(Json(response))
 }
@@ -347,6 +351,7 @@ pub async fn update(
 			environment_id: None,
 			git_provider_id: None,
 			git_repo: String::new(),
+			upload: false,
 		},
 	)
 	.await?;

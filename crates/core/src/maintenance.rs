@@ -53,6 +53,7 @@ pub(crate) async fn tick(state: &AppState) {
 	crate::scanning::queue_daily_rescans(state).await;
 	crate::notifications::maintain(&state.db).await;
 	crate::cron::scheduler::purge(state).await;
+	crate::uploads::store::sweep(state).await;
 	crate::uptime::maintain(&state.db).await;
 	crate::members::invites::purge(&state.db).await;
 	crate::previews::service::sweep(state).await;

@@ -250,6 +250,11 @@ pub async fn used(
 				UNION ALL
 				SELECT u.bytes FROM database_upgrades u JOIN res r ON r.kind = 'database' AND r.rid = u.database_id
 				WHERE u.kept_until IS NOT NULL OR u.phase IN ('swapped', 'rolling_back')
+				UNION ALL
+				SELECT k.size_bytes FROM (
+					SELECT DISTINCT u.sha256, u.size_bytes FROM app_uploads u
+					JOIN res r ON r.kind = 'application' AND r.rid = u.application_id
+				) k
 			) x"
 		}
 		QuotaKind::ModelTokens => {
@@ -260,7 +265,7 @@ pub async fn used(
 			FROM deployments d
 			JOIN applications a ON a.id = d.application_id
 			JOIN projects p ON p.id = a.project_id
-			WHERE p.team_id = $1 AND a.source_kind = 'git' AND d.finished_at IS NOT NULL AND d.started_at >= $2"
+			WHERE p.team_id = $1 AND a.source_kind IN ('git', 'upload') AND d.finished_at IS NOT NULL AND d.started_at >= $2"
 		}
 	};
 	let query = sqlx::query_scalar::<_, i64>(sql).bind(team);
@@ -636,7 +641,7 @@ pub async fn check_builds(s: &AppState, app: &crate::applications::Application) 
 		"SELECT COUNT(*) FROM deployments d
 		JOIN applications a ON a.id = d.application_id
 		JOIN projects p ON p.id = a.project_id
-		WHERE p.team_id = $1 AND a.source_kind = 'git' AND d.status IN ('queued', 'building')",
+		WHERE p.team_id = $1 AND a.source_kind IN ('git', 'upload') AND d.status IN ('queued', 'building')",
 	)
 	.bind(team.0)
 	.fetch_one(&s.db)

@@ -307,8 +307,13 @@ fn entry(
 	label: &'static str,
 	icon: &'static str,
 ) -> Option<NavItem> {
-	let git_only = matches!(tab, Tab::Git | Tab::Build | Tab::Previews);
-	if !tab.allowed(ctx) || (git_only && app.source_kind != SourceKind::Git) {
+	let hidden = match tab {
+		Tab::Git | Tab::Previews => app.source_kind != SourceKind::Git,
+		Tab::Build => app.source_kind == SourceKind::Image,
+		Tab::Webhooks => app.source_kind == SourceKind::Upload,
+		_ => false,
+	};
+	if !tab.allowed(ctx) || hidden {
 		return None;
 	}
 	let base = app_url(ctx.team.id, app.project_id, app.id);
@@ -328,6 +333,7 @@ fn switcher(ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 	let source = match app.source_kind {
 		SourceKind::Git => "git-branch",
 		SourceKind::Image => "package",
+		SourceKind::Upload => "upload",
 	};
 	let trigger = html! {
 		span class="ui-side-tile" aria-hidden="true" { (icon(source)) }

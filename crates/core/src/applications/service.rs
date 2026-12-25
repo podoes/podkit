@@ -25,6 +25,7 @@ use crate::registries;
 use crate::servers::Server;
 use crate::ssh_keys::service::{self as ssh_key_service, KeyChoice};
 use crate::state::AppState;
+use crate::uploads::store::Upload;
 use crate::{db, environments, scope, servers, validate, volumes};
 
 const MAX_NAME_LEN: usize = 60;
@@ -68,6 +69,8 @@ pub struct ApplicationView {
 	pub registry_id: Option<RegistryId>,
 	/// Status of the newest deployment. Filled in by [`get`] only.
 	pub latest: Option<DeploymentStatus>,
+	/// The newest archive `podkit up` sent. Filled in by [`get`] only.
+	pub upload: Option<Upload>,
 }
 
 impl ApplicationView {
@@ -102,6 +105,7 @@ impl ApplicationView {
 			git_provider_id: app.git_provider_id,
 			git_repo: app.git_repo.clone(),
 			latest,
+			upload: None,
 		}
 	}
 }
@@ -143,12 +147,15 @@ pub struct AppInput {
 	pub git_provider_id: Option<GitProviderId>,
 	/// `owner/name` at the provider.
 	pub git_repo: String,
+	/// The source is what `podkit up` sends: no repository, image or credential.
+	pub upload: bool,
 }
 
 /// A freshly created application and the only copy of its webhook secret.
 pub struct Created {
 	pub app: ApplicationView,
-	pub webhook_secret: String,
+	/// `None` for an application that has no webhook.
+	pub webhook_secret: Option<String>,
 	/// Set when the push webhook of a provider application is not in place: why, and what to do.
 	pub notice: Option<String>,
 }
@@ -163,6 +170,7 @@ enum ResolvedSource {
 		/// `(username, password)` when both were given.
 		registry: Option<(String, String)>,
 	},
+	Upload,
 }
 
 impl ResolvedSource {
@@ -170,6 +178,7 @@ impl ResolvedSource {
 		match self {
 			Self::Git { .. } => SourceKind::Git,
 			Self::Image { .. } => SourceKind::Image,
+			Self::Upload => SourceKind::Upload,
 		}
 	}
 }
@@ -194,7 +203,8 @@ impl AppInput {
 /// The source of an application that clones through a provider: the provider supplies the
 /// URL and the credential, so none may be given as well.
 fn provider_source(body: &AppInput, repo_url: String) -> AppResult<ResolvedSource> {
-	if body.has_key()
+	if body.upload
+		|| body.has_key()
 		|| given(body.git_token.as_deref()).is_some()
 		|| given(body.image.as_deref()).is_some()
 		|| given(body.registry_username.as_deref()).is_some()
@@ -217,10 +227,40 @@ fn given(v: Option<&str>) -> Option<&str> {
 	v.map(str::trim).filter(|v| !v.is_empty())
 }
 
+/// The source of an application `podkit up` sends: nothing else may be given.
+fn upload_source(body: &AppInput) -> AppResult<ResolvedSource> {
+	if body.has_key()
+		|| !body.repo_url.is_empty()
+		|| given(body.git_token.as_deref()).is_some()
+		|| given(body.image.as_deref()).is_some()
+		|| given(body.registry_username.as_deref()).is_some()
+		|| given(body.registry_password.as_deref()).is_some()
+	{
+		return Err(ServerError::Validation(
+			"An application deployed with `podkit up` takes no repository, image, key, token or login."
+				.to_owned(),
+		));
+	}
+	if !validate::rel_path(&body.dockerfile_path) {
+		return Err(ServerError::Validation(
+			"invalid dockerfile_path".to_string(),
+		));
+	}
+	Ok(ResolvedSource::Upload)
+}
+
 /// Picks and validates the source: exactly one of `repo_url` and `image`,
 /// the same one the application already has on update, with only the
 /// credentials that fit it.
 fn resolve_source(body: &AppInput, existing: Option<SourceKind>) -> AppResult<ResolvedSource> {
+	if body.upload || existing == Some(SourceKind::Upload) {
+		if existing.is_some_and(|kind| kind != SourceKind::Upload) {
+			return Err(ServerError::Validation(
+				"an application's source type cannot be changed".to_string(),
+			));
+		}
+		return upload_source(body);
+	}
 	let repo_url = body.repo_url.as_str();
 	let image = given(body.image.as_deref());
 	let resolved = match (repo_url.is_empty(), image) {
@@ -397,6 +437,7 @@ fn split_source(
 ) -> AppResult<(Option<String>, Option<String>, Option<Vec<u8>>)> {
 	match source {
 		ResolvedSource::Git { repo_url } => Ok((Some(repo_url), None, None)),
+		ResolvedSource::Upload => Ok((None, None, None)),
 		ResolvedSource::Image { image, registry } => {
 			let sealed = registry
 				.map(|(username, password)| {
@@ -537,6 +578,7 @@ pub async fn create(
 		None => None,
 	};
 	let git_token = seal(s, body.git_token.as_deref(), "git token")?;
+	let source_kind = source.kind();
 	let (repo_url, image, registry_auth) = split_source(s, source)?;
 	let registry = choose_registry(&s.db, team, &body, image.as_deref(), None).await?;
 
@@ -559,11 +601,7 @@ pub async fn create(
 				server_id: server.id,
 				name: body.name.trim().to_owned(),
 				slug: body.slug,
-				source_kind: if image.is_some() {
-					SourceKind::Image
-				} else {
-					SourceKind::Git
-				},
+				source_kind,
 				repo_url,
 				image,
 				registry_auth,
@@ -577,7 +615,7 @@ pub async fn create(
 				build_strategy: BuildStrategy::parse(&body.build_strategy),
 				dockerfile_path: body.dockerfile_path,
 				container_port: body.container_port,
-				webhook_secret: Some(webhook_secret),
+				webhook_secret: (source_kind != SourceKind::Upload).then_some(webhook_secret),
 				memory_limit_mb: body.memory_limit_mb,
 				cpu_limit: cpu_to_f32(body.cpu_limit),
 				git_provider_id: provider.as_ref().map(|p| p.provider),
@@ -635,7 +673,7 @@ pub async fn create(
 	.await;
 	Ok(Created {
 		app: ApplicationView::new(&app, &server, None),
-		webhook_secret: webhook_secret_plain,
+		webhook_secret: (app.webhook_secret.is_some()).then_some(webhook_secret_plain),
 		notice,
 	})
 }
@@ -683,7 +721,11 @@ pub async fn get(
 		.await?
 		.first()
 		.map(|d| d.status);
-	Ok(ApplicationView::new(&app, &server, latest))
+	let mut view = ApplicationView::new(&app, &server, latest);
+	if app.source_kind == SourceKind::Upload {
+		view.upload = crate::uploads::store::latest(db, app.id).await?;
+	}
+	Ok(view)
 }
 
 /// Updates an application's configuration (everything set at creation
@@ -880,6 +922,11 @@ pub async fn rotate_webhook_secret(
 ) -> AppResult<String> {
 	authorize(&s.db, user, team, Action::Update, Resource::Application).await?;
 	let app = scope::application(&s.db, team, project, id).await?;
+	if app.source_kind == SourceKind::Upload {
+		return Err(ServerError::Validation(
+			"An application deployed with `podkit up` has no webhook.".to_owned(),
+		));
+	}
 	let plain = crypto::generate_token(24);
 	let sealed = s
 		.secrets

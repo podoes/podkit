@@ -22,6 +22,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
 	("apps", "--team --project --json"),
 	("status", "--team --project --json"),
 	(
+		"up",
+		"--project --team --dir --server --port --build --include-env --include-git --wait --settle --timeout --json",
+	),
+	(
 		"deploy",
 		"--wait --settle --timeout --team --project --json",
 	),

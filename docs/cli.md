@@ -66,6 +66,29 @@ podkit sandbox create --template python
 podkit completion bash|zsh|fish
 ```
 
+```sh
+podkit up [app] [--project chiko-web] [--wait]   # send this directory and deploy it
+```
+
+### up
+
+`up` deploys a directory with no git repository. It packs the directory as a `tar.gz`, sends it (`POST …/applications/{id}/uploads`), and the server builds it like any other source: the health gate, rollback, the image scan and the pre-deploy command work the same. The first time it creates the application (named after the directory unless you give a name): `--project` picks the project, `--server`, `--port` (default 3000) and `--build` (default: `dockerfile` when there is a Dockerfile, else `nixpacks`) set it up. It says how many files and bytes it sends.
+
+- `.gitignore` files (nested, with `!` negations) and `.dockerignore` or `.containerignore` are honoured. `.git` and `.env` files are not sent unless you pass `--include-git` or `--include-env`. Set secrets with `podkit env set`.
+- A token needs `deploy` to upload. Creating the application needs what creating any application needs.
+- An uploaded application has no webhook, no auto-deploy, no auto-update and no previews.
+- The archive is at most 200 MB compressed (an instance administrator changes this under Settings → Registration → Uploads), unpacks to at most 1 GB and holds at most 100,000 files. A link that leads out of the directory, an absolute or `..` path, a device or a setuid file makes the build fail.
+- A team may upload 30 times an hour, two at once. Uploaded bytes count against the disk quota and builds against the build minutes.
+- There is no git host to check, so `allowed_git_hosts` does not apply to uploads.
+
+#### Where the archive is kept
+
+podkit keeps the archive in its data directory (`DATA_DIR/uploads`), for the last 5 deployments of the application. A redeploy, a rebuild on a build server, a server move and a failover read it from there; a rollback runs the kept image and needs no archive. The control plane never unpacks it: the agent that builds it does.
+
+The control-plane backup does not include the archives. After restoring one, run `podkit up` again before a redeploy.
+
+A project bundle and a `podkit.toml` export carry an uploaded application (`upload = true`) but not its code: run `podkit up` for it after the import.
+
 ### deploy --wait
 
 `deploy` queues a deploy of the application's configured branch or image (`POST …/deployments`); the API has no per-deploy ref or commit, so change the branch in the application's settings to deploy another one. With `--wait` it follows the build log over SSE (`GET …/deployments/{id}/build-logs`), then asks for the deployment's status:

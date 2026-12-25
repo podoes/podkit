@@ -142,6 +142,18 @@ run = ["bin/podkit-e2e", "scenario", "cli.daily.live"]
 timeout_secs = 1500
 
 [[scenario]]
+id = "up.deploy.live"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "up.deploy.live"]
+timeout_secs = 1800
+
+[[scenario]]
+id = "up.unsafe.refused"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "up.unsafe.refused"]
+timeout_secs = 900
+
+[[scenario]]
 id = "sandboxes.live"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "sandboxes.live"]
@@ -444,6 +456,16 @@ paths = ["cli/src/**", "crates/core/src/terminal/**", "agent/src/terminal.rs", "
 scenarios = ["cli.daily.live"]
 unproven = [
 	{ what = "an interactive terminal from the command line: raw mode, window resize and restoring the terminal after a signal or a panic", issue = 463, blocks_release = false },
+]
+
+[[feature]]
+id = "up"
+title = "Deploy a local directory with podkit up, with no git repository"
+doc = "docs/cli.md"
+paths = ["crates/core/src/uploads/**", "agent/src/upload.rs", "crates/proto/src/upload.rs", "cli/src/up.rs"]
+scenarios = ["up.deploy.live", "up.unsafe.refused"]
+unproven = [
+	{ what = "an uploaded directory built on a build server, moved to another server or failed over: each sends the kept archive to the new server", issue = 464, blocks_release = false },
 ]
 
 [[feature]]

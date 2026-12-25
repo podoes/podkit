@@ -21,6 +21,7 @@ pub mod import;
 pub mod sandbox;
 pub mod session;
 pub mod sse;
+pub mod up;
 
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};

@@ -5,6 +5,9 @@ Podman. This page says what is kept between builds, where a build can run, and w
 Everything is optional: with nothing configured an application builds on the server it runs on,
 reuses layers, has no caps, and the cache is kept under 10 GB.
 
+A directory sent with [`podkit up`](cli.md#up) is built the same way: the agent unpacks the archive
+where a clone would be.
+
 ## Build strategies
 
 App → Build → "Build strategy". The strategy applies from the next deploy.

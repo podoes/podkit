@@ -145,6 +145,8 @@ impl AppSignals {
 				return Err(ServerError::Validation("Image is required.".to_owned()));
 			}
 			(String::new(), Some(self.image.trim().to_owned()))
+		} else if existing == Some(SourceKind::Upload) {
+			(String::new(), None)
 		} else if provider {
 			if self.git_repo.trim().is_empty() {
 				return Err(ServerError::Validation(
@@ -201,6 +203,7 @@ impl AppSignals {
 			} else {
 				String::new()
 			},
+			upload: existing == Some(SourceKind::Upload),
 		})
 	}
 }

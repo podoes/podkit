@@ -76,6 +76,7 @@ pub fn source_of(application: &Application) -> String {
 			application.repo_url.as_deref().unwrap_or_default(),
 			application.git_ref
 		),
+		SourceKind::Upload => "an uploaded directory".to_owned(),
 	}
 }
 

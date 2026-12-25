@@ -11,7 +11,7 @@ use outbound::GitHosts;
 use proto::{Build, GitAuth};
 use tokio::process::Command;
 
-use crate::{nixpacks, static_site};
+use crate::{nixpacks, static_site, upload};
 
 /// Largest build context the agent accepts.
 pub const MAX_CONTEXT_BYTES: u64 = 1 << 30;
@@ -127,8 +127,36 @@ pub async fn prepare_with(
 	)
 	.await?;
 	let commit_sha = resolve_head(&src, step_timeout).await?;
+	let dockerfile = build_file(&src, build, &format!("cloned repo at {git_ref}")).await?;
+	tokio::fs::remove_dir_all(src.join(".git")).await?;
+	package(work, src, commit_sha, dockerfile, build).await
+}
 
-	let dockerfile = match build {
+/// [`prepare`] for the archive of `podkit up`: unpacks it into `<work>/src` with the limits of
+/// [`upload::Limits`] and packages it like a clone. `sha256` is what names the image.
+///
+/// # Errors
+/// The archive is refused ([`upload::Refused`]), or as [`prepare`].
+pub async fn prepare_upload(
+	work: &Path,
+	archive: &Path,
+	sha256: &str,
+	build: &Build,
+) -> Result<Prepared, SourceError> {
+	let src = work.join("src");
+	let (from, to) = (archive.to_owned(), src.clone());
+	tokio::task::spawn_blocking(move || upload::unpack(&from, &to, upload::Limits::default()))
+		.await
+		.map_err(|e| SourceError::Failed(format!("unpack task failed: {e}")))?
+		.map_err(|e| SourceError::Failed(e.to_string()))?;
+	let dockerfile = build_file(&src, build, "the uploaded directory").await?;
+	package(work, src, sha256.to_owned(), dockerfile, build).await
+}
+
+/// The Dockerfile `build` uses in `src`, generating it where the strategy does. `from` says
+/// where `src` came from, for a message.
+async fn build_file(src: &Path, build: &Build, from: &str) -> Result<String, SourceError> {
+	Ok(match build {
 		Build::Dockerfile { path } => {
 			if !rel_path(path) {
 				return Err(SourceError::Failed(format!(
@@ -136,16 +164,14 @@ pub async fn prepare_with(
 				)));
 			}
 			if !src.join(path).is_file() {
-				return Err(SourceError::Failed(format!(
-					"{path} not found in cloned repo at {git_ref}"
-				)));
+				return Err(SourceError::Failed(format!("{path} not found in {from}")));
 			}
 			path.clone()
 		}
 		Build::Nixpacks => {
 			// Whatever the repository keeps at the output path is replaced, not written through.
 			remove_entry(&src.join(".nixpacks")).await?;
-			nixpacks::generate_plan(&src)
+			nixpacks::generate_plan(src)
 				.await
 				.map_err(SourceError::Failed)?;
 			if !src.join(nixpacks::GENERATED_DOCKERFILE_PATH).is_file() {
@@ -156,13 +182,20 @@ pub async fn prepare_with(
 			nixpacks::GENERATED_DOCKERFILE_PATH.to_string()
 		}
 		Build::Railpack => String::new(),
-		Build::Static(site) => static_site::write_context(&src, site)
+		Build::Static(site) => static_site::write_context(src, site)
 			.await
 			.map_err(SourceError::Failed)?,
-	};
+	})
+}
 
-	tokio::fs::remove_dir_all(src.join(".git")).await?;
-
+/// Tars `src` as the build context; a Railpack build reads the tree itself.
+async fn package(
+	work: &Path,
+	src: PathBuf,
+	commit_sha: String,
+	dockerfile: String,
+	build: &Build,
+) -> Result<Prepared, SourceError> {
 	let context_tar = work.join("context.tar");
 	let railpack = matches!(build, Build::Railpack);
 	if railpack {
@@ -175,7 +208,7 @@ pub async fn prepare_with(
 		};
 		if size > MAX_CONTEXT_BYTES {
 			return Err(SourceError::Failed(format!(
-				"the repository is larger than {} MB",
+				"the source is larger than {} MB",
 				MAX_CONTEXT_BYTES >> 20
 			)));
 		}
