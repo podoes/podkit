@@ -46,6 +46,10 @@ impl Container {
 			args.extend(["-e", e]);
 		}
 		args.push(image);
+		if tag == "mysql" {
+			let engine = crate::databases::engines::spec(proto::Engine::Mysql);
+			args.extend(engine.command.unwrap());
+		}
 		if tag == "other" {
 			// A database server that is not podkit's: no label.
 			let at = args.iter().position(|a| *a == "--label").unwrap();

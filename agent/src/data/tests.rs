@@ -69,6 +69,9 @@ impl Box {
 			args.extend(["-e", e]);
 		}
 		args.push(image);
+		if tag == "mysql" {
+			args.extend(["mysqld", "--socket=/var/run/mysqld/mysqld.sock"]);
+		}
 		let out = podman(&socket, &args);
 		assert!(
 			out.status.success(),
