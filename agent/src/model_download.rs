@@ -26,6 +26,7 @@ use tokio::sync::mpsc;
 use tracing::warn;
 
 use crate::Ctx;
+use crate::deploy::emit;
 use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman, PodmanError};
 
@@ -186,12 +187,6 @@ fn failure_message(code: i64, tail: &VecDeque<String>) -> String {
 	} else {
 		format!("hf download exited with code {code}: {text}")
 	}
-}
-
-async fn emit(tx: &mpsc::Sender<Event>, event: Event) -> Result<(), String> {
-	tx.send(event)
-		.await
-		.map_err(|_| "client disconnected".to_owned())
 }
 
 /// Size in bytes of everything under the mount, via `du` inside the container.

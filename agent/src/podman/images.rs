@@ -160,6 +160,26 @@ impl Podman {
 		self.pull_image_as(reference, None)
 	}
 
+	/// Pulls `image` unless this server has it, for a job that says nothing while it pulls.
+	///
+	/// # Errors
+	/// A message saying whether the check or the pull failed.
+	pub(crate) async fn pull_if_missing(&self, image: &str) -> Result<(), String> {
+		if self
+			.inspect_image(image)
+			.await
+			.map_err(|e| format!("image check failed: {e}"))?
+			.is_some()
+		{
+			return Ok(());
+		}
+		let mut pull = std::pin::pin!(self.pull_image(image));
+		while let Some(item) = pull.next().await {
+			item.map_err(|e| format!("image pull failed: {e}"))?;
+		}
+		Ok(())
+	}
+
 	/// [`Self::pull_image`] with registry credentials, for private images.
 	pub fn pull_image_as(
 		&self,

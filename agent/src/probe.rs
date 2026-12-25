@@ -134,17 +134,7 @@ pub async fn run(podman: &Podman, req: &ProbeRequest) -> Result<ProbeResponse, S
 		});
 	}
 
-	if podman
-		.inspect_image(IMAGE)
-		.await
-		.map_err(|e| format!("image check failed: {e}"))?
-		.is_none()
-	{
-		let mut pull = std::pin::pin!(podman.pull_image(IMAGE));
-		while let Some(item) = pull.next().await {
-			item.map_err(|e| format!("image pull failed: {e}"))?;
-		}
-	}
+	podman.pull_if_missing(IMAGE).await?;
 
 	let name = names::Helper::Probe {
 		pid: std::process::id(),

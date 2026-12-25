@@ -10,7 +10,6 @@ use proto::names;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use futures_util::StreamExt;
 use proto::{Event, GATEWAY_HOST, GATEWAY_PORT, GatewayChatRequest};
 use tokio::sync::mpsc;
 
@@ -124,17 +123,7 @@ async fn execute(
 	tx: &mpsc::Sender<Event>,
 ) -> Result<(), String> {
 	validate(req)?;
-	if podman
-		.inspect_image(IMAGE)
-		.await
-		.map_err(|e| format!("image check failed: {e}"))?
-		.is_none()
-	{
-		let mut pull = std::pin::pin!(podman.pull_image(IMAGE));
-		while let Some(item) = pull.next().await {
-			item.map_err(|e| format!("image pull failed: {e}"))?;
-		}
-	}
+	podman.pull_if_missing(IMAGE).await?;
 	let name = names::Helper::Chat {
 		pid: std::process::id(),
 		seq: COUNTER.fetch_add(1, Ordering::Relaxed),

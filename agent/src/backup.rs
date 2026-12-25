@@ -292,6 +292,19 @@ pub(crate) async fn exit_code_within(
 	}
 }
 
+/// Sends a line of podkit's own to the job's log.
+pub(crate) async fn system_log(
+	tx: &mpsc::Sender<Event>,
+	line: impl Into<String>,
+) -> Result<(), String> {
+	tx.send(Event::Log {
+		stream: proto::Stream::System,
+		line: line.into(),
+	})
+	.await
+	.map_err(|_| "client disconnected".to_owned())
+}
+
 pub(crate) async fn forward_stderr(tx: &mpsc::Sender<Event>, line: String) -> Result<(), String> {
 	tx.send(Event::Log {
 		stream: proto::Stream::Stderr,

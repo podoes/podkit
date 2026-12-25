@@ -15,7 +15,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures_util::StreamExt;
 use proto::{GATEWAY_HOST, GATEWAY_PORT, GatewayConfig, GatewayUsage};
 use tracing::{info, warn};
 
@@ -166,22 +165,6 @@ pub fn container_spec(exe: &Path, label: &str, dir: &Path) -> ContainerSpec {
 	}
 }
 
-async fn ensure_image(podman: &Podman) -> Result<(), String> {
-	if podman
-		.inspect_image(IMAGE)
-		.await
-		.map_err(|e| format!("image check failed: {e}"))?
-		.is_some()
-	{
-		return Ok(());
-	}
-	let mut pull = std::pin::pin!(podman.pull_image(IMAGE));
-	while let Some(item) = pull.next().await {
-		item.map_err(|e| format!("image pull failed: {e}"))?;
-	}
-	Ok(())
-}
-
 /// Makes sure the sidecar runs this agent's binary. A sidecar of an older
 /// binary (the agent was upgraded) is replaced; a running current one is left alone.
 ///
@@ -227,7 +210,7 @@ pub async fn ensure_running(
 		.ensure_network(NETWORK)
 		.await
 		.map_err(|e| format!("creating the network failed: {e}"))?;
-	ensure_image(podman).await?;
+	podman.pull_if_missing(IMAGE).await?;
 	let dir = dir(data_dir);
 	podman
 		.create_container(container_spec(&exe, &label, &dir))

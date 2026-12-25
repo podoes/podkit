@@ -21,13 +21,14 @@ use std::time::{Duration, Instant};
 
 use bollard::Docker;
 use bollard::exec::CreateExecOptions;
-use proto::{Event, Stream, UpgradeDatabase, UpgradeProbe, UpgradeProbeRequest, UpgradeRunRequest};
+use proto::{Event, UpgradeDatabase, UpgradeProbe, UpgradeProbeRequest, UpgradeRunRequest};
 use serde::Deserialize;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::Ctx;
+use crate::backup::system_log;
 use crate::backup::{exec_start, finish_exec, next_restore_seq};
 use crate::drill::valid_image;
 use crate::model_download::{ensure_image, valid_ref};
@@ -575,15 +576,6 @@ fn validate(req: &UpgradeRunRequest) -> Result<(), String> {
 	Ok(())
 }
 
-async fn log(tx: &mpsc::Sender<Event>, line: impl Into<String>) -> Result<(), String> {
-	tx.send(Event::Log {
-		stream: Stream::System,
-		line: line.into(),
-	})
-	.await
-	.map_err(|_| "client disconnected".to_owned())
-}
-
 /// Stops the database cleanly and removes its containers, so no client can reach it and
 /// nothing restarts it.
 async fn stop_database(ctx: &Ctx, database: i64) -> Result<(), String> {
@@ -666,7 +658,7 @@ async fn run_inner(
 		ensure_image(&podman, image, tx).await?;
 	}
 
-	log(tx, "stopping the database; clients are refused from now on").await?;
+	system_log(tx, "stopping the database; clients are refused from now on").await?;
 	stop_database(ctx, id).await?;
 
 	podman
@@ -676,7 +668,7 @@ async fn run_inner(
 
 	let source = source_name(id);
 	let target = target_name(id);
-	log(tx, "starting the old server with no network").await?;
+	system_log(tx, "starting the old server with no network").await?;
 	start_source(&podman, req, &source).await?;
 	let old = Server {
 		container: &source,
@@ -693,10 +685,10 @@ async fn run_inner(
 		));
 	}
 
-	log(tx, "starting the new server on an empty volume").await?;
+	system_log(tx, "starting the new server on an empty volume").await?;
 	start_target(&podman, req, &target, &source).await?;
 
-	log(tx, "copying every database, role and setting").await?;
+	system_log(tx, "copying every database, role and setting").await?;
 	let env = [
 		("DB_USER", req.user.as_str()),
 		("PGPASSWORD", req.password.as_str()),
@@ -706,7 +698,7 @@ async fn run_inner(
 		return Err(format!("the copy failed: {}", error_line(&stderr)));
 	}
 
-	log(tx, "analyzing the new databases").await?;
+	system_log(tx, "analyzing the new databases").await?;
 	let (code, _, stderr) = exec(
 		&ctx.docker,
 		&target,
@@ -719,14 +711,14 @@ async fn run_inner(
 		return Err(format!("ANALYZE failed: {}", error_line(&stderr)));
 	}
 
-	log(tx, "comparing row counts and sequences").await?;
+	system_log(tx, "comparing row counts and sequences").await?;
 	let new = Server {
 		container: &target,
 		port: "5433",
 		..old
 	};
 	let (databases, tables) = verify(&ctx.docker, old, new).await?;
-	log(
+	system_log(
 		tx,
 		format!("the copy matches: {databases} databases, {tables} tables"),
 	)

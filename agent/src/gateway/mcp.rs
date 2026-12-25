@@ -23,7 +23,6 @@ use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use futures_util::StreamExt;
 use proto::{Event, GATEWAY_HOST, GATEWAY_PORT, GatewayMcpToolsRequest};
 use tokio::sync::mpsc;
 
@@ -276,17 +275,7 @@ async fn execute(
 	tx: &mpsc::Sender<Event>,
 ) -> Result<(), String> {
 	validate(req)?;
-	if podman
-		.inspect_image(IMAGE)
-		.await
-		.map_err(|e| format!("image check failed: {e}"))?
-		.is_none()
-	{
-		let mut pull = std::pin::pin!(podman.pull_image(IMAGE));
-		while let Some(item) = pull.next().await {
-			item.map_err(|e| format!("image pull failed: {e}"))?;
-		}
-	}
+	podman.pull_if_missing(IMAGE).await?;
 	let name = names::Helper::Mcp {
 		pid: std::process::id(),
 		seq: COUNTER.fetch_add(1, Ordering::Relaxed),

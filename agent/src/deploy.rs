@@ -59,10 +59,10 @@ pub async fn run(ctx: Arc<Ctx>, spec: DeploySpec, tx: mpsc::Sender<Event>) {
 	let _ = tx.send(terminal).await;
 }
 
-async fn emit(tx: &mpsc::Sender<Event>, event: Event) -> Result<(), String> {
+pub(crate) async fn emit(tx: &mpsc::Sender<Event>, event: Event) -> Result<(), String> {
 	tx.send(event)
 		.await
-		.map_err(|_| "client disconnected".to_string())
+		.map_err(|_| "client disconnected".to_owned())
 }
 
 pub(crate) async fn log(

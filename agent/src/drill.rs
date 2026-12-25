@@ -20,10 +20,11 @@ use proto::names;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use proto::{CountRequest, DrillRequest, Event, RestoreRequest, Stream, parse_table_count};
+use proto::{CountRequest, DrillRequest, Event, RestoreRequest, parse_table_count};
 use tokio::sync::mpsc;
 
 use crate::Ctx;
+use crate::backup::system_log;
 use crate::model_download::{ensure_image, valid_ref};
 use crate::podman::{ContainerSpec, Podman, summary_name};
 
@@ -192,15 +193,6 @@ impl Drop for Cleanup {
 	}
 }
 
-async fn log(tx: &mpsc::Sender<Event>, line: String) -> Result<(), String> {
-	tx.send(Event::Log {
-		stream: Stream::System,
-		line,
-	})
-	.await
-	.map_err(|_| "client disconnected".to_owned())
-}
-
 /// Best effort: a container that cannot be listed or removed now is tried again next time.
 async fn sweep_stale(podman: &Podman, current: &str, tx: &mpsc::Sender<Event>) {
 	let containers = match podman.list(names::DRILL_PREFIX).await {
@@ -220,7 +212,8 @@ async fn sweep_stale(podman: &Podman, current: &str, tx: &mpsc::Sender<Event>) {
 	for name in stale_drills(&named, now, current) {
 		match podman.remove(&name).await {
 			Ok(()) => {
-				let _ = log(tx, format!("removed the leftover drill container {name}")).await;
+				let _ =
+					system_log(tx, format!("removed the leftover drill container {name}")).await;
 			}
 			Err(e) => {
 				tracing::warn!(container = %name, error = %e, "removing a stale drill failed");
@@ -243,7 +236,7 @@ async fn wait_ready(
 	timeout: Duration,
 	tx: &mpsc::Sender<Event>,
 ) -> Result<(), String> {
-	log(
+	system_log(
 		tx,
 		"waiting for the engine to accept connections".to_owned(),
 	)
@@ -312,7 +305,7 @@ async fn drill_inner(
 		.await
 		.map_err(|e| format!("removing a leftover drill container failed: {e}"))?;
 
-	log(
+	system_log(
 		tx,
 		format!("starting {name} from {} with no network", req.image),
 	)
@@ -339,7 +332,7 @@ async fn drill_inner(
 	)
 	.await?;
 
-	log(tx, "restoring the backup into the copy".to_owned()).await?;
+	system_log(tx, "restoring the backup into the copy".to_owned()).await?;
 	let restore = RestoreRequest {
 		container: name.clone(),
 		engine: req.engine,
@@ -349,11 +342,11 @@ async fn drill_inner(
 		.await
 		.map_err(|e| format!("restore failed: {e}"))?;
 
-	log(tx, "counting the restored tables".to_owned()).await?;
+	system_log(tx, "counting the restored tables".to_owned()).await?;
 	let tables = count_tables(&podman, &name, count)
 		.await
 		.map_err(|e| format!("check failed: {e}"))?;
-	log(tx, format!("found {tables} tables; removing {name}")).await?;
+	system_log(tx, format!("found {tables} tables; removing {name}")).await?;
 	Ok(tables)
 }
 
@@ -394,7 +387,7 @@ async fn pitr_drill(
 		name: name.to_owned(),
 		volumes: vec![data.clone(), wal.clone()],
 	};
-	log(tx, "rebuilding the base backup and its WAL".to_owned()).await?;
+	system_log(tx, "rebuilding the base backup and its WAL".to_owned()).await?;
 	crate::pitr::prepare(ctx, &req.image, &data, &wal, plan, tx).await?;
 
 	let mut spec = container_spec(req, name);
@@ -402,7 +395,7 @@ async fn pitr_drill(
 		format!("{data}:{}", plan.data_path),
 		format!("{wal}:{}", crate::pitr::RESTORE_DIR),
 	];
-	log(
+	system_log(
 		tx,
 		format!("starting {name} from {} with no network", req.image),
 	)
@@ -432,11 +425,11 @@ async fn pitr_drill(
 	)
 	.await?;
 
-	log(tx, "counting the restored tables".to_owned()).await?;
+	system_log(tx, "counting the restored tables".to_owned()).await?;
 	let tables = count_tables(&podman, name, count)
 		.await
 		.map_err(|e| format!("check failed: {e}"))?;
-	log(tx, format!("found {tables} tables; removing {name}")).await?;
+	system_log(tx, format!("found {tables} tables; removing {name}")).await?;
 	drop(cleanup);
 	Ok(tables)
 }
