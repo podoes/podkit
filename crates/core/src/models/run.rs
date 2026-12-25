@@ -133,12 +133,9 @@ async fn deploy(
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the model's project no longer exists"))?;
-	let admitted = if model.container_id.is_some() {
-		crate::quotas::guard::rerun(&state.db, team, spec).await
-	} else {
-		crate::quotas::guard::deploy(&state.db, team, spec).await
-	};
-	let admitted = admitted.map_err(|e| failed(e.to_string()))?;
+	let admitted = crate::quotas::guard::rerun(&state.db, team, spec)
+		.await
+		.map_err(|e| failed(e.to_string()))?;
 	let mut events = client.deploy(admitted).await.map_err(|e| {
 		warn!(
 			model = model.id.0,
@@ -158,6 +155,9 @@ async fn deploy(
 				image,
 				..
 			})) => {
+				crate::policies::ran(&state.db, spec, None)
+					.await
+					.map_err(|e| db_failure(&e))?;
 				sqlx::query(
 					"UPDATE models SET container_id = $2, updated_at = NOW() WHERE id = $1",
 				)

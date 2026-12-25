@@ -435,9 +435,7 @@ pub async fn update(
 	check_numbers(task.timeout_s, task.max_retries, task.retry_backoff_s)?;
 	schedule::validate(&task.schedule, &task.timezone).map_err(invalid)?;
 	task.next_run_at = next_slot(&task, OffsetDateTime::now_utc())?;
-	let resource = crate::policies::Resource::new(crate::policies::Kind::CronTask, task.id.0);
-	let own_image = task.image.as_deref().map(crate::policies::Fact::Image);
-	let _cleared = crate::policies::check(db, team, Some(resource), own_image.as_slice()).await?;
+	check_image(db, team, &before, &task).await?;
 	let updated = store::update_task(db, &task).await.map_err(name_taken)?;
 	audit::log(
 		db,
@@ -474,6 +472,22 @@ pub async fn update(
 	)
 	.await;
 	Ok(updated)
+}
+
+/// The policy rules on a task's own image: a paused task runs none, so pausing is never
+/// refused, and resuming is judged.
+async fn check_image(db: &PgPool, team: TeamId, was: &CronTask, task: &CronTask) -> AppResult<()> {
+	let own = |t: &CronTask| t.image.clone().filter(|_| t.enabled);
+	let (was, is) = (own(was), own(task));
+	let _cleared = crate::policies::check_change(
+		db,
+		team,
+		crate::policies::Resource::new(crate::policies::Kind::CronTask, task.id.0),
+		was.as_deref().map(crate::policies::Fact::Image).as_slice(),
+		is.as_deref().map(crate::policies::Fact::Image).as_slice(),
+	)
+	.await?;
+	Ok(())
 }
 
 /// Pauses or resumes a task; needs `update cron`.

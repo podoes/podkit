@@ -8,25 +8,34 @@
 //!   without the [`Cleared`] it returns, and a test scans the source for other writers.
 //! - **At deploy time**, [`crate::quotas::guard`] calls [`spec`] with the container spec it is
 //!   about to admit, so no way of deploying can leave the check out. A re-run of what already
-//!   ran (restart, failover, rollback) is admitted without it: see `guard::rerun`.
+//!   ran (restart, failover, rollback) may keep exactly the facts the container that last ran
+//!   had ([`ran`]); every other fact of the spec is judged as on a new deploy.
+//!
+//! A save is judged on what it turns on: a fact the resource already had is left to its next
+//! deploy, so turning something off or making it stricter is never refused.
 //!
 //! The instance's rules and the team's both apply. A team can therefore only tighten.
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::net::IpAddr;
 
+use proto::cidr::{self, Cidr};
 use proto::{Build, BuildRequest, DeploySpec, Source, VolumeSource};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgExecutor, PgPool};
 
 use crate::error::{AppResult, ServerError};
 use crate::ids::{TeamId, VolumeId, VolumeSourceId};
 
 mod hosts;
+pub mod origin;
 pub mod routes;
 pub mod service;
 
 pub use hosts::{git_host, registry_of};
 
+#[cfg(test)]
+mod holes_tests;
 #[cfg(test)]
 mod tests;
 
@@ -127,9 +136,47 @@ pub enum Fact<'a> {
 	HostFolder(&'a str),
 	/// An application the proxy serves to anyone.
 	OpenApp,
+	/// A domain of a stack service: a stack has no access rules.
+	StackDomain(&'a str),
 }
 
-impl Fact<'_> {
+impl<'a> Fact<'a> {
+	/// The fact as stored, to remember what a container ran with. An address's user and
+	/// password are left out.
+	#[must_use]
+	pub fn key(&self) -> String {
+		match *self {
+			Self::DatabasePort(port) => format!("port:{port}"),
+			Self::PublicBucket => "bucket".to_owned(),
+			Self::Image(image) => format!("image:{image}"),
+			Self::GitRepo(url) => format!("git:{}", crate::audit::scrub_url(url)),
+			Self::Capability(cap) => format!("cap:{cap}"),
+			Self::HostFolder(folder) => format!("folder:{folder}"),
+			Self::OpenApp => "open".to_owned(),
+			Self::StackDomain(host) => format!("domain:{host}"),
+		}
+	}
+
+	/// The fact a [`Fact::key`] stands for.
+	#[must_use]
+	pub fn parse(key: &'a str) -> Option<Self> {
+		match key {
+			"bucket" => return Some(Self::PublicBucket),
+			"open" => return Some(Self::OpenApp),
+			_ => {}
+		}
+		let (kind, value) = key.split_once(':')?;
+		Some(match kind {
+			"port" => Self::DatabasePort(value.parse().ok()?),
+			"image" => Self::Image(value),
+			"git" => Self::GitRepo(value),
+			"cap" => Self::Capability(value),
+			"folder" => Self::HostFolder(value),
+			"domain" => Self::StackDomain(value),
+			_ => return None,
+		})
+	}
+
 	#[must_use]
 	pub fn rule(&self) -> Rule {
 		match self {
@@ -137,7 +184,7 @@ impl Fact<'_> {
 			Self::Image(_) => Rule::AllowedRegistries,
 			Self::GitRepo(_) => Rule::AllowedGitHosts,
 			Self::Capability(_) | Self::HostFolder(_) => Rule::NoPrivilegedContainerOptions,
-			Self::OpenApp => Rule::RequireAccessRulesOnPublicApps,
+			Self::OpenApp | Self::StackDomain(_) => Rule::RequireAccessRulesOnPublicApps,
 		}
 	}
 
@@ -181,7 +228,10 @@ impl Fact<'_> {
 			Self::HostFolder(folder) => format!(
 				"the folder {folder} of the server is mounted. Use a volume of its own instead."
 			),
-			Self::OpenApp => "the application is public without basic auth or an IP allow list. Add one on its Access tab, or make it internal only.".to_owned(),
+			Self::OpenApp => "the application is public without basic auth or an IP allow list that leaves someone out. Add one on its Access tab, or make it internal only.".to_owned(),
+			Self::StackDomain(host) => format!(
+				"the stack serves {host}, and a stack cannot have access rules. Use an application instead, or ask for an exception."
+			),
 		})
 	}
 }
@@ -247,7 +297,7 @@ impl Policy {
 	///
 	/// # Errors
 	/// Database failures only.
-	pub async fn load(db: &PgPool, team: TeamId) -> Result<Self, sqlx::Error> {
+	pub async fn load(db: impl PgExecutor<'_>, team: TeamId) -> Result<Self, sqlx::Error> {
 		let rows: Vec<(Option<i64>, String, Vec<String>)> = sqlx::query_as(
 			"SELECT team_id, rule, allowed FROM policy_rules
 			WHERE enabled AND (team_id IS NULL OR team_id = $1)",
@@ -348,7 +398,37 @@ pub async fn check(
 	if facts.is_empty() {
 		return Ok(Cleared(()));
 	}
-	let policy = Policy::load(db, team).await?;
+	check_on(&mut *db.acquire().await?, team, resource, facts).await
+}
+
+/// [`check`] of a save that changes a resource: only what it turns on is judged, so turning
+/// something off or making it stricter is never refused.
+///
+/// # Errors
+/// As [`check`].
+pub async fn check_change(
+	db: &PgPool,
+	team: TeamId,
+	resource: Resource,
+	before: &[Fact<'_>],
+	after: &[Fact<'_>],
+) -> AppResult<Cleared> {
+	let new: Vec<Fact<'_>> = after
+		.iter()
+		.filter(|f| !before.contains(f))
+		.copied()
+		.collect();
+	check(db, team, Some(resource), &new).await
+}
+
+/// [`check`] inside the caller's transaction.
+pub(crate) async fn check_on(
+	conn: &mut PgConnection,
+	team: TeamId,
+	resource: Option<Resource>,
+	facts: &[Fact<'_>],
+) -> AppResult<Cleared> {
+	let policy = Policy::load(&mut *conn, team).await?;
 	// Collected, not kept as an iterator: it would hold a closure across the query below.
 	let mut violations = Vec::new();
 	for fact in facts {
@@ -366,7 +446,7 @@ pub async fn check(
 			.bind(team.0)
 			.bind(r.kind.key())
 			.bind(r.id)
-			.fetch_all(db)
+			.fetch_all(&mut *conn)
 			.await?
 		}
 		None => Vec::new(),
@@ -413,15 +493,78 @@ pub(crate) fn spec_facts(spec: &DeploySpec, kind: Kind, own_image: bool) -> Vec<
 			let open = spec.routing.as_ref().is_some_and(|r| {
 				r.access
 					.as_ref()
-					.is_none_or(|a| a.allow.is_empty() && a.basic_auth.is_empty())
+					.is_none_or(|a| !protected(&a.allow, i64::from(!a.basic_auth.is_empty())))
 			});
 			if open {
 				facts.push(Fact::OpenApp);
 			}
 		}
+		Kind::Stack => stack_exposure(spec, &mut facts),
 		_ => {}
 	}
 	facts
+}
+
+/// Whether access rules leave someone out: a basic-auth user, or an allow list that does not
+/// cover every address.
+pub(crate) fn protected(allow: &[String], users: i64) -> bool {
+	if users > 0 {
+		return true;
+	}
+	let ranges: Vec<Cidr> = allow.iter().filter_map(|c| Cidr::parse(c).ok()).collect();
+	!ranges.is_empty() && !cidr::covers_all(&ranges)
+}
+
+/// The ports databases listen on: `PostgreSQL` and `PgBouncer`, `MySQL` and `MariaDB`, `MongoDB`,
+/// Redis and Valkey, `ClickHouse`'s HTTP port.
+const DATABASE_PORTS: [u16; 7] = [5432, 6432, 3306, 33060, 27017, 6379, 8123];
+
+/// Image names that are a database whatever port they are told to listen on.
+const DATABASE_IMAGES: [&str; 14] = [
+	"postgres",
+	"postgresql",
+	"postgis",
+	"pgvector",
+	"timescaledb",
+	"mysql",
+	"mariadb",
+	"percona",
+	"mongo",
+	"mongodb",
+	"redis",
+	"valkey",
+	"clickhouse",
+	"clickhouse-server",
+];
+
+fn database_image(reference: &str) -> bool {
+	let name = reference.split('@').next().unwrap_or_default();
+	let name = name.rsplit('/').next().unwrap_or_default();
+	let name = name.split(':').next().unwrap_or_default();
+	DATABASE_IMAGES.iter().any(|d| name.eq_ignore_ascii_case(d))
+}
+
+/// A stack service's published database ports and its domains.
+fn stack_exposure<'a>(spec: &'a DeploySpec, facts: &mut Vec<Fact<'a>>) {
+	let database =
+		matches!(&spec.source, Source::Image { reference, .. } if database_image(reference));
+	facts.extend(
+		spec.published_ports
+			.iter()
+			.filter(|p| {
+				// A port bound to the server itself is reached from nowhere else.
+				let local = p
+					.host_ip
+					.as_deref()
+					.and_then(|ip| ip.parse::<IpAddr>().ok())
+					.is_some_and(|ip| ip.is_loopback());
+				!local && (database || DATABASE_PORTS.contains(&p.container))
+			})
+			.map(|p| Fact::DatabasePort(i64::from(p.host))),
+	);
+	if let Some(routing) = &spec.routing {
+		facts.extend(routing.http_hosts.iter().map(|h| Fact::StackDomain(h)));
+	}
 }
 
 /// The image a static site is built in.
@@ -432,14 +575,17 @@ fn builder_fact(build: &Build) -> Option<Fact<'_>> {
 	}
 }
 
-/// The deploy-time check, for [`crate::quotas::guard`].
-///
-/// # Errors
-/// [`ServerError::PolicyBlocked`] naming the rule and what to change.
-pub(crate) async fn spec(db: &PgPool, team: TeamId, spec: &DeploySpec) -> AppResult<()> {
+/// The resource a container belongs to and the facts its spec shows. `origin` says where the
+/// image of an application came from ([`origin`]), and replaces what the spec says of it: a
+/// spec that reuses an image names neither the registry nor the repository behind it.
+async fn facts_of_spec<'a>(
+	db: &PgPool,
+	spec: &'a DeploySpec,
+	origin: Option<&'a [String]>,
+) -> Result<Option<(Resource, Vec<Fact<'a>>)>, sqlx::Error> {
 	// A container of no resource is podkit's own helper.
 	let Some(resource) = Resource::of_service(&spec.service) else {
-		return Ok(());
+		return Ok(None);
 	};
 	let own_image = match resource.kind {
 		Kind::Application | Kind::Stack => true,
@@ -454,25 +600,68 @@ pub(crate) async fn spec(db: &PgPool, team: TeamId, spec: &DeploySpec) -> AppRes
 		}
 		_ => false,
 	};
-	let _cleared = check(
-		db,
-		team,
-		Some(resource),
-		&spec_facts(spec, resource.kind, own_image),
-	)
-	.await?;
-	Ok(())
+	let mut facts = spec_facts(spec, resource.kind, own_image);
+	if let Some(origin) = origin {
+		facts.retain(|f| !matches!(f, Fact::Image(_) | Fact::GitRepo(_)));
+		facts.extend(origin.iter().filter_map(|k| Fact::parse(k)));
+	}
+	Ok(Some((resource, facts)))
 }
 
-/// The same for a build on a build server, which runs before any container spec exists.
+/// What the container named `service` last ran with.
+async fn last_ran(db: &PgPool, service: &str) -> Result<Vec<String>, sqlx::Error> {
+	let facts: Option<Vec<String>> =
+		sqlx::query_scalar("SELECT facts FROM policy_ran WHERE service = $1")
+			.bind(service)
+			.fetch_optional(db)
+			.await?;
+	Ok(facts.unwrap_or_default())
+}
+
+/// The deploy-time check, for [`crate::quotas::guard`]. With `keep` (a re-run of what already
+/// ran), the facts the service last ran with are not judged again.
 ///
 /// # Errors
 /// [`ServerError::PolicyBlocked`] naming the rule and what to change.
-pub(crate) async fn build(db: &PgPool, team: TeamId, request: &BuildRequest) -> AppResult<()> {
-	let facts: Vec<Fact<'_>> = std::iter::once(Fact::GitRepo(&request.repo_url))
-		.chain(builder_fact(&request.build))
-		.collect();
-	let _cleared = check(db, team, Resource::of_service(&request.service), &facts).await?;
+pub(crate) async fn spec(
+	db: &PgPool,
+	team: TeamId,
+	spec: &DeploySpec,
+	origin: Option<&[String]>,
+	keep: bool,
+) -> AppResult<()> {
+	let Some((resource, mut facts)) = facts_of_spec(db, spec, origin).await? else {
+		return Ok(());
+	};
+	if keep && !facts.is_empty() {
+		let ran = last_ran(db, &spec.service).await?;
+		facts.retain(|f| !ran.contains(&f.key()));
+	}
+	let _cleared = check(db, team, Some(resource), &facts).await?;
+	Ok(())
+}
+
+/// Records that the container of `spec` runs: what a later re-run of it may keep.
+///
+/// # Errors
+/// Database failures only.
+pub(crate) async fn ran(
+	db: &PgPool,
+	spec: &DeploySpec,
+	origin: Option<&[String]>,
+) -> Result<(), sqlx::Error> {
+	let Some((_, facts)) = facts_of_spec(db, spec, origin).await? else {
+		return Ok(());
+	};
+	let keys: Vec<String> = facts.iter().map(Fact::key).collect();
+	sqlx::query(
+		"INSERT INTO policy_ran (service, facts) VALUES ($1, $2)
+		ON CONFLICT (service) DO UPDATE SET facts = $2",
+	)
+	.bind(&spec.service)
+	.bind(keys)
+	.execute(db)
+	.await?;
 	Ok(())
 }
 
@@ -498,5 +687,26 @@ pub(crate) async fn check_mount(
 	if let Some(root) = root {
 		let _cleared = check(db, team, resource, &[Fact::HostFolder(&root)]).await?;
 	}
+	Ok(())
+}
+
+/// The same for a build on a build server, which runs before any container spec exists.
+///
+/// # Errors
+/// [`ServerError::PolicyBlocked`] naming the rule and what to change.
+pub(crate) async fn build(
+	db: &PgPool,
+	team: TeamId,
+	request: &BuildRequest,
+	keep: bool,
+) -> AppResult<()> {
+	let mut facts: Vec<Fact<'_>> = std::iter::once(Fact::GitRepo(&request.repo_url))
+		.chain(builder_fact(&request.build))
+		.collect();
+	if keep {
+		let ran = last_ran(db, &request.service).await?;
+		facts.retain(|f| !ran.contains(&f.key()));
+	}
+	let _cleared = check(db, team, Resource::of_service(&request.service), &facts).await?;
 	Ok(())
 }

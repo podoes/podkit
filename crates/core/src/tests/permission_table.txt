@@ -26,6 +26,7 @@ DELETE /api/v1/teams/{team_id}/notifications/alerts/{alert_id} 400 404 403 403 4
 DELETE /api/v1/teams/{team_id}/notifications/channels/{channel_id} 400 404 403 403 403
 DELETE /api/v1/teams/{team_id}/notifications/rules/{rule_id} 400 404 403 403 403
 DELETE /api/v1/teams/{team_id}/notifications/smtp 400 404 403 403 403
+DELETE /api/v1/teams/{team_id}/policies/exceptions 400 404 403 403 403
 DELETE /api/v1/teams/{team_id}/presets/{preset_id} 400 404 403 403 403
 DELETE /api/v1/teams/{team_id}/projects/{project_id} 400 404 403 403 404
 DELETE /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id} 400 404 403 403 404
@@ -105,6 +106,7 @@ GET /api/v1/teams/{team_id}/notifications/feed 400 404 200 200 403
 GET /api/v1/teams/{team_id}/notifications/rules 400 404 200 200 403
 GET /api/v1/teams/{team_id}/notifications/settings 400 404 200 200 403
 GET /api/v1/teams/{team_id}/notifications/smtp 400 404 200 200 403
+GET /api/v1/teams/{team_id}/policies 400 404 200 200 403
 GET /api/v1/teams/{team_id}/presets 400 404 200 200 403
 GET /api/v1/teams/{team_id}/presets/catalog 400 404 200 200 403
 GET /api/v1/teams/{team_id}/presets/catalog/{id} 400 404 404 404 403
@@ -303,6 +305,7 @@ POST /api/v1/teams/{team_id}/notifications/deliveries/{delivery_id}/retry 400 40
 POST /api/v1/teams/{team_id}/notifications/feed/read-all 400 404 200 403 403
 POST /api/v1/teams/{team_id}/notifications/feed/{event_id}/read 400 404 200 403 403
 POST /api/v1/teams/{team_id}/notifications/rules 400 404 403 403 403
+POST /api/v1/teams/{team_id}/policies/exceptions 400 404 403 403 403
 POST /api/v1/teams/{team_id}/presets 400 404 403 403 403
 POST /api/v1/teams/{team_id}/presets/apply 400 404 403 403 403
 POST /api/v1/teams/{team_id}/presets/from-project/{project_id} 400 404 403 403 403
@@ -411,6 +414,7 @@ POST /api/v1/webhooks/deploy/{application_id} 403 403 403 403 403
 PUT /api/v1/instance/control-plane-backup 400 403 403 403 403
 PUT /api/v1/instance/egress 400 403 403 403 403
 PUT /api/v1/instance/egress/teams/{team_id} 400 403 403 403 403
+PUT /api/v1/instance/policies/{rule} 400 403 403 403 403
 PUT /api/v1/instance/quota-defaults 400 403 403 403 403
 PUT /api/v1/instance/volume-sources/{source_id}/grants/{team_id} 400 404 404 403 403
 PUT /api/v1/me/avatar 400 400 400 403 403
@@ -422,6 +426,7 @@ PUT /api/v1/teams/{team_id}/huggingface-token 400 404 403 403 403
 PUT /api/v1/teams/{team_id}/logs/settings 400 404 403 403 403
 PUT /api/v1/teams/{team_id}/notifications/settings 400 404 403 403 403
 PUT /api/v1/teams/{team_id}/notifications/smtp 400 404 403 403 403
+PUT /api/v1/teams/{team_id}/policies/rules/{rule} 400 404 403 403 403
 PUT /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id}/auto-update 400 404 403 403 404
 PUT /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id}/canary 400 404 403 403 404
 PUT /api/v1/teams/{team_id}/projects/{project_id}/applications/{application_id}/edge 400 404 403 403 404

@@ -1,10 +1,10 @@
 //! Who sets the rules and exceptions, and the list of what breaks them.
 
 use serde::{Deserialize, Serialize};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgExecutor, PgPool};
 use time::OffsetDateTime;
 
-use super::{Cleared, Fact, Kind, Layer, Policy, Resource, Rule, hosts, spec_facts};
+use super::{Cleared, Fact, Kind, Layer, Policy, Resource, Rule, hosts, protected};
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource as Permitted, authorize};
 use crate::environments::clone::plan::Snapshot;
@@ -450,7 +450,7 @@ pub struct AppShape {
 	folders: Vec<String>,
 	/// Served by the proxy at all: not internal only, and not an MCP server.
 	routed: bool,
-	allow_cidrs: i64,
+	allow_cidrs: Vec<String>,
 	users: i64,
 }
 
@@ -460,7 +460,7 @@ impl AppShape {
 	/// # Errors
 	/// Database failures only.
 	pub async fn load(
-		db: &PgPool,
+		db: impl PgExecutor<'_>,
 		team: TeamId,
 		only: Option<ApplicationId>,
 	) -> Result<Vec<Self>, sqlx::Error> {
@@ -474,7 +474,7 @@ impl AppShape {
 					WHERE m.application_id = a.id) AS folders,
 				NOT COALESCE(r.internal_only, FALSE)
 					AND NOT EXISTS (SELECT 1 FROM mcp_servers WHERE application_id = a.id) AS routed,
-				COALESCE(cardinality(r.allow_cidrs), 0)::BIGINT AS allow_cidrs,
+				COALESCE(r.allow_cidrs, '{}') AS allow_cidrs,
 				(SELECT count(*) FROM access_users u WHERE u.application_id = a.id) AS users
 			FROM applications a
 			JOIN projects p ON p.id = a.project_id
@@ -489,6 +489,11 @@ impl AppShape {
 		.await
 	}
 
+	/// Served to anyone at all.
+	fn open(&self) -> bool {
+		self.routed && !protected(&self.allow_cidrs, self.users)
+	}
+
 	#[must_use]
 	pub fn facts(&self) -> Vec<Fact<'_>> {
 		let mut facts: Vec<Fact<'_>> = self
@@ -499,7 +504,7 @@ impl AppShape {
 			.chain(self.builder_image.iter().map(|i| Fact::Image(i)))
 			.chain(self.folders.iter().map(|f| Fact::HostFolder(f)))
 			.collect();
-		if self.routed && self.allow_cidrs == 0 && self.users == 0 {
+		if self.open() {
 			facts.push(Fact::OpenApp);
 		}
 		facts
@@ -508,37 +513,73 @@ impl AppShape {
 
 /// How an application's exposure would be after a change to it.
 #[derive(Debug, Default, Clone, Copy)]
-pub struct Exposure {
+pub struct Exposure<'a> {
 	pub internal_only: Option<bool>,
-	pub allow_cidrs: Option<usize>,
+	pub allow: Option<&'a [String]>,
 	/// Basic-auth users added or removed.
 	pub users: i64,
+	/// The change publishes the application somewhere new.
+	pub publishes: bool,
 }
 
-/// Refuses a change that would leave `app` public and open.
+/// Refuses a change that would open `app` to anyone, or publish an open one somewhere new.
+/// One that was open before stays as it was: its next deploy is refused.
+///
+/// The caller holds the application's row ([`lock_application`]) when its change takes
+/// protection away, so that two changes cannot each count on what the other removes.
 ///
 /// # Errors
 /// [`ServerError::PolicyBlocked`].
 pub async fn check_exposure(
-	db: &PgPool,
+	conn: &mut PgConnection,
 	team: TeamId,
 	app: ApplicationId,
-	change: Exposure,
+	change: Exposure<'_>,
 ) -> AppResult<()> {
-	let Some(shape) = AppShape::load(db, team, Some(app)).await?.pop() else {
+	let Some(shape) = AppShape::load(&mut *conn, team, Some(app)).await?.pop() else {
 		return Ok(());
 	};
 	let routed = change
 		.internal_only
 		.map_or(shape.routed, |internal| !internal);
-	let open = change
-		.allow_cidrs
-		.map_or(shape.allow_cidrs == 0, |n| n == 0)
-		&& shape.users + change.users <= 0;
-	if routed && open {
+	let allow = change.allow.unwrap_or(&shape.allow_cidrs);
+	let open = routed && !protected(allow, shape.users + change.users);
+	if open && (change.publishes || !shape.open()) {
 		let resource = Resource::new(Kind::Application, app.0);
-		let _cleared = super::check(db, team, Some(resource), &[Fact::OpenApp]).await?;
+		let _cleared = super::check_on(conn, team, Some(resource), &[Fact::OpenApp]).await?;
 	}
+	Ok(())
+}
+
+/// Holds the application's row until the transaction ends.
+///
+/// # Errors
+/// Database failures only.
+pub async fn lock_application(
+	conn: &mut PgConnection,
+	app: ApplicationId,
+) -> Result<(), sqlx::Error> {
+	sqlx::query("SELECT id FROM applications WHERE id = $1 FOR NO KEY UPDATE")
+		.bind(app.0)
+		.execute(conn)
+		.await?;
+	Ok(())
+}
+
+/// The check of an application as it is set: before its archive is taken.
+///
+/// # Errors
+/// [`ServerError::PolicyBlocked`].
+pub(crate) async fn check_application(
+	db: &PgPool,
+	team: TeamId,
+	app: ApplicationId,
+) -> AppResult<()> {
+	let Some(shape) = AppShape::load(db, team, Some(app)).await?.pop() else {
+		return Ok(());
+	};
+	let resource = Resource::new(Kind::Application, app.0);
+	let _cleared = super::check(db, team, Some(resource), &shape.facts()).await?;
 	Ok(())
 }
 
@@ -659,21 +700,10 @@ async fn stack_violations(s: &AppState, team: TeamId, found: &mut Found<'_>) -> 
 		let Some(stack) = crate::stacks::find_by_id(&s.db, crate::ids::StackId(id)).await? else {
 			continue;
 		};
+		let keys = crate::stacks::service::stored_facts(s, &stack).await?;
+		let facts: Vec<Fact<'_>> = keys.iter().filter_map(|k| Fact::parse(k)).collect();
 		let resource = Resource::new(Kind::Stack, id);
-		let project = Some(stack.project_id.0);
-		// A stack that no longer plans (a variable went away) is judged on its images.
-		if let Ok(plan) = crate::stacks::service::planned(s, &stack).await {
-			let facts: Vec<Fact<'_>> = plan
-				.services
-				.iter()
-				.flat_map(|p| spec_facts(&p.spec, Kind::Stack, true))
-				.collect();
-			found.judge(resource, &stack.name, project, &facts);
-		} else {
-			let services = crate::stacks::list_services(&s.db, stack.id).await?;
-			let facts: Vec<Fact<'_>> = services.iter().map(|v| Fact::Image(&v.image)).collect();
-			found.judge(resource, &stack.name, project, &facts);
-		}
+		found.judge(resource, &stack.name, Some(stack.project_id.0), &facts);
 	}
 	Ok(())
 }
@@ -731,19 +761,20 @@ pub(crate) async fn check_copy(s: &AppState, team: TeamId, snap: &Snapshot) -> A
 		return super::check(&s.db, team, None, &[]).await;
 	}
 	let shapes = AppShape::load(&s.db, team, None).await?;
-	let mut plans = Vec::with_capacity(snap.stacks.len());
+	let mut keys = Vec::new();
 	for st in &snap.stacks {
-		plans.push(crate::stacks::service::planned(s, &st.stack).await?);
+		keys.extend(crate::stacks::service::stored_facts(s, &st.stack).await?);
 	}
 	let apps = shapes
 		.iter()
 		.filter(|shape| snap.apps.iter().any(|a| a.app.id.0 == shape.id))
 		.flat_map(AppShape::facts)
 		.filter(|f| *f != Fact::OpenApp);
-	let services = plans
+	// The copy of a stack gets no domain.
+	let services = keys
 		.iter()
-		.flat_map(|p| &p.services)
-		.flat_map(|p| spec_facts(&p.spec, Kind::Stack, true));
+		.filter_map(|k| Fact::parse(k))
+		.filter(|f| !matches!(f, Fact::StackDomain(_)));
 	let models = snap
 		.models
 		.iter()

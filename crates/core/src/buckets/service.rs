@@ -756,10 +756,15 @@ pub async fn expose(
 				_ => String::new(),
 			};
 			let resource = crate::policies::Resource::new(crate::policies::Kind::Bucket, id.0);
-			let _cleared = crate::policies::check(
+			// Opening it, or opening more of it (reading becomes the whole API).
+			let kept =
+				bucket.public != Public::Off && (public == bucket.public || public == Public::Read);
+			let _cleared = crate::policies::check_change(
 				&s.db,
 				team,
-				Some(resource),
+				resource,
+				kept.then_some(crate::policies::Fact::PublicBucket)
+					.as_slice(),
 				&[crate::policies::Fact::PublicBucket],
 			)
 			.await?;

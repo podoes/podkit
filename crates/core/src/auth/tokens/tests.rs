@@ -585,11 +585,13 @@ fn api_tokens_scope_algebra() {
 }
 
 #[test]
+#[allow(clippy::too_many_lines, reason = "one table of paths")]
 fn api_tokens_gate_table() {
 	use axum::http::Method as M;
 	let all = grant(&Scope::ALL, &[]);
 	let read = grant(&[Scope::Read], &[]);
 	let deployer = grant(&[Scope::Read, Scope::Deploy], &[]);
+	let writer = grant(&[Scope::Read, Scope::Write], &[]);
 	let p = "/teams/7/projects/3";
 	let app = format!("{p}/applications/9");
 	// (grant, method, path, wanted: None = allowed, else the status)
@@ -659,6 +661,19 @@ fn api_tokens_gate_table() {
 			M::POST,
 			"/teams/7/policies/exceptions".into(),
 			Some(403),
+		),
+		(&read, M::GET, "/teams/7/policies".into(), None),
+		(
+			&writer,
+			M::PUT,
+			"/teams/7/policies/rules/allowed_registries".into(),
+			Some(403),
+		),
+		(
+			&all,
+			M::PUT,
+			"/teams/7/policies/rules/allowed_registries".into(),
+			None,
 		),
 		(&read, M::GET, "/teams/7/usage".into(), None),
 		(&all, M::POST, "/templates/refresh".into(), Some(403)),

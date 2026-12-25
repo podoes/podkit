@@ -397,12 +397,12 @@ pub async fn deploy<'a>(
 	spec: &'a DeploySpec,
 ) -> AppResult<Admitted<'a, DeploySpec>> {
 	active(db, team).await?;
-	crate::policies::spec(db, team, spec).await?;
+	crate::policies::spec(db, team, spec, None, false).await?;
 	limited(db, team, spec).await
 }
 
-/// [`deploy`] for putting what already ran back up (a restart, a rollback, a failover, a
-/// move): everything but the policy rules, which never take a running service down.
+/// [`deploy`] for putting what already ran back up: the policy rules do not judge again what
+/// the service last ran with, so they never take a running service down.
 ///
 /// # Errors
 /// [`ServerError::QuotaExceeded`] saying which invariant the spec breaks.
@@ -412,6 +412,24 @@ pub async fn rerun<'a>(
 	spec: &'a DeploySpec,
 ) -> AppResult<Admitted<'a, DeploySpec>> {
 	active(db, team).await?;
+	crate::policies::spec(db, team, spec, None, true).await?;
+	limited(db, team, spec).await
+}
+
+/// [`deploy`], or with `keep` [`rerun`], for an application, whose image may be a reused one:
+/// `origin` says where it came from ([`crate::policies::origin`]).
+///
+/// # Errors
+/// As [`deploy`].
+pub async fn app<'a>(
+	db: &PgPool,
+	team: TeamId,
+	spec: &'a DeploySpec,
+	origin: &[String],
+	keep: bool,
+) -> AppResult<Admitted<'a, DeploySpec>> {
+	active(db, team).await?;
+	crate::policies::spec(db, team, spec, Some(origin), keep).await?;
 	limited(db, team, spec).await
 }
 
@@ -609,11 +627,11 @@ pub async fn build<'a>(
 	request: &'a BuildRequest,
 ) -> AppResult<Admitted<'a, BuildRequest>> {
 	active(db, team).await?;
-	crate::policies::build(db, team, request).await?;
+	crate::policies::build(db, team, request, false).await?;
 	build_limited(db, team, request).await
 }
 
-/// [`build`] for moving what already ran: without the policy rules, as [`rerun`].
+/// [`build`] for moving what already ran, as [`rerun`].
 ///
 /// # Errors
 /// [`ServerError::QuotaExceeded`] saying which invariant the request breaks.
@@ -623,6 +641,7 @@ pub async fn rebuild<'a>(
 	request: &'a BuildRequest,
 ) -> AppResult<Admitted<'a, BuildRequest>> {
 	active(db, team).await?;
+	crate::policies::build(db, team, request, true).await?;
 	build_limited(db, team, request).await
 }
 

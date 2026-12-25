@@ -23,8 +23,8 @@ use crate::previews::{self, Pin};
 use crate::servers::Server;
 use crate::state::AppState;
 use crate::{
-	deployments, env_vars, links, networks, predeploy, registries, scope, shared_env, uploads,
-	volumes,
+	deployments, env_vars, links, networks, policies, predeploy, registries, scope, shared_env,
+	uploads, volumes,
 };
 
 const LOST_CONNECTION: &str = "lost connection to server agent";
@@ -38,13 +38,46 @@ pub(super) fn db_failure(e: &sqlx::Error) -> JobFailure {
 	failed("database error")
 }
 
-/// Whether `deployment` puts back what this application already ran.
-async fn is_rerun(db: &sqlx::PgPool, deployment: &Deployment) -> Result<bool, sqlx::Error> {
-	sqlx::query_scalar(
+/// What a later re-run of this deployment's container may keep.
+async fn remember(
+	state: &AppState,
+	deployment: DeploymentId,
+	spec: &DeploySpec,
+	origin: &[String],
+) -> Result<(), sqlx::Error> {
+	policies::origin::record(&state.db, deployment, origin).await?;
+	policies::ran(&state.db, spec, Some(origin)).await
+}
+
+/// Pulls `pin`, the digest that ran, instead of the tag the application names now. The
+/// application's registry login goes only to its own registry.
+fn pin_image(spec: &mut DeploySpec, pin: Option<&str>, set: Option<&str>) {
+	let (
+		Some(pin),
+		Source::Image {
+			reference,
+			auth,
+			pull: true,
+		},
+	) = (pin, &mut spec.source)
+	else {
+		return;
+	};
+	if !set.is_some_and(|set| policies::origin::same_registry(set, pin)) {
+		*auth = None;
+	}
+	pin.clone_into(reference);
+}
+
+/// Whether `deployment` puts back what this application already ran, and whether it is a
+/// move or a failover doing so.
+async fn is_rerun(db: &sqlx::PgPool, deployment: &Deployment) -> Result<(bool, bool), sqlx::Error> {
+	sqlx::query_as(
 		"SELECT d.predeploy IS NOT DISTINCT FROM 'skip' OR EXISTS (SELECT 1 FROM deployments e
 				WHERE e.application_id = d.application_id AND e.image_tag = d.image_tag
 					AND e.id <> d.id
-					AND (e.status IN ('running', 'stopped') OR e.deployed_config IS NOT NULL))
+					AND (e.status IN ('running', 'stopped') OR e.deployed_config IS NOT NULL)),
+			d.predeploy IS NOT DISTINCT FROM 'skip'
 		FROM deployments d WHERE d.id = $1",
 	)
 	.bind(deployment.id.0)
@@ -112,9 +145,13 @@ pub async fn run(
 		));
 	}
 
-	// Putting back what already ran is admitted without the policy rules: an image that ran
-	// here before, or a move or failover. Decided before the build, which names an image.
-	let rerun = is_rerun(&state.db, &deployment)
+	// Putting back what already ran keeps what it ran with, whatever the policy rules say
+	// now: an image that ran here before, or a move or failover. Both are decided before the
+	// build, which names an image.
+	let (rerun, moved) = is_rerun(&state.db, &deployment)
+		.await
+		.map_err(|e| db_failure(&e))?;
+	let origin = policies::origin::of(&state.db, &application, &deployment, moved)
 		.await
 		.map_err(|e| db_failure(&e))?;
 	// Decided before the build, which names an image for a deployment that had none.
@@ -169,6 +206,11 @@ pub async fn run(
 	if runs_predeploy {
 		spec.predeploy = configured.clone().spec();
 	}
+	pin_image(
+		&mut spec,
+		origin.pin.as_deref(),
+		application.image.as_deref(),
+	);
 	for note in &notes {
 		log.push(proto::Stream::System, note).await;
 	}
@@ -211,11 +253,7 @@ pub async fn run(
 		*path = at;
 		_staged = Some(guard);
 	}
-	let admitted = if rerun {
-		crate::quotas::guard::rerun(&state.db, team, &spec).await
-	} else {
-		crate::quotas::guard::deploy(&state.db, team, &spec).await
-	};
+	let admitted = crate::quotas::guard::app(&state.db, team, &spec, &origin.facts, rerun).await;
 	let admitted = admitted.map_err(|e| failed(e.to_string()))?;
 	let mut events = client.deploy(admitted).await.map_err(|e| {
 		warn!(server = %server.id, "failed to start deploy stream: {e}");
@@ -292,6 +330,12 @@ pub async fn run(
 					deployment.commit_sha = commit_sha;
 				}
 				advance(state, &mut deployment, DeploymentStatus::Running).await?;
+				if let Err(e) = remember(state, deployment.id, &spec, &origin.facts).await {
+					warn!(
+						deployment = deployment.id.0,
+						"failed to keep what the policies saw run: {e}"
+					);
+				}
 				if let Some(routing) = &spec.routing
 					&& let Err(e) =
 						crate::domains::release_moved(state, application.id, routing).await

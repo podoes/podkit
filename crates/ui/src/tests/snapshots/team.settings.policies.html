@@ -2,70 +2,108 @@
 <header class="ui-page-head">
 <div class="ui-page-title">
 <h1>Policies</h1>
-<p class="ui-lede">Rules every project in alice will follow.</p>
+<p class="ui-lede">Rules every project in alice follows. Instance rules come from the podkit admin and can't be loosened here.</p>
 </div>
 </header>
 <div class="ui-settings-main">
-<div class="ui-later" role="note">
-<span class="ui-later-tag">Coming later</span>
-<div class="ui-later-body">
-<p>Policies are rules every project in the team follows. None of these is enforced yet: nothing you do is blocked by them.</p>
-</div>
-</div>
 <div class="ui-card">
 <div class="ui-card-h">
 <div>
-<h2 class="ui-card-title">Planned rules</h2>
+<h2 class="ui-card-title">Rules</h2>
 </div>
 </div>
 <div class="ui-table-wrap">
 <table class="ui-table">
-<caption class="ui-visually-hidden">Planned rules, none of them enforced</caption>
+<caption class="ui-visually-hidden">Policy rules</caption>
 <thead>
 <tr>
 <th scope="col">Rule</th>
+<th scope="col">Scope</th>
 <th scope="col">State</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <th scope="row" class="ui-rule">
 <code>no_public_database_ports</code>
-<small>Databases are never published on a host port.</small>
+<small>Databases are never published on a host port, and buckets are never public.</small>
 </th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
+</td>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
+</td>
+<td>
+<a href="/teams/1/settings/policies?edit=no_public_database_ports" class="ui-button ui-button-ghost ui-button-sm">Edit<span class="ui-visually-hidden"> no_public_database_ports</span>
+</a>
 </td>
 </tr>
 <tr>
 <th scope="row" class="ui-rule">
 <code>allowed_registries</code>
-<small>Images only from a list you keep.</small>
+<small>Images only from the allowed list.</small>
 </th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
+</td>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
+</td>
+<td>
+<a href="/teams/1/settings/policies?edit=allowed_registries" class="ui-button ui-button-ghost ui-button-sm">Edit<span class="ui-visually-hidden"> allowed_registries</span>
+</a>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>allowed_git_hosts</code>
+<small>Git repositories only from the allowed hosts.</small>
+</th>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
+</td>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
+</td>
+<td>
+<a href="/teams/1/settings/policies?edit=allowed_git_hosts" class="ui-button ui-button-ghost ui-button-sm">Edit<span class="ui-visually-hidden"> allowed_git_hosts</span>
+</a>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>no_privileged_container_options</code>
+<small>No added capabilities and no mounted folders of the server.</small>
+</th>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
+</td>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
+</td>
+<td>
+<a href="/teams/1/settings/policies?edit=no_privileged_container_options" class="ui-button ui-button-ghost ui-button-sm">Edit<span class="ui-visually-hidden"> no_privileged_container_options</span>
+</a>
 </td>
 </tr>
 <tr>
 <th scope="row" class="ui-rule">
 <code>require_access_rules_on_public_apps</code>
-<small>A public app needs an access rule or an IP list.</small>
+<small>A public app needs basic auth or an IP allow list.</small>
 </th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
 </td>
-</tr>
-<tr>
-<th scope="row" class="ui-rule">
-<code>max_replicas</code>
-<small>No app above a number of replicas you set.</small>
-</th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
 </td>
-</tr>
-<tr>
-<th scope="row" class="ui-rule">
-<code>sandbox_full_egress</code>
-<small>Sandboxes may not have full egress without an Owner.</small>
-</th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td>
+<a href="/teams/1/settings/policies?edit=require_access_rules_on_public_apps" class="ui-button ui-button-ghost ui-button-sm">Edit<span class="ui-visually-hidden"> require_access_rules_on_public_apps</span>
+</a>
 </td>
 </tr>
 </tbody>
@@ -75,24 +113,154 @@
 <div class="ui-card">
 <div class="ui-card-h">
 <div>
-<h2 class="ui-card-title">How a blocked deploy will read</h2>
-<p class="ui-card-sub">An example of the message, shown where you create the thing. It is not a real block.</p>
+<h2 class="ui-card-title">Violations</h2>
+<p class="ui-card-sub">Each of these keeps running. Its next deploy is refused until it follows the rule.</p>
 </div>
 </div>
 <div class="ui-card-b">
-<div class="ui-banner ui-banner-info" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
-<use href="/static/icons.svg?v=HASH#info">
-</use>
-</svg>
-<div class="ui-banner-body">
-<p>
-<strong>Can't deploy this image</strong>
-</p>
-<p>Blocked by team policy <strong>allowed_registries</strong>: the image's registry is not on the list. Ask an Owner to add it, or push the image to a registry that is.</p>
+<p class="ui-hint">Nothing breaks a rule.</p>
+<div class="flex flex-col gap-4">
 </div>
 </div>
-<p class="ui-hint">A rule set by the podkit administrator will say so, and a team cannot loosen it.</p>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Exceptions</h2>
+<p class="ui-card-sub">A rule lifted for one resource by the podkit admin.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="ui-hint">There are none.</p>
+</div>
+</div>
+</div>
+</main>
+<!-- viewer: 200 -->
+<main id="main" tabindex="-1" class="ui-page">
+<header class="ui-page-head">
+<div class="ui-page-title">
+<h1>Policies</h1>
+<p class="ui-lede">Rules every project in alice follows. Instance rules come from the podkit admin and can't be loosened here.</p>
+</div>
+</header>
+<div class="ui-settings-main">
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Rules</h2>
+</div>
+</div>
+<div class="ui-table-wrap">
+<table class="ui-table">
+<caption class="ui-visually-hidden">Policy rules</caption>
+<thead>
+<tr>
+<th scope="col">Rule</th>
+<th scope="col">Scope</th>
+<th scope="col">State</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row" class="ui-rule">
+<code>no_public_database_ports</code>
+<small>Databases are never published on a host port, and buckets are never public.</small>
+</th>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
+</td>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
+</td>
+<td>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>allowed_registries</code>
+<small>Images only from the allowed list.</small>
+</th>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
+</td>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
+</td>
+<td>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>allowed_git_hosts</code>
+<small>Git repositories only from the allowed hosts.</small>
+</th>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
+</td>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
+</td>
+<td>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>no_privileged_container_options</code>
+<small>No added capabilities and no mounted folders of the server.</small>
+</th>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
+</td>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
+</td>
+<td>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>require_access_rules_on_public_apps</code>
+<small>A public app needs basic auth or an IP allow list.</small>
+</th>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
+</td>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
+</td>
+<td>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Violations</h2>
+<p class="ui-card-sub">Each of these keeps running. Its next deploy is refused until it follows the rule.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="ui-hint">Nothing breaks a rule.</p>
+<div class="flex flex-col gap-4">
+</div>
+</div>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Exceptions</h2>
+<p class="ui-card-sub">A rule lifted for one resource by the podkit admin.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="ui-hint">There are none.</p>
 </div>
 </div>
 </div>
@@ -102,70 +270,108 @@
 <header class="ui-page-head">
 <div class="ui-page-title">
 <h1>Policies</h1>
-<p class="ui-lede">Rules every project in empty will follow.</p>
+<p class="ui-lede">Rules every project in empty follows. Instance rules come from the podkit admin and can't be loosened here.</p>
 </div>
 </header>
 <div class="ui-settings-main">
-<div class="ui-later" role="note">
-<span class="ui-later-tag">Coming later</span>
-<div class="ui-later-body">
-<p>Policies are rules every project in the team follows. None of these is enforced yet: nothing you do is blocked by them.</p>
-</div>
-</div>
 <div class="ui-card">
 <div class="ui-card-h">
 <div>
-<h2 class="ui-card-title">Planned rules</h2>
+<h2 class="ui-card-title">Rules</h2>
 </div>
 </div>
 <div class="ui-table-wrap">
 <table class="ui-table">
-<caption class="ui-visually-hidden">Planned rules, none of them enforced</caption>
+<caption class="ui-visually-hidden">Policy rules</caption>
 <thead>
 <tr>
 <th scope="col">Rule</th>
+<th scope="col">Scope</th>
 <th scope="col">State</th>
+<th scope="col">
+<span class="ui-visually-hidden">Actions</span>
+</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <th scope="row" class="ui-rule">
 <code>no_public_database_ports</code>
-<small>Databases are never published on a host port.</small>
+<small>Databases are never published on a host port, and buckets are never public.</small>
 </th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
+</td>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
+</td>
+<td>
+<a href="/teams/4/settings/policies?edit=no_public_database_ports" class="ui-button ui-button-ghost ui-button-sm">Edit<span class="ui-visually-hidden"> no_public_database_ports</span>
+</a>
 </td>
 </tr>
 <tr>
 <th scope="row" class="ui-rule">
 <code>allowed_registries</code>
-<small>Images only from a list you keep.</small>
+<small>Images only from the allowed list.</small>
 </th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
+</td>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
+</td>
+<td>
+<a href="/teams/4/settings/policies?edit=allowed_registries" class="ui-button ui-button-ghost ui-button-sm">Edit<span class="ui-visually-hidden"> allowed_registries</span>
+</a>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>allowed_git_hosts</code>
+<small>Git repositories only from the allowed hosts.</small>
+</th>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
+</td>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
+</td>
+<td>
+<a href="/teams/4/settings/policies?edit=allowed_git_hosts" class="ui-button ui-button-ghost ui-button-sm">Edit<span class="ui-visually-hidden"> allowed_git_hosts</span>
+</a>
+</td>
+</tr>
+<tr>
+<th scope="row" class="ui-rule">
+<code>no_privileged_container_options</code>
+<small>No added capabilities and no mounted folders of the server.</small>
+</th>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
+</td>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
+</td>
+<td>
+<a href="/teams/4/settings/policies?edit=no_privileged_container_options" class="ui-button ui-button-ghost ui-button-sm">Edit<span class="ui-visually-hidden"> no_privileged_container_options</span>
+</a>
 </td>
 </tr>
 <tr>
 <th scope="row" class="ui-rule">
 <code>require_access_rules_on_public_apps</code>
-<small>A public app needs an access rule or an IP list.</small>
+<small>A public app needs basic auth or an IP allow list.</small>
 </th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="Scope">
+<span class="ui-tag ui-tag-neutral">Team</span>
 </td>
-</tr>
-<tr>
-<th scope="row" class="ui-rule">
-<code>max_replicas</code>
-<small>No app above a number of replicas you set.</small>
-</th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td data-label="State">
+<span class="ui-tag ui-tag-neutral">Off</span>
 </td>
-</tr>
-<tr>
-<th scope="row" class="ui-rule">
-<code>sandbox_full_egress</code>
-<small>Sandboxes may not have full egress without an Owner.</small>
-</th>
-<td data-label="State">Not enforced <span class="ui-later-tag">Soon</span>
+<td>
+<a href="/teams/4/settings/policies?edit=require_access_rules_on_public_apps" class="ui-button ui-button-ghost ui-button-sm">Edit<span class="ui-visually-hidden"> require_access_rules_on_public_apps</span>
+</a>
 </td>
 </tr>
 </tbody>
@@ -175,24 +381,25 @@
 <div class="ui-card">
 <div class="ui-card-h">
 <div>
-<h2 class="ui-card-title">How a blocked deploy will read</h2>
-<p class="ui-card-sub">An example of the message, shown where you create the thing. It is not a real block.</p>
+<h2 class="ui-card-title">Violations</h2>
+<p class="ui-card-sub">Each of these keeps running. Its next deploy is refused until it follows the rule.</p>
 </div>
 </div>
 <div class="ui-card-b">
-<div class="ui-banner ui-banner-info" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
-<use href="/static/icons.svg?v=HASH#info">
-</use>
-</svg>
-<div class="ui-banner-body">
-<p>
-<strong>Can't deploy this image</strong>
-</p>
-<p>Blocked by team policy <strong>allowed_registries</strong>: the image's registry is not on the list. Ask an Owner to add it, or push the image to a registry that is.</p>
+<p class="ui-hint">Nothing breaks a rule.</p>
+<div class="flex flex-col gap-4">
 </div>
 </div>
-<p class="ui-hint">A rule set by the podkit administrator will say so, and a team cannot loosen it.</p>
+</div>
+<div class="ui-card">
+<div class="ui-card-h">
+<div>
+<h2 class="ui-card-title">Exceptions</h2>
+<p class="ui-card-sub">A rule lifted for one resource by the podkit admin.</p>
+</div>
+</div>
+<div class="ui-card-b">
+<p class="ui-hint">There are none.</p>
 </div>
 </div>
 </div>

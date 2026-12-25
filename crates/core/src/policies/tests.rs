@@ -5,20 +5,23 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
-use axum::http::{StatusCode, header};
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
+use base64::Engine as _;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
+use tower::ServiceExt;
 
 use super::hosts::{git_allowed, git_entry, registry_allowed, registry_entry};
 use super::service::{self, Setting};
 use super::{Kind, Resource, Rule, registry_of};
 use crate::error::ServerError;
 use crate::ids::{
-	ApplicationId, BucketId, DatabaseId, EnvironmentId, ModelFileId, ProjectId, ServerId, TeamId,
-	UserId, VolumeId,
+	ApplicationId, BucketId, DatabaseId, EnvironmentId, ModelFileId, PreviewId, ProjectId,
+	ServerId, TeamId, UserId, VolumeId,
 };
 use crate::jobs::{self, JobKind};
 use crate::state::AppState;
@@ -118,24 +121,24 @@ fn a_git_host_is_read_from_every_form_of_address() {
 }
 
 /// Alice, the instance administrator, with a project `web` on an active server.
-struct Fx {
-	state: AppState,
-	app: Router,
-	db: PgPool,
-	token: String,
-	team: i64,
-	project: i64,
-	user: UserId,
-	server: i64,
-	environment: i64,
+pub(super) struct Fx {
+	pub(super) state: AppState,
+	pub(super) app: Router,
+	pub(super) db: PgPool,
+	pub(super) token: String,
+	pub(super) team: i64,
+	pub(super) project: i64,
+	pub(super) user: UserId,
+	pub(super) server: i64,
+	pub(super) environment: i64,
 }
 
 /// An image on a registry no test allows.
-const IMAGE: &str = "quay.io/someone/app:1";
-const REPO: &str = "https://git.elsewhere.test/a/b.git";
+pub(super) const IMAGE: &str = "quay.io/someone/app:1";
+pub(super) const REPO: &str = "https://git.elsewhere.test/a/b.git";
 
 impl Fx {
-	async fn new(db: PgPool) -> Self {
+	pub(super) async fn new(db: PgPool) -> Self {
 		let state = state(db.clone());
 		let app = crate::routes::routes(state.clone()).await.unwrap();
 		let (token, team) = user_with_team(&app, "alice").await;
@@ -167,15 +170,15 @@ impl Fx {
 		}
 	}
 
-	fn team(&self) -> TeamId {
+	pub(super) fn team(&self) -> TeamId {
 		TeamId(self.team)
 	}
 
-	fn project(&self) -> ProjectId {
+	pub(super) fn project(&self) -> ProjectId {
 		ProjectId(self.project)
 	}
 
-	async fn send(&self, method: &str, path: &str, body: Value) -> (StatusCode, Value) {
+	pub(super) async fn send(&self, method: &str, path: &str, body: Value) -> (StatusCode, Value) {
 		call(
 			&self.app,
 			method,
@@ -187,14 +190,14 @@ impl Fx {
 	}
 
 	/// A call under the project; the message of the answer.
-	async fn refusal(&self, method: &str, path: &str, body: Value) -> String {
+	pub(super) async fn refusal(&self, method: &str, path: &str, body: Value) -> String {
 		let path = format!("projects/{}/{path}", self.project);
 		let (status, body) = self.send(method, &path, body).await;
 		assert!(!status.is_success(), "{path} was accepted: {body}");
 		body.to_string()
 	}
 
-	async fn rule(&self, rule: Rule, allowed: &[&str]) {
+	pub(super) async fn rule(&self, rule: Rule, allowed: &[&str]) {
 		let setting = Setting {
 			enabled: true,
 			allowed: allowed.iter().map(|&a| a.to_owned()).collect(),
@@ -204,7 +207,7 @@ impl Fx {
 			.unwrap();
 	}
 
-	async fn every_rule(&self) {
+	pub(super) async fn every_rule(&self) {
 		self.rule(Rule::NoPublicDatabasePorts, &[]).await;
 		self.rule(Rule::AllowedRegistries, &["allowed.test"]).await;
 		self.rule(Rule::AllowedGitHosts, &["allowed.test"]).await;
@@ -212,14 +215,14 @@ impl Fx {
 		self.rule(Rule::RequireAccessRulesOnPublicApps, &[]).await;
 	}
 
-	async fn created(&self, path: &str, body: Value) -> i64 {
+	pub(super) async fn created(&self, path: &str, body: Value) -> i64 {
 		let path = format!("projects/{}/{path}", self.project);
 		let (status, body) = self.send("POST", &path, body).await;
 		assert!(status.is_success(), "{path}: {status} {body}");
 		body["id"].as_i64().unwrap()
 	}
 
-	async fn app(&self, slug: &str, image: &str) -> i64 {
+	pub(super) async fn app(&self, slug: &str, image: &str) -> i64 {
 		self.created(
 			"applications",
 			json!({ "name": slug, "slug": slug, "server_id": self.server,
@@ -228,7 +231,7 @@ impl Fx {
 		.await
 	}
 
-	async fn database(&self) -> i64 {
+	pub(super) async fn database(&self) -> i64 {
 		self.created(
 			"databases",
 			json!({ "name": "orders", "engine": "postgres", "server_id": self.server }),
@@ -236,7 +239,7 @@ impl Fx {
 		.await
 	}
 
-	async fn run_sql(&self, sql: &'static str, args: &[i64]) {
+	pub(super) async fn run_sql(&self, sql: &'static str, args: &[i64]) {
 		let mut query = sqlx::query(sql);
 		for arg in args {
 			query = query.bind(arg);
@@ -245,7 +248,7 @@ impl Fx {
 	}
 
 	/// A volume of a folder of the server.
-	async fn host_volume(&self) -> i64 {
+	pub(super) async fn host_volume(&self) -> i64 {
 		self.run_sql(
 			"INSERT INTO volume_sources (id, name, server_id, root, isolation, read_only, relabel)
 			VALUES (901, 'media', $1, '/srv/media', 'whole', FALSE, 'none')",
@@ -436,7 +439,8 @@ async fn attempt(f: &Fx, entry: &str, prepared: &Prepared) -> String {
 					spa: false,
 				}),
 			};
-			crate::builds::service::save_app(s, user, team, project, app, &input)
+			let site = ApplicationId(prepared.site);
+			crate::builds::service::save_app(s, user, team, project, site, &input)
 				.await
 				.expect_err("the settings were saved")
 				.to_string()
@@ -532,18 +536,173 @@ async fn attempt(f: &Fx, entry: &str, prepared: &Prepared) -> String {
 			.await
 		}
 		"put an internal application back online" => {
-			crate::access_rules::service::set_internal(&f.db, user, team, project, app, false)
+			let inner = ApplicationId(prepared.internal);
+			crate::access_rules::service::set_internal(&f.db, user, team, project, inner, false)
 				.await
 				.expect_err("it was put online")
 				.to_string()
 		}
+		"bundle import" => import(f, prepared.bundle.clone()).await,
+		"podkit up" => crate::uploads::service::upload(
+			s,
+			user,
+			team,
+			project,
+			ApplicationId(prepared.upload),
+			(axum::body::Body::from(vec![0x1f, 0x8b]), None),
+		)
+		.await
+		.expect_err("the upload was taken")
+		.to_string(),
+		"promotion" => crate::deployments::promote::promote(
+			s,
+			user,
+			team,
+			project,
+			ApplicationId(prepared.staging),
+			EnvironmentId(f.environment),
+			None,
+		)
+		.await
+		.expect_err("it was promoted")
+		.to_string(),
+		"preview" => preview(f, prepared.site).await,
 		other => panic!("no attempt for {other}"),
 	}
+}
+
+/// A preview of the git application `site`, as a pull request makes it.
+async fn preview(f: &Fx, site: i64) -> String {
+	f.run_sql(
+		"INSERT INTO previews (id, team_id, project_id, application_id, number, state)
+		VALUES (500, $1, $2, $3, 7, 'queued')",
+		&[f.team, f.project, site],
+	)
+	.await;
+	let preview = crate::previews::find_by_id(&f.db, PreviewId(500))
+		.await
+		.unwrap()
+		.unwrap();
+	let app = crate::applications::find_by_id(&f.db, ApplicationId(site))
+		.await
+		.unwrap()
+		.unwrap();
+	let settings = crate::previews::Settings {
+		enabled: true,
+		..crate::previews::Settings::default()
+	};
+	crate::previews::build::make(&f.state, &preview, &app, &settings)
+		.await
+		.expect_err("the preview was made")
+		.to_string()
+}
+
+/// `shop-staging` in a `staging` environment, with a deployment that runs.
+async fn staging_app(f: &Fx) -> i64 {
+	let environment = f
+		.created(
+			"environments",
+			json!({ "name": "staging", "slug": "staging" }),
+		)
+		.await;
+	let app = f
+		.created(
+			"applications",
+			json!({ "name": "shop staging", "slug": "shop-staging", "server_id": f.server,
+				"environment_id": environment, "container_port": 80, "image": "nginx:1" }),
+		)
+		.await;
+	let deployment = crate::deployments::insert(
+		&f.db,
+		ApplicationId(app),
+		None,
+		None,
+		Some("nginx@sha256:a"),
+	)
+	.await
+	.unwrap();
+	f.run_sql(
+		"UPDATE deployments SET status = 'running' WHERE id = $1",
+		&[deployment.id.0],
+	)
+	.await;
+	app
+}
+
+const PASSPHRASE: &str = "correct horse battery";
+
+/// The bundle of a project of its own with one image application; the project is then gone.
+async fn bundle(f: &Fx) -> Vec<u8> {
+	let (status, project) = f
+		.send("POST", "projects", json!({ "name": "bun", "slug": "bun" }))
+		.await;
+	assert!(status.is_success(), "{status} {project}");
+	let project = project["id"].as_i64().unwrap();
+	let (status, body) = f
+		.send(
+			"POST",
+			&format!("projects/{project}/applications"),
+			json!({ "name": "bunweb", "slug": "bunweb", "server_id": f.server,
+				"container_port": 80, "image": "nginx:1" }),
+		)
+		.await;
+	assert!(status.is_success(), "{status} {body}");
+	let request = Request::post(format!(
+		"/api/v1/teams/{}/projects/{project}/bundle-export",
+		f.team
+	))
+	.header(header::AUTHORIZATION, format!("Bearer {}", f.token))
+	.header(header::CONTENT_TYPE, "application/json")
+	.body(Body::from(
+		json!({ "passphrase": PASSPHRASE, "stop": false }).to_string(),
+	))
+	.unwrap();
+	let response = f.app.clone().oneshot(request).await.unwrap();
+	let status = response.status();
+	let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+		.await
+		.unwrap();
+	assert_eq!(
+		status,
+		StatusCode::OK,
+		"{}",
+		String::from_utf8_lossy(&bytes)
+	);
+	f.run_sql("DELETE FROM applications WHERE project_id = $1", &[project])
+		.await;
+	f.run_sql("DELETE FROM projects WHERE id = $1", &[project])
+		.await;
+	bytes.to_vec()
+}
+
+async fn import(f: &Fx, bundle: Vec<u8>) -> String {
+	let choices = base64::engine::general_purpose::STANDARD
+		.encode(json!({ "passphrase": PASSPHRASE, "servers": { "local": "local" } }).to_string());
+	let request = Request::post(format!("/api/v1/teams/{}/bundles/apply", f.team))
+		.header(header::AUTHORIZATION, format!("Bearer {}", f.token))
+		.header("x-podkit-bundle", choices)
+		.body(Body::from(bundle))
+		.unwrap();
+	let response = f.app.clone().oneshot(request).await.unwrap();
+	let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+		.await
+		.unwrap();
+	String::from_utf8_lossy(&bytes).into_owned()
 }
 
 /// What the attempts that change something need to change.
 struct Prepared {
 	app: i64,
+	/// A git application.
+	site: i64,
+	/// An internal only application.
+	internal: i64,
+	/// An application made by `podkit up`, built in a static site image.
+	upload: i64,
+	/// `shop-staging`, running in another environment.
+	staging: i64,
+	/// A bundle of a project with an image application.
+	bundle: Vec<u8>,
 	stack: i64,
 	database: i64,
 	bucket: i64,
@@ -552,7 +711,7 @@ struct Prepared {
 	source: i64,
 }
 
-const ENTRY_POINTS: [(&str, &str); 23] = [
+const ENTRY_POINTS: &[(&str, &str)] = &[
 	(
 		"api: create application from an image",
 		"allowed_registries",
@@ -629,8 +788,40 @@ async fn every_entry_point_refuses_with_the_rule_name(db: PgPool) {
 		.fetch_one(&f.db)
 		.await
 		.unwrap();
+	let site = f
+		.created(
+			"applications",
+			json!({ "name": "site", "slug": "site", "server_id": f.server,
+				"container_port": 80, "repo_url": "https://git.elsewhere.test/site.git" }),
+		)
+		.await;
+	let internal = f.app("inner", "nginx:1").await;
+	crate::access_rules::service::set_internal(
+		&f.db,
+		f.user,
+		f.team(),
+		f.project(),
+		ApplicationId(internal),
+		true,
+	)
+	.await
+	.unwrap();
+	let upload = f
+		.created(
+			"applications",
+			json!({ "name": "up", "slug": "up", "server_id": f.server, "container_port": 80,
+				"upload": true, "build_strategy": "static" }),
+		)
+		.await;
+	let staging = staging_app(&f).await;
+	let bundle = bundle(&f).await;
 	let prepared = Prepared {
+		upload,
+		staging,
+		bundle,
 		app: shop,
+		site,
+		internal,
 		stack,
 		database,
 		bucket: 78,
@@ -647,47 +838,172 @@ async fn every_entry_point_refuses_with_the_rule_name(db: PgPool) {
 	}
 }
 
-/// Who writes the rows a rule judges. A new writer fails here until it is listed, and it is
-/// listed once it calls [`super::check`] or is reached only through something that does: add
-/// it to [`ENTRY_POINTS`] too.
+/// The tables whose new rows a rule judges.
+const INSERTED: [&str; 13] = [
+	"applications",
+	"databases",
+	"database_poolers",
+	"stacks",
+	"models",
+	"cron_tasks",
+	"git_providers",
+	"sandboxes",
+	"buckets",
+	"volume_mounts",
+	"app_static_site",
+	"access_rules",
+	"access_users",
+];
+
+/// The columns facts are read from: a write of one of them can turn something on.
+const UPDATED: [(&str, &[&str]); 9] = [
+	("applications", &["image", "repo_url", "build_strategy"]),
+	("databases", &["public_port"]),
+	("database_poolers", &["public_port", "enabled"]),
+	("stacks", &["compose_yaml"]),
+	("stack_services", &["domain"]),
+	("buckets", &["public"]),
+	("cron_tasks", &["image", "enabled"]),
+	("app_static_site", &["builder_image"]),
+	("access_rules", &["internal_only", "allow_cidrs"]),
+];
+
+/// Every writer of a judged row or column, and why no rule is skipped there.
+const WRITERS: &[(&str, &str)] = &[
+	("applications/mod.rs insert applications", "takes a Cleared"),
+	("applications/mod.rs update applications", "takes a Cleared"),
+	("databases/mod.rs insert databases", "takes a Cleared"),
+	("databases/mod.rs update databases", "takes a Cleared"),
+	("stacks/mod.rs insert stacks", "takes a Cleared"),
+	("stacks/mod.rs update stacks", "takes a Cleared"),
+	(
+		"stacks/mod.rs update stack_services",
+		"set_domain checks before it",
+	),
+	("models/mod.rs insert models", "takes a Cleared"),
+	(
+		"builds/service.rs update applications",
+		"a git build strategy; check_builder covers static",
+	),
+	("builds/mod.rs insert app_static_site", "check_builder"),
+	(
+		"databases/pooler.rs insert database_poolers",
+		"configure checks the port; copy sets none",
+	),
+	(
+		"databases/pooler.rs update database_poolers",
+		"turns a pooler off",
+	),
+	(
+		"buckets/service.rs insert buckets",
+		"check_mount; a new bucket is not public",
+	),
+	(
+		"buckets/run.rs update buckets",
+		"reads `public` in a condition",
+	),
+	(
+		"buckets/service.rs update buckets",
+		"expose checks what it opens",
+	),
+	("cron/store.rs insert cron_tasks", "service::create checks"),
+	(
+		"cron/store.rs update cron_tasks",
+		"service::update checks with check_image",
+	),
+	(
+		"git_providers/mod.rs insert git_providers",
+		"the two creates check",
+	),
+	(
+		"sandboxes/service.rs insert sandboxes",
+		"create and guard::sandbox check",
+	),
+	(
+		"volumes/mod.rs insert volume_mounts",
+		"attach checks; a clone only shares read-only",
+	),
+	(
+		"access_rules/mod.rs insert access_rules",
+		"save and set_internal check under the row lock",
+	),
+	(
+		"access_rules/mod.rs insert access_users",
+		"a user only protects",
+	),
+	(
+		"access_rules/mod.rs delete access_users",
+		"remove_user checks under the row lock",
+	),
+	(
+		"environments/clone/copy.rs insert app_static_site",
+		"check_copy",
+	),
+	(
+		"environments/clone/copy.rs insert access_rules",
+		"copies the source's protection",
+	),
+	(
+		"environments/clone/copy.rs insert access_users",
+		"copies the source's protection",
+	),
+	(
+		"jobs/mod.rs insert databases",
+		"a backfill of a column no rule reads",
+	),
+	(
+		"environments/clone/tests/live.rs insert applications",
+		"test fixture",
+	),
+	("networks/tests/live.rs insert models", "test fixture"),
+	(
+		"tests/infrastructure_ui.rs insert applications",
+		"test fixture",
+	),
+];
+
+/// Whether the SQL `statement` sets `column`.
+fn sets(statement: &str, column: &str) -> bool {
+	statement.match_indices(column).any(|(at, _)| {
+		!statement[..at].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+			&& statement[at + column.len()..].trim_start().starts_with('=')
+	})
+}
+
+fn writes_of(name: &str, text: &str, found: &mut BTreeSet<String>) {
+	let word = |rest: &str| -> String {
+		rest.chars()
+			.take_while(|c| c.is_ascii_lowercase() || *c == '_')
+			.collect()
+	};
+	for after in text.split("INSERT INTO ").skip(1) {
+		let table = word(after);
+		if INSERTED.contains(&table.as_str()) {
+			found.insert(format!("{name} insert {table}"));
+		}
+	}
+	for after in text.split("DELETE FROM access_users").skip(1) {
+		// Deleting one by one takes protection away; a row's cascade does not.
+		if after.trim_start().starts_with("WHERE") {
+			found.insert(format!("{name} delete access_users"));
+		}
+	}
+	for after in text.split("UPDATE ").skip(1) {
+		let table = word(after);
+		let statement = after.split('"').next().unwrap_or_default();
+		let judged = UPDATED
+			.iter()
+			.any(|(t, columns)| *t == table && columns.iter().any(|c| sets(statement, c)));
+		if judged {
+			found.insert(format!("{name} update {table}"));
+		}
+	}
+}
+
+/// A new writer fails here until it is listed with its reason, and one that can turn a fact on
+/// is listed once it calls [`super::check`]: add it to [`ENTRY_POINTS`] too.
 #[test]
 fn every_writer_of_a_judged_row_is_listed() {
-	const TABLES: [&str; 11] = [
-		"applications",
-		"databases",
-		"database_poolers",
-		"stacks",
-		"models",
-		"cron_tasks",
-		"git_providers",
-		"sandboxes",
-		"buckets",
-		"volume_mounts",
-		"app_static_site",
-	];
-	const WRITERS: [&str; 16] = [
-		// Take a `Cleared`.
-		"applications/mod.rs applications",
-		"databases/mod.rs databases",
-		"stacks/mod.rs stacks",
-		"models/mod.rs models",
-		// Behind `check` in the service function beside them.
-		"databases/pooler.rs database_poolers",
-		"buckets/service.rs buckets",
-		"cron/store.rs cron_tasks",
-		"git_providers/mod.rs git_providers",
-		"sandboxes/service.rs sandboxes",
-		"volumes/mod.rs volume_mounts",
-		"builds/mod.rs app_static_site",
-		// A copy, behind `check_copy`.
-		"environments/clone/copy.rs app_static_site",
-		// A backfill of one column the rules do not judge.
-		"jobs/mod.rs databases",
-		// Test fixtures.
-		"environments/clone/tests/live.rs applications",
-		"networks/tests/live.rs models",
-		"tests/infrastructure_ui.rs applications",
-	];
 	fn walk(dir: &std::path::Path, root: &std::path::Path, found: &mut BTreeSet<String>) {
 		for entry in std::fs::read_dir(dir).unwrap() {
 			let path = entry.unwrap().path();
@@ -700,32 +1016,35 @@ fn every_writer_of_a_judged_row_is_listed() {
 				.unwrap()
 				.to_string_lossy()
 				.into_owned();
-			if path.extension().is_none_or(|e| e != "rs") || name == "policies/tests.rs" {
+			if path.extension().is_none_or(|e| e != "rs") || name.starts_with("policies/") {
 				continue;
 			}
-			let text = std::fs::read_to_string(&path).unwrap();
-			for after in text.split("INSERT INTO ").skip(1) {
-				let table: String = after
-					.chars()
-					.take_while(|c| c.is_ascii_lowercase() || *c == '_')
-					.collect();
-				if TABLES.contains(&table.as_str()) {
-					found.insert(format!("{name} {table}"));
-				}
-			}
+			writes_of(&name, &std::fs::read_to_string(&path).unwrap(), found);
 		}
 	}
 	let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
 	let mut found = BTreeSet::new();
 	walk(&root, &root, &mut found);
+	let listed: BTreeSet<String> = WRITERS.iter().map(|&(w, _)| w.to_owned()).collect();
 	// Seeds of test modules are no entry point.
 	found.retain(|w| {
-		WRITERS.contains(&w.as_str())
+		listed.contains(w)
 			|| !(w.starts_with("tests/") || w.contains("/tests") || w.contains("_tests"))
 	});
-	let listed: BTreeSet<String> = WRITERS.iter().map(|&w| w.to_owned()).collect();
 	let unlisted: Vec<_> = found.difference(&listed).collect();
 	assert!(unlisted.is_empty(), "unlisted writers: {unlisted:?}");
+
+	// The scan sees an update of a fact's column, however it is written.
+	let mut seen = BTreeSet::new();
+	writes_of(
+		"new.rs",
+		r#"sqlx::query("UPDATE applications SET name = $2, image=$3 WHERE id = $1")"#,
+		&mut seen,
+	);
+	assert_eq!(
+		seen.into_iter().collect::<Vec<_>>(),
+		["new.rs update applications"]
+	);
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
@@ -812,7 +1131,7 @@ async fn a_team_can_only_tighten_and_an_exception_lifts_one_resource(db: PgPool)
 }
 
 /// An agent that deploys whatever it is sent, and counts what it was sent.
-fn serve_agent(state: &AppState) -> Arc<Mutex<Vec<Value>>> {
+pub(super) fn serve_agent(state: &AppState) -> Arc<Mutex<Vec<Value>>> {
 	let seen: Arc<Mutex<Vec<Value>>> = Arc::default();
 	let recorder = seen.clone();
 	let agent = Router::new()
@@ -822,7 +1141,7 @@ fn serve_agent(state: &AppState) -> Arc<Mutex<Vec<Value>>> {
 				axum::Json(proto::Health {
 					version: "0.1.0".to_owned(),
 					podman_version: "6.0.0".to_owned(),
-					features: Vec::new(),
+					features: proto::FEATURES.iter().map(|f| (*f).to_owned()).collect(),
 					rootless: None,
 					egress: None,
 					runtimes: Vec::new(),
@@ -846,14 +1165,15 @@ fn serve_agent(state: &AppState) -> Arc<Mutex<Vec<Value>>> {
 				)
 					.into_response()
 			}),
-		);
+		)
+		.fallback(|| async { axum::Json(json!({ "max_connections": 100 })) });
 	let listener = tokio::net::UnixListener::bind(&state.config.local_agent_socket).unwrap();
 	tokio::spawn(async move { axum::serve(listener, agent).await.unwrap() });
 	seen
 }
 
 /// Runs the job of the deployment `queued` as the worker does; why it failed, if it did.
-async fn run(f: &Fx, queued: crate::deployments::Deployment) -> Result<(), String> {
+pub(super) async fn run(f: &Fx, queued: crate::deployments::Deployment) -> Result<(), String> {
 	let job = jobs::latest_for(&f.db, JobKind::Deploy, queued.id.0)
 		.await
 		.unwrap()

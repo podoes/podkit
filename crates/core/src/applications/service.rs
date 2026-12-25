@@ -805,13 +805,11 @@ pub async fn update(
 	let git_token = seal(s, body.git_token.as_deref(), "git token")?;
 	let (repo_url, image, registry_auth) = split_source(s, source)?;
 	let registry = choose_registry(&s.db, team, &body, image.as_deref(), Some(&app)).await?;
-	let cleared = crate::policies::check(
+	let cleared = crate::policies::check_change(
 		&s.db,
 		team,
-		Some(crate::policies::Resource::new(
-			crate::policies::Kind::Application,
-			app.id.0,
-		)),
+		crate::policies::Resource::new(crate::policies::Kind::Application, app.id.0),
+		&source_facts(app.repo_url.as_deref(), app.image.as_deref()),
 		&source_facts(repo_url.as_deref(), image.as_deref()),
 	)
 	.await?;

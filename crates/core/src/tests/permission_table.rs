@@ -126,6 +126,7 @@ fn param(route: &str, name: &str) -> String {
 		"volume_key" => "data",
 		"container" => return "a".repeat(64),
 		"name" => "vault",
+		"rule" => "allowed_registries",
 		"source" => "coolify",
 		"template_id" => "answer",
 		"model_id" if route.starts_with("/api/v1/catalog/") => "qwen3-8-flash-next",

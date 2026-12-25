@@ -875,7 +875,7 @@ async fn guard_refuses_every_launch_of_a_suspended_team(db: PgPool) {
 #[test]
 fn every_function_that_admits_a_launch_checks_the_suspension_first() {
 	let source = include_str!("guard.rs");
-	for name in ["deploy", "cron_run", "build"] {
+	for name in ["deploy", "rerun", "app", "cron_run", "build", "rebuild"] {
 		let start = source
 			.find(&format!("pub async fn {name}<'a>("))
 			.unwrap_or_else(|| panic!("guard::{name} moved"));

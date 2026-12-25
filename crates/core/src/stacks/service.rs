@@ -136,12 +136,47 @@ pub(crate) async fn planned(s: &AppState, stack: &Stack) -> AppResult<translate:
 	Ok(plan)
 }
 
+/// The policy rules on what turning `stack` into `plan` turns on.
+async fn check_stack_change(
+	s: &AppState,
+	team: TeamId,
+	stack: &Stack,
+	plan: &translate::Plan,
+) -> AppResult<crate::policies::Cleared> {
+	let was = stored_facts(s, stack).await?;
+	let was: Vec<_> = was
+		.iter()
+		.filter_map(|k| crate::policies::Fact::parse(k))
+		.collect();
+	let resource = crate::policies::Resource::new(crate::policies::Kind::Stack, stack.id.0);
+	crate::policies::check_change(&s.db, team, resource, &was, &facts_of(plan)).await
+}
+
 /// What the rules see of a plan.
 fn facts_of(plan: &translate::Plan) -> Vec<crate::policies::Fact<'_>> {
 	plan.services
 		.iter()
 		.flat_map(|p| crate::policies::spec_facts(&p.spec, crate::policies::Kind::Stack, true))
 		.collect()
+}
+
+/// The policy facts of the stored stack, as [`crate::policies::Fact::key`]s. A stack that no
+/// longer plans (a variable it needs went away) is read from the images of its services.
+///
+/// # Errors
+/// Database failures only.
+pub(crate) async fn stored_facts(s: &AppState, stack: &Stack) -> AppResult<Vec<String>> {
+	if let Ok(plan) = planned(s, stack).await {
+		return Ok(facts_of(&plan)
+			.iter()
+			.map(crate::policies::Fact::key)
+			.collect());
+	}
+	Ok(stacks::list_services(&s.db, stack.id)
+		.await?
+		.iter()
+		.map(|v| crate::policies::Fact::Image(&v.image).key())
+		.collect())
 }
 
 /// Parses `yaml` against `env` and translates it for `stack`, so a request
@@ -716,8 +751,7 @@ pub async fn update(
 	let files = files_of(s, &stack)?;
 	let (compose, mut plan) = check(s, stack.id, &yaml, &env, &files, &domains_of(&services))?;
 	let reserved = reserve_check(s, team, stack.id, &mut plan).await?;
-	let resource = crate::policies::Resource::new(crate::policies::Kind::Stack, stack.id.0);
-	let cleared = crate::policies::check(&s.db, team, Some(resource), &facts_of(&plan)).await?;
+	let cleared = check_stack_change(s, team, &stack, &plan).await?;
 
 	// What the new compose file reserves is counted against the limits in the transaction that
 	// writes it, beside what another request of the team reserves meanwhile.
@@ -993,7 +1027,8 @@ pub async fn set_domain(
 		},
 	);
 	let files = files_of(s, &stack)?;
-	check(s, stack.id, &stack.compose_yaml, &env, &files, &domains)?;
+	let (_, plan) = check(s, stack.id, &stack.compose_yaml, &env, &files, &domains)?;
+	let _cleared = check_stack_change(s, team, &stack, &plan).await?;
 
 	let mut tx = s.db.begin().await?;
 	crate::domains::claim_host(
