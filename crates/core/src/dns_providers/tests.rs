@@ -628,6 +628,40 @@ async fn a_resource_without_a_grant_serves_the_providers_and_each_team_keeps_its
 }
 
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn a_bucket_without_a_grant_serves_the_providers_of_its_team(db: PgPool) {
+	let r = rig(db.clone()).await;
+	let (bob, bob_team) = borrower(&r, &db, "bob").await;
+	let bobs = service::create(&r.s, bob, bob_team, webhook("bobs", None))
+		.await
+		.unwrap()
+		.provider;
+	// The environment a project is born with has the project's id.
+	sqlx::query("INSERT INTO projects (id, team_id, name, slug) VALUES (8301, $1, 'p', 'p')")
+		.bind(bob_team)
+		.execute(&db)
+		.await
+		.unwrap();
+	sqlx::query(
+		"INSERT INTO volumes (id, environment_id, server_id, name, label, kind)
+		VALUES (8301, 8301, $1, 'v', 'v', 'data')",
+	)
+	.bind(r.server)
+	.execute(&db)
+	.await
+	.unwrap();
+	sqlx::query(
+		"INSERT INTO buckets (id, environment_id, server_id, volume_id, name, size_limit_mb,
+			access_key_id, secret_key, rpc_secret, web_alias)
+		VALUES (8301, 8301, $1, 8301, 'assets', 1, 'k', '\\x00', '\\x00', 'w')",
+	)
+	.bind(r.server)
+	.execute(&db)
+	.await
+	.unwrap();
+	assert_eq!(served(&db, r.server).await, [(bob_team.0, bobs.id.0)]);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn a_remote_server_serves_the_teams_it_is_lent_to_and_no_others(db: PgPool) {
 	let r = rig(db.clone()).await;
 	let (bob, bob_team) = borrower(&r, &db, "bob").await;

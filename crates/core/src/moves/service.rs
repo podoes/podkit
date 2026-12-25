@@ -45,7 +45,7 @@ async fn peers(db: &PgPool, app: &Application) -> Result<Vec<String>, sqlx::Erro
 	sqlx::query_scalar(
 		"SELECT label || ' ' || name FROM project_resources
 		WHERE environment_id = $1 AND server_id = $2
-			AND kind IN ('application', 'database', 'bucket', 'model')
+			AND kind IN ('application', 'database', 'bucket', 'model', 'stack')
 			AND NOT (kind = 'application' AND id = $3)
 		ORDER BY label, name",
 	)

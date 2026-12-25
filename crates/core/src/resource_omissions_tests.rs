@@ -2,13 +2,15 @@
 //! nothing mounts.
 
 use sqlx::{AssertSqlSafe, PgPool};
+use time::OffsetDateTime;
 
-use crate::ids::{ServerId, TeamId, UserId};
+use crate::ids::{ApplicationId, EnvironmentId, ServerId, TeamId, UserId};
 use crate::metrics::service::busiest;
 use crate::notifications::event::Severity;
 use crate::notifications::service::{AlertInput, alert_targets, create_alert};
+use crate::projects::overview::ResourceKind;
 use crate::tests::db_test;
-use crate::{infrastructure, moves, placement, projects, scope, search};
+use crate::{infrastructure, moves, placement, projects, quotas, scope, search};
 
 /// Team 1 of the estate, its owner and its local server.
 const TEAM: TeamId = TeamId(1);
@@ -173,4 +175,60 @@ async fn a_drain_says_it_leaves_sandboxes_and_unmounted_volumes(db: PgPool) {
 	for name in ["old-run", "bucket-data", "uploads"] {
 		assert!(!found.iter().any(|f| f.item.name == name), "{name}");
 	}
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn the_environment_trends_draw_a_bucket(db: PgPool) {
+	seed(
+		&db,
+		"INSERT INTO resource_metrics (kind, resource_id, at, cpu, mem)
+		VALUES ('bucket', 1, now() - INTERVAL '1 minute', 1, 1000)",
+	)
+	.await;
+	let trends = projects::trends::load(&db, OWNER, TEAM, EnvironmentId(1))
+		.await
+		.unwrap();
+	assert!(
+		trends.memory.contains_key(&(ResourceKind::Bucket, 1)),
+		"{:?}",
+		trends.memory
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_bucket_is_metered(db: PgPool) {
+	// Half of a one thread server for one five minute slot.
+	seed(
+		&db,
+		"INSERT INTO resource_metrics (kind, resource_id, at, cpu, mem)
+		VALUES ('bucket', 1, date_trunc('hour', now()) - INTERVAL '2 hours', 50, 1073741824)",
+	)
+	.await;
+	let records = quotas::metering::compute(&db, OffsetDateTime::now_utc())
+		.await
+		.unwrap();
+	let metered: f64 = records
+		.iter()
+		.filter(|r| r.team_id == TEAM.0)
+		.map(|r| r.cpu_seconds)
+		.sum();
+	assert!((metered - 150.0).abs() < 0.001, "{records:?}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_move_warns_about_the_stacks_it_leaves(db: PgPool) {
+	seed(&db, "").await;
+	let server = crate::servers::find(&db, LOCAL).await.unwrap().unwrap();
+	let app = crate::applications::find_by_id(&db, ApplicationId(1))
+		.await
+		.unwrap()
+		.unwrap();
+	let facts = moves::service::facts(&db, &app, Some(&server), None, false, &[])
+		.await
+		.unwrap();
+	assert!(
+		facts.peers.iter().any(|p| p == "stack observability"),
+		"{:?}",
+		facts.peers
+	);
 }
