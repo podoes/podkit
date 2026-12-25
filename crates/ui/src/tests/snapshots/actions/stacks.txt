@@ -1,0 +1,219 @@
+## check: /teams/1/projects/1/stacks/validate -> 200
+event: datastar-patch-elements
+data: elements <section id="compose-check" class="flex flex-col gap-3 rounded-[length:var(--r-md)] border border-border p-4" aria-label="Compose check" role="status" data-state="valid">
+<h3 class="flex items-center gap-2 text-sm font-semibold text-success">This file can be deployed</h3>
+</section>
+
+event: datastar-patch-signals
+data: signals {"_error":""}
+
+
+## check refused: /teams/1/projects/1/stacks/validate -> 200
+event: datastar-patch-elements
+data: elements <section id="compose-check" class="flex flex-col gap-3 rounded-[length:var(--r-md)] border border-destructive/50 p-4" role="alert" aria-label="Compose problems" data-state="invalid">
+<div class="flex flex-col gap-1">
+<h3 class="text-sm font-semibold text-destructive">Cannot deploy this file</h3>
+<p class="text-sm text-muted-foreground">the compose file uses unsupported features. Fix these 1 problem and check again.</p>
+</div>
+<ul class="flex flex-col gap-2">
+<li class="flex flex-col gap-0.5 text-sm">
+<div class="flex flex-wrap items-center gap-2">
+<span class="rounded-[length:var(--r-xs)] bg-muted px-1.5 py-0.5 font-mono text-xs" data-issue-service>web</span>
+<code class="font-mono text-xs" data-issue-path>services.web.build</code>
+</div>
+<span class="text-muted-foreground">build is not supported, use an image</span>
+</li>
+</ul>
+</section>
+
+event: datastar-patch-signals
+data: signals {"_error":""}
+
+
+## check bad variables: /teams/1/projects/1/stacks/validate -> 200
+event: datastar-patch-signals
+data: signals {"_error":"Variables, line 1: write NAME=value."}
+
+
+## create refused: /teams/1/projects/1/stacks -> 200
+event: datastar-patch-elements
+data: elements <section id="compose-check" class="flex flex-col gap-3 rounded-[length:var(--r-md)] border border-destructive/50 p-4" role="alert" aria-label="Compose problems" data-state="invalid">
+<div class="flex flex-col gap-1">
+<h3 class="text-sm font-semibold text-destructive">Cannot deploy this file</h3>
+<p class="text-sm text-muted-foreground">the compose file uses unsupported features. Fix these 1 problem and check again.</p>
+</div>
+<ul class="flex flex-col gap-2">
+<li class="flex flex-col gap-0.5 text-sm">
+<div class="flex flex-wrap items-center gap-2">
+<span class="rounded-[length:var(--r-xs)] bg-muted px-1.5 py-0.5 font-mono text-xs" data-issue-service>web</span>
+<code class="font-mono text-xs" data-issue-path>services.web.build</code>
+</div>
+<span class="text-muted-foreground">build is not supported, use an image</span>
+</li>
+</ul>
+</section>
+
+event: datastar-patch-signals
+data: signals {"_error":"The file was not accepted. See the problems above."}
+
+
+## create bad variables: /teams/1/projects/1/stacks -> 200
+event: datastar-patch-signals
+data: signals {"_error":"Variables, line 1: write NAME=value."}
+
+
+## create: /teams/1/projects/1/stacks -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1/stacks/ID') : window.location.assign('/teams/1/projects/1/stacks/ID')</script>
+
+
+## compose save: /teams/1/projects/1/stacks/1/compose -> 200
+event: datastar-patch-elements
+data: elements <section id="compose-result" class="flex flex-col gap-3 rounded-[length:var(--r-md)] border border-destructive/50 p-4" role="alert" aria-label="Compose problems" data-state="invalid">
+<div class="flex flex-col gap-1">
+<h3 class="text-sm font-semibold text-destructive">Cannot deploy this file</h3>
+<p class="text-sm text-muted-foreground">the stack cannot be deployed as configured. Fix these 1 problem and check again.</p>
+</div>
+<ul class="flex flex-col gap-2">
+<li class="flex flex-col gap-0.5 text-sm">
+<div class="flex flex-wrap items-center gap-2">
+<span class="rounded-[length:var(--r-xs)] bg-muted px-1.5 py-0.5 font-mono text-xs" data-issue-service>grafana</span>
+<code class="font-mono text-xs" data-issue-path>services.grafana.domains</code>
+</div>
+<span class="text-muted-foreground">domain set for &quot;grafana&quot;, which is not a service</span>
+</li>
+</ul>
+</section>
+
+event: datastar-patch-signals
+data: signals {"_error":""}
+
+
+## compose save refused: /teams/1/projects/1/stacks/1/compose -> 200
+event: datastar-patch-elements
+data: elements <section id="compose-result" class="flex flex-col gap-3 rounded-[length:var(--r-md)] border border-destructive/50 p-4" role="alert" aria-label="Compose problems" data-state="invalid">
+<div class="flex flex-col gap-1">
+<h3 class="text-sm font-semibold text-destructive">Cannot deploy this file</h3>
+<p class="text-sm text-muted-foreground">the compose file uses unsupported features. Fix these 1 problem and check again.</p>
+</div>
+<ul class="flex flex-col gap-2">
+<li class="flex flex-col gap-0.5 text-sm">
+<div class="flex flex-wrap items-center gap-2">
+<span class="rounded-[length:var(--r-xs)] bg-muted px-1.5 py-0.5 font-mono text-xs" data-issue-service>web</span>
+<code class="font-mono text-xs" data-issue-path>services.web.build</code>
+</div>
+<span class="text-muted-foreground">build is not supported, use an image</span>
+</li>
+</ul>
+</section>
+
+event: datastar-patch-signals
+data: signals {"_error":""}
+
+
+## compose save forbidden: /teams/1/projects/1/stacks/1/compose -> 200
+event: datastar-patch-signals
+data: signals {"_error":"You don't have permission to do that."}
+
+
+## env set: /teams/1/projects/1/stacks/1/env -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.reload ? window.podkit.reload() : window.location.reload()</script>
+
+
+## env set refused: /teams/1/projects/1/stacks/1/env -> 200
+event: datastar-patch-signals
+data: signals {"_error":"invalid variable name \"1 bad\": use letters, digits and _"}
+
+event: datastar-patch-signals
+data: signals {"envValue":""}
+
+
+## env unset: /teams/1/projects/1/stacks/1/env/unset -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.reload ? window.podkit.reload() : window.location.reload()</script>
+
+
+## env unset refused: /teams/1/projects/1/stacks/1/env/unset -> 200
+event: datastar-patch-signals
+data: signals {"_action_error":"You don't have permission to do that."}
+
+
+## domain set: /teams/1/projects/1/stacks/1/domains/grafana -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.reload ? window.podkit.reload() : window.location.reload()</script>
+
+
+## domain bad port: /teams/1/projects/1/stacks/1/domains/grafana -> 200
+event: datastar-patch-signals
+data: signals {"_error":"The port must be a number."}
+
+
+## domain clear: /teams/1/projects/1/stacks/1/domains/grafana/clear -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.reload ? window.podkit.reload() : window.location.reload()</script>
+
+
+## domain clear refused: /teams/1/projects/1/stacks/1/domains/grafana/clear -> 200
+event: datastar-patch-signals
+data: signals {"_error":"You don't have permission to do that."}
+
+
+## restart: /teams/1/projects/1/stacks/1/services/grafana/restart -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1/stacks/1/deployments') : window.location.assign('/teams/1/projects/1/stacks/1/deployments')</script>
+
+
+## restart gone: /teams/1/projects/1/stacks/1/services/nope/restart -> 200
+event: datastar-patch-signals
+data: signals {"_action_error":"That no longer exists."}
+
+
+## stop: /teams/1/projects/1/stacks/1/stop -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.reload ? window.podkit.reload() : window.location.reload()</script>
+
+
+## stop refused: /teams/1/projects/1/stacks/1/stop -> 200
+event: datastar-patch-signals
+data: signals {"_action_error":"You don't have permission to do that."}
+
+
+## deploy: /teams/1/projects/1/stacks/1/deploy -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1/stacks/1/deployments') : window.location.assign('/teams/1/projects/1/stacks/1/deployments')</script>
+
+
+## deploy refused: /teams/1/projects/1/stacks/1/deploy -> 200
+event: datastar-patch-signals
+data: signals {"_action_error":"You don't have permission to do that."}
+
+
+## remove unconfirmed: /teams/1/projects/1/stacks/2/remove -> 200
+event: datastar-patch-signals
+data: signals {"_error":"Type the stack's name exactly to confirm."}
+
+
+## remove: /teams/1/projects/1/stacks/2/remove -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/projects/1?environment=1') : window.location.assign('/teams/1/projects/1?environment=1')</script>
+
+

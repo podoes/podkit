@@ -5,11 +5,16 @@
 //! ever carries it back. The test button sends the same signals as the add button and stores
 //! nothing.
 
+use crate::act;
+use crate::error::Fail;
+use crate::fmt;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, Query, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
@@ -17,16 +22,15 @@ use std::collections::HashMap;
 
 use super::history;
 use crate::components::{
-	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, LogoSize, SELECT, Size, Variant, button_class,
-	card, card_content, card_section, dialog, dialog_open_button, empty_state, icon, logo,
-	soon_tag, table, unchecked_mark,
+	BUTTON, BUTTON_OUTLINE, CHECKBOX, Confirm, INPUT, LABEL, LogoSize, SELECT, Size, Variant,
+	button_class, card, card_content, card_section, dialog, dialog_open_button, empty_state, icon,
+	logo, soon_tag, table, unchecked_mark,
 };
 use crate::extract::TeamCtx;
-use crate::layout::{app_page, form_error};
+use crate::layout::{Page, form_error};
 use crate::pages::apps::chrome;
-use crate::pages::databases::{database_url, recent, when};
+use crate::pages::databases::database_url;
 use crate::pages::stacks::stack_url;
-use crate::sse::js_string;
 use crate::status::Status;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
@@ -152,12 +156,11 @@ fn destination_row(target: &BackupTarget, covered: &[Covered], can_delete: bool)
 	} else {
 		format!("Stops backing up: {}.", affected.join(", "))
 	};
-	let open = format!(
-		"$_del_id = {}; $_del_name = {}; $_del_affects = {}; $_delete_error = ''; el.commandForElement || document.getElementById('delete-target-dialog').showModal()",
-		js_string(&target.id.0.to_string()),
-		js_string(&target.name),
-		js_string(&affects)
-	);
+	let open = act::set("_del_id", &target.id.0.to_string())
+		.set("_del_name", &target.name)
+		.set("_del_affects", &affects)
+		.set("_delete_error", "")
+		.open("delete-target-dialog");
 	let scheduled = using.clone().filter(|c| c.schedule.is_some()).count();
 	let used = match scheduled {
 		0 if using.count() > 0 => "Manual backups".to_owned(),
@@ -259,8 +262,8 @@ fn schedule_row(ctx: &TeamCtx, c: &Covered) -> Vec<Markup> {
 				Some(last) => {
 					(chrome::dot(history::shape(last.status), Status::label(last.status)))
 					small {
-						@if let Some(size) = last.size_bytes { (history::human_size(size)) " \u{b7} " }
-						(recent(last.at))
+						@if let Some(size) = last.size_bytes { (fmt::binary_size(size)) " \u{b7} " }
+						(fmt::recent(last.at))
 					}
 				},
 				None => span class="text-muted-foreground" { "Never" },
@@ -296,40 +299,26 @@ fn provider_picker() -> Markup {
 }
 
 fn delete_dialog(team: TeamId) -> Markup {
-	let action = format!(
-		"@post({} + $_del_id + '/delete')",
-		js_string(&format!("{}/", targets_url(team)))
-	);
-	dialog(
+	let action = act::post_row(&targets_url(team), "_del_id", "delete");
+	Confirm::new(
 		"delete-target-dialog",
 		"Delete this destination?",
-		Some("Backups already made to it can no longer be restored from podkit."),
-		&html! {
-			div class="flex flex-col gap-3" {
-				p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" }
-				p class="break-words" "data-text"="$_del_affects" {}
-				p class="text-sm text-destructive" role="alert" "data-show"="$_delete_error" "data-text"="$_delete_error" style="display: none" {}
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" { "Delete destination" }
-		},
+		"Delete destination",
+		action,
 	)
+	.description("Backups already made to it can no longer be restored from podkit.")
+	.stacked()
+	.body(html! {
+		p { "Delete " strong class="break-all" "data-text"="$_del_name" {} "?" }
+		p class="break-words" "data-text"="$_del_affects" {}
+	})
+	.error("_delete_error")
+	.render()
 }
 
 fn add_dialog(team: TeamId) -> Markup {
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&targets_url(team))
-	);
-	let test = format!(
-		"@post({})",
-		js_string(&format!("{}/test", targets_url(team)))
-	);
+	let post = act::submit(&targets_url(team));
+	let test = act::post(&format!("{}/test", targets_url(team)));
 	let hints = "({aws: 'https://s3.eu-west-1.amazonaws.com', r2: 'https://<account>.r2.cloudflarestorage.com', garage: 'https://s3.garage.example.com', other: 'https://s3.example.com'})[$_provider]";
 	dialog(
 		"add-destination-dialog",
@@ -415,8 +404,8 @@ async fn restore_panel(
 		.map(|e| &e.backup)
 		.filter(|b| b.status == BackupStatus::Succeeded && b.target_id.is_some())
 		.map(|b| {
-			let size = b.size_bytes.map(history::human_size).unwrap_or_default();
-			let label = format!("{} \u{b7} {size}", when(b.created_at));
+			let size = b.size_bytes.map(fmt::binary_size).unwrap_or_default();
+			let label = format!("{} \u{b7} {size}", fmt::utc(b.created_at));
 			(b.id.0.to_string(), label)
 		})
 		.collect();
@@ -430,13 +419,12 @@ async fn restore_panel(
 		"_dialog_error": "", "_close": "",
 	})
 	.to_string();
-	let labels = js_string(
-		&serde_json::to_string(&choices.iter().cloned().collect::<HashMap<_, _>>())
-			.unwrap_or_default(),
-	);
-	let open = format!(
-		"$_restore_label = JSON.parse({labels})[$restore_id]; $confirm = ''; $_dialog_error = ''; el.commandForElement || document.getElementById('restore-dialog').showModal()"
-	);
+	let labels = serde_json::to_string(&choices.iter().cloned().collect::<HashMap<_, _>>())
+		.unwrap_or_default();
+	let open = act::set_to("_restore_label", &act::lookup(&labels, "restore_id"))
+		.set("confirm", "")
+		.set("_dialog_error", "")
+		.open("restore-dialog");
 	Ok(Some(html! {
 		div id="restore" class="ui-restore" data-signals=(signals) {
 			(card(&html! {
@@ -512,17 +500,14 @@ async fn targets_page(
 		None => None,
 	};
 
+	let add = can_create.then(|| {
+		dialog_open_button(
+			"add-destination-dialog",
+			BUTTON,
+			&html! { (icon("plus")) "Add destination" },
+		)
+	});
 	let body = html! {
-		div class="flex flex-col gap-6" "data-signals"=(signals) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "S3 destinations and backups" }
-					p class="ui-lede" { "Where podkit sends database and volume backups." }
-				}
-				@if can_create {
-					(dialog_open_button("add-destination-dialog", BUTTON, &html! { (icon("plus")) "Add destination" }))
-				}
-			}
 			(card(&html! {
 				(card_section("Destinations", None, None))
 				@if rows.is_empty() {
@@ -547,14 +532,15 @@ async fn targets_page(
 			@if let Some(restore) = &restore { (restore) }
 			@if can_create { (add_dialog(ctx.team.id)) }
 			@if can_delete { (delete_dialog(ctx.team.id)) }
-		}
 	};
-	Ok(app_page(
-		&ctx,
-		"S3 destinations",
-		&[("S3 destinations", None)],
-		&body,
-	))
+	Ok(Page::new("S3 destinations")
+		.heading("S3 destinations and backups")
+		.description("Where podkit sends database and volume backups.")
+		.lone_action(add)
+		.class("flex flex-col gap-6")
+		.signals(signals)
+		.body(body)
+		.render(&ctx))
 }
 
 // --- actions ------------------------------------------------------------------------------
@@ -591,11 +577,9 @@ async fn create_target(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	ReadSignals(sig): ReadSignals<TargetSignals>,
-) -> Response {
-	match targets::create(&s, ctx.user.id, ctx.team.id, sig.input()).await {
-		Ok(_) => sse::redirect(&targets_url(ctx.team.id)).into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	targets::create(&s, ctx.user.id, ctx.team.id, sig.input()).await?;
+	Ok(sse::redirect(&targets_url(ctx.team.id)))
 }
 
 /// Tries the bucket with the typed keys and stores nothing. The answer is one line under the
@@ -604,7 +588,7 @@ async fn test_target(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	ReadSignals(sig): ReadSignals<TargetSignals>,
-) -> Response {
+) -> Events {
 	let (text, ok) = match targets::test(&s, ctx.user.id, ctx.team.id, sig.input()).await {
 		Ok(()) => (
 			"Connected. The bucket answered and accepted the keys.".to_owned(),
@@ -612,16 +596,16 @@ async fn test_target(
 		),
 		Err(e) => (error::message(&e), false),
 	};
-	sse::signals(&json!({ "_test": text, "_test_ok": ok, "_error": "" })).into_response()
+	sse::signals(&json!({ "_test": text, "_test_ok": ok, "_error": "" }))
 }
 
 async fn remove_target(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, target)): Path<(TeamId, BackupTargetId)>,
-) -> Response {
-	match targets::remove(&s, ctx.user.id, ctx.team.id, target).await {
-		Ok(_) => sse::redirect(&targets_url(ctx.team.id)).into_response(),
-		Err(e) => sse::signals(&json!({ "_delete_error": error::message(&e) })).into_response(),
-	}
+) -> Result<Events, Fail> {
+	targets::remove(&s, ctx.user.id, ctx.team.id, target)
+		.await
+		.map_err(Fail::signal("_delete_error"))?;
+	Ok(sse::redirect(&targets_url(ctx.team.id)))
 }

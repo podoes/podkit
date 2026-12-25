@@ -17,7 +17,7 @@ use crate::auth::permission::{Action, Resource, authorize};
 use crate::environments::Environment;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{CloneId, EnvironmentId, ProjectId, TeamId, UserId};
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobKind, LockKey};
 use crate::scope;
 use crate::state::AppState;
 
@@ -462,7 +462,7 @@ pub(super) async fn finish_setup(
 			JobKind::EnvironmentClone,
 			server,
 			id.0,
-			format!("env-clone:{id}"),
+			LockKey::EnvironmentClone(id),
 		)
 		.await?;
 		sqlx::query("UPDATE environment_clones SET job_id = $2 WHERE id = $1")

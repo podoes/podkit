@@ -5,7 +5,7 @@ use axum::Router;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use super::history::human_size;
+use crate::fmt::binary_size as human_size;
 use crate::testing::{assert_contains, assert_not_contains, get_html, post_signals, ui_login};
 use crate::tests::dbs::{
 	add_backup, add_backup_target, backup_count, job_kinds, local_server, set_backup_target,

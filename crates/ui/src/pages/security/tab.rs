@@ -5,11 +5,12 @@
 //! The page frame belongs to the resource's own area; [`content`] returns what goes inside it.
 //! A stack has one scan per service, picked with `?scan=`.
 
+use crate::fmt;
 use axum::response::Response;
 use maud::{Markup, html};
 use serde::Deserialize;
 
-use super::{slug, when};
+use super::slug;
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, BannerKind, INPUT, LABEL, SELECT, Size, Variant, act_now_marker,
 	banner, button_class, card, card_content, card_section, chip, chip_group, dialog,
@@ -316,7 +317,7 @@ fn scan_card(
 							(fact("Digest", &html! { code title=(scan.image_digest) { (digest(&scan.image_digest)) } }))
 						}
 						(fact("Scanned", &html! {
-							@if let Some(t) = scan.rescanned_at.or(scan.finished_at) { (when(t)) } @else { "\u{2014}" }
+							@if let Some(t) = scan.rescanned_at.or(scan.finished_at) { (fmt::utc(t)) } @else { "\u{2014}" }
 						}))
 						@if let Some(built) = &scan.db_built {
 							(fact("Vulnerability data", &html! { (built) }))
@@ -489,7 +490,7 @@ fn ignore_row(ctx: &TeamCtx, i: &StoredIgnore, can_remove: bool) -> Vec<Markup> 
 		html! { span class="font-medium" { (i.vuln_id) } },
 		html! { @if let Some(p) = &i.package { code { (p) } } @else { "Every package" } },
 		html! { (i.reason) },
-		html! { (when(i.expires_at)) },
+		html! { (fmt::utc(i.expires_at)) },
 		html! { (i.created_by_name.as_deref().unwrap_or("\u{2014}")) },
 		html! {
 			@if can_remove {

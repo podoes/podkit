@@ -5,6 +5,7 @@
 //! maud's escaping; nothing here is `PreEscaped`. A secret is never in a plan, so it is never
 //! on this page.
 
+use crate::fmt;
 use maud::{Markup, html};
 use serde_json::Value;
 
@@ -130,10 +131,6 @@ fn extra(e: &Extra) -> Markup {
 	}
 }
 
-fn count(n: usize, one: &str, many: &str) -> String {
-	format!("{n} {}", if n == 1 { one } else { many })
-}
-
 /// The plan: what an apply would do.
 pub fn plan(p: &Plan) -> Markup {
 	html! {
@@ -142,7 +139,7 @@ pub fn plan(p: &Plan) -> Markup {
 				div class="ui-banner" role="alert" {
 					(icon("circle-alert"))
 					div class="ui-banner-body" {
-						b { (count(p.issues.len(), "thing to fix", "things to fix")) } " before this can be applied. Nothing has changed."
+						b { (fmt::count(p.issues.len(), "thing to fix", "things to fix")) } " before this can be applied. Nothing has changed."
 						ul class="ui-iac-issues" {
 							@for i in &p.issues {
 								li { code class="font-mono text-xs" { (i.path) } " " (i.message) }
@@ -215,7 +212,7 @@ pub fn report(r: &Report) -> Markup {
 				(banner(
 					BannerKind::Success,
 					Some("Applied."),
-					&format!("{} done.", count(r.applied.len(), "change", "changes")),
+					&format!("{} done.", fmt::count(r.applied.len(), "change", "changes")),
 					None,
 				))
 			}

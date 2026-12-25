@@ -6,14 +6,16 @@
 //! in-flight or imageless deployment is refused with a reason. Both come back as SSE; a refusal
 //! lands in the `_action_error` signal that the header and the rollback dialog show.
 
+use crate::fmt;
+use crate::live::stream_failure;
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
+
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
-use datastar::consts::ElementPatchMode;
+
 use maud::{Markup, html};
-use serde_json::json;
+
 use time::OffsetDateTime;
 
 use super::chrome;
@@ -24,7 +26,7 @@ use crate::components::{
 	log_viewer_titled,
 };
 use crate::extract::TeamCtx;
-use crate::live::{error_line, job_log};
+use crate::live::job_log;
 use crate::pages::projects::cards::relative_time;
 use crate::pages::security;
 use crate::sse::js_string;
@@ -63,23 +65,6 @@ pub fn router() -> Router<AppState> {
 }
 
 // --- small formatters -------------------------------------------------------------------------
-
-fn two(n: u8) -> String {
-	format!("{n:02}")
-}
-
-/// `2026-11-17 20:03 UTC`: no locale, no JS, same everywhere.
-fn when(t: OffsetDateTime) -> String {
-	let t = t.to_offset(time::UtcOffset::UTC);
-	format!(
-		"{}-{}-{} {}:{} UTC",
-		t.date().year(),
-		two(t.month() as u8),
-		two(t.day()),
-		two(t.hour()),
-		two(t.minute()),
-	)
-}
 
 fn duration(d: time::Duration) -> String {
 	let secs = d.whole_seconds().max(0);
@@ -552,7 +537,7 @@ fn status_card(
 					}))
 				}
 				(fact("Started", &html! {
-					@if let Some(t) = d.started_at { (when(t)) } @else { "\u{2014}" }
+					@if let Some(t) = d.started_at { (fmt::utc(t)) } @else { "\u{2014}" }
 				}))
 				(fact("Duration", &html! {
 					@if let Some(t) = d.duration() { (duration(t)) } @else { "\u{2014}" }
@@ -592,19 +577,6 @@ async fn status_fragment(
 	}
 }
 
-/// Why a stream could not start. Not found and not allowed are plain status codes, like any
-/// other page; anything else (nothing running, the agent down) is written into the log itself.
-pub(super) fn stream_failure(e: &ServerError, target: &str) -> Response {
-	let status = e.status();
-	if status == StatusCode::NOT_FOUND || status == StatusCode::FORBIDDEN {
-		return status.into_response();
-	}
-	let line = error_line(&error::message(e));
-	sse::patch_into(&format!("#{target}"), ElementPatchMode::Append, &line)
-		.and(sse::signals(&json!({ "_live": false })))
-		.into_response()
-}
-
 async fn build_log(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
@@ -639,7 +611,7 @@ mod tests {
 		assert_eq!(duration(time::Duration::seconds(3700)), "1h 1m");
 		assert_eq!(duration(time::Duration::seconds(-3)), "0s");
 		let t = time::macros::datetime!(2026-11-17 20:03:59 UTC);
-		assert_eq!(when(t), "2026-11-17 20:03 UTC");
+		assert_eq!(fmt::utc(t), "2026-11-17 20:03 UTC");
 		assert_eq!(short_sha("abcdef1234"), "abcdef1");
 		assert_eq!(short_sha("abc"), "abc");
 	}

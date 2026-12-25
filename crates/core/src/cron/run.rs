@@ -14,11 +14,12 @@ use super::{CronRun, CronTask, Kind, RunStatus, Trigger, store};
 use crate::applications::{self, Application, SourceKind};
 use crate::error::ServerError;
 use crate::ids::{CronRunId, TeamId};
-use crate::jobs::{Job, JobFailure};
+use crate::jobs::{Job, JobFailure, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::networks::attach::{Home, for_resource};
 use crate::networks::{self, ResourceKind};
 use crate::notifications::event::{Event as Notice, EventKind, clip};
+use crate::projects;
 use crate::servers::Server;
 use crate::state::AppState;
 use crate::{deployments, registries, scope, volumes};
@@ -29,14 +30,7 @@ const MAX_LOG_BYTES: usize = 1 << 20;
 const MAX_RETRY_DELAY: Duration = Duration::from_hours(6);
 const LOST_CONNECTION: &str = "lost connection to server agent";
 
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
-
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("cron job database error: {e}");
-	failed("database error")
-}
+define_db_failure!(db_failure, "cron job database error");
 
 /// How the agent's stream ended.
 #[derive(Debug, PartialEq, Eq)]
@@ -137,7 +131,7 @@ pub async fn run(
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the task was deleted"))?;
-	let team = crate::quotas::service::team_of_project(&state.db, task.project_id)
+	let team = projects::team_of(&state.db, task.project_id)
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the task's project no longer exists"))?;
@@ -280,9 +274,7 @@ async fn load_server(state: &AppState, task: &CronTask) -> Result<Server, JobFai
 }
 
 async fn team_of(state: &AppState, task: &CronTask) -> Result<TeamId, JobFailure> {
-	sqlx::query_scalar::<_, TeamId>("SELECT team_id FROM projects WHERE id = $1")
-		.bind(task.project_id)
-		.fetch_optional(&state.db)
+	projects::team_of(&state.db, task.project_id)
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("project not found"))
@@ -542,11 +534,7 @@ async fn emit(
 	run: &CronRun,
 	message: Option<&str>,
 ) {
-	let team = match sqlx::query_scalar::<_, TeamId>("SELECT team_id FROM projects WHERE id = $1")
-		.bind(task.project_id)
-		.fetch_optional(&state.db)
-		.await
-	{
+	let team = match projects::team_of(&state.db, task.project_id).await {
 		Ok(Some(team)) => team,
 		Ok(None) => return,
 		Err(e) => {
@@ -571,4 +559,25 @@ async fn emit(
 		notice = notice.body(clip(message, 500));
 	}
 	crate::notifications::emit(state, notice).await;
+}
+
+/// The run row says how it ended; a cancelled one is the user's doing.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	let status = match failure {
+		JobFailure::Cancelled => RunStatus::Cancelled,
+		JobFailure::Failed(_) => RunStatus::Failed,
+	};
+	store::mark_finished(
+		&state.db,
+		CronRunId(id),
+		status,
+		None,
+		Some(failure.message("cancelled")),
+	)
+	.await?;
+	Ok(())
 }

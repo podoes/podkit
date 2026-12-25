@@ -4,6 +4,7 @@
 //! moves the applications one at a time; the Overview then shows the drain's report, asking
 //! for it again while it runs, and "Stop draining" takes the mark off.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -78,17 +79,6 @@ fn drain_badge(status: DrainStatus) -> Markup {
 	badge(tone, status.as_str())
 }
 
-fn when(t: OffsetDateTime) -> String {
-	format!(
-		"{:04}-{:02}-{:02} {:02}:{:02} UTC",
-		t.year(),
-		u8::from(t.month()),
-		t.day(),
-		t.hour(),
-		t.minute()
-	)
-}
-
 /// One thing of a report: what it is, where it belongs, what became of it and why.
 fn item_row(item: &Item, extra: Option<&Markup>) -> Markup {
 	html! {
@@ -135,7 +125,7 @@ pub fn section(
 				@if let Some(since) = draining_since {
 					div class="flex flex-wrap items-center justify-between gap-3" {
 						p class="ui-lede" {
-							(badge(Tone::Warning, "Draining")) " since " (when(since))
+							(badge(Tone::Warning, "Draining")) " since " (fmt::utc(since))
 							". Nothing new is put on this server: it is left out of the create forms, and builds go elsewhere."
 						}
 						@if allowed(ctx) {
@@ -150,7 +140,7 @@ pub fn section(
 					div class="flex flex-wrap items-center gap-2" {
 						span class="text-sm" { "Into " strong { (d.target_server_name) } }
 						(drain_badge(d.status))
-						span class="text-xs text-muted-foreground" { "asked " (when(d.created_at)) }
+						span class="text-xs text-muted-foreground" { "asked " (fmt::utc(d.created_at)) }
 					}
 					@if d.report.0.is_empty() {
 						p class="ui-lede" { "Nothing was on the server." }

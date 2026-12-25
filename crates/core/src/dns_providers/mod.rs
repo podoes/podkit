@@ -131,13 +131,8 @@ macro_rules! agent_teams {
 		UNION
 		SELECT g.team_id FROM server_grants g WHERE g.server_id = ANY($1)
 		UNION
-		SELECT p.team_id FROM projects p JOIN (
-			SELECT project_id, server_id FROM applications
-			UNION ALL SELECT project_id, server_id FROM databases
-			UNION ALL SELECT project_id, server_id FROM models
-			UNION ALL SELECT project_id, server_id FROM stacks
-		) r ON r.project_id = p.id
-			WHERE r.server_id = ANY($1)"
+		SELECT p.team_id FROM projects p JOIN project_resources r ON r.project_id = p.id
+			WHERE r.server_id = ANY($1) AND r.kind IN ('application', 'database', 'model', 'stack')"
 	};
 }
 

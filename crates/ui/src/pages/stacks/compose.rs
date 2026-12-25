@@ -2,8 +2,11 @@
 //! is checked against the stack's variables first (`stacks::service::update`), so a file
 //! that could not deploy is refused with every offending key and nothing is stored.
 
+use crate::act;
+use crate::error::Fail;
+use crate::sse::Events;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -14,7 +17,7 @@ use super::issues::{issues_of, placeholder, problems};
 use crate::components::{BUTTON, TEXTAREA, card, card_content, card_heading};
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
-use crate::{error, sse};
+use crate::sse;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ProjectId, StackId, TeamId};
 use podkit_core::stacks::service::{self, UpdateInput};
@@ -40,10 +43,7 @@ pub(super) async fn page(
 fn content(ctx: &TeamCtx, l: &Loaded) -> Markup {
 	let can_update = ctx.perms.can(Action::Update, Resource::Stack);
 	let yaml = &l.stack().compose_yaml;
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		crate::sse::js_string(&format!("{}/compose", l.base(ctx.team.id)))
-	);
+	let post = act::submit(&format!("{}/compose", l.base(ctx.team.id)));
 	let signals = json!({ "compose": yaml, "_error": "" });
 	html! {
 		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
@@ -104,28 +104,17 @@ pub(super) async fn save(
 	ctx: TeamCtx,
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = service::update(
-		&s,
-		ctx.user.id,
-		ctx.team.id,
-		project,
-		id,
-		UpdateInput {
-			compose_yaml: Some(sig.compose),
-			..UpdateInput::default()
-		},
-	)
-	.await;
-	match result {
-		Ok(_) => sse::patch(&saved_panel())
-			.and(sse::error(""))
-			.into_response(),
+) -> Result<Events, Fail> {
+	let input = UpdateInput {
+		compose_yaml: Some(sig.compose),
+		..UpdateInput::default()
+	};
+	let panel = match service::update(&s, ctx.user.id, ctx.team.id, project, id, input).await {
+		Ok(_) => saved_panel(),
 		Err(e) => match issues_of(&e) {
-			Some((headline, rows)) => sse::patch(&problems("compose-result", &headline, &rows))
-				.and(sse::error(""))
-				.into_response(),
-			None => error::action(&e),
+			Some((headline, rows)) => problems("compose-result", &headline, &rows),
+			None => return Err(e.into()),
 		},
-	}
+	};
+	Ok(sse::patch(&panel).and(sse::error("")))
 }

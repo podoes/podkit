@@ -5,9 +5,6 @@
 .ui-later-page { display: grid; gap: var(--page-gap); min-width: 0; }
 .ui-later-page > * { min-width: 0; }
 .ui-later-sheet { display: grid; gap: var(--page-gap); width: 100%; max-width: 36rem; min-width: 0; margin-inline: auto; }
-.ui-later-sheet-wide { max-width: 44rem; }
-.ui-later-title { display: flex; align-items: center; gap: var(--s-4); }
-.ui-later-title h1 { margin: 0; color: var(--ink-strong); font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-bold); }
 .ui-later-mark { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--r-md); background-color: var(--accent); color: var(--ink-soft); font-size: 1.25rem; }
 .ui-later-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); }
 .ui-later-head-id { flex: 1 1 14rem; min-width: 0; }
@@ -25,32 +22,10 @@
 .ui-later-inline-wrap { flex-wrap: wrap; }
 .ui-later-term { min-height: 10rem; padding: var(--s-4); border-radius: var(--r-md); background-color: var(--log); color: var(--muted-foreground); font-family: var(--font-mono); font-size: var(--fs-sm); }
 .ui-later-size { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); min-width: 0; margin: 0; padding: 0; border: 0; }
-.ui-later-size > legend, .ui-later-chips > legend { margin-bottom: var(--s-3); padding: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.ui-later-size > legend { margin-bottom: var(--s-3); padding: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); }
 .ui-later-size > .ui-field { width: 7.5rem; }
 .ui-later-size > .ui-select { width: 6rem; }
-.ui-later-chips { display: flex; flex-wrap: wrap; gap: var(--s-3); min-width: 0; margin: 0; padding: 0; border: 0; }
-.ui-later-chips > .ui-hint { flex-basis: 100%; }
-.ui-later-chip { display: inline-flex; align-items: center; gap: var(--s-3); min-height: 40px; padding: var(--s-2) var(--s-4); border: var(--bw) dashed var(--border-emphasis); border-radius: var(--r-md); color: var(--muted-foreground); font-size: var(--fs-sm); }
-.ui-later-chip > input { position: absolute; opacity: 0; pointer-events: none; }
-.ui-later-chip:has(> input:checked) { border-style: solid; background-color: var(--accent); color: var(--foreground); }
-.ui-later-vars { display: grid; gap: var(--s-3); min-width: 0; }
-.ui-later-vars > .ui-button { justify-self: center; }
-.ui-later-kv { display: grid; grid-template-columns: minmax(8rem, 1fr) 7rem minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; }
-.ui-later-var { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--s-4); align-items: center; }
-.ui-later-var code { font-family: var(--font-mono); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.ui-later-var-head { grid-template-columns: 1rem minmax(0, 1fr) minmax(0, 1.2fr); color: var(--muted-foreground); font-size: var(--fs-sm); }
-.ui-later-links { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-6); }
 .ui-later-page p > a, .ui-later-sheet p > a { text-decoration: underline; text-underline-offset: 3px; }
-/* On a phone a variable's parts stack, the remove button beside its name. */
-@media (width < 40rem) {
-	.ui-later-kv { grid-template-columns: minmax(0, 1fr) auto; padding-block-end: var(--s-3); border-block-end: var(--bw) solid var(--border); }
-	.ui-later-kv > :nth-child(2), .ui-later-kv > :nth-child(3) { grid-column: 1 / -1; grid-row: auto; }
-	.ui-later-kv > .ui-button { grid-column: 2; grid-row: 1; }
-	.ui-later-var { grid-template-columns: auto minmax(0, 1fr); }
-	.ui-later-var > .ui-field { grid-column: 2; }
-	.ui-later-var-head { display: none; }
-}
-
 /* The domain page: the name with its certificate state, and lists of facts. */
 .ui-domain-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
 .ui-domain-title h1 { min-width: 0; }
@@ -64,8 +39,6 @@
 .ui-later-set input[type="radio"]:checked:disabled { border: 6px solid var(--border-emphasis); }
 .ui-later-set input[type="checkbox"]:not([role="switch"]):checked:disabled { border-style: solid; background-color: var(--border-emphasis); }
 .ui-later-set .ui-choice:has(> input:checked) { border-color: var(--border-emphasis); background-color: var(--accent); }
-/* A chip is its own radio, so the radio stays unseen although it is disabled. */
-.ui-later-set .ui-later-chip > input:disabled { opacity: 0; }
 /* In a narrow card a table's empty row lines up with the card's heading. */
 .ui-later-page .ui-card-b > .ui-table-wrap td[colspan] { padding-inline: var(--card-pad); }
 /* A phone gives the name the whole width, without the mark beside it. */

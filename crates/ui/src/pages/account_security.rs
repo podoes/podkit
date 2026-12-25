@@ -13,6 +13,7 @@
 //!
 //! The handlers call `two_factor`, `sso` and `auth` services only.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Json, Path, State};
 use axum::http::HeaderMap;
@@ -22,7 +23,7 @@ use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use time::OffsetDateTime;
+
 use tower_cookies::Cookies;
 
 use crate::assets::passkey_script;
@@ -94,19 +95,6 @@ pub fn router() -> Router<AppState> {
 
 fn base(ctx: &TeamCtx) -> String {
 	format!("/teams/{}/account/security", ctx.team.id)
-}
-
-/// `2026-11-17 20:03 UTC`: no locale, no script, the same everywhere.
-pub(crate) fn when(t: OffsetDateTime) -> String {
-	let t = t.to_offset(time::UtcOffset::UTC);
-	format!(
-		"{}-{:02}-{:02} {:02}:{:02} UTC",
-		t.date().year(),
-		t.month() as u8,
-		t.day(),
-		t.hour(),
-		t.minute(),
-	)
 }
 
 /// What is left of a user-agent string a person can recognise: it is cut, and maud escapes it.
@@ -228,8 +216,8 @@ fn factor_rows(ctx: &TeamCtx, status: &Status, pending: Option<&Enrollment>) -> 
 					@for p in &status.passkeys {
 						tr {
 							th scope="row" { "Passkey · " (p.name) }
-							td data-label="Added" { (when(p.created_at)) }
-							td data-label="Last used" { @if let Some(at) = p.last_used_at { (when(at)) } @else { "Never" } }
+							td data-label="Added" { (fmt::utc(p.created_at)) }
+							td data-label="Last used" { @if let Some(at) = p.last_used_at { (fmt::utc(at)) } @else { "Never" } }
 							td class="ui-table-act" {
 								(confirm_button(
 									"Remove",
@@ -468,7 +456,7 @@ fn session_table<'a>(
 							@if let Some(ip) = &s.ip { small class="ui-mono" { " " (ip) } }
 						}
 						td data-label="Signed in with" { (method_label(&s.method)) }
-						td data-label="Started" { (when(s.created_at)) }
+						td data-label="Started" { (fmt::utc(s.created_at)) }
 						td class="ui-table-act" {
 							@if s.current {
 								(badge(Tone::Success, "This device"))
@@ -524,7 +512,7 @@ async fn policy_banners(s: &AppState, ctx: &TeamCtx) -> AppResult<Markup> {
 				Some(&format!("{} requires two-step verification.", team.name)),
 				&format!(
 					"Set it up before {}, or you lose access to the team.",
-					when(deadline)
+					fmt::utc(deadline)
 				),
 				None,
 			)),
@@ -828,10 +816,6 @@ async fn identity_unlink(
 
 // --- the passkey ceremony (JSON, for passkey.js) ---------------------------------------
 
-fn json_error(e: &ServerError) -> Response {
-	(e.status(), Json(json!({ "error": error::message(e) }))).into_response()
-}
-
 async fn passkey_start(State(s): State<AppState>, headers: HeaderMap, user: UiUser) -> Response {
 	let origin = external_base(&s.config, &headers);
 	let result = async {
@@ -843,7 +827,7 @@ async fn passkey_start(State(s): State<AppState>, headers: HeaderMap, user: UiUs
 	.await;
 	match result {
 		Ok(c) => Json(json!({ "flow": c.flow, "options": c.options })).into_response(),
-		Err(e) => json_error(&e),
+		Err(e) => error::json(&e),
 	}
 }
 
@@ -871,6 +855,6 @@ async fn passkey_finish(
 	.await;
 	match result {
 		Ok(codes) => Json(json!({ "codes": codes })).into_response(),
-		Err(e) => json_error(&e),
+		Err(e) => error::json(&e),
 	}
 }

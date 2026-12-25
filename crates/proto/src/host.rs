@@ -58,7 +58,7 @@ impl HostAction {
 /// That a container is podkit's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Managed {
-	/// The application, database, model or stack service it runs, when its labels say.
+	/// The application, database, model, bucket or stack service it runs, when its labels say.
 	pub resource: Option<ResourceRef>,
 }
 

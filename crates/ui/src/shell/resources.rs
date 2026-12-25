@@ -3,6 +3,7 @@
 //! right click or the menu key), which is also how the keyboard does what dragging does:
 //! `side.js` turns a drop into a click on the item that names the target.
 
+use crate::pages::project_url;
 use std::collections::{HashMap, HashSet};
 
 use maud::{Markup, html};
@@ -17,7 +18,6 @@ use crate::components::{
 	MENU_ITEM, MENU_ITEM_DANGER, dropdown_menu, icon, menu_link, menu_separator,
 };
 use crate::extract::TeamCtx;
-use crate::pages::apps;
 use crate::sse::js_string;
 
 /// The menu button of a row and of a folder.
@@ -315,7 +315,7 @@ fn folder(rows: &Rows<'_>, project: &NavProject, f: &Folder, resources: &[&NavRe
 fn project_part(rows: &Rows<'_>, project: &NavProject) -> Markup {
 	let ctx = rows.ctx;
 	let view = rows.view;
-	let url = apps::project_url(ctx.team.id, project.id);
+	let url = project_url(ctx.team.id, project.id);
 	let resources: Vec<&NavResource> = project
 		.resources
 		.iter()

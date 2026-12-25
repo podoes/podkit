@@ -1,14 +1,17 @@
 //! The page frame: the bare HTML document, and the signed-in shell (see `ui::shell`).
 
-use maud::{DOCTYPE, Markup, html};
+use maud::{DOCTYPE, Markup, Render, html};
 
 use super::assets::{
 	APPLE_TOUCH_ICON_HREF, FAVICON_PNG_HREF, FAVICON_SVG_HREF, FEEDBACK_JS_HREF, FONT_DISPLAY_HREF,
 	FONT_MONO_HREF, FONT_SANS_HREF, NAV_JS_HREF, PAGE_JS_HREF, PODKIT_JS_HREF,
 };
 use super::components::{BUTTON_OUTLINE, icon, toast, toast_region, toast_region_with};
+use super::components::{page_head_parts, signal_error};
 use super::extract::TeamCtx;
+use super::pages::project_url;
 use super::{APP_CSS_HREF, DATASTAR_PATH, shell, theme};
+use podkit_core::projects::Project;
 
 /// One breadcrumb: a label and, for every crumb but the last, where it links.
 pub type Crumb<'a> = (&'a str, Option<String>);
@@ -85,9 +88,7 @@ fn flash_toast() -> Option<Markup> {
 
 /// Shows the `_error` signal that action handlers patch on failure.
 pub fn form_error() -> Markup {
-	html! {
-		p class="text-sm text-destructive" role="alert" "data-show"="$_error" "data-text"="$_error" style="display: none" {}
-	}
+	signal_error("_error")
 }
 
 /// The `_error` signal as a banner, for the sign-in and sign-up forms: the error sits above
@@ -160,6 +161,142 @@ pub fn bare_page(user: Option<&str>, title: &str, body: &Markup) -> Markup {
 /// `breadcrumbs` run from the section down to the current page.
 pub fn app_page(ctx: &TeamCtx, title: &str, breadcrumbs: &[Crumb<'_>], body: &Markup) -> Markup {
 	shell::app_page(ctx, title, breadcrumbs, body)
+}
+
+/// The trail of a page inside a project: Projects, the project, then `rest`, whose last
+/// crumb is the current page and has no link.
+pub fn crumbs<'a>(
+	ctx: &TeamCtx,
+	project: &'a Project,
+	rest: impl IntoIterator<Item = Crumb<'a>>,
+) -> Vec<Crumb<'a>> {
+	let mut trail = vec![
+		("Projects", Some(format!("/teams/{}/projects", ctx.team.id))),
+		(
+			project.name.as_str(),
+			Some(project_url(ctx.team.id, project.id)),
+		),
+	];
+	trail.extend(rest);
+	trail
+}
+
+/// A team page that starts with a head: the title, the sentence under it and its actions,
+/// then the body, inside the signed-in shell.
+///
+/// ```ignore
+/// Ok(Page::new("Registries").description("…").actions(button).body(html! { … }).render(&ctx))
+/// ```
+#[must_use]
+pub struct Page<'a> {
+	title: &'a str,
+	heading: Option<&'a str>,
+	eyebrow: Option<Markup>,
+	description: Option<Markup>,
+	actions: Option<Markup>,
+	lone_action: Option<Markup>,
+	crumbs: Option<Vec<Crumb<'a>>>,
+	class: &'static str,
+	signals: Option<String>,
+	on_close: Option<&'static str>,
+	body: Markup,
+}
+
+impl<'a> Page<'a> {
+	/// `title` names the browser tab, the `<h1>` and, without [`Page::crumbs`], the trail.
+	pub fn new(title: &'a str) -> Self {
+		Self {
+			title,
+			heading: None,
+			eyebrow: None,
+			description: None,
+			actions: None,
+			lone_action: None,
+			crumbs: None,
+			class: "ui-page-body",
+			signals: None,
+			on_close: None,
+			body: html! {},
+		}
+	}
+
+	/// The `<h1>`, when it says more than the title.
+	pub fn heading(mut self, heading: &'a str) -> Self {
+		self.heading = Some(heading);
+		self
+	}
+
+	/// The small line above the `<h1>`: what the page belongs to.
+	pub fn eyebrow(mut self, eyebrow: impl Render) -> Self {
+		self.eyebrow = Some(eyebrow.render());
+		self
+	}
+
+	/// The sentence under the `<h1>`.
+	pub fn description(mut self, description: impl Render) -> Self {
+		self.description = Some(description.render());
+		self
+	}
+
+	/// The buttons on the title's line; `None` for a person who may do nothing here.
+	pub fn actions(mut self, actions: impl Into<Option<Markup>>) -> Self {
+		self.actions = actions.into();
+		self
+	}
+
+	/// One button placed in the head as it is, without the row that holds several.
+	pub fn lone_action(mut self, action: impl Into<Option<Markup>>) -> Self {
+		self.lone_action = action.into();
+		self
+	}
+
+	/// The trail, when it is more than the title; see [`crumbs`].
+	pub fn crumbs(mut self, crumbs: Vec<Crumb<'a>>) -> Self {
+		self.crumbs = Some(crumbs);
+		self
+	}
+
+	/// The classes of the page's frame, instead of `ui-page-body`.
+	pub fn class(mut self, class: &'static str) -> Self {
+		self.class = class;
+		self
+	}
+
+	/// The page's initial Datastar signals.
+	pub fn signals(mut self, signals: impl Into<String>) -> Self {
+		self.signals = Some(signals.into());
+		self
+	}
+
+	/// What runs when a dialog of the page closes, e.g. forgetting a typed password.
+	pub fn on_close(mut self, js: &'static str) -> Self {
+		self.on_close = Some(js);
+		self
+	}
+
+	/// What comes after the head.
+	pub fn body(mut self, body: Markup) -> Self {
+		self.body = body;
+		self
+	}
+
+	pub fn render(self, ctx: &TeamCtx) -> Markup {
+		let head = page_head_parts(
+			self.eyebrow.as_ref(),
+			self.heading.unwrap_or(self.title),
+			self.description.as_ref(),
+			self.actions.as_ref(),
+			self.lone_action.as_ref(),
+		);
+		let body = html! {
+			div class=(self.class) "data-signals"=[self.signals] "data-on:close__capture"=[self.on_close] {
+				(head)
+				(self.body)
+			}
+		};
+		let trail = self.crumbs.unwrap_or_else(|| vec![(self.title, None)]);
+		app_page(ctx, self.title, &trail, &body)
+	}
 }
 
 #[cfg(test)]

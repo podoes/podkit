@@ -5,6 +5,7 @@ use sqlx::PgPool;
 
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, ProjectId, ServerId, StackId, TeamId, VolumeId};
+use crate::jobs::LockKey;
 use crate::stacks::compose::{self, Inputs};
 use crate::stacks::{self, Stack, translate};
 use crate::state::AppState;
@@ -58,10 +59,10 @@ impl Subject {
 	/// volume's key as holding the key of every application that mounts it, so a stop-mode
 	/// copy and a deploy of any mounter never run together.
 	#[must_use]
-	pub fn lock_key(&self) -> String {
+	pub fn lock_key(&self) -> LockKey {
 		match self.owner {
-			Owner::Volume(id) => format!("volume:{id}"),
-			Owner::Stack(id) => format!("stack:{id}"),
+			Owner::Volume(id) => LockKey::Volume(id),
+			Owner::Stack(id) => LockKey::Stack(id),
 		}
 	}
 

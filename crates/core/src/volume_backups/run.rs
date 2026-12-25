@@ -21,11 +21,11 @@ use super::{
 };
 use crate::agents::AgentClient;
 use crate::backups::{
-	self, BackupTarget, call, db_failure, decrypt_secret, failed, find_target, s3, team_of,
+	self, BackupTarget, call, db_failure, decrypt_secret, find_target, s3, team_of,
 };
 use crate::error::ServerError;
 use crate::ids::{BackupTargetId, TeamId, VolumeBackupId, VolumeRestoreId};
-use crate::jobs::{Job, JobFailure};
+use crate::jobs::{Job, JobFailure, failed};
 use crate::logs::JobLog;
 use crate::stacks::{self, ServiceStatus};
 use crate::state::AppState;

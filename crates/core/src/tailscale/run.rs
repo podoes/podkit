@@ -17,7 +17,9 @@ use crate::applications::{self, Application};
 use crate::audit::{self, Diff, Target};
 use crate::error::ServerError;
 use crate::ids::{ApplicationId, ProjectId, TeamId};
-use crate::jobs::{Job, JobFailure, JobKind};
+use crate::jobs::{
+	Job, JobCtx, JobFailure, JobKind, define_agent_failure, define_db_failure, failed,
+};
 use crate::logs::JobLog;
 use crate::state::AppState;
 use crate::{networks, servers};
@@ -30,25 +32,9 @@ const JOIN_POLL: Duration = Duration::from_secs(2);
 /// still needs a login was refused its key.
 const LOGIN_GRACE: Duration = Duration::from_secs(40);
 
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
+define_db_failure!(db_failure, "tailscale job database error");
 
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("tailscale job database error: {e}");
-	failed("database error")
-}
-
-/// Keeps the agent's own client-facing messages and hides the rest.
-fn agent_failure(e: ServerError) -> JobFailure {
-	match e {
-		ServerError::Conflict(m) | ServerError::Validation(m) => failed(m),
-		e => {
-			warn!("agent request failed: {e}");
-			failed("server agent unavailable")
-		}
-	}
-}
+define_agent_failure!();
 
 /// Runs one `Tailscale*` job.
 ///
@@ -61,6 +47,12 @@ pub async fn run(
 	cancel: &CancellationToken,
 	log: &mut JobLog,
 ) -> Result<(), JobFailure> {
+	let cx = &mut JobCtx {
+		state,
+		job,
+		cancel,
+		log,
+	};
 	let app = applications::find_by_id(&state.db, ApplicationId(job.target_id))
 		.await
 		.map_err(|e| db_failure(&e))?
@@ -77,29 +69,25 @@ pub async fn run(
 		}
 	})?;
 	match job.kind {
-		JobKind::TailscaleStart => start(state, job, cancel, log, &app, &client).await,
-		JobKind::TailscaleRemove => remove(state, log, &app, &client).await,
+		JobKind::TailscaleStart => start(cx, &app, &client).await,
+		JobKind::TailscaleRemove => remove(state, cx.log, &app, &client).await,
 		_ => Err(failed("not a tailscale job")),
 	}
 }
 
 async fn team_of(state: &AppState, project: ProjectId) -> Result<TeamId, JobFailure> {
-	sqlx::query_scalar::<_, TeamId>("SELECT team_id FROM projects WHERE id = $1")
-		.bind(project)
-		.fetch_optional(&state.db)
+	crate::projects::team_of(&state.db, project)
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("project not found"))
 }
 
 async fn start(
-	state: &AppState,
-	job: &Job,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	app: &Application,
 	client: &AgentClient,
 ) -> Result<(), JobFailure> {
+	let JobCtx { state, job, .. } = *cx;
 	let exposure = super::find(&state.db, app.id)
 		.await
 		.map_err(|e| db_failure(&e))?
@@ -156,16 +144,15 @@ async fn start(
 	super::set_status(&state.db, app.id, ExposureStatus::Starting, None)
 		.await
 		.map_err(|e| db_failure(&e))?;
-	log.push(
-		Stream::System,
-		&format!("starting the Tailscale sidecar as {}", exposure.hostname),
-	)
-	.await;
-	let container = deploy(state, cancel, log, app, client, &spec).await?;
+	cx.log
+		.push(
+			Stream::System,
+			&format!("starting the Tailscale sidecar as {}", exposure.hostname),
+		)
+		.await;
+	let container = deploy(cx, app, client, &spec).await?;
 	wait_joined(
-		state,
-		cancel,
-		log,
+		cx,
 		app.id,
 		client,
 		&container,
@@ -177,14 +164,13 @@ async fn start(
 }
 
 async fn deploy(
-	state: &AppState,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	app: &Application,
 	client: &AgentClient,
 	spec: &proto::DeploySpec,
 ) -> Result<String, JobFailure> {
-	let team = crate::quotas::service::team_of_project(&state.db, app.project_id)
+	let JobCtx { state, cancel, .. } = *cx;
+	let team = crate::projects::team_of(&state.db, app.project_id)
 		.await
 		.map_err(|e| failed(e.to_string()))?
 		.ok_or_else(|| failed("the application's project no longer exists"))?;
@@ -205,7 +191,7 @@ async fn deploy(
 			event = events.next() => event,
 		};
 		match event {
-			Some(Ok(Event::Log { stream, line })) => log.push(stream, &line).await,
+			Some(Ok(Event::Log { stream, line })) => cx.log.push(stream, &line).await,
 			Some(Ok(Event::Deployed { container_id, .. })) => {
 				super::set_container(&state.db, app.id, &container_id)
 					.await
@@ -247,9 +233,7 @@ async fn exec(
 	reason = "the timings are what tests shorten"
 )]
 pub(super) async fn wait_joined(
-	state: &AppState,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	app: ApplicationId,
 	client: &AgentClient,
 	container: &str,
@@ -257,7 +241,9 @@ pub(super) async fn wait_joined(
 	poll: Duration,
 	grace: Duration,
 ) -> Result<(), JobFailure> {
-	log.push(Stream::System, "waiting for the node to join the tailnet")
+	let JobCtx { state, cancel, .. } = *cx;
+	cx.log
+		.push(Stream::System, "waiting for the node to join the tailnet")
 		.await;
 	let started = Instant::now();
 	let mut last = String::from("no answer yet");
@@ -268,7 +254,8 @@ pub(super) async fn wait_joined(
 					super::set_running(&state.db, app, &dns_name)
 						.await
 						.map_err(|e| db_failure(&e))?;
-					log.push(Stream::System, &format!("the node is up as {dns_name}"))
+					cx.log
+						.push(Stream::System, &format!("the node is up as {dns_name}"))
 						.await;
 					return Ok(());
 				}
@@ -391,4 +378,22 @@ pub async fn teardown(
 		Err(e) => notes.push(format!("could not remove the sidecar's state volume: {e}")),
 	}
 	notes
+}
+
+/// A failed start leaves the row (the sidecar may be half there) so the page can show why; a
+/// failed removal leaves it so the removal can be tried again.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE tailscale_exposures SET status = 'failed', error = $2, updated_at = NOW()
+				WHERE application_id = $1",
+	)
+	.bind(id)
+	.bind(failure.message("cancelled"))
+	.execute(&state.db)
+	.await?;
+	Ok(())
 }

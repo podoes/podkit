@@ -173,17 +173,10 @@ pub async fn resource_server(db: &PgPool, team: TeamId, id: ServerId) -> AppResu
 			status_message, ingress_proxy, hardware, hardware_at FROM servers
 		WHERE id = $2 AND (team_id = $1
 			OR EXISTS (SELECT 1 FROM server_grants g WHERE g.server_id = servers.id AND g.team_id = $1)
-			OR EXISTS (SELECT 1 FROM applications a JOIN projects p ON p.id = a.project_id
-				WHERE a.server_id = servers.id AND p.team_id = $1)
-			OR EXISTS (SELECT 1 FROM databases d JOIN projects p ON p.id = d.project_id
-				WHERE d.server_id = servers.id AND p.team_id = $1)
-			OR EXISTS (SELECT 1 FROM models m JOIN projects p ON p.id = m.project_id
-				WHERE m.server_id = servers.id AND p.team_id = $1)
-			OR EXISTS (SELECT 1 FROM stacks k JOIN projects p ON p.id = k.project_id
-				WHERE k.server_id = servers.id AND p.team_id = $1)
-			OR EXISTS (SELECT 1 FROM volumes v JOIN environments e ON e.id = v.environment_id
-				JOIN projects p ON p.id = e.project_id
-				WHERE v.server_id = servers.id AND p.team_id = $1))",
+			OR EXISTS (SELECT 1 FROM project_resources r JOIN projects p ON p.id = r.project_id
+				WHERE r.server_id = servers.id AND p.team_id = $1)
+			OR EXISTS (SELECT 1 FROM sandboxes x
+				WHERE x.server_id = servers.id AND x.team_id = $1 AND x.status IN ('creating', 'running')))",
 	)
 	.bind(team)
 	.bind(id)

@@ -16,7 +16,7 @@ use time::OffsetDateTime;
 
 use crate::error::ServerError;
 use crate::ids::{BackupTargetId, DatabaseId, EnvironmentId, ProjectId, ServerId};
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobKind, LockKey};
 use crate::state::AppState;
 
 pub use routes::router;
@@ -354,7 +354,7 @@ pub async fn enqueue(
 		kind,
 		database.server_id,
 		database.id.0,
-		format!("db:{}", database.id),
+		LockKey::Database(database.id),
 	)
 	.await?;
 	Ok(())

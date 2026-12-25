@@ -14,7 +14,7 @@ use super::{Bucket, BucketStatus};
 use crate::agents::AgentClient;
 use crate::error::{AppResult, ServerError};
 use crate::ids::BucketId;
-use crate::jobs::{self, Job, JobFailure, JobKind};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::servers::{self, Server};
 use crate::state::AppState;
@@ -22,14 +22,7 @@ use crate::state::AppState;
 /// The agent waits up to a minute for a starting engine before it sets it up.
 const SETUP_TIMEOUT: Duration = Duration::from_secs(120);
 
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
-
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("bucket job database error: {e}");
-	failed("database error")
-}
+define_db_failure!(db_failure, "bucket job database error");
 
 /// Keeps the messages a bucket's owner may see and hides the rest.
 fn agent_failure(e: ServerError) -> JobFailure {
@@ -53,7 +46,7 @@ pub(crate) async fn enqueue(s: &AppState, kind: JobKind, bucket: &Bucket) -> App
 		kind,
 		bucket.server_id,
 		bucket.id.0,
-		format!("volume:{}", bucket.volume_id),
+		LockKey::Volume(bucket.volume_id),
 	)
 	.await?;
 	Ok(())
@@ -159,11 +152,8 @@ pub(crate) async fn fail(
 	kind: JobKind,
 	id: BucketId,
 	failure: &JobFailure,
-) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
-	let message = match failure {
-		JobFailure::Cancelled => "cancelled",
-		JobFailure::Failed(m) => m.as_str(),
-	};
+) -> Result<(), sqlx::Error> {
+	let message = failure.message("cancelled");
 	let message = if kind == JobKind::BucketConfigure {
 		format!("{NOT_APPLIED}: {message}")
 	} else {
@@ -178,7 +168,8 @@ pub(crate) async fn fail(
 	.bind(status)
 	.bind(message)
 	.execute(&s.db)
-	.await
+	.await?;
+	Ok(())
 }
 
 /// Runs one Bucket* job.

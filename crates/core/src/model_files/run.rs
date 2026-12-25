@@ -11,21 +11,14 @@ use tracing::warn;
 use super::{ModelFile, ModelFileStatus, redact, token};
 use crate::error::ServerError;
 use crate::ids::ModelFileId;
-use crate::jobs::{Job, JobFailure};
+use crate::jobs::{Job, JobFailure, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::servers;
 use crate::state::AppState;
 
 const LOST_CONNECTION: &str = "lost connection to server agent";
 
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
-
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("model download database error: {e}");
-	failed("database error")
-}
+define_db_failure!(db_failure, "model download database error");
 
 /// Runs one download. Running it again for the same model file resumes it.
 ///
@@ -170,6 +163,23 @@ async fn finish(state: &AppState, log: &mut JobLog, file: &ModelFile) -> Result<
 	.await
 	.map_err(|e| db_failure(&e))?;
 	log.push(Stream::System, "download complete").await;
+	Ok(())
+}
+
+/// Ends the download. The volume keeps what was downloaded, so a retry resumes.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE model_files SET status = 'failed', error = $2, updated_at = NOW()
+				WHERE id = $1 AND status IN ('queued', 'downloading')",
+	)
+	.bind(id)
+	.bind(failure.message("cancelled"))
+	.execute(&state.db)
+	.await?;
 	Ok(())
 }
 

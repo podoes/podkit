@@ -5,6 +5,8 @@
 //! The webhook secret exists in plaintext only in the response to the create request; the
 //! card that shows it is the only place it ever appears.
 
+use crate::components::card_fields;
+use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
@@ -19,13 +21,13 @@ use super::form::{
 	AppSignals, blank_signals, build_fields, clear_credentials, git_source_fields, identity_fields,
 	image_source_fields, load_keys, runtime_fields,
 };
-use super::{app_url, crumbs, origin, project_url};
+use super::{app_url, origin};
 use crate::components::{
 	BUTTON_OUTLINE, INPUT, Size, TabItem, Variant, button_class, card, card_content, card_footer,
 	card_section, copy_field, icon, link_button, tabs,
 };
 use crate::extract::TeamCtx;
-use crate::layout::{app_page, form_error};
+use crate::layout::{app_page, crumbs, form_error};
 use crate::pages::git_providers::picker::provider_source_fields;
 use crate::pages::server_pick::{Picks, parse};
 use crate::{error, sse};
@@ -53,13 +55,6 @@ struct NewQuery {
 	environment: Option<i64>,
 	#[serde(default)]
 	source: String,
-}
-
-fn field_group(title: &str, description: Option<&str>, fields: &Markup) -> Markup {
-	card(&html! {
-		(card_section(title, description, None))
-		(card_content(&html! { div class="flex flex-col gap-4" { (fields) } }))
-	})
 }
 
 #[allow(
@@ -170,17 +165,17 @@ async fn new_page(
 			(source_tabs)
 			div id="app-form" {
 				form class="flex flex-col gap-6" "data-on:submit"=(post) {
-					(field_group("Application", None, &identity_fields(Some(&picks), true)))
+					(card_fields("Application", None, &identity_fields(Some(&picks), true)))
 					@if image {
-						(field_group("Image", Some("What to run. podkit pulls it when you deploy."), &source_fields))
+						(card_fields("Image", Some("What to run. podkit pulls it when you deploy."), &source_fields))
 					} @else if provider {
-						(field_group("Repository", Some("It is cloned with the provider's access, so no token or deploy key is needed."), &source_fields))
-						(field_group("Build", None, &build_fields()))
+						(card_fields("Repository", Some("It is cloned with the provider's access, so no token or deploy key is needed."), &source_fields))
+						(card_fields("Build", None, &build_fields()))
 					} @else {
-						(field_group("Repository", Some("Where the code lives. A private repository needs a credential for its URL."), &source_fields))
-						(field_group("Build", None, &build_fields()))
+						(card_fields("Repository", Some("Where the code lives. A private repository needs a credential for its URL."), &source_fields))
+						(card_fields("Build", None, &build_fields()))
 					}
-					(field_group("Runtime", Some("Changes apply on the next deploy."), &runtime_fields()))
+					(card_fields("Runtime", Some("Changes apply on the next deploy."), &runtime_fields()))
 					(form_error())
 					div class="flex flex-wrap items-center justify-end gap-2" {
 						(link_button(Variant::Outline, Size::Md, &back, &html! { "Cancel" }))
@@ -194,7 +189,7 @@ async fn new_page(
 	Ok(app_page(
 		&ctx,
 		"New application",
-		&crumbs(&ctx, &project, "New application"),
+		&crumbs(&ctx, &project, [("New application", None)]),
 		&body,
 	))
 }

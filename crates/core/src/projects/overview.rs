@@ -395,12 +395,16 @@ struct StateRow {
 
 /// Which kinds of resource the caller may read.
 #[derive(Debug, Clone, Copy)]
-#[allow(clippy::struct_excessive_bools, reason = "four independent grants")]
+#[allow(
+	clippy::struct_excessive_bools,
+	reason = "one independent grant per kind"
+)]
 pub(super) struct Readable {
 	pub applications: bool,
 	pub databases: bool,
 	pub models: bool,
 	pub stacks: bool,
+	pub buckets: bool,
 }
 
 impl Readable {
@@ -410,6 +414,7 @@ impl Readable {
 			databases: can(db, user, team, Resource::Database).await,
 			models: can(db, user, team, Resource::Model).await,
 			stacks: can(db, user, team, Resource::Stack).await,
+			buckets: can(db, user, team, Resource::Bucket).await,
 		}
 	}
 }
@@ -439,6 +444,10 @@ async fn states(db: &PgPool, team: TeamId, may: Readable) -> Result<Vec<StateRow
 				CASE status WHEN 'starting' THEN 'deploying' ELSE status END, NULL FROM models WHERE $4
 			UNION ALL
 			SELECT project_id, 'stack', id, name::TEXT, status, NULL FROM stacks WHERE $5
+			UNION ALL
+			SELECT e.project_id, 'bucket', b.id, b.name::TEXT,
+				CASE b.status WHEN 'pending' THEN 'deploying' ELSE b.status END, NULL
+				FROM buckets b JOIN environments e ON e.id = b.environment_id WHERE $6
 		) r
 		JOIN projects p ON p.id = r.project_id
 		WHERE p.team_id = $1
@@ -449,6 +458,7 @@ async fn states(db: &PgPool, team: TeamId, may: Readable) -> Result<Vec<StateRow
 	.bind(may.databases)
 	.bind(may.models)
 	.bind(may.stacks)
+	.bind(may.buckets)
 	.fetch_all(db)
 	.await
 }
@@ -470,10 +480,15 @@ pub async fn cards(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<Pro
 		let Some(card) = index.get(&r.project).and_then(|i| out.get_mut(*i)) else {
 			continue;
 		};
-		if r.kind == "stack" {
+		let logo = match r.kind.as_str() {
+			"stack" => Some((ResourceKind::Stack, Some("docker"))),
+			"bucket" => Some((ResourceKind::Bucket, None)),
+			_ => None,
+		};
+		if let Some((kind, mark)) = logo {
 			card.logos.push(ResourceLogo {
-				kind: ResourceKind::Stack,
-				mark: Some("docker"),
+				kind,
+				mark,
 				name: r.name,
 			});
 		}

@@ -2,12 +2,12 @@
 //! charts from the sampler's readings, over 1 hour, 24 hours or 7 days. The charts are
 //! inline SVG from `ui::charts`; `GET …/monitoring/charts` is the 30-second refresh.
 
+use crate::components::{RangeQuery, now};
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use maud::{Markup, html};
-use serde::Deserialize;
 
 use super::detail::header;
 use super::{ServerTab, crumbs, monitoring_url};
@@ -28,25 +28,6 @@ pub fn router() -> Router<AppState> {
 			"/teams/{team_id}/servers/{server_id}/monitoring/charts",
 			get(charts),
 		)
-}
-
-#[derive(Deserialize)]
-struct RangeQuery {
-	range: Option<String>,
-}
-
-impl RangeQuery {
-	/// An unknown or missing range is the default one, not an error: the link may be old.
-	fn range(&self) -> Range {
-		self.range
-			.as_deref()
-			.and_then(Range::parse)
-			.unwrap_or(Range::Hour)
-	}
-}
-
-fn now() -> i64 {
-	time::OffsetDateTime::now_utc().unix_timestamp()
 }
 
 /// Bytes per second between consecutive readings of a counter since boot. A reading

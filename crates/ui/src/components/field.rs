@@ -276,6 +276,21 @@ pub fn switch_field(
 	}
 }
 
+/// An option of a `<select>`, chosen when it is the `current` one.
+#[must_use]
+pub fn choice_option(value: &str, label: &str, current: &str) -> Markup {
+	html! { option value=(value) selected[value == current] { (label) } }
+}
+
+/// The line that shows `$signal`, where an action's refusal lands; hidden while it is empty.
+#[must_use]
+pub fn signal_error(signal: &str) -> Markup {
+	let value = format!("${signal}");
+	html! {
+		p class="text-sm text-destructive" role="alert" "data-show"=(value) "data-text"=(value) style="display: none" {}
+	}
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

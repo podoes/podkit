@@ -65,10 +65,6 @@ pub fn router() -> Router<AppState> {
 		.route(&at("/remove"), post(danger::remove))
 }
 
-pub(super) fn project_url(team: TeamId, project: ProjectId) -> String {
-	format!("/teams/{team}/projects/{project}")
-}
-
 pub(crate) fn stack_url(team: TeamId, project: ProjectId, stack: i64) -> String {
 	format!("/teams/{team}/projects/{project}/stacks/{stack}")
 }

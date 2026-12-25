@@ -12,7 +12,7 @@ use crate::backups;
 use crate::databases::{Database, DatabaseStatus};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{BackupId, DatabaseId, ProjectId, TeamId, UserId};
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobKind, LockKey};
 use crate::scope;
 use crate::state::AppState;
 
@@ -212,7 +212,7 @@ async fn queue_restore(s: &AppState, database: &Database, id: BackupId) -> AppRe
 		JobKind::Restore,
 		database.server_id,
 		backup.id.0,
-		format!("db:{}", database.id),
+		LockKey::Database(database.id),
 	)
 	.await?;
 	Ok(backup)

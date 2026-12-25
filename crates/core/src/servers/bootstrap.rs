@@ -12,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 use super::{Server, host_key_fingerprint};
 use crate::agents::tunnel::{self, SshTarget};
 use crate::ids::ServerId;
-use crate::jobs::{self, Job, JobFailure, JobKind};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey, failed};
 use crate::logs::JobLog;
 use crate::state::AppState;
 use crate::validate;
@@ -30,10 +30,6 @@ const UPLOAD_CMD: &str = "mkdir -p \"$HOME/.podkit/bin\" && cat > \"$HOME/.podki
 const INSTALL_USER_CMD: &str = "export XDG_RUNTIME_DIR=\"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}\" && mkdir -p \"$HOME/.config/systemd/user\" && cat > \"$HOME/.config/systemd/user/podkit-agent.service\" && systemctl --user daemon-reload && systemctl --user enable --now podman.socket && systemctl --user enable podkit-agent.service && systemctl --user restart podkit-agent.service && (loginctl enable-linger \"$(id -un)\" || true)";
 
 const INSTALL_ROOT_CMD: &str = "cat > /etc/systemd/system/podkit-agent.service && systemctl daemon-reload && systemctl enable --now podman.socket && systemctl enable podkit-agent.service && systemctl restart podkit-agent.service";
-
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
 
 fn db_failed(e: &sqlx::Error) -> JobFailure {
 	tracing::error!(error = %e, "server bootstrap database error");
@@ -500,10 +496,27 @@ pub async fn enqueue_outdated(state: &AppState) -> Result<(), sqlx::Error> {
 			JobKind::ServerBootstrap,
 			id,
 			id.0,
-			format!("server:{id}"),
+			LockKey::Server(id),
 		)
 		.await?;
 	}
+	Ok(())
+}
+
+/// A server whose agent was not installed cannot be reached.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	sqlx::query(
+		"UPDATE servers SET status = 'unreachable', status_message = $2, updated_at = NOW()
+				WHERE id = $1",
+	)
+	.bind(id)
+	.bind(failure.message("agent bootstrap cancelled"))
+	.execute(&state.db)
+	.await?;
 	Ok(())
 }
 

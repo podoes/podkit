@@ -16,7 +16,7 @@ use crate::error::{AppResult, ServerError};
 use crate::git_providers::Kind;
 use crate::git_providers::service as providers;
 use crate::ids::{ApplicationId, DnsProviderId, ProjectId, TeamId, UserId};
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobKind, LockKey};
 use crate::notifications::{self, Event as Notice, EventKind};
 use crate::scope;
 use crate::state::AppState;
@@ -58,7 +58,7 @@ async fn queue(s: &AppState, app: &Application, preview: PreviewId) -> AppResult
 		JobKind::Preview,
 		app.server_id,
 		preview.0,
-		format!("preview:{preview}"),
+		LockKey::Preview(preview),
 	)
 	.await?;
 	Ok(())

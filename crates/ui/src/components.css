@@ -308,7 +308,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-table tr > :first-child { padding-inline-start: var(--card-pad); }
 .ui-table tr > :last-child { padding-inline-end: var(--card-pad); }
 /* Code-like values: names of variables, hashes, addresses. */
-.ui-table code, .ui-cell-mono { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--foreground); overflow-wrap: anywhere; }
+.ui-table code { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--foreground); overflow-wrap: anywhere; }
 .ui-table tbody th { color: var(--ink-strong); font-weight: var(--fw-medium); }
 /* Links in a row are quiet: ink with a soft underline. Orange is for actions and places. */
 .ui-table a:not(.ui-button, .ui-menu-item, .ui-chip) { color: inherit; text-decoration: underline; text-decoration-color: var(--border-emphasis); text-underline-offset: 3px; }
@@ -359,7 +359,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-badge[data-flip] { animation: ui-badge-flip var(--dur-3) var(--ease-spring) both; }
 /* Plain dots (log live indicator, timelines): one color, one shape. */
 .ui-dot { display: inline-block; flex-shrink: 0; width: 0.5rem; height: 0.5rem; border-radius: 9999px; background-color: var(--muted-foreground); }
-.ui-dot-success { background-color: var(--success-mark); }
 .ui-dot-progress { background-color: var(--warning); }
 .ui-dot-warning { background-color: var(--warning); }
 .ui-dot-danger { background-color: var(--destructive-mark); }
@@ -643,14 +642,11 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); min-width: 0; }
 .ui-filter > .ui-field-icon { flex: 1 1 15rem; max-width: 26rem; }
 .ui-filter > .ui-select-wrap { flex: 0 1 13rem; }
-.ui-filter-end { margin-inline-start: auto; }
 
 /* Generated text to copy: a command, a file, a config block. */
 .ui-code { position: relative; min-width: 0; border: var(--bw) solid var(--border); border-radius: var(--r-md); background-color: var(--log); }
 .ui-code pre { margin: 0; max-height: 24rem; overflow: auto; padding: var(--s-5); padding-inline-end: 7rem; font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ui-code > .ui-button { position: absolute; inset-block-start: var(--s-3); inset-inline-end: var(--s-3); background-color: var(--card); }
-
-.ui-truncate { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* A state with its own word ("Live", "Draining", "Not checked"): the mark of a status badge. */
 .ui-badge[data-status="unchecked"] > .ui-dot { width: 8px; height: 2px; border-radius: 1px; }
@@ -1341,7 +1337,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-step[aria-current="step"] { color: var(--ink-strong); font-weight: var(--fw-bold); }
 .ui-step[aria-current="step"]::before { background: repeating-linear-gradient(90deg, var(--primary) 0 8px, var(--primary-border) 8px 12px); }
 
-
 /* The create dialog keeps its height while the steps change, so the buttons stay put. */
 .ui-setup-panels {
 	min-height: 14rem;
@@ -1370,8 +1365,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 
 /* The projects grid: borderless tiles on the card tone, a wash and a hairline on hover. */
 .ui-proj-page, .ui-res-page, .ui-pk-page { display: grid; gap: var(--page-gap); width: 100%; min-width: 0; align-content: start; }
-.ui-proj-summary { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-6); font-size: var(--fs-sm); color: var(--muted-foreground); }
-.ui-proj-summary b { color: var(--foreground); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
 .ui-proj-sort { inline-size: 13rem; }
 .ui-proj-grid { display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
 .ui-proj-cell { display: grid; min-width: 0; }
@@ -1686,7 +1679,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-facts code { font-family: var(--font-mono); }
 .ui-facts-col { display: grid; gap: var(--s-3); margin: 0; }
 .ui-facts-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-6); }
-.ui-facts-act { margin-inline-start: auto; }
 
 /* The log viewer as one panel: a toolbar (title, live, follow, copy; then the level chips and
    search) over the lines. Each line is a time, a level and the text. */
@@ -1752,7 +1744,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-two-wide { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
 .ui-stack { display: grid; gap: var(--s-5); min-width: 0; }
 .ui-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
-.ui-card-note { color: var(--subtle-foreground); font-size: var(--fs-xs); }
 .ui-card-why { max-width: 18rem; margin: 0; text-align: end; }
 .ui-card > [role="alert"] { margin: var(--s-3) var(--card-pad) 0; }
 .ui-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
@@ -1761,7 +1752,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-stat-cell { display: grid; gap: var(--s-1); justify-items: start; }
 .ui-cell-err { margin: 0; color: var(--destructive); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .ui-mono { font-family: var(--font-mono); font-size: var(--fs-xs); }
-.ui-tpl-page, .ui-dests { display: grid; align-content: start; gap: var(--page-gap); min-width: 0; }
+.ui-tpl-page { display: grid; align-content: start; gap: var(--page-gap); min-width: 0; }
 
 @media (max-width: 900px) {
 	.ui-two, .ui-two-wide { grid-template-columns: minmax(0, 1fr); }
@@ -1772,12 +1763,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 }
 
 /* S3 destinations: one card each, the facts of the bucket under its name. */
-.ui-dest-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--s-4); }
-.ui-dest { display: grid; align-content: start; gap: var(--s-4); padding: var(--card-pad); }
-.ui-dest-head { display: flex; align-items: center; gap: var(--s-4); }
-.ui-dest-id { flex: 1; min-width: 0; }
-.ui-dest-id h2 { overflow: hidden; margin: 0; font-size: var(--fs-md); font-weight: var(--fw-bold); text-overflow: ellipsis; white-space: nowrap; }
-.ui-dest-id p { margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); }
 .ui-dest-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2) var(--s-4); margin: 0; font-size: var(--fs-sm); }
 .ui-dest-facts dt { color: var(--subtle-foreground); }
 .ui-dest-facts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
@@ -1862,10 +1847,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-fact dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
 /* Rows: models, one line each; the whole row is the link. */
-.ui-rows { display: grid; margin: 0; padding: 0; list-style: none; border-block-start: var(--bw) solid var(--border); }
-.ui-row { position: relative; display: grid; align-items: center; column-gap: var(--s-4); row-gap: var(--s-2); grid-template-columns: 2.5rem minmax(0, 1.3fr) minmax(0, 1.2fr) auto minmax(0, 14rem); min-height: 4.25rem; padding: var(--s-3) var(--s-4); border-block-end: var(--bw) solid var(--border); transition: background-color var(--dur-1) var(--ease); }
-.ui-row:hover { background-color: var(--card); }
-.ui-row-logo { display: grid; place-items: center; }
 .ui-row-main { display: grid; gap: var(--s-1); min-width: 0; }
 .ui-row-name { font-size: var(--fs-md); font-weight: var(--fw-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-row-link { color: inherit; text-decoration: none; outline: none; }
@@ -1922,7 +1903,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-ustat-u { margin-inline-start: var(--s-1); font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--muted-foreground); }
 
 @media (max-width: 760px) {
-	.ui-row { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
 	.ui-fact { grid-template-columns: 1fr; gap: var(--s-1); }
 	.ui-hw-item { border-inline-end: 0; border-block-end: var(--bw) solid var(--border); }
 	.ui-hw-item:last-child { border-block-end: 0; }
@@ -1972,7 +1952,6 @@ code.font-mono { font-size: 0.92em; }
 
 /* Hover and focus washes on rows ease in like every other control (--dur-1). */
 .ui-table tbody tr > *, .ui-log-line { transition: background-color var(--dur-1) var(--ease); }
-
 
 /* == keys ======================================================================================= */
 .ui-key-fp { font-family: var(--font-mono); font-size: var(--fs-xs); overflow-wrap: anywhere; }
@@ -2112,7 +2091,7 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 	.ui-infra-facts > div, .ui-infra-env { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); }
 	.ui-infra-spark { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
 	.ui-todo-row { grid-template-columns: auto minmax(0, 1fr); row-gap: var(--s-2); }
-	.ui-todo-state, .ui-todo-act { grid-column: 2; justify-content: flex-start; }
+	.ui-todo-act { grid-column: 2; justify-content: flex-start; }
 	.ui-todo-act a, .ui-todo-act button, .ui-infra-chip, .ui-infra-more > summary { min-height: 2.75rem; }
 }
 @media (max-width: 1100px) { .ui-infra-cols { grid-template-columns: minmax(0, 1fr); } }
@@ -2128,7 +2107,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-srv-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4) var(--s-6); }
 .ui-srv-head > .ui-row-main { flex: 1 1 14rem; }
 .ui-srv-rings { display: flex; flex-wrap: wrap; gap: var(--s-4) var(--s-6); }
-.ui-srv-fp { overflow: hidden; color: var(--subtle-foreground); font: var(--fs-xs) / 1.3 var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
 .ui-srv .ui-mem { position: relative; z-index: 1; }
 /* A server's own page: the name beside its state, each part of the page on a card. */
 .ui-srv-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
@@ -2420,8 +2398,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-avatar-preview { z-index: 1; }
 .ui-avatar-field-body { display: grid; flex: 1 1 16rem; gap: var(--s-4); min-width: 0; max-width: 28rem; }
 
-
-.ui-crumb-mark { display: inline-flex; flex: none; margin-inline-end: var(--s-3); }
 /* == card alignment ==
    One inset (--card-pad) for the header, body, footer, rows and an empty state, and one divider
    between the header and what follows (the header's own border: nothing below draws a second). */
@@ -2497,7 +2473,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-agent-bar::-webkit-progress-bar { background: var(--border-strong); }
 .ui-agent-bar::-webkit-progress-value { background: var(--chart-1); }
 .ui-agent-bar::-moz-progress-bar { background: var(--chart-1); }
-
 
 /* A jump to a card (the application's sidebar) stops below the sticky header. */
 [id]:target { scroll-margin-top: calc(var(--bar-h) + var(--s-4)); }
@@ -2584,12 +2559,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
    page gap below the form. */
 .ui-iac-options > .ui-hint { margin-block: calc(-1 * var(--s-3)) var(--s-2); }
 #iac-result { margin-block-start: 0; }
-
-@media (max-width: 760px) {
-	/* Server rows: the status chips were a third grid item with no column, so they landed in the 2.5 rem
-	   logo column and ran off the left edge. They take the text column. */
-	.ui-row > .ui-row-end { grid-column: 2 / -1; justify-content: flex-start; flex-wrap: wrap; }
-}
 
 /* A stacked table row whose last cell is only a row menu (Keys, Git providers): the menu sits in the
    card's top-right corner instead of taking a row of its own, left-aligned under the values. */
@@ -2759,8 +2728,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-fw-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); align-items: end; gap: var(--s-4); }
 .ui-fw-diff { margin: 0; padding: var(--s-4); overflow: auto; max-block-size: 24rem; border: var(--bw) solid var(--border); border-radius: var(--r-lg); background: var(--muted); font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 1.5; tab-size: 4; }
 .ui-fw-line { display: block; white-space: pre; }
-.ui-fw-line.ui-fw-plus { background: var(--success-soft); }
-.ui-fw-line.ui-fw-minus { background: var(--destructive-soft); }
 /* == terminal (B5) ==
    The web terminal: xterm.js drawn on the log surface. `terminal.js` reads the --term-* tokens (through a probe, because
    light-dark() only resolves where it is used), so the screen follows the theme. xterm.css is loaded by the same page. */

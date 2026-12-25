@@ -115,21 +115,6 @@ pub async fn limits(db: impl PgExecutor<'_>, team: TeamId) -> Result<Limits, sql
 		.collect())
 }
 
-/// The team that owns `project`.
-///
-/// # Errors
-/// Database failures only.
-pub async fn team_of_project(
-	db: &PgPool,
-	project: crate::ids::ProjectId,
-) -> Result<Option<TeamId>, sqlx::Error> {
-	let team: Option<i64> = sqlx::query_scalar("SELECT team_id FROM projects WHERE id = $1")
-		.bind(project.0)
-		.fetch_optional(db)
-		.await?;
-	Ok(team.map(TeamId))
-}
-
 fn month_start(now: OffsetDateTime) -> OffsetDateTime {
 	Date::from_calendar_date(now.year(), now.month(), 1)
 		.unwrap_or(now.date())
@@ -583,7 +568,7 @@ pub async fn check_deploy_app(
 		app.memory_limit_mb,
 		app.cpu_limit.map(f64::from),
 	)?;
-	let Some(team) = team_of_project(&s.db, app.project_id).await? else {
+	let Some(team) = crate::projects::team_of(&s.db, app.project_id).await? else {
 		return Ok(());
 	};
 	let config = crate::replicas::config(&s.db, app.id).await?;
@@ -631,7 +616,7 @@ pub fn growth(
 /// # Errors
 /// [`ServerError::QuotaExceeded`] saying to wait.
 pub async fn check_builds(s: &AppState, app: &crate::applications::Application) -> AppResult<()> {
-	let Some(team) = team_of_project(&s.db, app.project_id).await? else {
+	let Some(team) = crate::projects::team_of(&s.db, app.project_id).await? else {
 		return Ok(());
 	};
 	if super::required::build_cap(&s.db, team).await?.is_none() {

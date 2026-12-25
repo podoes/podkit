@@ -21,7 +21,7 @@ use crate::change::Change;
 use crate::db::is_unique_violation;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{EnvironmentId, JobId, ProjectId, RegistryId, StackId, TeamId, UserId};
-use crate::jobs::{self, JobKind, JobStatus};
+use crate::jobs::{self, JobKind, JobStatus, LockKey};
 use crate::state::AppState;
 use crate::{environments, registries, scope, servers, stacks, validate};
 
@@ -957,7 +957,7 @@ pub async fn remove(
 		.set("purge_volumes", purge_volumes);
 	let mut job = None;
 	if let Some(server) = &left_on {
-		crate::jobs::worker::cancel_active(s, &format!("stack:{}", stack.id)).await?;
+		crate::jobs::worker::cancel_active(s, LockKey::Stack(stack.id)).await?;
 		stacks::delete(&s.db, stack.id).await?;
 		diff = diff
 			.set("containers_removed", false)

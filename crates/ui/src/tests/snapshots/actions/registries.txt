@@ -1,0 +1,66 @@
+## create: /teams/1/registries -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/registries') : window.location.assign('/teams/1/registries')</script>
+
+
+## create refused: /teams/1/registries -> 200
+event: datastar-patch-signals
+data: signals {"_error":"You don't have permission to do that."}
+
+
+## create invalid: /teams/1/registries -> 200
+event: datastar-patch-signals
+data: signals {"_error":"That name isn't valid."}
+
+
+## test new invalid: /teams/1/registries/test -> 200
+event: datastar-patch-signals
+data: signals {"_error":"","_test":"That username isn't valid.","_test_ok":false}
+
+
+## test new: /teams/1/registries/test -> 200
+event: datastar-patch-signals
+data: signals {"_error":"","_test":"server agent unavailable","_test_ok":false}
+
+
+## test saved: /teams/1/registries/1/test -> 200
+event: datastar-patch-elements
+data: elements <p id="registry-test-1" class="text-sm text-destructive" role="status">server agent unavailable</p>
+
+
+## test saved gone: /teams/1/registries/999/test -> 200
+event: datastar-patch-elements
+data: elements <p id="registry-test-999" class="text-sm text-destructive" role="status">That no longer exists.</p>
+
+
+## edit: /teams/1/registries/1/edit -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/registries') : window.location.assign('/teams/1/registries')</script>
+
+
+## edit refused: /teams/1/registries/1/edit -> 200
+event: datastar-patch-signals
+data: signals {"_edit_error":"You don't have permission to do that.","ed_password":""}
+
+
+## delete in use: /teams/1/registries/1/delete -> 200
+event: datastar-patch-signals
+data: signals {"_delete_error":"applications or stacks still pull with this registry; move them first"}
+
+
+## delete refused: /teams/1/registries/1/delete -> 200
+event: datastar-patch-signals
+data: signals {"_delete_error":"You don't have permission to do that."}
+
+
+## delete: /teams/1/registries/1/delete -> 200
+event: datastar-patch-elements
+data: selector body
+data: mode append
+data: elements <script data-effect="el.remove()">window.podkit?.go ? window.podkit.go('/teams/1/registries') : window.location.assign('/teams/1/registries')</script>
+
+

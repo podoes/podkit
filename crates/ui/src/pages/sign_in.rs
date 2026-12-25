@@ -45,11 +45,6 @@ pub fn router() -> Router<AppState> {
 		.route("/sso/link", get(link_page).post(link_submit))
 }
 
-/// A JSON answer for the passkey script: the message is for the person.
-fn json_error(e: &ServerError) -> Response {
-	(e.status(), Json(json!({ "error": error::message(e) }))).into_response()
-}
-
 /// A page that sends the browser on at once. Not a redirect: the cookies a provider's
 /// callback sets are `SameSite=Strict`, and a browser does not send them on a redirect that
 /// follows a navigation from another site. A navigation the page itself starts is
@@ -172,7 +167,7 @@ async fn two_step_passkey_start(
 	let origin = external_base(&s.config, &headers);
 	match challenge::passkey_options(&s, &cookies, &origin).await {
 		Ok(c) => Json(json!({ "flow": c.flow, "options": c.options })).into_response(),
-		Err(e) => json_error(&e),
+		Err(e) => error::json(&e),
 	}
 }
 
@@ -201,7 +196,7 @@ async fn two_step_passkey_finish(
 	.await;
 	match done {
 		Ok(next) => Json(json!({ "next": safe_next(&next) })).into_response(),
-		Err(e) => json_error(&e),
+		Err(e) => error::json(&e),
 	}
 }
 
@@ -221,10 +216,10 @@ async fn passkey_start(
 	match challenge::passwordless_options(&s, &origin, &body.email).await {
 		Ok(Some(c)) => Json(json!({ "flow": c.flow, "options": c.options })).into_response(),
 		// An unknown email and an email with no passkey look the same.
-		Ok(None) => json_error(&ServerError::Validation(
+		Ok(None) => error::json(&ServerError::Validation(
 			"No passkey is registered for that email.".to_owned(),
 		)),
-		Err(e) => json_error(&e),
+		Err(e) => error::json(&e),
 	}
 }
 
@@ -243,7 +238,7 @@ async fn passkey_finish(
 	.await;
 	match done {
 		Ok(()) => Json(json!({ "next": "/" })).into_response(),
-		Err(e) => json_error(&e),
+		Err(e) => error::json(&e),
 	}
 }
 

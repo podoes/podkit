@@ -21,6 +21,7 @@ use crate::deployments;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ApplicationId, TeamId, UserId};
 use crate::notifications::{self, Event, EventKind};
+use crate::projects;
 use crate::state::AppState;
 use crate::{autodeploy, registries, scope};
 
@@ -96,10 +97,7 @@ pub async fn sweep(s: &AppState, now: OffsetDateTime) {
 }
 
 async fn team_of(s: &AppState, app: &Application) -> Result<Option<TeamId>, sqlx::Error> {
-	sqlx::query_scalar::<_, TeamId>("SELECT team_id FROM projects WHERE id = $1")
-		.bind(app.project_id)
-		.fetch_optional(&s.db)
-		.await
+	projects::team_of(&s.db, app.project_id).await
 }
 
 /// The registry login a pull of the application uses: its saved registry, or the login it

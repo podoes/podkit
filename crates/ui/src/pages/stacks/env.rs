@@ -2,8 +2,11 @@
 //! value goes in through the form and never comes back out. A variable the compose file
 //! uses and the stack lacks is called out with a button that fills in its name.
 
+use crate::act;
+use crate::error::Fail;
+use crate::sse::Events;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -13,10 +16,9 @@ use super::frame::{self, Tab};
 use crate::components::{
 	BUTTON, INPUT, LABEL, Size, Variant, button_class, card, card_content, card_heading, icon,
 };
-use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
-use crate::sse::{self, js_string};
+use crate::sse;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ProjectId, StackId, TeamId};
 use podkit_core::stacks::service::{self, UpdateInput};
@@ -30,11 +32,8 @@ pub(super) async fn page(
 	let l = frame::load(&s, &ctx, project, id).await?;
 	let can_update = ctx.perms.can(Action::Update, Resource::Stack);
 	let base = l.base(ctx.team.id);
-	let set = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/env"))
-	);
-	let unset_url = js_string(&format!("{base}/env/unset"));
+	let set = act::submit(&format!("{base}/env"));
+	let unset = act::post(&format!("{base}/env/unset"));
 	let signals = json!({ "envKey": "", "envValue": "", "unsetKey": "", "_error": "" });
 	let mut keys = l.detail.env_keys.clone();
 	keys.sort();
@@ -48,7 +47,7 @@ pub(super) async fn page(
 							@for name in &l.detail.missing_vars {
 								li {
 									button type="button" class=(button_class(Variant::Outline, Size::Sm))
-										"data-on:click"=(format!("$envKey = {}; document.getElementById('env-value').focus()", js_string(name))) {
+										"data-on:click"=(act::set("envKey", name).focus("env-value")) {
 										span class="font-mono" { (name) } (icon("plus"))
 									}
 								}
@@ -70,7 +69,7 @@ pub(super) async fn page(
 									span class="text-sm text-muted-foreground" aria-label="value hidden" { "value hidden" }
 									@if can_update {
 										button type="button" class=(button_class(Variant::Ghost, Size::Sm))
-											"data-on:click"=(format!("$unsetKey = {}; @post({unset_url})", js_string(key))) {
+											"data-on:click"=(act::set("unsetKey", key).then(&unset)) {
 											(icon("trash-2")) span class="sr-only" { "Remove " (key) }
 										}
 									}
@@ -123,27 +122,17 @@ pub(super) async fn set(
 	ctx: TeamCtx,
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
 	ReadSignals(sig): ReadSignals<SetSignals>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let key = sig.key.trim().to_owned();
-	let result = service::update(
-		&s,
-		ctx.user.id,
-		ctx.team.id,
-		project,
-		id,
-		UpdateInput {
-			env_set: [(key, sig.value)].into_iter().collect(),
-			..UpdateInput::default()
-		},
-	)
-	.await;
-	match result {
-		Ok(_) => sse::reload().into_response(),
+	let input = UpdateInput {
+		env_set: [(key, sig.value)].into_iter().collect(),
+		..UpdateInput::default()
+	};
+	service::update(&s, ctx.user.id, ctx.team.id, project, id, input)
+		.await
 		// The value is not kept in the page after a refusal either.
-		Err(e) => sse::error(&error::message(&e))
-			.and(sse::signals(&json!({ "envValue": "" })))
-			.into_response(),
-	}
+		.map_err(|e| Fail::from(e).and(sse::signals(&json!({ "envValue": "" }))))?;
+	Ok(sse::reload())
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -158,21 +147,13 @@ pub(super) async fn unset(
 	ctx: TeamCtx,
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
 	ReadSignals(sig): ReadSignals<UnsetSignals>,
-) -> Response {
-	let result = service::update(
-		&s,
-		ctx.user.id,
-		ctx.team.id,
-		project,
-		id,
-		UpdateInput {
-			env_unset: vec![sig.key],
-			..UpdateInput::default()
-		},
-	)
-	.await;
-	match result {
-		Ok(_) => sse::reload().into_response(),
-		Err(e) => frame::fail_action(&e),
-	}
+) -> Result<Events, Fail> {
+	let input = UpdateInput {
+		env_unset: vec![sig.key],
+		..UpdateInput::default()
+	};
+	service::update(&s, ctx.user.id, ctx.team.id, project, id, input)
+		.await
+		.map_err(Fail::signal("_action_error"))?;
+	Ok(sse::reload())
 }

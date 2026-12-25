@@ -2,6 +2,8 @@
 //! tail, and the switch that records it. The filters are a GET form, so the page works and
 //! survives a reload without script; the tail patches the results in place.
 
+use crate::components::choice_option;
+use crate::fmt;
 use std::convert::Infallible;
 use std::time::Duration;
 
@@ -127,10 +129,6 @@ impl Params {
 	}
 }
 
-fn choice(value: &str, label: &str, current: &str) -> Markup {
-	html! { option value=(value) selected[value == current] { (label) } }
-}
-
 fn filters(action: &str, p: &Params) -> Markup {
 	html! {
 		search {
@@ -145,17 +143,17 @@ fn filters(action: &str, p: &Params) -> Markup {
 					inputmode="numeric" aria-label="Minimum duration in milliseconds" placeholder="Min ms";
 				select class={ (SELECT) " ui-requests-pick" } name="status" aria-label="Status" {
 					button { selectedcontent {} }
-					(choice("", "All statuses", &p.status))
-					@for class in ["2xx", "3xx", "4xx", "5xx"] { (choice(class, class, &p.status)) }
+					(choice_option("", "All statuses", &p.status))
+					@for class in ["2xx", "3xx", "4xx", "5xx"] { (choice_option(class, class, &p.status)) }
 				}
 				select class={ (SELECT) " ui-requests-pick" } name="method" aria-label="Method" {
 					button { selectedcontent {} }
-					(choice("", "All methods", &p.method))
-					@for method in METHODS { (choice(method, method, &p.method)) }
+					(choice_option("", "All methods", &p.method))
+					@for method in METHODS { (choice_option(method, method, &p.method)) }
 				}
 				select class={ (SELECT) " ui-requests-pick" } name="range" aria-label="Range" {
 					button { selectedcontent {} }
-					@for (word, label, _) in RANGES { (choice(word, label, p.range().0)) }
+					@for (word, label, _) in RANGES { (choice_option(word, label, p.range().0)) }
 				}
 				div class="ui-check" {
 					input id="requests-tail" type="checkbox" class=(CHECKBOX) name="tail" value="1" checked[p.tails()];
@@ -165,22 +163,6 @@ fn filters(action: &str, p: &Params) -> Markup {
 			}
 		}
 	}
-}
-
-fn when(ts_ms: i64) -> String {
-	OffsetDateTime::from_unix_timestamp(ts_ms.div_euclid(1000)).map_or_else(
-		|_| String::new(),
-		|t| {
-			format!(
-				"{:02}-{:02} {:02}:{:02}:{:02}",
-				u8::from(t.month()),
-				t.day(),
-				t.hour(),
-				t.minute(),
-				t.second()
-			)
-		},
-	)
 }
 
 fn took(ms: f64) -> String {
@@ -209,7 +191,7 @@ fn row(e: &RequestEntry) -> Markup {
 	};
 	html! {
 		tr {
-			td class="whitespace-nowrap font-mono text-muted-foreground" { (when(e.ts)) }
+			td class="whitespace-nowrap font-mono text-muted-foreground" { (fmt::stamp(e.ts)) }
 			td { code { (e.method) } }
 			td class="ui-requests-path-cell font-mono" title={ (e.host) (e.path) } { (e.path) }
 			td class={ "font-mono " (tone) } { (e.status) }

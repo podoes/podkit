@@ -19,7 +19,7 @@ use crate::deployments::{self, DeploymentStatus};
 use crate::environments;
 use crate::environments::clone::run::{Outcome, provision};
 use crate::ids::{DatabaseId, PreviewId};
-use crate::jobs::{Job, JobFailure, JobKind};
+use crate::jobs::{Job, JobFailure, JobKind, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::networks;
 use crate::scope;
@@ -39,14 +39,7 @@ const REMOVE_LIMIT: Duration = Duration::from_mins(10);
 #[cfg(test)]
 const REMOVE_LIMIT: Duration = Duration::from_secs(5);
 
-fn failed(m: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(m.into())
-}
-
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("preview database error: {e}");
-	failed("database error")
-}
+define_db_failure!(db_failure, "preview database error");
 
 /// Reflects a job that failed or was cancelled onto the preview: one that was coming up is
 /// `failed` with the reason. A preview being removed stays so; the sweep tries again.
@@ -57,11 +50,8 @@ pub async fn fail(
 	state: &AppState,
 	target_id: i64,
 	failure: &JobFailure,
-) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
-	let message = match failure {
-		JobFailure::Cancelled => "cancelled".to_owned(),
-		JobFailure::Failed(m) => m.clone(),
-	};
+) -> Result<(), sqlx::Error> {
+	let message = failure.message("cancelled");
 	sqlx::query(
 		"UPDATE previews SET state = 'failed', detail = $2
 		WHERE id = $1 AND state IN ('queued', 'building')",
@@ -69,7 +59,8 @@ pub async fn fail(
 	.bind(PreviewId(target_id))
 	.bind(message.chars().take(500).collect::<String>())
 	.execute(&state.db)
-	.await
+	.await?;
+	Ok(())
 }
 
 /// Runs one preview job.

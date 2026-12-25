@@ -32,17 +32,11 @@ pub struct Trends {
 
 /// The resources of environment `$1` of team `$2`, the kinds chosen by `$3` to `$6`.
 const RESOURCES: &str = "WITH res AS (
-	SELECT r.kind, r.id, r.server_id FROM (
-		SELECT 'application' AS kind, id, server_id, project_id, environment_id FROM applications WHERE $3
-		UNION ALL
-		SELECT 'database', id, server_id, project_id, environment_id FROM databases WHERE $4
-		UNION ALL
-		SELECT 'model', id, server_id, project_id, environment_id FROM models WHERE $5
-		UNION ALL
-		SELECT 'stack', id, server_id, project_id, environment_id FROM stacks WHERE $6
-	) r
+	SELECT r.kind, r.id, r.server_id FROM project_resources r
 	JOIN projects p ON p.id = r.project_id
 	WHERE r.environment_id = $1 AND p.team_id = $2
+		AND ((r.kind = 'application' AND $3) OR (r.kind = 'database' AND $4)
+			OR (r.kind = 'model' AND $5) OR (r.kind = 'stack' AND $6))
 )";
 
 /// The trends of one environment; needs `read project`. An environment of another team is

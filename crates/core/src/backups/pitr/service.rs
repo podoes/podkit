@@ -14,7 +14,7 @@ use crate::backups::{self, BackupTarget};
 use crate::databases::{self, Database, DatabaseStatus, NewDatabase, engines};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{DatabaseId, ProjectId, TeamId, UserId};
-use crate::jobs::{self, JobFailure, JobKind};
+use crate::jobs::{self, JobFailure, JobKind, LockKey};
 use crate::scope;
 use crate::state::AppState;
 
@@ -286,7 +286,7 @@ pub async fn restore(
 		JobKind::PitrRestore,
 		copy.server_id,
 		copy.id.0,
-		format!("db:{}", copy.id),
+		LockKey::Database(copy.id),
 	)
 	.await
 	{

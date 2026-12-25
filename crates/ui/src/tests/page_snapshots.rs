@@ -258,12 +258,13 @@ static VOLATILE: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
 		(r"\d{2}:\d{2}(:\d{2})?( |\\u0020)UTC", "TIME UTC"),
 		(r"\b1[7-9]\d{8}\b", "EPOCH"),
 		// How long ago or until: the next run of a task depends on the hour the test runs.
-		(r">(just now|\d+ min ago|in \d+ (min|h|d))<", ">WHEN<"),
+		(r">(just now|\d+ (min|h|d) ago|in \d+ (min|h|d))<", ">WHEN<"),
 		// The test process's own memory.
 		(r"(Control plane</dt>\n<dd>)\d+ MB", "${1}SIZE"),
-		(env!("CARGO_PKG_VERSION"), "VERSION"),
 		// Snowflake ids of rows the run itself made (sessions and the like).
 		(r"\b\d{15,}\b", "ID"),
+		// After the ids: its dots match any character, so it would eat digits inside one.
+		(env!("CARGO_PKG_VERSION"), "VERSION"),
 	]
 	.into_iter()
 	.map(|(pattern, to)| (Regex::new(pattern).unwrap(), to))
@@ -271,7 +272,7 @@ static VOLATILE: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
 });
 
 /// One element per line, so a failure and a diff point at it.
-fn normalise(html: &str) -> String {
+pub(super) fn normalise(html: &str) -> String {
 	let mut text = html.replace("><", ">\n<");
 	for (pattern, to) in VOLATILE.iter() {
 		text = pattern.replace_all(&text, *to).into_owned();
@@ -338,7 +339,7 @@ fn file_of(route: &str) -> String {
 	format!("{team}{name}.html")
 }
 
-fn snapshot_dir() -> PathBuf {
+pub(super) fn snapshot_dir() -> PathBuf {
 	PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/tests/snapshots")
 }
 
@@ -358,10 +359,10 @@ fn first_difference(stored: &str, now: &str) -> String {
 	)
 }
 
-struct Walk {
-	app: Router,
-	owner: String,
-	viewer: String,
+pub(super) struct Walk {
+	pub(super) app: Router,
+	pub(super) owner: String,
+	pub(super) viewer: String,
 }
 
 impl Walk {
@@ -448,7 +449,7 @@ impl Walk {
 	}
 }
 
-async fn walk(db: PgPool) -> Walk {
+pub(super) async fn walk(db: PgPool) -> Walk {
 	let mut state = crate::tests::state(db);
 	// With mail configured the password reset pages exist.
 	let mut config = (*state.config).clone();
@@ -488,7 +489,7 @@ fn assert_listed_routes_are_pages(pages: &[String]) {
 }
 
 /// Writes or compares one file; `Some` says what is wrong with it.
-fn check(name: &str, route: &str, now: &str, update: bool) -> Option<String> {
+pub(super) fn check(name: &str, route: &str, now: &str, update: bool) -> Option<String> {
 	let path = snapshot_dir().join(name);
 	if update {
 		std::fs::write(&path, now).unwrap();
@@ -511,8 +512,10 @@ fn check(name: &str, route: &str, now: &str, update: bool) -> Option<String> {
 fn leftovers(files: &BTreeSet<String>, update: bool) -> Vec<String> {
 	let mut wrong = Vec::new();
 	for entry in std::fs::read_dir(snapshot_dir()).unwrap() {
-		let name = entry.unwrap().file_name().into_string().unwrap();
-		if files.contains(&name) {
+		let entry = entry.unwrap();
+		let name = entry.file_name().into_string().unwrap();
+		// `actions/` holds the replies of `action_snapshots`.
+		if files.contains(&name) || entry.path().is_dir() {
 			continue;
 		}
 		if update {

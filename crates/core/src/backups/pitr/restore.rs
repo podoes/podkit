@@ -13,19 +13,17 @@ use proto::{
 };
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
-use tokio_util::sync::CancellationToken;
 
 use super::{
 	Plan, WalObjectInfo, plan, target_time_setting, usable_bases, wal_objects, wal_prefix,
 };
 use crate::agents::AgentClient;
 use crate::backups::drills::{self, Drill};
-use crate::backups::{call, db_failure, failed, s3};
+use crate::backups::{call, db_failure, s3};
 use crate::databases::run::{data_volume, provision, wal_restore_volume};
 use crate::databases::{self, Database, engines};
 use crate::ids::{DatabaseId, RestoreDrillId};
-use crate::jobs::{Job, JobFailure};
-use crate::logs::JobLog;
+use crate::jobs::{JobCtx, JobFailure, failed};
 use crate::state::AppState;
 
 /// How long the new server may take to replay the WAL.
@@ -162,16 +160,15 @@ fn wal_urls(
 /// Starts the new database's server with the WAL volume and waits until it has replayed the WAL
 /// and promoted.
 async fn replay(
-	state: &AppState,
-	job: &Job,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	database: &Database,
 	client: &AgentClient,
 ) -> Result<(), JobFailure> {
-	log.push(LogStream::System, "starting the server to replay the WAL")
+	let JobCtx { state, cancel, .. } = *cx;
+	cx.log
+		.push(LogStream::System, "starting the server to replay the WAL")
 		.await;
-	provision(state, job, cancel, log, database, client, false).await?;
+	provision(cx, database, client, false).await?;
 	let container = databases::find_by_id(&state.db, database.id)
 		.await
 		.map_err(|e| db_failure(&e))?
@@ -184,7 +181,7 @@ async fn replay(
 			timeout_s: RECOVERY_TIMEOUT_S,
 		},
 		cancel,
-		log,
+		cx.log,
 	)
 	.await?
 	else {
@@ -200,12 +197,8 @@ async fn replay(
 /// stopped. The first answer is more WAL, when the archive holds any after what was fetched: the
 /// target can lie in it, for the choice of segments goes by recorded completion times. Only when
 /// the whole archive was read does the target go, and the state is the last commit in it.
-#[allow(clippy::too_many_arguments)]
 async fn relax_and_replay(
-	state: &AppState,
-	job: &Job,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	database: &Database,
 	client: &AgentClient,
 	access: &super::service::Access,
@@ -213,6 +206,7 @@ async fn relax_and_replay(
 	further: &[WalObjectInfo],
 	mut replayed: Result<(), JobFailure>,
 ) -> Result<(), JobFailure> {
+	let JobCtx { cancel, .. } = *cx;
 	let mut stages = Vec::new();
 	if !further.is_empty() {
 		stages.push((
@@ -225,7 +219,8 @@ async fn relax_and_replay(
 		let Err(JobFailure::Failed(why)) = &replayed else {
 			break;
 		};
-		log.push(LogStream::System, &format!("recovery stopped: {why}"))
+		cx.log
+			.push(LogStream::System, &format!("recovery stopped: {why}"))
 			.await;
 		let relax = PitrRelaxRequest {
 			service: format!("db-{}", database.id),
@@ -235,16 +230,17 @@ async fn relax_and_replay(
 			wal_volume,
 			wal,
 		};
-		match call(client, "/v1/pitr/relax", &relax, cancel, log).await {
+		match call(client, "/v1/pitr/relax", &relax, cancel, cx.log).await {
 			Ok(Event::Done) => {}
 			Err(JobFailure::Failed(e)) => {
-				log.push(LogStream::System, &format!("cannot replay further: {e}"))
+				cx.log
+					.push(LogStream::System, &format!("cannot replay further: {e}"))
 					.await;
 				break;
 			}
 			_ => break,
 		}
-		replayed = replay(state, job, cancel, log, database, client).await;
+		replayed = replay(cx, database, client).await;
 	}
 	replayed
 }
@@ -255,13 +251,11 @@ async fn relax_and_replay(
 /// [`JobFailure::Cancelled`] when `cancel` fires, otherwise [`JobFailure::Failed`]; the worker
 /// reports it on the database.
 pub async fn run(
-	state: &AppState,
-	job: &Job,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	database: &Database,
 	client: &AgentClient,
 ) -> Result<(), JobFailure> {
+	let JobCtx { state, cancel, .. } = *cx;
 	let (source_id, target_time): (DatabaseId, OffsetDateTime) = sqlx::query_as(
 		"SELECT source_database_id, target_time FROM pitr_restores WHERE database_id = $1",
 	)
@@ -279,17 +273,18 @@ pub async fn run(
 		.map_err(failed)?;
 
 	let (chosen, spec, further) = read_plan(state, &source, &access, target_time).await?;
-	log.push(
-		LogStream::System,
-		&format!(
-			"restoring {} to {}: base backup {} and {} WAL files",
-			source.name,
-			target_time_setting(target_time),
-			chosen.base.key,
-			chosen.wal.len()
-		),
-	)
-	.await;
+	cx.log
+		.push(
+			LogStream::System,
+			&format!(
+				"restoring {} to {}: base backup {} and {} WAL files",
+				source.name,
+				target_time_setting(target_time),
+				chosen.base.key,
+				chosen.wal.len()
+			),
+		)
+		.await;
 
 	let request = PitrRestoreRequest {
 		image: spec.image(&database.version),
@@ -302,18 +297,16 @@ pub async fn run(
 			data_path: spec.data_path(&database.version).to_owned(),
 		},
 	};
-	let Event::Done = call(client, "/v1/pitr/restore", &request, cancel, log).await? else {
+	let Event::Done = call(client, "/v1/pitr/restore", &request, cancel, cx.log).await? else {
 		return Err(failed(
 			"server agent finished the restore without confirming it",
 		));
 	};
 
-	let mut replayed = replay(state, job, cancel, log, database, client).await;
+	let mut replayed = replay(cx, database, client).await;
 	if request.plan.target_time.is_some() {
-		replayed = relax_and_replay(
-			state, job, cancel, log, database, client, &access, &request, &further, replayed,
-		)
-		.await;
+		replayed =
+			relax_and_replay(cx, database, client, &access, &request, &further, replayed).await;
 	}
 	replayed?;
 
@@ -321,12 +314,13 @@ pub async fn run(
 	set_recovered(&state.db, database.id)
 		.await
 		.map_err(|e| db_failure(&e))?;
-	log.push(
-		LogStream::System,
-		"recovery finished; recreating the container",
-	)
-	.await;
-	provision(state, job, cancel, log, database, client, true).await?;
+	cx.log
+		.push(
+			LogStream::System,
+			"recovery finished; recreating the container",
+		)
+		.await;
+	provision(cx, database, client, true).await?;
 	client
 		.send(
 			Method::DELETE,

@@ -1,8 +1,12 @@
 //! The Advanced tab: remove the stack. The containers and the stack's network go; its
 //! volumes (the data) stay unless the box is ticked. The name has to be typed.
 
+use crate::act;
+use crate::error::Fail;
+use crate::pages::project_url;
+use crate::sse::Events;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -13,7 +17,7 @@ use crate::components::{BUTTON_DANGER, CHECKBOX, INPUT, LABEL, card, card_conten
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
-use crate::sse::{self, js_string};
+use crate::sse;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{ProjectId, StackId, TeamId};
@@ -30,10 +34,7 @@ pub(super) async fn page(
 	}
 	let l = frame::load(&s, &ctx, project, id).await?;
 	let stack = l.stack();
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{}/remove", l.base(ctx.team.id)))
-	);
+	let post = act::submit(&format!("{}/remove", l.base(ctx.team.id)));
 	let signals = json!({ "confirm": "", "purge": false, "_error": "" });
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
@@ -55,7 +56,7 @@ pub(super) async fn page(
 						(form_error())
 						div {
 							button type="submit" class=(BUTTON_DANGER) "data-indicator:_busy"
-								"data-attr:disabled"=(format!("$_busy || $confirm !== {}", js_string(&stack.name))) { "Remove stack" }
+								"data-attr:disabled"=(act::busy_or("_busy", &act::differs("confirm", &stack.name))) { "Remove stack" }
 						}
 					}
 				}))
@@ -77,26 +78,19 @@ pub(super) async fn remove(
 	ctx: TeamCtx,
 	Path((_, project, id)): Path<(TeamId, ProjectId, StackId)>,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		// Typing the name is part of the action, so a forged request has to do it too.
-		let stack = service::find(&s.db, ctx.user.id, ctx.team.id, project, id).await?;
-		if sig.confirm != stack.name {
-			return Err(ServerError::Validation(
-				"Type the stack's name exactly to confirm.".to_owned(),
-			));
-		}
-		service::remove(&s, ctx.user.id, ctx.team.id, project, id, sig.purge, None).await?;
-		Ok(stack)
+) -> Result<Events, Fail> {
+	// Typing the name is part of the action, so a forged request has to do it too.
+	let stack = service::find(&s.db, ctx.user.id, ctx.team.id, project, id).await?;
+	if sig.confirm != stack.name {
+		return Err(ServerError::Validation(
+			"Type the stack's name exactly to confirm.".to_owned(),
+		)
+		.into());
 	}
-	.await;
-	match result {
-		Ok(stack) => sse::redirect(&format!(
-			"{}?environment={}",
-			super::project_url(ctx.team.id, project),
-			stack.environment_id.0
-		))
-		.into_response(),
-		Err(e) => error::action(&e),
-	}
+	service::remove(&s, ctx.user.id, ctx.team.id, project, id, sig.purge, None).await?;
+	Ok(sse::redirect(&format!(
+		"{}?environment={}",
+		project_url(ctx.team.id, project),
+		stack.environment_id.0
+	)))
 }
