@@ -666,7 +666,12 @@ pub(crate) async fn build_spec(
 		.map_err(|e| db_failure(&e))?;
 	let aliases: Vec<String> = mcp
 		.iter()
-		.map(|_| crate::mcp_servers::alias(&application.slug))
+		.flat_map(|_| {
+			[
+				crate::mcp_servers::alias(&application.slug),
+				crate::mcp_servers::unique_alias(application.id),
+			]
+		})
 		// A tailnet sidecar reaches the application through this alias.
 		.chain(
 			crate::tailscale::service::wants_alias(&state.db, application.id)

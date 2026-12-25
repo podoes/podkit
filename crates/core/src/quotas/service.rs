@@ -907,7 +907,7 @@ pub async fn evaluate_all(s: &AppState) {
 /// Database failures only.
 pub async fn keys_out_of_tokens(
 	db: &PgPool,
-	server: crate::ids::ServerId,
+	hosts: &[i64],
 	now: OffsetDateTime,
 ) -> Result<Vec<String>, sqlx::Error> {
 	sqlx::query_scalar(
@@ -921,14 +921,14 @@ pub async fn keys_out_of_tokens(
 		SELECT k.key_hash FROM gateway_keys k
 			JOIN applications a ON a.id = k.application_id
 			JOIN projects p ON p.id = a.project_id
-			WHERE a.server_id = $1 AND p.team_id IN (SELECT team_id FROM over)
+			WHERE a.server_id = ANY($1) AND p.team_id IN (SELECT team_id FROM over)
 		UNION
 		SELECT k.key_hash FROM playground_keys k
 			JOIN models m ON m.id = k.model_id
 			JOIN projects p ON p.id = m.project_id
-			WHERE m.server_id = $1 AND p.team_id IN (SELECT team_id FROM over)",
+			WHERE m.server_id = ANY($1) AND p.team_id IN (SELECT team_id FROM over)",
 	)
-	.bind(server.0)
+	.bind(hosts)
 	.bind(month_start(now))
 	.fetch_all(db)
 	.await

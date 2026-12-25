@@ -209,7 +209,10 @@ async fn mcp_resource_create_deploys_on_the_environment_network_and_never_public
 		spec["routing"].is_null(),
 		"an MCP server is not routed publicly"
 	);
-	assert_eq!(spec["attach"][0]["aliases"], json!(["mcp-files"]));
+	assert_eq!(
+		spec["attach"][0]["aliases"],
+		json!(["mcp-files", format!("mcp-id.{id}")])
+	);
 	assert!(spec["options"].get("mcp_bridge").is_none());
 
 	// A stdio server runs behind the agent's bridge on its own port.
@@ -958,4 +961,43 @@ mod live {
 		);
 		assert!(refused.is_err(), "a wrong key must not be served");
 	}
+}
+
+/// Slugs are unique per server row, and every team has its own `local` row.
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn mcp_resource_two_teams_on_one_host_share_one_table_and_never_each_others_server(
+	db: PgPool,
+) {
+	let alice = Setup::new(db).await;
+	let hers = alice.mcp("Fetch").await;
+	assert_eq!(alice.link(hers).await.0, StatusCode::CREATED);
+	assert_eq!(alice.last_config().mcp_keys[0].mcp.host, "mcp-fetch");
+
+	let bob = alice.other_team("bob").await;
+	let his = bob.mcp("Fetch").await;
+	assert_eq!(bob.link(his).await.0, StatusCode::CREATED);
+	let config = bob.last_config();
+	let mut reached: Vec<_> = config
+		.mcp_keys
+		.iter()
+		.map(|k| (k.mcp.server_id, k.mcp.host.clone()))
+		.collect();
+	reached.sort();
+	let mut wanted = [
+		(hers, format!("mcp-id.{hers}")),
+		(his, format!("mcp-id.{his}")),
+	];
+	wanted.sort();
+	assert_eq!(
+		reached, wanted,
+		"one key each, each by a name only its server has"
+	);
+	assert_eq!(config.networks.len(), 2);
+
+	let path = format!("/applications/{}/mcp/{his}", bob.consumer);
+	let (status, body) = bob.api("DELETE", &path, None).await;
+	assert!(status.is_success(), "{body}");
+	let left = bob.last_config();
+	assert_eq!(left.mcp_keys.len(), 1, "bob's push keeps alice's key");
+	assert_eq!(left.mcp_keys[0].mcp.server_id, hers);
 }

@@ -480,3 +480,74 @@ async fn links_usage_is_added_up_per_key_model_and_hour(db: PgPool) {
 	// Nothing left to take.
 	assert_eq!(super::collect_usage(&s.state, &client).await.unwrap(), 0);
 }
+
+/// Alice and bob each have a `local` row, which is one machine with one gateway.
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn links_two_teams_on_one_host_share_one_table_and_only_their_own_models(db: PgPool) {
+	let alice = Setup::new(db).await;
+	let hers = alice.mine("qwen").await;
+	assert_eq!(alice.link(hers).await.0, StatusCode::CREATED);
+
+	let (token, team) = user_with_team(&alice.app, "bob").await;
+	crate::tests::local_server_id(&alice.db, team).await;
+	// A team of somebody else than the administrator starts with no model tokens to spend.
+	sqlx::query("DELETE FROM team_quotas WHERE team_id = $1")
+		.bind(team)
+		.execute(&alice.db)
+		.await
+		.unwrap();
+	let (project, server) = Setup::project_and_server(&alice.app, &token, team).await;
+	let base = format!("/api/v1/teams/{team}/projects/{project}/applications");
+	let (status, app) = call(
+		&alice.app,
+		"POST",
+		&base,
+		Some(&token),
+		Some(json!({
+			"name": "chat", "slug": "chat", "server_id": server,
+			"repo_url": "https://github.com/acme/chat", "git_ref": "main",
+			"container_port": 3000,
+		})),
+	)
+	.await;
+	assert!(status.is_success(), "{app}");
+	let his = alice.add_model(team, project, server, "phi").await;
+	let path = format!("{base}/{}/models", app["id"]);
+	let (status, body) = call(
+		&alice.app,
+		"POST",
+		&path,
+		Some(&token),
+		Some(json!({ "model_id": his })),
+	)
+	.await;
+	assert_eq!(status, StatusCode::CREATED, "{body}");
+
+	let opened = |config: GatewayConfig| {
+		let mut keys: Vec<Vec<i64>> = config
+			.keys
+			.iter()
+			.map(|k| k.models.iter().map(|m| m.model_id).collect())
+			.collect();
+		keys.sort();
+		keys
+	};
+	let mut both = vec![vec![hers], vec![his]];
+	both.sort();
+	assert_eq!(opened(alice.last_config()), both);
+
+	let (status, body) = call(
+		&alice.app,
+		"DELETE",
+		&format!("{path}/{his}"),
+		Some(&token),
+		None,
+	)
+	.await;
+	assert!(status.is_success(), "{body}");
+	assert_eq!(
+		opened(alice.last_config()),
+		[vec![hers]],
+		"bob's push keeps alice's key"
+	);
+}
