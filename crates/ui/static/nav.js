@@ -114,7 +114,6 @@ async function visit(url, how = "push") {
 		   redirected to another origin, which only the browser itself can follow. */
 		const up = await fetch("/static/favicon.svg", { cache: "no-store" }).then(() => true, () => false);
 		if (up) return load(url);
-		window.dispatchEvent(new Event("podkit:stay"));
 		podkit.lost?.();
 		return;
 	}
