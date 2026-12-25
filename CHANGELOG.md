@@ -5,7 +5,7 @@ What changed for the person who runs podkit, newest first. Releases before v0.2.
 
 ## v0.3.0
 
-Sandboxes for untrusted code, storage buckets, Postgres upgrades and pooling, policies for what may be deployed, `podkit up`, and a dashboard rebuilt on one component library.
+Short-lived sandboxes, storage buckets, Postgres upgrades and pooling, policies for what may be deployed, `podkit up`, and a dashboard rebuilt on one component library.
 
 ### Upgrade notes
 
@@ -41,6 +41,7 @@ Sandboxes for untrusted code, storage buckets, Postgres upgrades and pooling, po
 ### Fixed
 
 - Restoring podkit from a backup taken during a Postgres upgrade could delete the newer data (#593).
+- MySQL backups, restores and statistics failed on a server whose host has an AppArmor profile for `mysqld`, which Ubuntu's `mysql-server` package installs. A database made before this release gets the fix when you change its memory limit, CPU limit or public port, which makes its container again.
 - Search did not find stacks, and the Ctrl K window dropped external resources.
 - Draining a server now names the sandboxes and unmounted volumes that stay.
 
