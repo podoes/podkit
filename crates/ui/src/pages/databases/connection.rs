@@ -40,7 +40,7 @@ pub fn router() -> Router<AppState> {
 fn masked(base: &str) -> Markup {
 	let reveal = format!("@post({})", js_string(&format!("{base}/reveal")));
 	html! {
-		div id="db-secret" class="ui-field-group" {
+		div id="db-secret" class="cn-field" {
 			label for="db-password" class=(LABEL) { "Password" }
 			div class="ui-copy" {
 				input id="db-password" class=(INPUT) type="text" readonly value="••••••••••••••••" tabindex="-1";
@@ -48,7 +48,7 @@ fn masked(base: &str) -> Markup {
 					aria-label="Reveal password and URLs"
 					"data-indicator:_revealing" "data-attr:disabled"="$_revealing" { (icon("eye")) }
 			}
-			p class="ui-error" role="alert" "data-show"="$_reveal_error" "data-text"="$_reveal_error" style="display: none" {}
+			p class="cn-error" role="alert" "data-show"="$_reveal_error" "data-text"="$_reveal_error" style="display: none" {}
 		}
 	}
 }
@@ -57,9 +57,9 @@ fn masked(base: &str) -> Markup {
 /// into the page.
 fn urls_masked() -> Markup {
 	html! {
-		div id="db-urls" class="ui-field-group" {
+		div id="db-urls" class="cn-field" {
 			input class=(INPUT) type="text" readonly value="••••••••••••••••••••••••" tabindex="-1" aria-label="Connection string (hidden)";
-			p class="ui-hint" { "The connection strings carry the password, so they appear only after you reveal it." }
+			p class="cn-help" { "The connection strings carry the password, so they appear only after you reveal it." }
 		}
 	}
 }
@@ -87,36 +87,36 @@ pub(super) fn card_of(info: Option<&ConnectionInfo>, database: &Database, base: 
 	card(&html! {
 		(card_section("Connection strings", None, None))
 		(card_content(&html! {
-			div class="ui-field-group" {
+			div class="cn-field" {
 				p class="text-sm font-medium" { "Direct (apps, migrations, admin)" }
 				(urls_masked())
 				@if let Some(info) = info {
-					p class="ui-hint" { "Straight to " (engine_label(engine)) ", port " (info.port) "." }
+					p class="cn-help" { "Straight to " (engine_label(engine)) ", port " (info.port) "." }
 				}
 			}
 			(masked(base))
 			@if engine == EngineKind::Postgres {
-				div class="ui-field-group" {
+				div class="cn-field" {
 					p class="text-sm font-medium" { "Pooled (apps)" }
 					@if let Some((_, port)) = info.and_then(|i| i.pooled.as_ref()) {
-						p class="ui-hint" {
+						p class="cn-help" {
 							"Through PgBouncer, port " (port) ". Reference it as "
 							code { "${{db." (database.name) ".pooled_url}}" } "."
 						}
 					} @else {
-						p class="ui-hint" { "Turn connection pooling on to get a second string." }
+						p class="cn-help" { "Turn connection pooling on to get a second string." }
 					}
 				}
 			}
 			@if let Some(info) = info {
 				details class="ui-disclosure" {
 					summary { "Host, port and user" }
-					div class="ui-field-group mt-3" {
+					div class="cn-field mt-3" {
 						(internal_rows(info, keyed))
 						@if let Some((host, port)) = &info.public {
 							(copy_row("Public address", &format!("{host}:{port}")))
 						} @else {
-							p class="ui-hint" {
+							p class="cn-help" {
 								"Not published. Set a public port under "
 								a class="ui-link" href={ (base) "/settings" } { "Settings" }
 								" to reach it from outside the server."
@@ -180,7 +180,7 @@ async fn reveal(
 		))
 	);
 	let secret = html! {
-		div id="db-secret" class="ui-field-group" {
+		div id="db-secret" class="cn-field" {
 			(copy_row("Password", &connection.password))
 			div {
 				button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(hide) { (icon("eye-off")) "Hide" }
@@ -188,7 +188,7 @@ async fn reveal(
 		}
 	};
 	let urls = html! {
-		div id="db-urls" class="ui-field-group" {
+		div id="db-urls" class="cn-field" {
 			(copy_row("Internal URL", &connection.internal_url))
 			@if let Some(public) = &connection.public_url {
 				(copy_row("Public URL", public))

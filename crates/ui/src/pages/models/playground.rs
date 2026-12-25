@@ -130,14 +130,14 @@ pub fn chat_panel(ctx: &TeamCtx, model: &Model) -> Markup {
 						button type="submit" class=(button_class(Variant::Default, Size::Md)) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Send" (icon("arrow-right")) }
 					}
 				}
-				p id="pg-hint" class="ui-hint" { "Enter sends. Shift+Enter adds a line." }
+				p id="pg-hint" class="cn-help" { "Enter sends. Shift+Enter adds a line." }
 				(form_error())
 			}
 			aside class="ui-side" aria-label="Session" {
 				section class="ui-side-sec" {
 					h2 class="ui-sec-h" { "Usage" }
 					(usage_stats(None))
-					p class="ui-hint" { "Chats through the gateway with a key of its own, so it shows up in the usage table as Playground. Nothing is saved." }
+					p class="cn-help" { "Chats through the gateway with a key of its own, so it shows up in the usage table as Playground. Nothing is saved." }
 				}
 			}
 		}

@@ -9,11 +9,7 @@
 <p class="ui-reshead-kind">Database · PostgreSQL 17</p>
 <div class="ui-reshead-title">
 <h1>orders</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span class="ui-head-ref">podkit-db-1:5432</span>
@@ -21,42 +17,43 @@
 </div>
 </div>
 <div class="ui-app-actions ui-app-compact">
-<button type="button" class="ui-button ui-button-outline ui-app-secondary" data-on:click="@post('/teams/1/projects/1/databases/1/restart')" data-busy-label="Restarting…" data-indicator:_acting data-attr:disabled="$_acting">
+<button type="button" class="cn-button cn-button-secondary ui-app-secondary" data-on:click="@post('/teams/1/projects/1/databases/1/restart')" data-busy-label="Restarting…" data-indicator:_acting data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
 <use href="/static/icons.svg?v=HASH#refresh-cw">
 </use>
 </svg>Restart</button>
-<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/databases/1/terminal">
+<a class="cn-button cn-button-secondary ui-app-secondary" href="/teams/1/projects/1/databases/1/terminal">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
 </svg>Open console</a>
-<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for orders" command="toggle-popover" commandfor="db-menu">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="db-menu-trigger" popovertarget="db-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for orders" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="db-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
-<div class="ui-menu-label">Database</div>
-<a class="ui-menu-item ui-app-collapsed" href="/teams/1/projects/1/databases/1/terminal">
+<div id="db-menu" role="menu" aria-labelledby="db-menu-trigger" popover="auto" class="cn-menu">
+<div class="cn-menu-heading" role="presentation">Database</div>
+<a class="cn-menu-item ui-app-collapsed" href="/teams/1/projects/1/databases/1/terminal">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
 </svg>Open console</a>
-<button type="button" class="ui-menu-item ui-app-collapsed" data-on:click="@post('/teams/1/projects/1/databases/1/restart')">
+<button type="button" class="cn-menu-item ui-app-collapsed" data-on:click="@post('/teams/1/projects/1/databases/1/restart')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
 <use href="/static/icons.svg?v=HASH#refresh-cw">
 </use>
 </svg>Restart</button>
-<button type="button" class="ui-menu-item ui-menu-item-danger" data-on:click="@post('/teams/1/projects/1/databases/1/stop')" data-attr:disabled="$_acting">
+<button type="button" class="cn-menu-item cn-menu-danger" data-on:click="@post('/teams/1/projects/1/databases/1/stop')" data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
 <use href="/static/icons.svg?v=HASH#square">
 </use>
 </svg>Stop</button>
-<hr>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<div class="cn-menu-line" role="separator">
+</div>
+<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -70,14 +67,14 @@
 </div>
 <div id="db-redeploy">
 </div>
-<nav aria-label="Database sections" class="ui-tabs">
-<a href="/teams/1/projects/1/databases/1" class="ui-tab">Overview</a>
-<a href="/teams/1/projects/1/databases/1/data" class="ui-tab">Data</a>
-<a href="/teams/1/projects/1/databases/1/backups" class="ui-tab">Backups</a>
-<a href="/teams/1/projects/1/databases/1/upgrade" class="ui-tab">Upgrade</a>
-<a href="/teams/1/projects/1/databases/1/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/databases/1/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/databases/1/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+<nav data-ui="link-tabs" aria-label="Database sections" class="cn-tabs">
+<a href="/teams/1/projects/1/databases/1" class="cn-tab">Overview</a>
+<a href="/teams/1/projects/1/databases/1/data" class="cn-tab">Data</a>
+<a href="/teams/1/projects/1/databases/1/backups" class="cn-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/1/upgrade" class="cn-tab">Upgrade</a>
+<a href="/teams/1/projects/1/databases/1/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/1/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/1/settings" aria-current="page" class="cn-tab">Settings</a>
 </nav>
 <nav class="ui-range ui-subnav" aria-label="Database settings">
 <a class="ui-range-link" href="/teams/1/projects/1/databases/1/settings">General</a>
@@ -88,20 +85,20 @@
 <a class="ui-range-link" href="/teams/1/projects/1/databases/1/advanced" aria-current="page">Advanced</a>
 </nav>
 <div class="flex flex-col gap-6">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Identifiers</h2>
-<p class="ui-card-sub">What the JSON API addresses this database by.</p>
+<h2 class="cn-card-title">Identifiers</h2>
+<p class="cn-card-text">What the JSON API addresses this database by.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<div class="ui-field-group">
-<label for="copy-database-id" class="ui-label">Database ID</label>
+<div class="cn-field">
+<label for="copy-database-id" class="cn-label">Database ID</label>
 <div class="ui-copy">
-<input id="copy-database-id" type="text" class="ui-field" value="1" readonly>
-<button type="button" class="ui-button ui-button-outline" aria-label="Copy database id" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<input id="copy-database-id" type="text" class="cn-input" value="1" readonly>
+<button type="button" class="cn-button cn-button-secondary" aria-label="Copy database id" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -114,20 +111,20 @@
 </div>
 </div>
 <div class="ui-danger-zone">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Danger zone</h2>
+<h2 class="cn-card-title">Danger zone</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-wrap items-center justify-between gap-4">
 <div class="flex max-w-prose flex-col gap-1">
 <p class="text-sm font-medium">Delete this database</p>
 <p class="text-sm text-muted-foreground">Stops and removes its container. The data volume stays on the server unless you also choose to delete it. You will be asked to type <strong class="font-mono break-all">orders</strong> to confirm.</p>
 </div>
 <span data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">
-<button type="button" class="ui-button ui-button-danger-solid" command="show-modal" commandfor="delete-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<button type="button" class="cn-button cn-button-danger-solid" command="show-modal" commandfor="delete-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -138,45 +135,57 @@
 </div>
 </div>
 </div>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this database?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the database's container.</p>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this database?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the database's container.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">podkit forgets its backups and restore drills, so they can no longer be restored from here. The files already in the destination stay there.</p>
-<label class="ui-label">
+<label class="cn-field cn-label">
 <span class="leading-normal">Type <strong class="font-mono break-all">orders</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
+<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
 </label>
 <label class="flex cursor-pointer items-center gap-2 text-sm">
-<input type="checkbox" class="ui-checkbox" data-bind:purge>Also delete the data</label>
+<input type="checkbox" class="cn-checkbox" data-bind:purge>Also delete the data</label>
 <p class="text-sm text-destructive" data-show="$purge" style="display: none">The data volume is deleted too. This can't be undone.</p>
 <p class="text-sm text-muted-foreground" data-show="!$purge">Without this, the data volume stays on the server.</p>
 <p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'orders'" disabled>Delete database</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'orders'" disabled>Delete database</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>
 <!-- viewer: 403 -->
@@ -186,17 +195,17 @@
 <h1 id="nf-t">You don’t have access to this</h1>
 <p class="ui-lede ui-nf-path">You don't have permission to do that.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>
@@ -219,11 +228,7 @@
 <p class="ui-reshead-kind">Database · Redis 8</p>
 <div class="ui-reshead-title">
 <h1>cache</h1>
-<span class="ui-badge" data-status="stopped">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Stopped</span>
-</span>
+<span data-ui="badge" class="cn-badge" data-status="stopped">Stopped</span>
 </div>
 <div class="ui-head-sub">
 <span class="ui-head-ref">podkit-db-2:6379</span>
@@ -231,22 +236,23 @@
 </div>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/databases/2/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/databases/2/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
 <use href="/static/icons.svg?v=HASH#play">
 </use>
 </svg>Start</button>
-<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for cache" command="toggle-popover" commandfor="db-menu">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="db-menu-trigger" popovertarget="db-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for cache" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="db-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
-<div class="ui-menu-label">Database</div>
-<hr>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<div id="db-menu" role="menu" aria-labelledby="db-menu-trigger" popover="auto" class="cn-menu">
+<div class="cn-menu-heading" role="presentation">Database</div>
+<div class="cn-menu-line" role="separator">
+</div>
+<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -260,12 +266,12 @@
 </div>
 <div id="db-redeploy">
 </div>
-<nav aria-label="Database sections" class="ui-tabs">
-<a href="/teams/1/projects/1/databases/2" class="ui-tab">Overview</a>
-<a href="/teams/1/projects/1/databases/2/backups" class="ui-tab">Backups</a>
-<a href="/teams/1/projects/1/databases/2/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/databases/2/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/databases/2/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+<nav data-ui="link-tabs" aria-label="Database sections" class="cn-tabs">
+<a href="/teams/1/projects/1/databases/2" class="cn-tab">Overview</a>
+<a href="/teams/1/projects/1/databases/2/backups" class="cn-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/2/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/2/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/2/settings" aria-current="page" class="cn-tab">Settings</a>
 </nav>
 <nav class="ui-range ui-subnav" aria-label="Database settings">
 <a class="ui-range-link" href="/teams/1/projects/1/databases/2/settings">General</a>
@@ -276,20 +282,20 @@
 <a class="ui-range-link" href="/teams/1/projects/1/databases/2/advanced" aria-current="page">Advanced</a>
 </nav>
 <div class="flex flex-col gap-6">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Identifiers</h2>
-<p class="ui-card-sub">What the JSON API addresses this database by.</p>
+<h2 class="cn-card-title">Identifiers</h2>
+<p class="cn-card-text">What the JSON API addresses this database by.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<div class="ui-field-group">
-<label for="copy-database-id" class="ui-label">Database ID</label>
+<div class="cn-field">
+<label for="copy-database-id" class="cn-label">Database ID</label>
 <div class="ui-copy">
-<input id="copy-database-id" type="text" class="ui-field" value="2" readonly>
-<button type="button" class="ui-button ui-button-outline" aria-label="Copy database id" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<input id="copy-database-id" type="text" class="cn-input" value="2" readonly>
+<button type="button" class="cn-button cn-button-secondary" aria-label="Copy database id" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -302,20 +308,20 @@
 </div>
 </div>
 <div class="ui-danger-zone">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Danger zone</h2>
+<h2 class="cn-card-title">Danger zone</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-wrap items-center justify-between gap-4">
 <div class="flex max-w-prose flex-col gap-1">
 <p class="text-sm font-medium">Delete this database</p>
 <p class="text-sm text-muted-foreground">Stops and removes its container. The data volume stays on the server unless you also choose to delete it. You will be asked to type <strong class="font-mono break-all">cache</strong> to confirm.</p>
 </div>
 <span data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">
-<button type="button" class="ui-button ui-button-danger-solid" command="show-modal" commandfor="delete-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<button type="button" class="cn-button cn-button-danger-solid" command="show-modal" commandfor="delete-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -326,45 +332,57 @@
 </div>
 </div>
 </div>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this database?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the database's container.</p>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this database?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the database's container.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">podkit forgets its backups and restore drills, so they can no longer be restored from here. The files already in the destination stay there.</p>
-<label class="ui-label">
+<label class="cn-field cn-label">
 <span class="leading-normal">Type <strong class="font-mono break-all">cache</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
+<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
 </label>
 <label class="flex cursor-pointer items-center gap-2 text-sm">
-<input type="checkbox" class="ui-checkbox" data-bind:purge>Also delete the data</label>
+<input type="checkbox" class="cn-checkbox" data-bind:purge>Also delete the data</label>
 <p class="text-sm text-destructive" data-show="$purge" style="display: none">The data volume is deleted too. This can't be undone.</p>
 <p class="text-sm text-muted-foreground" data-show="!$purge">Without this, the data volume stays on the server.</p>
 <p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'cache'" disabled>Delete database</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'cache'" disabled>Delete database</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>
 <!-- database_id 3: 200 -->
@@ -379,11 +397,7 @@
 <p class="ui-reshead-kind">Database · MySQL 8.4</p>
 <div class="ui-reshead-title">
 <h1>legacy</h1>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </div>
 <div class="ui-head-sub">
 <span class="ui-head-ref">podkit-db-3:3306</span>
@@ -398,22 +412,23 @@
 </p>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/databases/3/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/databases/3/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
 <use href="/static/icons.svg?v=HASH#play">
 </use>
 </svg>Start</button>
-<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for legacy" command="toggle-popover" commandfor="db-menu">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="db-menu-trigger" popovertarget="db-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for legacy" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="db-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
-<div class="ui-menu-label">Database</div>
-<hr>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<div id="db-menu" role="menu" aria-labelledby="db-menu-trigger" popover="auto" class="cn-menu">
+<div class="cn-menu-heading" role="presentation">Database</div>
+<div class="cn-menu-line" role="separator">
+</div>
+<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -427,13 +442,13 @@
 </div>
 <div id="db-redeploy">
 </div>
-<nav aria-label="Database sections" class="ui-tabs">
-<a href="/teams/1/projects/1/databases/3" class="ui-tab">Overview</a>
-<a href="/teams/1/projects/1/databases/3/data" class="ui-tab">Data</a>
-<a href="/teams/1/projects/1/databases/3/backups" class="ui-tab">Backups</a>
-<a href="/teams/1/projects/1/databases/3/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/databases/3/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/databases/3/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+<nav data-ui="link-tabs" aria-label="Database sections" class="cn-tabs">
+<a href="/teams/1/projects/1/databases/3" class="cn-tab">Overview</a>
+<a href="/teams/1/projects/1/databases/3/data" class="cn-tab">Data</a>
+<a href="/teams/1/projects/1/databases/3/backups" class="cn-tab">Backups</a>
+<a href="/teams/1/projects/1/databases/3/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/databases/3/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/databases/3/settings" aria-current="page" class="cn-tab">Settings</a>
 </nav>
 <nav class="ui-range ui-subnav" aria-label="Database settings">
 <a class="ui-range-link" href="/teams/1/projects/1/databases/3/settings">General</a>
@@ -444,20 +459,20 @@
 <a class="ui-range-link" href="/teams/1/projects/1/databases/3/advanced" aria-current="page">Advanced</a>
 </nav>
 <div class="flex flex-col gap-6">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Identifiers</h2>
-<p class="ui-card-sub">What the JSON API addresses this database by.</p>
+<h2 class="cn-card-title">Identifiers</h2>
+<p class="cn-card-text">What the JSON API addresses this database by.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<div class="ui-field-group">
-<label for="copy-database-id" class="ui-label">Database ID</label>
+<div class="cn-field">
+<label for="copy-database-id" class="cn-label">Database ID</label>
 <div class="ui-copy">
-<input id="copy-database-id" type="text" class="ui-field" value="3" readonly>
-<button type="button" class="ui-button ui-button-outline" aria-label="Copy database id" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
+<input id="copy-database-id" type="text" class="cn-input" value="3" readonly>
+<button type="button" class="cn-button cn-button-secondary" aria-label="Copy database id" data-on:click="const i = el.previousElementSibling; const done = () =&gt; { const s = el.querySelector('span'); s.textContent = 'Copied'; setTimeout(() =&gt; s.textContent = 'Copy', 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(i.value).then(done) } else { i.select(); document.execCommand('copy'); done() }">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -470,20 +485,20 @@
 </div>
 </div>
 <div class="ui-danger-zone">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Danger zone</h2>
+<h2 class="cn-card-title">Danger zone</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-wrap items-center justify-between gap-4">
 <div class="flex max-w-prose flex-col gap-1">
 <p class="text-sm font-medium">Delete this database</p>
 <p class="text-sm text-muted-foreground">Stops and removes its container. The data volume stays on the server unless you also choose to delete it. You will be asked to type <strong class="font-mono break-all">legacy</strong> to confirm.</p>
 </div>
 <span data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">
-<button type="button" class="ui-button ui-button-danger-solid" command="show-modal" commandfor="delete-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<button type="button" class="cn-button cn-button-danger-solid" command="show-modal" commandfor="delete-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -494,44 +509,56 @@
 </div>
 </div>
 </div>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this database?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the database's container.</p>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this database?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the database's container.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">podkit forgets its backups and restore drills, so they can no longer be restored from here. The files already in the destination stay there.</p>
-<label class="ui-label">
+<label class="cn-field cn-label">
 <span class="leading-normal">Type <strong class="font-mono break-all">legacy</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
+<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Database name" data-bind:confirm>
 </label>
 <label class="flex cursor-pointer items-center gap-2 text-sm">
-<input type="checkbox" class="ui-checkbox" data-bind:purge>Also delete the data</label>
+<input type="checkbox" class="cn-checkbox" data-bind:purge>Also delete the data</label>
 <p class="text-sm text-destructive" data-show="$purge" style="display: none">The data volume is deleted too. This can't be undone.</p>
 <p class="text-sm text-muted-foreground" data-show="!$purge">Without this, the data volume stays on the server.</p>
 <p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $purge = false; $_delete_error = ''">Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'legacy'" disabled>Delete database</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/databases/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'legacy'" disabled>Delete database</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>

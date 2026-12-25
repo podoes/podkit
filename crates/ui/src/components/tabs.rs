@@ -7,13 +7,15 @@
 //!   checked radio through `:has()` (`components.css`), so it needs no script; Tab lands on the
 //!   selected tab and the arrow keys move and select, as the platform does for radios.
 
-use maud::{Markup, html};
+use chadcn::Label;
+use chadcn_components::tabs::LinkTabs;
+use maud::{Markup, Render, html};
 
 use super::coming_later::soon_tag;
 
 /// A tab link of a page, and the one for the page being shown.
-pub const TAB: &str = "ui-tab";
-pub const TAB_ACTIVE: &str = "ui-tab ui-tab-on";
+pub const TAB: &str = "cn-tab";
+pub const TAB_ACTIVE: &str = "cn-tab";
 
 pub struct TabItem<'a> {
 	pub label: &'a str,
@@ -24,24 +26,23 @@ pub struct TabItem<'a> {
 /// `label` names the navigation landmark ("Application sections"). On a narrow screen the
 /// row scrolls sideways instead of wrapping.
 pub fn tabs(label: &str, items: &[TabItem<'_>]) -> Markup {
-	html! {
-		nav aria-label=(label) class="ui-tabs" {
-			@for item in items {
-				@if item.current {
-					a href=(item.href) class=(TAB_ACTIVE) aria-current="page" { (item.label) }
-				} @else {
-					a href=(item.href) class=(TAB) { (item.label) }
-				}
+	items
+		.iter()
+		.fold(LinkTabs::new(Label(label)), |tabs, item| {
+			if item.current {
+				tabs.current(item.label, item.href)
+			} else {
+				tabs.tab(item.label, item.href)
 			}
-		}
-	}
+		})
+		.render()
 }
 
 /// `tabs` where the items named in `soon` (by label) carry the "Soon" tag: pages that are
 /// designed and reachable, and do nothing yet.
 pub fn tabs_with_soon(label: &str, items: &[TabItem<'_>], soon: &[&str]) -> Markup {
 	html! {
-		nav aria-label=(label) class="ui-tabs" {
+		nav aria-label=(label) class="cn-tabs" {
 			@for item in items {
 				a href=(item.href) class=(if item.current { TAB_ACTIVE } else { TAB })
 					aria-current=[item.current.then_some("page")] {
@@ -76,10 +77,10 @@ pub fn radio_tabs(
 	let n = items.len().min(panels.len()).min(MAX_RADIO_TABS);
 	html! {
 		div class="ui-tabset" {
-			div class="ui-tabs" role="radiogroup" aria-label=(label) {
+			div class="cn-tabs" role="radiogroup" aria-label=(label) {
 				@for (i, item) in items.iter().take(n).enumerate() {
 					input type="radio" name=(name) id={ (name) "-" (i) } value=(item.value) checked[i == selected];
-					label for={ (name) "-" (i) } class="ui-tab" {
+					label for={ (name) "-" (i) } class="cn-tab" {
 						(item.label)
 						@if let Some(count) = item.count { span class="ui-tab-n" { (count) } }
 					}
@@ -98,26 +99,25 @@ mod tests {
 
 	#[test]
 	fn only_the_current_tab_is_marked() {
-		let html = tabs(
-			"Sections",
-			&[
-				TabItem {
-					label: "Overview",
-					href: "/a",
-					current: false,
-				},
-				TabItem {
-					label: "Logs",
-					href: "/b",
-					current: true,
-				},
-			],
-		)
-		.into_string();
+		let items = [
+			TabItem {
+				label: "Overview",
+				href: "/a",
+				current: false,
+			},
+			TabItem {
+				label: "Logs",
+				href: "/b",
+				current: true,
+			},
+		];
+		let html = tabs("Sections", &items).into_string();
 		assert_eq!(html.matches("aria-current=\"page\"").count(), 1, "{html}");
+		assert!(
+			html.contains("<a href=\"/b\" aria-current=\"page\""),
+			"{html}"
+		);
 		assert!(html.contains("aria-label=\"Sections\""), "{html}");
-		let (_, after) = html.split_once("aria-current=\"page\"").unwrap();
-		assert!(after.starts_with(">Logs"), "{html}");
 	}
 
 	#[test]

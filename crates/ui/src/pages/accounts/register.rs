@@ -29,7 +29,7 @@ fn closed_page() -> Markup {
 			h1 id="auth-t" { "Registration is closed" }
 			p class="ui-lede" { "This podkit instance doesn't accept new sign-ups. Ask an administrator to add you." }
 		}
-		a class={ (BUTTON) " ui-button-lg ui-button-block" } href="/login" {
+		a class={ (BUTTON) " cn-button-lg ui-button-block" } href="/login" {
 			(icon("arrow-left"))
 			span { "Back to sign in" }
 		}
@@ -55,36 +55,36 @@ async fn page(State(s): State<AppState>) -> Response {
 		}
 		form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/register')" {
 			@if needs_setup {
-				div class="ui-field-group" {
+				div class="cn-field" {
 					label class=(LABEL) for="su-setup" { "Setup token" }
 					div class="ui-pw" {
 						input id="su-setup" class=(INPUT) type="password" autocomplete="off" required spellcheck="false" aria-describedby="su-setup-hint" "data-bind:setup";
 						(reveal_button())
 					}
-					p class="ui-hint" id="su-setup-hint" {
+					p class="cn-help" id="su-setup-hint" {
 						"podkit printed a one-time setup token in its log when it started (look for \"setup token\"), or it is the "
 						code { "SETUP_TOKEN" }
 						" you set. It proves you run this server."
 					}
 				}
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for="su-name" { "Name" }
 				input id="su-name" class=(INPUT) type="text" autocomplete="name" required autofocus maxlength="100" "data-bind:name";
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for="su-email" { "Email" }
 				input id="su-email" class=(INPUT) type="email" autocomplete="username" required placeholder="you@example.com" "data-bind:email";
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for="su-pw" { "Password" }
 				div class="ui-pw" {
 					input id="su-pw" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:password";
 					(reveal_button())
 				}
-				p class="ui-hint" { "At least 8 characters." }
+				p class="cn-help" { "At least 8 characters." }
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for="su-confirm" { "Confirm password" }
 				div class="ui-pw" {
 					input id="su-confirm" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:confirm";
@@ -95,7 +95,7 @@ async fn page(State(s): State<AppState>) -> Response {
 			p class="ui-auth-foot" "data-show"="!window.isSecureContext" style="display: none" {
 				"This connection isn't encrypted, so your password and session travel in plain text. Use HTTPS when podkit is reachable from other machines."
 			}
-			button type="submit" class={ (BUTTON) " ui-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
+			button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
 				span { "Create account" }
 				(icon("arrow-right"))
 			}

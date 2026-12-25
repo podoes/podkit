@@ -2,49 +2,37 @@
 //! region that a keyboard can focus. Below 36rem of its own width the table stacks: each
 //! row becomes a block and every cell shows its column name (`data-label`), so nothing
 //! needs sideways scrolling on a phone. A column with no name (a row menu) has no label, and
-//! `ui-table-act` on its cell keeps it to the end of the row.
+//! `cn-table-act` on its cell keeps it to the end of the row.
 
-use maud::{Markup, html};
+use chadcn::Label;
+use chadcn_components::table::Table;
+use maud::{Markup, Render};
 
 /// `caption` names the table for assistive technology and for the focusable scroll region
 /// (it is visually hidden: the page's own heading is the visible title). `headers` are the
 /// column names; the first cell of every row is the row header. A row shorter than
-/// `headers` simply has fewer cells.
+/// `headers` is filled with empty cells.
 pub fn table(id: &str, caption: &str, headers: &[&str], rows: &[Vec<Markup>]) -> Markup {
-	let caption_id = format!("{id}-caption");
-	html! {
-		div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby=(caption_id) id=(id) {
-			table class="ui-table" {
-				caption id=(caption_id) class="ui-visually-hidden" { (caption) }
-				thead {
-					tr {
-						@for header in headers {
-							th scope="col" { (header) }
-						}
-					}
-				}
-				tbody {
-					@for row in rows {
-						tr {
-							@for (i, cell) in row.iter().enumerate() {
-								@if i == 0 {
-									th scope="row" { (cell) }
-								} @else {
-									td data-label=[headers.get(i).copied().filter(|h| !h.is_empty())]
-										class=[headers.get(i).is_some_and(|h| h.is_empty()).then_some("ui-table-act")] { (cell) }
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+	let table = headers.iter().fold(
+		Table::new(Label(caption)).id(id).row_headers().stacked(),
+		|table, header| table.column(*header),
+	);
+	rows.iter()
+		.fold(table, |table, row| {
+			table.row(
+				row.iter()
+					.cloned()
+					.chain(std::iter::repeat_with(Markup::default))
+					.take(headers.len()),
+			)
+		})
+		.render()
 }
 
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use maud::html;
 
 	fn sample() -> Markup {
 		table(
@@ -63,8 +51,11 @@ mod tests {
 		let html = sample().into_string();
 		assert!(html.contains("role=\"region\""), "{html}");
 		assert!(html.contains("tabindex=\"0\""), "{html}");
-		assert!(html.contains("aria-labelledby=\"apps-caption\""), "{html}");
-		assert!(html.contains("<caption id=\"apps-caption\""), "{html}");
+		assert!(html.contains("aria-label=\"Applications\""), "{html}");
+		assert!(
+			html.contains("<caption class=\"cn-sr\">Applications</caption>"),
+			"{html}"
+		);
 	}
 
 	#[test]
@@ -96,7 +87,7 @@ mod tests {
 			"{html}"
 		);
 		assert!(
-			html.contains("<td class=\"ui-table-act\">menu</td>"),
+			html.contains("<td class=\"cn-table-act\">menu</td>"),
 			"{html}"
 		);
 	}

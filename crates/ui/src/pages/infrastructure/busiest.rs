@@ -52,14 +52,14 @@ fn error_figure(r: &Busy) -> String {
 pub(super) fn section(ctx: &TeamCtx, top: &Busiest) -> Markup {
 	html! {
 		@if !top.is_empty() {
-			section class="ui-card" aria-labelledby="infra-busy" {
-				div class="ui-card-h" {
+			section class="cn-card cn-card-flush" aria-labelledby="infra-busy" {
+				div class="cn-card-head" {
 					div {
-						h2 id="infra-busy" class="ui-card-title" { "Busiest resources" }
-						p class="ui-card-sub" { "Averages over the last hour; restarts over the last 24 hours." }
+						h2 id="infra-busy" class="cn-card-title" { "Busiest resources" }
+						p class="cn-card-text" { "Averages over the last hour; restarts over the last 24 hours." }
 					}
 				}
-				div class="ui-card-b" {
+				div class="cn-card-body" {
 					div class="ui-busy" {
 						(list(ctx, "CPU", &top.by_cpu, |r| format_value(Unit::Percent, r.cpu.unwrap_or(0.0))))
 						(list(ctx, "Memory", &top.by_memory, |r| format_value(Unit::Bytes, r.mem.unwrap_or(0.0))))

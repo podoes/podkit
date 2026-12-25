@@ -83,7 +83,7 @@ pub(super) async fn section(
 				"Auto placement picks among these servers when you create an application, database or stack here. "
 				"With none ticked there is no Auto, and you pick a server each time."
 			}
-			p class="ui-hint" {
+			p class="cn-help" {
 				"A server's room is what its resources reserve through their limits. A resource without limits counts as "
 				(DEFAULT_MEMORY_MB) " MB and " (DEFAULT_CPU) " core."
 			}

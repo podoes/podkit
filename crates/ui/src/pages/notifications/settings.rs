@@ -18,7 +18,7 @@ use super::history::local;
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, SELECT, SWITCH, Size, Tone, Variant, badge,
 	button_class, card, card_content, card_footer, card_section, dialog, dialog_cancel,
-	dialog_open_button, empty_state, icon, link_button, save_bar_in, save_bar_saved_in, table,
+	dialog_open_button, empty_state, icon, link_button, save_bar_in, save_bar_saved, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::Crumb;
@@ -209,14 +209,14 @@ fn add_channel_dialog(team: TeamId) -> Markup {
 				label class=(LABEL) {
 					"Webhook URL"
 					input class=(INPUT) type="url" autocomplete="off" spellcheck="false" inputmode="url" "data-bind:ch_url";
-					span class="ui-hint" { "It carries a token, so it is stored encrypted like a password." }
+					span class="cn-help" { "It carries a token, so it is stored encrypted like a password." }
 				}
 			}))
 			(only_for(&["webhook"], &html! {
 				label class=(LABEL) {
 					"Signing secret"
 					input class=(INPUT) type="password" autocomplete="new-password" spellcheck="false" "data-bind:ch_signing";
-					span class="ui-hint" { "Each call carries X-Podkit-Signature: sha256=…, an HMAC-SHA256 of the body made with this secret. At least 8 characters." }
+					span class="cn-help" { "Each call carries X-Podkit-Signature: sha256=…, an HMAC-SHA256 of the body made with this secret. At least 8 characters." }
 				}
 			}))
 			(only_for(&["telegram"], &html! {
@@ -245,14 +245,14 @@ fn add_channel_dialog(team: TeamId) -> Markup {
 				label class=(LABEL) {
 					"Access token (optional)"
 					input class=(INPUT) type="password" autocomplete="new-password" spellcheck="false" "data-bind:ch_token";
-					span class="ui-hint" { "Only for a topic that needs a login. Anyone who knows an open topic's name can read it." }
+					span class="cn-help" { "Only for a topic that needs a login. Anyone who knows an open topic's name can read it." }
 				}
 			}))
 			(only_for(&["email"], &html! {
 				label class=(LABEL) {
 					"Send to"
 					input class=(INPUT) type="email" autocomplete="off" "data-bind:ch_to";
-					span class="ui-hint" { "Uses the team's email server, further down this page." }
+					span class="cn-help" { "Uses the team's email server, further down this page." }
 				}
 			}))
 			(err_line("_ch_error"))
@@ -348,14 +348,14 @@ fn channel_row(
 			span class="font-medium" { (channel.name) }
 			" "
 			@if !channel.enabled { (badge(Tone::Neutral, "Off")) }
-			p class="ui-hint ui-mono" { (channel.hint) }
+			p class="cn-help ui-mono" { (channel.hint) }
 		},
 		html! { (badge(Tone::Neutral, channel.kind.label())) },
 		html! { (sends(channel, &data.rules)) },
 		html! {
 			(test_line(id, ok, message.as_deref()))
 			@if let Some(at) = channel.last_test_at.filter(|_| !no_smtp) {
-				p class="ui-hint" { (relative_time(at, now)) }
+				p class="cn-help" { (relative_time(at, now)) }
 			}
 		},
 		html! {
@@ -482,7 +482,7 @@ fn bell_card(team: TeamId, feed: &[FeedItem], now: OffsetDateTime) -> Markup {
 								} @else {
 									span class="font-medium" { (note.title) }
 								}
-								p class="ui-hint" { (relative_time(note.last_at, now)) }
+								p class="cn-help" { (relative_time(note.last_at, now)) }
 							}
 						}
 					}
@@ -551,7 +551,7 @@ fn smtp_section(ctx: &TeamCtx, data: &Data) -> Markup {
 									"Password"
 									input class=(INPUT) type="password" autocomplete="new-password" spellcheck="false"
 										placeholder=(if has_password { "Leave empty to keep the stored one" } else { "" }) "data-bind:smtp_password";
-									span class="ui-hint" { "Stored encrypted and never shown again." }
+									span class="cn-help" { "Stored encrypted and never shown again." }
 								}
 							}
 							label class=(LABEL) {
@@ -910,7 +910,7 @@ fn noise_section(ctx: &TeamCtx) -> Markup {
 							label class=(LABEL) {
 								"Collapse repeats within (minutes)"
 								input class=(INPUT) type="number" min="1" max="1440" required inputmode="numeric" "data-bind:nz_dedup";
-								span class="ui-hint" { "The same event inside this time is sent once; a follow-up says how many times it happened." }
+								span class="cn-help" { "The same event inside this time is sent once; a follow-up says how many times it happened." }
 							}
 							div class="ui-check-row" {
 								input id="nz-quiet" type="checkbox" switch role="switch" class=(SWITCH) "data-bind:nz_quiet" aria-describedby="nz-quiet-help";
@@ -926,7 +926,7 @@ fn noise_section(ctx: &TeamCtx) -> Markup {
 							label class=(LABEL) {
 								"Your time zone, in hours from UTC"
 								input class=(INPUT) type="number" min="-14" max="14" step="0.25" required inputmode="decimal" "data-bind:nz_offset";
-								span class="ui-hint" { "Quiet hours follow this offset all year; change it when the clocks change." }
+								span class="cn-help" { "Quiet hours follow this offset all year; change it when the clocks change." }
 							}
 						}
 					}))
@@ -1091,9 +1091,9 @@ fn done(cookies: &Cookies, team: TeamId, message: &str) -> Response {
 
 /// A save from a form with a save bar: the bar's baseline is cleared before the page reloads, so
 /// leaving the page does not ask about changes that were just saved.
-fn saved(cookies: &Cookies, team: TeamId, scope: &str, message: &str) -> Response {
+fn saved(cookies: &Cookies, team: TeamId, message: &str) -> Response {
 	shell::flash(cookies, Tone::Success, message);
-	save_bar_saved_in(scope)
+	save_bar_saved()
 		.and(sse::redirect(&page_url(team)))
 		.into_response()
 }
@@ -1296,11 +1296,11 @@ async fn save_smtp(
 					Tone::Warning,
 					"Email server saved. The saved password was removed because the server changed; type it again to keep sending it there.",
 				);
-				save_bar_saved_in("smtp")
+				save_bar_saved()
 					.and(sse::redirect(&page_url(ctx.team.id)))
 					.into_response()
 			} else {
-				saved(&cookies, ctx.team.id, "smtp", "Email server saved.")
+				saved(&cookies, ctx.team.id, "Email server saved.")
 			}
 		}
 		Err(e) => refused("_smtp_error", &e),
@@ -1569,7 +1569,7 @@ async fn save_noise(
 		utc_offset_min: (offset * 60.0).round() as i32,
 	};
 	match service::save_settings(&s.db, ctx.user.id, ctx.team.id, &new).await {
-		Ok(()) => saved(&cookies, ctx.team.id, "nz", "Noise control saved."),
+		Ok(()) => saved(&cookies, ctx.team.id, "Noise control saved."),
 		Err(e) => refused("_nz_error", &e),
 	}
 }

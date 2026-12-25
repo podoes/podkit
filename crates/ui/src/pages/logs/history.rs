@@ -265,7 +265,7 @@ pub fn panel(panel: &Panel<'_>, params: &Params) -> Markup {
 	let stream = p.href(&stream_url(panel.team), &[]);
 	html! {
 		div class="flex flex-col gap-4" {
-			search class="ui-card ui-logs-card" {
+			search class="cn-card cn-card-flush ui-logs-card" {
 				form class="ui-logs-form" method="get" action=(panel.action) aria-label="Search the stored logs" {
 					@for (k, v) in &panel.keep { input type="hidden" name=(k) value=(v); }
 					input type="hidden" name="level" value=(p.level());

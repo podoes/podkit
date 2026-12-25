@@ -38,57 +38,61 @@
 <p class="ui-lede">On a new install the first account becomes the administrator.</p>
 </div>
 <form class="ui-auth-form" data-on:submit="evt.preventDefault(); @post('/register')">
-<div class="ui-field-group">
-<label class="ui-label" for="su-name">Name</label>
-<input id="su-name" class="ui-field" type="text" autocomplete="name" required autofocus maxlength="100" data-bind:name>
+<div class="cn-field">
+<label class="cn-field cn-label" for="su-name">Name</label>
+<input id="su-name" class="cn-input" type="text" autocomplete="name" required autofocus maxlength="100" data-bind:name>
 </div>
-<div class="ui-field-group">
-<label class="ui-label" for="su-email">Email</label>
-<input id="su-email" class="ui-field" type="email" autocomplete="username" required placeholder="you@example.com" data-bind:email>
+<div class="cn-field">
+<label class="cn-field cn-label" for="su-email">Email</label>
+<input id="su-email" class="cn-input" type="email" autocomplete="username" required placeholder="you@example.com" data-bind:email>
 </div>
-<div class="ui-field-group">
-<label class="ui-label" for="su-pw">Password</label>
+<div class="cn-field">
+<label class="cn-field cn-label" for="su-pw">Password</label>
 <div class="ui-pw">
-<input id="su-pw" class="ui-field" type="password" autocomplete="new-password" required minlength="8" data-bind:password>
-<button type="button" class="ui-pw-btn" aria-label="Show password" aria-pressed="false" data-on:click="const i = el.previousElementSibling; const show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.setAttribute('aria-pressed', show); el.setAttribute('aria-label', show ? 'Hide password' : 'Show password')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
-<use href="/static/icons.svg?v=HASH#eye">
-</use>
+<input id="su-pw" class="cn-input" type="password" autocomplete="new-password" required minlength="8" data-bind:password>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
 </svg>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye-off">
-<use href="/static/icons.svg?v=HASH#eye-off">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
 </svg>
 </button>
 </div>
-<p class="ui-hint">At least 8 characters.</p>
+<p class="cn-help">At least 8 characters.</p>
 </div>
-<div class="ui-field-group">
-<label class="ui-label" for="su-confirm">Confirm password</label>
+<div class="cn-field">
+<label class="cn-field cn-label" for="su-confirm">Confirm password</label>
 <div class="ui-pw">
-<input id="su-confirm" class="ui-field" type="password" autocomplete="new-password" required minlength="8" data-bind:confirm>
-<button type="button" class="ui-pw-btn" aria-label="Show password" aria-pressed="false" data-on:click="const i = el.previousElementSibling; const show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.setAttribute('aria-pressed', show); el.setAttribute('aria-label', show ? 'Hide password' : 'Show password')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye">
-<use href="/static/icons.svg?v=HASH#eye">
-</use>
+<input id="su-confirm" class="cn-input" type="password" autocomplete="new-password" required minlength="8" data-bind:confirm>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
 </svg>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="eye-off">
-<use href="/static/icons.svg?v=HASH#eye-off">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
 </svg>
 </button>
 </div>
 </div>
-<div class="ui-banner" role="alert" data-show="$_error" style="display: none">
+<div class="cn-notice cn-notice-danger" role="alert" data-show="$_error" style="display: none">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
 <use href="/static/icons.svg?v=HASH#circle-alert">
 </use>
 </svg>
-<span class="ui-banner-body" data-text="$_error">
+<span class="cn-notice-text" data-text="$_error">
 </span>
 </div>
 <p class="ui-auth-foot" data-show="!window.isSecureContext" style="display: none">This connection isn't encrypted, so your password and session travel in plain text. Use HTTPS when podkit is reachable from other machines.</p>
-<button type="submit" class="ui-button ui-button-default ui-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
+<button type="submit" class="cn-button cn-button-primary cn-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
 <span>Create account</span>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-right">
 <use href="/static/icons.svg?v=HASH#arrow-right">

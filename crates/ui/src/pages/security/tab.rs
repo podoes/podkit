@@ -542,7 +542,7 @@ fn ignore_dialog(ctx: &TeamCtx) -> Markup {
 					p class="text-sm" { "Ignoring " strong class="font-mono break-all" "data-text"="$ig_vuln" {} }
 					label class=(LABEL) {
 						"Applies to"
-						div class="ui-select-wrap" {
+						div class="cn-select" {
 							select class=(SELECT) "data-bind:ig_scope" {
 								button { selectedcontent {} }
 								option value="all" { "Every package" }
@@ -561,7 +561,7 @@ fn ignore_dialog(ctx: &TeamCtx) -> Markup {
 					}
 					label class=(LABEL) {
 						"Ignore for"
-						div class="ui-select-wrap" {
+						div class="cn-select" {
 							select class=(SELECT) "data-bind:ig_days" {
 								button { selectedcontent {} }
 								option value="7" { "7 days" }

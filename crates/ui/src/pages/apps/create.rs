@@ -230,7 +230,7 @@ fn created_card(ctx: &TeamCtx, origin: &str, created: &Created, key: Option<&Key
 				(card_content(&html! {
 					div class="flex flex-col gap-4" {
 						@if let Some(notice) = &created.notice {
-							div class="ui-banner ui-banner-warn" role="status" { (icon("triangle-alert")) div class="ui-banner-body" { (notice) } }
+							div class="cn-notice cn-notice-warning" role="status" { (icon("triangle-alert")) div class="cn-notice-text" { (notice) } }
 						}
 						@if by_hand {
 						(copy_row("Webhook URL", &webhook))
@@ -239,7 +239,7 @@ fn created_card(ctx: &TeamCtx, origin: &str, created: &Created, key: Option<&Key
 							(copy_field("deploy-key-public", &format!("Deploy key: public key of {}", key.name), &key.public_key))
 							p class="text-sm text-muted-foreground" { "Add it as a deploy key at your git provider before the first deploy. Read access is enough." }
 						}
-						div class="ui-banner ui-banner-warn" role="status" { (icon("triangle-alert")) div class="ui-banner-body" { b { "Copy the secret now." } " It is shown only this once and can't be recovered." } }
+						div class="cn-notice cn-notice-warning" role="status" { (icon("triangle-alert")) div class="cn-notice-text" { b { "Copy the secret now." } " It is shown only this once and can't be recovered." } }
 						p class="text-sm text-muted-foreground" {
 							"Send it as the GitHub signature secret, or in an "
 							code class="font-mono" { "X-Gitlab-Token" } " or " code class="font-mono" { "X-Webhook-Secret" } " header."

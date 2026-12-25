@@ -39,25 +39,25 @@ data: elements <section id="side-favs" class="ui-favs" aria-label="Favourites" d
 </span>
 </a>
 <div id="side-fav-application-1-tip" popover="hint" class="ui-tip ui-tip-side">storefront, failed</div>
-<button id="side-menu-fav-application-1-trigger" type="button" class="ui-side-more ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for storefront" command="toggle-popover" commandfor="side-menu-fav-application-1">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="side-menu-fav-application-1-trigger" popovertarget="side-menu-fav-application-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for storefront" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="side-menu-fav-application-1" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="side-menu-fav-application-1-trigger">
-<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')">
+<div id="side-menu-fav-application-1" role="menu" aria-labelledby="side-menu-fav-application-1-trigger" popover="auto" class="cn-menu">
+<button type="button" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
 </svg>Deploy</button>
-<a href="/teams/1/projects/1/apps/1/logs" class="ui-menu-item">
+<a href="/teams/1/projects/1/apps/1/logs" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
 <use href="/static/icons.svg?v=HASH#scroll-text">
 </use>
 </svg>Logs</a>
-<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/side/favourite?ref=application:1&amp;on=false&amp;at=')">
+<button type="button" class="cn-menu-item" data-on:click="@post('/teams/1/side/favourite?ref=application:1&amp;on=false&amp;at=')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="star">
 <use href="/static/icons.svg?v=HASH#star">
 </use>
@@ -186,20 +186,20 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 <span class="ui-side-word">Failed</span>
 </span>
 </a>
-<button id="side-menu-recent-stack-2-trigger" type="button" class="ui-side-more ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for broken" command="toggle-popover" commandfor="side-menu-recent-stack-2">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="side-menu-recent-stack-2-trigger" popovertarget="side-menu-recent-stack-2" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for broken" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="side-menu-recent-stack-2" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="side-menu-recent-stack-2-trigger">
-<a href="/teams/1/projects/1/stacks/2/logs" class="ui-menu-item">
+<div id="side-menu-recent-stack-2" role="menu" aria-labelledby="side-menu-recent-stack-2-trigger" popover="auto" class="cn-menu">
+<a href="/teams/1/projects/1/stacks/2/logs" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
 <use href="/static/icons.svg?v=HASH#scroll-text">
 </use>
 </svg>Logs</a>
-<button type="button" class="ui-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=stack:2&amp;on=true&amp;at=')">
+<button type="button" class="cn-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=stack:2&amp;on=true&amp;at=')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="star">
 <use href="/static/icons.svg?v=HASH#star">
 </use>
@@ -212,20 +212,20 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 <span class="ui-tile" data-k="stack" aria-hidden="true">O</span>
 <span class="ui-nav-label">observability</span>
 </a>
-<button id="side-menu-recent-stack-1-trigger" type="button" class="ui-side-more ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for observability" command="toggle-popover" commandfor="side-menu-recent-stack-1">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="side-menu-recent-stack-1-trigger" popovertarget="side-menu-recent-stack-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for observability" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="side-menu-recent-stack-1" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="side-menu-recent-stack-1-trigger">
-<a href="/teams/1/projects/1/stacks/1/logs" class="ui-menu-item">
+<div id="side-menu-recent-stack-1" role="menu" aria-labelledby="side-menu-recent-stack-1-trigger" popover="auto" class="cn-menu">
+<a href="/teams/1/projects/1/stacks/1/logs" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
 <use href="/static/icons.svg?v=HASH#scroll-text">
 </use>
 </svg>Logs</a>
-<button type="button" class="ui-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=stack:1&amp;on=true&amp;at=')">
+<button type="button" class="cn-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=stack:1&amp;on=true&amp;at=')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="star">
 <use href="/static/icons.svg?v=HASH#star">
 </use>
@@ -243,15 +243,15 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 <span class="ui-side-word">Failed</span>
 </span>
 </a>
-<button id="side-menu-recent-model-2-trigger" type="button" class="ui-side-more ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for coder" command="toggle-popover" commandfor="side-menu-recent-model-2">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="side-menu-recent-model-2-trigger" popovertarget="side-menu-recent-model-2" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for coder" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="side-menu-recent-model-2" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="side-menu-recent-model-2-trigger">
-<button type="button" class="ui-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=model:2&amp;on=true&amp;at=')">
+<div id="side-menu-recent-model-2" role="menu" aria-labelledby="side-menu-recent-model-2-trigger" popover="auto" class="cn-menu">
+<button type="button" class="cn-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=model:2&amp;on=true&amp;at=')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="star">
 <use href="/static/icons.svg?v=HASH#star">
 </use>
@@ -264,15 +264,15 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 <span class="ui-tile" data-k="model" aria-hidden="true">As</span>
 <span class="ui-nav-label">assistant</span>
 </a>
-<button id="side-menu-recent-model-1-trigger" type="button" class="ui-side-more ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for assistant" command="toggle-popover" commandfor="side-menu-recent-model-1">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="side-menu-recent-model-1-trigger" popovertarget="side-menu-recent-model-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for assistant" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="side-menu-recent-model-1" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="side-menu-recent-model-1-trigger">
-<button type="button" class="ui-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=model:1&amp;on=true&amp;at=')">
+<div id="side-menu-recent-model-1" role="menu" aria-labelledby="side-menu-recent-model-1-trigger" popover="auto" class="cn-menu">
+<button type="button" class="cn-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=model:1&amp;on=true&amp;at=')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="star">
 <use href="/static/icons.svg?v=HASH#star">
 </use>
@@ -285,25 +285,25 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 <span class="ui-tile" data-k="application" aria-hidden="true">T</span>
 <span class="ui-nav-label">tools</span>
 </a>
-<button id="side-menu-recent-application-4-trigger" type="button" class="ui-side-more ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for tools" command="toggle-popover" commandfor="side-menu-recent-application-4">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="side-menu-recent-application-4-trigger" popovertarget="side-menu-recent-application-4" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for tools" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="side-menu-recent-application-4" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="side-menu-recent-application-4-trigger">
-<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/apps/4/deploy')">
+<div id="side-menu-recent-application-4" role="menu" aria-labelledby="side-menu-recent-application-4-trigger" popover="auto" class="cn-menu">
+<button type="button" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/apps/4/deploy')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
 </svg>Deploy</button>
-<a href="/teams/1/projects/1/apps/4/logs" class="ui-menu-item">
+<a href="/teams/1/projects/1/apps/4/logs" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
 <use href="/static/icons.svg?v=HASH#scroll-text">
 </use>
 </svg>Logs</a>
-<button type="button" class="ui-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=application:4&amp;on=true&amp;at=')">
+<button type="button" class="cn-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=application:4&amp;on=true&amp;at=')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="star">
 <use href="/static/icons.svg?v=HASH#star">
 </use>
@@ -485,20 +485,20 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 <span class="ui-tile" data-k="stack" aria-hidden="true">O</span>
 <span class="ui-nav-label">observability</span>
 </a>
-<button id="side-menu-recent-stack-1-trigger" type="button" class="ui-side-more ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for observability" command="toggle-popover" commandfor="side-menu-recent-stack-1">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="side-menu-recent-stack-1-trigger" popovertarget="side-menu-recent-stack-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for observability" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="side-menu-recent-stack-1" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="side-menu-recent-stack-1-trigger">
-<a href="/teams/1/projects/1/stacks/1/logs" class="ui-menu-item">
+<div id="side-menu-recent-stack-1" role="menu" aria-labelledby="side-menu-recent-stack-1-trigger" popover="auto" class="cn-menu">
+<a href="/teams/1/projects/1/stacks/1/logs" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
 <use href="/static/icons.svg?v=HASH#scroll-text">
 </use>
 </svg>Logs</a>
-<button type="button" class="ui-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=stack:1&amp;on=true&amp;at=')">
+<button type="button" class="cn-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=stack:1&amp;on=true&amp;at=')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="star">
 <use href="/static/icons.svg?v=HASH#star">
 </use>
@@ -511,15 +511,15 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 <span class="ui-tile" data-k="model" aria-hidden="true">As</span>
 <span class="ui-nav-label">assistant</span>
 </a>
-<button id="side-menu-recent-model-1-trigger" type="button" class="ui-side-more ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for assistant" command="toggle-popover" commandfor="side-menu-recent-model-1">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="side-menu-recent-model-1-trigger" popovertarget="side-menu-recent-model-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for assistant" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="side-menu-recent-model-1" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="side-menu-recent-model-1-trigger">
-<button type="button" class="ui-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=model:1&amp;on=true&amp;at=')">
+<div id="side-menu-recent-model-1" role="menu" aria-labelledby="side-menu-recent-model-1-trigger" popover="auto" class="cn-menu">
+<button type="button" class="cn-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=model:1&amp;on=true&amp;at=')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="star">
 <use href="/static/icons.svg?v=HASH#star">
 </use>
@@ -532,20 +532,20 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 <span class="ui-tile" data-k="application" aria-hidden="true">T</span>
 <span class="ui-nav-label">tools</span>
 </a>
-<button id="side-menu-recent-application-4-trigger" type="button" class="ui-side-more ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for tools" command="toggle-popover" commandfor="side-menu-recent-application-4">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="side-menu-recent-application-4-trigger" popovertarget="side-menu-recent-application-4" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for tools" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="side-menu-recent-application-4" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="side-menu-recent-application-4-trigger">
-<a href="/teams/1/projects/1/apps/4/logs" class="ui-menu-item">
+<div id="side-menu-recent-application-4" role="menu" aria-labelledby="side-menu-recent-application-4-trigger" popover="auto" class="cn-menu">
+<a href="/teams/1/projects/1/apps/4/logs" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
 <use href="/static/icons.svg?v=HASH#scroll-text">
 </use>
 </svg>Logs</a>
-<button type="button" class="ui-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=application:4&amp;on=true&amp;at=')">
+<button type="button" class="cn-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=application:4&amp;on=true&amp;at=')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="star">
 <use href="/static/icons.svg?v=HASH#star">
 </use>
@@ -558,20 +558,20 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 <span class="ui-tile" data-k="postgres" aria-hidden="true">Pg</span>
 <span class="ui-nav-label">orders</span>
 </a>
-<button id="side-menu-recent-database-1-trigger" type="button" class="ui-side-more ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for orders" command="toggle-popover" commandfor="side-menu-recent-database-1">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="side-menu-recent-database-1-trigger" popovertarget="side-menu-recent-database-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for orders" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="side-menu-recent-database-1" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="side-menu-recent-database-1-trigger">
-<a href="/teams/1/projects/1/databases/1/logs" class="ui-menu-item">
+<div id="side-menu-recent-database-1" role="menu" aria-labelledby="side-menu-recent-database-1-trigger" popover="auto" class="cn-menu">
+<a href="/teams/1/projects/1/databases/1/logs" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
 <use href="/static/icons.svg?v=HASH#scroll-text">
 </use>
 </svg>Logs</a>
-<button type="button" class="ui-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=database:1&amp;on=true&amp;at=')">
+<button type="button" class="cn-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=database:1&amp;on=true&amp;at=')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="star">
 <use href="/static/icons.svg?v=HASH#star">
 </use>
@@ -589,20 +589,20 @@ data: elements <div id="side-project" class="ui-side-projectbox">
 <span class="ui-side-word">Failed</span>
 </span>
 </a>
-<button id="side-menu-recent-application-1-trigger" type="button" class="ui-side-more ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for storefront" command="toggle-popover" commandfor="side-menu-recent-application-1">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="side-menu-recent-application-1-trigger" popovertarget="side-menu-recent-application-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for storefront" class="ui-side-more ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="side-menu-recent-application-1" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="side-menu-recent-application-1-trigger">
-<a href="/teams/1/projects/1/apps/1/logs" class="ui-menu-item">
+<div id="side-menu-recent-application-1" role="menu" aria-labelledby="side-menu-recent-application-1-trigger" popover="auto" class="cn-menu">
+<a href="/teams/1/projects/1/apps/1/logs" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
 <use href="/static/icons.svg?v=HASH#scroll-text">
 </use>
 </svg>Logs</a>
-<button type="button" class="ui-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=application:1&amp;on=true&amp;at=')">
+<button type="button" class="cn-menu-item" data-side-drop="favourite" data-on:click="@post('/teams/1/side/favourite?ref=application:1&amp;on=true&amp;at=')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="star">
 <use href="/static/icons.svg?v=HASH#star">
 </use>

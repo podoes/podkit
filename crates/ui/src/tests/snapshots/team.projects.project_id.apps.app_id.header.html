@@ -4,11 +4,7 @@ data: elements <div id="app-header" class="flex flex-col gap-4">
 <div class="ui-apphead-id">
 <div class="ui-apphead-title">
 <h1>storefront</h1>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 <a class="ui-sev-group" href="/teams/1/projects/1/apps/1/security" title="1 critical (1 act now)" aria-label="Security: 1 critical (1 act now)">
 <span class="ui-sev" data-level="critical">
 <span class="ui-sev-mark" aria-hidden="true">
@@ -31,49 +27,50 @@ data: elements <div id="app-header" class="flex flex-col gap-4">
 </div>
 </div>
 <div class="ui-app-actions">
-<button id="app-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for storefront" command="toggle-popover" commandfor="app-menu">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="app-menu-trigger" popovertarget="app-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for storefront" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="app-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="app-menu-trigger">
-<div class="ui-menu-label">Application</div>
-<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/apps/1/restart')">
+<div id="app-menu" role="menu" aria-labelledby="app-menu-trigger" popover="auto" class="cn-menu">
+<div class="cn-menu-heading" role="presentation">Application</div>
+<button type="button" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/apps/1/restart')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
 <use href="/static/icons.svg?v=HASH#refresh-cw">
 </use>
 </svg>Restart</button>
-<button type="button" class="ui-menu-item" disabled>
+<button type="button" class="cn-menu-item" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-up-right">
 <use href="/static/icons.svg?v=HASH#arrow-up-right">
 </use>
 </svg>Promote</button>
-<button type="button" class="ui-menu-item" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
+<button type="button" class="cn-menu-item" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
 <use href="/static/icons.svg?v=HASH#server">
 </use>
 </svg>Move to another server</button>
-<hr>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<div class="cn-menu-line" role="separator">
+</div>
+<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
 </svg>Delete</button>
 </div>
 </div>
-<button type="button" class="ui-button ui-button-ghost ui-app-secondary" disabled>
+<button type="button" class="cn-button cn-button-ghost ui-app-secondary" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
 <use href="/static/icons.svg?v=HASH#square">
 </use>
 </svg>Stop</button>
-<button type="button" class="ui-button ui-button-outline" disabled>
+<button type="button" class="cn-button cn-button-secondary" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
 <use href="/static/icons.svg?v=HASH#undo-2">
 </use>
 </svg>Roll back</button>
-<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
@@ -95,11 +92,7 @@ data: elements <div id="app-phone-head" class="ui-phone-head">
 <div>
 <p>
 <b>storefront</b>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </p>
 <p class="ui-head-ref">shop/storefront @ main</p>
 </div>
@@ -113,11 +106,7 @@ data: elements <div id="app-header" class="flex flex-col gap-4">
 <div class="ui-apphead-id">
 <div class="ui-apphead-title">
 <h1>storefront</h1>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 <a class="ui-sev-group" href="/teams/1/projects/1/apps/1/security" title="1 critical (1 act now)" aria-label="Security: 1 critical (1 act now)">
 <span class="ui-sev" data-level="critical">
 <span class="ui-sev-mark" aria-hidden="true">
@@ -157,11 +146,7 @@ data: elements <div id="app-phone-head" class="ui-phone-head">
 <div>
 <p>
 <b>storefront</b>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </p>
 <p class="ui-head-ref">shop/storefront @ main</p>
 </div>
@@ -175,11 +160,7 @@ data: elements <div id="app-header" class="flex flex-col gap-4">
 <div class="ui-apphead-id">
 <div class="ui-apphead-title">
 <h1>worker</h1>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Crashed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Crashed</span>
 </div>
 <div class="ui-head-sub">
 <a href="http://worker.127-0-0-1.sslip.io:8088" class="ui-head-url" target="_blank" rel="noopener noreferrer">
@@ -194,49 +175,50 @@ data: elements <div id="app-header" class="flex flex-col gap-4">
 </div>
 </div>
 <div class="ui-app-actions">
-<button id="app-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for worker" command="toggle-popover" commandfor="app-menu">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="app-menu-trigger" popovertarget="app-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for worker" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="app-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="app-menu-trigger">
-<div class="ui-menu-label">Application</div>
-<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/apps/2/restart')">
+<div id="app-menu" role="menu" aria-labelledby="app-menu-trigger" popover="auto" class="cn-menu">
+<div class="cn-menu-heading" role="presentation">Application</div>
+<button type="button" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/apps/2/restart')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
 <use href="/static/icons.svg?v=HASH#refresh-cw">
 </use>
 </svg>Restart</button>
-<button type="button" class="ui-menu-item" disabled>
+<button type="button" class="cn-menu-item" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-up-right">
 <use href="/static/icons.svg?v=HASH#arrow-up-right">
 </use>
 </svg>Promote</button>
-<button type="button" class="ui-menu-item" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
+<button type="button" class="cn-menu-item" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
 <use href="/static/icons.svg?v=HASH#server">
 </use>
 </svg>Move to another server</button>
-<hr>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<div class="cn-menu-line" role="separator">
+</div>
+<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
 </svg>Delete</button>
 </div>
 </div>
-<button type="button" class="ui-button ui-button-ghost ui-app-secondary" disabled>
+<button type="button" class="cn-button cn-button-ghost ui-app-secondary" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
 <use href="/static/icons.svg?v=HASH#square">
 </use>
 </svg>Stop</button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="rollback-dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="rollback-dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
 <use href="/static/icons.svg?v=HASH#undo-2">
 </use>
 </svg>Roll back</button>
-<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
@@ -258,11 +240,7 @@ data: elements <div id="app-phone-head" class="ui-phone-head">
 <div>
 <p>
 <b>worker</b>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Crashed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Crashed</span>
 </p>
 <p class="ui-head-ref">ghcr.io/shop/worker:1.2</p>
 </div>
@@ -278,11 +256,7 @@ data: elements <div id="app-header" class="flex flex-col gap-4">
 <div class="ui-apphead-id">
 <div class="ui-apphead-title">
 <h1>preview</h1>
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued…</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued…</span>
 </div>
 <div class="ui-head-sub">
 <a href="http://preview.10-0-0-10.sslip.io:8088" class="ui-head-url" target="_blank" rel="noopener noreferrer">
@@ -297,49 +271,50 @@ data: elements <div id="app-header" class="flex flex-col gap-4">
 </div>
 </div>
 <div class="ui-app-actions">
-<button id="app-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for preview" command="toggle-popover" commandfor="app-menu">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="app-menu-trigger" popovertarget="app-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for preview" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="app-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="app-menu-trigger">
-<div class="ui-menu-label">Application</div>
-<button type="button" class="ui-menu-item" disabled>
+<div id="app-menu" role="menu" aria-labelledby="app-menu-trigger" popover="auto" class="cn-menu">
+<div class="cn-menu-heading" role="presentation">Application</div>
+<button type="button" class="cn-menu-item" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
 <use href="/static/icons.svg?v=HASH#refresh-cw">
 </use>
 </svg>Restart</button>
-<button type="button" class="ui-menu-item" disabled>
+<button type="button" class="cn-menu-item" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-up-right">
 <use href="/static/icons.svg?v=HASH#arrow-up-right">
 </use>
 </svg>Promote</button>
-<button type="button" class="ui-menu-item" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
+<button type="button" class="cn-menu-item" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
 <use href="/static/icons.svg?v=HASH#server">
 </use>
 </svg>Move to another server</button>
-<hr>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<div class="cn-menu-line" role="separator">
+</div>
+<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false; el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
 </svg>Delete</button>
 </div>
 </div>
-<button type="button" class="ui-button ui-button-ghost ui-app-secondary" disabled>
+<button type="button" class="cn-button cn-button-ghost ui-app-secondary" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
 <use href="/static/icons.svg?v=HASH#square">
 </use>
 </svg>Stop</button>
-<button type="button" class="ui-button ui-button-outline" disabled>
+<button type="button" class="cn-button cn-button-secondary" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
 <use href="/static/icons.svg?v=HASH#undo-2">
 </use>
 </svg>Roll back</button>
-<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
@@ -361,11 +336,7 @@ data: elements <div id="app-phone-head" class="ui-phone-head">
 <div>
 <p>
 <b>preview</b>
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued…</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued…</span>
 </p>
 <p class="ui-head-ref">traefik/whoami @ master</p>
 </div>

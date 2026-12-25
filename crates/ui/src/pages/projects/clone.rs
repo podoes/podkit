@@ -99,7 +99,7 @@ const fn kind_icon(kind: Kind) -> &'static str {
 fn preview_note(text: &str) -> Markup {
 	html! {
 		div id="clone-preview" class="ui-clone-preview" aria-live="polite" {
-			p class="ui-hint" { (text) }
+			p class="cn-help" { (text) }
 		}
 	}
 }
@@ -130,7 +130,7 @@ fn preview_plan(plan: &Plan) -> Markup {
 					@for c in &plan.conflicts { li { (c) } }
 				}
 			}
-			p class="ui-hint" {
+			p class="cn-help" {
 				"Creates the " strong { (plan.environment_name) } " environment"
 				@if plan.items.is_empty() { ", empty." } @else { " with:" }
 			}
@@ -145,13 +145,13 @@ fn preview_plan(plan: &Plan) -> Markup {
 									(item.new_name)
 								}
 								@if let Some(url) = &item.url {
-									span class="ui-hint font-mono ui-clone-url" { (url) }
+									span class="cn-help font-mono ui-clone-url" { (url) }
 								}
 								@if !item.data.is_empty() {
-									span class="ui-hint" { "Copies: " (item.data.join(", ")) }
+									span class="cn-help" { "Copies: " (item.data.join(", ")) }
 								}
 								@if !item.notes.is_empty() {
-									span class="ui-hint" { (item.notes.join("; ")) }
+									span class="cn-help" { (item.notes.join("; ")) }
 								}
 							}
 						}
@@ -159,10 +159,10 @@ fn preview_plan(plan: &Plan) -> Markup {
 				}
 			}
 			@if !summary.is_empty() {
-				p class="ui-hint" { (summary.join(", ")) "." }
+				p class="cn-help" { (summary.join(", ")) "." }
 			}
 			@for note in &plan.notes {
-				p class="ui-hint" { (note) }
+				p class="cn-help" { (note) }
 			}
 		}
 	}
@@ -220,7 +220,7 @@ pub async fn clone_dialog(
 					"Slug"
 					input class={ (INPUT) " font-mono" } type="text" required maxlength="60" autocomplete="off"
 						name="clone-slug" placeholder="e.g. staging" "data-bind"="cloneSlug";
-					span class="ui-hint" { "Added to the end of every name, slug and default domain: " code class="font-mono" { "shop-staging" } "." }
+					span class="cn-help" { "Added to the end of every name, slug and default domain: " code class="font-mono" { "shop-staging" } "." }
 				}
 				// Everything of the environment is copied; there is nothing to untick.
 				div class="ui-clone-what" {
@@ -239,14 +239,14 @@ pub async fn clone_dialog(
 						input type="checkbox" class=(CHECKBOX) name="clone-blank" "data-bind"="cloneBlank";
 						span {
 							span class="ui-check-title" { "Leave secret values blank" }
-							span class="ui-hint" { "Variable names are kept; their values and the stored git and registry logins are not copied." }
+							span class="cn-help" { "Variable names are kept; their values and the stored git and registry logins are not copied." }
 						}
 					}
 					label class="ui-check" {
 						input type="checkbox" class=(CHECKBOX) name="clone-data" "data-bind"="cloneData";
 						span {
 							span class="ui-check-title" { "Copy the data too" }
-							span class="ui-hint" { "Databases are dumped and restored, volumes copied, through a backup destination. The source keeps running." }
+							span class="cn-help" { "Databases are dumped and restored, volumes copied, through a backup destination. The source keeps running." }
 						}
 					}
 					div class="flex flex-col gap-1" "data-show"="$cloneData" style="display: none" {
@@ -261,7 +261,7 @@ pub async fn clone_dialog(
 							}
 						}
 						@if destinations.is_empty() {
-							span class="ui-hint" {
+							span class="cn-help" {
 								"There is no destination yet. "
 								@if can_add_destination {
 									a class="ui-link" href={ "/teams/" (ctx.team.id) "/backup-targets" } { "Add an S3 destination" }
@@ -274,7 +274,7 @@ pub async fn clone_dialog(
 						input type="checkbox" class=(CHECKBOX) name="clone-deploy" "data-bind"="cloneDeploy";
 						span {
 							span class="ui-check-title" { "Deploy after cloning" }
-							span class="ui-hint" { "Deploy the applications and stacks and start the models. Otherwise nothing runs until you do." }
+							span class="cn-help" { "Deploy the applications and stacks and start the models. Otherwise nothing runs until you do." }
 						}
 					}
 				}
@@ -429,12 +429,12 @@ fn progress_region(ctx: &TeamCtx, project: ProjectId, clone: &EnvironmentClone) 
 				}
 			}
 			@if clone.status == CloneStatus::Partial || clone.status == CloneStatus::Failed {
-				p class="ui-hint" {
+				p class="cn-help" {
 					"The environment and its resources exist. What failed below can be done again from the resource's own page."
 				}
 			}
 			@if clone.report.0.is_empty() {
-				p class="ui-hint" { "There was nothing to start or copy: the environment was made empty." }
+				p class="cn-help" { "There was nothing to start or copy: the environment was made empty." }
 			} @else {
 				ol class="ui-clone-steps" {
 					@for step in &clone.report.0 {
@@ -443,7 +443,7 @@ fn progress_region(ctx: &TeamCtx, project: ProjectId, clone: &EnvironmentClone) 
 							div class="ui-clone-body" {
 								span class="ui-clone-name" { (step.label) }
 								@if let Some(detail) = &step.detail {
-									span class="ui-hint" { (detail) }
+									span class="cn-help" { (detail) }
 								}
 							}
 						}

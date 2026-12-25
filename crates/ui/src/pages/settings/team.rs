@@ -16,7 +16,7 @@ use super::frame::{settings_body_with, settings_crumbs};
 use crate::components::{
 	AvatarField, INPUT, LABEL, MarkSize, SELECT, Size, Tone, Variant, avatar_field, button_class,
 	card, card_content, card_heading, card_section, dialog_open_button, icon, later_controls,
-	save_bar, save_bar_in, save_bar_saved, save_bar_saved_in, soon_tag, team_mark,
+	save_bar, save_bar_in, save_bar_saved, soon_tag, team_mark,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
@@ -74,7 +74,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 							label class=(LABEL) {
 								"Team name"
 								input class=(INPUT) type="text" required maxlength="60" autocomplete="off" "data-bind:name";
-								span class="ui-hint" { "Shown in the sidebar and the team switcher." }
+								span class="cn-help" { "Shown in the sidebar and the team switcher." }
 							}
 							(slug(&ctx))
 							(default_server())
@@ -86,10 +86,10 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				(card(&html! {
 					(card_heading("Team", None))
 					(card_content(&html! {
-						div class="ui-field-group" {
-							span class="ui-hint" { "Team name" }
+						div class="cn-field" {
+							span class="cn-help" { "Team name" }
 							p class="text-sm" { (ctx.team.name) }
-							p class="ui-hint" { "Only people who can update the team may rename it." }
+							p class="cn-help" { "Only people who can update the team may rename it." }
 						}
 						(slug(&ctx))
 					}))
@@ -177,10 +177,10 @@ fn danger_zone(ctx: &TeamCtx, url: &str) -> Markup {
 
 fn slug(ctx: &TeamCtx) -> Markup {
 	html! {
-		div class="ui-field-group" {
+		div class="cn-field" {
 			label class=(LABEL) for="team-slug" { "Slug" }
 			input id="team-slug" class={ (INPUT) " font-mono" } type="text" readonly value=(ctx.team.slug) aria-describedby="team-slug-why";
-			p id="team-slug-why" class="ui-hint" { "The short name the team was created with. It does not change." }
+			p id="team-slug-why" class="cn-help" { "The short name the team was created with. It does not change." }
 		}
 	}
 }
@@ -205,7 +205,7 @@ fn smtp_card(s: &AppState, ctx: &TeamCtx) -> Markup {
 	let relay = s.config.smtp.as_ref();
 	let field = |id: &str, label: &str, value: &str| {
 		html! {
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for=(id) { (label) }
 				input id=(id) class={ (INPUT) " font-mono" } type="text" readonly value=(value);
 			}
@@ -225,12 +225,12 @@ fn smtp_card(s: &AppState, ctx: &TeamCtx) -> Markup {
 						(field("smtp-password", "Password", if relay.password.is_some() { "Set, never shown" } else { "None" }))
 					}
 					(field("smtp-from", "Send as", &relay.from))
-					p class="ui-hint" { "Set with the SMTP_* variables where podkit runs; restart to change it." }
+					p class="cn-help" { "Set with the SMTP_* variables where podkit runs; restart to change it." }
 				}
 				Some(_) => { p class="text-sm" { "Email is set up on this podkit. Its administrator manages it." } }
 				None => {
 					p class="text-sm" { "Email is not set up, so podkit cannot send password resets or invitations." }
-					p class="ui-hint" { "Whoever runs podkit turns it on with SMTP_HOST, SMTP_FROM and PUBLIC_URL." }
+					p class="cn-help" { "Whoever runs podkit turns it on with SMTP_HOST, SMTP_FROM and PUBLIC_URL." }
 				}
 			}
 			(later_controls("smtp-test", &html! {
@@ -252,7 +252,7 @@ fn data_view_card(url: &str, can_update: bool, current: data::Settings) -> Marku
 			(heading)
 			(card_content(&html! {
 				p class="text-sm" { "Write mode is " (write) ". A statement runs for at most " (current.timeout_s) " s." }
-				p class="ui-hint" { "Only people who can update the team may change this." }
+				p class="cn-help" { "Only people who can update the team may change this." }
 			}))
 		});
 	}
@@ -305,7 +305,7 @@ async fn save_data_view(
 	match data::set_settings(&s, ctx.user.id, ctx.team.id, settings).await {
 		Ok(()) => sse::signals(&serde_json::json!({ "_data_error": "" }))
 			.and(sse::toast("Data view settings saved"))
-			.and(save_bar_saved_in("data"))
+			.and(save_bar_saved())
 			.into_response(),
 		Err(e) => {
 			sse::signals(&serde_json::json!({ "_data_error": error::message(&e) })).into_response()
@@ -319,7 +319,7 @@ fn integrations_card(ctx: &TeamCtx) -> Markup {
 	let row = |title: &str, text: &str, href: String| {
 		html! {
 			li class="ui-sec-item" {
-				div class="ui-sec-main" { b { (title) } small class="ui-hint" { (text) } }
+				div class="ui-sec-main" { b { (title) } small class="cn-help" { (text) } }
 				div class="ui-actions" {
 					a class=(button_class(Variant::Outline, Size::Md)) href=(href) {
 						"Manage" span class="ui-visually-hidden" { " " (title) }

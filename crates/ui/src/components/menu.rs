@@ -12,14 +12,16 @@
 //! A menu is for actions on one thing; navigation between sections is `tabs` or the
 //! sidebar.
 
-use maud::{Markup, html};
+use chadcn::{Id, Label};
+use chadcn_components::menu::Menu;
+use maud::{Markup, Render, html};
 
-pub const MENU_ITEM: &str = "ui-menu-item";
-pub const MENU_ITEM_DANGER: &str = "ui-menu-item ui-menu-item-danger";
+pub const MENU_ITEM: &str = "cn-menu-item";
+pub const MENU_ITEM_DANGER: &str = "cn-menu-item cn-menu-danger";
 
-/// A trigger button and its menu. `trigger_class` is a button class list (usually
-/// `button_class(Variant::Outline, Size::Icon)`), `trigger` its content, and `label` the
-/// accessible name of the menu ("Actions for api"). `id` must be unique on the page.
+/// A trigger button and its menu (chadcn's `menu`). `trigger_class` is a button class list
+/// (usually `button_class(Variant::Outline, Size::Icon)`), `trigger` its content, and `label`
+/// the accessible name of the menu ("Actions for api"). `id` must be unique on the page.
 pub fn dropdown_menu(
 	id: &str,
 	trigger_class: &str,
@@ -27,15 +29,11 @@ pub fn dropdown_menu(
 	trigger: &Markup,
 	items: &Markup,
 ) -> Markup {
-	let trigger_id = format!("{id}-trigger");
-	html! {
-		button id=(trigger_id) type="button" class={ (trigger_class) " ui-menu-trigger" }
-			aria-haspopup="menu" aria-expanded="false" aria-label=(label)
-			command="toggle-popover" commandfor=(id) { (trigger) }
-		div id=(id) popover class="ui-menu" {
-			div data-menu focusgroup="menu nomemory" aria-labelledby=(trigger_id) { (items) }
-		}
-	}
+	let class = format!("{trigger_class} ui-menu-trigger");
+	Menu::new(Id::new(id), Label(label))
+		.trigger(&class, trigger.clone())
+		.content(items.clone())
+		.render()
 }
 
 /// A menu item that navigates.
@@ -45,11 +43,11 @@ pub fn menu_link(href: &str, label: &Markup) -> Markup {
 
 /// A non-interactive heading for a group of items.
 pub fn menu_label(text: &str) -> Markup {
-	html! { div class="ui-menu-label" { (text) } }
+	html! { div class="cn-menu-heading" role="presentation" { (text) } }
 }
 
 pub fn menu_separator() -> Markup {
-	html! { hr; }
+	html! { div class="cn-menu-line" role="separator" {} }
 }
 
 #[cfg(test)]
@@ -73,33 +71,31 @@ mod tests {
 	}
 
 	#[test]
-	fn the_trigger_is_an_invoker_for_the_popover() {
+	fn the_trigger_opens_the_popover_and_keeps_its_name() {
 		let html = sample();
-		assert!(html.contains("command=\"toggle-popover\""), "{html}");
-		assert!(html.contains("commandfor=\"row-1\""), "{html}");
+		assert!(html.contains("popovertarget=\"row-1\""), "{html}");
 		assert!(html.contains("aria-haspopup=\"menu\""), "{html}");
-		assert!(html.contains("aria-expanded=\"false\""), "{html}");
-		assert!(!html.contains("popovertarget"), "{html}");
-	}
-
-	#[test]
-	fn the_popover_follows_its_trigger_and_is_named_by_it() {
-		let html = sample();
-		let trigger_end = html.find("</button>").unwrap();
-		let popover = html.find("<div id=\"row-1\" popover").unwrap();
-		assert!(popover > trigger_end, "{html}");
-		assert!(html.contains("aria-labelledby=\"row-1-trigger\""), "{html}");
-		assert!(html.contains("data-menu"), "{html}");
-	}
-
-	#[test]
-	fn the_label_is_escaped_and_a_separator_is_a_real_hr() {
-		let html = sample();
 		assert!(
 			html.contains("aria-label=\"Actions for &lt;api&gt;\""),
 			"{html}"
 		);
-		assert!(html.contains("<hr>"), "{html}");
-		assert!(html.contains("ui-menu-item ui-menu-item-danger"), "{html}");
+	}
+
+	#[test]
+	fn the_popover_is_named_by_its_trigger() {
+		let html = sample();
+		assert!(
+			html.contains(
+				"id=\"row-1\" role=\"menu\" aria-labelledby=\"row-1-trigger\" popover=\"auto\""
+			),
+			"{html}"
+		);
+	}
+
+	#[test]
+	fn the_label_is_escaped_and_a_separator_says_what_it_is() {
+		let html = sample();
+		assert!(!html.contains("<api>"), "{html}");
+		assert!(html.contains("role=\"separator\""), "{html}");
 	}
 }

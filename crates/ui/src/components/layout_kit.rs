@@ -2,7 +2,8 @@
 //! filter bar, a row's dots menu, radio cards and a block of text to copy. Each is small so
 //! that a page composes them with its own markup.
 
-use maud::{Markup, html};
+use chadcn_components::page_head::PageHead;
+use maud::{Markup, Render, html};
 
 use super::button::{Size, Variant, button_class};
 use super::icon::icon;
@@ -22,17 +23,20 @@ pub fn page_head_parts(
 	actions: Option<&Markup>,
 	lone_action: Option<&Markup>,
 ) -> Markup {
-	html! {
-		header class="ui-page-head" {
-			div class="ui-page-title" {
-				@if let Some(eyebrow) = eyebrow { p class="ui-eyebrow" { (eyebrow) } }
-				h1 { (title) }
-				@if let Some(lede) = lede { p class="ui-lede" { (lede) } }
-			}
-			@if let Some(actions) = actions { div class="ui-page-actions" { (actions) } }
-			@if let Some(action) = lone_action { (action) }
-		}
+	let mut head = PageHead::new(title);
+	if let Some(eyebrow) = eyebrow {
+		head = head.eyebrow(eyebrow.clone());
 	}
+	if let Some(lede) = lede {
+		head = head.lede(lede.clone());
+	}
+	if actions.is_some() || lone_action.is_some() {
+		head = head.actions(html! {
+			@if let Some(actions) = actions { (actions) }
+			@if let Some(action) = lone_action { (action) }
+		});
+	}
+	head.render()
 }
 
 /// Two cards side by side; one column below 1000px.
@@ -95,7 +99,7 @@ pub fn search_field(id: &str, name: &str, label: &str, value: Option<&str>) -> M
 	html! {
 		div class="ui-field-icon" {
 			(icon("search"))
-			input id=(id) name=(name) type="search" class="ui-field" aria-label=(label) placeholder=(label) value=[value];
+			input id=(id) name=(name) type="search" class="cn-input" aria-label=(label) placeholder=(label) value=[value];
 		}
 	}
 }
@@ -171,8 +175,9 @@ mod tests {
 	#[test]
 	fn a_page_head_has_one_h1_and_only_what_it_was_given() {
 		let html = page_head("Keys <x>", None, None).into_string();
-		assert!(html.contains("<h1>Keys &lt;x&gt;</h1>"), "{html}");
-		assert!(!html.contains("ui-lede") && !html.contains("ui-page-actions"));
+		assert_eq!(html.matches("<h1").count(), 1, "{html}");
+		assert!(html.contains(">Keys &lt;x&gt;</h1>"), "{html}");
+		assert!(!html.contains("cn-page-text") && !html.contains("cn-page-actions"));
 	}
 
 	#[test]

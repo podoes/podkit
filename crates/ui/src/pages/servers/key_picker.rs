@@ -54,7 +54,7 @@ pub(super) fn key_picker(
 						"The vault has no keys, and your role cannot add one."
 					}
 				} @else {
-					span class="ui-hint" { "podkit logs in to the server with this key. Keys live on the Keys page; one key can serve many servers." }
+					span class="cn-help" { "podkit logs in to the server with this key. Keys live on the Keys page; one key can serve many servers." }
 				}
 			}
 			label class=(LABEL) "data-show"="$ssh_key_id === 'import'" style="display: none" {

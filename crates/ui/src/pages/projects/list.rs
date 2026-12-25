@@ -171,7 +171,7 @@ fn project_card(
 	let href = project_href(ctx.team.id, card);
 	let failed = card.failed_at.filter(|_| card.health.failed > 0);
 	html! {
-		article class="ui-card ui-link-card ui-proj" data-project=(card.project.id) {
+		article class="cn-card cn-card-flush ui-link-card ui-proj" data-project=(card.project.id) {
 			div class="ui-proj-head" {
 				div class="ui-proj-title" {
 					h2 class="ui-proj-name" {
@@ -186,7 +186,7 @@ fn project_card(
 			}
 			ul class="ui-proj-envs" aria-label="Environments" {
 				@for environment in &card.environments {
-					li class="ui-tag ui-tag-neutral" {
+					li class="cn-badge cn-badge-plain" {
 						@if environment.preview { "preview · " }
 						(environment.name)
 					}
@@ -316,8 +316,8 @@ fn attention(ctx: &TeamCtx) -> Markup {
 	}
 	html! {
 		@if !failed.is_empty() || !rest.is_empty() {
-			section class="ui-card ui-attn" aria-labelledby="attention-title" {
-				h2 id="attention-title" class="ui-card-title" { "Needs attention" }
+			section class="cn-card cn-card-flush ui-attn" aria-labelledby="attention-title" {
+				h2 id="attention-title" class="cn-card-title" { "Needs attention" }
 				ul {
 					@for (project, resource) in failed.iter().take(NAMED) {
 						@let url = resource_url(ctx, project, resource);

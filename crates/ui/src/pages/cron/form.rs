@@ -315,7 +315,7 @@ pub(super) fn fields(layout: &Layout<'_>) -> Markup {
 							@for app in &choices.apps { option value=(app.id.0) { (app.name) } }
 						}
 					}
-					span class="ui-hint" { "The task inherits the app's environment variables, networks and server." }
+					span class="cn-help" { "The task inherits the app's environment variables, networks and server." }
 				}
 			}
 		}
@@ -325,7 +325,7 @@ pub(super) fn fields(layout: &Layout<'_>) -> Markup {
 					"Image"
 					input class=(INPUT) type="text" name="image" autocomplete="off" spellcheck="false" autocapitalize="none"
 						placeholder="docker.io/library/busybox" "data-bind:image";
-					span class="ui-hint" { "Leave empty to use the application's current image." }
+					span class="cn-help" { "Leave empty to use the application's current image." }
 				}
 				label class=(LABEL) {
 					"Server"
@@ -346,7 +346,7 @@ pub(super) fn fields(layout: &Layout<'_>) -> Markup {
 							@for server in &choices.servers { option value=(server.id.0) { (server.name) } }
 						}
 					}
-					span class="ui-hint" { "Only used when no application is picked." }
+					span class="cn-help" { "Only used when no application is picked." }
 				}
 			}
 		}
@@ -354,7 +354,7 @@ pub(super) fn fields(layout: &Layout<'_>) -> Markup {
 			@if exec { "Command, run in the app's container" } @else { "Command" }
 			textarea class=(TEXTAREA) name="command" required rows="2" maxlength="4000" spellcheck="false" autocapitalize="none"
 				placeholder=(if exec { "php artisan schedule:run" } else { "date" }) "data-bind:command" {}
-			span class="ui-hint" { "Split on spaces. Quotes group words; there is no shell, so pipes and && do nothing. Run sh -c '…' for those." }
+			span class="cn-help" { "Split on spaces. Quotes group words; there is no shell, so pipes and && do nothing. Run sh -c '…' for those." }
 		}
 		div class="ui-pair" {
 			label class=(LABEL) {
@@ -399,18 +399,18 @@ pub(super) fn fields(layout: &Layout<'_>) -> Markup {
 			label class=(LABEL) {
 				"Timeout (seconds)"
 				input class=(INPUT) type="text" name="timeout_s" required inputmode="numeric" autocomplete="off" "data-bind:timeout_s";
-				span class="ui-hint" { "The run is killed after this long. At most 86400." }
+				span class="cn-help" { "The run is killed after this long. At most 86400." }
 			}
 			label class=(LABEL) {
 				"Retries"
 				input class=(INPUT) type="text" name="max_retries" required inputmode="numeric" autocomplete="off" "data-bind:max_retries";
-				span class="ui-hint" { "Extra attempts after a failure, 0 to 10." }
+				span class="cn-help" { "Extra attempts after a failure, 0 to 10." }
 			}
 		}
 		label class=(LABEL) {
 			"Delay before a retry (seconds)"
 			input class=(INPUT) type="text" name="retry_backoff_s" required inputmode="numeric" autocomplete="off" "data-bind:retry_backoff_s";
-			span class="ui-hint" { "It doubles with every attempt." }
+			span class="cn-help" { "It doubles with every attempt." }
 		}
 		label class="ui-check" {
 			input type="checkbox" class=(CHECKBOX) name="enabled" "data-bind:enabled";

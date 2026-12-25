@@ -114,7 +114,7 @@ fn item(team: TeamId, note: &FeedItem, now: OffsetDateTime) -> Markup {
 			div class="ui-note-main" {
 				h2 class="ui-note-title" {
 					(note.title)
-					@if note.unread { span class="ui-tag ui-tag-progress" { "New" } }
+					@if note.unread { span class="cn-badge cn-badge-warning cn-badge-plain" { "New" } }
 				}
 				@if !note.body.is_empty() { p class="ui-note-body" { (note.body) } }
 				div class="ui-note-meta" {

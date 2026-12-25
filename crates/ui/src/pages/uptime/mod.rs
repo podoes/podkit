@@ -24,7 +24,7 @@ use time::OffsetDateTime;
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, CHECKBOX, INPUT, LABEL, Size, Tone, Variant, badge, button_class, card,
 	card_content, card_section, dialog, dialog_cancel, dialog_open_button, empty_state, icon,
-	link_button, percent_text, save_bar_in, save_bar_saved_in, table, uptime_strip,
+	link_button, percent_text, save_bar_in, save_bar_saved, table, uptime_strip,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -62,12 +62,7 @@ pub fn state_badge(state: CheckState) -> Markup {
 		CheckState::Down => ("failed", "Down"),
 		CheckState::Unknown => ("pending", "Checking"),
 	};
-	html! {
-		span class="ui-badge" data-status=(key) {
-			span class="ui-dot" aria-hidden="true" {}
-			span { (word) }
-		}
-	}
+	crate::components::keyed_mark(key, word)
 }
 
 /// The warning on a check that takes any certificate: text, so it never rests on color.
@@ -102,7 +97,7 @@ fn check_card(team: TeamId, check: &Check, days: &[DayStat], now: OffsetDateTime
 		None => format!("{}, last {STATUS_DAYS} days: no data yet", check.name),
 	};
 	html! {
-		li class="ui-card ui-up" data-down[state == CheckState::Down] {
+		li class="cn-card cn-card-flush ui-up" data-down[state == CheckState::Down] {
 			div class="ui-up-head" {
 				(state_badge(state))
 				div class="ui-up-id" {
@@ -158,7 +153,7 @@ fn incidents_card(team: TeamId, incidents: &[TeamIncident], now: OffsetDateTime)
 				},
 				html! {
 					a class="ui-link" href={ (list_url(team)) "/" (i.check_id) } { (i.check_name) }
-					p class="ui-hint" { "Down " (relative_time(*started_at, now)) }
+					p class="cn-help" { "Down " (relative_time(*started_at, now)) }
 				},
 				html! { (error.as_deref().unwrap_or("\u{2014}")) },
 				html! {
@@ -414,7 +409,7 @@ async fn save_status(
 	}
 	.await;
 	match saved {
-		Ok(()) => save_bar_saved_in("status")
+		Ok(()) => save_bar_saved()
 			.and(sse::toast("Status page saved"))
 			.and(sse::redirect(&list_url(ctx.team.id)))
 			.into_response(),

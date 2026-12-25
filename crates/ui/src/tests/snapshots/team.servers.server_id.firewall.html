@@ -6,49 +6,47 @@
 <div class="ui-srv-title">
 <h1>local</h1>
 <span id="server-badge">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
 </span>
-<span>Online</span>
-</span>
-</span>
-<span class="ui-tag ui-tag-neutral">Local</span>
+<span class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
 </div>
 <div class="ui-page-actions">
 </div>
 </header>
-<nav aria-label="Server sections" class="ui-tabs">
-<a href="/teams/1/servers/1" class="ui-tab">Overview</a>
-<a href="/teams/1/servers/1/containers" class="ui-tab">Containers</a>
-<a href="/teams/1/servers/1/networks" class="ui-tab">Networks</a>
-<a href="/teams/1/servers/1/volumes" class="ui-tab">Volumes</a>
-<a href="/teams/1/servers/1/firewall" class="ui-tab ui-tab-on" aria-current="page">Firewall</a>
-<a href="/teams/1/servers/1/settings" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Server sections" class="cn-tabs">
+<a href="/teams/1/servers/1" class="cn-tab">Overview</a>
+<a href="/teams/1/servers/1/containers" class="cn-tab">Containers</a>
+<a href="/teams/1/servers/1/networks" class="cn-tab">Networks</a>
+<a href="/teams/1/servers/1/volumes" class="cn-tab">Volumes</a>
+<a href="/teams/1/servers/1/firewall" aria-current="page" class="cn-tab">Firewall</a>
+<a href="/teams/1/servers/1/settings" class="cn-tab">Settings</a>
 </nav>
 </div>
 <div id="firewall-body" class="ui-stack">
-<div class="ui-banner ui-banner-warn" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+<path d="M12 9v4"/>
+<path d="M12 17h.01"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Warning: </span>
 <b>podkit cannot talk to the firewall helper.</b> The agent did not answer.</div>
 </div>
-<section id="firewall-rules" class="ui-card" aria-labelledby="fw-rules-title">
-<div class="ui-card-h">
-<h2 id="fw-rules-title" class="ui-card-title">local rules</h2>
+<section id="firewall-rules" class="cn-card cn-card-flush" aria-labelledby="fw-rules-title">
+<div class="cn-card-head">
+<h2 id="fw-rules-title" class="cn-card-title">local rules</h2>
 <div class="ui-card-action">
-<span class="ui-tag ui-tag-warning">Helper not answering</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Helper not answering</span>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="ui-infra-note">Always open besides these: replies to connections that are already open, loopback and ping. Everything else coming in is dropped, including ports that containers publish: they are filtered before Podman's forwarding. SSH sessions open when you apply stay open, podkit's own among them.</p>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="firewall-rules-table-caption" id="firewall-rules-table">
-<table class="ui-table">
-<caption id="firewall-rules-table-caption" class="ui-visually-hidden">Firewall rules</caption>
+<div data-ui="table" id="firewall-rules-table" role="region" aria-label="Firewall rules" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Firewall rules</caption>
 <thead>
 <tr>
 <th scope="col">Port</th>
@@ -68,10 +66,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">ingress</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">podkit</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -81,10 +79,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">ingress</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">podkit</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -96,10 +94,10 @@
 </td>
 <td data-label="Target">SSH</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">you</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -111,11 +109,11 @@
 </td>
 <td data-label="Target">admin panel</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">you</td>
-<td class="ui-table-act">
-<button type="button" class="ui-button ui-button-ghost ui-button-icon" data-on:click="@post('/teams/1/servers/1/firewall/allow/1/delete')" data-indicator:_busy data-attr:disabled="$_busy">
+<td class="cn-table-act">
+<button type="button" class="cn-button cn-button-ghost cn-button-square" data-on:click="@post('/teams/1/servers/1/firewall/allow/1/delete')" data-indicator:_busy data-attr:disabled="$_busy">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -131,10 +129,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">everything else</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-danger">Deny</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger cn-badge-plain">Deny</span>
 </td>
 <td data-label="Rule from">default</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 </tbody>
@@ -142,32 +140,32 @@
 </div>
 </div>
 </section>
-<section class="ui-card" aria-labelledby="fw-add-title">
-<div class="ui-card-h">
-<h2 id="fw-add-title" class="ui-card-title">Add an allow</h2>
+<section class="cn-card cn-card-flush" aria-labelledby="fw-add-title">
+<div class="cn-card-head">
+<h2 id="fw-add-title" class="cn-card-title">Add an allow</h2>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form id="firewall-add" class="ui-fw-form" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/allow')">
-<div class="ui-field-group">
-<label for="fw-proto" class="ui-label">Protocol</label>
-<select id="fw-proto" class="ui-field ui-select" data-bind:fw_proto>
+<div class="cn-field">
+<label for="fw-proto" class="cn-field cn-label">Protocol</label>
+<select id="fw-proto" class="cn-input" data-bind:fw_proto>
 <option value="tcp">TCP</option>
 <option value="udp">UDP</option>
 </select>
 </div>
-<div class="ui-field-group">
-<label for="fw-port" class="ui-label">Port</label>
-<input id="fw-port" class="ui-field" type="number" inputmode="numeric" min="1" max="65535" data-bind:fw_port>
+<div class="cn-field">
+<label for="fw-port" class="cn-field cn-label">Port</label>
+<input id="fw-port" class="cn-input" type="number" inputmode="numeric" min="1" max="65535" data-bind:fw_port>
 </div>
-<div class="ui-field-group">
-<label for="fw-source" class="ui-label">From (optional)</label>
-<input id="fw-source" class="ui-field" type="text" autocomplete="off" spellcheck="false" placeholder="Anywhere, or 10.0.0.0/24" data-bind:fw_source>
+<div class="cn-field">
+<label for="fw-source" class="cn-field cn-label">From (optional)</label>
+<input id="fw-source" class="cn-input" type="text" autocomplete="off" spellcheck="false" placeholder="Anywhere, or 10.0.0.0/24" data-bind:fw_source>
 </div>
-<div class="ui-field-group">
-<label for="fw-note" class="ui-label">Note</label>
-<input id="fw-note" class="ui-field" type="text" maxlength="80" autocomplete="off" data-bind:fw_note>
+<div class="cn-field">
+<label for="fw-note" class="cn-field cn-label">Note</label>
+<input id="fw-note" class="cn-input" type="text" maxlength="80" autocomplete="off" data-bind:fw_note>
 </div>
-<button type="submit" class="ui-button ui-button-outline" data-indicator:_busy data-attr:disabled="$_busy">
+<button type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
 <use href="/static/icons.svg?v=HASH#plus">
 </use>
@@ -175,66 +173,90 @@
 </form>
 </div>
 </section>
-<section class="ui-card" aria-labelledby="fw-ssh-title">
-<div class="ui-card-h">
-<h2 id="fw-ssh-title" class="ui-card-title">SSH sources</h2>
+<section class="cn-card cn-card-flush" aria-labelledby="fw-ssh-title">
+<div class="cn-card-head">
+<h2 id="fw-ssh-title" class="cn-card-title">SSH sources</h2>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form id="firewall-ssh" class="ui-stack" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/ssh')">
-<div class="ui-field-group">
-<label for="fw-ssh" class="ui-label">Limit SSH to these ranges</label>
-<textarea id="fw-ssh" class="ui-field ui-textarea font-mono text-sm" rows="2" spellcheck="false" aria-describedby="fw-ssh-help" data-bind:fw_ssh>
+<div class="cn-field">
+<label for="fw-ssh" class="cn-field cn-label">Limit SSH to these ranges</label>
+<textarea id="fw-ssh" class="cn-input cn-textarea font-mono text-sm" rows="2" spellcheck="false" aria-describedby="fw-ssh-help" data-bind:fw_ssh>
 </textarea>
 <small id="fw-ssh-help" class="text-xs text-muted-foreground">One per line or separated by commas. Empty means anywhere. The source of every SSH session open when you apply is allowed too, so a typo cannot lock you out; it stays allowed until the next apply, and the preview lists those sources.</small>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {fw_ssh: $fw_ssh})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($fw_ssh !== $_initial.fw_ssh)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$fw_ssh !== $_initial.fw_ssh].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$fw_ssh]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$fw_ssh = $_initial.fw_ssh; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$fw_ssh] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
 </section>
-<dialog id="firewall-install" class="ui-dialog" closedby="any" aria-labelledby="firewall-install-title" aria-describedby="firewall-install-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="firewall-install" closedby="any" aria-labelledby="firewall-install-title" aria-describedby="firewall-install-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="firewall-install-title" class="ui-dialog-title">Install the firewall helper?</h2>
-<p id="firewall-install-description" class="ui-dialog-desc">A small program that runs as root and owns one nftables table.</p>
+<h2 id="firewall-install-title" class="cn-dialog-title">Install the firewall helper?</h2>
+<p id="firewall-install-description" class="cn-dialog-text">A small program that runs as root and owns one nftables table.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="firewall-install" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>podkit re-runs the server's bootstrap. It uploads <code>podkit-firewall</code> to <code>/usr/local/lib/podkit</code>, owned by root, and starts it as a systemd service, using <code>sudo</code> over the SSH login (or directly when that login is root).</p>
 <p class="text-sm text-muted-foreground">The login needs passwordless sudo. If it fails, the bootstrap log on the Overview page says why. Nothing is blocked until you apply rules.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/servers/1/firewall/install')" data-indicator:_busy data-attr:disabled="$_busy">Install</button>
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/1/firewall/install')" data-indicator:_busy data-attr:disabled="$_busy">Install</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="firewall-install-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="firewall-install-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </div>
 </main>
@@ -247,57 +269,56 @@
 <div class="ui-srv-title">
 <h1>local</h1>
 <span id="server-badge">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
 </span>
-<span>Online</span>
-</span>
-</span>
-<span class="ui-tag ui-tag-neutral">Local</span>
+<span class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
 </div>
 <div class="ui-page-actions">
 </div>
 </header>
-<nav aria-label="Server sections" class="ui-tabs">
-<a href="/teams/1/servers/1" class="ui-tab">Overview</a>
-<a href="/teams/1/servers/1/containers" class="ui-tab">Containers</a>
-<a href="/teams/1/servers/1/networks" class="ui-tab">Networks</a>
-<a href="/teams/1/servers/1/volumes" class="ui-tab">Volumes</a>
-<a href="/teams/1/servers/1/firewall" class="ui-tab ui-tab-on" aria-current="page">Firewall</a>
-<a href="/teams/1/servers/1/settings" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Server sections" class="cn-tabs">
+<a href="/teams/1/servers/1" class="cn-tab">Overview</a>
+<a href="/teams/1/servers/1/containers" class="cn-tab">Containers</a>
+<a href="/teams/1/servers/1/networks" class="cn-tab">Networks</a>
+<a href="/teams/1/servers/1/volumes" class="cn-tab">Volumes</a>
+<a href="/teams/1/servers/1/firewall" aria-current="page" class="cn-tab">Firewall</a>
+<a href="/teams/1/servers/1/settings" class="cn-tab">Settings</a>
 </nav>
 </div>
 <div id="firewall-body" class="ui-stack">
-<div class="ui-banner ui-banner-info" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="info">
-<use href="/static/icons.svg?v=HASH#info">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-info">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="M12 16v-4"/>
+<path d="M12 8h.01"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
 <b>You can only read this firewall.</b> This is the podkit host, one machine for every team: only the instance administrator changes its firewall.</div>
 </div>
-<div class="ui-banner ui-banner-warn" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+<path d="M12 9v4"/>
+<path d="M12 17h.01"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Warning: </span>
 <b>podkit cannot talk to the firewall helper.</b> The agent did not answer.</div>
 </div>
-<section id="firewall-rules" class="ui-card" aria-labelledby="fw-rules-title">
-<div class="ui-card-h">
-<h2 id="fw-rules-title" class="ui-card-title">local rules</h2>
+<section id="firewall-rules" class="cn-card cn-card-flush" aria-labelledby="fw-rules-title">
+<div class="cn-card-head">
+<h2 id="fw-rules-title" class="cn-card-title">local rules</h2>
 <div class="ui-card-action">
-<span class="ui-tag ui-tag-warning">Helper not answering</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Helper not answering</span>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="ui-infra-note">Always open besides these: replies to connections that are already open, loopback and ping. Everything else coming in is dropped, including ports that containers publish: they are filtered before Podman's forwarding. SSH sessions open when you apply stay open, podkit's own among them.</p>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="firewall-rules-table-caption" id="firewall-rules-table">
-<table class="ui-table">
-<caption id="firewall-rules-table-caption" class="ui-visually-hidden">Firewall rules</caption>
+<div data-ui="table" id="firewall-rules-table" role="region" aria-label="Firewall rules" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Firewall rules</caption>
 <thead>
 <tr>
 <th scope="col">Port</th>
@@ -317,10 +338,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">ingress</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">podkit</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -330,10 +351,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">ingress</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">podkit</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -345,10 +366,10 @@
 </td>
 <td data-label="Target">SSH</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">you</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -360,10 +381,10 @@
 </td>
 <td data-label="Target">admin panel</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">you</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -373,10 +394,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">everything else</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-danger">Deny</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger cn-badge-plain">Deny</span>
 </td>
 <td data-label="Rule from">default</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 </tbody>
@@ -384,15 +405,15 @@
 </div>
 </div>
 </section>
-<section class="ui-card" aria-labelledby="fw-ssh-title">
-<div class="ui-card-h">
-<h2 id="fw-ssh-title" class="ui-card-title">SSH sources</h2>
+<section class="cn-card cn-card-flush" aria-labelledby="fw-ssh-title">
+<div class="cn-card-head">
+<h2 id="fw-ssh-title" class="cn-card-title">SSH sources</h2>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form id="firewall-ssh" class="ui-stack" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/1/firewall/ssh')">
-<div class="ui-field-group">
-<label for="fw-ssh" class="ui-label">Limit SSH to these ranges</label>
-<textarea id="fw-ssh" class="ui-field ui-textarea font-mono text-sm" rows="2" spellcheck="false" disabled aria-describedby="fw-ssh-help" data-bind:fw_ssh>
+<div class="cn-field">
+<label for="fw-ssh" class="cn-field cn-label">Limit SSH to these ranges</label>
+<textarea id="fw-ssh" class="cn-input cn-textarea font-mono text-sm" rows="2" spellcheck="false" disabled aria-describedby="fw-ssh-help" data-bind:fw_ssh>
 </textarea>
 <small id="fw-ssh-help" class="text-xs text-muted-foreground">One per line or separated by commas. Empty means anywhere. The source of every SSH session open when you apply is allowed too, so a typo cannot lock you out; it stays allowed until the next apply, and the preview lists those sources.</small>
 </div>
@@ -411,11 +432,7 @@
 <div class="ui-srv-title">
 <h1>edge-fra</h1>
 <span id="server-badge">
-<span class="ui-badge" data-status="unreachable">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Unreachable</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-unreachable" data-status="unreachable">Unreachable</span>
 </span>
 </div>
 <p class="ui-lede">Linux · 10.0.0.10:22</p>
@@ -423,36 +440,38 @@
 <div class="ui-page-actions">
 </div>
 </header>
-<nav aria-label="Server sections" class="ui-tabs">
-<a href="/teams/1/servers/10" class="ui-tab">Overview</a>
-<a href="/teams/1/servers/10/containers" class="ui-tab">Containers</a>
-<a href="/teams/1/servers/10/networks" class="ui-tab">Networks</a>
-<a href="/teams/1/servers/10/volumes" class="ui-tab">Volumes</a>
-<a href="/teams/1/servers/10/firewall" class="ui-tab ui-tab-on" aria-current="page">Firewall</a>
-<a href="/teams/1/servers/10/settings" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Server sections" class="cn-tabs">
+<a href="/teams/1/servers/10" class="cn-tab">Overview</a>
+<a href="/teams/1/servers/10/containers" class="cn-tab">Containers</a>
+<a href="/teams/1/servers/10/networks" class="cn-tab">Networks</a>
+<a href="/teams/1/servers/10/volumes" class="cn-tab">Volumes</a>
+<a href="/teams/1/servers/10/firewall" aria-current="page" class="cn-tab">Firewall</a>
+<a href="/teams/1/servers/10/settings" class="cn-tab">Settings</a>
 </nav>
 </div>
 <div id="firewall-body" class="ui-stack">
-<div class="ui-banner ui-banner-warn" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+<path d="M12 9v4"/>
+<path d="M12 17h.01"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Warning: </span>
 <b>podkit cannot talk to the firewall helper.</b> Podkit cannot reach the agent of this server.</div>
 </div>
-<section id="firewall-rules" class="ui-card" aria-labelledby="fw-rules-title">
-<div class="ui-card-h">
-<h2 id="fw-rules-title" class="ui-card-title">edge-fra rules</h2>
+<section id="firewall-rules" class="cn-card cn-card-flush" aria-labelledby="fw-rules-title">
+<div class="cn-card-head">
+<h2 id="fw-rules-title" class="cn-card-title">edge-fra rules</h2>
 <div class="ui-card-action">
-<span class="ui-tag ui-tag-warning">Helper not answering</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Helper not answering</span>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="ui-infra-note">Always open besides these: replies to connections that are already open, loopback and ping. Everything else coming in is dropped, including ports that containers publish: they are filtered before Podman's forwarding. SSH sessions open when you apply stay open, podkit's own among them.</p>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="firewall-rules-table-caption" id="firewall-rules-table">
-<table class="ui-table">
-<caption id="firewall-rules-table-caption" class="ui-visually-hidden">Firewall rules</caption>
+<div data-ui="table" id="firewall-rules-table" role="region" aria-label="Firewall rules" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Firewall rules</caption>
 <thead>
 <tr>
 <th scope="col">Port</th>
@@ -472,10 +491,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">ingress</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">podkit</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -485,10 +504,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">ingress</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">podkit</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -498,10 +517,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">SSH</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">podkit</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -511,10 +530,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">everything else</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-danger">Deny</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger cn-badge-plain">Deny</span>
 </td>
 <td data-label="Rule from">default</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 </tbody>
@@ -522,32 +541,32 @@
 </div>
 </div>
 </section>
-<section class="ui-card" aria-labelledby="fw-add-title">
-<div class="ui-card-h">
-<h2 id="fw-add-title" class="ui-card-title">Add an allow</h2>
+<section class="cn-card cn-card-flush" aria-labelledby="fw-add-title">
+<div class="cn-card-head">
+<h2 id="fw-add-title" class="cn-card-title">Add an allow</h2>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form id="firewall-add" class="ui-fw-form" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/firewall/allow')">
-<div class="ui-field-group">
-<label for="fw-proto" class="ui-label">Protocol</label>
-<select id="fw-proto" class="ui-field ui-select" data-bind:fw_proto>
+<div class="cn-field">
+<label for="fw-proto" class="cn-field cn-label">Protocol</label>
+<select id="fw-proto" class="cn-input" data-bind:fw_proto>
 <option value="tcp">TCP</option>
 <option value="udp">UDP</option>
 </select>
 </div>
-<div class="ui-field-group">
-<label for="fw-port" class="ui-label">Port</label>
-<input id="fw-port" class="ui-field" type="number" inputmode="numeric" min="1" max="65535" data-bind:fw_port>
+<div class="cn-field">
+<label for="fw-port" class="cn-field cn-label">Port</label>
+<input id="fw-port" class="cn-input" type="number" inputmode="numeric" min="1" max="65535" data-bind:fw_port>
 </div>
-<div class="ui-field-group">
-<label for="fw-source" class="ui-label">From (optional)</label>
-<input id="fw-source" class="ui-field" type="text" autocomplete="off" spellcheck="false" placeholder="Anywhere, or 10.0.0.0/24" data-bind:fw_source>
+<div class="cn-field">
+<label for="fw-source" class="cn-field cn-label">From (optional)</label>
+<input id="fw-source" class="cn-input" type="text" autocomplete="off" spellcheck="false" placeholder="Anywhere, or 10.0.0.0/24" data-bind:fw_source>
 </div>
-<div class="ui-field-group">
-<label for="fw-note" class="ui-label">Note</label>
-<input id="fw-note" class="ui-field" type="text" maxlength="80" autocomplete="off" data-bind:fw_note>
+<div class="cn-field">
+<label for="fw-note" class="cn-field cn-label">Note</label>
+<input id="fw-note" class="cn-input" type="text" maxlength="80" autocomplete="off" data-bind:fw_note>
 </div>
-<button type="submit" class="ui-button ui-button-outline" data-indicator:_busy data-attr:disabled="$_busy">
+<button type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
 <use href="/static/icons.svg?v=HASH#plus">
 </use>
@@ -555,66 +574,90 @@
 </form>
 </div>
 </section>
-<section class="ui-card" aria-labelledby="fw-ssh-title">
-<div class="ui-card-h">
-<h2 id="fw-ssh-title" class="ui-card-title">SSH sources</h2>
+<section class="cn-card cn-card-flush" aria-labelledby="fw-ssh-title">
+<div class="cn-card-head">
+<h2 id="fw-ssh-title" class="cn-card-title">SSH sources</h2>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form id="firewall-ssh" class="ui-stack" data-on:submit="evt.preventDefault(); @post('/teams/1/servers/10/firewall/ssh')">
-<div class="ui-field-group">
-<label for="fw-ssh" class="ui-label">Limit SSH to these ranges</label>
-<textarea id="fw-ssh" class="ui-field ui-textarea font-mono text-sm" rows="2" spellcheck="false" aria-describedby="fw-ssh-help" data-bind:fw_ssh>
+<div class="cn-field">
+<label for="fw-ssh" class="cn-field cn-label">Limit SSH to these ranges</label>
+<textarea id="fw-ssh" class="cn-input cn-textarea font-mono text-sm" rows="2" spellcheck="false" aria-describedby="fw-ssh-help" data-bind:fw_ssh>
 </textarea>
 <small id="fw-ssh-help" class="text-xs text-muted-foreground">One per line or separated by commas. Empty means anywhere. The source of every SSH session open when you apply is allowed too, so a typo cannot lock you out; it stays allowed until the next apply, and the preview lists those sources.</small>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {fw_ssh: $fw_ssh})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($fw_ssh !== $_initial.fw_ssh)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$fw_ssh !== $_initial.fw_ssh].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$fw_ssh]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$fw_ssh = $_initial.fw_ssh; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$fw_ssh] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
 </section>
-<dialog id="firewall-install" class="ui-dialog" closedby="any" aria-labelledby="firewall-install-title" aria-describedby="firewall-install-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="firewall-install" closedby="any" aria-labelledby="firewall-install-title" aria-describedby="firewall-install-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="firewall-install-title" class="ui-dialog-title">Install the firewall helper?</h2>
-<p id="firewall-install-description" class="ui-dialog-desc">A small program that runs as root and owns one nftables table.</p>
+<h2 id="firewall-install-title" class="cn-dialog-title">Install the firewall helper?</h2>
+<p id="firewall-install-description" class="cn-dialog-text">A small program that runs as root and owns one nftables table.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="firewall-install" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>podkit re-runs the server's bootstrap. It uploads <code>podkit-firewall</code> to <code>/usr/local/lib/podkit</code>, owned by root, and starts it as a systemd service, using <code>sudo</code> over the SSH login (or directly when that login is root).</p>
 <p class="text-sm text-muted-foreground">The login needs passwordless sudo. If it fails, the bootstrap log on the Overview page says why. Nothing is blocked until you apply rules.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/servers/10/firewall/install')" data-indicator:_busy data-attr:disabled="$_busy">Install</button>
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/10/firewall/install')" data-indicator:_busy data-attr:disabled="$_busy">Install</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="firewall-install-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="firewall-install-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </div>
 </main>

@@ -809,7 +809,7 @@ pub fn demo(prefix: &str) -> Markup {
 	html! {
 		div class="flex flex-col gap-6" "data-signals"="{_tables: false}" {
 			div {
-				button type="button" class="ui-button inline-flex h-8 cursor-pointer items-center justify-center rounded-[length:var(--r-sm)] border border-input bg-background px-3 text-sm font-medium text-foreground hover:bg-accent" aria-pressed="false"
+				button type="button" class="cn-button inline-flex h-8 cursor-pointer items-center justify-center rounded-[length:var(--r-sm)] border border-input bg-background px-3 text-sm font-medium text-foreground hover:bg-accent" aria-pressed="false"
 					"data-on:click"="$_tables = !$_tables" "data-attr:aria-pressed"="$_tables ? 'true' : 'false'" { "Data tables" }
 			}
 			(line_chart(&cpu_chart))

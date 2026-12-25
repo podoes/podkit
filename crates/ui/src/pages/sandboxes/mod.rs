@@ -101,9 +101,13 @@ fn mark(status: Status) -> Markup {
 
 fn network_tag(network: SandboxNetwork) -> Markup {
 	match network {
-		SandboxNetwork::None => html! { span class="ui-tag ui-tag-neutral" { "None" } },
-		SandboxNetwork::Allowlist => html! { span class="ui-tag ui-tag-neutral" { "Allow list" } },
-		SandboxNetwork::Open => html! { span class="ui-tag ui-tag-warning" { "Open" } },
+		SandboxNetwork::None => html! { span class="cn-badge cn-badge-plain" { "None" } },
+		SandboxNetwork::Allowlist => {
+			html! { span class="cn-badge cn-badge-plain" { "Allow list" } }
+		}
+		SandboxNetwork::Open => {
+			html! { span class="cn-badge cn-badge-warning cn-badge-plain" { "Open" } }
+		}
 	}
 }
 
@@ -237,7 +241,7 @@ fn new_form(team: TeamId, servers: &[servers::Server], allowed: Option<&[String]
 			label class=(LABEL) data-show="$sb_template === ''" style="display: none" {
 				"Image reference"
 				input class={ (INPUT) " font-mono" } type="text" maxlength="255" placeholder="docker.io/library/ruby:3.4-slim" autocomplete="off" "data-bind"="sb_image";
-				span class="ui-hint" { "Any image with " code { "sh" } " and " code { "sleep" } "." }
+				span class="cn-help" { "Any image with " code { "sh" } " and " code { "sleep" } "." }
 			}
 			(radio_cards("Network", &html! {
 				(radio_card("network", "none", "No network", Some("Can't reach anything."), true, Some("sb_network")))
@@ -248,12 +252,12 @@ fn new_form(team: TeamId, servers: &[servers::Server], allowed: Option<&[String]
 				label class=(LABEL) {
 					"Allowed hosts"
 					textarea class={ (INPUT) " font-mono" } rows="5" spellcheck="false" "data-bind"="sb_allow" {}
-					span class="ui-hint" { "One per line: " code { "api.example.com" } ", " code { "*.example.com" } " for the names below it, and " code { ":port" } " for another than 443 and 80." }
+					span class="cn-help" { "One per line: " code { "api.example.com" } ", " code { "*.example.com" } " for the names below it, and " code { ":port" } " for another than 443 and 80." }
 				}
 				label class=(LABEL) {
 					"Secrets the sandbox uses without reading"
 					textarea class={ (INPUT) " font-mono" } rows="2" spellcheck="false" placeholder="TOKEN api.github.com Authorization" "data-bind"="sb_inject" {}
-					span class="ui-hint" { "One per line: a variable from below, the host, and the header (Authorization when left out). The variable holds a placeholder; the value is added to requests to that host." }
+					span class="cn-help" { "One per line: a variable from below, the host, and the header (Authorization when left out). The variable holds a placeholder; the value is added to requests to that host." }
 				}
 			}
 			div class="ui-later-row" {
@@ -281,8 +285,8 @@ fn new_form(team: TeamId, servers: &[servers::Server], allowed: Option<&[String]
 					input class=(INPUT) type="text" maxlength="60" placeholder="sb-7k2q" autocomplete="off" "data-bind"="sb_name";
 				}
 			}
-			p class="ui-hint" data-show="$sb_runtime !== 'runsc'" { (isolation("crun")) }
-			p class="ui-hint" data-show="$sb_runtime === 'runsc'" style="display: none" { (isolation("runsc")) }
+			p class="cn-help" data-show="$sb_runtime !== 'runsc'" { (isolation("crun")) }
+			p class="cn-help" data-show="$sb_runtime === 'runsc'" style="display: none" { (isolation("runsc")) }
 			label class="flex items-center gap-2 text-sm" {
 				input type="checkbox" "data-bind"="sb_tmpfs";
 				"A 256 MB in-memory workspace at /workspace"
@@ -290,14 +294,14 @@ fn new_form(team: TeamId, servers: &[servers::Server], allowed: Option<&[String]
 			label class=(LABEL) {
 				"Variables"
 				textarea class={ (INPUT) " font-mono" } rows="2" spellcheck="false" placeholder="KEY=value" "data-bind"="sb_env" {}
-				span class="ui-hint" { "One per line. Whatever runs in the sandbox can read them." }
+				span class="cn-help" { "One per line. Whatever runs in the sandbox can read them." }
 			}
 			(form_error())
 			div class="flex justify-end gap-2" {
 				button type="submit" class=(button_class(Variant::Default, Size::Md))
 					"data-indicator:_busy" "data-attr:disabled"="$_busy" { (icon("play")) "Start sandbox" }
 			}
-			p class="ui-hint" data-show="$_busy" style="display: none" role="status" { "Starting. Pulling an image can take a few minutes." }
+			p class="cn-help" data-show="$_busy" style="display: none" role="status" { "Starting. Pulling an image can take a few minutes." }
 		}
 	}
 }
@@ -614,13 +618,13 @@ async fn page(
 			p class="flex flex-wrap items-center gap-3" {
 				(mark(sandbox.status))
 				@if running {
-					span class="ui-tag ui-tag-warning" { (left(sandbox.expires_at, now)) " left" }
+					span class="cn-badge cn-badge-warning cn-badge-plain" { (left(sandbox.expires_at, now)) " left" }
 				}
 			}
 			@if let Some(message) = &sandbox.status_message {
 				p role="status" { (message) }
 			}
-			p class="ui-hint" { (isolation(&sandbox.runtime)) }
+			p class="cn-help" { (isolation(&sandbox.runtime)) }
 			@if running && can(&ctx, Action::Create) {
 				div class="ui-grid-main" {
 					(run_card(&base))
@@ -701,13 +705,13 @@ fn network_card(base: &str, seen: &service::Network, edit: bool) -> Markup {
 				@if seen.allow.is_empty() { p class="text-muted-foreground" { "No hosts." } }
 			}
 			@for i in &seen.injections {
-				p class="ui-hint break-all" { code { (i.variable) } " is added as " code { (i.header) } " to requests to " code { (i.host) } "." }
+				p class="cn-help break-all" { code { (i.variable) } " is added as " code { (i.header) } " to requests to " code { (i.host) } "." }
 			}
 			@if seen.blocked > 0 {
 				p { (seen.blocked) " refused since the proxy started. The latest:" }
 				(table("sandbox-blocked", "Refused connections", &["Host", "Port", "Why", "Allow"], &rows))
 			} @else {
-				p class="ui-hint" { "Nothing was refused." }
+				p class="cn-help" { "Nothing was refused." }
 			}
 			(form_error())
 		}))
@@ -814,7 +818,7 @@ async fn files(
 					} @else {
 						(table("sandbox-files", "Files", &["File", "Size", "Download"], &rows))
 					}
-					@if listed.truncated { p class="ui-hint" { "Only the first 1000 entries are listed." } }
+					@if listed.truncated { p class="cn-help" { "Only the first 1000 entries are listed." } }
 				}
 			};
 			sse::patch(&shown)

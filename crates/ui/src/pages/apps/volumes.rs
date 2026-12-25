@@ -304,7 +304,7 @@ fn attach_form(base: &str, view: &View, elsewhere: &[(String, String)]) -> Marku
 							span class="text-xs font-normal text-muted-foreground" { "Where the volume appears inside the container." }
 						}
 						div class="ui-check-row" {
-							input id="attach-read-only" type="checkbox" class="ui-checkbox" "data-bind:attach_ro";
+							input id="attach-read-only" type="checkbox" class="cn-checkbox" "data-bind:attach_ro";
 							label for="attach-read-only" class="ui-check-title" { "Read only" }
 						}
 						@if view.redeploys {
@@ -319,7 +319,7 @@ fn attach_form(base: &str, view: &View, elsewhere: &[(String, String)]) -> Marku
 					}
 				}
 				@for (volume, server) in elsewhere {
-					p class="ui-hint" role="note" {
+					p class="cn-help" role="note" {
 						strong { (volume) } " lives on " (server) " and " (view.app.name) " runs on " (view.app.server_name) ". Use a file volume, or move the app."
 					}
 				}

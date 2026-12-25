@@ -52,7 +52,7 @@
 .ui-check-state > svg { flex: none; inline-size: 1rem; block-size: 1rem; }
 .ui-upgrade-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-5); }
 .ui-upgrade-path > div { display: grid; gap: var(--s-1); }
-.ui-upgrade-path > .ui-field { width: auto; margin-inline-start: auto; }
+.ui-upgrade-path > .cn-input { width: auto; margin-inline-start: auto; }
 .ui-preflight { margin: 0; padding: 0; list-style: none; }
 .ui-preflight li { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: var(--s-2) var(--s-4); padding-block: var(--s-4); border-block-start: var(--bw) solid var(--border); font-size: var(--fs-sm); }
 .ui-preflight li > span:last-child { display: grid; gap: var(--s-1); }
@@ -64,5 +64,5 @@
 
 /* The restore panel of the backups page is the one thing being done, so it takes the orange
    edge the design gives it. */
-.ui-restore > .ui-card { border-color: var(--primary); scroll-margin-block-start: var(--s-7); }
+.ui-restore > .cn-card { border-color: var(--primary); scroll-margin-block-start: var(--s-7); }
 .ui-choice-later { cursor: not-allowed; border-style: dashed; }

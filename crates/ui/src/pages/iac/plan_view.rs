@@ -136,9 +136,9 @@ pub fn plan(p: &Plan) -> Markup {
 	html! {
 		div class="ui-iac" {
 			@if p.has_issues() {
-				div class="ui-banner" role="alert" {
+				div class="cn-notice cn-notice-danger" role="alert" {
 					(icon("circle-alert"))
-					div class="ui-banner-body" {
+					div class="cn-notice-text" {
 						b { (fmt::count(p.issues.len(), "thing to fix", "things to fix")) } " before this can be applied. Nothing has changed."
 						ul class="ui-iac-issues" {
 							@for i in &p.issues {
@@ -158,7 +158,7 @@ pub fn plan(p: &Plan) -> Markup {
 					span class=(Tone::Danger.badge_class()) { (p.summary.delete) " to delete" }
 				}
 				@if p.summary.unchanged > 0 {
-					span class="ui-hint" { (p.summary.unchanged) " unchanged" }
+					span class="cn-help" { (p.summary.unchanged) " unchanged" }
 				}
 			}
 			@if !p.changes.is_empty() {
@@ -169,7 +169,7 @@ pub fn plan(p: &Plan) -> Markup {
 			@if !p.extra.is_empty() {
 				section class="ui-iac-leftover" aria-label="Left alone" {
 					h3 class="ui-iac-sub" { "Left alone" }
-					p class="ui-hint" {
+					p class="cn-help" {
 						"These exist and the file does not say so. Prune is off, so applying keeps them."
 					}
 					ul class="ui-iac-extra" { @for e in &p.extra { (extra(e)) } }
@@ -231,7 +231,7 @@ pub fn report(r: &Report) -> Markup {
 			@if !r.not_run.is_empty() {
 				section aria-label="Not run" {
 					h3 class="ui-iac-sub" { "Not run" }
-					p class="ui-hint" { "The apply stopped before these. Fix the error and apply again: what is done is not done twice." }
+					p class="cn-help" { "The apply stopped before these. Fix the error and apply again: what is done is not done twice." }
 					ul class="ui-iac-extra" { @for d in &r.not_run { (done(d)) } }
 				}
 			}

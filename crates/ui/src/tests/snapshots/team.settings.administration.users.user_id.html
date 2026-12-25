@@ -6,23 +6,23 @@
 </div>
 </header>
 <div class="ui-settings-main">
-<nav aria-label="Administration" class="ui-tabs">
-<a href="/teams/1/settings/administration" class="ui-tab ui-tab-on" aria-current="page">Users</a>
-<a href="/teams/1/settings/administration/teams" class="ui-tab">Teams</a>
+<nav data-ui="link-tabs" aria-label="Administration" class="cn-tabs">
+<a href="/teams/1/settings/administration" aria-current="page" class="cn-tab">Users</a>
+<a href="/teams/1/settings/administration/teams" class="cn-tab">Teams</a>
 </nav>
 <div class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;code&quot;:&quot;&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;password&quot;:&quot;&quot;}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">alice</h2>
-<p class="ui-card-sub">alice@example.com</p>
+<h2 class="cn-card-title">alice</h2>
+<p class="cn-card-text">alice@example.com</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="grid grid-cols-2 gap-2 text-sm">
 <dt>Status</dt>
 <dd>
-<span class="ui-tag ui-tag-progress">Administrator</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Administrator</span>
 </dd>
 <dt>Created</dt>
 <dd>DATE</dd>
@@ -33,17 +33,17 @@
 </dl>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Teams</h2>
-<p class="ui-card-sub">Where this person is a member, and as what.</p>
+<h2 class="cn-card-title">Teams</h2>
+<p class="cn-card-text">Where this person is a member, and as what.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="admin-user-teams-caption" id="admin-user-teams">
-<table class="ui-table">
-<caption id="admin-user-teams-caption" class="ui-visually-hidden">Teams of this person</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="admin-user-teams" role="region" aria-label="Teams of this person" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Teams of this person</caption>
 <thead>
 <tr>
 <th scope="col">Team</th>
@@ -68,7 +68,7 @@
 </div>
 </div>
 </div>
-<p class="ui-hint">This is the administrator. To suspend or delete this account, hand the role to someone else first.</p>
+<p class="cn-help">This is the administrator. To suspend or delete this account, hand the role to someone else first.</p>
 </div>
 </div>
 </main>
@@ -79,17 +79,17 @@
 <h1 id="nf-t">This page isn’t here</h1>
 <p class="ui-lede ui-nf-path">Nothing matches <code>/teams/1/settings/administration/users/1</code>. It may have been deleted or renamed, or it belongs to another team.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>

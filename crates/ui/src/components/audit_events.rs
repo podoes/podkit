@@ -132,7 +132,7 @@ pub fn activity_card(team: TeamId, events: &[Event], all: &str) -> Markup {
 				))
 			} @else {
 				(audit_table("activity", "Activity", team, events))
-				p class="ui-hint" { a href=(all) class="ui-link" { "See the whole audit log" } }
+				p class="cn-help" { a href=(all) class="ui-link" { "See the whole audit log" } }
 			}
 		}))
 	})

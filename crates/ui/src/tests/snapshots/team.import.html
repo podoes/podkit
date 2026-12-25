@@ -1,43 +1,45 @@
 <main id="main" tabindex="-1" class="ui-page">
 <div class="ui-page-body" data-signals="{&quot;_applying&quot;:false,&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;iac_deploy&quot;:false,&quot;iac_file&quot;:[],&quot;iac_prune&quot;:false,&quot;iac_secrets&quot;:[]}">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>Import projects</h1>
-<p class="ui-lede">Make new projects from a podkit.toml. A project whose slug already exists is not touched: open it and apply the file there.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">Import projects</h1>
+<p class="cn-page-text">Make new projects from a podkit.toml. A project whose slug already exists is not touched: open it and apply the file there.</p>
+</div>
 </div>
 </header>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Plan an import</h2>
-<p class="ui-card-sub">Nothing is made until you import.</p>
+<h2 class="cn-card-title">Plan an import</h2>
+<p class="cn-card-text">Nothing is made until you import.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form id="iac-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/import/plan')" data-indicator:_busy>
-<label class="ui-label" for="iac-file">File<input id="iac-file" name="file" class="ui-field" type="file" required accept=".toml,application/toml,text/plain" aria-describedby="iac-file-help" data-bind:iac_file>
-<span id="iac-file-help" class="ui-hint">A podkit.toml, for instance one you exported and edited.</span>
+<label class="cn-field cn-label" for="iac-file">File<input id="iac-file" name="file" class="cn-input" type="file" required accept=".toml,application/toml,text/plain" aria-describedby="iac-file-help" data-bind:iac_file>
+<span id="iac-file-help" class="cn-help">A podkit.toml, for instance one you exported and edited.</span>
 </label>
-<label class="ui-label" for="iac-secrets">Secrets file (optional)<input id="iac-secrets" name="secrets" class="ui-field" type="file" accept=".toml,application/toml,text/plain" aria-describedby="iac-secrets-help" data-bind:iac_secrets>
-<span id="iac-secrets-help" class="ui-hint">A flat TOML table of NAME = &quot;value&quot; for the ${secret:NAME} placeholders. It is read once and never stored.</span>
+<label class="cn-field cn-label" for="iac-secrets">Secrets file (optional)<input id="iac-secrets" name="secrets" class="cn-input" type="file" accept=".toml,application/toml,text/plain" aria-describedby="iac-secrets-help" data-bind:iac_secrets>
+<span id="iac-secrets-help" class="cn-help">A flat TOML table of NAME = &quot;value&quot; for the ${secret:NAME} placeholders. It is read once and never stored.</span>
 </label>
 <fieldset class="ui-iac-options">
 <legend>Options</legend>
 <div class="ui-check">
-<input id="iac-prune" name="prune" type="checkbox" class="ui-checkbox" aria-describedby="iac-prune-help" data-bind:iac_prune>
+<input id="iac-prune" name="prune" type="checkbox" class="cn-checkbox" aria-describedby="iac-prune-help" data-bind:iac_prune>
 <label for="iac-prune" class="cursor-pointer">Prune</label>
 </div>
-<p id="iac-prune-help" class="ui-hint pl-6">Not used for new projects. An import still removes the empty production environment a new project starts with, if the file has none.</p>
+<p id="iac-prune-help" class="cn-help pl-6">Not used for new projects. An import still removes the empty production environment a new project starts with, if the file has none.</p>
 <div class="ui-check">
-<input id="iac-deploy" name="deploy" type="checkbox" class="ui-checkbox" aria-describedby="iac-deploy-help" data-bind:iac_deploy>
+<input id="iac-deploy" name="deploy" type="checkbox" class="cn-checkbox" aria-describedby="iac-deploy-help" data-bind:iac_deploy>
 <label for="iac-deploy" class="cursor-pointer">Deploy after applying</label>
 </div>
-<p id="iac-deploy-help" class="ui-hint pl-6">Queue a deploy of every application and stack the apply creates or changes.</p>
+<p id="iac-deploy-help" class="cn-help pl-6">Queue a deploy of every application and stack the apply creates or changes.</p>
 </fieldset>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end">
-<button type="submit" class="ui-button ui-button-default" data-busy-label="Planning…" data-attr:disabled="$_busy">
+<button type="submit" class="cn-button cn-button-primary" data-busy-label="Planning…" data-attr:disabled="$_busy">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="upload">
 <use href="/static/icons.svg?v=HASH#upload">
 </use>
@@ -48,37 +50,49 @@
 </div>
 <div id="iac-result" aria-live="polite">
 </div>
-<dialog id="iac-apply" class="ui-dialog" closedby="any" aria-labelledby="iac-apply-title" aria-describedby="iac-apply-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="iac-apply" closedby="any" aria-labelledby="iac-apply-title" aria-describedby="iac-apply-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="iac-apply-title" class="ui-dialog-title">Apply this file to this team?</h2>
-<p id="iac-apply-description" class="ui-dialog-desc">The file is planned again against what exists now, then applied. A change that fails stops the rest.</p>
+<h2 id="iac-apply-title" class="cn-dialog-title">Apply this file to this team?</h2>
+<p id="iac-apply-description" class="cn-dialog-text">The file is planned again against what exists now, then applied. A change that fails stops the rest.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="iac-apply" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p class="text-sm">Changes go through the same checks as the pages do, so anything you may not do is refused before it starts.</p>
 <p class="text-sm text-destructive" data-show="$iac_prune" style="display: none">Prune is on: what the file leaves out is deleted.</p>
 <p class="text-sm" data-show="$iac_deploy" style="display: none">Deploy is on: applications and stacks that change are deployed.</p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Not yet</button>
+<button class="cn-button cn-button-secondary" autofocus>Not yet</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/import/apply')" data-busy-label="Applying…" data-indicator:_applying data-attr:disabled="$_applying">Apply</button>
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/import/apply')" data-busy-label="Applying…" data-indicator:_applying data-attr:disabled="$_applying">Apply</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="iac-apply-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="iac-apply-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>
 <!-- viewer: 403 -->
@@ -88,17 +102,17 @@
 <h1 id="nf-t">You don’t have access to this</h1>
 <p class="ui-lede ui-nf-path">You don't have permission to do that.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>
@@ -112,44 +126,46 @@
 <!-- empty team: 200 -->
 <main id="main" tabindex="-1" class="ui-page">
 <div class="ui-page-body" data-signals="{&quot;_applying&quot;:false,&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;iac_deploy&quot;:false,&quot;iac_file&quot;:[],&quot;iac_prune&quot;:false,&quot;iac_secrets&quot;:[]}">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>Import projects</h1>
-<p class="ui-lede">Make new projects from a podkit.toml. A project whose slug already exists is not touched: open it and apply the file there.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">Import projects</h1>
+<p class="cn-page-text">Make new projects from a podkit.toml. A project whose slug already exists is not touched: open it and apply the file there.</p>
+</div>
 </div>
 </header>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Plan an import</h2>
-<p class="ui-card-sub">Nothing is made until you import.</p>
+<h2 class="cn-card-title">Plan an import</h2>
+<p class="cn-card-text">Nothing is made until you import.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form id="iac-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/import/plan')" data-indicator:_busy>
-<label class="ui-label" for="iac-file">File<input id="iac-file" name="file" class="ui-field" type="file" required accept=".toml,application/toml,text/plain" aria-describedby="iac-file-help" data-bind:iac_file>
-<span id="iac-file-help" class="ui-hint">A podkit.toml, for instance one you exported and edited.</span>
+<label class="cn-field cn-label" for="iac-file">File<input id="iac-file" name="file" class="cn-input" type="file" required accept=".toml,application/toml,text/plain" aria-describedby="iac-file-help" data-bind:iac_file>
+<span id="iac-file-help" class="cn-help">A podkit.toml, for instance one you exported and edited.</span>
 </label>
-<label class="ui-label" for="iac-secrets">Secrets file (optional)<input id="iac-secrets" name="secrets" class="ui-field" type="file" accept=".toml,application/toml,text/plain" aria-describedby="iac-secrets-help" data-bind:iac_secrets>
-<span id="iac-secrets-help" class="ui-hint">A flat TOML table of NAME = &quot;value&quot; for the ${secret:NAME} placeholders. It is read once and never stored.</span>
+<label class="cn-field cn-label" for="iac-secrets">Secrets file (optional)<input id="iac-secrets" name="secrets" class="cn-input" type="file" accept=".toml,application/toml,text/plain" aria-describedby="iac-secrets-help" data-bind:iac_secrets>
+<span id="iac-secrets-help" class="cn-help">A flat TOML table of NAME = &quot;value&quot; for the ${secret:NAME} placeholders. It is read once and never stored.</span>
 </label>
 <fieldset class="ui-iac-options">
 <legend>Options</legend>
 <div class="ui-check">
-<input id="iac-prune" name="prune" type="checkbox" class="ui-checkbox" aria-describedby="iac-prune-help" data-bind:iac_prune>
+<input id="iac-prune" name="prune" type="checkbox" class="cn-checkbox" aria-describedby="iac-prune-help" data-bind:iac_prune>
 <label for="iac-prune" class="cursor-pointer">Prune</label>
 </div>
-<p id="iac-prune-help" class="ui-hint pl-6">Not used for new projects. An import still removes the empty production environment a new project starts with, if the file has none.</p>
+<p id="iac-prune-help" class="cn-help pl-6">Not used for new projects. An import still removes the empty production environment a new project starts with, if the file has none.</p>
 <div class="ui-check">
-<input id="iac-deploy" name="deploy" type="checkbox" class="ui-checkbox" aria-describedby="iac-deploy-help" data-bind:iac_deploy>
+<input id="iac-deploy" name="deploy" type="checkbox" class="cn-checkbox" aria-describedby="iac-deploy-help" data-bind:iac_deploy>
 <label for="iac-deploy" class="cursor-pointer">Deploy after applying</label>
 </div>
-<p id="iac-deploy-help" class="ui-hint pl-6">Queue a deploy of every application and stack the apply creates or changes.</p>
+<p id="iac-deploy-help" class="cn-help pl-6">Queue a deploy of every application and stack the apply creates or changes.</p>
 </fieldset>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end">
-<button type="submit" class="ui-button ui-button-default" data-busy-label="Planning…" data-attr:disabled="$_busy">
+<button type="submit" class="cn-button cn-button-primary" data-busy-label="Planning…" data-attr:disabled="$_busy">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="upload">
 <use href="/static/icons.svg?v=HASH#upload">
 </use>
@@ -160,36 +176,48 @@
 </div>
 <div id="iac-result" aria-live="polite">
 </div>
-<dialog id="iac-apply" class="ui-dialog" closedby="any" aria-labelledby="iac-apply-title" aria-describedby="iac-apply-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="iac-apply" closedby="any" aria-labelledby="iac-apply-title" aria-describedby="iac-apply-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="iac-apply-title" class="ui-dialog-title">Apply this file to this team?</h2>
-<p id="iac-apply-description" class="ui-dialog-desc">The file is planned again against what exists now, then applied. A change that fails stops the rest.</p>
+<h2 id="iac-apply-title" class="cn-dialog-title">Apply this file to this team?</h2>
+<p id="iac-apply-description" class="cn-dialog-text">The file is planned again against what exists now, then applied. A change that fails stops the rest.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="iac-apply" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p class="text-sm">Changes go through the same checks as the pages do, so anything you may not do is refused before it starts.</p>
 <p class="text-sm text-destructive" data-show="$iac_prune" style="display: none">Prune is on: what the file leaves out is deleted.</p>
 <p class="text-sm" data-show="$iac_deploy" style="display: none">Deploy is on: applications and stacks that change are deployed.</p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Not yet</button>
+<button class="cn-button cn-button-secondary" autofocus>Not yet</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/4/import/apply')" data-busy-label="Applying…" data-indicator:_applying data-attr:disabled="$_applying">Apply</button>
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/4/import/apply')" data-busy-label="Applying…" data-indicator:_applying data-attr:disabled="$_applying">Apply</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="iac-apply-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="iac-apply-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>

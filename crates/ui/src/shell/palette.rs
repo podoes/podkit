@@ -18,7 +18,7 @@ pub fn dialog(ctx: &TeamCtx) -> Markup {
 		ctx.team.id
 	);
 	html! {
-		dialog id="palette" class="ui-dialog ui-palette" closedby="any" aria-label="Search" {
+		dialog id="palette" class="cn-dialog ui-palette" closedby="any" aria-label="Search" {
 			div class="ui-palette-bar" {
 				(icon("search"))
 				input type="text" role="combobox" autofocus data-palette-input

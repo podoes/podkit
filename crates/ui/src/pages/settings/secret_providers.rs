@@ -207,7 +207,7 @@ fn assignments(places: &Places) -> Markup {
 	let check = |key: String, label: &str, id: String| {
 		html! {
 			div class="ui-check-row" {
-				input id=(id) type="checkbox" class="ui-checkbox" data-bind={ "used." (key) };
+				input id=(id) type="checkbox" class="cn-checkbox" data-bind={ "used." (key) };
 				label for=(id) { (label) }
 			}
 		}
@@ -215,7 +215,7 @@ fn assignments(places: &Places) -> Markup {
 	html! {
 		fieldset class="flex flex-col gap-2" {
 			legend class="text-sm font-medium" { "Where it may be used" }
-			p class="ui-hint" { "A provider with nothing ticked here is usable nowhere." }
+			p class="cn-help" { "A provider with nothing ticked here is usable nowhere." }
 			@if places.is_empty() { p class="text-sm text-muted-foreground" { "The team has no project yet." } }
 			@for (project, name, environments) in places {
 				(check(format!("p{project}"), &format!("{name}: every environment"), format!("use-p{project}")))
@@ -246,7 +246,7 @@ fn form(team: TeamId, places: &Places, edit: Option<&View>) -> Markup {
 					"Name"
 					input class=(INPUT) type="text" required maxlength="60" pattern="[A-Za-z0-9_-]+"
 						placeholder="vault" autocomplete="off" "data-bind:name";
-					span class="ui-hint" { "References are written with it: letters, digits, _ and -." }
+					span class="cn-help" { "References are written with it: letters, digits, _ and -." }
 				}
 				(radio_cards("Kind", &html! {
 					(radio_card("kind", "vault", "Vault", Some("KV v2, AppRole or token."), false, Some("kind")))
@@ -257,7 +257,7 @@ fn form(team: TeamId, places: &Places, edit: Option<&View>) -> Markup {
 					"Address"
 					input class={ (INPUT) " font-mono" } type="url" autocomplete="off" spellcheck="false"
 						placeholder="https://vault.lan:8200" "data-bind:url";
-					span class="ui-hint" "data-show"="$kind == 'infisical'" style="display: none" { "Empty for Infisical Cloud." }
+					span class="cn-help" "data-show"="$kind == 'infisical'" style="display: none" { "Empty for Infisical Cloud." }
 				}
 				div class="flex flex-col gap-4" "data-show"="$kind != 'infisical'" {
 					label class=(LABEL) {
@@ -288,7 +288,7 @@ fn form(team: TeamId, places: &Places, edit: Option<&View>) -> Markup {
 					span "data-text"="$kind == 'infisical' ? 'Client secret' : $auth == 'approle' ? 'Secret ID' : 'Token'" { "Secret ID" }
 					input class={ (INPUT) " font-mono" } type="password" autocomplete="new-password" spellcheck="false" "data-bind:credential";
 					@if edit.is_some() {
-						span class="ui-hint" { "Leave empty to keep the stored one. It is removed when the address or the way to sign in changes." }
+						span class="cn-help" { "Leave empty to keep the stored one. It is removed when the address or the way to sign in changes." }
 					}
 				}
 				(assignments(places))
@@ -341,7 +341,7 @@ fn how_to_use() -> Markup {
 		(card_content(&html! {
 			p class="text-sm text-muted-foreground" { "In any variable:" }
 			(code_block("secret references", "${{secret.vault.payments/stripe:key}}\n${{secret.infisical.SMTP_PASSWORD}}"))
-			p class="ui-hint" {
+			p class="cn-help" {
 				"Vault and OpenBao: path:field, or path:field@3 for one version. Infisical: NAME or folder/NAME. A secret is fetched at deploy. If it changes later, the app's Variables tab says the deployed value is out of date."
 			}
 		}))
@@ -405,7 +405,7 @@ async fn page(
 						None,
 					))
 				} @else {
-					div class="ui-card-b" {
+					div class="cn-card-body" {
 						(table(
 							"secret-table",
 							"Secret providers",

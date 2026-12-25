@@ -6,35 +6,31 @@
 <p class="ui-lede">HTTP, TCP and keyword checks, asked by podkit. Application domains are checked by themselves.</p>
 </div>
 <div class="ui-page-actions">
-<a href="/status/alice" class="ui-button ui-button-outline">
+<a href="/status/alice" class="cn-button cn-button-secondary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
 <use href="/static/icons.svg?v=HASH#globe">
 </use>
 </svg>Status page</a>
-<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="new-check-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-check-dialog').showModal()">
+<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="new-check-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-check-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
 <use href="/static/icons.svg?v=HASH#plus">
 </use>
 </svg>New check</button>
 </div>
 </header>
-<nav aria-label="Monitoring sections" class="ui-tabs">
-<a href="/teams/1/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/uptime" class="ui-tab ui-tab-on" aria-current="page">Uptime</a>
-<a href="/teams/1/cron" class="ui-tab">Scheduled jobs</a>
+<nav data-ui="link-tabs" aria-label="Monitoring sections" class="cn-tabs">
+<a href="/teams/1/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/uptime" aria-current="page" class="cn-tab">Uptime</a>
+<a href="/teams/1/cron" class="cn-tab">Scheduled jobs</a>
 </nav>
 <ul class="ui-up-list">
-<li class="ui-card ui-up" data-down>
+<li class="cn-card cn-card-flush ui-up" data-down>
 <div class="ui-up-head">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Down</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Down</span>
 <div class="ui-up-id">
 <h2 class="ui-up-name">
 <a href="/teams/1/uptime/2">smtp</a>
-<span class="ui-tag ui-tag-neutral">Paused</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Paused</span>
 </h2>
 <p class="ui-up-sub">TCP <span class="ui-mono">mail.example.com:25</span> · every 60 s · checked <time datetime="DATE" title="DATE">WHEN</time>
 </p>
@@ -234,17 +230,13 @@
 </li>
 </ol>
 </li>
-<li class="ui-card ui-up">
+<li class="cn-card cn-card-flush ui-up">
 <div class="ui-up-head">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Up</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Up</span>
 <div class="ui-up-id">
 <h2 class="ui-up-name">
 <a href="/teams/1/uptime/1">storefront</a>
-<span class="ui-tag ui-tag-neutral">On the status page</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">On the status page</span>
 </h2>
 <p class="ui-up-sub">
 <span class="ui-mono">https://shop.example.com</span> · 200 expected · every 60 s · checked <time datetime="DATE" title="DATE">WHEN</time>
@@ -446,16 +438,16 @@
 </li>
 </ul>
 <div class="ui-up-cols">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Incidents</h2>
+<h2 class="cn-card-title">Incidents</h2>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="uptime-incidents-caption" id="uptime-incidents">
-<table class="ui-table">
-<caption id="uptime-incidents-caption" class="ui-visually-hidden">Incidents</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="uptime-incidents" role="region" aria-label="Incidents" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Incidents</caption>
 <thead>
 <tr>
 <th scope="col">Status</th>
@@ -467,15 +459,11 @@
 <tbody>
 <tr>
 <th scope="row">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Down</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Down</span>
 </th>
 <td data-label="Incident">
 <a class="ui-link" href="/teams/1/uptime/2">smtp</a>
-<p class="ui-hint">Down <time datetime="DATE" title="DATE">WHEN</time>
+<p class="cn-help">Down <time datetime="DATE" title="DATE">WHEN</time>
 </p>
 </td>
 <td data-label="Cause">connection refused</td>
@@ -488,16 +476,16 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Alerts go to</h2>
+<h2 class="cn-card-title">Alerts go to</h2>
 </div>
 <div class="ui-card-action">
-<a href="/teams/1/settings/notifications" class="ui-button ui-button-outline ui-button-sm">Notifications</a>
+<a href="/teams/1/settings/notifications" class="cn-button cn-button-secondary cn-button-sm">Notifications</a>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ul class="ui-up-alerts">
 <li>
 <div>
@@ -511,140 +499,164 @@
 </div>
 </div>
 <div id="status-page">
-<div class="ui-card">
+<div class="cn-card cn-card-flush" data-ui="card">
 <form id="uptime-status" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/status')">
-<div class="ui-card-h">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Status page</h2>
-<p class="ui-card-sub">A light public page for the checks you pick, with no address in it. Anyone with the link can read it.</p>
+<h2 class="cn-card-title">Status page</h2>
+<p class="cn-card-text">A light public page for the checks you pick, with no address in it. Anyone with the link can read it.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="ui-check">
-<input id="status-publish" type="checkbox" class="ui-checkbox" data-bind:publish>
+<input id="status-publish" type="checkbox" class="cn-checkbox" data-bind:publish>
 <label for="status-publish" class="cursor-pointer">Publish the status page</label>
 </div>
 <p class="text-sm">Live at <a href="/status/alice" class="ui-mono">/status/alice</a>
 </p>
-<label class="ui-label">Title<input class="ui-field" type="text" maxlength="60" autocomplete="off" placeholder="The team's name" data-bind:title>
+<label class="cn-field cn-label">Title<input class="cn-input" type="text" maxlength="60" autocomplete="off" placeholder="The team's name" data-bind:title>
 </label>
 <div class="ui-check">
-<input id="status-auto" type="checkbox" class="ui-checkbox" data-bind:auto_checks>
+<input id="status-auto" type="checkbox" class="cn-checkbox" data-bind:auto_checks>
 <label for="status-auto" class="cursor-pointer">Make a check for every application domain</label>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial_status: ''}" data-effect="$_initial_status === '' &amp;&amp; ($_initial_status = {publish: $publish, title: $title, auto_checks: $auto_checks})" data-attr:data-dirty="$_initial_status !== '' &amp;&amp; ($publish !== $_initial_status.publish || $title !== $_initial_status.title || $auto_checks !== $_initial_status.auto_checks)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_status === '' ? 0 : [$publish !== $_initial_status.publish, $title !== $_initial_status.title, $auto_checks !== $_initial_status.auto_checks].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_status_error" data-text="$_status_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$publish, $title, $auto_checks]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_status_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_status_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$publish = $_initial_status.publish; $title = $_initial_status.title; $auto_checks = $_initial_status.auto_checks; $_status_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_status_busy" data-attr:disabled="$_status_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$publish, $title, $auto_checks] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_status_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_status_busy" data-attr:disabled="$_status_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
 </div>
-<dialog id="new-check-dialog" class="ui-dialog" closedby="any" aria-labelledby="new-check-dialog-title" aria-describedby="new-check-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="new-check-dialog" closedby="any" aria-labelledby="new-check-dialog-title" aria-describedby="new-check-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="new-check-dialog-title" class="ui-dialog-title">Add a check</h2>
-<p id="new-check-dialog-description" class="ui-dialog-desc">podkit asks from the control plane every interval and tells you when the answer changes.</p>
+<h2 id="new-check-dialog-title" class="cn-dialog-title">Add a check</h2>
+<p id="new-check-dialog-description" class="cn-dialog-text">podkit asks from the control plane every interval and tells you when the answer changes.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="new-check-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <form id="uptime-add" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime')" data-indicator:_busy>
 <div class="ui-pair">
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" data-bind:name>
+<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" data-bind:name>
 </label>
-<label class="ui-label">Type<select class="ui-field ui-select" data-bind:kind>
+<label class="cn-field cn-label">Type<select class="cn-input" data-bind:kind>
 <option value="http" selected>HTTP(S) request</option>
 <option value="tcp">TCP connection</option>
 </select>
 </label>
 </div>
 <div class="flex flex-col gap-4" data-show="$kind == 'http'" style="">
-<label class="ui-label">URL<input class="ui-field" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" placeholder="https://example.com/health" data-bind:url>
-<span class="ui-hint">Do not put a password or token in the address: it is shown to everyone on the team.</span>
+<label class="cn-field cn-label">URL<input class="cn-input" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" placeholder="https://example.com/health" data-bind:url>
+<span class="cn-help">Do not put a password or token in the address: it is shown to everyone on the team.</span>
 </label>
 <div class="ui-pair">
-<label class="ui-label">Method<select class="ui-field ui-select" data-bind:method>
+<label class="cn-field cn-label">Method<select class="cn-input" data-bind:method>
 <option value="GET">GET</option>
 <option value="HEAD">HEAD</option>
 </select>
 </label>
-<label class="ui-label">Expected status<input class="ui-field" type="number" min="0" max="599" data-bind:expected_status>
-<span class="ui-hint">0 accepts anything below 400.</span>
+<label class="cn-field cn-label">Expected status<input class="cn-input" type="number" min="0" max="599" data-bind:expected_status>
+<span class="cn-help">0 accepts anything below 400.</span>
 </label>
 </div>
 <div class="ui-pair">
-<label class="ui-label">Keyword (optional)<input class="ui-field" type="text" maxlength="200" autocomplete="off" data-bind:keyword>
-<span class="ui-hint">The answer must contain it. Needs GET.</span>
+<label class="cn-field cn-label">Keyword (optional)<input class="cn-input" type="text" maxlength="200" autocomplete="off" data-bind:keyword>
+<span class="cn-help">The answer must contain it. Needs GET.</span>
 </label>
-<label class="ui-label">Warn before the certificate expires (days)<input class="ui-field" type="number" min="0" max="90" data-bind:tls_warn_days>
-<span class="ui-hint">HTTPS only. 0 turns the warning off.</span>
+<label class="cn-field cn-label">Warn before the certificate expires (days)<input class="cn-input" type="number" min="0" max="90" data-bind:tls_warn_days>
+<span class="cn-help">HTTPS only. 0 turns the warning off.</span>
 </label>
 </div>
 <div class="flex flex-col gap-1">
 <div class="ui-check">
-<input id="chk-skip-tls" type="checkbox" class="ui-checkbox" aria-describedby="skip-tls-hint" data-bind:tls_skip_verify>
+<input id="chk-skip-tls" type="checkbox" class="cn-checkbox" aria-describedby="skip-tls-hint" data-bind:tls_skip_verify>
 <label for="chk-skip-tls" class="cursor-pointer">Skip TLS verification</label>
 </div>
-<span id="skip-tls-hint" class="ui-hint">For a service with a self-signed certificate on your own network. The check then trusts any certificate, so it cannot tell you the site was swapped. HTTPS only.</span>
+<span id="skip-tls-hint" class="cn-help">For a service with a self-signed certificate on your own network. The check then trusts any certificate, so it cannot tell you the site was swapped. HTTPS only.</span>
 </div>
 </div>
 <div class="ui-pair" data-show="$kind == 'tcp'" style="display: none">
-<label class="ui-label">Host<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:host>
+<label class="cn-field cn-label">Host<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:host>
 </label>
-<label class="ui-label">Port<input class="ui-field" type="number" min="1" max="65535" data-bind:port>
+<label class="cn-field cn-label">Port<input class="cn-input" type="number" min="1" max="65535" data-bind:port>
 </label>
 </div>
 <div class="ui-pair">
-<label class="ui-label">Check every (seconds)<input class="ui-field" type="number" min="30" max="86400" required data-bind:interval_secs>
-<span class="ui-hint">30 at the least.</span>
+<label class="cn-field cn-label">Check every (seconds)<input class="cn-input" type="number" min="30" max="86400" required data-bind:interval_secs>
+<span class="cn-help">30 at the least.</span>
 </label>
-<label class="ui-label">Give up after (seconds)<input class="ui-field" type="number" min="1" max="60" required data-bind:timeout_secs>
+<label class="cn-field cn-label">Give up after (seconds)<input class="cn-input" type="number" min="1" max="60" required data-bind:timeout_secs>
 </label>
 </div>
 <div class="ui-check">
-<input id="chk-enabled" type="checkbox" class="ui-checkbox" data-bind:enabled>
+<input id="chk-enabled" type="checkbox" class="cn-checkbox" data-bind:enabled>
 <label for="chk-enabled" class="cursor-pointer">Run this check</label>
 </div>
 <fieldset class="flex flex-col gap-3">
 <legend class="text-sm font-medium">Public status page</legend>
 <div class="ui-check">
-<input id="chk-visible" type="checkbox" class="ui-checkbox" data-bind:status_visible>
+<input id="chk-visible" type="checkbox" class="cn-checkbox" data-bind:status_visible>
 <label for="chk-visible" class="cursor-pointer">Show this check on the status page</label>
 </div>
-<label class="ui-label">Name on the status page<input class="ui-field" type="text" maxlength="60" autocomplete="off" placeholder="Same as the name" data-bind:status_name>
-<span class="ui-hint">The page shows this name, the state and the uptime, never the address.</span>
+<label class="cn-field cn-label">Name on the status page<input class="cn-input" type="text" maxlength="60" autocomplete="off" placeholder="Same as the name" data-bind:status_name>
+<span class="cn-help">The page shows this name, the state and the uptime, never the address.</span>
 </label>
 </fieldset>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline">Cancel</button>
+<button class="cn-button cn-button-secondary">Cancel</button>
 </form>
-<button type="submit" form="uptime-add" class="ui-button ui-button-default" data-attr:disabled="$_busy">Add check</button>
+<button type="submit" form="uptime-add" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Add check</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="new-check-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="new-check-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>
 <!-- viewer: 200 -->
@@ -656,30 +668,26 @@
 <p class="ui-lede">HTTP, TCP and keyword checks, asked by podkit. Application domains are checked by themselves.</p>
 </div>
 <div class="ui-page-actions">
-<a href="/status/alice" class="ui-button ui-button-outline">
+<a href="/status/alice" class="cn-button cn-button-secondary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
 <use href="/static/icons.svg?v=HASH#globe">
 </use>
 </svg>Status page</a>
 </div>
 </header>
-<nav aria-label="Monitoring sections" class="ui-tabs">
-<a href="/teams/1/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/uptime" class="ui-tab ui-tab-on" aria-current="page">Uptime</a>
-<a href="/teams/1/cron" class="ui-tab">Scheduled jobs</a>
+<nav data-ui="link-tabs" aria-label="Monitoring sections" class="cn-tabs">
+<a href="/teams/1/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/uptime" aria-current="page" class="cn-tab">Uptime</a>
+<a href="/teams/1/cron" class="cn-tab">Scheduled jobs</a>
 </nav>
 <ul class="ui-up-list">
-<li class="ui-card ui-up" data-down>
+<li class="cn-card cn-card-flush ui-up" data-down>
 <div class="ui-up-head">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Down</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Down</span>
 <div class="ui-up-id">
 <h2 class="ui-up-name">
 <a href="/teams/1/uptime/2">smtp</a>
-<span class="ui-tag ui-tag-neutral">Paused</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Paused</span>
 </h2>
 <p class="ui-up-sub">TCP <span class="ui-mono">mail.example.com:25</span> · every 60 s · checked <time datetime="DATE" title="DATE">WHEN</time>
 </p>
@@ -879,17 +887,13 @@
 </li>
 </ol>
 </li>
-<li class="ui-card ui-up">
+<li class="cn-card cn-card-flush ui-up">
 <div class="ui-up-head">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Up</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Up</span>
 <div class="ui-up-id">
 <h2 class="ui-up-name">
 <a href="/teams/1/uptime/1">storefront</a>
-<span class="ui-tag ui-tag-neutral">On the status page</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">On the status page</span>
 </h2>
 <p class="ui-up-sub">
 <span class="ui-mono">https://shop.example.com</span> · 200 expected · every 60 s · checked <time datetime="DATE" title="DATE">WHEN</time>
@@ -1091,16 +1095,16 @@
 </li>
 </ul>
 <div class="ui-up-cols">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Incidents</h2>
+<h2 class="cn-card-title">Incidents</h2>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="uptime-incidents-caption" id="uptime-incidents">
-<table class="ui-table">
-<caption id="uptime-incidents-caption" class="ui-visually-hidden">Incidents</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="uptime-incidents" role="region" aria-label="Incidents" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Incidents</caption>
 <thead>
 <tr>
 <th scope="col">Status</th>
@@ -1112,15 +1116,11 @@
 <tbody>
 <tr>
 <th scope="row">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Down</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Down</span>
 </th>
 <td data-label="Incident">
 <a class="ui-link" href="/teams/1/uptime/2">smtp</a>
-<p class="ui-hint">Down <time datetime="DATE" title="DATE">WHEN</time>
+<p class="cn-help">Down <time datetime="DATE" title="DATE">WHEN</time>
 </p>
 </td>
 <td data-label="Cause">connection refused</td>
@@ -1133,16 +1133,16 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Alerts go to</h2>
+<h2 class="cn-card-title">Alerts go to</h2>
 </div>
 <div class="ui-card-action">
-<a href="/teams/1/settings/notifications" class="ui-button ui-button-outline ui-button-sm">Notifications</a>
+<a href="/teams/1/settings/notifications" class="cn-button cn-button-secondary cn-button-sm">Notifications</a>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ul class="ui-up-alerts">
 <li>
 <div>
@@ -1156,25 +1156,25 @@
 </div>
 </div>
 <div id="status-page">
-<div class="ui-card">
+<div class="cn-card cn-card-flush" data-ui="card">
 <form id="uptime-status" data-on:submit="evt.preventDefault(); @post('/teams/1/uptime/status')">
-<div class="ui-card-h">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Status page</h2>
-<p class="ui-card-sub">A light public page for the checks you pick, with no address in it. Anyone with the link can read it.</p>
+<h2 class="cn-card-title">Status page</h2>
+<p class="cn-card-text">A light public page for the checks you pick, with no address in it. Anyone with the link can read it.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="ui-check">
-<input id="status-publish" type="checkbox" class="ui-checkbox" disabled data-bind:publish>
+<input id="status-publish" type="checkbox" class="cn-checkbox" disabled data-bind:publish>
 <label for="status-publish" class="cursor-pointer">Publish the status page</label>
 </div>
 <p class="text-sm">Live at <a href="/status/alice" class="ui-mono">/status/alice</a>
 </p>
-<label class="ui-label">Title<input class="ui-field" type="text" maxlength="60" autocomplete="off" disabled placeholder="The team's name" data-bind:title>
+<label class="cn-field cn-label">Title<input class="cn-input" type="text" maxlength="60" autocomplete="off" disabled placeholder="The team's name" data-bind:title>
 </label>
 <div class="ui-check">
-<input id="status-auto" type="checkbox" class="ui-checkbox" disabled data-bind:auto_checks>
+<input id="status-auto" type="checkbox" class="cn-checkbox" disabled data-bind:auto_checks>
 <label for="status-auto" class="cursor-pointer">Make a check for every application domain</label>
 </div>
 </div>
@@ -1192,190 +1192,214 @@
 <p class="ui-lede">HTTP, TCP and keyword checks, asked by podkit. Application domains are checked by themselves.</p>
 </div>
 <div class="ui-page-actions">
-<a href="#status-page" class="ui-button ui-button-outline">
+<a href="#status-page" class="cn-button cn-button-secondary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
 <use href="/static/icons.svg?v=HASH#globe">
 </use>
 </svg>Status page</a>
-<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="new-check-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-check-dialog').showModal()">
+<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="new-check-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-check-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
 <use href="/static/icons.svg?v=HASH#plus">
 </use>
 </svg>New check</button>
 </div>
 </header>
-<nav aria-label="Monitoring sections" class="ui-tabs">
-<a href="/teams/4/logs" class="ui-tab">Logs</a>
-<a href="/teams/4/uptime" class="ui-tab ui-tab-on" aria-current="page">Uptime</a>
-<a href="/teams/4/cron" class="ui-tab">Scheduled jobs</a>
+<nav data-ui="link-tabs" aria-label="Monitoring sections" class="cn-tabs">
+<a href="/teams/4/logs" class="cn-tab">Logs</a>
+<a href="/teams/4/uptime" aria-current="page" class="cn-tab">Uptime</a>
+<a href="/teams/4/cron" class="cn-tab">Scheduled jobs</a>
 </nav>
-<div class="ui-empty">
-<div class="ui-empty-ic">
+<div data-ui="empty-state" class="cn-empty">
+<span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
 <use href="/static/icons.svg?v=HASH#globe">
 </use>
 </svg>
-</div>
-<h2 class="ui-empty-title">No checks yet.</h2>
-<p class="ui-empty-text">Press New check. A check is also made for each application domain once the application runs.</p>
+</span>
+<h2>No checks yet.</h2>
+<p>Press New check. A check is also made for each application domain once the application runs.</p>
 </div>
 <div class="ui-up-cols">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Incidents</h2>
+<h2 class="cn-card-title">Incidents</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="text-sm text-muted-foreground">No incidents. A check goes down after 3 failed runs in a row.</p>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Alerts go to</h2>
+<h2 class="cn-card-title">Alerts go to</h2>
 </div>
 <div class="ui-card-action">
-<a href="/teams/4/settings/notifications" class="ui-button ui-button-outline ui-button-sm">Notifications</a>
+<a href="/teams/4/settings/notifications" class="cn-button cn-button-secondary cn-button-sm">Notifications</a>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="text-sm text-muted-foreground">No channel yet. A check that goes down still shows in the bell.</p>
 </div>
 </div>
 </div>
 <div id="status-page">
-<div class="ui-card">
+<div class="cn-card cn-card-flush" data-ui="card">
 <form id="uptime-status" data-on:submit="evt.preventDefault(); @post('/teams/4/uptime/status')">
-<div class="ui-card-h">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Status page</h2>
-<p class="ui-card-sub">A light public page for the checks you pick, with no address in it. Anyone with the link can read it.</p>
+<h2 class="cn-card-title">Status page</h2>
+<p class="cn-card-text">A light public page for the checks you pick, with no address in it. Anyone with the link can read it.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="ui-check">
-<input id="status-publish" type="checkbox" class="ui-checkbox" data-bind:publish>
+<input id="status-publish" type="checkbox" class="cn-checkbox" data-bind:publish>
 <label for="status-publish" class="cursor-pointer">Publish the status page</label>
 </div>
-<label class="ui-label">Title<input class="ui-field" type="text" maxlength="60" autocomplete="off" placeholder="The team's name" data-bind:title>
+<label class="cn-field cn-label">Title<input class="cn-input" type="text" maxlength="60" autocomplete="off" placeholder="The team's name" data-bind:title>
 </label>
 <div class="ui-check">
-<input id="status-auto" type="checkbox" class="ui-checkbox" data-bind:auto_checks>
+<input id="status-auto" type="checkbox" class="cn-checkbox" data-bind:auto_checks>
 <label for="status-auto" class="cursor-pointer">Make a check for every application domain</label>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial_status: ''}" data-effect="$_initial_status === '' &amp;&amp; ($_initial_status = {publish: $publish, title: $title, auto_checks: $auto_checks})" data-attr:data-dirty="$_initial_status !== '' &amp;&amp; ($publish !== $_initial_status.publish || $title !== $_initial_status.title || $auto_checks !== $_initial_status.auto_checks)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_status === '' ? 0 : [$publish !== $_initial_status.publish, $title !== $_initial_status.title, $auto_checks !== $_initial_status.auto_checks].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_status_error" data-text="$_status_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$publish, $title, $auto_checks]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_status_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_status_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$publish = $_initial_status.publish; $title = $_initial_status.title; $auto_checks = $_initial_status.auto_checks; $_status_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_status_busy" data-attr:disabled="$_status_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$publish, $title, $auto_checks] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_status_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_status_busy" data-attr:disabled="$_status_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
 </div>
-<dialog id="new-check-dialog" class="ui-dialog" closedby="any" aria-labelledby="new-check-dialog-title" aria-describedby="new-check-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="new-check-dialog" closedby="any" aria-labelledby="new-check-dialog-title" aria-describedby="new-check-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="new-check-dialog-title" class="ui-dialog-title">Add a check</h2>
-<p id="new-check-dialog-description" class="ui-dialog-desc">podkit asks from the control plane every interval and tells you when the answer changes.</p>
+<h2 id="new-check-dialog-title" class="cn-dialog-title">Add a check</h2>
+<p id="new-check-dialog-description" class="cn-dialog-text">podkit asks from the control plane every interval and tells you when the answer changes.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="new-check-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <form id="uptime-add" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/uptime')" data-indicator:_busy>
 <div class="ui-pair">
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" data-bind:name>
+<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" data-bind:name>
 </label>
-<label class="ui-label">Type<select class="ui-field ui-select" data-bind:kind>
+<label class="cn-field cn-label">Type<select class="cn-input" data-bind:kind>
 <option value="http" selected>HTTP(S) request</option>
 <option value="tcp">TCP connection</option>
 </select>
 </label>
 </div>
 <div class="flex flex-col gap-4" data-show="$kind == 'http'" style="">
-<label class="ui-label">URL<input class="ui-field" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" placeholder="https://example.com/health" data-bind:url>
-<span class="ui-hint">Do not put a password or token in the address: it is shown to everyone on the team.</span>
+<label class="cn-field cn-label">URL<input class="cn-input" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url" placeholder="https://example.com/health" data-bind:url>
+<span class="cn-help">Do not put a password or token in the address: it is shown to everyone on the team.</span>
 </label>
 <div class="ui-pair">
-<label class="ui-label">Method<select class="ui-field ui-select" data-bind:method>
+<label class="cn-field cn-label">Method<select class="cn-input" data-bind:method>
 <option value="GET">GET</option>
 <option value="HEAD">HEAD</option>
 </select>
 </label>
-<label class="ui-label">Expected status<input class="ui-field" type="number" min="0" max="599" data-bind:expected_status>
-<span class="ui-hint">0 accepts anything below 400.</span>
+<label class="cn-field cn-label">Expected status<input class="cn-input" type="number" min="0" max="599" data-bind:expected_status>
+<span class="cn-help">0 accepts anything below 400.</span>
 </label>
 </div>
 <div class="ui-pair">
-<label class="ui-label">Keyword (optional)<input class="ui-field" type="text" maxlength="200" autocomplete="off" data-bind:keyword>
-<span class="ui-hint">The answer must contain it. Needs GET.</span>
+<label class="cn-field cn-label">Keyword (optional)<input class="cn-input" type="text" maxlength="200" autocomplete="off" data-bind:keyword>
+<span class="cn-help">The answer must contain it. Needs GET.</span>
 </label>
-<label class="ui-label">Warn before the certificate expires (days)<input class="ui-field" type="number" min="0" max="90" data-bind:tls_warn_days>
-<span class="ui-hint">HTTPS only. 0 turns the warning off.</span>
+<label class="cn-field cn-label">Warn before the certificate expires (days)<input class="cn-input" type="number" min="0" max="90" data-bind:tls_warn_days>
+<span class="cn-help">HTTPS only. 0 turns the warning off.</span>
 </label>
 </div>
 <div class="flex flex-col gap-1">
 <div class="ui-check">
-<input id="chk-skip-tls" type="checkbox" class="ui-checkbox" aria-describedby="skip-tls-hint" data-bind:tls_skip_verify>
+<input id="chk-skip-tls" type="checkbox" class="cn-checkbox" aria-describedby="skip-tls-hint" data-bind:tls_skip_verify>
 <label for="chk-skip-tls" class="cursor-pointer">Skip TLS verification</label>
 </div>
-<span id="skip-tls-hint" class="ui-hint">For a service with a self-signed certificate on your own network. The check then trusts any certificate, so it cannot tell you the site was swapped. HTTPS only.</span>
+<span id="skip-tls-hint" class="cn-help">For a service with a self-signed certificate on your own network. The check then trusts any certificate, so it cannot tell you the site was swapped. HTTPS only.</span>
 </div>
 </div>
 <div class="ui-pair" data-show="$kind == 'tcp'" style="display: none">
-<label class="ui-label">Host<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:host>
+<label class="cn-field cn-label">Host<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" data-bind:host>
 </label>
-<label class="ui-label">Port<input class="ui-field" type="number" min="1" max="65535" data-bind:port>
+<label class="cn-field cn-label">Port<input class="cn-input" type="number" min="1" max="65535" data-bind:port>
 </label>
 </div>
 <div class="ui-pair">
-<label class="ui-label">Check every (seconds)<input class="ui-field" type="number" min="30" max="86400" required data-bind:interval_secs>
-<span class="ui-hint">30 at the least.</span>
+<label class="cn-field cn-label">Check every (seconds)<input class="cn-input" type="number" min="30" max="86400" required data-bind:interval_secs>
+<span class="cn-help">30 at the least.</span>
 </label>
-<label class="ui-label">Give up after (seconds)<input class="ui-field" type="number" min="1" max="60" required data-bind:timeout_secs>
+<label class="cn-field cn-label">Give up after (seconds)<input class="cn-input" type="number" min="1" max="60" required data-bind:timeout_secs>
 </label>
 </div>
 <div class="ui-check">
-<input id="chk-enabled" type="checkbox" class="ui-checkbox" data-bind:enabled>
+<input id="chk-enabled" type="checkbox" class="cn-checkbox" data-bind:enabled>
 <label for="chk-enabled" class="cursor-pointer">Run this check</label>
 </div>
 <fieldset class="flex flex-col gap-3">
 <legend class="text-sm font-medium">Public status page</legend>
 <div class="ui-check">
-<input id="chk-visible" type="checkbox" class="ui-checkbox" data-bind:status_visible>
+<input id="chk-visible" type="checkbox" class="cn-checkbox" data-bind:status_visible>
 <label for="chk-visible" class="cursor-pointer">Show this check on the status page</label>
 </div>
-<label class="ui-label">Name on the status page<input class="ui-field" type="text" maxlength="60" autocomplete="off" placeholder="Same as the name" data-bind:status_name>
-<span class="ui-hint">The page shows this name, the state and the uptime, never the address.</span>
+<label class="cn-field cn-label">Name on the status page<input class="cn-input" type="text" maxlength="60" autocomplete="off" placeholder="Same as the name" data-bind:status_name>
+<span class="cn-help">The page shows this name, the state and the uptime, never the address.</span>
 </label>
 </fieldset>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline">Cancel</button>
+<button class="cn-button cn-button-secondary">Cancel</button>
 </form>
-<button type="submit" form="uptime-add" class="ui-button ui-button-default" data-attr:disabled="$_busy">Add check</button>
+<button type="submit" form="uptime-add" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Add check</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="new-check-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="new-check-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>

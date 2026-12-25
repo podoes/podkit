@@ -6,28 +6,28 @@
 <p class="ui-lede">Whole projects, saved so a new one starts the same way: environments, databases and applications.</p>
 </div>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="#new-preset">
+<a class="cn-button cn-button-primary" href="#new-preset">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
 <use href="/static/icons.svg?v=HASH#plus">
 </use>
 </svg>New preset</a>
 </div>
 </header>
-<nav aria-label="Templates sections" class="ui-tabs">
-<a href="/teams/1/templates" class="ui-tab">Templates</a>
-<a href="/teams/1/presets" class="ui-tab ui-tab-on" aria-current="page">Presets</a>
+<nav data-ui="link-tabs" aria-label="Templates sections" class="cn-tabs">
+<a href="/teams/1/templates" class="cn-tab">Templates</a>
+<a href="/teams/1/presets" aria-current="page" class="cn-tab">Presets</a>
 </nav>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Presets</h2>
-<p class="ui-card-sub">Apply one and choose which of your servers each part runs on.</p>
+<h2 class="cn-card-title">Presets</h2>
+<p class="cn-card-text">Apply one and choose which of your servers each part runs on.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="presets-caption" id="presets">
-<table class="ui-table">
-<caption id="presets-caption" class="ui-visually-hidden">Presets</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="presets" role="region" aria-label="Presets" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Presets</caption>
 <thead>
 <tr>
 <th scope="col">Preset</th>
@@ -53,10 +53,10 @@
 </div>
 <span class="block text-xs text-muted-foreground">1 environment · 1 application</span>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 <div class="flex justify-end gap-2">
-<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/presets/kept/1" aria-label="Use Web and database">Use</a>
-<button type="button" class="ui-button ui-button-ghost ui-button-sm" aria-haspopup="dialog" aria-label="Remove Web and database" data-on:click="$_remove_id = '1'; $_remove_name = 'Web\u0020and\u0020database'; document.getElementById('preset-remove').showModal()">Remove</button>
+<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/presets/kept/1" aria-label="Use Web and database">Use</a>
+<button type="button" class="cn-button cn-button-ghost cn-button-sm" aria-haspopup="dialog" aria-label="Remove Web and database" data-on:click="$_remove_id = '1'; $_remove_name = 'Web\u0020and\u0020database'; document.getElementById('preset-remove').showModal()">Remove</button>
 </div>
 </td>
 </tr>
@@ -66,51 +66,63 @@
 <p class="text-sm text-muted-foreground">The catalog's presets arrive when the administrator downloads or refreshes the template catalog.</p>
 </div>
 </div>
-<dialog id="preset-remove" class="ui-dialog" closedby="any" aria-labelledby="preset-remove-title" aria-describedby="preset-remove-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="preset-remove" closedby="any" aria-labelledby="preset-remove-title" aria-describedby="preset-remove-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="preset-remove-title" class="ui-dialog-title">Remove this preset?</h2>
-<p id="preset-remove-description" class="ui-dialog-desc">Projects that were made from it stay as they are.</p>
+<h2 id="preset-remove-title" class="cn-dialog-title">Remove this preset?</h2>
+<p id="preset-remove-description" class="cn-dialog-text">Projects that were made from it stay as they are.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="preset-remove" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <p class="text-sm font-medium" data-text="$_remove_name">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep it</button>
+<button class="cn-button cn-button-secondary" autofocus>Keep it</button>
 </form>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/presets/kept/' + $_remove_id + '/remove')" data-indicator:_removing data-attr:disabled="$_removing">Remove</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div id="new-preset">
-<div class="ui-card">
-<div class="ui-card-h">
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/presets/kept/' + $_remove_id + '/remove')" data-indicator:_removing data-attr:disabled="$_removing">Remove</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="preset-remove-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 class="ui-card-title">How presets are made</h2>
+<h2 id="preset-remove-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
+</div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
+</dialog>
+</dialog>
+<div id="new-preset">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">How presets are made</h2>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-empty">
-<div class="ui-empty-ic">
+<div class="cn-card-body">
+<div data-ui="empty-state" class="cn-empty">
+<span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
 <use href="/static/icons.svg?v=HASH#layers">
 </use>
 </svg>
-</div>
-<h2 class="ui-empty-title">Presets for the whole team</h2>
-<p class="ui-empty-text">Save a project as a preset, or hand in a podkit.toml. Everyone in alice can start from it.</p>
+</span>
+<h2>Presets for the whole team</h2>
+<p>Save a project as a preset, or hand in a podkit.toml. Everyone in alice can start from it.</p>
 </div>
 <div class="ui-two">
 <div class="ui-stack">
@@ -118,10 +130,10 @@
 <p class="text-sm text-muted-foreground">You read what will be kept before it is saved.</p>
 <ul class="flex flex-wrap gap-2">
 <li>
-<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/presets/save/2">Blog</a>
+<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/presets/save/2">Blog</a>
 </li>
 <li>
-<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/presets/save/1">Shop</a>
+<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/presets/save/1">Shop</a>
 </li>
 </ul>
 </div>
@@ -129,14 +141,14 @@
 <h3 class="font-medium">Keep a preset from a file</h3>
 <p class="text-sm text-muted-foreground">A podkit.toml with one project. It is marked unofficial: nobody here wrote it.</p>
 <form class="flex flex-col gap-4" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pk_file&quot;:[],&quot;pk_name&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/presets/keep')" data-indicator:_busy>
-<label class="ui-label" for="pk-name">Name<input id="pk-name" class="ui-field" type="text" required maxlength="120" data-bind:pk_name>
+<label class="cn-field cn-label" for="pk-name">Name<input id="pk-name" class="cn-input" type="text" required maxlength="120" data-bind:pk_name>
 </label>
-<label class="ui-label" for="pk-file">File<input id="pk-file" class="ui-field" type="file" required accept=".toml,application/toml,text/plain" data-bind:pk_file>
+<label class="cn-field cn-label" for="pk-file">File<input id="pk-file" class="cn-input" type="file" required accept=".toml,application/toml,text/plain" data-bind:pk_file>
 </label>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end">
-<button type="submit" class="ui-button ui-button-outline" data-attr:disabled="$_busy">
+<button type="submit" class="cn-button cn-button-secondary" data-attr:disabled="$_busy">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="upload">
 <use href="/static/icons.svg?v=HASH#upload">
 </use>
@@ -159,21 +171,21 @@
 <p class="ui-lede">Whole projects, saved so a new one starts the same way: environments, databases and applications.</p>
 </div>
 </header>
-<nav aria-label="Templates sections" class="ui-tabs">
-<a href="/teams/1/templates" class="ui-tab">Templates</a>
-<a href="/teams/1/presets" class="ui-tab ui-tab-on" aria-current="page">Presets</a>
+<nav data-ui="link-tabs" aria-label="Templates sections" class="cn-tabs">
+<a href="/teams/1/templates" class="cn-tab">Templates</a>
+<a href="/teams/1/presets" aria-current="page" class="cn-tab">Presets</a>
 </nav>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Presets</h2>
-<p class="ui-card-sub">Apply one and choose which of your servers each part runs on.</p>
+<h2 class="cn-card-title">Presets</h2>
+<p class="cn-card-text">Apply one and choose which of your servers each part runs on.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="presets-caption" id="presets">
-<table class="ui-table">
-<caption id="presets-caption" class="ui-visually-hidden">Presets</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="presets" role="region" aria-label="Presets" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Presets</caption>
 <thead>
 <tr>
 <th scope="col">Preset</th>
@@ -199,9 +211,9 @@
 </div>
 <span class="block text-xs text-muted-foreground">1 environment · 1 application</span>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 <div class="flex justify-end gap-2">
-<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/presets/kept/1" aria-label="Use Web and database">Use</a>
+<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/presets/kept/1" aria-label="Use Web and database">Use</a>
 </div>
 </td>
 </tr>
@@ -222,46 +234,46 @@
 <p class="ui-lede">Whole projects, saved so a new one starts the same way: environments, databases and applications.</p>
 </div>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="#new-preset">
+<a class="cn-button cn-button-primary" href="#new-preset">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
 <use href="/static/icons.svg?v=HASH#plus">
 </use>
 </svg>New preset</a>
 </div>
 </header>
-<nav aria-label="Templates sections" class="ui-tabs">
-<a href="/teams/4/templates" class="ui-tab">Templates</a>
-<a href="/teams/4/presets" class="ui-tab ui-tab-on" aria-current="page">Presets</a>
+<nav data-ui="link-tabs" aria-label="Templates sections" class="cn-tabs">
+<a href="/teams/4/templates" class="cn-tab">Templates</a>
+<a href="/teams/4/presets" aria-current="page" class="cn-tab">Presets</a>
 </nav>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Presets</h2>
-<p class="ui-card-sub">Apply one and choose which of your servers each part runs on.</p>
+<h2 class="cn-card-title">Presets</h2>
+<p class="cn-card-text">Apply one and choose which of your servers each part runs on.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="text-sm text-muted-foreground">None yet.</p>
 <p class="text-sm text-muted-foreground">The catalog's presets arrive when the administrator downloads or refreshes the template catalog.</p>
 </div>
 </div>
 <div id="new-preset">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">How presets are made</h2>
+<h2 class="cn-card-title">How presets are made</h2>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-empty">
-<div class="ui-empty-ic">
+<div class="cn-card-body">
+<div data-ui="empty-state" class="cn-empty">
+<span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
 <use href="/static/icons.svg?v=HASH#layers">
 </use>
 </svg>
-</div>
-<h2 class="ui-empty-title">Presets for the whole team</h2>
-<p class="ui-empty-text">Save a project as a preset, or hand in a podkit.toml. Everyone in empty can start from it.</p>
+</span>
+<h2>Presets for the whole team</h2>
+<p>Save a project as a preset, or hand in a podkit.toml. Everyone in empty can start from it.</p>
 </div>
 <div class="ui-two">
 <div class="ui-stack">
@@ -273,14 +285,14 @@
 <h3 class="font-medium">Keep a preset from a file</h3>
 <p class="text-sm text-muted-foreground">A podkit.toml with one project. It is marked unofficial: nobody here wrote it.</p>
 <form class="flex flex-col gap-4" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pk_file&quot;:[],&quot;pk_name&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/4/presets/keep')" data-indicator:_busy>
-<label class="ui-label" for="pk-name">Name<input id="pk-name" class="ui-field" type="text" required maxlength="120" data-bind:pk_name>
+<label class="cn-field cn-label" for="pk-name">Name<input id="pk-name" class="cn-input" type="text" required maxlength="120" data-bind:pk_name>
 </label>
-<label class="ui-label" for="pk-file">File<input id="pk-file" class="ui-field" type="file" required accept=".toml,application/toml,text/plain" data-bind:pk_file>
+<label class="cn-field cn-label" for="pk-file">File<input id="pk-file" class="cn-input" type="file" required accept=".toml,application/toml,text/plain" data-bind:pk_file>
 </label>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end">
-<button type="submit" class="ui-button ui-button-outline" data-attr:disabled="$_busy">
+<button type="submit" class="cn-button cn-button-secondary" data-attr:disabled="$_busy">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="upload">
 <use href="/static/icons.svg?v=HASH#upload">
 </use>

@@ -91,7 +91,7 @@ fn matrix(
 		.map(|g| (g.action.as_str(), g.resource.as_str()))
 		.collect();
 	html! {
-		table class="ui-table ui-role-matrix" {
+		table class="ui-role-matrix" {
 			caption class="ui-visually-hidden" { "Permissions" }
 			thead {
 				tr {
@@ -183,16 +183,16 @@ fn role_list(ctx: &TeamCtx, roles: &[RoleDetail]) -> Markup {
 	html! {
 		div id="role-list" {
 			(card(&html! {
-				div class="ui-card-h" {
+				div class="cn-card-head" {
 					div {
-						h2 class="ui-card-title" { "Roles" span class="ui-count" { (roles.len()) } }
-						p class="ui-card-sub" {
+						h2 class="cn-card-title" { "Roles" span class="ui-count" { (roles.len()) } }
+						p class="cn-card-text" {
 							"Built-in roles are the same in every team and can't be changed. "
 							"The team's own roles are yours to shape."
 						}
 					}
 				}
-				table class="ui-table" {
+				table {
 					caption class="ui-visually-hidden" { "Roles" }
 					thead {
 						tr {
@@ -215,7 +215,7 @@ fn role_list(ctx: &TeamCtx, roles: &[RoleDetail]) -> Markup {
 								td data-label="Kind" { @if r.is_builtin() { "Built-in" } @else { "This team" } }
 								td data-label="Members" { (r.members) }
 								td data-label="Permissions" { (r.permissions.len()) }
-								td class="ui-table-act" {
+								td class="cn-table-act" {
 									a class=(BUTTON_OUTLINE) href={ (base(ctx.team.id)) "/" (r.id.0) } {
 										@if can_edit && !r.is_builtin() { "Edit" } @else { "View" }
 									}
@@ -301,7 +301,7 @@ async fn edit_page(
 	let editable = ctx.perms.can(Action::Update, Resource::Role) && !role.is_builtin() && !beyond;
 	let body = html! {
 		div class="ui-settings-roles" "data-signals"=(signals(&grantable, &role.permissions, &role.name).to_string()) {
-			p class="ui-hint" {
+			p class="cn-help" {
 				@if role.is_builtin() {
 					"This is a built-in role. It is the same in every team and can't be changed."
 				} @else if beyond {

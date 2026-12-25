@@ -70,11 +70,11 @@ pub(super) fn checklist(ctx: &TeamCtx, view: &SetupView) -> Markup {
 		.current
 		.and_then(|c| view.steps.iter().find(|s| s.step == c));
 	html! {
-		section class="ui-card" aria-labelledby="setup-title" {
-			div class="ui-card-h" {
+		section class="cn-card cn-card-flush" aria-labelledby="setup-title" {
+			div class="cn-card-head" {
 				div {
-					h2 id="setup-title" class="ui-card-title" { "Set up your infrastructure" }
-					p class="ui-card-sub" {
+					h2 id="setup-title" class="cn-card-title" { "Set up your infrastructure" }
+					p class="cn-card-text" {
 						(view.done_count()) " of " (view.steps.len()) " steps done."
 						@if let Some(detail) = current.and_then(|s| s.checks.first()) { " Next: " (detail.detail) }
 					}
@@ -86,7 +86,7 @@ pub(super) fn checklist(ctx: &TeamCtx, view: &SetupView) -> Markup {
 					(link_button(Variant::Outline, Size::Md, &next, &html! { "Continue setup" }))
 				}
 			}
-			div class="ui-card-b" {
+			div class="cn-card-body" {
 				ol class="ui-setup-steps" aria-label="Setup steps" {
 					@for step in &view.steps {
 						li {
@@ -237,10 +237,10 @@ fn step_card(ctx: &TeamCtx, view: &SetupView, sv: &StepView) -> Markup {
 		}
 	};
 	card(&html! {
-		div class="ui-card-h" {
+		div class="cn-card-head" {
 			div {
-				h2 class="ui-card-title" { (heading) }
-				p class="ui-card-sub" { (intro(sv.step)) }
+				h2 class="cn-card-title" { (heading) }
+				p class="cn-card-text" { (intro(sv.step)) }
 			}
 		}
 		(card_content(&html! {

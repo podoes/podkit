@@ -6,20 +6,16 @@
 <div class="ui-srv-title">
 <h1>local</h1>
 <span id="server-badge">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
 </span>
-<span>Online</span>
-</span>
-</span>
-<span class="ui-tag ui-tag-neutral">Local</span>
+<span class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
 </div>
 <div class="ui-page-actions">
 <fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
 <p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<button type="button" class="ui-button ui-button-outline">
+<button type="button" class="cn-button cn-button-secondary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
@@ -27,7 +23,7 @@
 </button>
 </fieldset>
 <span data-on:click="@get('/teams/1/servers/1/drain/plan')">
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('drain-server').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('drain-server').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="log-out">
 <use href="/static/icons.svg?v=HASH#log-out">
 </use>
@@ -35,22 +31,22 @@
 </span>
 </div>
 </header>
-<nav aria-label="Server sections" class="ui-tabs">
-<a href="/teams/1/servers/1" class="ui-tab">Overview</a>
-<a href="/teams/1/servers/1/containers" class="ui-tab ui-tab-on" aria-current="page">Containers</a>
-<a href="/teams/1/servers/1/networks" class="ui-tab">Networks</a>
-<a href="/teams/1/servers/1/volumes" class="ui-tab">Volumes</a>
-<a href="/teams/1/servers/1/firewall" class="ui-tab">Firewall</a>
-<a href="/teams/1/servers/1/settings" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Server sections" class="cn-tabs">
+<a href="/teams/1/servers/1" class="cn-tab">Overview</a>
+<a href="/teams/1/servers/1/containers" aria-current="page" class="cn-tab">Containers</a>
+<a href="/teams/1/servers/1/networks" class="cn-tab">Networks</a>
+<a href="/teams/1/servers/1/volumes" class="cn-tab">Volumes</a>
+<a href="/teams/1/servers/1/firewall" class="cn-tab">Firewall</a>
+<a href="/teams/1/servers/1/settings" class="cn-tab">Settings</a>
 </nav>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <section class="ui-stack" aria-labelledby="runs-title">
 <h2 id="runs-title" class="ui-sec-h">Runs here</h2>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="server-resources-caption" id="server-resources">
-<table class="ui-table">
-<caption id="server-resources-caption" class="ui-visually-hidden">Resources on this server</caption>
+<div data-ui="table" id="server-resources" role="region" aria-label="Resources on this server" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Resources on this server</caption>
 <thead>
 <tr>
 <th scope="col">Resource</th>
@@ -69,11 +65,7 @@
 </th>
 <td data-label="Kind">Application</td>
 <td data-label="State">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -88,11 +80,7 @@
 </th>
 <td data-label="Kind">Application</td>
 <td data-label="State">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -107,11 +95,7 @@
 </th>
 <td data-label="Kind">Application</td>
 <td data-label="State">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -126,11 +110,7 @@
 </th>
 <td data-label="Kind">Storage bucket</td>
 <td data-label="State">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -145,11 +125,7 @@
 </th>
 <td data-label="Kind">Database</td>
 <td data-label="State">
-<span class="ui-badge" data-status="stopped">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Stopped</span>
-</span>
+<span data-ui="badge" class="cn-badge" data-status="stopped">Stopped</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -164,11 +140,7 @@
 </th>
 <td data-label="Kind">Database</td>
 <td data-label="State">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -183,11 +155,7 @@
 </th>
 <td data-label="Kind">Model</td>
 <td data-label="State">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -202,11 +170,7 @@
 </th>
 <td data-label="Kind">Model</td>
 <td data-label="State">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -221,11 +185,7 @@
 </th>
 <td data-label="Kind">Stack</td>
 <td data-label="State">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -240,11 +200,7 @@
 </th>
 <td data-label="Kind">Stack</td>
 <td data-label="State">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -256,48 +212,62 @@
 </section>
 <section class="ui-stack" aria-labelledby="containers-title">
 <h2 id="containers-title" class="ui-sec-h">Containers</h2>
-<div class="ui-banner ui-banner-warn" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+<path d="M12 9v4"/>
+<path d="M12 17h.01"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Warning: </span>
 <b>The containers could not be listed.</b> server agent unavailable</div>
 </div>
 </section>
-<dialog id="drain-server" class="ui-dialog" closedby="any" aria-labelledby="drain-server-title" aria-describedby="drain-server-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="drain-server" closedby="any" aria-labelledby="drain-server-title" aria-describedby="drain-server-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="drain-server-title" class="ui-dialog-title">Drain local</h2>
-<p id="drain-server-description" class="ui-dialog-desc">Moves every application that can move to another server, one at a time, and keeps anything new off this one until you stop draining it.</p>
+<h2 id="drain-server-title" class="cn-dialog-title">Drain local</h2>
+<p id="drain-server-description" class="cn-dialog-text">Moves every application that can move to another server, one at a time, and keeps anything new off this one until you stop draining it.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="drain-server" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3" data-signals="{drain_target: '', drain_backup: ''}">
 <div id="drain-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/servers/1/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">Drain</button>
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/1/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">Drain</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="drain-server-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="drain-server-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>
 <!-- viewer: 200 -->
@@ -309,20 +279,16 @@
 <div class="ui-srv-title">
 <h1>local</h1>
 <span id="server-badge">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
 </span>
-<span>Online</span>
-</span>
-</span>
-<span class="ui-tag ui-tag-neutral">Local</span>
+<span class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
 </div>
 <div class="ui-page-actions">
 <fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
 <p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<button type="button" class="ui-button ui-button-outline">
+<button type="button" class="cn-button cn-button-secondary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
@@ -331,22 +297,22 @@
 </fieldset>
 </div>
 </header>
-<nav aria-label="Server sections" class="ui-tabs">
-<a href="/teams/1/servers/1" class="ui-tab">Overview</a>
-<a href="/teams/1/servers/1/containers" class="ui-tab ui-tab-on" aria-current="page">Containers</a>
-<a href="/teams/1/servers/1/networks" class="ui-tab">Networks</a>
-<a href="/teams/1/servers/1/volumes" class="ui-tab">Volumes</a>
-<a href="/teams/1/servers/1/firewall" class="ui-tab">Firewall</a>
-<a href="/teams/1/servers/1/settings" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Server sections" class="cn-tabs">
+<a href="/teams/1/servers/1" class="cn-tab">Overview</a>
+<a href="/teams/1/servers/1/containers" aria-current="page" class="cn-tab">Containers</a>
+<a href="/teams/1/servers/1/networks" class="cn-tab">Networks</a>
+<a href="/teams/1/servers/1/volumes" class="cn-tab">Volumes</a>
+<a href="/teams/1/servers/1/firewall" class="cn-tab">Firewall</a>
+<a href="/teams/1/servers/1/settings" class="cn-tab">Settings</a>
 </nav>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <section class="ui-stack" aria-labelledby="runs-title">
 <h2 id="runs-title" class="ui-sec-h">Runs here</h2>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="server-resources-caption" id="server-resources">
-<table class="ui-table">
-<caption id="server-resources-caption" class="ui-visually-hidden">Resources on this server</caption>
+<div data-ui="table" id="server-resources" role="region" aria-label="Resources on this server" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Resources on this server</caption>
 <thead>
 <tr>
 <th scope="col">Resource</th>
@@ -365,11 +331,7 @@
 </th>
 <td data-label="Kind">Application</td>
 <td data-label="State">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -384,11 +346,7 @@
 </th>
 <td data-label="Kind">Application</td>
 <td data-label="State">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -403,11 +361,7 @@
 </th>
 <td data-label="Kind">Application</td>
 <td data-label="State">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -422,11 +376,7 @@
 </th>
 <td data-label="Kind">Storage bucket</td>
 <td data-label="State">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -441,11 +391,7 @@
 </th>
 <td data-label="Kind">Database</td>
 <td data-label="State">
-<span class="ui-badge" data-status="stopped">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Stopped</span>
-</span>
+<span data-ui="badge" class="cn-badge" data-status="stopped">Stopped</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -460,11 +406,7 @@
 </th>
 <td data-label="Kind">Database</td>
 <td data-label="State">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -479,11 +421,7 @@
 </th>
 <td data-label="Kind">Model</td>
 <td data-label="State">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -498,11 +436,7 @@
 </th>
 <td data-label="Kind">Model</td>
 <td data-label="State">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -517,11 +451,7 @@
 </th>
 <td data-label="Kind">Stack</td>
 <td data-label="State">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -536,11 +466,7 @@
 </th>
 <td data-label="Kind">Stack</td>
 <td data-label="State">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -565,11 +491,7 @@
 <div class="ui-srv-title">
 <h1>edge-fra</h1>
 <span id="server-badge">
-<span class="ui-badge" data-status="unreachable">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Unreachable</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-unreachable" data-status="unreachable">Unreachable</span>
 </span>
 </div>
 <p class="ui-lede">Linux · 10.0.0.10:22</p>
@@ -577,7 +499,7 @@
 <div class="ui-page-actions">
 <fieldset class="ui-later-set" id="server-terminal" disabled aria-describedby="server-terminal-why">
 <p id="server-terminal-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<button type="button" class="ui-button ui-button-outline">
+<button type="button" class="cn-button cn-button-secondary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
@@ -585,7 +507,7 @@
 </button>
 </fieldset>
 <span data-on:click="@get('/teams/1/servers/10/drain/plan')">
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('drain-server').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="drain-server" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('drain-server').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="log-out">
 <use href="/static/icons.svg?v=HASH#log-out">
 </use>
@@ -593,22 +515,22 @@
 </span>
 </div>
 </header>
-<nav aria-label="Server sections" class="ui-tabs">
-<a href="/teams/1/servers/10" class="ui-tab">Overview</a>
-<a href="/teams/1/servers/10/containers" class="ui-tab ui-tab-on" aria-current="page">Containers</a>
-<a href="/teams/1/servers/10/networks" class="ui-tab">Networks</a>
-<a href="/teams/1/servers/10/volumes" class="ui-tab">Volumes</a>
-<a href="/teams/1/servers/10/firewall" class="ui-tab">Firewall</a>
-<a href="/teams/1/servers/10/settings" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Server sections" class="cn-tabs">
+<a href="/teams/1/servers/10" class="cn-tab">Overview</a>
+<a href="/teams/1/servers/10/containers" aria-current="page" class="cn-tab">Containers</a>
+<a href="/teams/1/servers/10/networks" class="cn-tab">Networks</a>
+<a href="/teams/1/servers/10/volumes" class="cn-tab">Volumes</a>
+<a href="/teams/1/servers/10/firewall" class="cn-tab">Firewall</a>
+<a href="/teams/1/servers/10/settings" class="cn-tab">Settings</a>
 </nav>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <section class="ui-stack" aria-labelledby="runs-title">
 <h2 id="runs-title" class="ui-sec-h">Runs here</h2>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="server-resources-caption" id="server-resources">
-<table class="ui-table">
-<caption id="server-resources-caption" class="ui-visually-hidden">Resources on this server</caption>
+<div data-ui="table" id="server-resources" role="region" aria-label="Resources on this server" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Resources on this server</caption>
 <thead>
 <tr>
 <th scope="col">Resource</th>
@@ -627,11 +549,7 @@
 </th>
 <td data-label="Kind">Application</td>
 <td data-label="State">
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Pending</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Pending</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -646,11 +564,7 @@
 </th>
 <td data-label="Kind">Database</td>
 <td data-label="State">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </td>
 <td data-label="Memory">
 <span class="text-muted-foreground">–</span>
@@ -662,47 +576,61 @@
 </section>
 <section class="ui-stack" aria-labelledby="containers-title">
 <h2 id="containers-title" class="ui-sec-h">Containers</h2>
-<div class="ui-banner ui-banner-warn" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+<path d="M12 9v4"/>
+<path d="M12 17h.01"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Warning: </span>
 <b>The containers could not be listed.</b> server agent is not installed yet; bootstrap the server first</div>
 </div>
 </section>
-<dialog id="drain-server" class="ui-dialog" closedby="any" aria-labelledby="drain-server-title" aria-describedby="drain-server-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="drain-server" closedby="any" aria-labelledby="drain-server-title" aria-describedby="drain-server-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="drain-server-title" class="ui-dialog-title">Drain edge-fra</h2>
-<p id="drain-server-description" class="ui-dialog-desc">Moves every application that can move to another server, one at a time, and keeps anything new off this one until you stop draining it.</p>
+<h2 id="drain-server-title" class="cn-dialog-title">Drain edge-fra</h2>
+<p id="drain-server-description" class="cn-dialog-text">Moves every application that can move to another server, one at a time, and keeps anything new off this one until you stop draining it.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="drain-server" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3" data-signals="{drain_target: '', drain_backup: ''}">
 <div id="drain-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/servers/10/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">Drain</button>
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/servers/10/drain')" data-indicator:_busy data-attr:disabled="$_busy || $drain_target === ''">Drain</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="drain-server-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="drain-server-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>

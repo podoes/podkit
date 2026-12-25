@@ -13,7 +13,7 @@
 <p class="ui-reshead-kind">Volume · data</p>
 <div class="ui-reshead-title">
 <h1>uploads</h1>
-<span class="ui-tag ui-tag-neutral">1 mount</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">1 mount</span>
 </div>
 <div class="ui-head-sub">
 <span>local</span>
@@ -23,29 +23,29 @@
 <div class="ui-app-actions">
 </div>
 </div>
-<nav aria-label="Volume sections" class="ui-tabs">
-<a href="/teams/1/projects/1/volumes/1" class="ui-tab">Overview</a>
-<a href="/teams/1/projects/1/volumes/1/files" class="ui-tab">Files<span class="ui-later-tag">Soon</span>
+<nav aria-label="Volume sections" class="cn-tabs">
+<a href="/teams/1/projects/1/volumes/1" class="cn-tab">Overview</a>
+<a href="/teams/1/projects/1/volumes/1/files" class="cn-tab">Files<span class="ui-later-tag">Soon</span>
 </a>
-<a href="/teams/1/projects/1/volumes/1/backups" class="ui-tab">Backups</a>
-<a href="/teams/1/projects/1/volumes/1/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+<a href="/teams/1/projects/1/volumes/1/backups" class="cn-tab">Backups</a>
+<a href="/teams/1/projects/1/volumes/1/settings" class="cn-tab" aria-current="page">Settings</a>
 </nav>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;name&quot;:&quot;uploads&quot;}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Name</h2>
-<p class="ui-card-sub">Unique in its environment.</p>
+<h2 class="cn-card-title">Name</h2>
+<p class="cn-card-text">Unique in its environment.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/1/rename')">
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" data-bind:name>
+<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" data-bind:name>
 </label>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end">
-<button type="submit" class="ui-button ui-button-outline">Save</button>
+<button type="submit" class="cn-button cn-button-secondary">Save</button>
 </div>
 </form>
 <dl class="ui-facts ui-facts-col">
@@ -59,19 +59,19 @@
 </div>
 </div>
 <div class="ui-danger-zone">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Danger zone</h2>
+<h2 class="cn-card-title">Danger zone</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-wrap items-center justify-between gap-4">
 <div class="flex max-w-prose flex-col gap-1">
 <p class="text-sm font-medium">Delete uploads</p>
 <p class="text-sm text-muted-foreground">1 app still mounts it. Detach first.</p>
 </div>
-<button type="button" class="ui-button ui-button-danger-solid" disabled>
+<button type="button" class="cn-button cn-button-danger-solid" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -99,7 +99,7 @@
 <p class="ui-reshead-kind">Volume · data</p>
 <div class="ui-reshead-title">
 <h1>uploads</h1>
-<span class="ui-tag ui-tag-neutral">1 mount</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">1 mount</span>
 </div>
 <div class="ui-head-sub">
 <span>local</span>
@@ -109,26 +109,26 @@
 <div class="ui-app-actions">
 </div>
 </div>
-<nav aria-label="Volume sections" class="ui-tabs">
-<a href="/teams/1/projects/1/volumes/1" class="ui-tab">Overview</a>
-<a href="/teams/1/projects/1/volumes/1/files" class="ui-tab">Files<span class="ui-later-tag">Soon</span>
+<nav aria-label="Volume sections" class="cn-tabs">
+<a href="/teams/1/projects/1/volumes/1" class="cn-tab">Overview</a>
+<a href="/teams/1/projects/1/volumes/1/files" class="cn-tab">Files<span class="ui-later-tag">Soon</span>
 </a>
-<a href="/teams/1/projects/1/volumes/1/backups" class="ui-tab">Backups</a>
-<a href="/teams/1/projects/1/volumes/1/settings" class="ui-tab ui-tab-on" aria-current="page">Settings</a>
+<a href="/teams/1/projects/1/volumes/1/backups" class="cn-tab">Backups</a>
+<a href="/teams/1/projects/1/volumes/1/settings" class="cn-tab" aria-current="page">Settings</a>
 </nav>
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;name&quot;:&quot;uploads&quot;}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Name</h2>
-<p class="ui-card-sub">Unique in its environment.</p>
+<h2 class="cn-card-title">Name</h2>
+<p class="cn-card-text">Unique in its environment.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/volumes/1/rename')">
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" data-bind:name disabled>
+<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" data-bind:name disabled>
 </label>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 <dl class="ui-facts ui-facts-col">

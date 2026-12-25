@@ -207,7 +207,7 @@ pub(crate) fn add_domain_dialog(
 							option value=(p.id) { "DNS-01 via " (p.name) " (" (p.zones.join(", ")) ")" }
 						}
 					}
-					span class="ui-hint" {
+					span class="cn-help" {
 						"A wildcard such as *.example.com is only proven over DNS. "
 						a class="underline" href=(crate::pages::dns_providers::url(team)) { "DNS providers" }
 					}
@@ -215,7 +215,7 @@ pub(crate) fn add_domain_dialog(
 				label class=(LABEL) {
 					"Path prefix (optional)"
 					input class={ (INPUT) " font-mono" } type="text" placeholder="/api" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind:domain_path";
-					span class="ui-hint" {
+					span class="cn-help" {
 						"Serve only this path of the host, so applications can share it: example.com/api here, example.com for another. The longest prefix that matches a request answers it."
 					}
 				}
@@ -229,7 +229,7 @@ pub(crate) fn add_domain_dialog(
 							input type="checkbox" class=(CHECKBOX) "data-bind:domain_tunnel";
 							"Serve through the Cloudflare Tunnel"
 						}
-						span class="ui-hint" {
+						span class="cn-help" {
 							"A whole host in a zone of the tunnel's Cloudflare account, with no DNS provider and no path. Cloudflare serves its HTTPS and podkit makes the DNS record. Rules on the caller's address do not work through the tunnel."
 						}
 					}

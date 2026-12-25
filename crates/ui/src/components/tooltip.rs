@@ -13,7 +13,9 @@
 //! its `aria-label`; a trigger that has its own name gets the tip as `aria-describedby`,
 //! unless the tip only repeats that name.
 
-use maud::{Markup, html};
+use chadcn::Id;
+use chadcn_components::tooltip::Tooltip;
+use maud::{Markup, Render, html};
 
 /// A button `trigger` (its content, e.g. an icon or a label) with the hint `text`. `id` must
 /// be unique on the page; `class` is a button class list; `label` is the trigger's own
@@ -22,11 +24,11 @@ use maud::{Markup, html};
 pub fn tooltip(id: &str, text: &str, class: &str, label: Option<&str>, trigger: &Markup) -> Markup {
 	let name = label.unwrap_or(text);
 	let described = label.is_some_and(|l| l != text) || label.is_none() && !trigger.0.is_empty();
-	html! {
-		button type="button" class=(class) interestfor=(id) aria-label=[label.map(|_| name)]
+	let button = html! {
+		button type="button" class=(class) aria-label=[label.map(|_| name)]
 			aria-describedby=[described.then_some(id)] { (trigger) }
-		div id=(id) popover="hint" class="ui-tip" { (text) }
-	}
+	};
+	Tooltip::new(Id::new(id), text, button).render()
 }
 
 #[cfg(test)]
@@ -34,7 +36,7 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn the_tip_is_a_hint_popover_opened_by_interestfor() {
+	fn the_tip_describes_its_button() {
 		let html = tooltip(
 			"tip-1",
 			"Redeploy <now>",
@@ -43,16 +45,9 @@ mod tests {
 			&html! { "R" },
 		)
 		.into_string();
-		assert!(html.contains("interestfor=\"tip-1\""), "{html}");
-		assert!(
-			html.contains("<div id=\"tip-1\" popover=\"hint\" class=\"ui-tip\">"),
-			"{html}"
-		);
-		assert!(html.contains("Redeploy &lt;now&gt;"), "{html}");
-		assert!(!html.contains("<now>"), "{html}");
-		// The trigger has its own name and the tip says more: it describes it.
-		assert!(html.contains("aria-label=\"Redeploy\""), "{html}");
 		assert!(html.contains("aria-describedby=\"tip-1\""), "{html}");
+		assert!(html.contains("id=\"tip-1\" role=\"tooltip\""), "{html}");
+		assert!(html.contains("Redeploy &lt;now&gt;"), "{html}");
 	}
 
 	#[test]

@@ -153,13 +153,13 @@ fn external_fields(c: &Cx<'_>, form: &ExternalForm) -> Markup {
 			input class={ (INPUT) " font-mono" } id="cv-ext-prefix" type="text" autocomplete="off" spellcheck="false"
 				autocapitalize="off" maxlength="64" placeholder="BILLING_" value=(form.prefix) "data-bind"="cvPrefix"
 				"data-on:input__debounce.250ms"=(check);
-			span class="ui-hint" { "Added to every name below." }
+			span class="cn-help" { "Added to every name below." }
 		}
 		fieldset class="flex flex-col gap-2" {
 			legend class="text-sm font-medium" { "Variables" }
 			@for (i, row) in form.rows.iter().enumerate() {
 				div class="ui-cv-var" {
-					input type="checkbox" class="ui-checkbox" id={ "cv-use-" (i) } aria-label={ "Hand over " (row.key) }
+					input type="checkbox" class="cn-checkbox" id={ "cv-use-" (i) } aria-label={ "Hand over " (row.key) }
 						checked[row.picked] "data-bind"={ "cvUse" (i) } "data-on:change"=(check);
 					label for={ "cv-use-" (i) } class="font-mono" { (row.key) }
 					input class={ (INPUT) " font-mono" } id={ "cv-as-" (i) } type="text" autocomplete="off" spellcheck="false"
@@ -375,7 +375,7 @@ fn mount_fields(c: &Cx<'_>, form: &MountForm) -> Markup {
 				"data-on:input__debounce.250ms"=(check);
 		}
 		div class="ui-check-row" {
-			input id="cv-mount-ro" type="checkbox" class="ui-checkbox" "data-bind"="cvRo" "data-on:change"=(check);
+			input id="cv-mount-ro" type="checkbox" class="cn-checkbox" "data-bind"="cvRo" "data-on:change"=(check);
 			label for="cv-mount-ro" class="ui-check-title" { "Read only" }
 		}
 		@if let Some(error) = &form.error {
@@ -432,7 +432,7 @@ fn pooled_fields(c: &Cx<'_>, pooled: bool) -> Markup {
 	let check = format!("@get({})", js_string(&c.url("/wire/preview?edited=true")));
 	html! {
 		div class="ui-check-row" {
-			input id="cv-pooled" type="checkbox" class="ui-checkbox" checked[pooled] "data-bind"="cvPooled" "data-on:change"=(check);
+			input id="cv-pooled" type="checkbox" class="cn-checkbox" checked[pooled] "data-bind"="cvPooled" "data-on:change"=(check);
 			label for="cv-pooled" class="ui-check-title" { "Use the pooled URL" }
 		}
 		p class="ui-cv-note" { "Leave it off for migrations and anything that needs session features." }
@@ -486,14 +486,14 @@ pub fn popover(
 	html! {
 		div id="cv-pop" class="ui-cv-pop" popover role="dialog" aria-labelledby="cv-pop-t" aria-describedby="cv-pop-d" {
 			form "data-on:submit"=(add.as_deref().unwrap_or("evt.preventDefault()")) {
-				div class="ui-dialog-head" {
+				div class="cn-dialog-head" {
 					span class={ "ui-dialog-ic" @if unlink { " ui-dialog-ic-err" } } { (if unlink { cv_icon("unlink") } else { cv_icon("plug") }) }
 					div {
-						h2 class="ui-dialog-title" id="cv-pop-t" { (title) }
-						p class="ui-dialog-desc" id="cv-pop-d" { (lead) }
+						h2 class="cn-dialog-title" id="cv-pop-t" { (title) }
+						p class="cn-dialog-text" id="cv-pop-d" { (lead) }
 					}
 				}
-				div class="ui-dialog-body" {
+				div class="cn-dialog-body" {
 					@if pick {
 						label class="ui-cv-pick" {
 							span class="text-sm font-medium" { "Connect to" }
@@ -519,7 +519,7 @@ pub fn popover(
 					}
 					(form_error())
 				}
-				div class="ui-dialog-foot" {
+				div class="cn-dialog-foot" {
 					@if staged > 0 {
 						button type="button" class=(BUTTON_OUTLINE) popovertarget="cv-pop" popovertargetaction="hide"
 							"data-on:click"="setTimeout(() => document.getElementById('cv-batch-h')?.focus(), 0)" {

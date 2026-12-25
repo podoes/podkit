@@ -115,7 +115,7 @@ fn data_fields(offers: &[Offer], servers: &[Server], free: &[volumes::Summary]) 
 						@if !o.read_only { option value=(o.id.to_string()) { (o.name) " on " (o.server) } }
 					}
 				}
-				span class="ui-hint" { "Optional. Sources an admin registered." }
+				span class="cn-help" { "Optional. Sources an admin registered." }
 			}
 			label class=(LABEL) data-show="$bk_source === ''" {
 				"Server"
@@ -195,7 +195,7 @@ async fn new_page(
 						label class=(LABEL) {
 							"Name"
 							input class=(INPUT) type="text" required minlength="3" maxlength="63" pattern="[a-z0-9][a-z0-9\\-]*[a-z0-9]" placeholder="media" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind"="bk_name";
-							span class="ui-hint" { "Lowercase letters, digits and hyphens. Also the bucket name applications see in " code { "S3_BUCKET" } "." }
+							span class="cn-help" { "Lowercase letters, digits and hyphens. Also the bucket name applications see in " code { "S3_BUCKET" } "." }
 						}
 						fieldset class="ui-later-size" {
 							legend { "Size limit" }
@@ -206,7 +206,7 @@ async fn new_page(
 								option value="GB" { "GB" }
 								option value="TB" { "TB" }
 							}
-							span class="ui-hint" { "The engine refuses uploads beyond it. It counts in full against the team's disk quota." }
+							span class="cn-help" { "The engine refuses uploads beyond it. It counts in full against the team's disk quota." }
 						}
 						(data_fields(&offers, &servers, &free))
 						(notice(
@@ -384,7 +384,7 @@ fn status_region(ctx: &TeamCtx, project: ProjectId, detail: &Detail) -> Markup {
 					@if bucket.used_bytes.is_some() {
 						(progress("Space used", percent, &format!("{} used", bucket.space())))
 					} @else {
-						p class="ui-hint" { "Limit " (bucket.space()) ". The use shows once the bucket has been asked." }
+						p class="cn-help" { "Limit " (bucket.space()) ". The use shows once the bucket has been asked." }
 					}
 				}))
 			}))
@@ -437,13 +437,13 @@ fn variables_table(
 				@if let Some(value) = shown(field) {
 					(copy_field(&format!("bk-{field}"), field, &value))
 				} @else {
-					div class="ui-field-group" {
+					div class="cn-field" {
 						span class=(LABEL) { (field) }
 						span class="ui-mono" { "••••••••••••••••" span class="ui-visually-hidden" { " hidden" } }
 					}
 				}
 			}
-			p class="ui-hint" {
+			p class="cn-help" {
 				"Applications of the environment read these with " code { "${{bucket." (bucket.name) ".<NAME>}}" }
 				", over a Variable link on the canvas. " (FIELDS.iter().filter(|f| is_secret(f)).count()) " of them are secret."
 			}
@@ -523,7 +523,7 @@ fn keys_card(ctx: &TeamCtx, base: &str, project: ProjectId, detail: &Detail) -> 
 		(card_content(&html! {
 			div class="flex flex-col gap-4" {
 				(table("bucket-keys", "Keys of this bucket", &["Key pair", "Created", "Used by"], &rows))
-				p class="ui-hint" { "Rotating makes a new pair. The old pair stops working at once; applications that refer to the keys get the new ones when you redeploy them." }
+				p class="cn-help" { "Rotating makes a new pair. The old pair stops working at once; applications that refer to the keys get the new ones when you redeploy them." }
 				@if ctx.perms.can(Action::Update, Resource::Bucket) {
 					div { (action_button("Rotate keys", "refresh-cw", &format!("{base}/rotate"), Some("Rotate the keys? The old pair stops working at once, and applications fail until they are redeployed."))) }
 				}
@@ -568,7 +568,7 @@ fn public_card(ctx: &TeamCtx, base: &str, bucket: &Bucket) -> Markup {
 						div class="flex justify-end" { button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "Save" } }
 					}
 				} @else {
-					p class="ui-hint" {
+					p class="cn-help" {
 						@match bucket.public {
 							Public::Off => "Off.",
 							Public::Api => "The whole S3 API is public.",
@@ -608,7 +608,7 @@ fn objects_card(ctx: &TeamCtx, base: &str, bucket: &Bucket) -> Markup {
 					}
 					(form_error())
 					div id="bk-objects" "data-init"=(format!("@get({})", js_string(&format!("{base}/objects")))) {
-						p class="ui-hint" { "Asking the bucket…" }
+						p class="cn-help" { "Asking the bucket…" }
 					}
 				}
 			} @else {
@@ -662,7 +662,7 @@ fn objects_list(ctx: &TeamCtx, base: &str, page: &Page) -> Markup {
 								"Download" span class="sr-only" { " " (o.key) }
 							}
 						} @else {
-							span class="ui-hint" { "Too large here, use an S3 client" }
+							span class="cn-help" { "Too large here, use an S3 client" }
 						}
 						@if can {
 							button type="button" class=(button_class(Variant::Ghost, Size::Sm)) "data-on:click"=(delete) {
@@ -723,7 +723,7 @@ async fn objects(
 			.and(sse::signals(&json!({ "_error": "" })))
 			.into_response(),
 		Err(e) => sse::patch(&html! {
-			div id="bk-objects" { p class="ui-error" role="alert" { (error::message(&e)) } }
+			div id="bk-objects" { p class="cn-error" role="alert" { (error::message(&e)) } }
 		})
 		.into_response(),
 	}
@@ -835,7 +835,7 @@ fn backup_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 							"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Create target" }
 					}
 				} @else if can {
-					p class="ui-hint" { "podkit reaches storage at an address outside this machine. Turn on public access to the whole S3 API first." }
+					p class="cn-help" { "podkit reaches storage at an address outside this machine. Turn on public access to the whole S3 API first." }
 				}
 			}
 		}))

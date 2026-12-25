@@ -118,13 +118,13 @@ pub async fn markup(
 							"Subpath"
 							input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" placeholder="uploads" "data-bind:vol_subpath";
 						}
-						p class="ui-hint" { "A folder inside the source, which you cannot leave. Empty only for a read-only source. The administrator backs it up." }
+						p class="cn-help" { "A folder inside the source, which you cannot leave. Empty only for a read-only source. The administrator backs it up." }
 					}
 				}
 				label class=(LABEL) data-show="$vol_kind === 'file'" style="display: none" {
 					"Content"
 					textarea class={ (TEXTAREA) " font-mono" } rows="8" spellcheck="false" "data-bind:vol_content" {}
-					span class="ui-hint" { "Encrypted at rest, at most 256 KiB." }
+					span class="cn-help" { "Encrypted at rest, at most 256 KiB." }
 				}
 				label class=(LABEL) data-show="$vol_kind === 'tmpfs'" style="display: none" {
 					"Size cap, MB"

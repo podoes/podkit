@@ -14,11 +14,7 @@
 <p class="ui-reshead-kind">AI model · Shop</p>
 <div class="ui-reshead-title">
 <h1>assistant</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>llama.cpp (CPU)</span>
@@ -28,12 +24,12 @@
 </div>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/models/1/stop')">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/models/1/stop')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="power">
 <use href="/static/icons.svg?v=HASH#power">
 </use>
 </svg>Stop</button>
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/models/1/restart')" data-busy-label="Restarting…">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/models/1/restart')" data-busy-label="Restarting…">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
 <use href="/static/icons.svg?v=HASH#refresh-cw">
 </use>
@@ -41,26 +37,26 @@
 </div>
 </div>
 </div>
-<nav aria-label="Model sections" class="ui-tabs">
-<a href="/teams/1/projects/1/models/1" class="ui-tab ui-tab-on" aria-current="page">General</a>
-<a href="/teams/1/projects/1/models/1?tab=playground" class="ui-tab">Playground</a>
-<a href="/teams/1/projects/1/models/1?tab=monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/models/1?tab=security" class="ui-tab">Security</a>
-<a href="/teams/1/projects/1/models/1?tab=links" class="ui-tab">Links</a>
-<a href="/teams/1/projects/1/models/1?tab=networks" class="ui-tab">Networks</a>
-<a href="/teams/1/projects/1/models/1?tab=usage" class="ui-tab">Usage</a>
-<a href="/teams/1/projects/1/models/1?tab=logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/models/1?tab=quadlet" class="ui-tab">Quadlet</a>
-<a href="/teams/1/projects/1/models/1?tab=advanced" class="ui-tab">Advanced</a>
+<nav data-ui="link-tabs" aria-label="Model sections" class="cn-tabs">
+<a href="/teams/1/projects/1/models/1" aria-current="page" class="cn-tab">General</a>
+<a href="/teams/1/projects/1/models/1?tab=playground" class="cn-tab">Playground</a>
+<a href="/teams/1/projects/1/models/1?tab=monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/models/1?tab=security" class="cn-tab">Security</a>
+<a href="/teams/1/projects/1/models/1?tab=links" class="cn-tab">Links</a>
+<a href="/teams/1/projects/1/models/1?tab=networks" class="cn-tab">Networks</a>
+<a href="/teams/1/projects/1/models/1?tab=usage" class="cn-tab">Usage</a>
+<a href="/teams/1/projects/1/models/1?tab=logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/models/1?tab=quadlet" class="cn-tab">Quadlet</a>
+<a href="/teams/1/projects/1/models/1?tab=advanced" class="cn-tab">Advanced</a>
 </nav>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">How it runs</h2>
-<p class="ui-card-sub">What this model is served with. Other containers on the server reach it at the internal URL.</p>
+<h2 class="cn-card-title">How it runs</h2>
+<p class="cn-card-text">What this model is served with. Other containers on the server reach it at the internal URL.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-facts">
 <div class="ui-fact">
 <dt>Engine</dt>
@@ -114,11 +110,7 @@
 <p class="ui-reshead-kind">AI model · Shop</p>
 <div class="ui-reshead-title">
 <h1>assistant</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>llama.cpp (CPU)</span>
@@ -129,25 +121,25 @@
 </div>
 </div>
 </div>
-<nav aria-label="Model sections" class="ui-tabs">
-<a href="/teams/1/projects/1/models/1" class="ui-tab ui-tab-on" aria-current="page">General</a>
-<a href="/teams/1/projects/1/models/1?tab=monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/models/1?tab=security" class="ui-tab">Security</a>
-<a href="/teams/1/projects/1/models/1?tab=links" class="ui-tab">Links</a>
-<a href="/teams/1/projects/1/models/1?tab=networks" class="ui-tab">Networks</a>
-<a href="/teams/1/projects/1/models/1?tab=usage" class="ui-tab">Usage</a>
-<a href="/teams/1/projects/1/models/1?tab=logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/models/1?tab=quadlet" class="ui-tab">Quadlet</a>
-<a href="/teams/1/projects/1/models/1?tab=advanced" class="ui-tab">Advanced</a>
+<nav data-ui="link-tabs" aria-label="Model sections" class="cn-tabs">
+<a href="/teams/1/projects/1/models/1" aria-current="page" class="cn-tab">General</a>
+<a href="/teams/1/projects/1/models/1?tab=monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/models/1?tab=security" class="cn-tab">Security</a>
+<a href="/teams/1/projects/1/models/1?tab=links" class="cn-tab">Links</a>
+<a href="/teams/1/projects/1/models/1?tab=networks" class="cn-tab">Networks</a>
+<a href="/teams/1/projects/1/models/1?tab=usage" class="cn-tab">Usage</a>
+<a href="/teams/1/projects/1/models/1?tab=logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/models/1?tab=quadlet" class="cn-tab">Quadlet</a>
+<a href="/teams/1/projects/1/models/1?tab=advanced" class="cn-tab">Advanced</a>
 </nav>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">How it runs</h2>
-<p class="ui-card-sub">What this model is served with. Other containers on the server reach it at the internal URL.</p>
+<h2 class="cn-card-title">How it runs</h2>
+<p class="cn-card-text">What this model is served with. Other containers on the server reach it at the internal URL.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-facts">
 <div class="ui-fact">
 <dt>Engine</dt>
@@ -201,11 +193,7 @@
 <p class="ui-reshead-kind">AI model · Shop</p>
 <div class="ui-reshead-title">
 <h1>coder</h1>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </div>
 <div class="ui-head-sub">
 <span>llama.cpp (CPU)</span>
@@ -215,12 +203,12 @@
 </div>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/models/2/start')" data-busy-label="Starting…">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/models/2/start')" data-busy-label="Starting…">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
 <use href="/static/icons.svg?v=HASH#play">
 </use>
 </svg>Start</button>
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/models/2/restart')" data-busy-label="Restarting…">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/models/2/restart')" data-busy-label="Restarting…">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
 <use href="/static/icons.svg?v=HASH#refresh-cw">
 </use>
@@ -229,26 +217,26 @@
 </div>
 <pre class="ui-errbox" role="alert">out of memory</pre>
 </div>
-<nav aria-label="Model sections" class="ui-tabs">
-<a href="/teams/1/projects/1/models/2" class="ui-tab ui-tab-on" aria-current="page">General</a>
-<a href="/teams/1/projects/1/models/2?tab=playground" class="ui-tab">Playground</a>
-<a href="/teams/1/projects/1/models/2?tab=monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/models/2?tab=security" class="ui-tab">Security</a>
-<a href="/teams/1/projects/1/models/2?tab=links" class="ui-tab">Links</a>
-<a href="/teams/1/projects/1/models/2?tab=networks" class="ui-tab">Networks</a>
-<a href="/teams/1/projects/1/models/2?tab=usage" class="ui-tab">Usage</a>
-<a href="/teams/1/projects/1/models/2?tab=logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/models/2?tab=quadlet" class="ui-tab">Quadlet</a>
-<a href="/teams/1/projects/1/models/2?tab=advanced" class="ui-tab">Advanced</a>
+<nav data-ui="link-tabs" aria-label="Model sections" class="cn-tabs">
+<a href="/teams/1/projects/1/models/2" aria-current="page" class="cn-tab">General</a>
+<a href="/teams/1/projects/1/models/2?tab=playground" class="cn-tab">Playground</a>
+<a href="/teams/1/projects/1/models/2?tab=monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/models/2?tab=security" class="cn-tab">Security</a>
+<a href="/teams/1/projects/1/models/2?tab=links" class="cn-tab">Links</a>
+<a href="/teams/1/projects/1/models/2?tab=networks" class="cn-tab">Networks</a>
+<a href="/teams/1/projects/1/models/2?tab=usage" class="cn-tab">Usage</a>
+<a href="/teams/1/projects/1/models/2?tab=logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/models/2?tab=quadlet" class="cn-tab">Quadlet</a>
+<a href="/teams/1/projects/1/models/2?tab=advanced" class="cn-tab">Advanced</a>
 </nav>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">How it runs</h2>
-<p class="ui-card-sub">What this model is served with. Other containers on the server reach it at the internal URL.</p>
+<h2 class="cn-card-title">How it runs</h2>
+<p class="cn-card-text">What this model is served with. Other containers on the server reach it at the internal URL.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-facts">
 <div class="ui-fact">
 <dt>Engine</dt>

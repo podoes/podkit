@@ -148,17 +148,17 @@ fn form_fields(prune_hint: &str) -> Markup {
 	html! {
 		label class=(LABEL) for="iac-file" {
 			"File"
-			input id="iac-file" name="file" class="ui-field" type="file" required
+			input id="iac-file" name="file" class="cn-input" type="file" required
 				accept=".toml,application/toml,text/plain" aria-describedby="iac-file-help"
 				"data-bind:iac_file";
-			span id="iac-file-help" class="ui-hint" { "A podkit.toml, for instance one you exported and edited." }
+			span id="iac-file-help" class="cn-help" { "A podkit.toml, for instance one you exported and edited." }
 		}
 		label class=(LABEL) for="iac-secrets" {
 			"Secrets file (optional)"
-			input id="iac-secrets" name="secrets" class="ui-field" type="file"
+			input id="iac-secrets" name="secrets" class="cn-input" type="file"
 				accept=".toml,application/toml,text/plain" aria-describedby="iac-secrets-help"
 				"data-bind:iac_secrets";
-			span id="iac-secrets-help" class="ui-hint" {
+			span id="iac-secrets-help" class="cn-help" {
 				"A flat TOML table of NAME = \"value\" for the ${secret:NAME} placeholders. It is read once and never stored."
 			}
 		}
@@ -169,13 +169,13 @@ fn form_fields(prune_hint: &str) -> Markup {
 					"data-bind:iac_prune";
 				label for="iac-prune" class="cursor-pointer" { "Prune" }
 			}
-			p id="iac-prune-help" class="ui-hint pl-6" { (prune_hint) }
+			p id="iac-prune-help" class="cn-help pl-6" { (prune_hint) }
 			div class="ui-check" {
 				input id="iac-deploy" name="deploy" type="checkbox" class=(CHECKBOX) aria-describedby="iac-deploy-help"
 					"data-bind:iac_deploy";
 				label for="iac-deploy" class="cursor-pointer" { "Deploy after applying" }
 			}
-			p id="iac-deploy-help" class="ui-hint pl-6" {
+			p id="iac-deploy-help" class="cn-help pl-6" {
 				"Queue a deploy of every application and stack the apply creates or changes."
 			}
 		}

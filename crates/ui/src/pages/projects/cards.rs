@@ -114,11 +114,10 @@ pub fn status_badge(status: ResourceStatus, flip: bool) -> Markup {
 		ResourceStatus::Domain(CertState::Unchecked) => "unchecked",
 		_ => status_key(label, tone),
 	};
-	html! {
-		span class="ui-badge" data-status=(key) data-flip[flip] {
-			span class="ui-dot" aria-hidden="true" {}
-			span { (label) }
-		}
+	if flip {
+		html! { span class="ui-flip" data-flip { (crate::components::keyed_mark(key, label)) } }
+	} else {
+		crate::components::keyed_mark(key, label)
 	}
 }
 

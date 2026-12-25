@@ -42,7 +42,7 @@ pub(crate) fn appearance_card(ctx: &TeamCtx, back: Back) -> Markup {
 		let hint_id = format!("{id}-hint");
 		html! {
 			div class="ui-check-row" {
-				input id=(id) name=(name) value="on" type="checkbox" switch role="switch" class="ui-switch"
+				input id=(id) name=(name) value="on" type="checkbox" switch role="switch" class="cn-switch"
 					checked[on] aria-describedby=(hint_id) "data-on:change"="el.form.submit()";
 				div {
 					label for=(id) class="ui-check-title" { (title) }

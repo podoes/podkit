@@ -13,18 +13,18 @@
 .ui-later-sub { color: var(--muted-foreground); font-size: var(--fs-sm); }
 .ui-later-acts > .ui-later-set, .ui-later-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--s-3); }
 /* The fieldsets inside a card space their fields like the card does. */
-.ui-card-b > .ui-later-set { gap: var(--s-5); }
-.ui-card-b:has(> .ui-table-wrap) > .ui-later-set { margin: var(--s-4) var(--card-pad); }
+.cn-card-body > .ui-later-set { gap: var(--s-5); }
+.cn-card-body:has(> .cn-table) > .ui-later-set { margin: var(--s-4) var(--card-pad); }
 .ui-later-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--s-4); }
 .ui-later-row > * { min-width: 0; }
 .ui-later-inline { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
-.ui-later-inline > .ui-field { flex: 1; min-width: 0; }
+.ui-later-inline > .cn-input { flex: 1; min-width: 0; }
 .ui-later-inline-wrap { flex-wrap: wrap; }
 .ui-later-term { min-height: 10rem; padding: var(--s-4); border-radius: var(--r-md); background-color: var(--log); color: var(--muted-foreground); font-family: var(--font-mono); font-size: var(--fs-sm); }
 .ui-later-size { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); min-width: 0; margin: 0; padding: 0; border: 0; }
 .ui-later-size > legend { margin-bottom: var(--s-3); padding: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); }
-.ui-later-size > .ui-field { width: 7.5rem; }
-.ui-later-size > .ui-select { width: 6rem; }
+.ui-later-size > .cn-input { width: 7.5rem; }
+.ui-later-size > .cn-input { width: 6rem; }
 .ui-later-page p > a, .ui-later-sheet p > a { text-decoration: underline; text-underline-offset: 3px; }
 /* The domain page: the name with its certificate state, and lists of facts. */
 .ui-domain-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
@@ -40,7 +40,7 @@
 .ui-later-set input[type="checkbox"]:not([role="switch"]):checked:disabled { border-style: solid; background-color: var(--border-emphasis); }
 .ui-later-set .ui-choice:has(> input:checked) { border-color: var(--border-emphasis); background-color: var(--accent); }
 /* In a narrow card a table's empty row lines up with the card's heading. */
-.ui-later-page .ui-card-b > .ui-table-wrap td[colspan] { padding-inline: var(--card-pad); }
+.ui-later-page .cn-card-body > .cn-table td[colspan] { padding-inline: var(--card-pad); }
 /* A phone gives the name the whole width, without the mark beside it. */
 @media (width < 40rem) {
 	.ui-later-head > .ui-later-mark { display: none; }

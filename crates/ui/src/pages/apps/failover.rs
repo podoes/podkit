@@ -14,7 +14,7 @@ use serde_json::json;
 use super::{AppPath, app_url, refusals, saved_slot};
 use crate::components::{
 	LABEL, SELECT, Size, Variant, card, card_content, card_section, later_controls, link_button,
-	save_bar_in, save_bar_saved_in, soon_tag,
+	save_bar_in, save_bar_saved, soon_tag,
 };
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
@@ -46,7 +46,7 @@ fn card_for(base: &str, view: &View, server: &str, can_update: bool) -> Markup {
 			div class="flex flex-col gap-4" {
 				@if can_update {
 					div class="ui-check-row" {
-						input id="failover-on" type="checkbox" switch role="switch" class="ui-switch" value="auto" "data-bind:failover_mode";
+						input id="failover-on" type="checkbox" switch role="switch" class="cn-switch" value="auto" "data-bind:failover_mode";
 						label for="failover-on" class="ui-check-title" { "Start it on another server if " (server) " goes down" }
 					}
 				} @else {
@@ -138,7 +138,7 @@ async fn set(
 	match podkit_core::failover::set(&s, ctx.user.id, ctx.team.id, project, app, mode).await {
 		Ok(_) => sse::patch(&saved_slot(&ctx, &app_url(ctx.team.id, project, app), true))
 			.and(sse::signals(&json!({ "_failover_error": "" })))
-			.and(save_bar_saved_in("failover"))
+			.and(save_bar_saved())
 			.and(sse::toast("Settings saved"))
 			.into_response(),
 		Err(e) => sse::signals(&json!({ "_failover_error": error::message(&e) })).into_response(),

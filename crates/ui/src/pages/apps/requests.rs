@@ -207,7 +207,7 @@ fn results(found: &Result<RequestSearchResult, String>) -> Markup {
 	let found = match found {
 		Ok(found) => found,
 		Err(why) => {
-			return html! { div id="requests-results" { p class="ui-hint" role="alert" { (why) } } };
+			return html! { div id="requests-results" { p class="cn-help" role="alert" { (why) } } };
 		}
 	};
 	let summary = &found.summary;
@@ -251,13 +251,13 @@ fn results(found: &Result<RequestSearchResult, String>) -> Markup {
 			section class="ui-box" aria-labelledby="requests-title" {
 				h2 id="requests-title" class="ui-box-title" { "Requests" }
 				@if found.partial {
-					p class="ui-hint" { "The server stopped reading early: older requests and the figures are incomplete." }
+					p class="cn-help" { "The server stopped reading early: older requests and the figures are incomplete." }
 				}
 				@if found.truncated {
-					p class="ui-hint" { "The newest " (found.entries.len()) " are shown." }
+					p class="cn-help" { "The newest " (found.entries.len()) " are shown." }
 				}
-				div class="ui-table-wrap" {
-					table class="ui-table" {
+				div class="cn-table cn-table-stacked" {
+					table {
 						caption class="ui-visually-hidden" { "Requests, newest first, times in UTC" }
 						thead { tr {
 							@for header in ["Time (UTC)", "Method", "Path", "Status", "Took", "Size", "Client"] {
@@ -343,7 +343,7 @@ fn recording(base: &str, view: &View, can_update: bool) -> Markup {
 			@if can_update {
 				form class="flex flex-col gap-4" data-signals=(signals) "data-on:submit"=(post) {
 					div class="ui-check-row" {
-						input id="record-requests" type="checkbox" switch role="switch" class="ui-switch" "data-bind:rq_on";
+						input id="record-requests" type="checkbox" switch role="switch" class="cn-switch" "data-bind:rq_on";
 						div class="min-w-0" {
 							label for="record-requests" class="ui-check-title" { "Record requests" }
 							small { "Off by default: paths and client addresses can be personal data." }
@@ -374,7 +374,7 @@ fn recording(base: &str, view: &View, can_update: bool) -> Markup {
 						input id="keep-query" type="checkbox" class=(CHECKBOX) "data-bind:rq_query";
 						label for="keep-query" class="cursor-pointer" { "Keep query strings (they often carry tokens)" }
 					}
-					p class="ui-hint text-destructive" "data-show"="$_error !== ''" "data-text"="$_error" role="alert" {}
+					p class="cn-help text-destructive" "data-show"="$_error !== ''" "data-text"="$_error" role="alert" {}
 					div { button type="submit" class=(BUTTON) { "Save" } }
 				}
 			} @else {

@@ -39,7 +39,7 @@ fn resource(ctx: &TeamCtx, r: &OverviewRow) -> Markup {
 	let href = tab_url(ctx.team.id, r.project_id, r.subject);
 	let (state, glyph) = mark(r.badge.state);
 	html! {
-		li class="ui-card ui-scan-card" {
+		li class="cn-card cn-card-flush ui-scan-card" {
 			span class="ui-scan-mark" data-state=(state) aria-hidden="true" { (icon(glyph)) }
 			div class="ui-scan-id" {
 				h2 { a href=(href) { (r.name) } }
@@ -89,7 +89,7 @@ impl Verdict {
 fn check_card(verdict: Verdict, title: &str, detail: &str) -> Markup {
 	let (state, glyph, word) = verdict.look();
 	html! {
-		li class="ui-card ui-scan-card" {
+		li class="cn-card cn-card-flush ui-scan-card" {
 			span class="ui-scan-mark" data-state=(state) aria-hidden="true" { (icon(glyph)) }
 			div class="ui-scan-id" {
 				h2 { (title) }
@@ -143,9 +143,9 @@ fn images_card(rows: &[OverviewRow]) -> Markup {
 fn scans(ctx: &TeamCtx, rows: &[OverviewRow]) -> Markup {
 	let act = rows.iter().any(|r| r.badge.counts.act_now > 0);
 	html! {
-		details class="ui-card ui-sec-scans" open[act] {
-			summary class="ui-card-h" { h2 class="ui-card-title" { "Image scans by resource" } }
-			div class="ui-card-b" {
+		details class="cn-card cn-card-flush ui-sec-scans" open[act] {
+			summary class="cn-card-head" { h2 class="cn-card-title" { "Image scans by resource" } }
+			div class="cn-card-body" {
 				p class="ui-lede" { "Every image is scanned when it deploys and again each day. A finding warns; it never blocks a deploy." }
 				ul class="ui-scan-grid" {
 					@for row in rows { (resource(ctx, row)) }
@@ -169,7 +169,7 @@ fn audit_card(ctx: &TeamCtx, events: &[Event]) -> Markup {
 			(card_content(&html! { p class="text-sm text-muted-foreground" { "Nothing yet." } }))
 		} @else {
 			(card_content(&audit_table("security-audit", "Latest audit events", ctx.team.id, events)))
-			(card_content(&html! { p class="ui-hint" { a href=(log) class="ui-link" { "See the whole audit log" } } }))
+			(card_content(&html! { p class="cn-help" { a href=(log) class="ui-link" { "See the whole audit log" } } }))
 		}
 	})
 }

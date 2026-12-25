@@ -39,7 +39,7 @@ fn hardening_card() -> Markup {
 						input type="checkbox" class=(CHECKBOX);
 						span class="flex flex-col gap-1" {
 							span class="font-medium" { (title) }
-							@if let Some(help) = help { span class="ui-hint" { (help) } }
+							@if let Some(help) = help { span class="cn-help" { (help) } }
 						}
 					}
 				}

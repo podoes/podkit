@@ -176,7 +176,7 @@ fn models_card(
 					a class="hover:underline" href=(model_url(ctx.team.id, m.project_id, m.id)) { (m.name) }
 					span class="block text-xs font-normal text-muted-foreground" { (m.served_name) }
 				},
-				html! { span class="ui-tag ui-tag-neutral" { (engines::spec(m.engine).label) } },
+				html! { span class="cn-badge cn-badge-plain" { (engines::spec(m.engine).label) } },
 				html! { (project_names.get(&m.project_id).map_or("", String::as_str)) },
 				html! { (server_names.get(&m.server_id).copied().unwrap_or_default()) },
 				state_of(m.status),
@@ -233,7 +233,7 @@ fn endpoint_card(served_name: &str) -> Markup {
 		(card_section("OpenAI-compatible endpoint", None, None))
 		(card_content(&html! {
 			pre class="ui-model-curl" tabindex="0" aria-label="Example request" { (example) }
-			p class="ui-hint" { "From an application linked to a model; the link sets both variables on its next deploy." }
+			p class="cn-help" { "From an application linked to a model; the link sets both variables on its next deploy." }
 		}))
 	})
 }
@@ -244,7 +244,7 @@ fn settings_card(ctx: &TeamCtx, configured: bool) -> Markup {
 		(card_content(&html! {
 			div class="flex flex-col gap-1" {
 				p class="text-sm font-medium" { "Hugging Face token" }
-				p class="ui-hint" { "For gated models and higher rate limits. Stored encrypted and never shown again." }
+				p class="cn-help" { "For gated models and higher rate limits. Stored encrypted and never shown again." }
 			}
 			(settings::status_region(ctx, configured))
 			(later_controls("idle-unload", &html! {

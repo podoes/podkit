@@ -84,13 +84,13 @@ fn step_card(totp: bool, passkeys: bool) -> Markup {
 		}
 		@if totp {
 			form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/login/two-step')" {
-				div class="ui-field-group" {
+				div class="cn-field" {
 					label class=(LABEL) for="tf-code" { "Code" }
-					p id="tf-code-hint" class="ui-hint" { "Six digits. It changes every 30 seconds." }
+					p id="tf-code-hint" class="cn-help" { "Six digits. It changes every 30 seconds." }
 					input id="tf-code" class=(INPUT) type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus aria-describedby="tf-code-hint" "data-bind:code";
 				}
 				(form_banner())
-				button type="submit" class={ (BUTTON) " ui-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
+				button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
 					span { "Verify" }
 					(icon("arrow-right"))
 				}
@@ -98,23 +98,23 @@ fn step_card(totp: bool, passkeys: bool) -> Markup {
 			details class="ui-auth-alt" {
 				summary { "Use a recovery code instead" }
 				form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/login/two-step')" {
-					div class="ui-field-group" {
+					div class="cn-field" {
 						label class=(LABEL) for="tf-recovery" { "Recovery code" }
-						p id="tf-recovery-hint" class="ui-hint" { "One of the codes you saved. Each works once." }
+						p id="tf-recovery-hint" class="cn-help" { "One of the codes you saved. Each works once." }
 						input id="tf-recovery" class=(INPUT) type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="24" required aria-describedby="tf-recovery-hint" "data-bind:recovery";
 					}
-					button type="submit" class={ (BUTTON) " ui-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" { span { "Use recovery code" } }
+					button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" { span { "Use recovery code" } }
 				}
 			}
 		}
 		@if passkeys {
 			div class="ui-auth-form" {
-				button type="button" class={ "ui-button ui-button-outline ui-button-lg ui-button-block" } data-passkey="second" hidden {
+				button type="button" class={ "cn-button cn-button-secondary cn-button-lg ui-button-block" } data-passkey="second" hidden {
 					(icon("key-round"))
 					span { "Use a passkey" }
 				}
-				p class="ui-hint" data-passkey-status role="status" {}
-				p class="ui-hint" data-passkey-note hidden { "Passkeys need a secure connection (HTTPS) and a browser that supports them." }
+				p class="cn-help" data-passkey-status role="status" {}
+				p class="cn-help" data-passkey-note hidden { "Passkeys need a secure connection (HTTPS) and a browser that supports them." }
 			}
 		}
 		p class="ui-auth-foot" { a href="/login" { "Start over" } }
@@ -297,7 +297,7 @@ fn sign_in_failed(e: &ServerError) -> Response {
 			h1 id="auth-t" { "Sign-in did not work" }
 			p class="ui-lede" { (message) }
 		}
-		a class={ (BUTTON) " ui-button-lg ui-button-block" } href="/login" {
+		a class={ (BUTTON) " cn-button-lg ui-button-block" } href="/login" {
 			(icon("arrow-left"))
 			span { "Back to sign in" }
 		}
@@ -331,7 +331,7 @@ async fn link_page(State(s): State<AppState>, cookies: Cookies) -> Response {
 			}
 		}
 		form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/sso/link')" {
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for="lk-pw" { "Password" }
 				div class="ui-pw" {
 					input id="lk-pw" class=(INPUT) type="password" autocomplete="current-password" required autofocus "data-bind:password";
@@ -339,7 +339,7 @@ async fn link_page(State(s): State<AppState>, cookies: Cookies) -> Response {
 				}
 			}
 			(form_banner())
-			button type="submit" class={ (BUTTON) " ui-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
+			button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
 				span { "Link and sign in" }
 				(icon("arrow-right"))
 			}

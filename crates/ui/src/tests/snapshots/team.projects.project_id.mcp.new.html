@@ -5,116 +5,108 @@
 <p class="text-sm text-muted-foreground">A server that gives agents tools. Run an image or a repository here, then link it to an agent application; it is never exposed to the internet. Or <a class="underline" href="/teams/1/projects/1/templates?q=mcp">start from a template</a>.</p>
 </div>
 <form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/mcp/new', {contentType: 'form'})">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Server</h2>
+<h2 class="cn-card-title">Server</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<div class="ui-field-group">
-<label for="mcp-name" class="ui-label">Name</label>
-<input id="mcp-name" name="name" type="text" class="ui-field" aria-describedby="mcp-name-help">
-<p id="mcp-name-help" class="ui-hint">It is also the name in the gateway URL.</p>
+<div data-ui="input" class="cn-field">
+<label for="mcp-name" class="cn-label">Name</label>
+<input id="mcp-name" name="name" type="text" aria-describedby="mcp-name-help" class="cn-input">
+<p id="mcp-name-help" class="cn-help">It is also the name in the gateway URL.</p>
 </div>
-<div class="ui-field-group">
-<label for="mcp-server" class="ui-label">Runs on</label>
-<div class="ui-select-wrap">
-<select id="mcp-server" name="server_id" class="ui-field ui-select">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="mcp-server" class="cn-label">Runs on</label>
+<div class="cn-select">
+<select id="mcp-server" name="server_id" class="cn-input">
 <option value="10" selected>edge-fra</option>
 <option value="1">local</option>
 <option value="11">new-box</option>
 </select>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
-<use href="/static/icons.svg?v=HASH#chevron-down">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
 </svg>
 </div>
 </div>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Source</h2>
-<p class="ui-card-sub">Fill in one. A private image or repository takes its credentials on the application's page afterwards.</p>
+<h2 class="cn-card-title">Source</h2>
+<p class="cn-card-text">Fill in one. A private image or repository takes its credentials on the application's page afterwards.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<div class="ui-field-group">
-<label for="mcp-image" class="ui-label">Image</label>
-<input id="mcp-image" name="image" type="text" class="ui-field" aria-describedby="mcp-image-help">
-<p id="mcp-image-help" class="ui-hint">For example ghcr.io/acme/mcp-server:1.2</p>
+<div data-ui="input" class="cn-field">
+<label for="mcp-image" class="cn-label">Image</label>
+<input id="mcp-image" name="image" type="text" aria-describedby="mcp-image-help" class="cn-input">
+<p id="mcp-image-help" class="cn-help">For example ghcr.io/acme/mcp-server:1.2</p>
 </div>
-<div class="ui-field-group">
-<label for="mcp-repo" class="ui-label">Git repository</label>
-<input id="mcp-repo" name="repo_url" type="url" class="ui-field" aria-describedby="mcp-repo-help">
-<p id="mcp-repo-help" class="ui-hint">Built from its Dockerfile on the main branch.</p>
-</div>
-</div>
+<div data-ui="input" class="cn-field">
+<label for="mcp-repo" class="cn-label">Git repository</label>
+<input id="mcp-repo" name="repo_url" type="url" aria-describedby="mcp-repo-help" class="cn-input">
+<p id="mcp-repo-help" class="cn-help">Built from its Dockerfile on the main branch.</p>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+</div>
+</div>
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">How it is reached</h2>
+<h2 class="cn-card-title">How it is reached</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<div class="ui-field-group">
-<label for="mcp-transport" class="ui-label">Transport</label>
-<div class="ui-select-wrap">
-<select id="mcp-transport" name="transport" class="ui-field ui-select">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="mcp-transport" class="cn-label">Transport</label>
+<div class="cn-select">
+<select id="mcp-transport" name="transport" class="cn-input">
 <option value="stdio" selected>stdio, wrapped by podkit's bridge</option>
 <option value="http">Streamable HTTP, served by the image</option>
 </select>
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-down">
-<use href="/static/icons.svg?v=HASH#chevron-down">
-</use>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
 </svg>
 </div>
 </div>
-<div class="ui-field-group">
-<label for="mcp-port" class="ui-label">Port</label>
-<input id="mcp-port" name="container_port" type="number" class="ui-field" value="8080" aria-describedby="mcp-port-help">
-<p id="mcp-port-help" class="ui-hint">What the server, or the bridge for a stdio server, listens on.</p>
+<div data-ui="input" class="cn-field">
+<label for="mcp-port" class="cn-label">Port</label>
+<input id="mcp-port" name="container_port" type="number" value="8080" aria-describedby="mcp-port-help" class="cn-input">
+<p id="mcp-port-help" class="cn-help">What the server, or the bridge for a stdio server, listens on.</p>
 </div>
-<div class="ui-field-group">
-<label for="mcp-path" class="ui-label">Endpoint path</label>
-<input id="mcp-path" name="path" type="text" class="ui-field" value="/mcp">
+<div data-ui="input" class="cn-field">
+<label for="mcp-path" class="cn-label">Endpoint path</label>
+<input id="mcp-path" name="path" type="text" value="/mcp" class="cn-input">
 </div>
-<div class="ui-field-group">
-<label for="mcp-command" class="ui-label">Command</label>
-<textarea id="mcp-command" name="command" class="ui-field ui-textarea font-mono text-sm" aria-describedby="mcp-command-help">
+<div data-ui="textarea" class="cn-field">
+<label for="mcp-command" class="cn-label">Command</label>
+<textarea id="mcp-command" name="command" rows="4" aria-describedby="mcp-command-help" class="cn-input cn-textarea font-mono text-sm">
 </textarea>
-<p id="mcp-command-help" class="ui-hint">stdio only: one argument per line. Empty runs the image's own command.</p>
+<p id="mcp-command-help" class="cn-help">stdio only: one argument per line. Empty runs the image's own command.</p>
 </div>
 </div>
 </div>
 </div>
-<div class="ui-field-group">
-<div class="ui-check">
-<input id="mcp-deploy" name="deploy" type="checkbox" class="ui-checkbox" checked>
-<label for="mcp-deploy" class="cursor-pointer">Deploy it now</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="mcp-deploy" name="deploy" type="checkbox" checked class="cn-checkbox">
+<div class="cn-toggle-text">
+<label for="mcp-deploy" class="cn-label">Deploy it now</label>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+</div>
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex flex-wrap items-center justify-end gap-2">
-<a href="/teams/1/projects/1" class="ui-button ui-button-outline">Cancel</a>
-<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Create MCP server</button>
+<a href="/teams/1/projects/1" class="cn-button cn-button-secondary">Cancel</a>
+<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Create MCP server</button>
 </div>
 </form>
 </div>
@@ -126,17 +118,17 @@
 <h1 id="nf-t">You don’t have access to this</h1>
 <p class="ui-lede ui-nf-path">You don't have permission to do that.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>

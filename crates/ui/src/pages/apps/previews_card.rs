@@ -31,7 +31,7 @@ use podkit_core::state::AppState;
 
 use super::{AppPath, Tab, app_url, forbid_unless_allowed, load, page, switch_row, toast_ok};
 
-const HELP: &str = "ui-hint";
+const HELP: &str = "cn-help";
 
 pub fn router() -> Router<AppState> {
 	Router::new().route(

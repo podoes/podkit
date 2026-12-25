@@ -371,7 +371,9 @@ async fn reset_host_key_sends_the_flag_and_forgets_the_key_a_plain_rerun_keeps_i
 	assert_contains(&body, "Reset it only when you know the host changed");
 	// Behind a confirm: the dialog is opened by a button and the danger action sits in it.
 	assert_contains(&body, "commandfor=\"reset-host-key\"");
-	let (_, dialog) = body.split_once("<dialog id=\"reset-host-key\"").unwrap();
+	let (_, dialog) = body
+		.split_once("<dialog data-ui=\"dialog\" id=\"reset-host-key\"")
+		.unwrap();
 	let dialog = dialog.split("</dialog>").next().unwrap();
 	assert_contains(dialog, "reset_host_key=true");
 	assert_contains(dialog, "Cancel");
@@ -454,7 +456,7 @@ async fn deleting_needs_the_exact_name_and_shows_refusals_inline(db: PgPool) {
 		Some(&cookie),
 	)
 	.await;
-	assert_contains(&page, "<dialog id=\"delete-server\"");
+	assert_contains(&page, "<dialog data-ui=\"dialog\" id=\"delete-server\"");
 	assert_contains(&page, "commandfor=\"delete-server\"");
 
 	let (_, _, body) = post_signals(&app, &uri, Some(&cookie), &json!({ "confirm": "edge" })).await;
@@ -940,7 +942,9 @@ async fn adding_a_server_is_three_steps_in_one_dialog(db: PgPool) {
 	let (_, _, body) = get_html(&app, &format!("/teams/{team}/servers"), Some(&cookie)).await;
 
 	assert_contains(&body, "commandfor=\"add-server\"");
-	let (_, dialog) = body.split_once("<dialog id=\"add-server\"").unwrap();
+	let (_, dialog) = body
+		.split_once("<dialog data-ui=\"dialog\" id=\"add-server\"")
+		.unwrap();
 	let dialog = dialog.split("</dialog>").next().unwrap();
 	for step in ["Connection", "SSH key", "Bootstrap"] {
 		assert_contains(dialog, step);
@@ -978,7 +982,7 @@ async fn the_detail_page_has_tabs_and_the_hardware(db: PgPool) {
 	.await;
 	let main = page_main(&body);
 	assert_contains(main, "aria-label=\"Server sections\"");
-	assert_contains(main, "aria-current=\"page\">Overview");
+	assert_contains(main, "aria-current=\"page\" class=\"cn-tab\">Overview");
 	assert_contains(main, &format!("/teams/{team}/servers/{local}/monitoring"));
 	// The hardware strip: one cell each, with what the agent reported.
 	assert_contains(main, "aria-label=\"Hardware\"");
@@ -1006,7 +1010,7 @@ async fn the_monitoring_tab_draws_every_chart_from_the_samples(db: PgPool) {
 	.await;
 	assert_eq!(s, StatusCode::OK);
 	assert_contains(&body, "<title>");
-	assert_contains(&body, "aria-current=\"page\">Overview");
+	assert_contains(&body, "aria-current=\"page\" class=\"cn-tab\">Overview");
 	for chart in ["cpu", "memory", "disk", "network"] {
 		assert_contains(&body, &format!("id=\"chart-{chart}\""));
 		// Accessible: the picture is described by its summary, the numbers sit in a table.
@@ -1578,7 +1582,7 @@ async fn containers_and_volumes_have_their_own_tabs(db: PgPool) {
 	let (s, _, body) = get_html(&app, &format!("{page}/containers"), Some(&cookie)).await;
 	assert_eq!(s, StatusCode::OK);
 	let main = page_main(&body);
-	assert_contains(main, "aria-current=\"page\">Containers");
+	assert_contains(main, "aria-current=\"page\" class=\"cn-tab\">Containers");
 	assert_contains(main, "Storefront");
 	// No agent answers here: the team still sees what it runs, and why the rest is missing.
 	assert_contains(main, "The containers could not be listed.");

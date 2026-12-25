@@ -19,12 +19,13 @@ use podkit_core::state::AppState;
 pub static ICONS_SVG: &str = include_str!("../static/icons.svg");
 pub static LOGOS_SVG: &str = include_str!("../static/logos.svg");
 static PODKIT_JS: &str = include_str!("../static/podkit.js");
+/// The scripts of the chadcn components in use, joined by `build.rs`.
+static CHADCN_JS: &str = include_str!(concat!(env!("OUT_DIR"), "/chadcn.js"));
 static PAGE_JS: &str = include_str!("../static/page.js");
 static CANVAS_JS: &str = include_str!("../static/canvas.js");
 static CHARTS_JS: &str = include_str!("../static/charts.js");
 static NAV_JS: &str = include_str!("../static/nav.js");
 static FEEDBACK_JS: &str = include_str!("../static/feedback.js");
-static GUARD_JS: &str = include_str!("../static/guard.js");
 static TERMINAL_JS: &str = include_str!("../static/terminal.js");
 // xterm.js 6.0.0 and its fit add-on 0.11.0 (MIT, see LICENSE-xterm.txt), as published on npm.
 static XTERM_JS: &str = include_str!("../static/xterm.js");
@@ -70,6 +71,8 @@ pub static ICONS_HREF: LazyLock<String> = LazyLock::new(|| hashed("/static/icons
 pub static LOGOS_HREF: LazyLock<String> = LazyLock::new(|| hashed("/static/logos.svg", LOGOS_SVG));
 pub static PODKIT_JS_HREF: LazyLock<String> =
 	LazyLock::new(|| hashed("/static/podkit.js", PODKIT_JS));
+pub static CHADCN_JS_HREF: LazyLock<String> =
+	LazyLock::new(|| hashed("/static/chadcn.js", CHADCN_JS));
 pub static PAGE_JS_HREF: LazyLock<String> = LazyLock::new(|| hashed("/static/page.js", PAGE_JS));
 /// The canvas page's own script; no other page loads it.
 pub static CANVAS_JS_HREF: LazyLock<String> =
@@ -77,8 +80,6 @@ pub static CANVAS_JS_HREF: LazyLock<String> =
 /// Loaded only by pages that draw a chart (see [`chart_script`]).
 pub static CHARTS_JS_HREF: LazyLock<String> =
 	LazyLock::new(|| hashed("/static/charts.js", CHARTS_JS));
-/// Loaded only by pages with a dialog or a save bar (see [`guard_script`]).
-pub static GUARD_JS_HREF: LazyLock<String> = LazyLock::new(|| hashed("/static/guard.js", GUARD_JS));
 /// In-app navigation between the shell's pages.
 pub static NAV_JS_HREF: LazyLock<String> = LazyLock::new(|| hashed("/static/nav.js", NAV_JS));
 /// Busy buttons, toasts and the connection notice.
@@ -120,22 +121,17 @@ pub fn chart_script() -> maud::Markup {
 	maud::html! { script type="module" src=(*CHARTS_JS_HREF) {} }
 }
 
-/// The tag a dialog or save bar emits for the "Discard changes?" guard; once per page.
-pub fn guard_script() -> maud::Markup {
-	maud::html! { script type="module" src=(*GUARD_JS_HREF) {} }
-}
-
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 
 pub fn router() -> Router<AppState> {
 	Router::new()
 		.route("/static/icons.svg", get(icons))
 		.route("/static/logos.svg", get(logos))
+		.route("/static/chadcn.js", get(chadcn_js))
 		.route("/static/podkit.js", get(podkit_js))
 		.route("/static/page.js", get(page_js))
 		.route("/static/canvas.js", get(canvas_js))
 		.route("/static/charts.js", get(charts_js))
-		.route("/static/guard.js", get(guard_js))
 		.route("/static/nav.js", get(nav_js))
 		.route("/static/feedback.js", get(feedback_js))
 		.route("/static/terminal.js", get(terminal_js))
@@ -235,16 +231,6 @@ async fn charts_js() -> impl IntoResponse {
 	)
 }
 
-async fn guard_js() -> impl IntoResponse {
-	(
-		[
-			(header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
-			(header::CACHE_CONTROL, IMMUTABLE),
-		],
-		GUARD_JS,
-	)
-}
-
 async fn terminal_js() -> impl IntoResponse {
 	script(TERMINAL_JS)
 }
@@ -273,6 +259,10 @@ async fn passkey_js() -> impl IntoResponse {
 
 async fn side_js() -> impl IntoResponse {
 	script(SIDE_JS)
+}
+
+async fn chadcn_js() -> impl IntoResponse {
+	script(CHADCN_JS)
 }
 
 fn script(body: &'static str) -> impl IntoResponse {
@@ -353,10 +343,9 @@ mod tests {
 			"page.js is {} bytes",
 			PAGE_JS.len()
 		);
-		// The chart and guard code live in their own files, not in page.js.
+		// The chart code lives in its own file, not in page.js.
 		assert!(!PAGE_JS.contains("data-points"));
-		assert!(!PAGE_JS.contains("discard-confirm"));
-		assert!(CHARTS_JS.contains("data-points") && GUARD_JS.contains("discard-confirm"));
+		assert!(CHARTS_JS.contains("data-points"));
 	}
 
 	#[test]

@@ -236,18 +236,18 @@ fn provider_buttons(buttons: &[podkit_core::sso::providers::Button], next: &str)
 	let query: String = url::form_urlencoded::byte_serialize(next.as_bytes()).collect();
 	html! {
 		div class="ui-auth-alt-actions" {
-			button type="button" class="ui-button ui-button-outline ui-button-lg ui-button-block" data-passkey="login" hidden {
+			button type="button" class="cn-button cn-button-secondary cn-button-lg ui-button-block" data-passkey="login" hidden {
 				(icon("key-round"))
 				span { "Sign in with a passkey" }
 			}
 			@for b in buttons {
-				a class="ui-button ui-button-outline ui-button-lg ui-button-block" href={ "/sso/" (b.id) "/start?next=" (query) } {
+				a class="cn-button cn-button-secondary cn-button-lg ui-button-block" href={ "/sso/" (b.id) "/start?next=" (query) } {
 					@if b.kind == podkit_core::sso::Kind::Github { (components::logo("github", components::LogoSize::Sm)) } @else { (icon("key-round")) }
 					span { "Sign in with " (b.name) }
 				}
 			}
-			p class="ui-hint" data-passkey-status role="status" {}
-			p class="ui-hint" data-passkey-note hidden { "Passkeys need a secure connection (HTTPS)." }
+			p class="cn-help" data-passkey-status role="status" {}
+			p class="cn-help" data-passkey-note hidden { "Passkeys need a secure connection (HTTPS)." }
 		}
 	}
 }
@@ -274,11 +274,11 @@ async fn login_page(State(s): State<AppState>, Query(query): Query<LoginQuery>) 
 			p class="ui-lede" { "Welcome back to your podkit." }
 		}
 		form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/login')" {
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for="si-email" { "Email" }
 				input id="si-email" class=(INPUT) type="email" autocomplete="username" required autofocus placeholder="you@example.com" "data-bind:email";
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for="si-pw" { "Password" }
 				div class="ui-pw" {
 					input id="si-pw" class=(INPUT) type="password" autocomplete="current-password" required "data-bind:password";
@@ -292,7 +292,7 @@ async fn login_page(State(s): State<AppState>, Query(query): Query<LoginQuery>) 
 			p class="ui-auth-foot" "data-show"="!window.isSecureContext" style="display: none" {
 				"This connection isn't encrypted, so your password and session travel in plain text. Use HTTPS when podkit is reachable from other machines."
 			}
-			button type="submit" class={ (BUTTON) " ui-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
+			button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
 				span { "Sign in" }
 			}
 		}

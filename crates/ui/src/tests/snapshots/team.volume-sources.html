@@ -7,31 +7,31 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;vs_access&quot;:&quot;per-team&quot;,&quot;vs_name&quot;:&quot;&quot;,&quot;vs_relabel&quot;:false,&quot;vs_root&quot;:&quot;&quot;,&quot;vs_server&quot;:&quot;&quot;}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Sources</h2>
+<h2 class="cn-card-title">Sources</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="ui-lede">No sources yet. Teams can use one once you add it and grant it to them.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">New source</h2>
-<p class="ui-card-sub">A folder of one server. To offer a network share, mount it on the server and register the mount point.</p>
+<h2 class="cn-card-title">New source</h2>
+<p class="cn-card-text">A folder of one server. To offer a network share, mount it on the server and register the mount point.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/volume-sources')">
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" data-bind:vs_name>
+<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" data-bind:vs_name>
 </label>
 <div class="ui-pair">
-<label class="ui-label">Server<select class="ui-field ui-select" required data-bind:vs_server>
+<label class="cn-field cn-label">Server<select class="cn-input" required data-bind:vs_server>
 <button>
 <selectedcontent>
 </selectedcontent>
@@ -42,10 +42,10 @@
 <option value="11">new-box</option>
 </select>
 </label>
-<label class="ui-label">Folder on the server<input class="ui-field font-mono" type="text" required placeholder="/srv/volumes" autocomplete="off" spellcheck="false" data-bind:vs_root>
+<label class="cn-field cn-label">Folder on the server<input class="cn-input font-mono" type="text" required placeholder="/srv/volumes" autocomplete="off" spellcheck="false" data-bind:vs_root>
 </label>
 </div>
-<label class="ui-label">What teams see<select class="ui-field ui-select" data-bind:vs_access>
+<label class="cn-field cn-label">What teams see<select class="cn-input" data-bind:vs_access>
 <button>
 <selectedcontent>
 </selectedcontent>
@@ -57,13 +57,13 @@
 </select>
 </label>
 <div class="ui-check-row">
-<input id="volume-source-relabel" type="checkbox" class="ui-checkbox" data-bind:vs_relabel>
+<input id="volume-source-relabel" type="checkbox" class="cn-checkbox" data-bind:vs_relabel>
 <label for="volume-source-relabel" class="ui-check-title">Relabel for SELinux, shared between containers</label>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="ui-actions justify-end">
-<button type="submit" class="ui-button ui-button-default">
+<button type="submit" class="cn-button cn-button-primary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
 <use href="/static/icons.svg?v=HASH#plus">
 </use>
@@ -82,17 +82,17 @@
 <h1 id="nf-t">This page isn’t here</h1>
 <p class="ui-lede ui-nf-path">Nothing matches <code>/teams/1/volume-sources</code>. It may have been deleted or renamed, or it belongs to another team.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>
@@ -113,31 +113,31 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;vs_access&quot;:&quot;per-team&quot;,&quot;vs_name&quot;:&quot;&quot;,&quot;vs_relabel&quot;:false,&quot;vs_root&quot;:&quot;&quot;,&quot;vs_server&quot;:&quot;&quot;}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Sources</h2>
+<h2 class="cn-card-title">Sources</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="ui-lede">No sources yet. Teams can use one once you add it and grant it to them.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">New source</h2>
-<p class="ui-card-sub">A folder of one server. To offer a network share, mount it on the server and register the mount point.</p>
+<h2 class="cn-card-title">New source</h2>
+<p class="cn-card-text">A folder of one server. To offer a network share, mount it on the server and register the mount point.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/volume-sources')">
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" data-bind:vs_name>
+<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" data-bind:vs_name>
 </label>
 <div class="ui-pair">
-<label class="ui-label">Server<select class="ui-field ui-select" required data-bind:vs_server>
+<label class="cn-field cn-label">Server<select class="cn-input" required data-bind:vs_server>
 <button>
 <selectedcontent>
 </selectedcontent>
@@ -148,10 +148,10 @@
 <option value="11">new-box</option>
 </select>
 </label>
-<label class="ui-label">Folder on the server<input class="ui-field font-mono" type="text" required placeholder="/srv/volumes" autocomplete="off" spellcheck="false" data-bind:vs_root>
+<label class="cn-field cn-label">Folder on the server<input class="cn-input font-mono" type="text" required placeholder="/srv/volumes" autocomplete="off" spellcheck="false" data-bind:vs_root>
 </label>
 </div>
-<label class="ui-label">What teams see<select class="ui-field ui-select" data-bind:vs_access>
+<label class="cn-field cn-label">What teams see<select class="cn-input" data-bind:vs_access>
 <button>
 <selectedcontent>
 </selectedcontent>
@@ -163,13 +163,13 @@
 </select>
 </label>
 <div class="ui-check-row">
-<input id="volume-source-relabel" type="checkbox" class="ui-checkbox" data-bind:vs_relabel>
+<input id="volume-source-relabel" type="checkbox" class="cn-checkbox" data-bind:vs_relabel>
 <label for="volume-source-relabel" class="ui-check-title">Relabel for SELinux, shared between containers</label>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="ui-actions justify-end">
-<button type="submit" class="ui-button ui-button-default">
+<button type="submit" class="cn-button cn-button-primary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
 <use href="/static/icons.svg?v=HASH#plus">
 </use>

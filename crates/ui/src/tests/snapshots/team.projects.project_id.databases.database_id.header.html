@@ -8,11 +8,7 @@ data: elements <div id="db-header" class="flex flex-col gap-5">
 <p class="ui-reshead-kind">Database · PostgreSQL 17</p>
 <div class="ui-reshead-title">
 <h1>orders</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span class="ui-head-ref">podkit-db-1:5432</span>
@@ -20,42 +16,43 @@ data: elements <div id="db-header" class="flex flex-col gap-5">
 </div>
 </div>
 <div class="ui-app-actions ui-app-compact">
-<button type="button" class="ui-button ui-button-outline ui-app-secondary" data-on:click="@post('/teams/1/projects/1/databases/1/restart')" data-busy-label="Restarting…" data-indicator:_acting data-attr:disabled="$_acting">
+<button type="button" class="cn-button cn-button-secondary ui-app-secondary" data-on:click="@post('/teams/1/projects/1/databases/1/restart')" data-busy-label="Restarting…" data-indicator:_acting data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
 <use href="/static/icons.svg?v=HASH#refresh-cw">
 </use>
 </svg>Restart</button>
-<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/databases/1/terminal">
+<a class="cn-button cn-button-secondary ui-app-secondary" href="/teams/1/projects/1/databases/1/terminal">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
 </svg>Open console</a>
-<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for orders" command="toggle-popover" commandfor="db-menu">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="db-menu-trigger" popovertarget="db-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for orders" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="db-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
-<div class="ui-menu-label">Database</div>
-<a class="ui-menu-item ui-app-collapsed" href="/teams/1/projects/1/databases/1/terminal">
+<div id="db-menu" role="menu" aria-labelledby="db-menu-trigger" popover="auto" class="cn-menu">
+<div class="cn-menu-heading" role="presentation">Database</div>
+<a class="cn-menu-item ui-app-collapsed" href="/teams/1/projects/1/databases/1/terminal">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
 </svg>Open console</a>
-<button type="button" class="ui-menu-item ui-app-collapsed" data-on:click="@post('/teams/1/projects/1/databases/1/restart')">
+<button type="button" class="cn-menu-item ui-app-collapsed" data-on:click="@post('/teams/1/projects/1/databases/1/restart')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
 <use href="/static/icons.svg?v=HASH#refresh-cw">
 </use>
 </svg>Restart</button>
-<button type="button" class="ui-menu-item ui-menu-item-danger" data-on:click="@post('/teams/1/projects/1/databases/1/stop')" data-attr:disabled="$_acting">
+<button type="button" class="cn-menu-item cn-menu-danger" data-on:click="@post('/teams/1/projects/1/databases/1/stop')" data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
 <use href="/static/icons.svg?v=HASH#square">
 </use>
 </svg>Stop</button>
-<hr>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<div class="cn-menu-line" role="separator">
+</div>
+<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -80,11 +77,7 @@ data: elements <div id="db-header" class="flex flex-col gap-5">
 <p class="ui-reshead-kind">Database · PostgreSQL 17</p>
 <div class="ui-reshead-title">
 <h1>orders</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>local</span>
@@ -109,11 +102,7 @@ data: elements <div id="db-header" class="flex flex-col gap-5">
 <p class="ui-reshead-kind">Database · Redis 8</p>
 <div class="ui-reshead-title">
 <h1>cache</h1>
-<span class="ui-badge" data-status="stopped">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Stopped</span>
-</span>
+<span data-ui="badge" class="cn-badge" data-status="stopped">Stopped</span>
 </div>
 <div class="ui-head-sub">
 <span class="ui-head-ref">podkit-db-2:6379</span>
@@ -121,22 +110,23 @@ data: elements <div id="db-header" class="flex flex-col gap-5">
 </div>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/databases/2/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/databases/2/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
 <use href="/static/icons.svg?v=HASH#play">
 </use>
 </svg>Start</button>
-<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for cache" command="toggle-popover" commandfor="db-menu">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="db-menu-trigger" popovertarget="db-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for cache" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="db-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
-<div class="ui-menu-label">Database</div>
-<hr>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<div id="db-menu" role="menu" aria-labelledby="db-menu-trigger" popover="auto" class="cn-menu">
+<div class="cn-menu-heading" role="presentation">Database</div>
+<div class="cn-menu-line" role="separator">
+</div>
+<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -161,11 +151,7 @@ data: elements <div id="db-header" class="flex flex-col gap-5">
 <p class="ui-reshead-kind">Database · MySQL 8.4</p>
 <div class="ui-reshead-title">
 <h1>legacy</h1>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </div>
 <div class="ui-head-sub">
 <span class="ui-head-ref">podkit-db-3:3306</span>
@@ -180,22 +166,23 @@ data: elements <div id="db-header" class="flex flex-col gap-5">
 </p>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/databases/3/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/databases/3/start')" data-busy-label="Starting…" data-indicator:_acting data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
 <use href="/static/icons.svg?v=HASH#play">
 </use>
 </svg>Start</button>
-<button id="db-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for legacy" command="toggle-popover" commandfor="db-menu">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="db-menu-trigger" popovertarget="db-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for legacy" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="db-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="db-menu-trigger">
-<div class="ui-menu-label">Database</div>
-<hr>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<div id="db-menu" role="menu" aria-labelledby="db-menu-trigger" popover="auto" class="cn-menu">
+<div class="cn-menu-heading" role="presentation">Database</div>
+<div class="cn-menu-line" role="separator">
+</div>
+<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="delete-dialog" data-on:click="$confirm = ''; $purge = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>

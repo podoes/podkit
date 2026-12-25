@@ -193,7 +193,7 @@ fn body_markup(ctx: &TeamCtx, plan: &Plan) -> Markup {
 								option value=(d.id.0) { (d.name) }
 							}
 						}
-						span class="ui-hint" { "The application is stopped, each volume archived there and restored on the new server, and it is started there." }
+						span class="cn-help" { "The application is stopped, each volume archived there and restored on the new server, and it is started there." }
 					}
 				}
 			}

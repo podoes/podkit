@@ -347,16 +347,16 @@ impl Setup<'_> {
 	fn dialog_content(&self) -> Markup {
 		html! {
 			div id="setup-body" class="ui-dlg-panel" "data-signals"=(self.signals()) {
-				div class="ui-dialog-head" {
+				div class="cn-dialog-head" {
 					div {
-						h2 id="setup-title" class="ui-dialog-title" { "Set up " (self.model.name) }
-						p class="ui-dialog-desc" { "Download the weights to a server, then start the engine." }
+						h2 id="setup-title" class="cn-dialog-title" { "Set up " (self.model.name) }
+						p class="cn-dialog-text" { "Download the weights to a server, then start the engine." }
 					}
 					form method="dialog" {
 						button class="ui-icon-btn" aria-label="Close" { (icon("x")) }
 					}
 				}
-				div class="ui-dialog-body" {
+				div class="cn-dialog-body" {
 					(stepper("Set-up steps", &flow_steps(), &Current::Signal("step")))
 					div class="ui-setup-panels" {
 						form class="flex flex-col gap-6" "data-on:submit"=(self.download_post()) {

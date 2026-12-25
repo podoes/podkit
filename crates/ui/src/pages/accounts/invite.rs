@@ -85,7 +85,7 @@ fn invalid_page() -> Response {
 			h1 id="auth-t" { "This invite is not valid any more" }
 			p class="ui-lede" { "It may have been used already, revoked, or it expired. Ask whoever invited you to send a new one." }
 		}
-		a class={ (BUTTON) " ui-button-lg ui-button-block" } href="/login" {
+		a class={ (BUTTON) " cn-button-lg ui-button-block" } href="/login" {
 			(icon("arrow-left"))
 			span { "Go to sign in" }
 		}
@@ -103,24 +103,24 @@ fn sign_up_form(token: &str, p: &Preview) -> Markup {
 	let post = format!("evt.preventDefault(); @post('{}')", invites::path(token));
 	html! {
 		form class="ui-auth-form" "data-on:submit"=(post) {
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for="inv-email" { "Email" }
 				input id="inv-email" class=(INPUT) type="email" autocomplete="username" value=(p.email) readonly;
-				p class="ui-hint" { "The invite is for this address; your account will use it." }
+				p class="cn-help" { "The invite is for this address; your account will use it." }
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for="inv-name" { "Name" }
 				input id="inv-name" class=(INPUT) type="text" autocomplete="name" required autofocus maxlength="100" "data-bind:name";
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for="inv-pw" { "Password" }
 				div class="ui-pw" {
 					input id="inv-pw" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:password";
 					(reveal_button())
 				}
-				p class="ui-hint" { "At least 8 characters." }
+				p class="cn-help" { "At least 8 characters." }
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for="inv-confirm" { "Confirm password" }
 				div class="ui-pw" {
 					input id="inv-confirm" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:confirm";
@@ -128,7 +128,7 @@ fn sign_up_form(token: &str, p: &Preview) -> Markup {
 				}
 			}
 			(form_banner())
-			button type="submit" class={ (BUTTON) " ui-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
+			button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
 				span { "Create account and join" }
 				(icon("arrow-right"))
 			}
@@ -143,7 +143,7 @@ fn accept_form(token: &str, p: &Preview) -> Markup {
 		div class="ui-auth-form" {
 			p class="ui-lede" { (p.email) " already has a podkit account. Sign in with it, then accept." }
 			(form_banner())
-			button type="button" class={ (BUTTON) " ui-button-lg ui-button-block" } "data-on:click"=(post) "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
+			button type="button" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-on:click"=(post) "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
 				span { "Accept invite" }
 				(icon("arrow-right"))
 			}

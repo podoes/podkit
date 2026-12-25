@@ -55,14 +55,14 @@ fn create_form(intro: &str) -> Markup {
 			(card(&html! {
 				(card_content(&html! {
 					form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/teams/new')" {
-						div class="ui-field-group" {
+						div class="cn-field" {
 							label class=(LABEL) for="team-name" { "Name" }
 							input id="team-name" class=(INPUT) type="text" required maxlength="60" autofocus autocomplete="off" "data-bind:name" "data-effect"=(SLUG_FROM_NAME);
 						}
-						div class="ui-field-group" {
+						div class="cn-field" {
 							label class=(LABEL) for="team-slug" { "Slug" }
 							input id="team-slug" class={ (INPUT) " font-mono" } type="text" required maxlength="60" pattern="[a-z0-9]([a-z0-9\\-]*[a-z0-9])?" placeholder="my-team" autocomplete="off" "data-bind:slug" "data-on:input"="$_slugEdited = true";
-							p class="ui-hint" { "Lower-case letters, digits and dashes. It is filled in from the name until you change it." }
+							p class="cn-help" { "Lower-case letters, digits and dashes. It is filled in from the name until you change it." }
 						}
 						(form_error())
 						div class="ui-form-actions" {

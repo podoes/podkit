@@ -2384,8 +2384,8 @@ async fn health_gate_section_is_on_the_advanced_page_and_prefilled(db: PgPool) {
 	assert_contains(&page, "Wait for the new container");
 	assert_contains(&page, "&quot;hc_mode&quot;:&quot;off&quot;");
 	// The save bar and its dirty dialog watch the new fields like the old ones.
-	assert_contains(&page, "$hc_mode !== $_initial.hc_mode");
-	assert_contains(&page, "$hc_after !== $_initial.hc_after");
+	assert_contains(watched(&page), "$hc_mode");
+	assert_contains(watched(&page), "$hc_after");
 	// Numbers are text inputs with a numeric keyboard, never type=number.
 	assert_contains(&page, "inputmode=\"numeric\"");
 	assert_not_contains(&page, "type=\"number\"");
@@ -2604,8 +2604,8 @@ async fn replicas_have_their_own_page_prefilled(db: PgPool) {
 	assert_contains(&page, "&quot;rp_count&quot;:&quot;1&quot;");
 	assert_contains(&page, "&quot;rp_sticky&quot;:false");
 	// The save bar and its dirty dialog watch the fields.
-	assert_contains(&page, "$rp_count !== $_initial.rp_count");
-	assert_contains(&page, "$rp_sticky !== $_initial.rp_sticky");
+	assert_contains(watched(&page), "$rp_count");
+	assert_contains(watched(&page), "$rp_sticky");
 	// Numbers are text inputs with a numeric keyboard, never type=number.
 	assert_contains(&page, "data-bind=\"rp_count\"");
 	assert_not_contains(&page, "type=\"number\"");
@@ -3341,4 +3341,12 @@ async fn an_uploaded_application_shows_its_archive_and_offers_no_webhook(db: PgP
 
 	let (status, _) = f.get(&f.url("webhooks")).await;
 	assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+/// The signals the page's save bar watches.
+fn watched(page: &str) -> &str {
+	let (_, list) = page
+		.split_once("el.cnNow = JSON.stringify([")
+		.expect("a save bar");
+	list.split_once(']').expect("the end of the list").0
 }

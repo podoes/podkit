@@ -73,7 +73,7 @@ pub(crate) fn state_of(status: &str) -> Status {
 fn dot(status: &str) -> Markup {
 	let s = state_of(status);
 	html! {
-		span class="ui-badge" data-status=(s.key()) {
+		span data-status=(s.key()) {
 			span class="ui-dot" aria-hidden="true" {}
 			span class="ui-visually-hidden" { (s.label()) }
 		}
@@ -376,9 +376,9 @@ fn attention(
 	}
 	(!items.is_empty()).then(|| {
 		html! {
-			section class="ui-card" aria-labelledby="infra-attention" {
-				div class="ui-card-h" { h2 id="infra-attention" class="ui-card-title" { "Needs attention" } }
-				div class="ui-card-b" { @for item in &items { (item) } }
+			section class="cn-card cn-card-flush" aria-labelledby="infra-attention" {
+				div class="cn-card-head" { h2 id="infra-attention" class="cn-card-title" { "Needs attention" } }
+				div class="cn-card-body" { @for item in &items { (item) } }
 			}
 		}
 	})
@@ -493,11 +493,11 @@ fn place_row(ctx: &TeamCtx, p: &Place) -> Vec<Markup> {
 fn what_runs_where(ctx: &TeamCtx, places: &[Place]) -> Markup {
 	let rows: Vec<Vec<Markup>> = places.iter().map(|p| place_row(ctx, p)).collect();
 	let can_create = ctx.perms.can(Action::Create, Resource::Project);
-	let heading = html! { h2 id="infra-where" class="ui-card-title" { "What runs where" } };
+	let heading = html! { h2 id="infra-where" class="cn-card-title" { "What runs where" } };
 	html! {
 		@if rows.is_empty() {
-			section class="ui-card" aria-labelledby="infra-where" {
-				div class="ui-card-h" { (heading) }
+			section class="cn-card cn-card-flush" aria-labelledby="infra-where" {
+				div class="cn-card-head" { (heading) }
 				(empty_state(
 					"rocket",
 					"Nothing runs yet",
@@ -511,12 +511,12 @@ fn what_runs_where(ctx: &TeamCtx, places: &[Place]) -> Markup {
 				))
 			}
 		} @else {
-			details class="ui-card ui-infra-where" {
-				summary class="ui-card-h" {
+			details class="cn-card cn-card-flush ui-infra-where" {
+				summary class="cn-card-head" {
 					(heading)
 					span class="ui-infra-note" { (fmt::counted(places.len(), "resource")) }
 				}
-				div class="ui-card-b" {
+				div class="cn-card-body" {
 					(table(
 						"what-runs-where",
 						"Every resource with its server, networks and address",
@@ -588,12 +588,12 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 			(figures(&overview, &health, draining.len(), expiring.as_ref().map(Vec::len)))
 			@if overview.setup.shown() { (setup::checklist(&ctx, &overview.setup)) }
 			div class=(if attention.is_some() { "ui-infra-cols" } else { "ui-infra" }) {
-				section class="ui-card" aria-labelledby="infra-servers" {
-					div class="ui-card-h" {
-						h2 id="infra-servers" class="ui-card-title" { "Servers" }
+				section class="cn-card cn-card-flush" aria-labelledby="infra-servers" {
+					div class="cn-card-head" {
+						h2 id="infra-servers" class="cn-card-title" { "Servers" }
 						div class="ui-card-action" { (all_servers) }
 					}
-					div class="ui-card-b" {
+					div class="cn-card-body" {
 						ul class="ui-infra-list" {
 							@for card in &overview.servers {
 								(server_row(

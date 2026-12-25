@@ -130,8 +130,8 @@
 	.ui-cv .ui-cv-list { display: none; }
 	.ui-cv:has(#cv-v-list:checked) .ui-cv-list, .ui-cv:not([data-picked]) .ui-cv-list { display: grid; }
 	.ui-cv:not([data-picked]) .ui-cv-main { display: none; }
-	.ui-cv .ui-cv-bar .ui-tabs { flex: 1 1 100%; }
-	.ui-cv .ui-cv-bar .ui-tab { flex: 1 1 0; justify-content: center; min-height: 44px; }
+	.ui-cv .ui-cv-bar .cn-tabs { flex: 1 1 100%; }
+	.ui-cv .ui-cv-bar .cn-tab { flex: 1 1 0; justify-content: center; min-height: 44px; }
 	.ui-cv .ui-cv-tools, .ui-cv .ui-cv-legend { display: none; }
 	.ui-cv .ui-cv-view { height: 22rem; }
 	.ui-cv-insp-s .ui-cv-wide { display: none; }

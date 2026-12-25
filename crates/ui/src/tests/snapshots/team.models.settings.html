@@ -7,26 +7,26 @@
 </div>
 </header>
 <div class="ui-settings-main">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Hugging Face token</h2>
-<p class="ui-card-sub">Needed for gated models and to avoid rate limits. It is stored encrypted, sent only to the downloader, and can't be read back.</p>
+<h2 class="cn-card-title">Hugging Face token</h2>
+<p class="cn-card-text">Needed for gated models and to avoid rate limits. It is stored encrypted, sent only to the downloader, and can't be read back.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div id="hf-token" class="flex flex-col gap-4">
 <div class="flex items-center gap-3 text-sm">
-<span class="ui-tag ui-tag-neutral">Not set</span>
+<span class="cn-badge cn-badge-plain">Not set</span>
 <span class="text-muted-foreground">Public models download without one.</span>
 </div>
 <form class="flex flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/1/models/settings/token', {contentType: 'form'})">
-<label class="ui-label">Token<input class="ui-field" type="password" name="token" required maxlength="512" autocomplete="off" placeholder="hf_…">
+<label class="cn-field cn-label">Token<input class="cn-input" type="password" name="token" required maxlength="512" autocomplete="off" placeholder="hf_…">
 </label>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex gap-3">
-<button type="submit" class="ui-button ui-button-outline" data-indicator:_busy data-attr:disabled="$_busy">Save</button>
+<button type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">Save</button>
 </div>
 </form>
 </div>
@@ -45,17 +45,17 @@
 </div>
 </header>
 <div class="ui-settings-main">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Hugging Face token</h2>
-<p class="ui-card-sub">Needed for gated models and to avoid rate limits. It is stored encrypted, sent only to the downloader, and can't be read back.</p>
+<h2 class="cn-card-title">Hugging Face token</h2>
+<p class="cn-card-text">Needed for gated models and to avoid rate limits. It is stored encrypted, sent only to the downloader, and can't be read back.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div id="hf-token" class="flex flex-col gap-4">
 <div class="flex items-center gap-3 text-sm">
-<span class="ui-tag ui-tag-neutral">Not set</span>
+<span class="cn-badge cn-badge-plain">Not set</span>
 <span class="text-muted-foreground">Public models download without one.</span>
 </div>
 </div>
@@ -74,26 +74,26 @@
 </div>
 </header>
 <div class="ui-settings-main">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Hugging Face token</h2>
-<p class="ui-card-sub">Needed for gated models and to avoid rate limits. It is stored encrypted, sent only to the downloader, and can't be read back.</p>
+<h2 class="cn-card-title">Hugging Face token</h2>
+<p class="cn-card-text">Needed for gated models and to avoid rate limits. It is stored encrypted, sent only to the downloader, and can't be read back.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div id="hf-token" class="flex flex-col gap-4">
 <div class="flex items-center gap-3 text-sm">
-<span class="ui-tag ui-tag-neutral">Not set</span>
+<span class="cn-badge cn-badge-plain">Not set</span>
 <span class="text-muted-foreground">Public models download without one.</span>
 </div>
 <form class="flex flex-col gap-3" data-on:submit="evt.preventDefault(); @post('/teams/4/models/settings/token', {contentType: 'form'})">
-<label class="ui-label">Token<input class="ui-field" type="password" name="token" required maxlength="512" autocomplete="off" placeholder="hf_…">
+<label class="cn-field cn-label">Token<input class="cn-input" type="password" name="token" required maxlength="512" autocomplete="off" placeholder="hf_…">
 </label>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex gap-3">
-<button type="submit" class="ui-button ui-button-outline" data-indicator:_busy data-attr:disabled="$_busy">Save</button>
+<button type="submit" class="cn-button cn-button-secondary" data-indicator:_busy data-attr:disabled="$_busy">Save</button>
 </div>
 </form>
 </div>

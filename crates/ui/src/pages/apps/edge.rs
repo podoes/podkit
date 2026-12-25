@@ -12,7 +12,7 @@ use serde_json::json;
 
 use super::{AppPath, Tab, access, app_url, forbid_unless_allowed, load, page, saved_slot};
 use crate::components::{
-	LABEL, SELECT, card, card_content, card_section, save_bar_in, save_bar_saved_in,
+	LABEL, SELECT, card, card_content, card_section, save_bar_in, save_bar_saved,
 };
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
@@ -154,7 +154,7 @@ async fn set(
 			.and(sse::toast(
 				"Edge server saved. The application is redeploying.",
 			))
-			.and(save_bar_saved_in("edge"))
+			.and(save_bar_saved())
 			.into_response(),
 		Err(e) => sse::signals(&json!({ "_edge_error": error::message(&e) })).into_response(),
 	}

@@ -194,9 +194,9 @@ pub fn panel(
 	week: Option<&str>,
 ) -> Markup {
 	html! {
-		aside id="env-activity" class="ui-card ui-res-activity" aria-labelledby="env-activity-h" {
+		aside id="env-activity" class="cn-card cn-card-flush ui-res-activity" aria-labelledby="env-activity-h" {
 			div class="ui-res-act-h" {
-				h2 id="env-activity-h" class="ui-card-title" { "Activity" }
+				h2 id="env-activity-h" class="cn-card-title" { "Activity" }
 				@if let Some(week) = week { p class="ui-res-act-week" { (week) } }
 				@if let Some((label, href)) = link {
 					a href=(href) class="ui-link ui-res-act-all" { (label) (icon("arrow-right")) }

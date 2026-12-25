@@ -133,7 +133,7 @@ fn unit(index: usize, name: &str, path: &str, content: &str) -> Markup {
 					}
 					div class="ui-logbar-end" {
 						span class="font-mono text-xs text-muted-foreground" { (path) }
-						button type="button" class="ui-button ui-button-outline ui-button-sm" "data-on:click"=(copy_script(&id)) {
+						button type="button" class="cn-button cn-button-secondary cn-button-sm" "data-on:click"=(copy_script(&id)) {
 							(icon("copy"))
 							span { "Copy" }
 						}

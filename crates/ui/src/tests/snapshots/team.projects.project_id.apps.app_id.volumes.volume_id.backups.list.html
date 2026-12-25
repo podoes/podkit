@@ -1,18 +1,18 @@
 event: datastar-patch-elements
 data: elements <div id="vb-1">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Backups · /app/uploads</h2>
+<h2 class="cn-card-title">Backups · /app/uploads</h2>
 </div>
 <div class="ui-card-action">
 <div class="flex flex-wrap items-center gap-2">
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/apps/1/volumes/1/backups')" data-indicator:_vb_starting data-attr:disabled="$_vb_starting">
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/apps/1/volumes/1/backups')" data-indicator:_vb_starting data-attr:disabled="$_vb_starting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="archive">
 <use href="/static/icons.svg?v=HASH#archive">
 </use>
 </svg>Back up now</button>
-<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="vb-settings-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/apps/1/volumes/1/backups'; $vb_target = '1'; $vb_schedule = '0\u00204\u0020*\u0020*\u0020*'; $vb_keep = '5'; $vb_consistency = 'live'; $_vb_error = ''; @post('/teams/1/projects/1/apps/1/volumes/1/backups/schedule'); el.commandForElement || document.getElementById('vb-settings-dialog').showModal()">
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="vb-settings-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/apps/1/volumes/1/backups'; $vb_target = '1'; $vb_schedule = '0\u00204\u0020*\u0020*\u0020*'; $vb_keep = '5'; $vb_consistency = 'live'; $_vb_error = ''; @post('/teams/1/projects/1/apps/1/volumes/1/backups/schedule'); el.commandForElement || document.getElementById('vb-settings-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="settings">
 <use href="/static/icons.svg?v=HASH#settings">
 </use>
@@ -20,7 +20,7 @@ data: elements <div id="vb-1">
 </div>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-facts ui-vb-facts">
 <div>
 <dt>Destination</dt>
@@ -41,10 +41,10 @@ data: elements <div id="vb-1">
 </div>
 </dl>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="vb-table-1-caption" id="vb-table-1">
-<table class="ui-table">
-<caption id="vb-table-1-caption" class="ui-visually-hidden">Backups of /app/uploads</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="vb-table-1" role="region" aria-label="Backups of /app/uploads" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Backups of /app/uploads</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -68,28 +68,24 @@ data: elements <div id="vb-1">
 </td>
 <td data-label="Status">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Succeeded</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Succeeded</span>
 </div>
 </td>
-<td class="ui-table-act">
-<button id="vb-menu-1-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" command="toggle-popover" commandfor="vb-menu-1">
+<td class="cn-table-act">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="vb-menu-1-trigger" popovertarget="vb-menu-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for the backup of DATE" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="vb-menu-1" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="vb-menu-1-trigger">
-<button type="button" class="ui-menu-item" command="show-modal" commandfor="vb-restore-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/apps/1/volumes/1/backups'; $vb_backup = '1'; $vb_label = '/app/uploads'; $vb_when = 'DATE\u0020TIME UTC'; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; el.commandForElement || document.getElementById('vb-restore-dialog').showModal()">
+<div id="vb-menu-1" role="menu" aria-labelledby="vb-menu-1-trigger" popover="auto" class="cn-menu">
+<button type="button" class="cn-menu-item" command="show-modal" commandfor="vb-restore-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/apps/1/volumes/1/backups'; $vb_backup = '1'; $vb_label = '/app/uploads'; $vb_when = 'DATE\u0020TIME UTC'; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; el.commandForElement || document.getElementById('vb-restore-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rotate-ccw">
 <use href="/static/icons.svg?v=HASH#rotate-ccw">
 </use>
 </svg>Restore</button>
-<button type="button" class="ui-menu-item ui-menu-item-danger" command="show-modal" commandfor="vb-delete-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/apps/1/volumes/1/backups'; $vb_backup = '1'; $vb_label = '/app/uploads'; $vb_when = 'DATE\u0020TIME UTC'; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; el.commandForElement || document.getElementById('vb-delete-dialog').showModal()">
+<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="vb-delete-dialog" aria-haspopup="dialog" data-on:click="$vb_url = '/teams/1/projects/1/apps/1/volumes/1/backups'; $vb_backup = '1'; $vb_label = '/app/uploads'; $vb_when = 'DATE\u0020TIME UTC'; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; el.commandForElement || document.getElementById('vb-delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -109,17 +105,17 @@ data: elements <div id="vb-1">
 <!-- viewer: 200 -->
 event: datastar-patch-elements
 data: elements <div id="vb-1">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Backups · /app/uploads</h2>
+<h2 class="cn-card-title">Backups · /app/uploads</h2>
 </div>
 <div class="ui-card-action">
 <div class="flex flex-wrap items-center gap-2">
 </div>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="ui-facts ui-vb-facts">
 <div>
 <dt>Destination</dt>
@@ -140,10 +136,10 @@ data: elements <div id="vb-1">
 </div>
 </dl>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="vb-table-1-caption" id="vb-table-1">
-<table class="ui-table">
-<caption id="vb-table-1-caption" class="ui-visually-hidden">Backups of /app/uploads</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="vb-table-1" role="region" aria-label="Backups of /app/uploads" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Backups of /app/uploads</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -167,14 +163,10 @@ data: elements <div id="vb-1">
 </td>
 <td data-label="Status">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Succeeded</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Succeeded</span>
 </div>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 </tbody>

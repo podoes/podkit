@@ -70,7 +70,7 @@ pub(super) fn generate_dialog(team: TeamId) -> Markup {
 					option value="ed25519" { "Ed25519 (recommended)" }
 					option value="rsa" { "RSA 4096" }
 				}
-				span class="ui-hint" { "Use RSA only for a server or git host that does not accept Ed25519. Making one takes a few seconds." }
+				span class="cn-help" { "Use RSA only for a server or git host that does not accept Ed25519. Making one takes a few seconds." }
 			}
 			(form_error())
 		}
@@ -111,7 +111,7 @@ pub(super) fn import_dialog(team: TeamId) -> Markup {
 				"Private key"
 				textarea class=(TEXTAREA) required rows="7" spellcheck="false" autocomplete="off" autocapitalize="off"
 					placeholder="Paste an OpenSSH or PEM private key" "data-bind:imp_key" {}
-				span class="ui-hint" { "Stored encrypted and never shown again, here or in the API. A key with a passphrase is refused: remove the passphrase first." }
+				span class="cn-help" { "Stored encrypted and never shown again, here or in the API. A key with a passphrase is refused: remove the passphrase first." }
 			}
 			(form_error())
 		}

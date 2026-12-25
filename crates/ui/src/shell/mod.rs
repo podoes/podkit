@@ -13,7 +13,6 @@
 use maud::{Markup, html};
 
 use super::assets::SIDE_JS_HREF;
-use super::components::discard_confirm;
 use super::extract::TeamCtx;
 use super::layout::{self, Crumb};
 
@@ -138,7 +137,6 @@ fn frame(
 				(foot::poll(ctx, &view))
 				(sidebar::tab_bar(ctx))
 				(palette::dialog(ctx))
-				(discard_confirm())
 			}
 		},
 	)

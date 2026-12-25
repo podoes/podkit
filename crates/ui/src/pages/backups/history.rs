@@ -127,7 +127,7 @@ fn status_cell(entry: &Entry) -> Markup {
 				p class="ui-cell-err" { (message) }
 			}
 			@if backup.status == BackupStatus::Succeeded && backup.target_id.is_none() {
-				p class="ui-hint" { "Its destination was deleted, so this backup can't be restored." }
+				p class="cn-help" { "Its destination was deleted, so this backup can't be restored." }
 			}
 		}
 	}
@@ -160,7 +160,7 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 				Ok(()) => button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(start) "data-indicator:_starting" "data-attr:disabled"="$_starting" {
 					(icon("archive")) "Back up now"
 				},
-				Err(why) => p class="ui-hint ui-card-why" { (why) "." },
+				Err(why) => p class="cn-help ui-card-why" { (why) "." },
 			}
 		}
 	};
@@ -260,10 +260,10 @@ async fn schedule_card(
 				@if pitr {
 					div class="flex flex-col gap-2 border-t pt-3" {
 						label class="flex items-center gap-2 text-sm font-medium" {
-							input type="checkbox" class="ui-checkbox" "data-bind:pitr_enabled";
+							input type="checkbox" class="cn-checkbox" "data-bind:pitr_enabled";
 							"Point-in-time recovery"
 						}
-						p class="ui-hint" {
+						p class="cn-help" {
 							"Archives the WAL to the destination every minute and takes a base backup on the schedule below, so the database can be restored to any moment in between. Needs a destination, and turning it on or off recreates the container (its data is kept)."
 						}
 						label class=(LABEL) {
@@ -312,10 +312,10 @@ fn pitr_card(
 		))
 		(card_content(&html! {
 			@if !o.enabled {
-				p class="ui-hint" { "Off. Turn it on in the schedule to archive the WAL and take base backups." }
+				p class="cn-help" { "Off. Turn it on in the schedule to archive the WAL and take base backups." }
 			}
 			@if database.pitr_enabled && let Some(message) = &database.status_message {
-				p class="ui-hint" { (message) }
+				p class="cn-help" { (message) }
 			}
 			dl class="ui-facts ui-facts-col" {
 				div { dt { "Base backups (cron, UTC)" } dd { code { (o.base_schedule) } } }
@@ -349,7 +349,7 @@ fn pitr_card(
 							(icon("rotate-ccw")) "Restore to a new database"
 						}
 					},
-					Err(why) => p class="ui-hint" { (why) "." },
+					Err(why) => p class="cn-help" { (why) "." },
 				}
 			}
 		}))

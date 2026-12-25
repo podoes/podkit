@@ -12,7 +12,7 @@ use maud::{Markup, html};
 
 use crate::assets::{XTERM_FIT_JS_HREF, XTERM_JS_HREF, terminal_assets};
 
-const TOOL: &str = "ui-button ui-button-outline ui-button-sm";
+const TOOL: &str = "cn-button cn-button-secondary cn-button-sm";
 
 /// What a terminal page needs to know.
 pub struct Terminal<'a> {

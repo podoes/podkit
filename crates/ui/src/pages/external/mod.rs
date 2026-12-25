@@ -76,8 +76,8 @@ fn mark(preset: Preset, size: LogoSize) -> Markup {
 pub(crate) fn panel(team: TeamId, project: ProjectId, shown: &[&Summary]) -> Markup {
 	html! {
 		@if !shown.is_empty() {
-			section class="ui-card ui-res-panel" aria-label="External resources" {
-				div class="ui-res-panel-h" { h2 class="ui-card-title" { "External resources" } }
+			section class="cn-card cn-card-flush ui-res-panel" aria-label="External resources" {
+				div class="ui-res-panel-h" { h2 class="cn-card-title" { "External resources" } }
 				ul class="ui-res-rows" {
 					@for x in shown {
 						li class="ui-res ui-res-row" data-kind="external" data-resource=(x.resource.id) {
@@ -116,7 +116,7 @@ fn preset_choice(signal: &str, on_change: impl Fn(Preset) -> Option<String>) -> 
 				}
 			}
 		}
-		p class="ui-hint" { "Only picks the icon and fills in variable names." }
+		p class="cn-help" { "Only picks the icon and fills in variable names." }
 	}
 }
 
@@ -187,12 +187,12 @@ async fn new_page(
 						label class=(LABEL) {
 							"Name"
 							input class=(INPUT) type="text" required maxlength="60" placeholder="billing-db" autocomplete="off" "data-bind"="ex_name";
-							span class="ui-hint" { "Used in references: " code { "${{ext.<name>.<KEY>}}" } }
+							span class="cn-help" { "Used in references: " code { "${{ext.<name>.<KEY>}}" } }
 						}
 						label class=(LABEL) {
 							"Host"
 							input class=(INPUT) type="text" maxlength="255" placeholder="db.example.com" autocomplete="off" "data-bind"="ex_detail";
-							span class="ui-hint" { "Optional, shown beside the name. Never a credential." }
+							span class="cn-help" { "Optional, shown beside the name. Never a credential." }
 						}
 						(preset_choice("ex_preset", fill))
 						fieldset class="flex flex-col gap-2" {
@@ -208,7 +208,7 @@ async fn new_page(
 							button type="button" class=(button_class(Variant::Ghost, Size::Md)) "data-on:click"="$ex_rows++"
 								data-show=(format!("$ex_rows < {ROWS}")) { (icon("plus")) "Add variable" }
 						}
-						p class="ui-hint" {
+						p class="cn-help" {
 							"Literal values are encrypted and never shown again. A secret row stores only a reference such as "
 							code { "${{secret.<provider>.<ref>}}" } ". Rows without a name are left out."
 						}

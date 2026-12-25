@@ -60,8 +60,8 @@ fn counts(c: &Counts) -> Markup {
 fn parity(score: usize, rows: &[Parity]) -> Markup {
 	html! {
 		section class="ui-import-group" aria-label="Parity" {
-			h3 class="ui-iac-sub" { "Parity " span class="ui-hint" { (score) "% imported" } }
-			table class="ui-table" {
+			h3 class="ui-iac-sub" { "Parity " span class="cn-help" { (score) "% imported" } }
+			table {
 				caption class="ui-visually-hidden" { "What was imported, left out and not supported, by type" }
 				thead {
 					tr {
@@ -91,9 +91,9 @@ fn group(level: Level, notes: &[&Note]) -> Markup {
 		section class="ui-import-group" aria-label=(level_name(level)) {
 			h3 class="ui-iac-sub" {
 				span class=(level_tone(level).badge_class()) { (level_name(level)) }
-				" " span class="ui-hint" { (notes.len()) }
+				" " span class="cn-help" { (notes.len()) }
 			}
-			p class="ui-hint" { (level_help(level)) }
+			p class="cn-help" { (level_help(level)) }
 			ul class="ui-import-notes" {
 				@for n in notes {
 					li {
@@ -113,7 +113,7 @@ pub fn report(source: Source, r: &Report) -> Markup {
 		div class="ui-iac" {
 			p class="ui-iac-sum" role="status" {
 				span class=(Tone::Success.badge_class()) { "Read from " (source.label()) }
-				span class="ui-hint" { "Nothing has been made yet." }
+				span class="cn-help" { "Nothing has been made yet." }
 			}
 			(counts(&r.counts))
 			@let rows = r.parity();

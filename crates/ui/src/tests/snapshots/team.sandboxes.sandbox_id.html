@@ -1,74 +1,72 @@
 <main id="main" tabindex="-1" class="ui-page">
 <div class="ui-wide ui-later-page" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sb_allow&quot;:&quot;&quot;,&quot;sb_cmd&quot;:&quot;&quot;,&quot;sb_dir&quot;:&quot;/tmp&quot;,&quot;sb_host&quot;:&quot;&quot;}">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>scratchpad</h1>
-<p class="ui-lede">python:3.13 · 1 vCPU, 512 MB · no network · crun · on local · started by alice</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">scratchpad</h1>
+<p class="cn-page-text">python:3.13 · 1 vCPU, 512 MB · no network · crun · on local · started by alice</p>
 </div>
-<div class="ui-page-actions">
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/sandboxes/1/extend')" title="Lets it sit idle 30 minutes longer. It still ends with its lifetime.">
+<div class="cn-page-actions">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/sandboxes/1/extend')" title="Lets it sit idle 30 minutes longer. It still ends with its lifetime.">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
 <use href="/static/icons.svg?v=HASH#clock">
 </use>
 </svg>Add 30 min idle</button>
-<button type="button" class="ui-button ui-button-danger" data-on:click="if (confirm('Stop it? Its files are lost.')) @post('/teams/1/sandboxes/1/stop')">
+<button type="button" class="cn-button cn-button-danger" data-on:click="if (confirm('Stop it? Its files are lost.')) @post('/teams/1/sandboxes/1/stop')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
 <use href="/static/icons.svg?v=HASH#square">
 </use>
 </svg>Stop now</button>
 </div>
+</div>
 </header>
 <p class="flex flex-wrap items-center gap-3">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
-<span class="ui-tag ui-tag-warning">59 min left</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
+<span class="cn-badge cn-badge-warning cn-badge-plain">59 min left</span>
 </p>
-<p class="ui-hint">Namespaces and limits only: the sandbox shares the server's kernel, so a kernel flaw lets code out of it.</p>
+<p class="cn-help">Namespaces and limits only: the sandbox shares the server's kernel, so a kernel flaw lets code out of it.</p>
 <div class="ui-grid-main">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Run a command</h2>
-<p class="ui-card-sub">Runs with sh -c as the sandbox's user. A command ends after 60 seconds.</p>
+<h2 class="cn-card-title">Run a command</h2>
+<p class="cn-card-text">Runs with sh -c as the sandbox's user. A command ends after 60 seconds.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <pre id="sb-output" class="ui-later-term whitespace-pre-wrap break-all" tabindex="0" role="log" aria-label="Output">
 </pre>
 <form class="ui-later-inline" data-on:submit="evt.preventDefault(); @post('/teams/1/sandboxes/1/run')">
-<input class="ui-field font-mono" type="text" required aria-label="Command" placeholder="python -c 'print(1)'" autocomplete="off" spellcheck="false" data-bind="sb_cmd">
-<button type="submit" class="ui-button ui-button-default" data-indicator:_running data-attr:disabled="$_running">
+<input class="cn-input font-mono" type="text" required aria-label="Command" placeholder="python -c 'print(1)'" autocomplete="off" spellcheck="false" data-bind="sb_cmd">
+<button type="submit" class="cn-button cn-button-primary" data-indicator:_running data-attr:disabled="$_running">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
 <use href="/static/icons.svg?v=HASH#play">
 </use>
 </svg>Run</button>
 </form>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Files</h2>
+<h2 class="cn-card-title">Files</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form class="ui-later-inline" data-on:submit="evt.preventDefault(); @post('/teams/1/sandboxes/1/files')">
-<input class="ui-field font-mono" type="text" required aria-label="Folder" autocomplete="off" spellcheck="false" data-bind="sb_dir">
-<button type="submit" class="ui-button ui-button-outline">List</button>
+<input class="cn-input font-mono" type="text" required aria-label="Folder" autocomplete="off" spellcheck="false" data-bind="sb_dir">
+<button type="submit" class="cn-button cn-button-secondary">List</button>
 </form>
 <div id="sb-files">
 </div>
 <form class="ui-later-inline ui-later-inline-wrap" method="post" action="/teams/1/sandboxes/1/upload" enctype="multipart/form-data">
-<label class="ui-label">Upload into<input class="ui-field font-mono" type="text" name="directory" required value="/tmp">
+<label class="cn-field cn-label">Upload into<input class="cn-input font-mono" type="text" name="directory" required value="/tmp">
 </label>
-<label class="ui-label">Files, at most 10 MB together<input class="ui-field" type="file" name="files" multiple required>
+<label class="cn-field cn-label">Files, at most 10 MB together<input class="cn-input" type="file" name="files" multiple required>
 </label>
-<button type="submit" class="ui-button ui-button-outline">
+<button type="submit" class="cn-button cn-button-secondary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="upload">
 <use href="/static/icons.svg?v=HASH#upload">
 </use>
@@ -77,20 +75,22 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Terminal</h2>
+<h2 class="cn-card-title">Terminal</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<div class="ui-banner ui-banner-warn" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+<path d="M12 9v4"/>
+<path d="M12 17h.01"/>
 </svg>
-<div class="ui-banner-body">You are inside the sandbox, as its user. Whatever untrusted code ran here may have changed what you see. Every session is in the audit log, but what you type and see here is not recorded.</div>
+<div class="cn-notice-text">
+<span class="cn-sr">Warning: </span>You are inside the sandbox, as its user. Whatever untrusted code ran here may have changed what you see. Every session is in the audit log, but what you type and see here is not recorded.</div>
 </div>
 <div class="ui-terminal" data-terminal data-socket="/ws/terminal/sandbox-1?team=1" data-xterm="/static/xterm.js?v=HASH" data-fit="/static/xterm-fit.js?v=HASH">
 <div class="ui-terminal-bar">
@@ -100,11 +100,11 @@
 <span data-label>Connecting…</span>
 </p>
 <div class="ui-terminal-tools" role="toolbar" aria-label="Terminal tools">
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="copy">Copy</button>
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="log">Copy session log</button>
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="paste">Paste</button>
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="reconnect" hidden>Reconnect</button>
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-act="full" aria-pressed="false">
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-act="copy">Copy</button>
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-act="log">Copy session log</button>
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-act="paste">Paste</button>
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-act="reconnect" hidden>Reconnect</button>
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-act="full" aria-pressed="false">
 <span>Full screen</span>
 </button>
 </div>
@@ -124,23 +124,23 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Activity</h2>
-<p class="ui-card-sub">Who changed this, and when. The newest events first.</p>
+<h2 class="cn-card-title">Activity</h2>
+<p class="cn-card-text">Who changed this, and when. The newest events first.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-empty">
-<div class="ui-empty-ic">
+<div class="cn-card-body">
+<div data-ui="empty-state" class="cn-empty">
+<span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="history">
 <use href="/static/icons.svg?v=HASH#history">
 </use>
 </svg>
-</div>
-<h2 class="ui-empty-title">Nothing yet.</h2>
-<p class="ui-empty-text">Changes made to this from now on show up here.</p>
+</span>
+<h2>Nothing yet.</h2>
+<p>Changes made to this from now on show up here.</p>
 </div>
 </div>
 </div>
@@ -149,66 +149,60 @@
 <!-- viewer: 200 -->
 <main id="main" tabindex="-1" class="ui-page">
 <div class="ui-wide ui-later-page" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sb_allow&quot;:&quot;&quot;,&quot;sb_cmd&quot;:&quot;&quot;,&quot;sb_dir&quot;:&quot;/tmp&quot;,&quot;sb_host&quot;:&quot;&quot;}">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>scratchpad</h1>
-<p class="ui-lede">python:3.13 · 1 vCPU, 512 MB · no network · crun · on local · started by alice</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">scratchpad</h1>
+<p class="cn-page-text">python:3.13 · 1 vCPU, 512 MB · no network · crun · on local · started by alice</p>
 </div>
-<div class="ui-page-actions">
 </div>
 </header>
 <p class="flex flex-wrap items-center gap-3">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
-<span class="ui-tag ui-tag-warning">59 min left</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
+<span class="cn-badge cn-badge-warning cn-badge-plain">59 min left</span>
 </p>
-<p class="ui-hint">Namespaces and limits only: the sandbox shares the server's kernel, so a kernel flaw lets code out of it.</p>
+<p class="cn-help">Namespaces and limits only: the sandbox shares the server's kernel, so a kernel flaw lets code out of it.</p>
 </div>
 </main>
 <!-- sandbox_id 2: 200 -->
 <main id="main" tabindex="-1" class="ui-page">
 <div class="ui-wide ui-later-page" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;sb_allow&quot;:&quot;&quot;,&quot;sb_cmd&quot;:&quot;&quot;,&quot;sb_dir&quot;:&quot;/tmp&quot;,&quot;sb_host&quot;:&quot;&quot;}">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>old-run</h1>
-<p class="ui-lede">node:24 · 1 vCPU, 512 MB · open network · crun · on local · started by alice</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">old-run</h1>
+<p class="cn-page-text">node:24 · 1 vCPU, 512 MB · open network · crun · on local · started by alice</p>
 </div>
-<div class="ui-page-actions">
-<button type="button" class="ui-button ui-button-danger" data-on:click="if (confirm('Delete the record?')) @post('/teams/1/sandboxes/2/delete')">
+<div class="cn-page-actions">
+<button type="button" class="cn-button cn-button-danger" data-on:click="if (confirm('Delete the record?')) @post('/teams/1/sandboxes/2/delete')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
 </svg>Delete</button>
 </div>
+</div>
 </header>
 <p class="flex flex-wrap items-center gap-3">
-<span class="ui-badge" data-status="stopped">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Expired</span>
-</span>
+<span data-ui="badge" class="cn-badge" data-status="stopped">Expired</span>
 </p>
-<p class="ui-hint">Namespaces and limits only: the sandbox shares the server's kernel, so a kernel flaw lets code out of it.</p>
-<div class="ui-card">
-<div class="ui-card-h">
+<p class="cn-help">Namespaces and limits only: the sandbox shares the server's kernel, so a kernel flaw lets code out of it.</p>
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Activity</h2>
-<p class="ui-card-sub">Who changed this, and when. The newest events first.</p>
+<h2 class="cn-card-title">Activity</h2>
+<p class="cn-card-text">Who changed this, and when. The newest events first.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-empty">
-<div class="ui-empty-ic">
+<div class="cn-card-body">
+<div data-ui="empty-state" class="cn-empty">
+<span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="history">
 <use href="/static/icons.svg?v=HASH#history">
 </use>
 </svg>
-</div>
-<h2 class="ui-empty-title">Nothing yet.</h2>
-<p class="ui-empty-text">Changes made to this from now on show up here.</p>
+</span>
+<h2>Nothing yet.</h2>
+<p>Changes made to this from now on show up here.</p>
 </div>
 </div>
 </div>

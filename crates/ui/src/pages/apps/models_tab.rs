@@ -62,7 +62,7 @@ fn links_region(ctx: &TeamCtx, app: &ApplicationView, linked: &[Link]) -> Markup
 								a class="break-words underline" href=(href) { (link.name) }
 								@if link.is_default { (badge(Tone::Neutral, "default")) }
 							}
-							span class="ui-hint break-all" { "served as " code class="font-mono" { (link.served_name) } }
+							span class="cn-help break-all" { "served as " code class="font-mono" { (link.served_name) } }
 						}
 					}
 				},

@@ -25,7 +25,7 @@ use super::frame::{settings_body, settings_crumbs};
 use crate::charts::{Chart, Series, Unit, line_chart};
 use crate::components::{
 	INPUT, LABEL, MeterLevel, Size, Tone, Variant, button_class, card, card_content, card_heading,
-	icon, save_bar_in, save_bar_saved_in, usage_meter,
+	icon, save_bar_in, save_bar_saved, usage_meter,
 };
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
@@ -473,9 +473,9 @@ fn read_limits(
 		.collect()
 }
 
-fn saved(cookies: &tower_cookies::Cookies, team: TeamId, scope: &str, what: &str) -> Response {
+fn saved(cookies: &tower_cookies::Cookies, team: TeamId, what: &str) -> Response {
 	shell::flash(cookies, Tone::Success, what);
-	save_bar_saved_in(scope)
+	save_bar_saved()
 		.and(sse::redirect(&url(team)))
 		.into_response()
 }
@@ -498,7 +498,7 @@ async fn set_limits(
 		Err(e) => return refused(LIMITS, &e),
 	};
 	match service::set_limits(&s, ctx.user.id, ctx.team.id, &changes).await {
-		Ok(()) => saved(&cookies, ctx.team.id, LIMITS, "Limits saved."),
+		Ok(()) => saved(&cookies, ctx.team.id, "Limits saved."),
 		Err(e) => refused(LIMITS, &e),
 	}
 }
@@ -547,7 +547,7 @@ async fn set_defaults(
 		Err(e) => return refused(DEFAULTS, &e),
 	};
 	match defaults::save(&s, ctx.user.id, change).await {
-		Ok(_) => saved(&cookies, ctx.team.id, DEFAULTS, "Defaults saved."),
+		Ok(_) => saved(&cookies, ctx.team.id, "Defaults saved."),
 		Err(e) => refused(DEFAULTS, &e),
 	}
 }

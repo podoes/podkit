@@ -148,12 +148,12 @@ fn source_card(app: &ApplicationView) -> Markup {
 							input type="radio" name="source" value=(value) checked[checked];
 							span class="flex min-w-0 flex-col gap-0.5" {
 								span class="text-sm font-semibold break-words" { (title) }
-								span class="ui-hint break-words" { (hint) }
+								span class="cn-help break-words" { (hint) }
 							}
 						}
 					}
 				}
-				p class="ui-hint" {
+				p class="cn-help" {
 					"The source is chosen when an application is created and can't be changed."
 					@if kind == SourceKind::Upload { " `podkit up` deploys this one: it has no webhook, auto-deploy or previews." }
 					@if kind == SourceKind::Image { " This application runs a registry image, so there is nothing to build: pulling it is part of the deploy." }

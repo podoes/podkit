@@ -10,7 +10,7 @@ use maud::{Markup, html};
 
 pub fn card(content: &Markup) -> Markup {
 	html! {
-		div class="ui-card" {
+		div class="cn-card cn-card-flush" data-ui="card" {
 			(content)
 		}
 	}
@@ -20,11 +20,11 @@ pub fn card(content: &Markup) -> Markup {
 /// page that already has one, use `card_section`.
 pub fn card_header(title: &str, description: Option<&str>) -> Markup {
 	html! {
-		div class="ui-card-h" {
+		div class="cn-card-head" {
 			div {
-				h1 class="ui-card-title" { (title) }
+				h1 class="cn-card-title" { (title) }
 				@if let Some(description) = description {
-					p class="ui-card-sub" { (description) }
+					p class="cn-card-text" { (description) }
 				}
 			}
 		}
@@ -41,11 +41,11 @@ pub fn card_heading(title: &str, description: Option<&str>) -> Markup {
 /// end, which wraps below the text when the card is narrow.
 pub fn card_section(title: &str, description: Option<&str>, action: Option<&Markup>) -> Markup {
 	html! {
-		div class="ui-card-h" {
+		div class="cn-card-head" {
 			div {
-				h2 class="ui-card-title" { (title) }
+				h2 class="cn-card-title" { (title) }
 				@if let Some(description) = description {
-					p class="ui-card-sub" { (description) }
+					p class="cn-card-text" { (description) }
 				}
 			}
 			@if let Some(action) = action {
@@ -57,21 +57,21 @@ pub fn card_section(title: &str, description: Option<&str>, action: Option<&Mark
 
 /// Just a title, for markup that composes its own header.
 pub fn card_title(title: &str) -> Markup {
-	html! { h2 class="ui-card-title" { (title) } }
+	html! { h2 class="cn-card-title" { (title) } }
 }
 
 pub fn card_description(text: &str) -> Markup {
-	html! { p class="ui-card-sub" { (text) } }
+	html! { p class="cn-card-text" { (text) } }
 }
 
 pub fn card_content(content: &Markup) -> Markup {
-	html! { div class="ui-card-b" { (content) } }
+	html! { div class="cn-card-body" { (content) } }
 }
 
 /// Actions at the bottom of a card, aligned to the end.
 pub fn card_footer(content: &Markup) -> Markup {
 	html! {
-		div class="ui-card-f" {
+		div class="cn-card-foot" {
 			(content)
 		}
 	}
@@ -89,7 +89,7 @@ pub fn link_card(
 	meta: Option<&Markup>,
 ) -> Markup {
 	html! {
-		article class="ui-card ui-link-card p-4" {
+		article class="cn-card ui-link-card p-4" data-ui="card" {
 			div class="ui-link-card-body" {
 				(logo)
 				div class="flex min-w-0 flex-1 flex-col gap-1" {
@@ -127,9 +127,9 @@ mod tests {
 		let inner =
 			html! { (card_header("<b>T</b>", Some("a & b"))) (card_content(&html! { "body" })) };
 		let html = card(&inner).into_string();
-		assert!(html.starts_with("<div class=\"ui-card\">"), "{html}");
-		assert!(html.contains("ui-card-h"), "{html}");
-		assert!(html.contains("ui-card-b"), "{html}");
+		assert!(html.contains("data-ui=\"card\""), "{html}");
+		assert!(html.contains("cn-card-head"), "{html}");
+		assert!(html.contains("cn-card-body"), "{html}");
 		assert!(html.contains("&lt;b&gt;T&lt;/b&gt;"), "{html}");
 		assert!(html.contains("a &amp; b"), "{html}");
 		assert!(!html.contains("<b>"), "{html}");
@@ -150,7 +150,7 @@ mod tests {
 	#[test]
 	fn a_footer_aligns_actions_to_the_end() {
 		let html = card_footer(&html! { button { "Save" } }).into_string();
-		assert!(html.contains("ui-card-f"), "{html}");
+		assert!(html.contains("cn-card-foot"), "{html}");
 		assert!(html.contains("Save"), "{html}");
 	}
 
@@ -186,8 +186,8 @@ mod tests {
 			(empty_state("key-round", "None yet.", Some("Add one."), None))
 		})
 		.into_string();
-		assert_eq!(html.matches("ui-card\"").count(), 1, "{html}");
-		assert_eq!(html.matches("class=\"ui-empty\"").count(), 1, "{html}");
+		assert_eq!(html.matches("cn-card cn-card-flush\"").count(), 1, "{html}");
+		assert_eq!(html.matches("class=\"cn-empty\"").count(), 1, "{html}");
 		// The empty state is the card's own content: no utility border or inset wraps it.
 		assert!(
 			!html.contains("border-t") && !html.contains("px-6"),
@@ -197,7 +197,7 @@ mod tests {
 		let css = include_str!("../components.css");
 		assert!(
 			css.contains(
-				".ui-card .ui-empty { border: 0; border-radius: 0; padding: var(--s-7) var(--card-pad); }"
+				".cn-card .cn-empty { border: 0; border-radius: 0; padding: var(--s-7) var(--card-pad); }"
 			),
 			"an empty state inside a card must be flush"
 		);

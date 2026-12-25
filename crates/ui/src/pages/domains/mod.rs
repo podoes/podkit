@@ -163,7 +163,7 @@ fn facts(rows: &[(&str, Markup)]) -> Markup {
 fn dns_record(domain: &Domain, server_host: &str) -> Markup {
 	if domain.via_tunnel {
 		return html! {
-			p class="ui-hint" { "podkit made the record that points at the Cloudflare Tunnel. There is nothing to set." }
+			p class="cn-help" { "podkit made the record that points at the Cloudflare Tunnel. There is nothing to set." }
 		};
 	}
 	let kind = match server_host.parse::<IpAddr>() {
@@ -178,9 +178,9 @@ fn dns_record(domain: &Domain, server_host: &str) -> Markup {
 			("Value", html! { code { (server_host) } }),
 		]))
 		@if kind == "CNAME" {
-			p class="ui-hint" { "A bare domain such as example.com can't have a CNAME; use an A record with the server's IP address instead." }
+			p class="cn-help" { "A bare domain such as example.com can't have a CNAME; use an A record with the server's IP address instead." }
 		}
-		p class="ui-hint" { "The domain starts to answer after the next deploy, once the record has propagated." }
+		p class="cn-help" { "The domain starts to answer after the next deploy, once the record has propagated." }
 	}
 }
 
@@ -258,7 +258,7 @@ fn coming(app: &str) -> Markup {
 			(card(&html! {
 				(card_section("Point elsewhere", None, None))
 				(card_content(&later_controls("domain-move", &html! {
-					label class="ui-label" {
+					label class="cn-field cn-label" {
 						"Application"
 						select class=(SELECT) {
 							button type="button" { selectedcontent {} }
@@ -371,7 +371,7 @@ async fn page(
 							("Valid until", expiry),
 						]))
 						@if end.is_none() && !http_only && !domain.via_tunnel && ctx.perms.can(Action::Read, Resource::Uptime) {
-							p class="ui-hint" {
+							p class="cn-help" {
 								"An " a class="underline" href={ "/teams/" (ctx.team.id) "/uptime" } { "uptime check" }
 								" of https://" (domain.hostname) " reads the expiry and warns before it."
 							}

@@ -22,7 +22,7 @@ pub(super) const BITBUCKET: &str = "connect-bitbucket";
 pub(super) const DELETE: &str = "delete-provider";
 
 const FOOT: &str = "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end";
-const HELP: &str = "ui-hint";
+const HELP: &str = "cn-help";
 
 /// Connect a GitHub App: name it, then post GitHub its manifest. Two steps in one dialog: the
 /// form, then (after podkit has built the manifest) the button that goes to GitHub.

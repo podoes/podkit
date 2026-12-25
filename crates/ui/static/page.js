@@ -1,5 +1,5 @@
-/* page.js: menus, tooltips, dialogs, Ctrl+K and theme on top of native HTML; each part feature-detected.
-   Debug builds: ?nofeature=invoker,closedby,interest,anchor,focusgroup forces the fallbacks. */
+/* page.js: tooltips, Ctrl+K and theme on top of native HTML; each part feature-detected.
+   Debug builds: ?nofeature=invoker,interest,anchor forces the fallbacks. */
 (() => {
 	const d = document;
 	const $ = (s, r = d) => r.querySelector(s);
@@ -10,13 +10,10 @@
 	const has = (name, test) => test && !off.includes(name);
 	const native = {
 		invoker: has("invoker", "commandForElement" in HTMLButtonElement.prototype),
-		closedby: has("closedby", "closedBy" in HTMLDialogElement.prototype),
 		interest: has("interest", "interestForElement" in HTMLButtonElement.prototype),
 		anchor: has("anchor", CSS.supports("position-area", "block-end")),
-		focusgroup: has("focusgroup", "focusGroup" in HTMLElement.prototype),
 	};
 	const at = (e) => (e.target instanceof Element ? e.target : null);
-	const triggerOf = (pop) => $(`[commandfor="${CSS.escape(pop.id)}"]`);
 
 	/* No anchor positioning: put the popover under its trigger (above if no room), inside the viewport. */
 	const place = (pop, anchor, centered) => {
@@ -30,8 +27,7 @@
 	};
 
 	/* Invoker commands, run here when the browser lacks them. A popover just light-dismissed stays closed. */
-	let wasOpen = false, kb = false;
-	const dialogBack = new WeakMap();
+	let wasOpen = false;
 	d.addEventListener("pointerdown", (e) => {
 		const b = at(e)?.closest("button[commandfor]");
 		wasOpen = !!b && !!d.getElementById(b.getAttribute("commandfor"))?.matches(":popover-open");
@@ -39,95 +35,13 @@
 	d.addEventListener("click", (e) => {
 		const b = at(e)?.closest("button[commandfor]");
 		if (!b) return;
-		kb = e.detail === 0;
 		const t = d.getElementById(b.getAttribute("commandfor")), c = b.getAttribute("command");
-		/* A dialog opened from a menu item gives focus back to the menu button. */
-		const menu = b.closest(".ui-menu");
-		if (t && c === "show-modal" && menu) dialogBack.set(t, triggerOf(menu));
 		if (native.invoker || !t) return;
 		e.preventDefault();
 		if (c === "show-modal") t.showModal();
 		else if (c === "close") t.close();
 		else if (c === "toggle-popover" && !wasOpen) t.togglePopover({ source: b });
 	});
-	d.addEventListener("close", (e) => {
-		const back = dialogBack.get(e.target);
-		if (back) setTimeout(() => d.activeElement === d.body && back.focus(), 0);
-	}, true);
-
-	/* `closedby="any"`: a click outside closes the dialog (press and release both outside). It asks with a
-	   `cancel` event first, as Esc does, so guard.js can hold it back. */
-	if (!native.closedby) {
-		let pressed = null;
-		const outside = (e, dlg) => {
-			/* A toast over the dialog is part of it. */
-			if (at(e)?.closest("#toasts")) return false;
-			const r = dlg.getBoundingClientRect();
-			return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-		};
-		d.addEventListener("pointerdown", (e) => {
-			const dlg = at(e)?.closest('dialog[closedby="any"]') || (at(e)?.matches("dialog") && at(e));
-			pressed = dlg && dlg.matches('[closedby="any"]') && outside(e, dlg) ? dlg : null;
-		}, true);
-		d.addEventListener("pointerup", (e) => {
-			if (pressed && outside(e, pressed) && pressed.dispatchEvent(new Event("cancel", { cancelable: true }))) pressed.close();
-			pressed = null;
-		}, true);
-	}
-
-	/* Menus: aria-expanded, placement, entering by keyboard, and closing after a command. */
-	d.addEventListener("toggle", (e) => {
-		const m = e.target;
-		if (!(m instanceof HTMLElement) || !m.matches(".ui-menu")) return;
-		const open = e.newState === "open", trigger = triggerOf(m);
-		for (const t of $$(`[commandfor="${CSS.escape(m.id)}"]`)) t.setAttribute("aria-expanded", String(open));
-		if (!open) return;
-		place(m, trigger, false);
-		if (kb) $(".ui-menu-item", m)?.focus();
-		kb = false;
-	}, true);
-	d.addEventListener("keydown", (e) => {
-		const t = at(e);
-		if (!t) return;
-		if (e.key === "ArrowDown" && t.matches('[commandfor][aria-haspopup="menu"]')) {
-			const m = d.getElementById(t.getAttribute("commandfor"));
-			e.preventDefault();
-			kb = true;
-			if (m.matches(":popover-open")) $(".ui-menu-item", m)?.focus();
-			else m.showPopover({ source: t });
-		} else if (e.key === "Tab" && t.closest(".ui-menu")) t.closest(".ui-menu").hidePopover();
-	});
-	d.addEventListener("click", (e) => {
-		const item = at(e)?.closest(".ui-menu .ui-menu-item");
-		const m = item?.closest(".ui-menu");
-		if (!m) return;
-		const trigger = triggerOf(m);
-		m.hidePopover();
-		/* After a command, focus returns to the trigger (no ring after a pointer). */
-		if (item.tagName === "BUTTON" && !item.matches("[commandfor]")) trigger?.focus({ focusVisible: e.detail === 0 });
-	});
-
-	/* `focusgroup="menu"` gives the roles and Up, Down, Home and End natively. */
-	const roving = () => {
-		if (native.focusgroup) return;
-		for (const g of $$('[focusgroup~="menu"]:not([data-roving])')) {
-			g.dataset.roving = "";
-			g.setAttribute("role", "menu");
-			for (const i of $$(".ui-menu-item:not([role])", g)) i.setAttribute("role", "menuitem");
-			for (const hr of $$("hr", g)) hr.setAttribute("role", "separator");
-			g.addEventListener("keydown", (e) => {
-				const items = $$(".ui-menu-item:not(:disabled)", g), i = items.indexOf(d.activeElement);
-				if (i < 0 || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
-				e.preventDefault();
-				e.stopImmediatePropagation();
-				const to = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : (i + (e.key === "ArrowUp" ? -1 : 1) + items.length) % items.length;
-				items[to].focus({ preventScroll: true });
-			}, true);
-		}
-	};
-	roving();
-	new MutationObserver(roving).observe(d.body, { childList: true, subtree: true });
-
 	/* Tooltips: `interestfor` opens the hint on hover and focus; without it, do the same. */
 	if (!native.interest) {
 		const hint = (e) => {

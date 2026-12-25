@@ -80,12 +80,12 @@ fn form_dialog(team: TeamId) -> Markup {
 				label class=(LABEL) {
 					"Account id"
 					input class={ (INPUT) " font-mono" } type="text" required autocomplete="off" spellcheck="false" placeholder="32 hexadecimal characters" "data-bind:account_id";
-					span class="ui-hint" { "In the Cloudflare dashboard's address after /, and on the account's overview page." }
+					span class="cn-help" { "In the Cloudflare dashboard's address after /, and on the account's overview page." }
 				}
 				label class=(LABEL) {
 					"API token"
 					input class={ (INPUT) " font-mono" } type="password" required autocomplete="new-password" spellcheck="false" "data-bind:api_token";
-					span class="ui-hint" {
+					span class="cn-help" {
 						"Needs Account › Cloudflare Tunnel › Edit, Zone › DNS › Edit and Zone › Zone › Read."
 					}
 				}
@@ -111,8 +111,8 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	let add = can_create
 		.then(|| dialog_open_button(FORM_DIALOG, BUTTON, &html! { (icon("plus")) "Add account" }));
 	let content = html! {
-		section class="ui-card" aria-labelledby="accounts-title" {
-			div class="ui-card-h" { h2 id="accounts-title" class="ui-card-title" { "Accounts" } }
+		section class="cn-card cn-card-flush" aria-labelledby="accounts-title" {
+			div class="cn-card-head" { h2 id="accounts-title" class="cn-card-title" { "Accounts" } }
 			@if accounts.is_empty() {
 				(empty_state(
 					"globe",
@@ -121,7 +121,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					None,
 				))
 			} @else {
-				div class="ui-card-b" {
+				div class="cn-card-body" {
 					(table(
 						"cloudflare-table",
 						"Cloudflare accounts",

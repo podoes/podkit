@@ -1,6 +1,8 @@
-//! Generates the web UI stylesheet into `$OUT_DIR/app.css`, in four parts:
+//! Generates the web UI stylesheet into `$OUT_DIR/app.css` and the components' script into
+//! `$OUT_DIR/chadcn.js`. The stylesheet is in five parts:
 //!
-//! 1. `src/theme.css`: the design tokens and fonts;
+//! 0. chadcn: its `warm` theme and every component's stylesheet;
+//! 1. `src/theme.css`: podkit's names for those tokens, and the fonts;
 //! 2. `src/components.css`: hand-written rules for what utilities cannot express
 //!    (top layer, anchor positioning, `@starting-style`, view transitions, ...);
 //! 3. `src/css/*.css`, in file name order: one stylesheet per area of the app, so that two
@@ -16,6 +18,23 @@ use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 const UI_DIR: &str = "src";
+
+/// The components whose script the pages need. `shell/tests.rs` fails when a page names a
+/// component with a script that is not here.
+const SCRIPTS: &[&str] = &[
+	"base",
+	"app_shell",
+	"command_menu",
+	"confirm_dialog",
+	"dialog",
+	"field",
+	"menu",
+	"save_bar",
+	"sidebar",
+	"tabs",
+	"toast",
+	"tooltip",
+];
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 	for entry in fs::read_dir(dir).expect("read src") {
@@ -45,8 +64,22 @@ fn main() {
 		fs::read_to_string(Path::new(UI_DIR).join("components.css")).expect("read components.css");
 	assert_balanced("theme.css", &theme);
 	assert_balanced("components.css", &components);
+	let scripts: Vec<chadcn::Part> = chadcn_components::PARTS
+		.iter()
+		.map(|part| chadcn::Part {
+			js: if SCRIPTS.contains(&part.name) {
+				part.js
+			} else {
+				""
+			},
+			..*part
+		})
+		.collect();
+	let chadcn = chadcn::Bundle::new(chadcn_components::WARM, &scripts, &[]);
+
 	let mut hand_written = squeeze(&components);
-	let mut own_classes = css_classes(&components);
+	let mut own_classes = css_classes(&chadcn.css);
+	own_classes.extend(css_classes(&components));
 	// The directory is below `src`, so the rerun rule above covers it.
 	let areas = stylesheets(&Path::new(UI_DIR).join("css"));
 	for (name, css) in &areas {
@@ -78,12 +111,17 @@ fn main() {
 		sources.iter().map(String::as_str),
 		&full,
 	));
-	let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("app.css");
+	let out = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
 	fs::write(
-		out,
-		format!("{}\n{hand_written}\n{utilities}", squeeze(&theme)),
+		out.join("app.css"),
+		format!(
+			"{}\n{}\n{hand_written}\n{utilities}",
+			squeeze(&chadcn.css),
+			squeeze(&theme)
+		),
 	)
 	.expect("write app.css");
+	fs::write(out.join("chadcn.js"), &chadcn.js).expect("write chadcn.js");
 }
 
 /// Every `*.css` directly in `dir` with its contents, in file name order, so the cascade does

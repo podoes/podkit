@@ -50,7 +50,7 @@ use podkit_core::projects::overview::application_mark;
 use podkit_core::state::AppState;
 
 const APP: &str = "/teams/{team_id}/projects/{project_id}/apps/{app_id}/git";
-const HELP: &str = "ui-hint";
+const HELP: &str = "cn-help";
 
 /// The signals of the rules form; the save bar watches all of them.
 const RULE_FIELDS: &[&str] = &[
@@ -397,9 +397,9 @@ pub(super) fn freeze_card(
 				(card_content(&html! {
 					div class="flex flex-col gap-4" {
 						@if frozen_now {
-							div class="ui-banner ui-banner-warn" role="status" {
+							div class="cn-notice cn-notice-warning" role="status" {
 								(icon("triangle-alert"))
-								div class="ui-banner-body" { "A freeze is open now. Pushes and auto-updates wait." }
+								div class="cn-notice-text" { "A freeze is open now. Pushes and auto-updates wait." }
 							}
 						}
 						@if freezes.is_empty() {
@@ -498,7 +498,7 @@ fn repository(app: &ApplicationView, provider: Option<&str>, change: Option<&str
 			(logo(mark.unwrap_or(&app.name), LogoSize::Md))
 			div class="min-w-0 flex-1" {
 				p class="font-medium break-all" { (repo) }
-				p class="ui-hint" { (provider.unwrap_or("Cloned by URL")) }
+				p class="cn-help" { (provider.unwrap_or("Cloned by URL")) }
 			}
 			@if let Some(href) = change {
 				(link_button(Variant::Outline, Size::Sm, href, &html! { "Change" }))

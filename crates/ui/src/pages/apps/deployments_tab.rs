@@ -512,7 +512,7 @@ fn status_card(
 					p class="ui-box-sub" { (message_of(d)) }
 				}
 				@if can_update && d.can_cancel() {
-					button type="button" class="ui-button ui-button-outline ui-cancel" "data-on:click"={ "@post(" (js_string(&format!("{url}/cancel"))) ")" } {
+					button type="button" class="cn-button cn-button-secondary ui-cancel" "data-on:click"={ "@post(" (js_string(&format!("{url}/cancel"))) ")" } {
 						(icon("square")) "Cancel deployment"
 					}
 				}

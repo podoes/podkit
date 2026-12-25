@@ -13,7 +13,7 @@ use tower_cookies::Cookies;
 
 use crate::components::{
 	INPUT, LABEL, SELECT, Size, Tone, Variant, badge, button_class, card, card_content,
-	card_heading, icon, save_bar_in, save_bar_saved_in, table,
+	card_heading, icon, save_bar_in, save_bar_saved, table,
 };
 use crate::extract::TeamCtx;
 use crate::sse::{self, js_string};
@@ -126,15 +126,15 @@ pub fn card_of(team: TeamId, view: &View) -> Markup {
 				form class="flex flex-col gap-4" data-signals=(signals.to_string())
 					"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url(team, ""))) ")" } {
 					div class="ui-check-row" {
-						input id="e-enabled" type="checkbox" switch role="switch" class="ui-switch" "data-bind:e_enabled";
+						input id="e-enabled" type="checkbox" switch role="switch" class="cn-switch" "data-bind:e_enabled";
 						div {
 							label for="e-enabled" class="ui-check-title" { "Limit the containers of limited teams" }
 							small { "Off: no container is limited. Your own teams and teams without limits are never limited." }
 						}
 					}
-					div class="ui-field-group" {
+					div class="cn-field" {
 						label for="e-enforcement" class=(LABEL) { "When a server cannot apply the limits" }
-						div class="ui-select-wrap" {
+						div class="cn-select" {
 							select id="e-enforcement" class=(SELECT) "data-bind:e_enforcement" {
 								button { selectedcontent {} }
 								option value="required" { "Refuse to start the containers of limited teams" }
@@ -146,12 +146,12 @@ pub fn card_of(team: TeamId, view: &View) -> Markup {
 					label class=(LABEL) {
 						"Blocked ports (TCP and UDP, separated by commas)"
 						input class=(INPUT) type="text" autocomplete="off" spellcheck="false" "data-bind:e_ports";
-						span class="ui-hint" { "Port lists are best effort: a miner or a mail relay can use 443." }
+						span class="cn-help" { "Port lists are best effort: a miner or a mail relay can use 443." }
 					}
 					label class=(LABEL) {
 						"Blocked address ranges (one per line)"
-						textarea class="ui-field ui-textarea font-mono text-sm" rows="8" spellcheck="false" "data-bind:e_cidrs" {}
-						span class="ui-hint" { "Networks of this server's own containers stay reachable whatever is listed." }
+						textarea class="cn-input cn-textarea font-mono text-sm" rows="8" spellcheck="false" "data-bind:e_cidrs" {}
+						span class="cn-help" { "Networks of this server's own containers stay reachable whatever is listed." }
 					}
 					label class=(LABEL) {
 						"Most simultaneous connections per container (0 for no limit)"
@@ -249,7 +249,7 @@ fn refused(e: &ServerError) -> Response {
 fn saved(cookies: &Cookies, team: TeamId) -> Response {
 	shell::flash(cookies, Tone::Success, "Outbound limits saved.");
 	sse::signals(&json!({ "_egress_error": "" }))
-		.and(save_bar_saved_in("egress"))
+		.and(save_bar_saved())
 		.and(sse::redirect(&format!("/teams/{team}/settings/usage")))
 		.into_response()
 }

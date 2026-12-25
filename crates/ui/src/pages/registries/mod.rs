@@ -166,7 +166,7 @@ fn edit_dialog(team: TeamId) -> Markup {
 				label class=(LABEL) {
 					"New password or token"
 					input class=(INPUT) type="password" autocomplete="new-password" placeholder="Leave empty to keep the stored one" "data-bind:ed_password";
-					span class="ui-hint" { "Stored encrypted and never shown again." }
+					span class="cn-help" { "Stored encrypted and never shown again." }
 				}
 				(signal_error("_edit_error"))
 			}
@@ -199,7 +199,7 @@ fn add_dialog(team: TeamId) -> Markup {
 					"Registry"
 					input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url"
 						placeholder="ghcr.io" "data-bind:url";
-					span class="ui-hint" { "The host images are pulled from, such as ghcr.io or registry.example.com:5000." }
+					span class="cn-help" { "The host images are pulled from, such as ghcr.io or registry.example.com:5000." }
 				}
 				label class=(LABEL) {
 					"Username"
@@ -247,8 +247,8 @@ async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 	let add = can_create
 		.then(|| dialog_open_button(ADD_DIALOG, BUTTON, &html! { (icon("plus")) "Add registry" }));
 	let body = html! {
-			section class="ui-card" aria-labelledby="registries-title" {
-				div class="ui-card-h" { h2 id="registries-title" class="ui-card-title" { "Registries" } }
+			section class="cn-card cn-card-flush" aria-labelledby="registries-title" {
+				div class="cn-card-head" { h2 id="registries-title" class="cn-card-title" { "Registries" } }
 				@if rows.is_empty() {
 					(empty_state(
 						"package",
@@ -257,7 +257,7 @@ async fn registries_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 						None,
 					))
 				} @else {
-					div class="ui-card-b" {
+					div class="cn-card-body" {
 						(table("registry-list", "Saved registries", &["Registry", "Host", "Account", "Check", "Used by", ""], &registries))
 					}
 				}
@@ -290,7 +290,7 @@ fn allowed_registries(team: TeamId) -> Markup {
 			(later_controls("allowed-registries", &html! {
 				div class="ui-pref-list" {
 					div class="ui-check-row" {
-						input id="allow-only-listed" type="checkbox" switch role="switch" class="ui-switch";
+						input id="allow-only-listed" type="checkbox" switch role="switch" class="cn-switch";
 						div { label for="allow-only-listed" class="ui-check-title" { "Allow only listed registries " (soon_tag()) } }
 					}
 					label class=(LABEL) {

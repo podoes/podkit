@@ -74,10 +74,10 @@ fn scope_cell(token: &ApiToken, names: &[(ProjectId, String)]) -> Markup {
 	html! {
 		span class="ui-chips" {
 			@for scope in &token.scopes {
-				span class="ui-tag ui-tag-neutral" { (scope.as_str()) }
+				span class="cn-badge cn-badge-plain" { (scope.as_str()) }
 			}
 			@for id in &token.project_ids {
-				span class="ui-tag ui-tag-neutral" {
+				span class="cn-badge cn-badge-plain" {
 					@match names.iter().find(|(p, _)| p == id) {
 						Some((_, name)) => { (name) }
 						None => { "Project " (id.0) }
@@ -107,7 +107,7 @@ fn tokens_card(tokens: &[ApiToken], names: &[(ProjectId, String)]) -> Markup {
 					}
 				},
 				html! {
-					button type="button" class={ (BUTTON_DANGER) " ui-button-sm" }
+					button type="button" class={ (BUTTON_DANGER) " cn-button-sm" }
 						aria-label={ "Revoke " (t.name) } command="show-modal" commandfor="revoke-token-dialog"
 						aria-haspopup="dialog" "data-on:click"=(revoke_open(t)) {
 						"Revoke"

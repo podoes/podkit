@@ -63,18 +63,18 @@ async fn forgot_page(State(s): State<AppState>) -> Response {
 			p class="ui-lede" { "We'll email you a link that works for 30 minutes." }
 		}
 		form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/login/forgot')" {
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for="fp-email" { "Email" }
 				input id="fp-email" class=(INPUT) type="email" autocomplete="username" required autofocus placeholder="you@example.com" "data-bind:email";
 			}
 			(form_banner())
-			button type="submit" class={ (BUTTON) " ui-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
+			button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
 				span { "Send reset link" }
 			}
 		}
-		div class="ui-banner ui-banner-ok" role="status" "data-show"="$_sent" style="display: none" {
+		div class="cn-notice cn-notice-success" role="status" "data-show"="$_sent" style="display: none" {
 			(icon("check"))
-			div class="ui-banner-body" {
+			div class="cn-notice-text" {
 				b { "Check your email" }
 				p { "If an account uses that address, a link is on its way. It works once. Nothing after 5 minutes? Check spam, then ask again." }
 			}
@@ -130,7 +130,7 @@ fn dead_link() -> Response {
 			BAD_LINK,
 			None,
 		))
-		a class={ (BUTTON) " ui-button-lg ui-button-block" } href="/login/forgot" {
+		a class={ (BUTTON) " cn-button-lg ui-button-block" } href="/login/forgot" {
 			span { "Send a new one" }
 		}
 		(back_to_sign_in())
@@ -154,16 +154,16 @@ async fn reset_page(State(s): State<AppState>, Path(token): Path<String>) -> Res
 			p class="ui-lede" { "For " (email) ". You will be signed out everywhere." }
 		}
 		form class="ui-auth-form" "data-show"="!$_done" "data-on:submit"="evt.preventDefault(); @post(window.location.pathname)" {
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for="rp-pw" { "New password" }
 				div class="ui-pw" {
 					input id="rp-pw" class=(INPUT) type="password" autocomplete="new-password" required autofocus minlength="8" "data-bind:password";
 					(reveal_button())
 				}
-				p class="ui-hint" { "At least 8 characters. A passphrase works well." }
+				p class="cn-help" { "At least 8 characters. A passphrase works well." }
 			}
 			(password_strength("password"))
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label class=(LABEL) for="rp-confirm" { "Repeat it" }
 				div class="ui-pw" {
 					input id="rp-confirm" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:confirm";
@@ -172,15 +172,15 @@ async fn reset_page(State(s): State<AppState>, Path(token): Path<String>) -> Res
 				(mismatch("password", "confirm"))
 			}
 			(form_banner())
-			button type="submit" class={ (BUTTON) " ui-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
+			button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
 				span { "Change password" }
 			}
 			p class="ui-auth-foot" { "Two-step verification, if you use it, still applies the next time you sign in. API tokens, passkeys and linked sign-ins are not removed." }
 		}
 		div class="ui-auth-form" "data-show"="$_done" style="display: none" role="status" {
 			p class="ui-lede" { "Your password is changed and every session was signed out. Sign in with the new one." }
-			p class="ui-hint" { (password::STILL_WORKS) }
-			a class={ (BUTTON) " ui-button-lg ui-button-block" } href="/login" {
+			p class="cn-help" { (password::STILL_WORKS) }
+			a class={ (BUTTON) " cn-button-lg ui-button-block" } href="/login" {
 				span { "Sign in" }
 			}
 		}

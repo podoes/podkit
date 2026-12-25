@@ -205,8 +205,8 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					}
 				}
 			}
-			section class="ui-card" aria-labelledby="keys-title" {
-				div class="ui-card-h" { h2 id="keys-title" class="ui-card-title" { "SSH keys" } }
+			section class="cn-card cn-card-flush" aria-labelledby="keys-title" {
+				div class="cn-card-head" { h2 id="keys-title" class="cn-card-title" { "SSH keys" } }
 				@if keys.is_empty() {
 					(empty_state(
 						"key-round",
@@ -219,12 +219,12 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 						None,
 					))
 				} @else {
-					div class="ui-card-b" { (key_table(&ctx, &keys)) }
+					div class="cn-card-body" { (key_table(&ctx, &keys)) }
 				}
 			}
-			section class="ui-card" aria-labelledby="tokens-title" {
-				div class="ui-card-h" { h2 id="tokens-title" class="ui-card-title" { "Looking for API tokens?" } }
-				div class="ui-card-b" {
+			section class="cn-card cn-card-flush" aria-labelledby="tokens-title" {
+				div class="cn-card-head" { h2 id="tokens-title" class="cn-card-title" { "Looking for API tokens?" } }
+				div class="cn-card-body" {
 					p class="ui-lede" { "They are under Settings, next to the rest of what signs in to podkit." }
 					div {
 						(link_button(Variant::Outline, Size::Md, &format!("/teams/{}/settings/api-tokens", ctx.team.id), &html! { "API tokens" }))

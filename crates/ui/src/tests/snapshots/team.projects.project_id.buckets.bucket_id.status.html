@@ -13,11 +13,7 @@ data: elements <div id="bk-status" class="flex flex-col gap-6">
 <p class="ui-reshead-kind">Storage bucket</p>
 <div class="ui-reshead-title">
 <h1>assets</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>Private, environment network only</span>
@@ -26,30 +22,30 @@ data: elements <div id="bk-status" class="flex flex-col gap-6">
 <span>Garage on local</span>
 </div>
 </div>
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/buckets/1/restart')">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/buckets/1/restart')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
 <use href="/static/icons.svg?v=HASH#refresh-cw">
 </use>
 </svg>Restart</button>
-<button type="button" class="ui-button ui-button-outline" data-on:click="if (confirm('Stop\u0020the\u0020bucket?\u0020Applications\u0020cannot\u0020reach\u0020it\u0020until\u0020it\u0020is\u0020restarted.')) @post('/teams/1/projects/1/buckets/1/stop')">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="if (confirm('Stop\u0020the\u0020bucket?\u0020Applications\u0020cannot\u0020reach\u0020it\u0020until\u0020it\u0020is\u0020restarted.')) @post('/teams/1/projects/1/buckets/1/stop')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
 <use href="/static/icons.svg?v=HASH#square">
 </use>
 </svg>Stop</button>
-<a class="ui-button ui-button-outline" href="#bk-backup">
+<a class="cn-button cn-button-secondary" href="#bk-backup">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
 <use href="/static/icons.svg?v=HASH#download">
 </use>
 </svg>Use as backup target</a>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Space</h2>
-<p class="ui-card-sub">The limit is enforced by the engine and counts in full against the team's disk quota.</p>
+<h2 class="cn-card-title">Space</h2>
+<p class="cn-card-text">The limit is enforced by the engine and counts in full against the team's disk quota.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-2">
 <progress class="ui-progress" max="100" value="0" aria-label="Space used">
 </progress>
@@ -76,11 +72,7 @@ data: elements <div id="bk-status" class="flex flex-col gap-6">
 <p class="ui-reshead-kind">Storage bucket</p>
 <div class="ui-reshead-title">
 <h1>assets</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>Private, environment network only</span>
@@ -90,14 +82,14 @@ data: elements <div id="bk-status" class="flex flex-col gap-6">
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Space</h2>
-<p class="ui-card-sub">The limit is enforced by the engine and counts in full against the team's disk quota.</p>
+<h2 class="cn-card-title">Space</h2>
+<p class="cn-card-text">The limit is enforced by the engine and counts in full against the team's disk quota.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-2">
 <progress class="ui-progress" max="100" value="0" aria-label="Space used">
 </progress>

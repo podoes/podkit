@@ -417,7 +417,7 @@ async fn user_page(
 						}))
 				}
 			} @else {
-				p class="ui-hint" { "This is the administrator. To suspend or delete this account, hand the role to someone else first." }
+				p class="cn-help" { "This is the administrator. To suspend or delete this account, hand the role to someone else first." }
 			}
 		}
 	};

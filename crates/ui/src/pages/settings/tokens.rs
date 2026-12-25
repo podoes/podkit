@@ -124,10 +124,10 @@ fn token_list(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 	html! {
 		div id="token-list" {
 			(card(&html! {
-				div class="ui-card-h" {
+				div class="cn-card-head" {
 					div {
-						h2 class="ui-card-title" { "Your tokens" span class="ui-count" { (tokens.len()) } }
-						p class="ui-card-sub" {
+						h2 class="cn-card-title" { "Your tokens" span class="ui-count" { (tokens.len()) } }
+						p class="cn-card-text" {
 							"Yours. Send one as "
 							code class="ui-mono" { "Authorization: Bearer pk_…" }
 							". See docs/api.md."
@@ -144,7 +144,7 @@ fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 	html! {
 		div {
 			@if tokens.is_empty() {
-				div class="ui-card-b" {
+				div class="cn-card-body" {
 					(empty_state(
 						"terminal",
 						"No API tokens yet.",
@@ -153,7 +153,7 @@ fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 					))
 				}
 			} @else {
-				table class="ui-table" {
+				table {
 					caption class="ui-visually-hidden" { "Your API tokens" }
 					thead {
 						tr {
@@ -176,14 +176,14 @@ fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 									div class="ui-token-scopes" {
 										@for scope in &t.scopes {
 											@if *scope == Scope::Root {
-												span class="ui-tag ui-tag-warning" { (scope.as_str()) }
+												span class="cn-badge cn-badge-warning cn-badge-plain" { (scope.as_str()) }
 											} @else {
-												span class="ui-tag ui-tag-neutral" { (scope.as_str()) }
+												span class="cn-badge cn-badge-plain" { (scope.as_str()) }
 											}
 										}
 									}
 									@if let Some(ceiling) = &t.ceiling {
-										p class="ui-hint" { (ceiling_words(ceiling)) }
+										p class="cn-help" { (ceiling_words(ceiling)) }
 									}
 								}
 								td data-label="Projects" {
@@ -198,7 +198,7 @@ fn token_rows(tokens: &[ApiToken], project_names: &BTreeMap<i64, String>) -> Mar
 								}
 								td data-label="Expires" { (expires_cell(t)) }
 								td data-label="Last used" { (last_used(t)) }
-								td class="ui-table-act" {
+								td class="cn-table-act" {
 									button type="button" class=(BUTTON_DANGER)
 										aria-label={ "Revoke " (t.name) } command="show-modal" commandfor="revoke-token-dialog"
 										aria-haspopup="dialog" "data-on:click"=(open) {
@@ -359,7 +359,7 @@ fn projects_fieldset(list: &[projects::Project]) -> Markup {
 	html! {
 		fieldset class="ui-token-fieldset" {
 			legend { "Projects" }
-			p class="ui-hint" {
+			p class="cn-help" {
 				@if list.is_empty() {
 					"The token can reach every project of this team."
 				} @else {

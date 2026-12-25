@@ -4,12 +4,12 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Deployments</h1>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-outline" disabled>
+<button type="button" class="cn-button cn-button-secondary" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
 <use href="/static/icons.svg?v=HASH#undo-2">
 </use>
 </svg>Roll back</button>
-<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
@@ -35,11 +35,7 @@
 <code>fedcba9</code>
 <span>Deployed by hand</span>
 </a>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 <span class="ui-deps-trigger">Manual</span>
 <span class="ui-deps-when">
 <time datetime="DATE" title="DATE">WHEN</time>
@@ -50,11 +46,7 @@
 <code>0123456</code>
 <span>Deployed by hand</span>
 </a>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Live</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Live</span>
 <span class="ui-deps-trigger">Manual</span>
 <span class="ui-deps-when">
 <time datetime="DATE" title="DATE">WHEN</time>
@@ -75,11 +67,7 @@
 <div>
 <dt>Status</dt>
 <dd>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </dd>
 </div>
 <div>
@@ -101,12 +89,14 @@
 <dd>40s</dd>
 </div>
 </dl>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>This deployment failed.</b> build failed: exit status 1</div>
 </div>
 </div>
@@ -122,8 +112,8 @@
 </span>
 <div class="ui-logbar-end">
 <label class="ui-check text-xs text-muted-foreground">
-<input type="checkbox" class="ui-checkbox" data-bind:_follow>Follow</label>
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const root = document.getElementById('build-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<input type="checkbox" class="cn-checkbox" data-bind:_follow>Follow</label>
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const root = document.getElementById('build-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -144,7 +134,7 @@
 <use href="/static/icons.svg?v=HASH#search">
 </use>
 </svg>
-<input type="search" class="ui-field" autocomplete="off" placeholder="Search the log" aria-label="Search the build log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('build-log-scroll')._apply()">
+<input type="search" class="cn-input" autocomplete="off" placeholder="Search the log" aria-label="Search the build log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('build-log-scroll')._apply()">
 </div>
 </div>
 </div>
@@ -158,116 +148,150 @@
 </div>
 </div>
 </div>
-<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="promote-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
-<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+<h2 id="promote-dialog-title" class="cn-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="cn-dialog-text">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="promote-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
-<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+<h2 id="promote-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="move-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="cn-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="cn-dialog-text">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="move-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Close</button>
+<button class="cn-button cn-button-secondary" autofocus>Close</button>
 </form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+<h2 id="move-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="deploy-dialog" closedby="any" aria-labelledby="deploy-dialog-title" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="cn-dialog-title">Deploy this application?</h2>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="deploy-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
 </svg>Deploy</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
-<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+<h2 id="deploy-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="rollback-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="cn-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="cn-dialog-text">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="rollback-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
@@ -276,51 +300,77 @@
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+<h2 id="rollback-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="ui-label">
+<label class="cn-field cn-label">
 <span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
 </label>
 <p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>
 <!-- viewer: 200 -->
@@ -349,11 +399,7 @@
 <code>fedcba9</code>
 <span>Deployed by hand</span>
 </a>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 <span class="ui-deps-trigger">Manual</span>
 <span class="ui-deps-when">
 <time datetime="DATE" title="DATE">WHEN</time>
@@ -364,11 +410,7 @@
 <code>0123456</code>
 <span>Deployed by hand</span>
 </a>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Live</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Live</span>
 <span class="ui-deps-trigger">Manual</span>
 <span class="ui-deps-when">
 <time datetime="DATE" title="DATE">WHEN</time>
@@ -389,11 +431,7 @@
 <div>
 <dt>Status</dt>
 <dd>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </dd>
 </div>
 <div>
@@ -415,12 +453,14 @@
 <dd>40s</dd>
 </div>
 </dl>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>This deployment failed.</b> build failed: exit status 1</div>
 </div>
 </div>
@@ -436,8 +476,8 @@
 </span>
 <div class="ui-logbar-end">
 <label class="ui-check text-xs text-muted-foreground">
-<input type="checkbox" class="ui-checkbox" data-bind:_follow>Follow</label>
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const root = document.getElementById('build-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<input type="checkbox" class="cn-checkbox" data-bind:_follow>Follow</label>
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const root = document.getElementById('build-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -458,7 +498,7 @@
 <use href="/static/icons.svg?v=HASH#search">
 </use>
 </svg>
-<input type="search" class="ui-field" autocomplete="off" placeholder="Search the log" aria-label="Search the build log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('build-log-scroll')._apply()">
+<input type="search" class="cn-input" autocomplete="off" placeholder="Search the log" aria-label="Search the build log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('build-log-scroll')._apply()">
 </div>
 </div>
 </div>
@@ -481,12 +521,12 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Deployments</h1>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="rollback-dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="rollback-dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
 <use href="/static/icons.svg?v=HASH#undo-2">
 </use>
 </svg>Roll back</button>
-<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
@@ -512,17 +552,13 @@
 <code>#3</code>
 <span>Deployed by hand</span>
 </a>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Crashed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Crashed</span>
 <span class="ui-deps-trigger">Manual</span>
 <span class="ui-deps-when">
 <time datetime="DATE" title="DATE">WHEN</time>
 </span>
 <div class="ui-deps-actions">
-<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="rollback-dialog" aria-haspopup="dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">Rollback</button>
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="rollback-dialog" aria-haspopup="dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">Rollback</button>
 </div>
 </li>
 </ol>
@@ -540,11 +576,7 @@
 <div>
 <dt>Status</dt>
 <dd>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Crashed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Crashed</span>
 </dd>
 </div>
 <div>
@@ -560,12 +592,14 @@
 <dd>30s</dd>
 </div>
 </dl>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>This deployment failed.</b> container exited with code 137</div>
 </div>
 </div>
@@ -581,8 +615,8 @@
 </span>
 <div class="ui-logbar-end">
 <label class="ui-check text-xs text-muted-foreground">
-<input type="checkbox" class="ui-checkbox" data-bind:_follow>Follow</label>
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const root = document.getElementById('build-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<input type="checkbox" class="cn-checkbox" data-bind:_follow>Follow</label>
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const root = document.getElementById('build-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -603,7 +637,7 @@
 <use href="/static/icons.svg?v=HASH#search">
 </use>
 </svg>
-<input type="search" class="ui-field" autocomplete="off" placeholder="Search the log" aria-label="Search the build log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('build-log-scroll')._apply()">
+<input type="search" class="cn-input" autocomplete="off" placeholder="Search the log" aria-label="Search the build log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('build-log-scroll')._apply()">
 </div>
 </div>
 </div>
@@ -617,116 +651,150 @@
 </div>
 </div>
 </div>
-<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="promote-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
-<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+<h2 id="promote-dialog-title" class="cn-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="cn-dialog-text">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="promote-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
-<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+<h2 id="promote-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="move-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="cn-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="cn-dialog-text">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="move-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Close</button>
+<button class="cn-button cn-button-secondary" autofocus>Close</button>
 </form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+<h2 id="move-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="deploy-dialog" closedby="any" aria-labelledby="deploy-dialog-title" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="cn-dialog-title">Deploy this application?</h2>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="deploy-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
 </svg>Deploy</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
-<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+<h2 id="deploy-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="rollback-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="cn-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="cn-dialog-text">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="rollback-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
@@ -735,51 +803,77 @@
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+<h2 id="rollback-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="ui-label">
+<label class="cn-field cn-label">
 <span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
 </label>
 <p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>
 <!-- app_id 3: 200 -->
@@ -789,12 +883,12 @@
 <div class="ui-apphead ui-apphead-view">
 <h1>Deployments</h1>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-outline" disabled>
+<button type="button" class="cn-button cn-button-secondary" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
 <use href="/static/icons.svg?v=HASH#undo-2">
 </use>
 </svg>Roll back</button>
-<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
@@ -822,11 +916,7 @@
 <code>#4</code>
 <span>Deployed by hand</span>
 </a>
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued…</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued…</span>
 <span class="ui-deps-trigger">Manual</span>
 <span class="ui-deps-when">
 <time datetime="DATE" title="DATE">WHEN</time>
@@ -844,7 +934,7 @@
 <h2 class="ui-box-title">Deploying #4</h2>
 <p class="ui-box-sub">Deployed by hand</p>
 </div>
-<button type="button" class="ui-button ui-button-outline ui-cancel" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/4/cancel')">
+<button type="button" class="cn-button cn-button-secondary ui-cancel" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/4/cancel')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
 <use href="/static/icons.svg?v=HASH#square">
 </use>
@@ -860,11 +950,7 @@
 <div>
 <dt>Status</dt>
 <dd>
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued…</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued…</span>
 </dd>
 </div>
 <div>
@@ -897,8 +983,8 @@
 </span>
 <div class="ui-logbar-end">
 <label class="ui-check text-xs text-muted-foreground">
-<input type="checkbox" class="ui-checkbox" data-bind:_follow>Follow</label>
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="const root = document.getElementById('build-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
+<input type="checkbox" class="cn-checkbox" data-bind:_follow>Follow</label>
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const root = document.getElementById('build-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -919,7 +1005,7 @@
 <use href="/static/icons.svg?v=HASH#search">
 </use>
 </svg>
-<input type="search" class="ui-field" autocomplete="off" placeholder="Search the log" aria-label="Search the build log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('build-log-scroll')._apply()">
+<input type="search" class="cn-input" autocomplete="off" placeholder="Search the log" aria-label="Search the build log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('build-log-scroll')._apply()">
 </div>
 </div>
 </div>
@@ -933,116 +1019,150 @@
 </div>
 </div>
 </div>
-<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="promote-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
-<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+<h2 id="promote-dialog-title" class="cn-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="cn-dialog-text">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="promote-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
-<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+<h2 id="promote-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="move-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="cn-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="cn-dialog-text">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="move-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Close</button>
+<button class="cn-button cn-button-secondary" autofocus>Close</button>
 </form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+<h2 id="move-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="deploy-dialog" closedby="any" aria-labelledby="deploy-dialog-title" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="cn-dialog-title">Deploy this application?</h2>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="deploy-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
 </svg>Deploy</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
-<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+<h2 id="deploy-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="rollback-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="cn-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="cn-dialog-text">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="rollback-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
@@ -1051,50 +1171,76 @@
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+<h2 id="rollback-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="ui-label">
+<label class="cn-field cn-label">
 <span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
 </label>
 <p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>

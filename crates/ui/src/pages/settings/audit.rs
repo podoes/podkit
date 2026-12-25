@@ -196,7 +196,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx, Query(p): Query<Params>) 
 					} @else {
 						(audit_table("audit-events", "Audit events", ctx.team.id, &events))
 						@if let Some(next) = &next {
-							p class="ui-hint" { a href=(next) class="ui-link" { "Older events" } }
+							p class="cn-help" { a href=(next) class="ui-link" { "Older events" } }
 						}
 					}
 				}))

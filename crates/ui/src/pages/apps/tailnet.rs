@@ -84,7 +84,7 @@ fn error_line() -> Markup {
 fn expose_row(on: bool, disabled: bool, on_change: Option<&str>) -> Markup {
 	html! {
 		div class="ui-check-row" {
-			input id="tn-expose" type="checkbox" switch role="switch" class="ui-switch" checked[on] disabled[disabled]
+			input id="tn-expose" type="checkbox" switch role="switch" class="cn-switch" checked[on] disabled[disabled]
 				"data-on:change"=[on_change];
 			div class="min-w-0" {
 				label for="tn-expose" class="ui-check-title" { "Expose on the tailnet" }

@@ -216,10 +216,10 @@ fn status_cell(entry: &Entry) -> Markup {
 				p class="ui-cell-err" { (message) }
 			}
 			@if let Some(warning) = &backup.warning {
-				p class="ui-hint" { (warning) }
+				p class="cn-help" { (warning) }
 			}
 			@if backup.status == BackupStatus::Succeeded && backup.target_id.is_none() {
-				p class="ui-hint" { "Its destination was deleted, so this backup can't be restored." }
+				p class="cn-help" { "Its destination was deleted, so this backup can't be restored." }
 			}
 		}
 	}
@@ -231,7 +231,7 @@ fn size_cell(entry: &Entry) -> Markup {
 		div class="ui-stat-cell" {
 			span class="whitespace-nowrap" { (backup.size_bytes.map_or_else(|| "\u{2014}".to_owned(), fmt::binary_size)) }
 			@if let (Some(entries), Some(sha)) = (backup.entries, &backup.sha256) {
-				span class="ui-hint" title=(sha) { (entries) " items \u{b7} sha256 " code { (sha.get(..12).unwrap_or(sha)) } }
+				span class="cn-help" title=(sha) { (entries) " items \u{b7} sha256 " code { (sha.get(..12).unwrap_or(sha)) } }
 			}
 		}
 	}
@@ -282,7 +282,7 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 				@match &v.can_start {
 					Ok(()) => button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(start)
 						"data-indicator:_vb_starting" "data-attr:disabled"="$_vb_starting" { (icon("archive")) "Back up now" },
-					Err(why) => p class="ui-hint ui-card-why" { (why) "." },
+					Err(why) => p class="cn-help ui-card-why" { (why) "." },
 				}
 			}
 			@if can_configure {
@@ -340,8 +340,8 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 				}
 				@if !v.restores.is_empty() {
 					(card_content(&html! {
-						p class="ui-hint" { "Restores" }
-						ul class="ui-hint" { @for r in &v.restores { (restore_line(r)) } }
+						p class="cn-help" { "Restores" }
+						ul class="cn-help" { @for r in &v.restores { (restore_line(r)) } }
 					}))
 				}
 				(poll_when(&format!("{url}/list"), in_flight))

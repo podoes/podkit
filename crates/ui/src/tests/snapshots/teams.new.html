@@ -6,22 +6,22 @@
 <p class="ui-lede">A team holds your projects, servers and members.</p>
 </div>
 </header>
-<div class="ui-card">
-<div class="ui-card-b">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-body">
 <form class="ui-auth-form" data-on:submit="evt.preventDefault(); @post('/teams/new')">
-<div class="ui-field-group">
-<label class="ui-label" for="team-name">Name</label>
-<input id="team-name" class="ui-field" type="text" required maxlength="60" autofocus autocomplete="off" data-bind:name data-effect="if (!$_slugEdited) $slug = $name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/g, '')">
+<div class="cn-field">
+<label class="cn-field cn-label" for="team-name">Name</label>
+<input id="team-name" class="cn-input" type="text" required maxlength="60" autofocus autocomplete="off" data-bind:name data-effect="if (!$_slugEdited) $slug = $name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/g, '')">
 </div>
-<div class="ui-field-group">
-<label class="ui-label" for="team-slug">Slug</label>
-<input id="team-slug" class="ui-field font-mono" type="text" required maxlength="60" pattern="[a-z0-9]([a-z0-9\-]*[a-z0-9])?" placeholder="my-team" autocomplete="off" data-bind:slug data-on:input="$_slugEdited = true">
-<p class="ui-hint">Lower-case letters, digits and dashes. It is filled in from the name until you change it.</p>
+<div class="cn-field">
+<label class="cn-field cn-label" for="team-slug">Slug</label>
+<input id="team-slug" class="cn-input font-mono" type="text" required maxlength="60" pattern="[a-z0-9]([a-z0-9\-]*[a-z0-9])?" placeholder="my-team" autocomplete="off" data-bind:slug data-on:input="$_slugEdited = true">
+<p class="cn-help">Lower-case letters, digits and dashes. It is filled in from the name until you change it.</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="ui-form-actions">
-<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Create team</button>
+<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Create team</button>
 </div>
 </form>
 </div>

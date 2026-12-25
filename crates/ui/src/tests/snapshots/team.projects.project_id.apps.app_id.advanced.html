@@ -9,26 +9,26 @@
 <div id="saved">
 </div>
 <form class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;1.5&quot;,&quot;hc_after&quot;:&quot;3&quot;,&quot;hc_command&quot;:&quot;&quot;,&quot;hc_drain&quot;:&quot;5&quot;,&quot;hc_interval&quot;:&quot;5&quot;,&quot;hc_mode&quot;:&quot;http&quot;,&quot;hc_path&quot;:&quot;/healthz&quot;,&quot;hc_retries&quot;:&quot;3&quot;,&quot;hc_start&quot;:&quot;10&quot;,&quot;hc_status&quot;:&quot;200&quot;,&quot;hc_timeout&quot;:&quot;3&quot;,&quot;hc_wait&quot;:&quot;90&quot;,&quot;hc_window&quot;:&quot;5&quot;,&quot;memory_limit_mb&quot;:&quot;512&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/advanced')">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Runtime</h2>
-<p class="ui-card-sub">Applies from the next deploy.</p>
+<h2 class="cn-card-title">Runtime</h2>
+<p class="cn-card-text">Applies from the next deploy.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="ui-limits">
-<label class="ui-label">Memory limit (MB)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="No limit" autocomplete="off" data-bind:memory_limit_mb>
+<label class="cn-field cn-label">Memory limit (MB)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="No limit" autocomplete="off" data-bind:memory_limit_mb>
 </label>
-<label class="ui-label">CPU limit (cores)<input class="ui-field" type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]+" placeholder="No limit" autocomplete="off" data-bind:cpu_limit>
+<label class="cn-field cn-label">CPU limit (cores)<input class="cn-input" type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]+" placeholder="No limit" autocomplete="off" data-bind:cpu_limit>
 </label>
 <fieldset class="ui-later-set" id="stop-timeout" disabled aria-describedby="stop-timeout-why">
 <p id="stop-timeout-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<label class="ui-label">
+<label class="cn-field cn-label">
 <span class="ui-label-soon">Stop timeout<span class="ui-later-tag">Soon</span>
 </span>
-<input class="ui-field" type="text" placeholder="30 s">
+<input class="cn-input" type="text" placeholder="30 s">
 </label>
 </fieldset>
 </div>
@@ -48,43 +48,43 @@
 </fieldset>
 <div class="flex flex-col gap-4" data-show="$hc_mode !== 'off'">
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2" data-show="$hc_mode === 'http'">
-<label class="ui-label">Path<input class="ui-field font-mono" type="text" placeholder="/health" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:hc_path>
+<label class="cn-field cn-label">Path<input class="cn-input font-mono" type="text" placeholder="/health" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:hc_path>
 <span class="text-xs font-normal text-muted-foreground">Requested on the container's port, from inside the container.</span>
 </label>
-<label class="ui-label">Expected status<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_status">
+<label class="cn-field cn-label">Expected status<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_status">
 <span class="text-xs font-normal text-muted-foreground">The status that means healthy, such as 200.</span>
 </label>
 </div>
-<label class="ui-label" data-show="$hc_mode === 'command'">Command<input class="ui-field font-mono" type="text" placeholder="pg_isready -q" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:hc_command>
+<label class="cn-field cn-label" data-show="$hc_mode === 'command'">Command<input class="cn-input font-mono" type="text" placeholder="pg_isready -q" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:hc_command>
 <span class="text-xs font-normal text-muted-foreground">Run in the container with sh -c; exit code 0 is healthy. The image needs a shell.</span>
 </label>
 <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-<label class="ui-label">Interval (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_interval">
+<label class="cn-field cn-label">Interval (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_interval">
 <span class="text-xs font-normal text-muted-foreground">Between checks.</span>
 </label>
-<label class="ui-label">Timeout (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_timeout">
+<label class="cn-field cn-label">Timeout (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_timeout">
 <span class="text-xs font-normal text-muted-foreground">One check may take.</span>
 </label>
-<label class="ui-label">Retries<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_retries">
+<label class="cn-field cn-label">Retries<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_retries">
 <span class="text-xs font-normal text-muted-foreground">Failures in a row.</span>
 </label>
-<label class="ui-label">Start period (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_start">
+<label class="cn-field cn-label">Start period (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_start">
 <span class="text-xs font-normal text-muted-foreground">Failures don't count yet.</span>
 </label>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="ui-label">Deploy waits up to (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_wait">
+<label class="cn-field cn-label">Deploy waits up to (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_wait">
 <span class="text-xs font-normal text-muted-foreground">Then the deploy fails and the old container stays.</span>
 </label>
-<label class="ui-label">Drain the old container for (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_drain">
+<label class="cn-field cn-label">Drain the old container for (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_drain">
 <span class="text-xs font-normal text-muted-foreground">It keeps serving after the new one takes over.</span>
 </label>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="ui-label">Roll back for (minutes)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_window">
+<label class="cn-field cn-label">Roll back for (minutes)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_window">
 <span class="text-xs font-normal text-muted-foreground">After a deploy, a bad release is replaced by the previous image. 0 turns it off.</span>
 </label>
-<label class="ui-label">After failed checks<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_after">
+<label class="cn-field cn-label">After failed checks<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_after">
 <span class="text-xs font-normal text-muted-foreground">In a row, or when the app crashes.</span>
 </label>
 </div>
@@ -92,43 +92,55 @@
 </div>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {memory_limit_mb: $memory_limit_mb, cpu_limit: $cpu_limit, hc_mode: $hc_mode, hc_path: $hc_path, hc_status: $hc_status, hc_command: $hc_command, hc_interval: $hc_interval, hc_timeout: $hc_timeout, hc_retries: $hc_retries, hc_start: $hc_start, hc_wait: $hc_wait, hc_drain: $hc_drain, hc_window: $hc_window, hc_after: $hc_after})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($memory_limit_mb !== $_initial.memory_limit_mb || $cpu_limit !== $_initial.cpu_limit || $hc_mode !== $_initial.hc_mode || $hc_path !== $_initial.hc_path || $hc_status !== $_initial.hc_status || $hc_command !== $_initial.hc_command || $hc_interval !== $_initial.hc_interval || $hc_timeout !== $_initial.hc_timeout || $hc_retries !== $_initial.hc_retries || $hc_start !== $_initial.hc_start || $hc_wait !== $_initial.hc_wait || $hc_drain !== $_initial.hc_drain || $hc_window !== $_initial.hc_window || $hc_after !== $_initial.hc_after)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$memory_limit_mb !== $_initial.memory_limit_mb, $cpu_limit !== $_initial.cpu_limit, $hc_mode !== $_initial.hc_mode, $hc_path !== $_initial.hc_path, $hc_status !== $_initial.hc_status, $hc_command !== $_initial.hc_command, $hc_interval !== $_initial.hc_interval, $hc_timeout !== $_initial.hc_timeout, $hc_retries !== $_initial.hc_retries, $hc_start !== $_initial.hc_start, $hc_wait !== $_initial.hc_wait, $hc_drain !== $_initial.hc_drain, $hc_window !== $_initial.hc_window, $hc_after !== $_initial.hc_after].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$memory_limit_mb, $cpu_limit, $hc_mode, $hc_path, $hc_status, $hc_command, $hc_interval, $hc_timeout, $hc_retries, $hc_start, $hc_wait, $hc_drain, $hc_window, $hc_after]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$memory_limit_mb = $_initial.memory_limit_mb; $cpu_limit = $_initial.cpu_limit; $hc_mode = $_initial.hc_mode; $hc_path = $_initial.hc_path; $hc_status = $_initial.hc_status; $hc_command = $_initial.hc_command; $hc_interval = $_initial.hc_interval; $hc_timeout = $_initial.hc_timeout; $hc_retries = $_initial.hc_retries; $hc_start = $_initial.hc_start; $hc_wait = $_initial.hc_wait; $hc_drain = $_initial.hc_drain; $hc_window = $_initial.hc_window; $hc_after = $_initial.hc_after; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$memory_limit_mb, $cpu_limit, $hc_mode, $hc_path, $hc_status, $hc_command, $hc_interval, $hc_timeout, $hc_retries, $hc_start, $hc_wait, $hc_drain, $hc_window, $hc_after] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">File overrides</h2>
-<p class="ui-card-sub">Files podkit writes into the container at start, over what the image has. Use a volume for anything bigger.</p>
+<h2 class="cn-card-title">File overrides</h2>
+<p class="cn-card-text">Files podkit writes into the container at start, over what the image has. Use a volume for anything bigger.</p>
 </div>
 <div class="ui-card-action">
 <span class="ui-later-tag">Soon</span>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <fieldset class="ui-later-set" id="file-overrides" disabled aria-describedby="file-overrides-why">
 <p id="file-overrides-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div class="flex flex-col gap-4">
 <div>
-<button type="button" class="ui-button ui-button-outline ui-button-sm">
+<button type="button" class="cn-button cn-button-secondary cn-button-sm">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
 <use href="/static/icons.svg?v=HASH#plus">
 </use>
 </svg>Add file</button>
 </div>
-<div class="ui-table-wrap">
-<table class="ui-table">
+<div class="cn-table cn-table-stacked">
+<table>
 <caption class="ui-visually-hidden">File overrides (coming later)</caption>
 <thead>
 <tr>
@@ -147,20 +159,20 @@
 </fieldset>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Identifiers</h2>
-<p class="ui-card-sub">What the JSON API and the webhook address this application by.</p>
+<h2 class="cn-card-title">Identifiers</h2>
+<p class="cn-card-text">What the JSON API and the webhook address this application by.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="flex flex-col gap-2 text-sm font-medium">
 <span>Application ID</span>
 <div class="flex gap-2">
-<input class="ui-field font-mono" type="text" readonly value="1" autocomplete="off" spellcheck="false" aria-label="Application ID" data-on:focus="el.select()">
-<button type="button" class="ui-button ui-button-outline" data-on:click="el.previousElementSibling.select(); document.execCommand('copy')">
+<input class="cn-input font-mono" type="text" readonly value="1" autocomplete="off" spellcheck="false" aria-label="Application ID" data-on:focus="el.select()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="el.previousElementSibling.select(); document.execCommand('copy')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -170,8 +182,8 @@
 <div class="flex flex-col gap-2 text-sm font-medium">
 <span>Slug</span>
 <div class="flex gap-2">
-<input class="ui-field font-mono" type="text" readonly value="storefront" autocomplete="off" spellcheck="false" aria-label="Slug" data-on:focus="el.select()">
-<button type="button" class="ui-button ui-button-outline" data-on:click="el.previousElementSibling.select(); document.execCommand('copy')">
+<input class="cn-input font-mono" type="text" readonly value="storefront" autocomplete="off" spellcheck="false" aria-label="Slug" data-on:focus="el.select()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="el.previousElementSibling.select(); document.execCommand('copy')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -182,27 +194,27 @@
 </div>
 </div>
 <div class="ui-danger-zone">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Danger zone</h2>
+<h2 class="cn-card-title">Danger zone</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="ui-danger-row">
 <div class="flex max-w-prose flex-col gap-1">
 <p class="flex items-center gap-2 text-sm font-medium">Move to another project<span class="ui-later-tag">Soon</span>
 </p>
 <p class="text-sm text-muted-foreground">Keeps its data, domains and history.</p>
 </div>
-<button type="button" class="ui-button ui-button-outline" disabled>Move</button>
+<button type="button" class="cn-button cn-button-secondary" disabled>Move</button>
 </div>
 <div class="ui-danger-row">
 <div class="flex max-w-prose flex-col gap-1">
 <p class="text-sm font-medium">Move to another server</p>
 <p class="text-sm text-muted-foreground">Its settings, variables, domains and history come with it.</p>
 </div>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
 <use href="/static/icons.svg?v=HASH#server">
 </use>
@@ -213,7 +225,7 @@
 <p class="text-sm font-medium">Delete storefront</p>
 <p class="text-sm text-muted-foreground">Stops and removes its containers, volumes, domains and deployment history. You will be asked to type <strong class="font-mono">storefront</strong> to confirm.</p>
 </div>
-<button type="button" class="ui-button ui-button-danger-solid" command="show-modal" commandfor="delete-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<button type="button" class="cn-button cn-button-danger-solid" command="show-modal" commandfor="delete-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -223,116 +235,150 @@
 </div>
 </div>
 </div>
-<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="promote-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
-<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+<h2 id="promote-dialog-title" class="cn-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="cn-dialog-text">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="promote-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
-<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+<h2 id="promote-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="move-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="cn-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="cn-dialog-text">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="move-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Close</button>
+<button class="cn-button cn-button-secondary" autofocus>Close</button>
 </form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+<h2 id="move-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="deploy-dialog" closedby="any" aria-labelledby="deploy-dialog-title" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="cn-dialog-title">Deploy this application?</h2>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="deploy-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
 </svg>Deploy</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
-<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+<h2 id="deploy-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="rollback-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="cn-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="cn-dialog-text">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="rollback-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
@@ -341,51 +387,77 @@
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/1/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+<h2 id="rollback-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="ui-label">
+<label class="cn-field cn-label">
 <span class="leading-normal">Type <strong class="font-mono">storefront</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
 </label>
 <p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" disabled>Delete anyway</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/1/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'storefront'" data-busy-label="Deleting…" disabled>Delete application</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>
 <!-- viewer: 403 -->
@@ -395,17 +467,17 @@
 <h1 id="nf-t">You don’t have access to this</h1>
 <p class="ui-lede ui-nf-path">You don't have permission to do that.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>
@@ -428,26 +500,26 @@
 <div id="saved">
 </div>
 <form class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;hc_after&quot;:&quot;3&quot;,&quot;hc_command&quot;:&quot;&quot;,&quot;hc_drain&quot;:&quot;5&quot;,&quot;hc_interval&quot;:&quot;5&quot;,&quot;hc_mode&quot;:&quot;off&quot;,&quot;hc_path&quot;:&quot;/&quot;,&quot;hc_retries&quot;:&quot;3&quot;,&quot;hc_start&quot;:&quot;10&quot;,&quot;hc_status&quot;:&quot;200&quot;,&quot;hc_timeout&quot;:&quot;3&quot;,&quot;hc_wait&quot;:&quot;90&quot;,&quot;hc_window&quot;:&quot;5&quot;,&quot;memory_limit_mb&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/2/advanced')">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Runtime</h2>
-<p class="ui-card-sub">Applies from the next deploy.</p>
+<h2 class="cn-card-title">Runtime</h2>
+<p class="cn-card-text">Applies from the next deploy.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="ui-limits">
-<label class="ui-label">Memory limit (MB)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="No limit" autocomplete="off" data-bind:memory_limit_mb>
+<label class="cn-field cn-label">Memory limit (MB)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="No limit" autocomplete="off" data-bind:memory_limit_mb>
 </label>
-<label class="ui-label">CPU limit (cores)<input class="ui-field" type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]+" placeholder="No limit" autocomplete="off" data-bind:cpu_limit>
+<label class="cn-field cn-label">CPU limit (cores)<input class="cn-input" type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]+" placeholder="No limit" autocomplete="off" data-bind:cpu_limit>
 </label>
 <fieldset class="ui-later-set" id="stop-timeout" disabled aria-describedby="stop-timeout-why">
 <p id="stop-timeout-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<label class="ui-label">
+<label class="cn-field cn-label">
 <span class="ui-label-soon">Stop timeout<span class="ui-later-tag">Soon</span>
 </span>
-<input class="ui-field" type="text" placeholder="30 s">
+<input class="cn-input" type="text" placeholder="30 s">
 </label>
 </fieldset>
 </div>
@@ -467,43 +539,43 @@
 </fieldset>
 <div class="flex flex-col gap-4" data-show="$hc_mode !== 'off'">
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2" data-show="$hc_mode === 'http'">
-<label class="ui-label">Path<input class="ui-field font-mono" type="text" placeholder="/health" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:hc_path>
+<label class="cn-field cn-label">Path<input class="cn-input font-mono" type="text" placeholder="/health" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:hc_path>
 <span class="text-xs font-normal text-muted-foreground">Requested on the container's port, from inside the container.</span>
 </label>
-<label class="ui-label">Expected status<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_status">
+<label class="cn-field cn-label">Expected status<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_status">
 <span class="text-xs font-normal text-muted-foreground">The status that means healthy, such as 200.</span>
 </label>
 </div>
-<label class="ui-label" data-show="$hc_mode === 'command'">Command<input class="ui-field font-mono" type="text" placeholder="pg_isready -q" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:hc_command>
+<label class="cn-field cn-label" data-show="$hc_mode === 'command'">Command<input class="cn-input font-mono" type="text" placeholder="pg_isready -q" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:hc_command>
 <span class="text-xs font-normal text-muted-foreground">Run in the container with sh -c; exit code 0 is healthy. The image needs a shell.</span>
 </label>
 <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-<label class="ui-label">Interval (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_interval">
+<label class="cn-field cn-label">Interval (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_interval">
 <span class="text-xs font-normal text-muted-foreground">Between checks.</span>
 </label>
-<label class="ui-label">Timeout (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_timeout">
+<label class="cn-field cn-label">Timeout (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_timeout">
 <span class="text-xs font-normal text-muted-foreground">One check may take.</span>
 </label>
-<label class="ui-label">Retries<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_retries">
+<label class="cn-field cn-label">Retries<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_retries">
 <span class="text-xs font-normal text-muted-foreground">Failures in a row.</span>
 </label>
-<label class="ui-label">Start period (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_start">
+<label class="cn-field cn-label">Start period (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_start">
 <span class="text-xs font-normal text-muted-foreground">Failures don't count yet.</span>
 </label>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="ui-label">Deploy waits up to (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_wait">
+<label class="cn-field cn-label">Deploy waits up to (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_wait">
 <span class="text-xs font-normal text-muted-foreground">Then the deploy fails and the old container stays.</span>
 </label>
-<label class="ui-label">Drain the old container for (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_drain">
+<label class="cn-field cn-label">Drain the old container for (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_drain">
 <span class="text-xs font-normal text-muted-foreground">It keeps serving after the new one takes over.</span>
 </label>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="ui-label">Roll back for (minutes)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_window">
+<label class="cn-field cn-label">Roll back for (minutes)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_window">
 <span class="text-xs font-normal text-muted-foreground">After a deploy, a bad release is replaced by the previous image. 0 turns it off.</span>
 </label>
-<label class="ui-label">After failed checks<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_after">
+<label class="cn-field cn-label">After failed checks<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_after">
 <span class="text-xs font-normal text-muted-foreground">In a row, or when the app crashes.</span>
 </label>
 </div>
@@ -511,43 +583,55 @@
 </div>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {memory_limit_mb: $memory_limit_mb, cpu_limit: $cpu_limit, hc_mode: $hc_mode, hc_path: $hc_path, hc_status: $hc_status, hc_command: $hc_command, hc_interval: $hc_interval, hc_timeout: $hc_timeout, hc_retries: $hc_retries, hc_start: $hc_start, hc_wait: $hc_wait, hc_drain: $hc_drain, hc_window: $hc_window, hc_after: $hc_after})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($memory_limit_mb !== $_initial.memory_limit_mb || $cpu_limit !== $_initial.cpu_limit || $hc_mode !== $_initial.hc_mode || $hc_path !== $_initial.hc_path || $hc_status !== $_initial.hc_status || $hc_command !== $_initial.hc_command || $hc_interval !== $_initial.hc_interval || $hc_timeout !== $_initial.hc_timeout || $hc_retries !== $_initial.hc_retries || $hc_start !== $_initial.hc_start || $hc_wait !== $_initial.hc_wait || $hc_drain !== $_initial.hc_drain || $hc_window !== $_initial.hc_window || $hc_after !== $_initial.hc_after)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$memory_limit_mb !== $_initial.memory_limit_mb, $cpu_limit !== $_initial.cpu_limit, $hc_mode !== $_initial.hc_mode, $hc_path !== $_initial.hc_path, $hc_status !== $_initial.hc_status, $hc_command !== $_initial.hc_command, $hc_interval !== $_initial.hc_interval, $hc_timeout !== $_initial.hc_timeout, $hc_retries !== $_initial.hc_retries, $hc_start !== $_initial.hc_start, $hc_wait !== $_initial.hc_wait, $hc_drain !== $_initial.hc_drain, $hc_window !== $_initial.hc_window, $hc_after !== $_initial.hc_after].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$memory_limit_mb, $cpu_limit, $hc_mode, $hc_path, $hc_status, $hc_command, $hc_interval, $hc_timeout, $hc_retries, $hc_start, $hc_wait, $hc_drain, $hc_window, $hc_after]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$memory_limit_mb = $_initial.memory_limit_mb; $cpu_limit = $_initial.cpu_limit; $hc_mode = $_initial.hc_mode; $hc_path = $_initial.hc_path; $hc_status = $_initial.hc_status; $hc_command = $_initial.hc_command; $hc_interval = $_initial.hc_interval; $hc_timeout = $_initial.hc_timeout; $hc_retries = $_initial.hc_retries; $hc_start = $_initial.hc_start; $hc_wait = $_initial.hc_wait; $hc_drain = $_initial.hc_drain; $hc_window = $_initial.hc_window; $hc_after = $_initial.hc_after; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$memory_limit_mb, $cpu_limit, $hc_mode, $hc_path, $hc_status, $hc_command, $hc_interval, $hc_timeout, $hc_retries, $hc_start, $hc_wait, $hc_drain, $hc_window, $hc_after] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">File overrides</h2>
-<p class="ui-card-sub">Files podkit writes into the container at start, over what the image has. Use a volume for anything bigger.</p>
+<h2 class="cn-card-title">File overrides</h2>
+<p class="cn-card-text">Files podkit writes into the container at start, over what the image has. Use a volume for anything bigger.</p>
 </div>
 <div class="ui-card-action">
 <span class="ui-later-tag">Soon</span>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <fieldset class="ui-later-set" id="file-overrides" disabled aria-describedby="file-overrides-why">
 <p id="file-overrides-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div class="flex flex-col gap-4">
 <div>
-<button type="button" class="ui-button ui-button-outline ui-button-sm">
+<button type="button" class="cn-button cn-button-secondary cn-button-sm">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
 <use href="/static/icons.svg?v=HASH#plus">
 </use>
 </svg>Add file</button>
 </div>
-<div class="ui-table-wrap">
-<table class="ui-table">
+<div class="cn-table cn-table-stacked">
+<table>
 <caption class="ui-visually-hidden">File overrides (coming later)</caption>
 <thead>
 <tr>
@@ -566,20 +650,20 @@
 </fieldset>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Identifiers</h2>
-<p class="ui-card-sub">What the JSON API and the webhook address this application by.</p>
+<h2 class="cn-card-title">Identifiers</h2>
+<p class="cn-card-text">What the JSON API and the webhook address this application by.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="flex flex-col gap-2 text-sm font-medium">
 <span>Application ID</span>
 <div class="flex gap-2">
-<input class="ui-field font-mono" type="text" readonly value="2" autocomplete="off" spellcheck="false" aria-label="Application ID" data-on:focus="el.select()">
-<button type="button" class="ui-button ui-button-outline" data-on:click="el.previousElementSibling.select(); document.execCommand('copy')">
+<input class="cn-input font-mono" type="text" readonly value="2" autocomplete="off" spellcheck="false" aria-label="Application ID" data-on:focus="el.select()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="el.previousElementSibling.select(); document.execCommand('copy')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -589,8 +673,8 @@
 <div class="flex flex-col gap-2 text-sm font-medium">
 <span>Slug</span>
 <div class="flex gap-2">
-<input class="ui-field font-mono" type="text" readonly value="worker" autocomplete="off" spellcheck="false" aria-label="Slug" data-on:focus="el.select()">
-<button type="button" class="ui-button ui-button-outline" data-on:click="el.previousElementSibling.select(); document.execCommand('copy')">
+<input class="cn-input font-mono" type="text" readonly value="worker" autocomplete="off" spellcheck="false" aria-label="Slug" data-on:focus="el.select()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="el.previousElementSibling.select(); document.execCommand('copy')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -601,27 +685,27 @@
 </div>
 </div>
 <div class="ui-danger-zone">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Danger zone</h2>
+<h2 class="cn-card-title">Danger zone</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="ui-danger-row">
 <div class="flex max-w-prose flex-col gap-1">
 <p class="flex items-center gap-2 text-sm font-medium">Move to another project<span class="ui-later-tag">Soon</span>
 </p>
 <p class="text-sm text-muted-foreground">Keeps its data, domains and history.</p>
 </div>
-<button type="button" class="ui-button ui-button-outline" disabled>Move</button>
+<button type="button" class="cn-button cn-button-secondary" disabled>Move</button>
 </div>
 <div class="ui-danger-row">
 <div class="flex max-w-prose flex-col gap-1">
 <p class="text-sm font-medium">Move to another server</p>
 <p class="text-sm text-muted-foreground">Its settings, variables, domains and history come with it.</p>
 </div>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
 <use href="/static/icons.svg?v=HASH#server">
 </use>
@@ -632,7 +716,7 @@
 <p class="text-sm font-medium">Delete worker</p>
 <p class="text-sm text-muted-foreground">Stops and removes its containers, volumes, domains and deployment history. You will be asked to type <strong class="font-mono">worker</strong> to confirm.</p>
 </div>
-<button type="button" class="ui-button ui-button-danger-solid" command="show-modal" commandfor="delete-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<button type="button" class="cn-button cn-button-danger-solid" command="show-modal" commandfor="delete-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -642,116 +726,150 @@
 </div>
 </div>
 </div>
-<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="promote-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
-<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+<h2 id="promote-dialog-title" class="cn-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="cn-dialog-text">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="promote-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
-<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+<h2 id="promote-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="move-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="cn-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="cn-dialog-text">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="move-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Close</button>
+<button class="cn-button cn-button-secondary" autofocus>Close</button>
 </form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+<h2 id="move-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="deploy-dialog" closedby="any" aria-labelledby="deploy-dialog-title" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="cn-dialog-title">Deploy this application?</h2>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="deploy-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
 </svg>Deploy</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
-<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+<h2 id="deploy-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="rollback-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="cn-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="cn-dialog-text">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="rollback-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
@@ -760,51 +878,77 @@
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/2/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+<h2 id="rollback-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="ui-label">
+<label class="cn-field cn-label">
 <span class="leading-normal">Type <strong class="font-mono">worker</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
 </label>
 <p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" disabled>Delete anyway</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/2/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'worker'" data-busy-label="Deleting…" disabled>Delete application</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>
 <!-- app_id 3: 200 -->
@@ -819,26 +963,26 @@
 <div id="saved">
 </div>
 <form class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;cpu_limit&quot;:&quot;&quot;,&quot;hc_after&quot;:&quot;3&quot;,&quot;hc_command&quot;:&quot;&quot;,&quot;hc_drain&quot;:&quot;5&quot;,&quot;hc_interval&quot;:&quot;5&quot;,&quot;hc_mode&quot;:&quot;off&quot;,&quot;hc_path&quot;:&quot;/&quot;,&quot;hc_retries&quot;:&quot;3&quot;,&quot;hc_start&quot;:&quot;10&quot;,&quot;hc_status&quot;:&quot;200&quot;,&quot;hc_timeout&quot;:&quot;3&quot;,&quot;hc_wait&quot;:&quot;90&quot;,&quot;hc_window&quot;:&quot;5&quot;,&quot;memory_limit_mb&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/3/advanced')">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Runtime</h2>
-<p class="ui-card-sub">Applies from the next deploy.</p>
+<h2 class="cn-card-title">Runtime</h2>
+<p class="cn-card-text">Applies from the next deploy.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="ui-limits">
-<label class="ui-label">Memory limit (MB)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="No limit" autocomplete="off" data-bind:memory_limit_mb>
+<label class="cn-field cn-label">Memory limit (MB)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="No limit" autocomplete="off" data-bind:memory_limit_mb>
 </label>
-<label class="ui-label">CPU limit (cores)<input class="ui-field" type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]+" placeholder="No limit" autocomplete="off" data-bind:cpu_limit>
+<label class="cn-field cn-label">CPU limit (cores)<input class="cn-input" type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]+" placeholder="No limit" autocomplete="off" data-bind:cpu_limit>
 </label>
 <fieldset class="ui-later-set" id="stop-timeout" disabled aria-describedby="stop-timeout-why">
 <p id="stop-timeout-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
-<label class="ui-label">
+<label class="cn-field cn-label">
 <span class="ui-label-soon">Stop timeout<span class="ui-later-tag">Soon</span>
 </span>
-<input class="ui-field" type="text" placeholder="30 s">
+<input class="cn-input" type="text" placeholder="30 s">
 </label>
 </fieldset>
 </div>
@@ -858,43 +1002,43 @@
 </fieldset>
 <div class="flex flex-col gap-4" data-show="$hc_mode !== 'off'">
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2" data-show="$hc_mode === 'http'">
-<label class="ui-label">Path<input class="ui-field font-mono" type="text" placeholder="/health" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:hc_path>
+<label class="cn-field cn-label">Path<input class="cn-input font-mono" type="text" placeholder="/health" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:hc_path>
 <span class="text-xs font-normal text-muted-foreground">Requested on the container's port, from inside the container.</span>
 </label>
-<label class="ui-label">Expected status<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_status">
+<label class="cn-field cn-label">Expected status<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_status">
 <span class="text-xs font-normal text-muted-foreground">The status that means healthy, such as 200.</span>
 </label>
 </div>
-<label class="ui-label" data-show="$hc_mode === 'command'">Command<input class="ui-field font-mono" type="text" placeholder="pg_isready -q" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:hc_command>
+<label class="cn-field cn-label" data-show="$hc_mode === 'command'">Command<input class="cn-input font-mono" type="text" placeholder="pg_isready -q" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-bind:hc_command>
 <span class="text-xs font-normal text-muted-foreground">Run in the container with sh -c; exit code 0 is healthy. The image needs a shell.</span>
 </label>
 <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-<label class="ui-label">Interval (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_interval">
+<label class="cn-field cn-label">Interval (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_interval">
 <span class="text-xs font-normal text-muted-foreground">Between checks.</span>
 </label>
-<label class="ui-label">Timeout (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_timeout">
+<label class="cn-field cn-label">Timeout (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_timeout">
 <span class="text-xs font-normal text-muted-foreground">One check may take.</span>
 </label>
-<label class="ui-label">Retries<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_retries">
+<label class="cn-field cn-label">Retries<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_retries">
 <span class="text-xs font-normal text-muted-foreground">Failures in a row.</span>
 </label>
-<label class="ui-label">Start period (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_start">
+<label class="cn-field cn-label">Start period (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_start">
 <span class="text-xs font-normal text-muted-foreground">Failures don't count yet.</span>
 </label>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="ui-label">Deploy waits up to (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_wait">
+<label class="cn-field cn-label">Deploy waits up to (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_wait">
 <span class="text-xs font-normal text-muted-foreground">Then the deploy fails and the old container stays.</span>
 </label>
-<label class="ui-label">Drain the old container for (s)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_drain">
+<label class="cn-field cn-label">Drain the old container for (s)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_drain">
 <span class="text-xs font-normal text-muted-foreground">It keeps serving after the new one takes over.</span>
 </label>
 </div>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="ui-label">Roll back for (minutes)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_window">
+<label class="cn-field cn-label">Roll back for (minutes)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_window">
 <span class="text-xs font-normal text-muted-foreground">After a deploy, a bad release is replaced by the previous image. 0 turns it off.</span>
 </label>
-<label class="ui-label">After failed checks<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_after">
+<label class="cn-field cn-label">After failed checks<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]{1,5}" autocomplete="off" enterkeyhint="next" data-bind="hc_after">
 <span class="text-xs font-normal text-muted-foreground">In a row, or when the app crashes.</span>
 </label>
 </div>
@@ -902,43 +1046,55 @@
 </div>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {memory_limit_mb: $memory_limit_mb, cpu_limit: $cpu_limit, hc_mode: $hc_mode, hc_path: $hc_path, hc_status: $hc_status, hc_command: $hc_command, hc_interval: $hc_interval, hc_timeout: $hc_timeout, hc_retries: $hc_retries, hc_start: $hc_start, hc_wait: $hc_wait, hc_drain: $hc_drain, hc_window: $hc_window, hc_after: $hc_after})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($memory_limit_mb !== $_initial.memory_limit_mb || $cpu_limit !== $_initial.cpu_limit || $hc_mode !== $_initial.hc_mode || $hc_path !== $_initial.hc_path || $hc_status !== $_initial.hc_status || $hc_command !== $_initial.hc_command || $hc_interval !== $_initial.hc_interval || $hc_timeout !== $_initial.hc_timeout || $hc_retries !== $_initial.hc_retries || $hc_start !== $_initial.hc_start || $hc_wait !== $_initial.hc_wait || $hc_drain !== $_initial.hc_drain || $hc_window !== $_initial.hc_window || $hc_after !== $_initial.hc_after)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$memory_limit_mb !== $_initial.memory_limit_mb, $cpu_limit !== $_initial.cpu_limit, $hc_mode !== $_initial.hc_mode, $hc_path !== $_initial.hc_path, $hc_status !== $_initial.hc_status, $hc_command !== $_initial.hc_command, $hc_interval !== $_initial.hc_interval, $hc_timeout !== $_initial.hc_timeout, $hc_retries !== $_initial.hc_retries, $hc_start !== $_initial.hc_start, $hc_wait !== $_initial.hc_wait, $hc_drain !== $_initial.hc_drain, $hc_window !== $_initial.hc_window, $hc_after !== $_initial.hc_after].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$memory_limit_mb, $cpu_limit, $hc_mode, $hc_path, $hc_status, $hc_command, $hc_interval, $hc_timeout, $hc_retries, $hc_start, $hc_wait, $hc_drain, $hc_window, $hc_after]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$memory_limit_mb = $_initial.memory_limit_mb; $cpu_limit = $_initial.cpu_limit; $hc_mode = $_initial.hc_mode; $hc_path = $_initial.hc_path; $hc_status = $_initial.hc_status; $hc_command = $_initial.hc_command; $hc_interval = $_initial.hc_interval; $hc_timeout = $_initial.hc_timeout; $hc_retries = $_initial.hc_retries; $hc_start = $_initial.hc_start; $hc_wait = $_initial.hc_wait; $hc_drain = $_initial.hc_drain; $hc_window = $_initial.hc_window; $hc_after = $_initial.hc_after; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$memory_limit_mb, $cpu_limit, $hc_mode, $hc_path, $hc_status, $hc_command, $hc_interval, $hc_timeout, $hc_retries, $hc_start, $hc_wait, $hc_drain, $hc_window, $hc_after] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">File overrides</h2>
-<p class="ui-card-sub">Files podkit writes into the container at start, over what the image has. Use a volume for anything bigger.</p>
+<h2 class="cn-card-title">File overrides</h2>
+<p class="cn-card-text">Files podkit writes into the container at start, over what the image has. Use a volume for anything bigger.</p>
 </div>
 <div class="ui-card-action">
 <span class="ui-later-tag">Soon</span>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <fieldset class="ui-later-set" id="file-overrides" disabled aria-describedby="file-overrides-why">
 <p id="file-overrides-why" class="ui-visually-hidden">Not available yet. These controls do nothing in this version.</p>
 <div class="flex flex-col gap-4">
 <div>
-<button type="button" class="ui-button ui-button-outline ui-button-sm">
+<button type="button" class="cn-button cn-button-secondary cn-button-sm">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
 <use href="/static/icons.svg?v=HASH#plus">
 </use>
 </svg>Add file</button>
 </div>
-<div class="ui-table-wrap">
-<table class="ui-table">
+<div class="cn-table cn-table-stacked">
+<table>
 <caption class="ui-visually-hidden">File overrides (coming later)</caption>
 <thead>
 <tr>
@@ -957,20 +1113,20 @@
 </fieldset>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Identifiers</h2>
-<p class="ui-card-sub">What the JSON API and the webhook address this application by.</p>
+<h2 class="cn-card-title">Identifiers</h2>
+<p class="cn-card-text">What the JSON API and the webhook address this application by.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="flex flex-col gap-2 text-sm font-medium">
 <span>Application ID</span>
 <div class="flex gap-2">
-<input class="ui-field font-mono" type="text" readonly value="3" autocomplete="off" spellcheck="false" aria-label="Application ID" data-on:focus="el.select()">
-<button type="button" class="ui-button ui-button-outline" data-on:click="el.previousElementSibling.select(); document.execCommand('copy')">
+<input class="cn-input font-mono" type="text" readonly value="3" autocomplete="off" spellcheck="false" aria-label="Application ID" data-on:focus="el.select()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="el.previousElementSibling.select(); document.execCommand('copy')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -980,8 +1136,8 @@
 <div class="flex flex-col gap-2 text-sm font-medium">
 <span>Slug</span>
 <div class="flex gap-2">
-<input class="ui-field font-mono" type="text" readonly value="preview" autocomplete="off" spellcheck="false" aria-label="Slug" data-on:focus="el.select()">
-<button type="button" class="ui-button ui-button-outline" data-on:click="el.previousElementSibling.select(); document.execCommand('copy')">
+<input class="cn-input font-mono" type="text" readonly value="preview" autocomplete="off" spellcheck="false" aria-label="Slug" data-on:focus="el.select()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="el.previousElementSibling.select(); document.execCommand('copy')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
 <use href="/static/icons.svg?v=HASH#copy">
 </use>
@@ -992,27 +1148,27 @@
 </div>
 </div>
 <div class="ui-danger-zone">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Danger zone</h2>
+<h2 class="cn-card-title">Danger zone</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="ui-danger-row">
 <div class="flex max-w-prose flex-col gap-1">
 <p class="flex items-center gap-2 text-sm font-medium">Move to another project<span class="ui-later-tag">Soon</span>
 </p>
 <p class="text-sm text-muted-foreground">Keeps its data, domains and history.</p>
 </div>
-<button type="button" class="ui-button ui-button-outline" disabled>Move</button>
+<button type="button" class="cn-button cn-button-secondary" disabled>Move</button>
 </div>
 <div class="ui-danger-row">
 <div class="flex max-w-prose flex-col gap-1">
 <p class="text-sm font-medium">Move to another server</p>
 <p class="text-sm text-muted-foreground">Its settings, variables, domains and history come with it.</p>
 </div>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="move-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/move'); el.commandForElement || document.getElementById('move-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
 <use href="/static/icons.svg?v=HASH#server">
 </use>
@@ -1023,7 +1179,7 @@
 <p class="text-sm font-medium">Delete preview</p>
 <p class="text-sm text-muted-foreground">Stops and removes its containers, volumes, domains and deployment history. You will be asked to type <strong class="font-mono">preview</strong> to confirm.</p>
 </div>
-<button type="button" class="ui-button ui-button-danger-solid" command="show-modal" commandfor="delete-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-dialog').showModal()">
+<button type="button" class="cn-button cn-button-danger-solid" command="show-modal" commandfor="delete-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -1033,116 +1189,150 @@
 </div>
 </div>
 </div>
-<dialog id="promote-dialog" class="ui-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="promote-dialog" closedby="any" aria-labelledby="promote-dialog-title" aria-describedby="promote-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="promote-dialog-title" class="ui-dialog-title">Promote to another environment</h2>
-<p id="promote-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
+<h2 id="promote-dialog-title" class="cn-dialog-title">Promote to another environment</h2>
+<p id="promote-dialog-description" class="cn-dialog-text">Nothing is rebuilt: the image this application runs is deployed to the same application in the environment you pick, with that environment's variables, domains and health check.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="promote-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div id="promote-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="move-dialog" class="ui-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="promote-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="move-dialog-title" class="ui-dialog-title">Move to another server</h2>
-<p id="move-dialog-description" class="ui-dialog-desc">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
+<h2 id="promote-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="move-dialog" closedby="any" aria-labelledby="move-dialog-title" aria-describedby="move-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="move-dialog-title" class="cn-dialog-title">Move to another server</h2>
+<p id="move-dialog-description" class="cn-dialog-text">The application keeps its settings, variables, domains and history; only the server it runs on changes.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="move-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="move-body" class="flex flex-col gap-3" data-signals="{move_backup: ''}">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Close</button>
+<button class="cn-button cn-button-secondary" autofocus>Close</button>
 </form>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="deploy-dialog" class="ui-dialog" closedby="any" aria-labelledby="deploy-dialog-title">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="move-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="deploy-dialog-title" class="ui-dialog-title">Deploy this application?</h2>
+<h2 id="move-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="deploy-dialog" closedby="any" aria-labelledby="deploy-dialog-title" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="deploy-dialog-title" class="cn-dialog-title">Deploy this application?</h2>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="deploy-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div id="deploy-body" class="flex flex-col gap-3">
 <p class="text-sm text-muted-foreground">Loading…</p>
 </div>
 <p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deploy')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Deploying…">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
 </svg>Deploy</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="rollback-dialog" class="ui-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description">
-<div class="ui-dialog-head">
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="deploy-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="rollback-dialog-title" class="ui-dialog-title">Roll back to an earlier build</h2>
-<p id="rollback-dialog-description" class="ui-dialog-desc">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
+<h2 id="deploy-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="rollback-dialog" closedby="any" aria-labelledby="rollback-dialog-title" aria-describedby="rollback-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="rollback-dialog-title" class="cn-dialog-title">Roll back to an earlier build</h2>
+<p id="rollback-dialog-description" class="cn-dialog-text">Nothing is rebuilt: podkit starts the image of that deployment and replaces the running container.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="rollback-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <p>Roll back to deployment <strong class="font-mono">#<span data-text="$_rb">
 </span>
@@ -1151,50 +1341,76 @@
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus>Keep the current build</button>
+<button class="cn-button cn-button-secondary" autofocus>Keep the current build</button>
 </form>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="delete-dialog" class="ui-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
-<div class="ui-dialog-head">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/' + $_rb + '/rollback')" data-indicator:_acting data-attr:disabled="$_acting" data-busy-label="Rolling back…">Roll back</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rollback-dialog-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-dialog-title" class="ui-dialog-title">Delete this application?</h2>
-<p id="delete-dialog-description" class="ui-dialog-desc">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
+<h2 id="rollback-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-title" class="cn-dialog-title">Delete this application?</h2>
+<p id="delete-dialog-description" class="cn-dialog-text">Deleting stops and removes the application's containers and volumes. This can't be undone.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-dialog" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="ui-label">
+<label class="cn-field cn-label">
 <span class="leading-normal">Type <strong class="font-mono">preview</strong> to confirm</span>
-<input class="ui-field" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
+<input class="cn-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-label="Application slug" data-bind:confirm>
 </label>
 <p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 <p class="text-sm" data-show="$_force_offer" style="display: none">The server does not answer, so its containers and volumes cannot be removed now. Delete anyway removes the application from podkit and leaves them on the server for you to remove there.</p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
+<button class="cn-button cn-button-secondary" autofocus data-on:click="$confirm = ''; $_delete_error = ''; $_force_offer = false; $force = false">Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-outline" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+<button type="button" class="cn-button cn-button-secondary" data-show="$_force_offer" style="display: none" data-on:click="$force = true; @post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" disabled>Delete anyway</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/projects/1/apps/3/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $confirm !== 'preview'" data-busy-label="Deleting…" disabled>Delete application</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-dialog-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-dialog-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </main>

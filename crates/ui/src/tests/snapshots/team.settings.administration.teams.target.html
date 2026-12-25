@@ -6,23 +6,23 @@
 </div>
 </header>
 <div class="ui-settings-main">
-<nav aria-label="Administration" class="ui-tabs">
-<a href="/teams/1/settings/administration" class="ui-tab">Users</a>
-<a href="/teams/1/settings/administration/teams" class="ui-tab ui-tab-on" aria-current="page">Teams</a>
+<nav data-ui="link-tabs" aria-label="Administration" class="cn-tabs">
+<a href="/teams/1/settings/administration" class="cn-tab">Users</a>
+<a href="/teams/1/settings/administration/teams" aria-current="page" class="cn-tab">Teams</a>
 </nav>
 <div class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;stop&quot;:false}">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">alice</h2>
-<p class="ui-card-sub">alice</p>
+<h2 class="cn-card-title">alice</h2>
+<p class="cn-card-text">alice</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <dl class="grid grid-cols-2 gap-2 text-sm">
 <dt>Status</dt>
 <dd>
-<span class="ui-tag ui-tag-success">Active</span>
+<span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Active</span>
 </dd>
 <dt>Created</dt>
 <dd>DATE</dd>
@@ -33,17 +33,17 @@
 </dl>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Usage</h2>
-<p class="ui-card-sub">What the team reserves, against the limits it has.</p>
+<h2 class="cn-card-title">Usage</h2>
+<p class="cn-card-text">What the team reserves, against the limits it has.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="admin-team-usage-caption" id="admin-team-usage">
-<table class="ui-table">
-<caption id="admin-team-usage-caption" class="ui-visually-hidden">Usage of this team</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="admin-team-usage" role="region" aria-label="Usage of this team" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Usage of this team</caption>
 <thead>
 <tr>
 <th scope="col">
@@ -118,16 +118,16 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Members</h2>
+<h2 class="cn-card-title">Members</h2>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="admin-team-members-caption" id="admin-team-members">
-<table class="ui-table">
-<caption id="admin-team-members-caption" class="ui-visually-hidden">Members of this team</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="admin-team-members" role="region" aria-label="Members of this team" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Members of this team</caption>
 <thead>
 <tr>
 <th scope="col">Name</th>
@@ -159,23 +159,23 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Actions</h2>
-<p class="ui-card-sub">A suspended team can be read but not deployed to or changed. Backups keep running.</p>
+<h2 class="cn-card-title">Actions</h2>
+<p class="cn-card-text">A suspended team can be read but not deployed to or changed. Backups keep running.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-wrap gap-2">
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="suspend-team" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('suspend-team').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="suspend-team" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('suspend-team').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="lock">
 <use href="/static/icons.svg?v=HASH#lock">
 </use>
 </svg>
 <span>Suspend</span>
 </button>
-<button type="button" class="ui-button ui-button-danger-solid" command="show-modal" commandfor="delete-team" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-team').showModal()">
+<button type="button" class="cn-button cn-button-danger-solid" command="show-modal" commandfor="delete-team" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-team').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -185,72 +185,96 @@
 </div>
 </div>
 </div>
-<dialog id="suspend-team" class="ui-dialog" closedby="any" aria-labelledby="suspend-team-title" aria-describedby="suspend-team-description">
-<div class="ui-dialog-head">
+<dialog data-ui="dialog" id="suspend-team" closedby="any" aria-labelledby="suspend-team-title" aria-describedby="suspend-team-description" class="cn-dialog">
+<header class="cn-dialog-head">
 <div>
-<h2 id="suspend-team-title" class="ui-dialog-title">Suspend this team?</h2>
-<p id="suspend-team-description" class="ui-dialog-desc">Deploys, creates, restarts and changes are refused. What runs keeps running unless you stop it here.</p>
+<h2 id="suspend-team-title" class="cn-dialog-title">Suspend this team?</h2>
+<p id="suspend-team-description" class="cn-dialog-text">Deploys, creates, restarts and changes are refused. What runs keeps running unless you stop it here.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="suspend-team" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
 </svg>
 </button>
-</form>
-</div>
-<div class="ui-dialog-body">
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
 <label class="flex items-center gap-2 text-sm">
 <input type="checkbox" data-bind:stop>Also stop every running application, database, model and stack</label>
-<label class="ui-label">Type <strong class="break-all">alice</strong> to confirm<input class="ui-field" type="text" autocomplete="off" data-bind:confirm>
+<label class="cn-field cn-label">Type <strong class="break-all">alice</strong> to confirm<input class="cn-input" type="text" autocomplete="off" data-bind:confirm>
 </label>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline">Cancel</button>
+<button class="cn-button cn-button-secondary">Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/settings/administration/teams/1/suspend')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'alice'">Suspend</button>
-</div>
-</dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<dialog id="delete-team" class="ui-dialog" closedby="any" aria-labelledby="delete-team-title" aria-describedby="delete-team-description">
-<div class="ui-dialog-head">
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/settings/administration/teams/1/suspend')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'alice'">Suspend</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="suspend-team-discard">
+<header class="cn-dialog-head">
 <div>
-<h2 id="delete-team-title" class="ui-dialog-title">Delete this team?</h2>
-<p id="delete-team-description" class="ui-dialog-desc">It cannot be deleted yet. alice still has 4 applications, 3 databases, 2 models, 2 stacks, 1 volume, 1 external resource, 1 storage bucket, 2 servers, 2 model files, 1 DNS provider. Delete them first, or suspend the team instead.</p>
+<h2 id="suspend-team-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
-<form method="dialog">
-<button class="ui-icon-btn" aria-label="Close">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
 </button>
 </form>
+</dialog>
+</dialog>
+<dialog data-ui="dialog" id="delete-team" closedby="any" aria-labelledby="delete-team-title" aria-describedby="delete-team-description" class="cn-dialog">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-team-title" class="cn-dialog-title">Delete this team?</h2>
+<p id="delete-team-description" class="cn-dialog-text">It cannot be deleted yet. alice still has 4 applications, 3 databases, 2 models, 2 stacks, 1 volume, 1 external resource, 1 storage bucket, 2 servers, 2 model files, 1 DNS provider. Delete them first, or suspend the team instead.</p>
 </div>
-<div class="ui-dialog-body">
+<button data-ui="icon-button" type="button" aria-label="Close" command="close" commandfor="delete-team" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</header>
+<div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="ui-label">Type <strong class="break-all">alice</strong> to confirm<input class="ui-field" type="text" autocomplete="off" data-bind:confirm>
+<label class="cn-field cn-label">Type <strong class="break-all">alice</strong> to confirm<input class="cn-input" type="text" autocomplete="off" data-bind:confirm>
 </label>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
-<div class="ui-dialog-foot">
+<footer class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline">Cancel</button>
+<button class="cn-button cn-button-secondary">Cancel</button>
 </form>
-<button type="button" class="ui-button ui-button-danger-solid" data-on:click="@post('/teams/1/settings/administration/teams/1/delete')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'alice'">Delete team</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/settings/administration/teams/1/delete')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'alice'">Delete team</button>
+</footer>
+<dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-team-discard">
+<header class="cn-dialog-head">
+<div>
+<h2 id="delete-team-discard" class="cn-dialog-title">Discard changes?</h2>
+<p class="cn-dialog-text">What you typed has not been saved.</p>
 </div>
+</header>
+<form method="dialog" class="cn-dialog-foot">
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" value="keep" autofocus>
+<span>Keep editing</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger-solid" value="discard">
+<span>Discard</span>
+</button>
+</form>
 </dialog>
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
+</dialog>
 </div>
 </div>
 </main>
@@ -261,17 +285,17 @@
 <h1 id="nf-t">This page isn’t here</h1>
 <p class="ui-lede ui-nf-path">Nothing matches <code>/teams/1/settings/administration/teams/1</code>. It may have been deleted or renamed, or it belongs to another team.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>

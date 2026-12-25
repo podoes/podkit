@@ -241,7 +241,7 @@ fn name_form(
 			form "data-on:submit"=(submit) {
 				label for=(input) { (title) }
 				input id=(input) name="name" type="text" value=(value) required maxlength="40" autocomplete="off" autofocus;
-				button type="submit" class="ui-button ui-button-secondary ui-button-sm" { "Save" }
+				button type="submit" class="cn-button cn-button-secondary cn-button-sm" { "Save" }
 			}
 		}
 	}

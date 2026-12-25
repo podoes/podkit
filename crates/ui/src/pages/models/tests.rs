@@ -908,7 +908,7 @@ async fn the_model_page_has_a_monitoring_section_that_pauses_when_hidden(db: PgP
 
 	let (status, page) = s.get(&format!("{url}?tab=monitoring")).await;
 	assert_eq!(status, StatusCode::OK);
-	assert_contains(&page, "aria-current=\"page\">Monitoring");
+	assert_contains(&page, "aria-current=\"page\" class=\"cn-tab\">Monitoring");
 	assert_contains(&page, "id=\"metrics-title\"");
 	for range in ["range=1h", "range=24h", "range=7d"] {
 		assert_contains(&page, range);

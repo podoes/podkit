@@ -15,12 +15,7 @@ use podkit_core::stacks::{ServiceStatus, StackStatus};
 
 /// A dot and a word. `shape` picks the colour and form; `word` is what the page says.
 pub fn dot(shape: Shape, word: &str) -> Markup {
-	html! {
-		span class="ui-badge" data-status=(shape.key()) {
-			span class="ui-dot" aria-hidden="true" {}
-			span { (word) }
-		}
-	}
+	crate::components::state_mark(shape, word)
 }
 
 /// The shape of a deployment's state. Queued waits, cancelled and stopped are at rest, and
@@ -144,8 +139,7 @@ mod tests {
 	fn every_state_has_a_shape_and_the_word_is_always_shown() {
 		let html = dot(deployment_shape(DeploymentStatus::Crashed), "Crashed").into_string();
 		assert!(html.contains("data-status=\"failed\""), "{html}");
-		assert!(html.contains("<span>Crashed</span>"), "{html}");
-		assert!(html.contains("aria-hidden=\"true\""), "{html}");
+		assert!(html.contains(">Crashed</span>"), "{html}");
 		assert_eq!(stack_shape(StackStatus::Deleting), Shape::Stopped);
 		assert_eq!(service_shape(ServiceStatus::Removing), Shape::Stopped);
 		assert_eq!(deployment_shape(DeploymentStatus::Queued), Shape::Pending);

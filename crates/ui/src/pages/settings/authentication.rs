@@ -105,16 +105,16 @@ fn policy_card(
 			form "data-on:submit"=(save) {
 				(card_content(&html! {
 					div class="ui-check-row" {
-						input id="p-require" type="checkbox" switch role="switch" class="ui-switch" "data-bind:require" aria-describedby="p-require-help";
+						input id="p-require" type="checkbox" switch role="switch" class="cn-switch" "data-bind:require" aria-describedby="p-require-help";
 						div {
 							label for="p-require" class="ui-check-title" { "Require two-step verification for members" }
 							small id="p-require-help" { "A member needs an authenticator app or a passkey. Until they have one they can reach only their own Account pages." }
 						}
 					}
-					div class="ui-field-group" {
+					div class="cn-field" {
 						label class=(LABEL) for="p-grace" { "Grace period (days)" }
 						input id="p-grace" class={ (INPUT) " max-w-32" } type="number" min="0" max=(policy::MAX_GRACE_DAYS) inputmode="numeric" required "data-bind:grace" aria-describedby="p-grace-help";
-						p id="p-grace-help" class="ui-hint" { "How long members have to set it up after you switch it on. 0 shuts them out at once." }
+						p id="p-grace-help" class="cn-help" { "How long members have to set it up after you switch it on. 0 shuts them out at once." }
 					}
 					(status_line(policy, without))
 				}))
@@ -159,14 +159,14 @@ fn provider_list(
 	card(&html! {
 		(card_heading(title, Some(text)))
 		@if list.is_empty() {
-			div class="ui-card-b" { p class="ui-hint" { "No providers yet." } }
+			div class="cn-card-body" { p class="cn-help" { "No providers yet." } }
 		} @else {
 			ul class="ui-sec-list" aria-label=(title) {
 				@for p in list {
 					li class="ui-sec-item" {
 						div class="ui-sec-main" {
 							b { (p.name) }
-							small class="ui-hint" { (p.kind.label()) @if let Some(issuer) = &p.issuer { " · " (issuer) } }
+							small class="cn-help" { (p.kind.label()) @if let Some(issuer) = &p.issuer { " · " (issuer) } }
 						}
 						div class="ui-actions" {
 							@if !p.enabled { (badge(Tone::Warning, "Off")) }
@@ -176,7 +176,7 @@ fn provider_list(
 				}
 			}
 		}
-		div class="ui-card-b" {
+		div class="cn-card-body" {
 			// Open when there is nothing to show yet, so the form is what the page offers.
 			details class="ui-disclosure" open[list.is_empty()] {
 				summary { @if matches!(scope, Scope::Instance) { "Add an instance provider" } @else { "Add a team provider" } }
@@ -194,7 +194,7 @@ fn coming(ctx: &TeamCtx) -> Markup {
 			(card_content(&html! {
 				(later_controls("require-sso", &html! {
 					div class="ui-check-row" {
-						input id="require-sso-switch" type="checkbox" switch role="switch" class="ui-switch";
+						input id="require-sso-switch" type="checkbox" switch role="switch" class="cn-switch";
 						div {
 							label for="require-sso-switch" class="ui-check-title" { "Require SSO for everyone except Owners " (soon_tag()) }
 							small { "Members of " (ctx.team.name) " will sign in through your provider only." }
@@ -248,7 +248,7 @@ fn fields(scope: Scope, editing: bool) -> Markup {
 			label class=(LABEL) {
 				"Client secret"
 				input class=(INPUT) type="password" autocomplete="new-password" placeholder=(if editing { "Unchanged" } else { "" }) "data-bind:p_secret";
-				small class="ui-hint" { "Write-only: podkit stores it encrypted and never shows it again." }
+				small class="cn-help" { "Write-only: podkit stores it encrypted and never shows it again." }
 			}
 		}
 		label class=(LABEL) {
@@ -269,7 +269,7 @@ fn fields(scope: Scope, editing: bool) -> Markup {
 			label class=(LABEL) {
 				"Email domains it may create accounts for (one per line)"
 				textarea class=(TEXTAREA) rows="2" spellcheck="false" autocapitalize="none" autocorrect="off" placeholder="example.com" "aria-describedby"="p-domains-hint" "data-bind:p_domains" {}
-				small id="p-domains-hint" class="ui-hint" { "A team provider creates an account only for an address on one of these domains, once the instance administrator approved the domain. Without one, it only signs in people who already have an account." }
+				small id="p-domains-hint" class="cn-help" { "A team provider creates an account only for an address on one of these domains, once the instance administrator approved the domain. Without one, it only signs in people who already have an account." }
 			}
 			div class="ui-pair" {
 				label class=(LABEL) {
@@ -322,7 +322,7 @@ fn approvals(ctx: &TeamCtx, pending: &[Pending]) -> Markup {
 						li class="ui-sec-item" {
 							div class="ui-sec-main" {
 								b { (p.domain) }
-								small class="ui-hint" { (p.provider) " · team " (p.team) }
+								small class="cn-help" { (p.provider) " · team " (p.team) }
 							}
 							div class="ui-actions" {
 								button type="button" class=(button_class(Variant::Outline, Size::Md))
@@ -369,7 +369,7 @@ fn add_form(ctx: &TeamCtx, scope: Scope) -> Markup {
 	};
 	html! {
 		form class="ui-pref-list" "data-on:submit"=(post) data-signals=(signals_for(None, "", "").to_string()) {
-			p class="ui-hint" { "Register podkit with the provider first; the redirect URL to give it is on the provider's page once you save." }
+			p class="cn-help" { "Register podkit with the provider first; the redirect URL to give it is on the provider's page once you save." }
 			(fields(scope, false))
 			(form_error())
 			div class="ui-actions justify-end" {

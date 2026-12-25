@@ -153,7 +153,7 @@ fn settings_card(ctx: &TeamCtx, page: &Page) -> Markup {
 								}
 							}
 							@if let Some(next) = page.settings.as_ref().and_then(|s| s.next_run_at) {
-								p class="ui-hint" { "Next run: " (fmt::utc(next)) "." }
+								p class="cn-help" { "Next run: " (fmt::utc(next)) "." }
 							}
 							(form_error())
 							button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" {
@@ -161,7 +161,7 @@ fn settings_card(ctx: &TeamCtx, page: &Page) -> Markup {
 							}
 						}
 					}
-					p class="ui-hint" {
+					p class="cn-help" {
 						"To restore into a new install, download the object from the destination and run "
 						code class=(code) { "podkit restore-control-plane --file <dump> --container <db container> --user <role> --database <name>" }
 						" with " code class=(code) { "AGE_SECRET_KEY" } " set."
@@ -200,7 +200,7 @@ fn history_card(ctx: &TeamCtx, page: &Page) -> Markup {
 				html! {
 					span class="whitespace-nowrap" { (fmt::utc(b.created_at)) }
 					@if let Some(key) = &b.object_key {
-						p class="ui-hint break-all font-mono" { (key) }
+						p class="cn-help break-all font-mono" { (key) }
 					}
 				},
 				html! { (if b.triggered_by.is_some() { "manual" } else { "scheduled" }) },
@@ -216,7 +216,7 @@ fn history_card(ctx: &TeamCtx, page: &Page) -> Markup {
 				(icon("archive")) "Back up now"
 			}
 		} @else {
-			p class="ui-hint ui-card-why" { "Save the settings to start a backup." }
+			p class="cn-help ui-card-why" { "Save the settings to start a backup." }
 		}
 	};
 	// The wrapper is always there: a patch morphs the element with this id, and the first save

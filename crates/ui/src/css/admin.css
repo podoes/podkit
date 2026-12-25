@@ -35,10 +35,10 @@ html[data-motion="reduce"]::view-transition-new(*) { animation: none !important;
 .ui-field-error { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-size: var(--fs-sm); color: var(--destructive); }
 
 /* A table that is a card's body takes the card's edge, not a second one. */
-.ui-settings-main .ui-card > .ui-table-wrap { border-inline: 0; border-block-end: 0; border-radius: 0; box-shadow: none; }
+.ui-settings-main .cn-card > .cn-table { border-inline: 0; border-block-end: 0; border-radius: 0; box-shadow: none; }
 
 /* The picked option of a form that is not built yet stays a plain dot, not a dashed ring. */
 .ui-later-set input[type="radio"]:checked { border-style: solid; }
 
 /* The disclosure that ends a card needs no rule under it. */
-.ui-card > :last-child details.ui-disclosure:last-child, .ui-card details.ui-disclosure:last-child { border-block-end: 0; }
+.cn-card > :last-child details.ui-disclosure:last-child, .cn-card details.ui-disclosure:last-child { border-block-end: 0; }

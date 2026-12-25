@@ -41,15 +41,15 @@ pub fn avatar_field(field: &AvatarField<'_>) -> Markup {
 			data-signals="{_preview: '', _big: false}" {
 			div class="ui-avatar-field-pic" {
 				(field.current)
-				img class="ui-avatar-pic ui-avatar-preview" alt={ "Preview of the new " (field.subject) " picture" }
+				img class="cn-avatar-pic ui-avatar-preview" alt={ "Preview of the new " (field.subject) " picture" }
 					"data-show"="$_preview" "data-attr:src"="$_preview" style="display: none";
 			}
 			div class="ui-avatar-field-body" {
-				div class="ui-field-group" {
-					label class="ui-label" for=(field.id) { "Image file" }
+				div class="cn-field" {
+					label class="cn-field cn-label" for=(field.id) { "Image file" }
 					input id=(field.id) class="ui-file" type="file" name="file" accept=(ACCEPT) required
 						aria-describedby=(hint_id) "data-on:change"=(on_change());
-					p id=(hint_id) class="ui-hint" { "PNG, JPEG, WebP or GIF, up to 2 MB. It is cropped to a square." }
+					p id=(hint_id) class="cn-help" { "PNG, JPEG, WebP or GIF, up to 2 MB. It is cropped to a square." }
 				}
 				div class="ui-form-actions" {
 					button type="submit" class=(BUTTON_OUTLINE) { "Upload picture" }

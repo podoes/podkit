@@ -2,14 +2,14 @@
 <!-- app_id 2: 200 -->
 event: datastar-patch-elements
 data: elements <div id="replicas" data-on-interval__duration.30s="document.hidden || @get('/teams/1/projects/1/apps/2/replicas/running')">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Running now</h2>
-<p class="ui-card-sub">0 of 2 up</p>
+<h2 class="cn-card-title">Running now</h2>
+<p class="cn-card-text">0 of 2 up</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="text-sm text-muted-foreground">No replica is running yet. They appear here once a deploy has started them.</p>
 </div>
 </div>

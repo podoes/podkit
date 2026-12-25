@@ -42,19 +42,19 @@ use podkit_core::uptime::DayStat;
 /// this page needs them (the real pseudo-classes work everywhere), so they are not in the
 /// app stylesheet. A constant, never user data.
 const FORCED_STATES: &str = r#".ui-states [data-state~="focus"] { outline: 2px solid var(--ring); outline-offset: 2px; }
-.ui-states .ui-field[data-state~="focus"] { border-color: var(--ring); outline-offset: 1px; }
-.ui-states .ui-field[data-state~="hover"] { border-color: var(--subtle-foreground); }
-.ui-states .ui-button[data-state~="hover"] { background-color: var(--accent); }
-.ui-states .ui-button-default[data-state~="hover"] { border-color: var(--primary-hover); background-color: var(--primary-hover); }
-.ui-states .ui-button-danger[data-state~="hover"] { background-color: var(--destructive-soft); border-color: var(--destructive-mark); }
-.ui-states .ui-button-danger-solid[data-state~="hover"] { border-color: var(--destructive-mark); background-color: var(--destructive-mark); filter: brightness(1.1); }
-.ui-states .ui-button[data-state~="active"] { transform: scale(var(--press-scale)); }
-.ui-states .ui-checkbox[data-state~="hover"], .ui-states .ui-switch[data-state~="hover"] { border-color: var(--muted-foreground); }
+.ui-states .cn-input[data-state~="focus"] { border-color: var(--ring); outline-offset: 1px; }
+.ui-states .cn-input[data-state~="hover"] { border-color: var(--subtle-foreground); }
+.ui-states .cn-button[data-state~="hover"] { background-color: var(--accent); }
+.ui-states .cn-button-primary[data-state~="hover"] { border-color: var(--primary-hover); background-color: var(--primary-hover); }
+.ui-states .cn-button-danger[data-state~="hover"] { background-color: var(--destructive-soft); border-color: var(--destructive-mark); }
+.ui-states .cn-button-danger-solid[data-state~="hover"] { border-color: var(--destructive-mark); background-color: var(--destructive-mark); filter: brightness(1.1); }
+.ui-states .cn-button[data-state~="active"] { transform: scale(var(--press-scale)); }
+.ui-states .cn-checkbox[data-state~="hover"], .ui-states .cn-switch[data-state~="hover"] { border-color: var(--muted-foreground); }
 .ui-states .ui-chip[data-state~="hover"] { background-color: var(--accent); color: var(--foreground); }
-.ui-states .ui-menu-item[data-state~="hover"], .ui-states .ui-menu-item[data-state~="focus"] { background-color: var(--accent); outline: none; }
-.ui-states .ui-menu-item[data-state~="focus"] { box-shadow: inset 0 0 0 2px var(--ring); }
+.ui-states .cn-menu-item[data-state~="hover"], .ui-states .cn-menu-item[data-state~="focus"] { background-color: var(--accent); outline: none; }
+.ui-states .cn-menu-item[data-state~="focus"] { box-shadow: inset 0 0 0 2px var(--ring); }
 .ui-states .ui-link-card[data-state~="hover"] { border-color: var(--border); background-color: var(--secondary); }
-.ui-states .ui-tab[data-state~="hover"] { color: var(--foreground); }"#;
+.ui-states .cn-tab[data-state~="hover"] { color: var(--foreground); }"#;
 
 pub fn router() -> Router<AppState> {
 	Router::new().route("/_ui", get(page))
@@ -375,7 +375,7 @@ fn body(user: &str) -> Markup {
 						(skeleton("h-10 w-10 rounded-full"))
 						div class="flex flex-col gap-2" { (skeleton("h-4 w-40")) (skeleton("h-3 w-24")) }
 					}
-					div class="ui-card" aria-busy="true" { (skeleton_row()) (skeleton_row()) (skeleton_row()) }
+					div class="cn-card cn-card-flush" aria-busy="true" { (skeleton_row()) (skeleton_row()) (skeleton_row()) }
 				}
 			}))
 			(section("empty-state", "Empty state", "What a list shows when it has nothing: an icon, a title, a sentence and up to three actions.", |_| {
@@ -471,7 +471,7 @@ fn body(user: &str) -> Markup {
 				html! {
 					(filter_bar(&html! {
 						(search_field(&format!("{p}-q"), "q", "Search applications", None))
-						div class="ui-select-wrap" { select class=(SELECT) aria-label="Status" { button { selectedcontent {} } option { "Any status" } option { "Failed" } } (icon("chevron-down")) }
+						div class="cn-select" { select class=(SELECT) aria-label="Status" { button { selectedcontent {} } option { "Any status" } option { "Failed" } } (icon("chevron-down")) }
 					}))
 					(row_menu(&format!("{p}-row"), "Actions for api", &html! { (menu_link("#", &html! { "Open" })) }))
 				}
@@ -686,7 +686,7 @@ fn field_extras_demo(p: &str) -> Markup {
 		(password_field(&format!("{p}-pw"), "pw", "Password", "new-password", Some("At least 12 characters."), None))
 		(password_field(&format!("{p}-pw2"), "pw2", "Repeat password", "new-password", None, Some("The passwords do not match.")))
 		(copy_field(&format!("{p}-dsn"), "Connection string", "postgres://app:secret@db.internal:5432/app"))
-		div class="ui-field-group" {
+		div class="cn-field" {
 			label for=(format!("{p}-em")) class=(LABEL) { "Email" }
 			input id=(format!("{p}-em")) type="email" class=(INPUT) required placeholder="you@example.com" aria-describedby=(format!("{p}-em-e"));
 			(invalid_text(&format!("{p}-em-e"), "Enter an address like name@example.com."))
@@ -714,9 +714,9 @@ fn button_states_demo(_: &str) -> Markup {
 		}
 		div class="flex flex-wrap items-center gap-3" {
 			span class="w-20 font-mono text-xs text-muted-foreground" { "danger outline" }
-			button type="button" class="ui-button ui-button-danger" { (icon("trash-2")) "Delete" }
-			button type="button" class="ui-button ui-button-danger" data-state="hover" { (icon("trash-2")) "Delete" }
-			button type="button" class="ui-button ui-button-danger" disabled { (icon("trash-2")) "Delete" }
+			button type="button" class="cn-button cn-button-danger" { (icon("trash-2")) "Delete" }
+			button type="button" class="cn-button cn-button-danger" data-state="hover" { (icon("trash-2")) "Delete" }
+			button type="button" class="cn-button cn-button-danger" disabled { (icon("trash-2")) "Delete" }
 			span class="font-mono text-xs text-muted-foreground" { "lg" }
 			button type="button" class=(button_class(Variant::Default, Size::Lg)) { "Large" }
 			button type="button" class=(button_class(Variant::Ghost, Size::Icon)) aria-label="More" data-state="hover" { (icon("ellipsis")) }
@@ -728,25 +728,25 @@ fn field_states_demo(p: &str) -> Markup {
 	html! {
 		div class="grid gap-4 sm:grid-cols-2" {
 			@for (name, attrs) in [("default", ""), ("hover", "hover"), ("focus", "focus")] {
-				div class="ui-field-group" {
+				div class="cn-field" {
 					label for=(format!("{p}-{name}")) class=(LABEL) { (name) }
 					input id=(format!("{p}-{name}")) class=(INPUT) placeholder="my-app" data-state=[(!attrs.is_empty()).then_some(attrs)];
 				}
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label for=(format!("{p}-filled")) class=(LABEL) { "filled" }
 				input id=(format!("{p}-filled")) class=(INPUT) value="storefront";
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label for=(format!("{p}-inv")) class=(LABEL) { "invalid" }
 				input id=(format!("{p}-inv")) class=(INPUT) value="Not valid!" aria-invalid="true" aria-describedby=(format!("{p}-inv-e"));
 				(error_text(&format!("{p}-inv-e"), "Use lowercase letters and dashes."))
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label for=(format!("{p}-dis")) class=(LABEL) { "disabled" }
 				input id=(format!("{p}-dis")) class=(INPUT) value="locked" disabled;
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label for=(format!("{p}-ro")) class=(LABEL) { "readonly" }
 				input id=(format!("{p}-ro")) class=(INPUT) value="read only" readonly;
 			}
@@ -848,18 +848,18 @@ fn log_demo(p: &str) -> Markup {
 
 fn overlays_open_demo(_: &str) -> Markup {
 	html! {
-		div class="ui-dialog ui-inline" role="group" aria-label="Delete confirmation, drawn open" {
-			div class="ui-dialog-head" {
+		div class="cn-dialog ui-inline" role="group" aria-label="Delete confirmation, drawn open" {
+			div class="cn-dialog-head" {
 				span class="ui-dialog-ic ui-dialog-ic-err" { (icon("triangle-alert")) }
-				div { p class="ui-dialog-title" { "Delete redis-cache?" } }
+				div { p class="cn-dialog-title" { "Delete redis-cache?" } }
 			}
-			div class="ui-dialog-body" { p { "This removes the container, its volume (38 MB) and all backups. It cannot be undone." } }
-			div class="ui-dialog-foot" {
+			div class="cn-dialog-body" { p { "This removes the container, its volume (38 MB) and all backups. It cannot be undone." } }
+			div class="cn-dialog-foot" {
 				button type="button" class=(button_class(Variant::Outline, Size::Md)) { "Cancel" }
 				button type="button" class=(button_class(Variant::Destructive, Size::Md)) { (icon("trash-2")) "Delete" }
 			}
 		}
-		div class="ui-menu ui-inline" role="group" aria-label="Menu, drawn open" {
+		div class="cn-menu ui-inline" role="group" aria-label="Menu, drawn open" {
 			div data-menu {
 				(menu_label("Create resource"))
 				a href="#" class=(MENU_ITEM) { (icon("git-branch")) span { "Git repository" small { "GitHub, GitLab or any Git URL" } } }
@@ -1028,7 +1028,7 @@ mod tests {
 			("/static/podkit.js", "text/javascript"),
 			("/static/page.js", "text/javascript"),
 			("/static/charts.js", "text/javascript"),
-			("/static/guard.js", "text/javascript"),
+			("/static/chadcn.js", "text/javascript"),
 			("/static/terminal.js", "text/javascript"),
 			("/static/xterm.js", "text/javascript"),
 			("/static/xterm-fit.js", "text/javascript"),

@@ -4,29 +4,29 @@
 <h1 class="text-[length:var(--fs-3xl)] font-semibold">New application</h1>
 <p class="text-sm text-muted-foreground">A git repository, built and run as a container on one of your servers.</p>
 </div>
-<nav aria-label="Source type" class="ui-tabs">
-<a href="/teams/1/projects/1/apps/new?source=git" class="ui-tab ui-tab-on" aria-current="page">Git repository</a>
-<a href="/teams/1/projects/1/apps/new?source=provider" class="ui-tab">Git provider</a>
-<a href="/teams/1/projects/1/apps/new?source=image" class="ui-tab">Docker image</a>
+<nav data-ui="link-tabs" aria-label="Source type" class="cn-tabs">
+<a href="/teams/1/projects/1/apps/new?source=git" aria-current="page" class="cn-tab">Git repository</a>
+<a href="/teams/1/projects/1/apps/new?source=provider" class="cn-tab">Git provider</a>
+<a href="/teams/1/projects/1/apps/new?source=image" class="cn-tab">Docker image</a>
 </nav>
 <div id="app-form">
 <form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps')">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Application</h2>
+<h2 class="cn-card-title">Application</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="My app" data-bind:name data-on:input="if (!$_slugEdited) $slug = $name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)">
+<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="My app" data-bind:name data-on:input="if (!$_slugEdited) $slug = $name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)">
 </label>
-<label class="ui-label">Slug<input class="ui-field font-mono" type="text" required maxlength="60" autocomplete="off" spellcheck="false" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-app" data-bind:slug data-on:input="$_slugEdited = true">
+<label class="cn-field cn-label">Slug<input class="cn-input font-mono" type="text" required maxlength="60" autocomplete="off" spellcheck="false" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-app" data-bind:slug data-on:input="$_slugEdited = true">
 <span class="text-xs font-normal text-muted-foreground">Part of the public hostname. Lowercase letters, digits and hyphens; unique per server.</span>
 </label>
 </div>
-<label class="ui-label">Server<select class="ui-field ui-select" required data-bind:server_id>
+<label class="cn-field cn-label">Server<select class="cn-input" required data-bind:server_id>
 <button>
 <selectedcontent>
 </selectedcontent>
@@ -39,21 +39,21 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Repository</h2>
-<p class="ui-card-sub">Where the code lives. A private repository needs a credential for its URL.</p>
+<h2 class="cn-card-title">Repository</h2>
+<p class="cn-card-text">Where the code lives. A private repository needs a credential for its URL.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<label class="ui-label">Repository URL<input class="ui-field font-mono" type="text" required autocomplete="off" spellcheck="false" placeholder="https://github.com/you/app.git or git@github.com:you/app.git" data-bind:repo_url>
+<label class="cn-field cn-label">Repository URL<input class="cn-input font-mono" type="text" required autocomplete="off" spellcheck="false" placeholder="https://github.com/you/app.git or git@github.com:you/app.git" data-bind:repo_url>
 </label>
-<label class="ui-label">Branch, tag or ref<input class="ui-field font-mono" type="text" placeholder="main" autocomplete="off" spellcheck="false" data-bind:git_ref>
+<label class="cn-field cn-label">Branch, tag or ref<input class="cn-input font-mono" type="text" placeholder="main" autocomplete="off" spellcheck="false" data-bind:git_ref>
 </label>
 <div id="deploy-key-field" class="flex flex-col gap-4" data-show="$repo_url !== '' &amp;&amp; !$repo_url.startsWith('https://')" style="display: none">
-<label class="ui-label">Deploy key<select class="ui-field ui-select" data-bind:deploy_key_id>
+<label class="cn-field cn-label">Deploy key<select class="cn-input" data-bind:deploy_key_id>
 <button>
 <selectedcontent>
 </selectedcontent>
@@ -64,7 +64,7 @@
 <option value="new">Generate a new key</option>
 </select>
 </label>
-<label class="ui-label" data-show="$deploy_key_id === 'import'" style="display: none">Private key<textarea class="ui-field ui-textarea font-mono text-sm" rows="5" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Paste an OpenSSH or PEM private key" data-bind:deploy_key>
+<label class="cn-field cn-label" data-show="$deploy_key_id === 'import'" style="display: none">Private key<textarea class="cn-input cn-textarea font-mono text-sm" rows="5" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Paste an OpenSSH or PEM private key" data-bind:deploy_key>
 </textarea>
 <span class="text-xs font-normal text-muted-foreground">Imported into the vault under this application's name. A key with a passphrase is refused.</span>
 </label>
@@ -73,21 +73,21 @@
 <p class="text-xs font-normal text-muted-foreground">Only for private repositories. The key lives in the vault; its private half is never shown.</p>
 </div>
 </div>
-<label class="ui-label" data-show="$repo_url.startsWith('https://')" style="display: none">Access token<input class="ui-field" type="password" autocomplete="off" placeholder="Only for private repositories" data-bind:git_token>
+<label class="cn-field cn-label" data-show="$repo_url.startsWith('https://')" style="display: none">Access token<input class="cn-input" type="password" autocomplete="off" placeholder="Only for private repositories" data-bind:git_token>
 <p id="git-token-hint" class="text-xs font-normal text-muted-foreground">Only for private repositories. It is stored encrypted and never shown again.</p>
 </label>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Build</h2>
+<h2 class="cn-card-title">Build</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<label class="ui-label">Build strategy<select class="ui-field ui-select" data-bind:build_strategy>
+<label class="cn-field cn-label">Build strategy<select class="cn-input" data-bind:build_strategy>
 <button>
 <selectedcontent>
 </selectedcontent>
@@ -98,38 +98,38 @@
 <option value="static">Static site (set it up on the Build page)</option>
 </select>
 </label>
-<label class="ui-label" data-show="$build_strategy === 'dockerfile'">Dockerfile path<input class="ui-field font-mono" type="text" placeholder="Dockerfile" autocomplete="off" spellcheck="false" data-bind:dockerfile_path>
+<label class="cn-field cn-label" data-show="$build_strategy === 'dockerfile'">Dockerfile path<input class="cn-input font-mono" type="text" placeholder="Dockerfile" autocomplete="off" spellcheck="false" data-bind:dockerfile_path>
 <span class="text-xs font-normal text-muted-foreground">Relative to the repository root.</span>
 </label>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Runtime</h2>
-<p class="ui-card-sub">Changes apply on the next deploy.</p>
+<h2 class="cn-card-title">Runtime</h2>
+<p class="cn-card-text">Changes apply on the next deploy.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<label class="ui-label">Container port<input class="ui-field" type="text" inputmode="numeric" required pattern="[0-9]{1,5}" placeholder="3000" autocomplete="off" data-bind:container_port>
+<label class="cn-field cn-label">Container port<input class="cn-input" type="text" inputmode="numeric" required pattern="[0-9]{1,5}" placeholder="3000" autocomplete="off" data-bind:container_port>
 <span class="text-xs font-normal text-muted-foreground">The port the application listens on inside its container.</span>
 </label>
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="ui-label">Memory limit (MB)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="No limit" autocomplete="off" data-bind:memory_limit_mb>
+<label class="cn-field cn-label">Memory limit (MB)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]+" placeholder="No limit" autocomplete="off" data-bind:memory_limit_mb>
 </label>
-<label class="ui-label">CPU limit (cores)<input class="ui-field" type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]+" placeholder="No limit" autocomplete="off" data-bind:cpu_limit>
+<label class="cn-field cn-label">CPU limit (cores)<input class="cn-input" type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]+" placeholder="No limit" autocomplete="off" data-bind:cpu_limit>
 </label>
 </div>
 </div>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex flex-wrap items-center justify-end gap-2">
-<a href="/teams/1/projects/1" class="ui-button ui-button-outline">Cancel</a>
-<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">Create application</button>
+<a href="/teams/1/projects/1" class="cn-button cn-button-secondary">Cancel</a>
+<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Create application</button>
 </div>
 </form>
 </div>
@@ -142,17 +142,17 @@
 <h1 id="nf-t">You don’t have access to this</h1>
 <p class="ui-lede ui-nf-path">You don't have permission to do that.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>

@@ -58,7 +58,9 @@ mod usage_meter;
 pub use audit_events::{activity_card, audit_table, href as audit_event_href};
 pub use avatar::{avatar, user_avatar, user_avatar_lg};
 pub use avatar_field::{AvatarField, avatar_field};
-pub use badge::{Status, Tone, badge, state_mark, status_badge, status_dot, unchecked_mark};
+pub use badge::{
+	Status, Tone, badge, keyed_mark, state_mark, status_badge, status_dot, unchecked_mark,
+};
 pub use banner::{BannerKind, banner, notice};
 pub use bell::bell;
 pub use breadcrumb::breadcrumb;
@@ -72,7 +74,7 @@ pub use card::{
 };
 pub use chip::{chip, chip_group};
 pub use coming_later::{later_controls, later_empty, later_notice, later_table, soon_tag};
-pub use dialog::{Confirm, closer, dialog, dialog_cancel, dialog_open_button, discard_confirm};
+pub use dialog::{Confirm, closer, dialog, dialog_cancel, dialog_open_button};
 pub use empty_state::empty_state;
 pub use field::{
 	CHECKBOX, INPUT, LABEL, SELECT, SWITCH, TEXTAREA, checkbox_field, choice_option, copy_field,
@@ -97,7 +99,7 @@ pub use metrics_extra::{Flavor, Ops, resource_monitoring};
 pub use progress::progress;
 pub use registry_select::{registry_choice, registry_select};
 pub use ring::ring;
-pub use save_bar::{save_bar, save_bar_in, saved as save_bar_saved, saved_in as save_bar_saved_in};
+pub use save_bar::{save_bar, save_bar_in, saved as save_bar_saved};
 pub use security_badge::{act_now_marker, security_badge, severity_chip};
 pub use skeleton::{skeleton, skeleton_row};
 pub use stepper::{Current, stepper};

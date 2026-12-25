@@ -334,7 +334,7 @@ fn model_card(ctx: &TeamCtx, view: &View, model: &Model, hardware: Option<&Hardw
 	// The same card as `link_card` (one link stretched over it) with a footer under the
 	// logo row: the fit, what would be downloaded, and the button.
 	html! {
-		article class="ui-card ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground" {
+		article class="cn-card cn-card-flush ui-link-card flex flex-col gap-4 rounded-[length:var(--r-lg)] border border-border bg-card p-5 text-card-foreground" {
 			div class="ui-link-card-body" {
 				(family_logo(&model.family, LogoSize::Md))
 				div class="flex min-w-0 flex-1 flex-col gap-1" {
@@ -400,17 +400,17 @@ fn tier_sections(ctx: &TeamCtx, view: &View, hardware: Option<&Hardware>) -> Mar
 /// The create dialog's frame. Its content arrives with the click that opens it.
 fn setup_dialog() -> Markup {
 	html! {
-		dialog id="setup-dialog" class="ui-dialog ui-dialog-wide" closedby="any"
+		dialog id="setup-dialog" class="cn-dialog ui-dialog-wide" closedby="any"
 			aria-label="Set up a model" aria-labelledby="setup-title" {
 			div id="setup-body" class="ui-dlg-panel" {
-				div class="ui-dialog-head" {
-					div { h2 id="setup-title" class="ui-dialog-title" { "Set up a model" } }
+				div class="cn-dialog-head" {
+					div { h2 id="setup-title" class="cn-dialog-title" { "Set up a model" } }
 					form method="dialog" {
 						button class="ui-icon-btn" aria-label="Close" { (icon("x")) }
 					}
 				}
-				div class="ui-dialog-body" {
-					p class="ui-hint" { "Loading…" }
+				div class="cn-dialog-body" {
+					p class="cn-help" { "Loading…" }
 				}
 			}
 		}

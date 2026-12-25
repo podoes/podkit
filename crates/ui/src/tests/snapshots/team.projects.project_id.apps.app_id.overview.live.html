@@ -16,13 +16,9 @@ data: elements <section id="app-versions" class="ui-box ui-versions" aria-labell
 <code>fedcba9</code>, Manual, <time datetime="DATE" title="DATE">WHEN</time>
 </p>
 </div>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 <div class="ui-version-act">
-<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/apps/1/deployments/2">See why</a>
+<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/projects/1/apps/1/deployments/2">See why</a>
 </div>
 </li>
 <li class="ui-version">
@@ -32,11 +28,7 @@ data: elements <section id="app-versions" class="ui-box ui-versions" aria-labell
 <code>0123456</code>, Manual, <time datetime="DATE" title="DATE">WHEN</time>
 </p>
 </div>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Live</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Live</span>
 <div class="ui-version-act">
 </div>
 </li>
@@ -62,13 +54,9 @@ data: elements <section id="app-versions" class="ui-box ui-versions" aria-labell
 <p>Manual, <time datetime="DATE" title="DATE">WHEN</time>
 </p>
 </div>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Crashed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Crashed</span>
 <div class="ui-version-act">
-<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/apps/2/deployments/3">See why</a>
+<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/projects/1/apps/2/deployments/3">See why</a>
 </div>
 </li>
 </ul>
@@ -85,7 +73,7 @@ data: elements <section id="app-deploying" class="ui-deploying" aria-labelledby=
 <h2 id="deploying-title" class="ui-box-title">Deploying #4</h2>
 <p class="ui-box-sub">Queued <time datetime="DATE" title="DATE">WHEN</time>.</p>
 </div>
-<button type="button" class="ui-button ui-button-outline ui-cancel" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/4/cancel')">Cancel deploy</button>
+<button type="button" class="cn-button cn-button-secondary ui-cancel" data-on:click="@post('/teams/1/projects/1/apps/3/deployments/4/cancel')">Cancel deploy</button>
 </div>
 <ol class="ui-stages" aria-label="Stages">
 <li data-state="next">Clone</li>
@@ -113,11 +101,7 @@ data: elements <section id="app-versions" class="ui-box ui-versions" aria-labell
 <p>Manual, <time datetime="DATE" title="DATE">WHEN</time>
 </p>
 </div>
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued…</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued…</span>
 <div class="ui-version-act">
 </div>
 </li>

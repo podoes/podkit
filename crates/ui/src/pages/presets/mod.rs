@@ -665,7 +665,7 @@ async fn apply_page(
 								label class=(LABEL) for="ps-slug" {
 									"Slug"
 									input id="ps-slug" class=(INPUT) type="text" maxlength="60" aria-describedby="ps-slug-help" "data-bind:ps_slug";
-									span id="ps-slug-help" class="ui-hint" { "Lowercase letters, digits and hyphens. Applications are named after it." }
+									span id="ps-slug-help" class="cn-help" { "Lowercase letters, digits and hyphens. Applications are named after it." }
 								}
 							}
 						}
@@ -684,7 +684,7 @@ async fn apply_page(
 										input id={ "ps-secret-" (i) } class=(INPUT) type="password" required autocomplete="off"
 											"data-bind"=(format!("ps_secret_{i}"));
 										@if let Some(help) = preset.secret_help.get(name) {
-											span class="ui-hint" { (help) }
+											span class="cn-help" { (help) }
 										}
 									}
 								}

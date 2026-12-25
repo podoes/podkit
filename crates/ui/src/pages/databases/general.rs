@@ -236,7 +236,7 @@ fn pooling(pooler: Option<&PoolerView>, base: &str) -> Markup {
 				label class="flex items-start justify-between gap-4" {
 					span class="flex min-w-0 flex-col gap-0.5" {
 						span class="text-sm font-medium" { "PgBouncer connection pooling" }
-						span class="ui-hint" {
+						span class="cn-help" {
 							"Puts a pooler in front of Postgres. Apps connect to it and share a small pool of real connections."
 						}
 					}
@@ -263,7 +263,7 @@ fn pooling(pooler: Option<&PoolerView>, base: &str) -> Markup {
 					}
 				}
 				@if let Some(p) = pooler {
-					p class="ui-hint" {
+					p class="cn-help" {
 						"Pool size up to " (p.max_pool_size) ", clients up to " (p.max_client_conn_ceiling)
 						", from the database's max_connections."
 					}
@@ -271,7 +271,7 @@ fn pooling(pooler: Option<&PoolerView>, base: &str) -> Markup {
 				label class=(LABEL) {
 					"Public port of the pooler"
 					input class=(INPUT) type="text" inputmode="numeric" placeholder="Not published" "data-bind"="pool_port";
-					span class="ui-hint" { "Separate from the database's own public port, and off unless set here." }
+					span class="cn-help" { "Separate from the database's own public port, and off unless set here." }
 				}
 				(notice(BannerKind::Info, &html! {
 					"Transaction mode breaks " code { "LISTEN" } ", session " code { "SET" } ", SQL "
@@ -445,7 +445,7 @@ async fn settings_page(
 							label class=(LABEL) {
 								"Public port"
 								input class=(INPUT) type="text" inputmode="numeric" placeholder="Not published" "data-bind:public_port";
-								span class="ui-hint" { "Publishes the database on the server's host, 1024 to 65535. Leave empty to keep it reachable only by your applications." }
+								span class="cn-help" { "Publishes the database on the server's host, 1024 to 65535. Leave empty to keep it reachable only by your applications." }
 							}
 							div class="ui-pair" {
 								label class=(LABEL) {

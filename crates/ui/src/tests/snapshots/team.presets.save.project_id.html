@@ -7,13 +7,13 @@
 <p class="ui-lede">This is what will be kept. Read it before you save: a preset is meant to be handed to others.</p>
 </div>
 </header>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">What is kept</h2>
+<h2 class="cn-card-title">What is kept</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ul class="text-sm list-disc pl-5">
 <li>No secret: each one is a placeholder that whoever applies the preset fills in.</li>
 <li>No server, SSH key or registry of this team: each reads <code>${choose}</code>.</li>
@@ -342,22 +342,22 @@ aliases = [&quot;web&quot;]
 </pre>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Name it</h2>
+<h2 class="cn-card-title">Name it</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/presets/save/1')" data-indicator:_busy>
-<label class="ui-label" for="pv-name">Name<input id="pv-name" class="ui-field" type="text" required maxlength="120" data-bind:pv_name>
+<label class="cn-field cn-label" for="pv-name">Name<input id="pv-name" class="cn-input" type="text" required maxlength="120" data-bind:pv_name>
 </label>
-<label class="ui-label" for="pv-description">Description (optional)<input id="pv-description" class="ui-field" type="text" maxlength="500" data-bind:pv_description>
+<label class="cn-field cn-label" for="pv-description">Description (optional)<input id="pv-description" class="cn-input" type="text" maxlength="500" data-bind:pv_description>
 </label>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end">
-<button type="submit" class="ui-button ui-button-default" data-attr:disabled="$_busy">
+<button type="submit" class="cn-button cn-button-primary" data-attr:disabled="$_busy">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
 <use href="/static/icons.svg?v=HASH#check">
 </use>

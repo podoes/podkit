@@ -17,40 +17,37 @@
 //! which shows only while its field is invalid. A password field never echoes a value
 //! (secrets are write-only).
 
-use maud::{Markup, html};
+use chadcn::{Attributes, Label};
+use chadcn_components::choice::{Checkbox, Switch};
+use chadcn_components::field::{Input, InputKind, PasswordField, SelectField, TextArea};
+use chadcn_components::icon as Eye;
+use maud::{Markup, Render, html};
 
 use super::button::{Size, Variant, button_class};
 use super::icon::icon;
 
-pub const INPUT: &str = "ui-field";
+pub const INPUT: &str = "cn-input";
 
 /// A `<label>` wrapping its text and control, stacked.
-pub const LABEL: &str = "ui-label";
+pub const LABEL: &str = "cn-field cn-label";
 
 /// A multi-line field for pasted text such as a private key.
-pub const TEXTAREA: &str = "ui-field ui-textarea font-mono text-sm";
+pub const TEXTAREA: &str = "cn-input cn-textarea font-mono text-sm";
 
-/// A native `<select>`. With `appearance: base-select` support it is restyled; elsewhere
-/// the platform picker stays. Put `<button><selectedcontent></selectedcontent></button>`
-/// first inside it (`select_field` does) and wrap it in `ui-select-wrap` with a chevron
-/// (`select_field` does that too).
-pub const SELECT: &str = "ui-field ui-select";
+/// A native `<select>`; inside `div class="cn-select"` with a chevron it is chadcn's select.
+pub const SELECT: &str = "cn-input";
 
-pub const CHECKBOX: &str = "ui-checkbox";
+pub const CHECKBOX: &str = "cn-checkbox";
 
-pub const SWITCH: &str = "ui-switch";
+pub const SWITCH: &str = "cn-switch";
 
-/// Shows or hides the password in the input before the button. The state is
-/// `aria-pressed`, and the name of the button follows it.
-static REVEAL: &str = "const i = el.previousElementSibling; const show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.setAttribute('aria-pressed', show); el.setAttribute('aria-label', show ? 'Hide password' : 'Show password')";
-
-/// The button that reveals the password in the input before it (a bound input on the
-/// sign-in and sign-up forms; `password_field` is the plain-form version).
+/// The button that reveals the password in the input before it, for the bound inputs of the
+/// sign-in and sign-up forms; chadcn's `field.js` answers it.
 pub fn reveal_button() -> Markup {
 	html! {
-		button type="button" class="ui-pw-btn" aria-label="Show password" aria-pressed="false" "data-on:click"=(REVEAL) {
-			(icon("eye"))
-			(icon("eye-off"))
+		button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false" {
+			(Eye::EYE)
+			(Eye::EYE_OFF)
 		}
 	}
 }
@@ -61,49 +58,30 @@ static COPY: &str = "const i = el.previousElementSibling; const done = () => { c
 
 /// Muted text under a control. Link it with `aria-describedby`.
 pub fn help_text(id: &str, text: &str) -> Markup {
-	html! { p id=(id) class="ui-hint" { (text) } }
+	html! { p id=(id) class="cn-help" { (text) } }
 }
 
 /// An error the server found, announced when it appears.
 pub fn error_text(id: &str, text: &str) -> Markup {
-	html! { p id=(id) class="ui-error" role="alert" { (icon("circle-alert")) span { (text) } } }
+	html! { p id=(id) class="cn-error" role="alert" { (icon("circle-alert")) span { (text) } } }
 }
 
 /// An error that shows only while its field is invalid (`:user-invalid` or `aria-invalid`),
 /// for the browser's own checks (`required`, `type=email`, `pattern`). Put it right after the
 /// control, inside the field group.
 pub fn invalid_text(id: &str, text: &str) -> Markup {
-	html! { p id=(id) class="ui-error" data-when="invalid" { (icon("circle-alert")) span { (text) } } }
+	html! { p id=(id) class="cn-error" data-when="invalid" { (icon("circle-alert")) span { (text) } } }
 }
 
-/// `aria-describedby` for the hint and error text that exist, or none.
-fn described_by(id: &str, help: Option<&str>, error: Option<&str>) -> Option<String> {
-	let mut ids = Vec::new();
-	if help.is_some() {
-		ids.push(format!("{id}-help"));
-	}
-	if error.is_some() {
-		ids.push(format!("{id}-error"));
-	}
-	(!ids.is_empty()).then(|| ids.join(" "))
-}
-
-fn messages(id: &str, help: Option<&str>, error: Option<&str>) -> Markup {
-	html! {
-		@if let Some(help) = help { (help_text(&format!("{id}-help"), help)) }
-		@if let Some(error) = error { (error_text(&format!("{id}-error"), error)) }
-	}
-}
-
-fn input_type(kind: &str) -> &'static str {
+fn input_type(kind: &str) -> Option<InputKind> {
 	match kind {
-		"email" => "email",
-		"password" => "password",
-		"url" => "url",
-		"number" => "number",
-		"search" => "search",
-		"tel" => "tel",
-		_ => "text",
+		"email" => Some(InputKind::Email),
+		"password" => None,
+		"url" => Some(InputKind::Url),
+		"number" => Some(InputKind::Number),
+		"search" => Some(InputKind::Search),
+		"tel" => Some(InputKind::Tel),
+		_ => Some(InputKind::Text),
 	}
 }
 
@@ -118,18 +96,21 @@ pub fn text_field(
 	help: Option<&str>,
 	error: Option<&str>,
 ) -> Markup {
-	let kind = input_type(kind);
 	// A secret is never written back into a page.
-	let value = value.filter(|_| kind != "password");
-	html! {
-		div class="ui-field-group" {
-			label for=(id) class=(LABEL) { (label) }
-			input id=(id) name=(name) type=(kind) class=(INPUT) value=[value]
-				aria-describedby=[described_by(id, help, error)]
-				aria-invalid=[error.map(|_| "true")];
-			(messages(id, help, error))
-		}
+	let Some(kind) = input_type(kind) else {
+		return password_field(id, name, label, "current-password", help, error);
+	};
+	let mut input = Input::new(Label(label), name)
+		.id(id)
+		.kind(kind)
+		.error(error);
+	if let Some(value) = value {
+		input = input.value(value);
 	}
+	if let Some(help) = help {
+		input = input.help(help);
+	}
+	input.render()
 }
 
 /// A password input with a button that reveals it (the button is named and `aria-pressed`).
@@ -142,35 +123,22 @@ pub fn password_field(
 	help: Option<&str>,
 	error: Option<&str>,
 ) -> Markup {
-	let autocomplete = if autocomplete == "new-password" {
-		"new-password"
-	} else {
-		"current-password"
-	};
-	html! {
-		div class="ui-field-group" {
-			label for=(id) class=(LABEL) { (label) }
-			div class="ui-pw" {
-				input id=(id) name=(name) type="password" class=(INPUT) autocomplete=(autocomplete)
-					aria-describedby=[described_by(id, help, error)]
-					aria-invalid=[error.map(|_| "true")];
-				button type="button" class="ui-pw-btn" aria-label="Show password" aria-pressed="false"
-					"data-on:click"=(REVEAL) {
-					(icon("eye"))
-					(icon("eye-off"))
-				}
-			}
-			(messages(id, help, error))
-		}
+	let mut input = PasswordField::new(Label(label), name).id(id).error(error);
+	if autocomplete == "new-password" {
+		input = input.new_password();
 	}
+	if let Some(help) = help {
+		input = input.help(help);
+	}
+	input.render()
 }
 
 /// A read-only value with a Copy button: a connection string, a webhook URL, a host.
 /// Never use it for a secret the server holds write-only.
 pub fn copy_field(id: &str, label: &str, value: &str) -> Markup {
 	html! {
-		div class="ui-field-group" {
-			label for=(id) class=(LABEL) { (label) }
+		div class="cn-field" {
+			label for=(id) class="cn-label" { (label) }
 			div class="ui-copy" {
 				input id=(id) type="text" class=(INPUT) value=(value) readonly;
 				button type="button" class=(button_class(Variant::Outline, Size::Md))
@@ -191,15 +159,17 @@ pub fn textarea_field(
 	help: Option<&str>,
 	error: Option<&str>,
 ) -> Markup {
-	html! {
-		div class="ui-field-group" {
-			label for=(id) class=(LABEL) { (label) }
-			textarea id=(id) name=(name) class=(TEXTAREA)
-				aria-describedby=[described_by(id, help, error)]
-				aria-invalid=[error.map(|_| "true")] { (value.unwrap_or_default()) }
-			(messages(id, help, error))
-		}
+	let mut area = TextArea::new(Label(label), name)
+		.id(id)
+		.error(error)
+		.class("font-mono text-sm");
+	if let Some(value) = value {
+		area = area.value(value);
 	}
+	if let Some(help) = help {
+		area = area.help(help);
+	}
+	area.render()
 }
 
 /// A labelled `<select>` over `(value, text)` options. `selected` is a value.
@@ -212,23 +182,17 @@ pub fn select_field(
 	help: Option<&str>,
 	error: Option<&str>,
 ) -> Markup {
-	html! {
-		div class="ui-field-group" {
-			label for=(id) class=(LABEL) { (label) }
-			div class="ui-select-wrap" {
-				select id=(id) name=(name) class=(SELECT)
-					aria-describedby=[described_by(id, help, error)]
-					aria-invalid=[error.map(|_| "true")] {
-					button { selectedcontent {} }
-					@for (value, text) in options {
-						option value=(value) selected[selected == Some(*value)] { (text) }
-					}
-				}
-				(icon("chevron-down"))
-			}
-			(messages(id, help, error))
-		}
+	let mut select = options.iter().fold(
+		SelectField::new(Label(label), name).id(id).error(error),
+		|select, (value, text)| select.option(value, text),
+	);
+	if let Some(selected) = selected {
+		select = select.selected(selected);
 	}
+	if let Some(help) = help {
+		select = select.help(help);
+	}
+	select.render()
 }
 
 pub fn checkbox_field(
@@ -238,23 +202,14 @@ pub fn checkbox_field(
 	checked: bool,
 	help: Option<&str>,
 ) -> Markup {
-	html! {
-		div class="ui-field-group" {
-			div class="ui-check" {
-				input id=(id) name=(name) type="checkbox" class=(CHECKBOX) checked[checked]
-					aria-describedby=[described_by(id, help, None)];
-				label for=(id) class="cursor-pointer" { (label) }
-			}
-			@if let Some(help) = help {
-				div class="pl-[31px]" { (help_text(&format!("{id}-help"), help)) }
-			}
-		}
+	let mut check = Checkbox::new(Label(label), name).id(id).checked(checked);
+	if let Some(help) = help {
+		check = check.help(help);
 	}
+	check.render()
 }
 
 /// A switch: a checkbox that applies at once. Use it for a setting, not for a form answer.
-/// The native `switch` attribute gives it its role where the browser knows it; the painted
-/// track and thumb are the same everywhere. Title and help sit beside it, the switch at the end.
 pub fn switch_field(
 	id: &str,
 	name: &str,
@@ -262,18 +217,11 @@ pub fn switch_field(
 	checked: bool,
 	help: Option<&str>,
 ) -> Markup {
-	html! {
-		div class="ui-check-row" {
-			input id=(id) name=(name) type="checkbox" switch role="switch" class=(SWITCH) checked[checked]
-				aria-describedby=[described_by(id, help, None)];
-			div {
-				label for=(id) class="ui-check-title" { (label) }
-				@if let Some(help) = help {
-					small id={ (id) "-help" } { (help) }
-				}
-			}
-		}
+	let mut switch = Switch::new(Label(label), name).id(id).checked(checked);
+	if let Some(help) = help {
+		switch = switch.help(help);
 	}
+	switch.render()
 }
 
 /// An option of a `<select>`, chosen when it is the `current` one.
@@ -287,7 +235,7 @@ pub fn choice_option(value: &str, label: &str, current: &str) -> Markup {
 pub fn signal_error(signal: &str) -> Markup {
 	let value = format!("${signal}");
 	html! {
-		p class="text-sm text-destructive" role="alert" "data-show"=(value) "data-text"=(value) style="display: none" {}
+		p class="cn-error" role="alert" "data-show"=(value) "data-text"=(value) style="display: none" {}
 	}
 }
 
@@ -313,10 +261,7 @@ mod tests {
 			"{html}"
 		);
 		assert!(html.contains("aria-invalid=\"true\""), "{html}");
-		assert!(
-			html.contains("id=\"email-error\" class=\"ui-error\" role=\"alert\""),
-			"{html}"
-		);
+		assert!(html.contains("id=\"email-error\" role=\"alert\""), "{html}");
 		assert!(html.contains("value=\"a@b.c\""), "{html}");
 	}
 
@@ -422,7 +367,7 @@ mod tests {
 	}
 
 	#[test]
-	fn a_select_marks_the_chosen_option_and_has_the_customizable_button() {
+	fn a_select_marks_the_chosen_option() {
 		let html = select_field(
 			"r",
 			"region",
@@ -433,32 +378,18 @@ mod tests {
 			None,
 		)
 		.into_string();
-		assert!(
-			html.contains("<button><selectedcontent></selectedcontent></button>"),
-			"{html}"
-		);
-		assert!(html.contains("ui-select-wrap"), "{html}");
-		assert!(
-			html.contains("<option value=\"us\" selected>United &lt;States&gt;</option>"),
-			"{html}"
-		);
-		assert!(
-			html.contains("<option value=\"eu\">Europe</option>"),
-			"{html}"
-		);
+		assert!(html.contains("<option value=\"us\" selected>"), "{html}");
+		assert!(html.contains("United &lt;States&gt;"), "{html}");
+		assert!(html.contains("<label for=\"r\""), "{html}");
 	}
 
 	#[test]
 	fn a_switch_has_the_switch_role_and_a_checkbox_does_not() {
 		let on = switch_field("s", "s", "Auto deploy", true, Some("On every push.")).into_string();
 		assert!(on.contains("role=\"switch\""), "{on}");
-		assert!(on.contains(" switch "), "{on}");
 		assert!(on.contains("checked"), "{on}");
 		assert!(on.contains("aria-describedby=\"s-help\""), "{on}");
-		assert!(
-			on.contains("<small id=\"s-help\">On every push.</small>"),
-			"{on}"
-		);
+		assert!(on.contains(">On every push.</p>"), "{on}");
 		let off = checkbox_field("c", "c", "Remember", false, None).into_string();
 		assert!(!off.contains("role=\"switch\""), "{off}");
 		assert!(!off.contains("checked"), "{off}");

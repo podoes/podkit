@@ -33,7 +33,7 @@ use podkit_core::auto_update::service::{self, SettingsInput, View};
 use podkit_core::state::AppState;
 
 const APP: &str = "/teams/{team_id}/projects/{project_id}/apps/{app_id}/auto-update";
-const HELP: &str = "ui-hint";
+const HELP: &str = "cn-help";
 
 /// The signals of the settings form; the save bar watches all of them.
 pub(super) const FIELDS: &[&str] = &[
@@ -146,9 +146,9 @@ fn status(base: &str, view: &View, can_deploy: bool) -> Markup {
 	html! {
 		div id="auto-update-status" class="flex flex-col gap-4" {
 			@if view.frozen_now && enabled {
-				div class="ui-banner ui-banner-warn" role="status" {
+				div class="cn-notice cn-notice-warning" role="status" {
 					(crate::components::icon("triangle-alert"))
-					div class="ui-banner-body" { "A freeze is open now. A new image waits until it ends." }
+					div class="cn-notice-text" { "A freeze is open now. A new image waits until it ends." }
 				}
 			}
 			dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2" {

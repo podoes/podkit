@@ -671,7 +671,7 @@ async fn canvas_without_update_project_nothing_moves(db: PgPool) {
 	assert_not_contains(&page, "cv-tidy");
 	let moved = json!({ "cvNode": format!("a-{web}"), "cvX": 800, "cvY": 400 });
 	let (_, body) = ui.put("/positions", &moved).await;
-	assert_contains(&body, "ui-toast");
+	assert_contains(&body, "data-ui=\"toast\"");
 	ui.delete("/positions", &json!({})).await;
 	assert_eq!(count(&ui.db, "canvas_positions").await, 0);
 }

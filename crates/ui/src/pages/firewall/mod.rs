@@ -242,15 +242,15 @@ fn rules_note(view: &View) -> Markup {
 
 fn rules_section(base: &str, view: &View, can_update: bool, pick: Option<&Markup>) -> Markup {
 	html! {
-		section id="firewall-rules" class="ui-card" aria-labelledby="fw-rules-title" {
-			div class="ui-card-h" {
-				h2 id="fw-rules-title" class="ui-card-title" { (view.server.name) " rules" }
+		section id="firewall-rules" class="cn-card cn-card-flush" aria-labelledby="fw-rules-title" {
+			div class="cn-card-head" {
+				h2 id="fw-rules-title" class="cn-card-title" { (view.server.name) " rules" }
 				div class="ui-card-action" {
 					(status(view))
 					@if let Some(pick) = pick { (pick) }
 				}
 			}
-			div class="ui-card-b" {
+			div class="cn-card-body" {
 				(rules_note(view))
 				(rules_table(base, view, can_update))
 			}
@@ -341,22 +341,22 @@ fn add_form(base: &str) -> Markup {
 	);
 	html! {
 		form id="firewall-add" class="ui-fw-form" "data-on:submit"=(add) {
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label for="fw-proto" class=(LABEL) { "Protocol" }
 				select id="fw-proto" class=(SELECT) "data-bind:fw_proto" {
 					option value="tcp" { "TCP" }
 					option value="udp" { "UDP" }
 				}
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label for="fw-port" class=(LABEL) { "Port" }
 				input id="fw-port" class=(INPUT) type="number" inputmode="numeric" min="1" max="65535" "data-bind:fw_port";
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label for="fw-source" class=(LABEL) { "From (optional)" }
 				input id="fw-source" class=(INPUT) type="text" autocomplete="off" spellcheck="false" placeholder="Anywhere, or 10.0.0.0/24" "data-bind:fw_source";
 			}
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label for="fw-note" class=(LABEL) { "Note" }
 				input id="fw-note" class=(INPUT) type="text" maxlength="80" autocomplete="off" "data-bind:fw_note";
 			}
@@ -370,7 +370,7 @@ fn ssh_form(base: &str, can_update: bool) -> Markup {
 	let save = format!("evt.preventDefault(); {}", post_to(&format!("{base}/ssh")));
 	html! {
 		form id="firewall-ssh" class="ui-stack" "data-on:submit"=(save) {
-			div class="ui-field-group" {
+			div class="cn-field" {
 				label for="fw-ssh" class=(LABEL) { "Limit SSH to these ranges" }
 				textarea id="fw-ssh" class=(TEXTAREA) rows="2" spellcheck="false" disabled[!can_update]
 					aria-describedby="fw-ssh-help" "data-bind:fw_ssh" {}
@@ -497,25 +497,25 @@ fn body(ctx: &TeamCtx, view: &View) -> Markup {
 			(banners(view, can_update))
 			(rules_section(&base, view, can_update, None))
 			@if can_update {
-				section class="ui-card" aria-labelledby="fw-add-title" {
-					div class="ui-card-h" { h2 id="fw-add-title" class="ui-card-title" { "Add an allow" } }
-					div class="ui-card-b" { (add_form(&base)) }
+				section class="cn-card cn-card-flush" aria-labelledby="fw-add-title" {
+					div class="cn-card-head" { h2 id="fw-add-title" class="cn-card-title" { "Add an allow" } }
+					div class="cn-card-body" { (add_form(&base)) }
 				}
 			}
-			section class="ui-card" aria-labelledby="fw-ssh-title" {
-				div class="ui-card-h" { h2 id="fw-ssh-title" class="ui-card-title" { "SSH sources" } }
-				div class="ui-card-b" { (ssh_form(&base, can_update)) }
+			section class="cn-card cn-card-flush" aria-labelledby="fw-ssh-title" {
+				div class="cn-card-head" { h2 id="fw-ssh-title" class="cn-card-title" { "SSH sources" } }
+				div class="cn-card-body" { (ssh_form(&base, can_update)) }
 			}
 			@if can_update && ready {
-				section class="ui-card" aria-labelledby="fw-preview-title" {
-					div class="ui-card-h" {
-						h2 id="fw-preview-title" class="ui-card-title" { "Preview" }
+				section class="cn-card cn-card-flush" aria-labelledby="fw-preview-title" {
+					div class="cn-card-head" {
+						h2 id="fw-preview-title" class="cn-card-title" { "Preview" }
 						div class="ui-card-action" {
 							button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(post_to(&format!("{base}/preview")))
 								"data-indicator:_busy" "data-attr:disabled"="$_busy" { "Preview changes" }
 						}
 					}
-					div class="ui-card-b" {
+					div class="cn-card-body" {
 						div id=(PREVIEW_ID) { p class="ui-lede" { "See what applying would change before you apply it." } }
 					}
 				}

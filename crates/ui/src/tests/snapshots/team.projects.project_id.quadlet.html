@@ -7,25 +7,25 @@
 <p class="ui-lede">Every container of this project as Podman Quadlet units, with a README on installing and starting them. A way to run them with systemd alone, or to read what podkit runs.</p>
 </div>
 </header>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Export units</h2>
-<p class="ui-card-sub">One folder per server, each with its units and a README.</p>
+<h2 class="cn-card-title">Export units</h2>
+<p class="cn-card-text">One folder per server, each with its units and a README.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form method="post" action="/teams/1/projects/1/quadlet/export" class="flex flex-col gap-4">
-<label class="ui-label">Environment<select class="ui-field ui-select max-w-md" name="environment">
+<label class="cn-field cn-label">Environment<select class="cn-input max-w-md" name="environment">
 <option value="">All environments</option>
 <option value="1">production</option>
 <option value="3">Staging</option>
 </select>
 </label>
 <label class="ui-check text-sm">
-<input type="checkbox" class="ui-checkbox" name="secrets" value="on">Include the env files, with their secret values. This is recorded in the audit log.</label>
+<input type="checkbox" class="cn-checkbox" name="secrets" value="on">Include the env files, with their secret values. This is recorded in the audit log.</label>
 <div>
-<button type="submit" class="ui-button ui-button-outline">
+<button type="submit" class="cn-button cn-button-secondary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
 <use href="/static/icons.svg?v=HASH#download">
 </use>
@@ -34,14 +34,14 @@
 </form>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">What stops working</h2>
-<p class="ui-card-sub">Containers started from the units run on their own. podkit no longer does any of this for them:</p>
+<h2 class="cn-card-title">What stops working</h2>
+<p class="cn-card-text">Containers started from the units run on their own. podkit no longer does any of this for them:</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ul class="flex list-disc flex-col gap-1 pl-5 text-sm">
 <li>Traefik routing, domains, HTTPS and access rules</li>
 <li>Deploys from git, webhooks, previews and rollbacks</li>
@@ -63,16 +63,16 @@
 <p class="ui-lede">Every container of this project as Podman Quadlet units, with a README on installing and starting them. A way to run them with systemd alone, or to read what podkit runs.</p>
 </div>
 </header>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Export units</h2>
-<p class="ui-card-sub">One folder per server, each with its units and a README.</p>
+<h2 class="cn-card-title">Export units</h2>
+<p class="cn-card-text">One folder per server, each with its units and a README.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form method="post" action="/teams/1/projects/1/quadlet/export" class="flex flex-col gap-4">
-<label class="ui-label">Environment<select class="ui-field ui-select max-w-md" name="environment">
+<label class="cn-field cn-label">Environment<select class="cn-input max-w-md" name="environment">
 <option value="">All environments</option>
 <option value="1">production</option>
 <option value="3">Staging</option>
@@ -80,7 +80,7 @@
 </label>
 <p class="text-sm text-muted-foreground">The archive has no env files: putting secrets in it needs update rights on variables, databases, models and stacks.</p>
 <div>
-<button type="submit" class="ui-button ui-button-outline">
+<button type="submit" class="cn-button cn-button-secondary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
 <use href="/static/icons.svg?v=HASH#download">
 </use>
@@ -89,14 +89,14 @@
 </form>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">What stops working</h2>
-<p class="ui-card-sub">Containers started from the units run on their own. podkit no longer does any of this for them:</p>
+<h2 class="cn-card-title">What stops working</h2>
+<p class="cn-card-text">Containers started from the units run on their own. podkit no longer does any of this for them:</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ul class="flex list-disc flex-col gap-1 pl-5 text-sm">
 <li>Traefik routing, domains, HTTPS and access rules</li>
 <li>Deploys from git, webhooks, previews and rollbacks</li>

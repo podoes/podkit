@@ -127,8 +127,8 @@ fn var_field(i: usize, v: &VariableInfo) -> Markup {
 		""
 	};
 	html! {
-		div class="ui-field-group" {
-			label for=(format!("tpl-var-{i}")) class="ui-label" {
+		div class="cn-field" {
+			label for=(format!("tpl-var-{i}")) class="cn-field cn-label" {
 				(title)
 				@if v.kind == "input" && !v.required { span class="font-normal text-muted-foreground" { " (optional)" } }
 			}
@@ -139,10 +139,10 @@ fn var_field(i: usize, v: &VariableInfo) -> Markup {
 				aria-describedby=[v.description.as_ref().map(|_| help_id.as_str())]
 				"data-bind"=(bind);
 			@if let Some(d) = &v.description {
-				p id=(help_id) class="ui-hint" { (d) }
+				p id=(help_id) class="cn-help" { (d) }
 			}
 			@if v.secret {
-				p class="ui-hint" { "Stored encrypted. It is never shown again." }
+				p class="cn-help" { "Stored encrypted. It is never shown again." }
 			}
 		}
 	}
@@ -188,14 +188,14 @@ pub(super) fn dialog(place: Place, l: &Loaded, vars: &[VariableInfo], targets: &
 	let change = format!("@get({})", js_string(&envs_url));
 	let blocked = no_target(targets);
 	html! {
-		dialog id=(DIALOG_ID) class="ui-dialog ui-dialog-wide" closedby="any"
+		dialog id=(DIALOG_ID) class="cn-dialog ui-dialog-wide" closedby="any"
 			aria-labelledby="tpl-deploy-title" aria-describedby="tpl-deploy-description"
 			"data-signals"=(signals(l, vars, targets).to_string()) {
 			div id="tpl-deploy-panel" class="ui-dlg-panel" {
-				div class="ui-dialog-head" {
+				div class="cn-dialog-head" {
 					div {
-						h2 id="tpl-deploy-title" class="ui-dialog-title" { "Deploy " (t.name) }
-						p id="tpl-deploy-description" class="ui-dialog-desc" {
+						h2 id="tpl-deploy-title" class="cn-dialog-title" { "Deploy " (t.name) }
+						p id="tpl-deploy-description" class="cn-dialog-text" {
 							@if l.plain_app { "It runs as one application on the server you pick." }
 							@else { "It runs as a stack of " (l.services.len()) " services on the server you pick." }
 						}
@@ -205,12 +205,12 @@ pub(super) fn dialog(place: Place, l: &Loaded, vars: &[VariableInfo], targets: &
 					}
 				}
 				@if let Some(blocked) = &blocked {
-					div class="ui-dialog-body" { (blocked) }
-					div class="ui-dialog-foot" {
+					div class="cn-dialog-body" { (blocked) }
+					div class="cn-dialog-foot" {
 						form method="dialog" { button class=(BUTTON_OUTLINE) autofocus { "Close" } }
 					}
 				} @else {
-					form id="tpl-deploy-form" class="ui-dialog-body" "data-on:submit"=(post) {
+					form id="tpl-deploy-form" class="cn-dialog-body" "data-on:submit"=(post) {
 						div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
 							label class=(LABEL) {
 								"Project"
@@ -250,7 +250,7 @@ pub(super) fn dialog(place: Place, l: &Loaded, vars: &[VariableInfo], targets: &
 						}
 						(form_error())
 					}
-					div class="ui-dialog-foot" {
+					div class="cn-dialog-foot" {
 						form method="dialog" { button class=(BUTTON_OUTLINE) { "Cancel" } }
 						button type="submit" form="tpl-deploy-form" class=(BUTTON)
 							"data-indicator:_busy" "data-attr:disabled"="$_busy" {
@@ -339,10 +339,10 @@ fn target(team: TeamId, project: ProjectId, d: &Deployed) -> String {
 fn credentials_panel(href: &str, d: &Deployed) -> Markup {
 	html! {
 		div id="tpl-deploy-panel" class="ui-dlg-panel" {
-			div class="ui-dialog-head" {
+			div class="cn-dialog-head" {
 				div {
-					h2 id="tpl-deploy-title" class="ui-dialog-title" { (d.name) " is deploying" }
-					p id="tpl-deploy-description" class="ui-dialog-desc" {
+					h2 id="tpl-deploy-title" class="cn-dialog-title" { (d.name) " is deploying" }
+					p id="tpl-deploy-description" class="cn-dialog-text" {
 						"Use these to sign in. podkit shows them only now and cannot show them again."
 					}
 				}
@@ -350,10 +350,10 @@ fn credentials_panel(href: &str, d: &Deployed) -> Markup {
 					button class="ui-icon-btn" aria-label="Close" { (icon("x")) }
 				}
 			}
-			dl class="ui-dialog-body" {
+			dl class="cn-dialog-body" {
 				@for (name, value) in &d.credentials {
-					div class="ui-field-group" {
-						dt class="ui-label" { (name) }
+					div class="cn-field" {
+						dt class="cn-field cn-label" { (name) }
 						dd class="flex gap-2" {
 							input class=(INPUT) type="text" readonly value=(value) autocomplete="off" spellcheck="false"
 								aria-label=(name) "data-on:focus"="el.select()";
@@ -363,7 +363,7 @@ fn credentials_panel(href: &str, d: &Deployed) -> Markup {
 					}
 				}
 			}
-			div class="ui-dialog-foot" {
+			div class="cn-dialog-foot" {
 				(link_button(Variant::Default, Size::Md, href, &html! { "Open " (d.name) }))
 			}
 		}

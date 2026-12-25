@@ -19,7 +19,7 @@ use tower_cookies::Cookies;
 use super::frame::settings_page;
 use crate::components::{
 	INPUT, LABEL, Tone, badge, card, card_content, card_heading, save_bar, save_bar_in,
-	save_bar_saved, save_bar_saved_in,
+	save_bar_saved,
 };
 use crate::extract::TeamCtx;
 use crate::sse::{self, js_string};
@@ -176,7 +176,7 @@ fn outbound_card(ctx: &TeamCtx, status: net::Status, admin: bool) -> Markup {
 					form "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url(ctx.team.id))) ")" }
 						"data-signals"=(json!({ "outbound": on, "_error": "" }).to_string()) {
 						div class="ui-check-row" {
-							input id="outbound-private" type="checkbox" switch role="switch" class="ui-switch" "data-bind:outbound" aria-describedby="outbound-private-help";
+							input id="outbound-private" type="checkbox" switch role="switch" class="cn-switch" "data-bind:outbound" aria-describedby="outbound-private-help";
 							div {
 								label for="outbound-private" class="ui-check-title" { "Allow requests to private network addresses" }
 								small id="outbound-private-help" { "Applies at once to every team on this instance." }
@@ -241,7 +241,7 @@ async fn save_uploads(
 		Ok(()) => {
 			shell::flash(&cookies, Tone::Success, "Saved.");
 			sse::signals(&json!({ "_uploads_error": "" }))
-				.and(save_bar_saved_in("uploads"))
+				.and(save_bar_saved())
 				.and(sse::redirect(&url(ctx.team.id)))
 				.into_response()
 		}

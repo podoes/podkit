@@ -6,32 +6,34 @@
 <p class="ui-lede">What reaches each server from outside. podkit writes nftables rules on the server.</p>
 </div>
 <div class="ui-page-actions">
-<a href="/teams/1/servers/10/firewall#firewall-add" class="ui-button ui-button-default">
+<a href="/teams/1/servers/10/firewall#firewall-add" class="cn-button cn-button-primary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
 <use href="/static/icons.svg?v=HASH#plus">
 </use>
 </svg>Add rule</a>
 </div>
 </header>
-<nav aria-label="Infrastructure sections" class="ui-tabs">
-<a href="/teams/1/infrastructure" class="ui-tab">Overview</a>
-<a href="/teams/1/servers" class="ui-tab">Servers</a>
-<a href="/teams/1/infrastructure/networks" class="ui-tab">Networks</a>
-<a href="/teams/1/infrastructure/firewall" class="ui-tab ui-tab-on" aria-current="page">Firewall</a>
+<nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">
+<a href="/teams/1/infrastructure" class="cn-tab">Overview</a>
+<a href="/teams/1/servers" class="cn-tab">Servers</a>
+<a href="/teams/1/infrastructure/networks" class="cn-tab">Networks</a>
+<a href="/teams/1/infrastructure/firewall" aria-current="page" class="cn-tab">Firewall</a>
 </nav>
-<div class="ui-banner ui-banner-warn" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+<path d="M12 9v4"/>
+<path d="M12 17h.01"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Warning: </span>
 <b>podkit cannot talk to the firewall helper.</b> Podkit cannot reach the agent of this server.</div>
 </div>
-<section id="firewall-rules" class="ui-card" aria-labelledby="fw-rules-title">
-<div class="ui-card-h">
-<h2 id="fw-rules-title" class="ui-card-title">edge-fra rules</h2>
+<section id="firewall-rules" class="cn-card cn-card-flush" aria-labelledby="fw-rules-title">
+<div class="cn-card-head">
+<h2 id="fw-rules-title" class="cn-card-title">edge-fra rules</h2>
 <div class="ui-card-action">
-<span class="ui-tag ui-tag-warning">Helper not answering</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Helper not answering</span>
 <nav class="ui-srv-pick" aria-label="Server">
 <a class="ui-chip" href="/teams/1/infrastructure/firewall?server=10" aria-current="true">edge-fra</a>
 <a class="ui-chip" href="/teams/1/infrastructure/firewall?server=1">local</a>
@@ -39,11 +41,11 @@
 </nav>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="ui-infra-note">Always open besides these: replies to connections that are already open, loopback and ping. Everything else coming in is dropped, including ports that containers publish: they are filtered before Podman's forwarding. SSH sessions open when you apply stay open, podkit's own among them.</p>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="firewall-rules-table-caption" id="firewall-rules-table">
-<table class="ui-table">
-<caption id="firewall-rules-table-caption" class="ui-visually-hidden">Firewall rules</caption>
+<div data-ui="table" id="firewall-rules-table" role="region" aria-label="Firewall rules" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Firewall rules</caption>
 <thead>
 <tr>
 <th scope="col">Port</th>
@@ -63,10 +65,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">ingress</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">podkit</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -76,10 +78,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">ingress</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">podkit</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -89,10 +91,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">SSH</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">podkit</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -102,10 +104,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">everything else</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-danger">Deny</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger cn-badge-plain">Deny</span>
 </td>
 <td data-label="Rule from">default</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 </tbody>
@@ -133,25 +135,27 @@
 <p class="ui-lede">What reaches each server from outside. podkit writes nftables rules on the server.</p>
 </div>
 </header>
-<nav aria-label="Infrastructure sections" class="ui-tabs">
-<a href="/teams/1/infrastructure" class="ui-tab">Overview</a>
-<a href="/teams/1/servers" class="ui-tab">Servers</a>
-<a href="/teams/1/infrastructure/networks" class="ui-tab">Networks</a>
-<a href="/teams/1/infrastructure/firewall" class="ui-tab ui-tab-on" aria-current="page">Firewall</a>
+<nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">
+<a href="/teams/1/infrastructure" class="cn-tab">Overview</a>
+<a href="/teams/1/servers" class="cn-tab">Servers</a>
+<a href="/teams/1/infrastructure/networks" class="cn-tab">Networks</a>
+<a href="/teams/1/infrastructure/firewall" aria-current="page" class="cn-tab">Firewall</a>
 </nav>
-<div class="ui-banner ui-banner-warn" role="status">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<div data-ui="notice" role="status" class="cn-notice cn-notice-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
+<path d="M12 9v4"/>
+<path d="M12 17h.01"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Warning: </span>
 <b>podkit cannot talk to the firewall helper.</b> Podkit cannot reach the agent of this server.</div>
 </div>
-<section id="firewall-rules" class="ui-card" aria-labelledby="fw-rules-title">
-<div class="ui-card-h">
-<h2 id="fw-rules-title" class="ui-card-title">edge-fra rules</h2>
+<section id="firewall-rules" class="cn-card cn-card-flush" aria-labelledby="fw-rules-title">
+<div class="cn-card-head">
+<h2 id="fw-rules-title" class="cn-card-title">edge-fra rules</h2>
 <div class="ui-card-action">
-<span class="ui-tag ui-tag-warning">Helper not answering</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Helper not answering</span>
 <nav class="ui-srv-pick" aria-label="Server">
 <a class="ui-chip" href="/teams/1/infrastructure/firewall?server=10" aria-current="true">edge-fra</a>
 <a class="ui-chip" href="/teams/1/infrastructure/firewall?server=1">local</a>
@@ -159,11 +163,11 @@
 </nav>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="ui-infra-note">Always open besides these: replies to connections that are already open, loopback and ping. Everything else coming in is dropped, including ports that containers publish: they are filtered before Podman's forwarding. SSH sessions open when you apply stay open, podkit's own among them.</p>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="firewall-rules-table-caption" id="firewall-rules-table">
-<table class="ui-table">
-<caption id="firewall-rules-table-caption" class="ui-visually-hidden">Firewall rules</caption>
+<div data-ui="table" id="firewall-rules-table" role="region" aria-label="Firewall rules" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Firewall rules</caption>
 <thead>
 <tr>
 <th scope="col">Port</th>
@@ -183,10 +187,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">ingress</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">podkit</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -196,10 +200,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">ingress</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">podkit</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -209,10 +213,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">SSH</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-neutral">Allow</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Allow</span>
 </td>
 <td data-label="Rule from">podkit</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 <tr>
@@ -222,10 +226,10 @@
 <td data-label="Source">Anywhere</td>
 <td data-label="Target">everything else</td>
 <td data-label="Action">
-<span class="ui-tag ui-tag-danger">Deny</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger cn-badge-plain">Deny</span>
 </td>
 <td data-label="Rule from">default</td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 </td>
 </tr>
 </tbody>
@@ -253,21 +257,21 @@
 <p class="ui-lede">What reaches each server from outside. podkit writes nftables rules on the server.</p>
 </div>
 </header>
-<nav aria-label="Infrastructure sections" class="ui-tabs">
-<a href="/teams/4/infrastructure" class="ui-tab">Overview</a>
-<a href="/teams/4/servers" class="ui-tab">Servers</a>
-<a href="/teams/4/infrastructure/networks" class="ui-tab">Networks</a>
-<a href="/teams/4/infrastructure/firewall" class="ui-tab ui-tab-on" aria-current="page">Firewall</a>
+<nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">
+<a href="/teams/4/infrastructure" class="cn-tab">Overview</a>
+<a href="/teams/4/servers" class="cn-tab">Servers</a>
+<a href="/teams/4/infrastructure/networks" class="cn-tab">Networks</a>
+<a href="/teams/4/infrastructure/firewall" aria-current="page" class="cn-tab">Firewall</a>
 </nav>
-<div class="ui-empty">
-<div class="ui-empty-ic">
+<div data-ui="empty-state" class="cn-empty">
+<span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
 <use href="/static/icons.svg?v=HASH#shield">
 </use>
 </svg>
-</div>
-<h2 class="ui-empty-title">No servers yet</h2>
-<p class="ui-empty-text">The firewall belongs to a server. Add a server first.</p>
+</span>
+<h2>No servers yet</h2>
+<p>The firewall belongs to a server. Add a server first.</p>
 </div>
 </div>
 </main>

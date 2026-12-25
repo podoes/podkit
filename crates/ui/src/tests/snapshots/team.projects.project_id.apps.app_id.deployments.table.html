@@ -12,11 +12,7 @@ data: elements <div id="deployments">
 <code>fedcba9</code>
 <span>Deployed by hand</span>
 </a>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 <span class="ui-deps-trigger">Manual</span>
 <span class="ui-deps-when">
 <time datetime="DATE" title="DATE">WHEN</time>
@@ -27,11 +23,7 @@ data: elements <div id="deployments">
 <code>0123456</code>
 <span>Deployed by hand</span>
 </a>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Live</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Live</span>
 <span class="ui-deps-trigger">Manual</span>
 <span class="ui-deps-when">
 <time datetime="DATE" title="DATE">WHEN</time>
@@ -45,12 +37,12 @@ data: elements <div id="app-header" class="flex flex-col gap-3">
 <div class="ui-apphead ui-apphead-view">
 <h1>Deployments</h1>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-outline" disabled>
+<button type="button" class="cn-button cn-button-secondary" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
 <use href="/static/icons.svg?v=HASH#undo-2">
 </use>
 </svg>Roll back</button>
-<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
@@ -72,11 +64,7 @@ data: elements <div id="app-phone-head" class="ui-phone-head">
 <div>
 <p>
 <b>storefront</b>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </p>
 <p class="ui-head-ref">shop/storefront @ main</p>
 </div>
@@ -98,11 +86,7 @@ data: elements <div id="deployments">
 <code>fedcba9</code>
 <span>Deployed by hand</span>
 </a>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 <span class="ui-deps-trigger">Manual</span>
 <span class="ui-deps-when">
 <time datetime="DATE" title="DATE">WHEN</time>
@@ -113,11 +97,7 @@ data: elements <div id="deployments">
 <code>0123456</code>
 <span>Deployed by hand</span>
 </a>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Live</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Live</span>
 <span class="ui-deps-trigger">Manual</span>
 <span class="ui-deps-when">
 <time datetime="DATE" title="DATE">WHEN</time>
@@ -146,11 +126,7 @@ data: elements <div id="app-phone-head" class="ui-phone-head">
 <div>
 <p>
 <b>storefront</b>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </p>
 <p class="ui-head-ref">shop/storefront @ main</p>
 </div>
@@ -172,17 +148,13 @@ data: elements <div id="deployments">
 <code>#3</code>
 <span>Deployed by hand</span>
 </a>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Crashed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Crashed</span>
 <span class="ui-deps-trigger">Manual</span>
 <span class="ui-deps-when">
 <time datetime="DATE" title="DATE">WHEN</time>
 </span>
 <div class="ui-deps-actions">
-<button type="button" class="ui-button ui-button-outline ui-button-sm" command="show-modal" commandfor="rollback-dialog" aria-haspopup="dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">Rollback</button>
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="rollback-dialog" aria-haspopup="dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">Rollback</button>
 </div>
 </li>
 </ol>
@@ -193,12 +165,12 @@ data: elements <div id="app-header" class="flex flex-col gap-3">
 <div class="ui-apphead ui-apphead-view">
 <h1>Deployments</h1>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="rollback-dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="rollback-dialog" data-on:click="$_action_error = ''; $_rb = '3'; el.commandForElement || document.getElementById('rollback-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
 <use href="/static/icons.svg?v=HASH#undo-2">
 </use>
 </svg>Roll back</button>
-<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/2/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
@@ -220,11 +192,7 @@ data: elements <div id="app-phone-head" class="ui-phone-head">
 <div>
 <p>
 <b>worker</b>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Crashed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Crashed</span>
 </p>
 <p class="ui-head-ref">ghcr.io/shop/worker:1.2</p>
 </div>
@@ -248,11 +216,7 @@ data: elements <div id="deployments">
 <code>#4</code>
 <span>Deployed by hand</span>
 </a>
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued…</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued…</span>
 <span class="ui-deps-trigger">Manual</span>
 <span class="ui-deps-when">
 <time datetime="DATE" title="DATE">WHEN</time>
@@ -266,12 +230,12 @@ data: elements <div id="app-header" class="flex flex-col gap-3">
 <div class="ui-apphead ui-apphead-view">
 <h1>Deployments</h1>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-outline" disabled>
+<button type="button" class="cn-button cn-button-secondary" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
 <use href="/static/icons.svg?v=HASH#undo-2">
 </use>
 </svg>Roll back</button>
-<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/3/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
@@ -293,11 +257,7 @@ data: elements <div id="app-phone-head" class="ui-phone-head">
 <div>
 <p>
 <b>preview</b>
-<span class="ui-badge" data-status="pending">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Queued…</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-waiting" data-status="pending">Queued…</span>
 </p>
 <p class="ui-head-ref">traefik/whoami @ master</p>
 </div>

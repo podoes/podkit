@@ -821,6 +821,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "chadcn"
+version = "0.1.0"
+dependencies = [
+ "maud",
+]
+
+[[package]]
+name = "chadcn-components"
+version = "0.1.0"
+dependencies = [
+ "chadcn",
+ "maud",
+]
+
+[[package]]
 name = "chrono"
 version = "0.4.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3753,6 +3768,8 @@ dependencies = [
  "base64 0.23.1",
  "bcrypt",
  "bytes",
+ "chadcn",
+ "chadcn-components",
  "crypto",
  "datastar",
  "encre-css",

@@ -872,7 +872,10 @@ async fn the_monitoring_tab_charts_the_databases_own_samples_and_the_header_show
 	assert_contains(&page, "id=\"metrics\"");
 	assert_contains(&page, "aria-label=\"Time range\"");
 	assert_contains(&page, &format!("{tab}/charts"));
-	assert_contains(&page, "aria-current=\"page\">Monitoring</a>");
+	assert_contains(
+		&page,
+		"aria-current=\"page\" class=\"cn-tab\">Monitoring</a>",
+	);
 	// The figures under the head are the newest sample.
 	assert_contains(&page, "<span>CPU 2.5%</span>");
 	assert_contains(&page, "<span>123 MB memory</span>");

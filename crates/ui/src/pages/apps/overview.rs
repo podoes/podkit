@@ -101,7 +101,7 @@ fn deploying(
 					}
 				}
 				@if can_cancel {
-					button type="button" class="ui-button ui-button-outline ui-cancel"
+					button type="button" class="cn-button cn-button-secondary ui-cancel"
 						"data-on:click"={ "@post(" (sse::js_string(&format!("{url}/cancel"))) ")" } { "Cancel deploy" }
 				}
 			}

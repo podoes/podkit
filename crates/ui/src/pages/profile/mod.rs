@@ -80,10 +80,10 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 							"Name"
 							input class=(INPUT) type="text" required maxlength="60" autocomplete="name" "data-bind:pname";
 						}
-						div class="ui-field-group" {
+						div class="cn-field" {
 							label class=(LABEL) for="account-email" { "Email" }
 							input id="account-email" class=(INPUT) type="email" readonly value=(email) aria-describedby="account-email-why";
-							p id="account-email-why" class="ui-hint" {
+							p id="account-email-why" class="cn-help" {
 								"It is how you sign in. podkit cannot change it yet, because it has no way to confirm that a new address is yours."
 							}
 						}

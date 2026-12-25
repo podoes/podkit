@@ -1,26 +1,23 @@
 //! Breadcrumb: where this page sits, from the section down. Every crumb but the last is a
 //! link; the last is the current page (`aria-current="page"`). Separators are decoration.
 
-use maud::{Markup, html};
+use chadcn::Label;
+use chadcn_components::breadcrumb::Breadcrumb;
+use maud::{Markup, Render, html};
 
 /// `(label, Some(href))` for a link, `(label, None)` for the current page.
 pub fn breadcrumb(crumbs: &[(&str, Option<String>)]) -> Markup {
-	html! {
-		nav aria-label="Breadcrumb" {
-			ol class="flex flex-wrap items-center gap-1.5 text-muted-foreground" {
-				@for (i, (label, href)) in crumbs.iter().enumerate() {
-					li class="inline-flex items-center gap-1.5" {
-						@if i > 0 { span class="text-muted-foreground" aria-hidden="true" { "/" } }
-						@if let Some(href) = href {
-							a href=(href) class="rounded-[length:var(--r-xs)] outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50" { (label) }
-						} @else {
-							span class="font-semibold text-foreground" aria-current="page" { (label) }
-						}
-					}
-				}
-			}
-		}
-	}
+	let Some(((current, _), parents)) = crumbs.split_last() else {
+		return html! {};
+	};
+	parents
+		.iter()
+		.filter_map(|(label, href)| Some((*label, href.as_deref()?)))
+		.fold(
+			Breadcrumb::new(Label("Breadcrumb"), current),
+			|trail, (label, href)| trail.parent(label, href),
+		)
+		.render()
 }
 
 #[cfg(test)]
@@ -32,13 +29,15 @@ mod tests {
 		let html = breadcrumb(&[
 			("Projects", Some("/teams/1/projects".to_owned())),
 			("api", Some("/teams/1/projects/2".to_owned())),
-			("Settings", None),
+			("<b>", None),
 		])
 		.into_string();
-		assert!(html.contains("<nav aria-label=\"Breadcrumb\">"), "{html}");
+		assert!(html.contains("aria-label=\"Breadcrumb\""), "{html}");
 		assert_eq!(html.matches("<a ").count(), 2, "{html}");
-		assert_eq!(html.matches("aria-current=\"page\"").count(), 1, "{html}");
-		assert_eq!(html.matches("aria-hidden=\"true\"").count(), 2, "{html}");
+		assert!(
+			html.contains("aria-current=\"page\">&lt;b&gt;</span>"),
+			"{html}"
+		);
 	}
 
 	#[test]

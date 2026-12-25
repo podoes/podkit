@@ -255,7 +255,7 @@ fn fields(settings: &Settings, server: &str) -> Markup {
 				(switch_row("rp-shared", "rp_shared", "This application's volumes are safe to share between replicas",
 					Some(&format!("It has {count}. Replicas write the same files, so more than one is refused until you vouch for them.")), false))
 			}
-			p class="ui-hint" { "Deploys are rolling: a new copy starts, it is waited for, then an old one goes." }
+			p class="cn-help" { "Deploys are rolling: a new copy starts, it is waited for, then an old one goes." }
 			details class="ui-disclosure" {
 				summary { "Rollout" }
 				div class="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2" {

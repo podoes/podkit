@@ -26,7 +26,7 @@ use super::{
 use crate::components::{
 	BannerKind, INPUT, LABEL, Size, TEXTAREA, Tone, Variant, badge, banner, button_class, card,
 	card_content, card_section, empty_state, icon, later_controls, save_bar, save_bar_in,
-	save_bar_saved, save_bar_saved_in, soon_tag, table,
+	save_bar_saved, soon_tag, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
@@ -40,7 +40,7 @@ use podkit_core::ids::{ApplicationId, ProjectId, TeamId};
 use podkit_core::state::AppState;
 
 const APP: &str = "/teams/{team_id}/projects/{project_id}/apps/{app_id}/access";
-const HINT: &str = "ui-hint";
+const HINT: &str = "cn-help";
 
 pub fn router() -> Router<AppState> {
 	Router::new()
@@ -177,7 +177,7 @@ fn access_form(base: &str, view: &AccessView, my_ip: Option<IpAddr>, can_update:
 						label class="ui-choice" {
 							input type="radio" name="acc_members" disabled;
 							span class="font-medium flex items-center gap-2" { "Team members" (soon_tag()) }
-							span class="ui-hint" { "Sign in with podkit first." }
+							span class="cn-help" { "Sign in with podkit first." }
 						}
 					}
 					fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
@@ -236,7 +236,7 @@ fn proxy_form(base: &str, view: &AccessView, can_update: bool) -> Markup {
 								@for title in ["Compress responses", "HTTP/3"] {
 									label class="ui-switch-line" {
 										span class="flex items-center gap-2" { (title) (soon_tag()) }
-										input type="checkbox" switch role="switch" class="ui-switch";
+										input type="checkbox" switch role="switch" class="cn-switch";
 									}
 								}
 							}
@@ -593,7 +593,7 @@ async fn raw_save(
 			sse::signals(&json!({ "acc_raw": labels, "_raw_error": "" }))
 				.and(saved(&ctx, &base))
 				.and(sse::toast("Raw labels saved"))
-				.and(save_bar_saved_in("raw"))
+				.and(save_bar_saved())
 				.into_response()
 		}
 		Err(e) => sse::signals(&json!({ "_raw_error": error::message(&e) })).into_response(),

@@ -255,7 +255,7 @@ pub fn node(c: &Cx<'_>, n: &Node, flip: bool) -> Markup {
 			data-preserve-attr=[flip.then_some("style data-x data-y")] {
 			span class="ui-cv-ic" { (node_logo(n)) }
 			a class="ui-cv-open" href=(c.node_href(n.key)) aria-describedby={ "d-" (id) } { (n.name) }
-			button type="button" class={ (button_class(Variant::Ghost, Size::Icon)) " ui-button-sm ui-cv-more" } tabindex="-1"
+			button type="button" class={ (button_class(Variant::Ghost, Size::Icon)) " cn-button-sm ui-cv-more" } tabindex="-1"
 				aria-label={ "Actions for " (n.name) } aria-haspopup="menu" { (icon("ellipsis")) }
 			span class="ui-cv-sub" id={ "d-" (id) } { span class="sr-only" { (desc) } (n.detail) }
 			@if let Some(net) = n.frame_net() {
@@ -417,7 +417,7 @@ pub fn world(c: &Cx<'_>, flip: &[NodeKey]) -> Markup {
 							h3 class="ui-cv-env-t" { a href=(c.env_href(&env.slug)) { (env.name) } }
 							span class="ui-cv-env-s" id={ "cv-es-" (env.id) } { (env_summary(c.graph, env.id)) }
 						}
-						button type="button" class={ (button_class(Variant::Ghost, Size::Icon)) " ui-button-sm ui-cv-env-zoom" }
+						button type="button" class={ (button_class(Variant::Ghost, Size::Icon)) " cn-button-sm ui-cv-env-zoom" }
 							aria-label={ "Zoom to " (env.name) } { (cv_icon("zoom-focus")) }
 					}
 				}
@@ -740,11 +740,11 @@ fn toolbar(c: &Cx<'_>) -> Markup {
 	};
 	html! {
 		div class="ui-cv-bar" role="toolbar" aria-label="Canvas tools" {
-			div class="ui-tabs" role="radiogroup" aria-label="View" {
+			div class="cn-tabs" role="radiogroup" aria-label="View" {
 				input type="radio" name="cvv" id="cv-v-canvas" value="canvas" checked;
-				label for="cv-v-canvas" class="ui-tab" { "Map" }
+				label for="cv-v-canvas" class="cn-tab" { "Map" }
 				input type="radio" name="cvv" id="cv-v-list" value="list";
-				label for="cv-v-list" class="ui-tab" { "List" }
+				label for="cv-v-list" class="cn-tab" { "List" }
 			}
 			@if c.can_move {
 				(dialog_open_button("cv-tidy", &button_class(Variant::Outline, Size::Md), &html! { span { "Tidy" } }))
@@ -793,7 +793,7 @@ fn tidy_dialog(c: &Cx<'_>) -> Markup {
 
 /// The zoom controls, floating over the map's lower left corner.
 fn zoom() -> Markup {
-	let class = format!("{} ui-button-sm", button_class(Variant::Ghost, Size::Icon));
+	let class = format!("{} cn-button-sm", button_class(Variant::Ghost, Size::Icon));
 	html! {
 		div class="ui-cv-zoom" role="group" aria-label="Zoom" {
 			button type="button" class=(class) data-cv-zoom="out" aria-label="Zoom out" { (cv_icon("zoom-less")) }
@@ -914,7 +914,7 @@ pub fn panel(c: &Cx<'_>) -> Markup {
 			(list(c, &[]))
 		}
 		div id="cv-pop" class="ui-cv-pop" popover aria-label="Connect resources" {}
-		div id="cv-menu" class="ui-menu" popover {}
+		div id="cv-menu" class="cn-menu" popover {}
 		(poll(c))
 		(sprite())
 	}

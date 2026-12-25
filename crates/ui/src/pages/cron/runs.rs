@@ -76,7 +76,7 @@ pub(super) fn section(
 					div class="ui-stat-cell" {
 						(run_dot(run.status))
 						@if let Some(code) = run.exit_code && run.status == RunStatus::Failed {
-							p class="ui-hint" { "exit code " (code) }
+							p class="cn-help" { "exit code " (code) }
 						}
 						@if let Some(message) = &run.error {
 							p class="ui-cell-err" { (message) }

@@ -71,7 +71,7 @@ fn secret_slot(secret: Option<&str>) -> Markup {
 			@if let Some(secret) = secret {
 				div class="flex flex-col gap-3" {
 					(copy_row("New webhook secret", secret))
-					div class="ui-banner ui-banner-warn" role="status" { (icon("triangle-alert")) div class="ui-banner-body" { b { "Copy the secret now." } " It is shown only this once and can't be recovered." } }
+					div class="cn-notice cn-notice-warning" role="status" { (icon("triangle-alert")) div class="cn-notice-text" { b { "Copy the secret now." } " It is shown only this once and can't be recovered." } }
 				}
 			}
 		}
@@ -166,7 +166,7 @@ async fn webhooks_page(
 								li { "Send the secret in an " code class="font-mono" { "X-Webhook-Secret" } " header." }
 							}
 						}
-						p class="ui-hint" { "The secret was shown once, when the application was created. It can't be shown again, but you can replace it." }
+						p class="cn-help" { "The secret was shown once, when the application was created. It can't be shown again, but you can replace it." }
 						(secret_slot(None))
 						div {
 							(dialog_open_button(

@@ -172,7 +172,7 @@ fn tile() -> Markup {
 fn provider_card(ctx: &TeamCtx, p: &ProviderView, can_test: bool, can_delete: bool) -> Markup {
 	let now = OffsetDateTime::now_utc();
 	html! {
-		li class="ui-card ui-gp" {
+		li class="cn-card cn-card-flush ui-gp" {
 			div class="ui-gp-head" {
 				(tile())
 				div class="ui-row-main" {
@@ -201,7 +201,7 @@ fn service_name(kind: Kind) -> &'static str {
 /// A kind nothing is connected to yet, with the button that connects it.
 fn connect_card(kind: Kind, dialog: &str, sub: &str) -> Markup {
 	html! {
-		li class="ui-card ui-gp" {
+		li class="cn-card cn-card-flush ui-gp" {
 			div class="ui-gp-head" {
 				(tile())
 				div class="ui-row-main" {
@@ -229,7 +229,7 @@ const KINDS: [(Kind, &str, &str); 4] = [
 /// A repository by its address needs no provider: it is a choice when creating an application.
 fn any_url_card(ctx: &TeamCtx) -> Markup {
 	html! {
-		li class="ui-card ui-gp" {
+		li class="cn-card cn-card-flush ui-gp" {
 			div class="ui-gp-head" {
 				(tile())
 				div class="ui-row-main" {
@@ -296,9 +296,9 @@ fn repositories(ctx: &TeamCtx, providers: &[ProviderView]) -> Markup {
 		.collect();
 	html! {
 		@if !rows.is_empty() {
-			section class="ui-card" aria-labelledby="repos-title" {
-				div class="ui-card-h" { h2 id="repos-title" class="ui-card-title" { "Repositories in use" } }
-				div class="ui-card-b" {
+			section class="cn-card cn-card-flush" aria-labelledby="repos-title" {
+				div class="cn-card-head" { h2 id="repos-title" class="cn-card-title" { "Repositories in use" } }
+				div class="cn-card-body" {
 					(table("repo-list", "Repositories in use", &["Repository", "Provider", "Apps"], &rows))
 				}
 			}

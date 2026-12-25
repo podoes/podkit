@@ -603,7 +603,7 @@ fn saved_slot(ctx: &TeamCtx, base: &str, saved: bool) -> Markup {
 fn switch_row(id: &str, signal: &str, title: &str, help: Option<&str>, disabled: bool) -> Markup {
 	html! {
 		div class="ui-check-row" {
-			input id=(id) type="checkbox" switch role="switch" class="ui-switch" "data-bind"=(signal) disabled[disabled];
+			input id=(id) type="checkbox" switch role="switch" class="cn-switch" "data-bind"=(signal) disabled[disabled];
 			div class="min-w-0" {
 				label for=(id) class="ui-check-title" { (title) }
 				@if let Some(help) = help { small { (help) } }
@@ -619,7 +619,7 @@ fn choice_card(signal: &str, value: &str, checked: bool, title: &str, help: &str
 		label class="ui-choice" {
 			input type="radio" name=(signal) value=(value) "data-bind"=(signal) checked[checked];
 			span class="font-medium" { (title) }
-			span class="ui-hint" { (help) }
+			span class="cn-help" { (help) }
 		}
 	}
 }
@@ -628,9 +628,9 @@ fn choice_card(signal: &str, value: &str, checked: bool, title: &str, help: &str
 fn refusals(title: &str, why: &[String]) -> Markup {
 	html! {
 		@if !why.is_empty() {
-			div class="ui-banner ui-banner-warn" role="status" {
+			div class="cn-notice cn-notice-warning" role="status" {
 				(icon("triangle-alert"))
-				div class="ui-banner-body" {
+				div class="cn-notice-text" {
 					b { (title) }
 					ul class="m-0 list-disc pl-5" {
 						@for reason in why { li { (reason) } }

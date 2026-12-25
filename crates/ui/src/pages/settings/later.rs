@@ -52,8 +52,8 @@ async fn policies(ctx: TeamCtx) -> Markup {
 		(later_notice("Policies are rules every project in the team follows. None of these is enforced yet: nothing you do is blocked by them.", None))
 		(card(&html! {
 			(card_heading("Planned rules", None))
-			div class="ui-table-wrap" {
-				table class="ui-table" {
+			div class="cn-table cn-table-stacked" {
+				table {
 					caption class="ui-visually-hidden" { "Planned rules, none of them enforced" }
 					thead { tr { th scope="col" { "Rule" } th scope="col" { "State" } } }
 					tbody {
@@ -81,7 +81,7 @@ async fn policies(ctx: TeamCtx) -> Markup {
 					},
 					None,
 				))
-				p class="ui-hint" {
+				p class="cn-help" {
 					"A rule set by the podkit administrator will say so, and a team cannot loosen it."
 				}
 			}))

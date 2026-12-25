@@ -6,28 +6,28 @@
 <p class="ui-lede">Every change made in this team: who made it, from where, and what changed. Secrets are never recorded, only that they changed.</p>
 </div>
 <div class="ui-page-actions">
-<a href="/teams/1/settings/audit/export?" download class="ui-button ui-button-outline">
+<a href="/teams/1/settings/audit/export?" download class="cn-button cn-button-secondary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
 <use href="/static/icons.svg?v=HASH#download">
 </use>
 </svg>Export CSV</a>
 </div>
 </header>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Events</h2>
+<h2 class="cn-card-title">Events</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form method="get" action="/teams/1/settings/audit" class="ui-audit-filters">
-<label class="ui-label">Person<select class="ui-field ui-select" name="actor">
+<label class="cn-field cn-label">Person<select class="cn-input" name="actor">
 <option value="" selected>Anyone</option>
 <option value="1">alice</option>
 <option value="3">vera</option>
 </select>
 </label>
-<label class="ui-label">Through<select class="ui-field ui-select" name="kind">
+<label class="cn-field cn-label">Through<select class="cn-input" name="kind">
 <option value="" selected>Anything</option>
 <option value="user">A person signed in</option>
 <option value="token">An API token</option>
@@ -35,26 +35,26 @@
 <option value="system">podkit itself</option>
 </select>
 </label>
-<label class="ui-label">Action<select class="ui-field ui-select" name="action">
+<label class="cn-field cn-label">Action<select class="cn-input" name="action">
 <option value="" selected>Any action</option>
 <option value="application.create">application.create</option>
 <option value="session.login">session.login</option>
 </select>
 </label>
-<label class="ui-label">Resource<input class="ui-field" type="text" name="target" value="" maxlength="40" placeholder="application, server…" autocomplete="off">
+<label class="cn-field cn-label">Resource<input class="cn-input" type="text" name="target" value="" maxlength="40" placeholder="application, server…" autocomplete="off">
 </label>
-<label class="ui-label">From<input class="ui-field" type="date" name="since" value="">
+<label class="cn-field cn-label">From<input class="cn-input" type="date" name="since" value="">
 </label>
-<label class="ui-label">To<input class="ui-field" type="date" name="until" value="">
+<label class="cn-field cn-label">To<input class="cn-input" type="date" name="until" value="">
 </label>
 <div class="ui-audit-filters-act">
-<button type="submit" class="ui-button ui-button-default">Filter</button>
-<a href="/teams/1/settings/audit" class="ui-button ui-button-ghost">Clear</a>
+<button type="submit" class="cn-button cn-button-primary">Filter</button>
+<a href="/teams/1/settings/audit" class="cn-button cn-button-ghost">Clear</a>
 </div>
 </form>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="audit-events-caption" id="audit-events">
-<table class="ui-table">
-<caption id="audit-events-caption" class="ui-visually-hidden">Audit events</caption>
+<div data-ui="table" id="audit-events" role="region" aria-label="Audit events" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Audit events</caption>
 <thead>
 <tr>
 <th scope="col">When</th>
@@ -150,28 +150,40 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Retention</h2>
-<p class="ui-card-sub">How long events are kept. Older ones are deleted by the daily cleanup.</p>
+<h2 class="cn-card-title">Retention</h2>
+<p class="cn-card-text">How long events are kept. Older ones are deleted by the daily cleanup.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form class="flex flex-col gap-4" data-signals="{days: 365, _error: ''}" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/audit')">
-<label class="ui-label">Keep events for (days)<input class="ui-field max-w-xs" type="number" inputmode="numeric" required min="1" max="3650" data-bind:days>
+<label class="cn-field cn-label">Keep events for (days)<input class="cn-input max-w-xs" type="number" inputmode="numeric" required min="1" max="3650" data-bind:days>
 </label>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {days: $days})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($days !== $_initial.days)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$days !== $_initial.days].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$days]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$days = $_initial.days; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$days] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
@@ -186,17 +198,17 @@
 <h1 id="nf-t">You don’t have access to this</h1>
 <p class="ui-lede ui-nf-path">You don't have permission to do that.</p>
 <div class="ui-page-actions">
-<a class="ui-button ui-button-default" href="/teams/1/projects">
+<a class="cn-button cn-button-primary" href="/teams/1/projects">
 <span>Go to projects</span>
 </a>
-<button type="button" class="ui-button ui-button-outline" data-on:click="history.back()">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="history.back()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="arrow-left">
 <use href="/static/icons.svg?v=HASH#arrow-left">
 </use>
 </svg>
 <span>Go back</span>
 </button>
-<button type="button" class="ui-button ui-button-outline" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>
@@ -216,27 +228,27 @@
 <p class="ui-lede">Every change made in this team: who made it, from where, and what changed. Secrets are never recorded, only that they changed.</p>
 </div>
 <div class="ui-page-actions">
-<a href="/teams/4/settings/audit/export?" download class="ui-button ui-button-outline">
+<a href="/teams/4/settings/audit/export?" download class="cn-button cn-button-secondary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
 <use href="/static/icons.svg?v=HASH#download">
 </use>
 </svg>Export CSV</a>
 </div>
 </header>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Events</h2>
+<h2 class="cn-card-title">Events</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form method="get" action="/teams/4/settings/audit" class="ui-audit-filters">
-<label class="ui-label">Person<select class="ui-field ui-select" name="actor">
+<label class="cn-field cn-label">Person<select class="cn-input" name="actor">
 <option value="" selected>Anyone</option>
 <option value="1">alice</option>
 </select>
 </label>
-<label class="ui-label">Through<select class="ui-field ui-select" name="kind">
+<label class="cn-field cn-label">Through<select class="cn-input" name="kind">
 <option value="" selected>Anything</option>
 <option value="user">A person signed in</option>
 <option value="token">An API token</option>
@@ -244,25 +256,25 @@
 <option value="system">podkit itself</option>
 </select>
 </label>
-<label class="ui-label">Action<select class="ui-field ui-select" name="action">
+<label class="cn-field cn-label">Action<select class="cn-input" name="action">
 <option value="" selected>Any action</option>
 <option value="session.login">session.login</option>
 </select>
 </label>
-<label class="ui-label">Resource<input class="ui-field" type="text" name="target" value="" maxlength="40" placeholder="application, server…" autocomplete="off">
+<label class="cn-field cn-label">Resource<input class="cn-input" type="text" name="target" value="" maxlength="40" placeholder="application, server…" autocomplete="off">
 </label>
-<label class="ui-label">From<input class="ui-field" type="date" name="since" value="">
+<label class="cn-field cn-label">From<input class="cn-input" type="date" name="since" value="">
 </label>
-<label class="ui-label">To<input class="ui-field" type="date" name="until" value="">
+<label class="cn-field cn-label">To<input class="cn-input" type="date" name="until" value="">
 </label>
 <div class="ui-audit-filters-act">
-<button type="submit" class="ui-button ui-button-default">Filter</button>
-<a href="/teams/4/settings/audit" class="ui-button ui-button-ghost">Clear</a>
+<button type="submit" class="cn-button cn-button-primary">Filter</button>
+<a href="/teams/4/settings/audit" class="cn-button cn-button-ghost">Clear</a>
 </div>
 </form>
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="audit-events-caption" id="audit-events">
-<table class="ui-table">
-<caption id="audit-events-caption" class="ui-visually-hidden">Audit events</caption>
+<div data-ui="table" id="audit-events" role="region" aria-label="Audit events" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Audit events</caption>
 <thead>
 <tr>
 <th scope="col">When</th>
@@ -311,28 +323,40 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Retention</h2>
-<p class="ui-card-sub">How long events are kept. Older ones are deleted by the daily cleanup.</p>
+<h2 class="cn-card-title">Retention</h2>
+<p class="cn-card-text">How long events are kept. Older ones are deleted by the daily cleanup.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form class="flex flex-col gap-4" data-signals="{days: 365, _error: ''}" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/audit')">
-<label class="ui-label">Keep events for (days)<input class="ui-field max-w-xs" type="number" inputmode="numeric" required min="1" max="3650" data-bind:days>
+<label class="cn-field cn-label">Keep events for (days)<input class="cn-input max-w-xs" type="number" inputmode="numeric" required min="1" max="3650" data-bind:days>
 </label>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {days: $days})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($days !== $_initial.days)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$days !== $_initial.days].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$days]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$days = $_initial.days; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$days] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>

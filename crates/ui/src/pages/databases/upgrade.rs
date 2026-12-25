@@ -86,7 +86,7 @@ fn not_run() -> Markup {
 					span class="ui-check-state" { "Not run" }
 					span {
 						b { (title) }
-						span class="ui-hint" { (what) }
+						span class="cn-help" { (what) }
 					}
 				}
 			}
@@ -127,13 +127,13 @@ fn findings(base: &str, report: &Report, consumers: &[String]) -> Markup {
 						}
 						span {
 							b { (f.title) }
-							span class="ui-hint" { (f.detail) }
+							span class="cn-help" { (f.detail) }
 						}
 					}
 				}
 			}
 			@if !consumers.is_empty() {
-				p class="ui-hint" { "Applications that connect: " (consumers.join(", ")) "." }
+				p class="cn-help" { "Applications that connect: " (consumers.join(", ")) "." }
 			}
 			@if warned && !blocked {
 				label class="flex items-center gap-2 text-sm" {
@@ -172,7 +172,7 @@ fn last_upgrade(ctx: &TeamCtx, database: &Database, base: &str, last: Option<&Up
 					}
 					@if let (Some(version), Some(until)) = (u.kept_version(), u.kept_until) {
 						@if !u.phase.open() && until > time::OffsetDateTime::now_utc() {
-							p class="ui-hint" { "The PostgreSQL " (version) " data is kept until " (fmt::utc(until)) "." }
+							p class="cn-help" { "The PostgreSQL " (version) " data is kept until " (fmt::utc(until)) "." }
 						}
 					}
 					div class="flex flex-wrap gap-3" {
@@ -259,12 +259,12 @@ fn content(ctx: &TeamCtx, database: &Database, base: &str, last: Option<&Upgrade
 				(card_content(&html! {
 					div class="ui-upgrade-path" {
 						div {
-							span class="ui-hint" { "From" }
+							span class="cn-help" { "From" }
 							b { "PostgreSQL " (open.map_or(database.version.as_str(), |u| u.from_version.as_str())) }
 						}
 						(icon("chevron-right"))
 						div {
-							span class="ui-hint" { "To" }
+							span class="cn-help" { "To" }
 							b {
 								@if let Some(to) = to { "PostgreSQL " (to) } @else { "No newer version yet" }
 							}

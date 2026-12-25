@@ -36,35 +36,33 @@ pub enum Size {
 	Icon,
 }
 
-// The skin of every variant and size is in `components.css` (`ui-button-*`).
-const DEFAULT: &str = "ui-button ui-button-default";
-const SECONDARY: &str = "ui-button ui-button-secondary";
-const OUTLINE: &str = "ui-button ui-button-outline";
-const GHOST: &str = "ui-button ui-button-ghost";
-const DESTRUCTIVE: &str = "ui-button ui-button-danger-solid";
-const LINK: &str = "ui-button ui-button-link";
+// The classes are chadcn's `button`; `ui-button-link` is podkit's own.
+const DEFAULT: &str = "cn-button cn-button-primary";
+const SECONDARY: &str = "cn-button cn-button-secondary";
+const GHOST: &str = "cn-button cn-button-ghost";
+const DESTRUCTIVE: &str = "cn-button cn-button-danger-solid";
+const LINK: &str = "cn-button cn-button-ghost ui-button-link";
 
-const SM: &str = "ui-button-sm";
+const SM: &str = "cn-button-sm";
 const MD: &str = "";
-const LG: &str = "ui-button-lg";
-const ICON: &str = "ui-button-icon";
+const LG: &str = "cn-button-lg";
+const ICON: &str = "cn-button-square";
 
 /// The main action on a page.
-pub const BUTTON: &str = "ui-button ui-button-default";
+pub const BUTTON: &str = "cn-button cn-button-primary";
 
 /// A secondary action, drawn as a bordered button.
-pub const BUTTON_OUTLINE: &str = "ui-button ui-button-outline";
+pub const BUTTON_OUTLINE: &str = "cn-button cn-button-secondary";
 
 /// A destructive action drawn as a bordered button in the error color: quieter than
 /// `Variant::Destructive`, for a delete next to other actions in a row or card.
-pub const BUTTON_DANGER: &str = "ui-button ui-button-danger";
+pub const BUTTON_DANGER: &str = "cn-button cn-button-danger";
 
 /// The class list of a button, for markup that adds its own attributes.
 pub fn button_class(variant: Variant, size: Size) -> String {
 	let variant = match variant {
 		Variant::Default => DEFAULT,
-		Variant::Secondary => SECONDARY,
-		Variant::Outline => OUTLINE,
+		Variant::Secondary | Variant::Outline => SECONDARY,
 		Variant::Ghost => GHOST,
 		Variant::Destructive => DESTRUCTIVE,
 		Variant::Link => LINK,
@@ -121,15 +119,16 @@ mod tests {
 		];
 		let classes: Vec<String> = all.iter().map(|v| button_class(*v, Size::Md)).collect();
 		for (i, a) in classes.iter().enumerate() {
-			assert!(a.starts_with("ui-button "), "{a}");
+			assert!(a.starts_with("cn-button "), "{a}");
 			for b in &classes[i + 1..] {
-				assert_ne!(a, b);
+				// `Outline` is another name for `Secondary`.
+				assert_eq!(a == b, all[i] == Variant::Secondary && b == &classes[2]);
 			}
 		}
-		assert!(button_class(Variant::Default, Size::Icon).contains("ui-button-icon"));
-		assert!(button_class(Variant::Default, Size::Sm).contains("ui-button-sm"));
-		assert!(button_class(Variant::Default, Size::Lg).contains("ui-button-lg"));
-		assert!(button_class(Variant::Destructive, Size::Md).contains("ui-button-danger-solid"));
+		assert!(button_class(Variant::Default, Size::Icon).contains("cn-button-square"));
+		assert!(button_class(Variant::Default, Size::Sm).contains("cn-button-sm"));
+		assert!(button_class(Variant::Default, Size::Lg).contains("cn-button-lg"));
+		assert!(button_class(Variant::Destructive, Size::Md).contains("cn-button-danger-solid"));
 	}
 
 	#[test]
@@ -163,7 +162,7 @@ mod tests {
 	#[test]
 	fn the_legacy_constants_are_buttons_too() {
 		for c in [BUTTON, BUTTON_OUTLINE, BUTTON_DANGER] {
-			assert!(c.starts_with("ui-button "), "{c}");
+			assert!(c.starts_with("cn-button "), "{c}");
 		}
 	}
 }

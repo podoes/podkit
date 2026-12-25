@@ -153,7 +153,7 @@ fn port_field(base: &str) -> Markup {
 				autocomplete="off" "data-bind:container_port";
 			span class=(super::form::HELP) { "The port the application listens on inside its container." }
 		}
-		p class="ui-hint" {
+		p class="cn-help" {
 			"Memory, processor and the health check are on " a class="ui-link" href=(format!("{base}/advanced")) { "Advanced" } "."
 		}
 	}

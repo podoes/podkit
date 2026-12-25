@@ -14,7 +14,7 @@ use serde_json::json;
 use super::form::HELP;
 use super::{AppPath, app_url, refusals, saved_slot};
 use crate::components::{
-	INPUT, LABEL, SELECT, card, card_content, card_section, save_bar_in, save_bar_saved_in,
+	INPUT, LABEL, SELECT, card, card_content, card_section, save_bar_in, save_bar_saved,
 };
 use crate::extract::TeamCtx;
 use crate::sse::js_string;
@@ -76,7 +76,7 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 				@if can_update {
 					// The switch writes the idle time: empty keeps the application awake.
 					div class="ui-check-row" {
-						input id="sleep-on" type="checkbox" switch role="switch" class="ui-switch"
+						input id="sleep-on" type="checkbox" switch role="switch" class="cn-switch"
 							"data-effect"="el.checked = $sl_idle !== ''" "data-on:change"="$sl_idle = el.checked ? '3600' : ''";
 						div class="min-w-0" {
 							label for="sleep-on" class="ui-check-title" { "Sleep when idle" }
@@ -84,7 +84,7 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 						}
 					}
 					(idle_field(view.settings.sleep_after_s))
-					p class="ui-hint" { "The first request after sleeping waits for the application to start." }
+					p class="cn-help" { "The first request after sleeping waits for the application to start." }
 					details class="ui-disclosure" {
 						summary { "How long a request waits" }
 						label class={ (LABEL) " pt-4" } {
@@ -177,7 +177,7 @@ async fn set(
 	match result {
 		Ok(_) => sse::patch(&saved_slot(&ctx, &app_url(ctx.team.id, project, app), true))
 			.and(sse::signals(&json!({ "_sleep_error": "" })))
-			.and(save_bar_saved_in("sleep"))
+			.and(save_bar_saved())
 			.and(sse::toast("Settings saved"))
 			.into_response(),
 		Err(e) => sse::signals(&json!({ "_sleep_error": error::message(&e) })).into_response(),

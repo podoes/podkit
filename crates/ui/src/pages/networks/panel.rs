@@ -202,9 +202,9 @@ fn attach_dialog(base: &str, view: &ResourceNetworks) -> Markup {
 		&html! {
 			form id="network-attach-form" class="flex flex-col gap-4" "data-on:submit"=(submit) {
 				span hidden "data-effect"=(close) {}
-				div class="ui-field-group" {
+				div class="cn-field" {
 					label for="attach-network" class=(LABEL) { "Network" }
-					div class="ui-select-wrap" {
+					div class="cn-select" {
 						select id="attach-network" class=(SELECT) required autofocus "data-bind:net_id" {
 							button { selectedcontent {} }
 							option value="" { "Choose a network" }
@@ -215,7 +215,7 @@ fn attach_dialog(base: &str, view: &ResourceNetworks) -> Markup {
 						(icon("chevron-down"))
 					}
 				}
-				div class="ui-field-group" {
+				div class="cn-field" {
 					label for="attach-aliases" class=(LABEL) { "Names on this network" }
 					input id="attach-aliases" class=(INPUT) type="text" autocomplete="off" spellcheck="false"
 						placeholder="api, backend" "data-bind:net_aliases";

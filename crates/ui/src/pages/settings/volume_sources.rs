@@ -144,7 +144,7 @@ fn add_form(team: TeamId, servers: &[(ServerId, String)]) -> Markup {
 					}
 				}
 				div class="ui-check-row" {
-					input id="volume-source-relabel" type="checkbox" class="ui-checkbox" "data-bind:vs_relabel";
+					input id="volume-source-relabel" type="checkbox" class="cn-checkbox" "data-bind:vs_relabel";
 					label for="volume-source-relabel" class="ui-check-title" { "Relabel for SELinux, shared between containers" }
 				}
 				(form_error())

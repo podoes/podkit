@@ -257,7 +257,7 @@ fn secrets_box(ctx: &TeamCtx, base: &str, status: &drift::Status) -> Markup {
 					}
 					@if can_deploy {
 						div class="ui-check-row" {
-							input id="secrets-redeploy" type="checkbox" switch role="switch" class="ui-switch"
+							input id="secrets-redeploy" type="checkbox" switch role="switch" class="cn-switch"
 								checked[status.redeploy] "data-on:change"=(auto);
 							label for="secrets-redeploy" { "Redeploy when a referenced secret changes" }
 						}
@@ -550,7 +550,7 @@ async fn env_page(
 				(link_button(Variant::Outline, Size::Md, &shared, &html! { (icon("layers")) "Shared variables" }))
 				// Values are write-only in this version, so there is nothing to reveal yet.
 				label class="ui-env-reveal" {
-					input type="checkbox" class="ui-checkbox" disabled;
+					input type="checkbox" class="cn-checkbox" disabled;
 					"Reveal values " (soon_tag())
 				}
 			}

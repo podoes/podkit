@@ -148,9 +148,9 @@ fn own_server(page: Option<&str>) -> Markup {
 			label class="ui-switch-line" {
 				span class="flex flex-col gap-1" {
 					"Run an MCP server for this app"
-					span class="ui-hint font-normal" { "Lets an AI client call this application's tools, with a token you hand out." }
+					span class="cn-help font-normal" { "Lets an AI client call this application's tools, with a token you hand out." }
 				}
-				input type="checkbox" switch role="switch" class="ui-switch";
+				input type="checkbox" switch role="switch" class="cn-switch";
 			}
 		})))
 	})

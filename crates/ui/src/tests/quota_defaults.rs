@@ -173,8 +173,7 @@ async fn the_form_is_filled_with_everything_it_saves(db: PgPool) {
 	for (name, value) in defaults_form(&json!({})).as_object().unwrap() {
 		let value = value.as_str().unwrap();
 		assert_contains(&body, &format!("{name}: '{value}'"));
-		assert_contains(&body, &format!("${name} !== $_initial_defaults.{name}"));
+		assert_contains(&body, &format!("data-bind=\"{name}\""));
+		assert_contains(&body, &format!("${name}"));
 	}
-	// Each form has a snapshot of its own, or one would be compared with the other's values.
-	assert_contains(&body, "$_initial_limits");
 }

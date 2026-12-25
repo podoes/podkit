@@ -300,7 +300,7 @@ fn mounted_by(ctx: &TeamCtx, project: &Project, base: &str, detail: &Detail) -> 
 				(table("volume-mounts", "Applications that mount this volume", &["App", "Mount path", "Access", ""], &rows))
 			}
 			@if detail.summary.volume.kind == VolumeKind::Data && rows.len() > 1 {
-				p class="ui-hint" { "Several applications writing one volume can corrupt its data: mount it read only where an application only reads." }
+				p class="cn-help" { "Several applications writing one volume can corrupt its data: mount it read only where an application only reads." }
 			}
 			(form_error())
 		}))
@@ -401,7 +401,7 @@ async fn attach_dialog(
 					input class={ (INPUT) " font-mono" } type="text" required autocomplete="off" spellcheck="false" "data-bind:attach_path";
 				}
 				div class="ui-check-row" {
-					input id="attach-volume-ro" type="checkbox" class="ui-checkbox" "data-bind:attach_ro";
+					input id="attach-volume-ro" type="checkbox" class="cn-checkbox" "data-bind:attach_ro";
 					label for="attach-volume-ro" class="ui-check-title" { "Read only" }
 				}
 				p class="text-sm text-muted-foreground" {

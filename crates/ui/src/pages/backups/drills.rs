@@ -151,7 +151,7 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 					"data-indicator:_drilling" "data-attr:disabled"={ "$_drilling || " (active) } {
 					(icon("rotate-ccw")) "Run drill now"
 				},
-				Err(why) => p class="ui-hint ui-card-why" { (why) "." },
+				Err(why) => p class="cn-help ui-card-why" { (why) "." },
 			}
 		}
 	};

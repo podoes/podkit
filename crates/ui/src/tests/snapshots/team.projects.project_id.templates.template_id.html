@@ -19,7 +19,7 @@
 </div>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="tpl-deploy" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('tpl-deploy').showModal()">
+<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="tpl-deploy" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('tpl-deploy').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
@@ -27,38 +27,38 @@
 </div>
 </div>
 <div class="flex flex-wrap items-center gap-2">
-<a class="ui-button ui-button-outline ui-button-sm" href="https://answer.apache.org/" target="_blank" rel="noopener noreferrer">Website<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<a class="cn-button cn-button-secondary cn-button-sm" href="https://answer.apache.org/" target="_blank" rel="noopener noreferrer">Website<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
 <use href="/static/icons.svg?v=HASH#external-link">
 </use>
 </svg>
 </a>
-<a class="ui-button ui-button-outline ui-button-sm" href="https://answer.apache.org/docs" target="_blank" rel="noopener noreferrer">Documentation<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<a class="cn-button cn-button-secondary cn-button-sm" href="https://answer.apache.org/docs" target="_blank" rel="noopener noreferrer">Documentation<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
 <use href="/static/icons.svg?v=HASH#external-link">
 </use>
 </svg>
 </a>
-<a class="ui-button ui-button-outline ui-button-sm" href="https://github.com/apache/answer" target="_blank" rel="noopener noreferrer">Source<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<a class="cn-button cn-button-secondary cn-button-sm" href="https://github.com/apache/answer" target="_blank" rel="noopener noreferrer">Source<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
 <use href="/static/icons.svg?v=HASH#external-link">
 </use>
 </svg>
 </a>
 </div>
 <p class="text-sm text-muted-foreground">Adapted from the Dokploy community templates. </p>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Variables</h2>
-<p class="ui-card-sub">What you can set when you deploy. The rest podkit makes for you.</p>
+<h2 class="cn-card-title">Variables</h2>
+<p class="cn-card-text">What you can set when you deploy. The rest podkit makes for you.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <h3 class="text-xs font-medium text-muted-foreground">You choose</h3>
 <ul class="mb-2 flex flex-col">
 <li class="flex flex-col gap-1 py-3" data-variable="main_domain" data-kind="domain">
 <div class="flex flex-wrap items-center gap-2">
 <span class="text-sm font-medium">main_domain</span>
 <span class="font-mono text-xs text-muted-foreground">main_domain</span>
-<span class="ui-tag ui-tag-neutral">optional</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">optional</span>
 </div>
 <p class="text-sm text-muted-foreground">Hostname; a free one is made when left empty</p>
 </li>
@@ -69,24 +69,24 @@
 <div class="flex flex-wrap items-center gap-2">
 <span class="text-sm font-medium">service_hash</span>
 <span class="font-mono text-xs text-muted-foreground">service_hash</span>
-<span class="ui-tag ui-tag-neutral">generated</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">generated</span>
 </div>
 <p class="text-sm text-muted-foreground">Made when you deploy and stored encrypted. It is never shown.</p>
 </li>
 </ul>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Services</h2>
-<p class="ui-card-sub">What runs when you deploy it. Images come from public registries.</p>
+<h2 class="cn-card-title">Services</h2>
+<p class="cn-card-text">What runs when you deploy it. Images come from public registries.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="tpl-services-caption" id="tpl-services">
-<table class="ui-table">
-<caption id="tpl-services-caption" class="ui-visually-hidden">Services of this template</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="tpl-services" role="region" aria-label="Services of this template" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Services of this template</caption>
 <thead>
 <tr>
 <th scope="col">Service</th>
@@ -121,13 +121,13 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Requirements</h2>
+<h2 class="cn-card-title">Requirements</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ul class="flex flex-col gap-2 text-sm">
 <li class="flex items-start gap-2">
 <span class="mt-0.5 text-muted-foreground">
@@ -168,12 +168,12 @@
 </ul>
 </div>
 </div>
-<dialog id="tpl-deploy" class="ui-dialog ui-dialog-wide" closedby="any" aria-labelledby="tpl-deploy-title" aria-describedby="tpl-deploy-description" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;environment&quot;:&quot;1&quot;,&quot;name&quot;:&quot;Answer&quot;,&quot;project&quot;:&quot;1&quot;,&quot;registry_id&quot;:&quot;&quot;,&quot;server&quot;:&quot;1&quot;,&quot;v0&quot;:&quot;&quot;}">
+<dialog id="tpl-deploy" class="cn-dialog ui-dialog-wide" closedby="any" aria-labelledby="tpl-deploy-title" aria-describedby="tpl-deploy-description" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;environment&quot;:&quot;1&quot;,&quot;name&quot;:&quot;Answer&quot;,&quot;project&quot;:&quot;1&quot;,&quot;registry_id&quot;:&quot;&quot;,&quot;server&quot;:&quot;1&quot;,&quot;v0&quot;:&quot;&quot;}">
 <div id="tpl-deploy-panel" class="ui-dlg-panel">
-<div class="ui-dialog-head">
+<div class="cn-dialog-head">
 <div>
-<h2 id="tpl-deploy-title" class="ui-dialog-title">Deploy Answer</h2>
-<p id="tpl-deploy-description" class="ui-dialog-desc">It runs as a stack of 2 services on the server you pick.</p>
+<h2 id="tpl-deploy-title" class="cn-dialog-title">Deploy Answer</h2>
+<p id="tpl-deploy-description" class="cn-dialog-text">It runs as a stack of 2 services on the server you pick.</p>
 </div>
 <form method="dialog">
 <button class="ui-icon-btn" aria-label="Close">
@@ -184,9 +184,9 @@
 </button>
 </form>
 </div>
-<form id="tpl-deploy-form" class="ui-dialog-body" data-on:submit="evt.preventDefault(); @post('/teams/1/templates/answer/deploy')">
+<form id="tpl-deploy-form" class="cn-dialog-body" data-on:submit="evt.preventDefault(); @post('/teams/1/templates/answer/deploy')">
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-<label class="ui-label">Project<select class="ui-field ui-select" required autofocus data-bind:project data-on:change="@get('/teams/1/templates/answer/environments')">
+<label class="cn-field cn-label">Project<select class="cn-input" required autofocus data-bind:project data-on:change="@get('/teams/1/templates/answer/environments')">
 <button>
 <selectedcontent>
 </selectedcontent>
@@ -195,7 +195,7 @@
 <option value="1" selected>Shop</option>
 </select>
 </label>
-<label id="tpl-env-field" class="ui-label">Environment<select class="ui-field ui-select" required data-bind:environment>
+<label id="tpl-env-field" class="cn-field cn-label">Environment<select class="cn-input" required data-bind:environment>
 <button>
 <selectedcontent>
 </selectedcontent>
@@ -204,7 +204,7 @@
 <option value="3">Staging</option>
 </select>
 </label>
-<label class="ui-label">Server<select class="ui-field ui-select" required data-bind:server>
+<label class="cn-field cn-label">Server<select class="cn-input" required data-bind:server>
 <button>
 <selectedcontent>
 </selectedcontent>
@@ -212,7 +212,7 @@
 <option value="1">local</option>
 </select>
 </label>
-<label class="ui-label">Registry<select class="ui-field ui-select" data-bind:registry_id>
+<label class="cn-field cn-label">Registry<select class="cn-input" data-bind:registry_id>
 <button>
 <selectedcontent>
 </selectedcontent>
@@ -222,25 +222,25 @@
 </select>
 <span class="text-xs font-normal text-muted-foreground">The login used to pull private images. <a class="underline underline-offset-2" href="/teams/1/registries">Manage registries</a>.</span>
 </label>
-<label class="ui-label">Name<input class="ui-field" type="text" required maxlength="60" autocomplete="off" data-bind:name>
+<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" data-bind:name>
 </label>
 </div>
 <fieldset>
 <legend>Variables</legend>
-<div class="ui-field-group">
-<label for="tpl-var-0" class="ui-label">main domain</label>
-<input id="tpl-var-0" class="ui-field" type="text" autocomplete="off" spellcheck="false" placeholder="Leave empty for a free hostname" aria-describedby="tpl-var-0-help" data-bind="v0">
-<p id="tpl-var-0-help" class="ui-hint">Hostname; a free one is made when left empty</p>
+<div class="cn-field">
+<label for="tpl-var-0" class="cn-field cn-label">main domain</label>
+<input id="tpl-var-0" class="cn-input" type="text" autocomplete="off" spellcheck="false" placeholder="Leave empty for a free hostname" aria-describedby="tpl-var-0-help" data-bind="v0">
+<p id="tpl-var-0-help" class="cn-help">Hostname; a free one is made when left empty</p>
 </div>
 </fieldset>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
-<div class="ui-dialog-foot">
+<div class="cn-dialog-foot">
 <form method="dialog">
-<button class="ui-button ui-button-outline">Cancel</button>
+<button class="cn-button cn-button-secondary">Cancel</button>
 </form>
-<button type="submit" form="tpl-deploy-form" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">
+<button type="submit" form="tpl-deploy-form" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
 <span data-show="!$_busy">Deploy</span>
 <span data-show="$_busy" style="display: none">Deploying</span>
 </button>
@@ -272,17 +272,17 @@
 </div>
 </div>
 <div class="flex flex-wrap items-center gap-2">
-<a class="ui-button ui-button-outline ui-button-sm" href="https://answer.apache.org/" target="_blank" rel="noopener noreferrer">Website<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<a class="cn-button cn-button-secondary cn-button-sm" href="https://answer.apache.org/" target="_blank" rel="noopener noreferrer">Website<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
 <use href="/static/icons.svg?v=HASH#external-link">
 </use>
 </svg>
 </a>
-<a class="ui-button ui-button-outline ui-button-sm" href="https://answer.apache.org/docs" target="_blank" rel="noopener noreferrer">Documentation<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<a class="cn-button cn-button-secondary cn-button-sm" href="https://answer.apache.org/docs" target="_blank" rel="noopener noreferrer">Documentation<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
 <use href="/static/icons.svg?v=HASH#external-link">
 </use>
 </svg>
 </a>
-<a class="ui-button ui-button-outline ui-button-sm" href="https://github.com/apache/answer" target="_blank" rel="noopener noreferrer">Source<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
+<a class="cn-button cn-button-secondary cn-button-sm" href="https://github.com/apache/answer" target="_blank" rel="noopener noreferrer">Source<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="external-link">
 <use href="/static/icons.svg?v=HASH#external-link">
 </use>
 </svg>
@@ -290,21 +290,21 @@
 </div>
 <p class="text-sm text-muted-foreground">Adapted from the Dokploy community templates. </p>
 <p class="text-sm text-muted-foreground">Your role in this team can look at templates but not deploy them.</p>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Variables</h2>
-<p class="ui-card-sub">What you can set when you deploy. The rest podkit makes for you.</p>
+<h2 class="cn-card-title">Variables</h2>
+<p class="cn-card-text">What you can set when you deploy. The rest podkit makes for you.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <h3 class="text-xs font-medium text-muted-foreground">You choose</h3>
 <ul class="mb-2 flex flex-col">
 <li class="flex flex-col gap-1 py-3" data-variable="main_domain" data-kind="domain">
 <div class="flex flex-wrap items-center gap-2">
 <span class="text-sm font-medium">main_domain</span>
 <span class="font-mono text-xs text-muted-foreground">main_domain</span>
-<span class="ui-tag ui-tag-neutral">optional</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">optional</span>
 </div>
 <p class="text-sm text-muted-foreground">Hostname; a free one is made when left empty</p>
 </li>
@@ -315,24 +315,24 @@
 <div class="flex flex-wrap items-center gap-2">
 <span class="text-sm font-medium">service_hash</span>
 <span class="font-mono text-xs text-muted-foreground">service_hash</span>
-<span class="ui-tag ui-tag-neutral">generated</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">generated</span>
 </div>
 <p class="text-sm text-muted-foreground">Made when you deploy and stored encrypted. It is never shown.</p>
 </li>
 </ul>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Services</h2>
-<p class="ui-card-sub">What runs when you deploy it. Images come from public registries.</p>
+<h2 class="cn-card-title">Services</h2>
+<p class="cn-card-text">What runs when you deploy it. Images come from public registries.</p>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="tpl-services-caption" id="tpl-services">
-<table class="ui-table">
-<caption id="tpl-services-caption" class="ui-visually-hidden">Services of this template</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="tpl-services" role="region" aria-label="Services of this template" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Services of this template</caption>
 <thead>
 <tr>
 <th scope="col">Service</th>
@@ -367,13 +367,13 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Requirements</h2>
+<h2 class="cn-card-title">Requirements</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <ul class="flex flex-col gap-2 text-sm">
 <li class="flex items-start gap-2">
 <span class="mt-0.5 text-muted-foreground">

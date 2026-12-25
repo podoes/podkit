@@ -171,8 +171,8 @@ fn list(ctx: &TeamCtx, base: &str, views: &[NetworkView], can_update: bool) -> M
 		})
 		.collect();
 	html! {
-		section id="network-list" class="ui-card" aria-labelledby="networks-title" {
-			div class="ui-card-h" { h2 id="networks-title" class="ui-card-title" { "Networks" } }
+		section id="network-list" class="cn-card cn-card-flush" aria-labelledby="networks-title" {
+			div class="cn-card-head" { h2 id="networks-title" class="cn-card-title" { "Networks" } }
 			@if views.is_empty() {
 				(empty_state(
 					"network",
@@ -181,7 +181,7 @@ fn list(ctx: &TeamCtx, base: &str, views: &[NetworkView], can_update: bool) -> M
 					None,
 				))
 			} @else {
-				div class="ui-card-b" {
+				div class="cn-card-body" {
 					(table("networks-table", "Networks on this server", &["Network", "Kind", "Outbound", "Used by", ""], &rows))
 				}
 			}
@@ -200,12 +200,12 @@ fn new_dialog(base: &str) -> Markup {
 		Some("Resources you attach to it reach each other by name, across environments."),
 		&html! {
 			form id="new-network-form" class="flex flex-col gap-4" "data-on:submit"=(create) {
-				div class="ui-field-group" {
+				div class="cn-field" {
 					label for="net-name" class=(LABEL) { "Name" }
 					input id="net-name" class=(INPUT) type="text" required maxlength="60" autocomplete="off" autofocus "data-bind:net_name";
 				}
 				div class="ui-check-row" {
-					input id="net-internal" type="checkbox" switch role="switch" class="ui-switch" "data-bind:net_internal";
+					input id="net-internal" type="checkbox" switch role="switch" class="cn-switch" "data-bind:net_internal";
 					div {
 						label for="net-internal" class="ui-check-title" { "No outbound access" }
 						small { "Containers on it can reach each other and nothing outside the server." }
@@ -233,7 +233,7 @@ fn import_dialog(base: &str, suggestions: &[String]) -> Markup {
 		Some("Use a Podman network that already exists on this server. podkit never removes it."),
 		&html! {
 			form id="import-network-form" class="flex flex-col gap-4" "data-on:submit"=(import) {
-				div class="ui-field-group" {
+				div class="cn-field" {
 					label for="import-name" class=(LABEL) { "Podman network name" }
 					input id="import-name" class=(INPUT) type="text" required autocomplete="off" spellcheck="false"
 						list=(SUGGESTIONS) autofocus "data-bind:import_name";

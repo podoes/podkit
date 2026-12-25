@@ -120,7 +120,7 @@ fn table_list(base: &str, tables: &[TableInfo], picked: Option<(&str, &str)>) ->
 					}
 					nav class="ui-data-tables" aria-label="Tables" {
 						@for schema in schemas {
-							p class="ui-hint font-mono" { (schema) }
+							p class="cn-help font-mono" { (schema) }
 							ul {
 								@for t in tables.iter().filter(|t| t.schema == schema) {
 									li data-name=(format!("{}.{}", t.schema, t.name).to_lowercase())
@@ -129,7 +129,7 @@ fn table_list(base: &str, tables: &[TableInfo], picked: Option<(&str, &str)>) ->
 											aria-current=[(picked == Some((t.schema.as_str(), t.name.as_str()))).then_some("page")] {
 											(icon("file-text"))
 											span { (t.name) }
-											@if let Some(rows) = t.rows { small class="ui-hint" { (count(rows)) } }
+											@if let Some(rows) = t.rows { small class="cn-help" { (count(rows)) } }
 										}
 									}
 								}
@@ -160,7 +160,7 @@ fn grid(
 	action: Option<&dyn Fn(usize) -> Markup>,
 ) -> Markup {
 	html! {
-		div class="ui-table-wrap ui-data-grid" tabindex="0" role="region" aria-label=(caption) {
+		div class="cn-table cn-table-stacked ui-data-grid" tabindex="0" role="region" aria-label=(caption) {
 			table class="ui-data-table" {
 				caption class="ui-visually-hidden" { (caption) }
 				thead {
@@ -229,7 +229,7 @@ impl Picked<'_> {
 			let cut = found.rows[i].iter().any(|c| c.cut);
 			html! {
 				@if cut {
-					span class="ui-hint" { "Too long to edit" }
+					span class="cn-help" { "Too long to edit" }
 				} @else {
 					a class=(button_class(Variant::Ghost, Size::Sm)) href=(self.here(Some(("edit", &i.to_string())))) {
 						"Edit" span class="ui-visually-hidden" { " row " (i + 1) }
@@ -243,9 +243,9 @@ impl Picked<'_> {
 			}
 		});
 		card(&html! {
-			div class="ui-card-h" {
+			div class="cn-card-head" {
 				div class="ui-data-title" {
-					h2 class="ui-card-title font-mono" { (self.schema) "." (self.table) }
+					h2 class="cn-card-title font-mono" { (self.schema) "." (self.table) }
 					@if let Some(n) = estimate { (badge(Tone::Neutral, &format!("about {} rows", count(n)))) }
 				}
 				@if let Some(add) = add { div class="ui-card-action" { (add) } }
@@ -264,16 +264,16 @@ impl Picked<'_> {
 					button type="submit" class=(BUTTON_OUTLINE) { "Filter" }
 				}
 				@if self.writes && !keyed {
-					p class="ui-hint" { "This table has no primary key, so its rows cannot be edited." }
+					p class="cn-help" { "This table has no primary key, so its rows cannot be edited." }
 				}
 				@if found.rows.is_empty() {
 					(empty_state("file-text", "No rows", None, None))
 				} @else {
 					(grid(&format!("Rows of {}.{}", self.schema, self.table), &columns, &found.rows, writes.then_some(&edit as &dyn Fn(usize) -> Markup)))
 				}
-				@if found.truncated { p class="ui-hint" { "This page was cut at 5 MB." } }
+				@if found.truncated { p class="cn-help" { "This page was cut at 5 MB." } }
 				div class="flex flex-wrap items-center justify-between gap-2" {
-					span class="ui-hint" { (found.rows.len()) " rows shown" }
+					span class="cn-help" { (found.rows.len()) " rows shown" }
 					div class="flex gap-2" {
 						(step(&found.previous, "Previous"))
 						(step(&found.next, "Next"))
@@ -358,7 +358,7 @@ fn field(
 			label class=(LABEL) for=(id) {
 				span {
 					(column.name) " "
-					small class="ui-hint" { (column.data_type) @if column.key.is_some() { ", primary key" } }
+					small class="cn-help" { (column.data_type) @if column.key.is_some() { ", primary key" } }
 				}
 			}
 			// The parser drops a newline right after the tag, so one is written for it to drop.
@@ -382,10 +382,10 @@ fn outcome(result: Result<&proto::data::DataResult, &str>) -> Markup {
 			@match result {
 				Ok(result) => {
 					@if result.rows.is_empty() {
-						p class="ui-hint" { "The statement returned no rows." }
+						p class="cn-help" { "The statement returned no rows." }
 					} @else {
 						(grid("Query result", &result.columns.iter().map(String::as_str).collect::<Vec<_>>(), &result.rows, None))
-						p class="ui-hint" {
+						p class="cn-help" {
 							(result.rows.len()) " rows"
 							@if result.truncated { ", cut at 1,000 rows or 5 MB" }
 						}
@@ -407,7 +407,7 @@ fn sql_box(base: &str, timeout_s: i32) -> Markup {
 				textarea class={ (TEXTAREA) " font-mono" } rows="5" aria-label="SQL query" placeholder="select 1;" spellcheck="false" data-bind="sql" {}
 				div class="flex flex-wrap items-center gap-3" {
 					button type="submit" class=(BUTTON) "data-attr:disabled"="$_querying" { (icon("play")) "Run" }
-					p class="ui-hint" {
+					p class="cn-help" {
 						"Read only: one statement, run by a login that cannot write, with a " (timeout_s)
 						" s timeout, 1,000 rows at most. Use the console for writes."
 					}

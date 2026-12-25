@@ -9,72 +9,84 @@
 <div class="flex flex-col gap-6">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;ts_key&quot;:&quot;&quot;,&quot;ts_login_server&quot;:&quot;&quot;,&quot;ts_tags&quot;:&quot;&quot;}">
 <form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/tailscale')">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Tailscale auth key</h2>
-<p class="ui-card-sub">Used to start the sidecar of each application you put on the tailnet. It is stored encrypted, sent only to the sidecar, and can't be read back.</p>
+<h2 class="cn-card-title">Tailscale auth key</h2>
+<p class="cn-card-text">Used to start the sidecar of each application you put on the tailnet. It is stored encrypted, sent only to the sidecar, and can't be read back.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="flex items-center gap-3 text-sm">
-<span class="ui-tag ui-tag-neutral">Not set</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Not set</span>
 <span class="text-muted-foreground">Create one in the Tailscale admin console, under Settings → Keys.</span>
 </div>
 <div class="flex max-w-md flex-col gap-2">
-<label class="ui-label" for="ts-key">Auth key</label>
-<input id="ts-key" class="ui-field font-mono" type="password" name="ts_key" maxlength="512" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-key-help" placeholder="tskey-auth-…" data-bind:ts_key>
+<label class="cn-field cn-label" for="ts-key">Auth key</label>
+<input id="ts-key" class="cn-input font-mono" type="password" name="ts_key" maxlength="512" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-key-help" placeholder="tskey-auth-…" data-bind:ts_key>
 <p id="ts-key-help" class="text-sm text-muted-foreground">A reusable key works for every application. A key that expires is only needed the first time a node joins.</p>
 </div>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Connection</h2>
-<p class="ui-card-sub">Leave both empty to join Tailscale itself with the key's own tags.</p>
+<h2 class="cn-card-title">Connection</h2>
+<p class="cn-card-text">Leave both empty to join Tailscale itself with the key's own tags.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex max-w-md flex-col gap-4">
 <div class="flex flex-col gap-2">
-<label class="ui-label" for="ts-login-server">Login server (Headscale)</label>
-<input id="ts-login-server" class="ui-field font-mono" type="url" name="ts_login_server" maxlength="255" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-login-help" placeholder="https://headscale.example.com" data-bind:ts_login_server>
+<label class="cn-field cn-label" for="ts-login-server">Login server (Headscale)</label>
+<input id="ts-login-server" class="cn-input font-mono" type="url" name="ts_login_server" maxlength="255" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-login-help" placeholder="https://headscale.example.com" data-bind:ts_login_server>
 <p id="ts-login-help" class="text-sm text-muted-foreground">Only for a self-hosted Headscale control server. Use its address and a pre-auth key from it.</p>
 </div>
 <div class="flex flex-col gap-2">
-<label class="ui-label" for="ts-tags">Tags</label>
-<input id="ts-tags" class="ui-field font-mono" type="text" name="ts_tags" maxlength="500" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-tags-help" placeholder="tag:podkit" data-bind:ts_tags>
+<label class="cn-field cn-label" for="ts-tags">Tags</label>
+<input id="ts-tags" class="cn-input font-mono" type="text" name="ts_tags" maxlength="500" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-tags-help" placeholder="tag:podkit" data-bind:ts_tags>
 <p id="ts-tags-help" class="text-sm text-muted-foreground">Tags the sidecars advertise, separated by spaces. The auth key must be allowed to use them.</p>
 </div>
 </div>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {ts_key: $ts_key, ts_login_server: $ts_login_server, ts_tags: $ts_tags})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($ts_key !== $_initial.ts_key || $ts_login_server !== $_initial.ts_login_server || $ts_tags !== $_initial.ts_tags)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$ts_key !== $_initial.ts_key, $ts_login_server !== $_initial.ts_login_server, $ts_tags !== $_initial.ts_tags].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$ts_key, $ts_login_server, $ts_tags]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$ts_key = $_initial.ts_key; $ts_login_server = $_initial.ts_login_server; $ts_tags = $_initial.ts_tags; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$ts_key, $ts_login_server, $ts_tags] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">podkit on the tailnet</h2>
-<p class="ui-card-sub">Keep podkit's own web UI off the public internet.</p>
+<h2 class="cn-card-title">podkit on the tailnet</h2>
+<p class="cn-card-text">Keep podkit's own web UI off the public internet.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-3 text-sm">
 <p>On the machine that runs podkit, start <code class="font-mono">tailscale serve --bg 8080</code> and set <code class="font-mono">HOST=127.0.0.1</code> in podkit's configuration. Only your tailnet reaches it then, over HTTPS.</p>
 <p>Or set <code class="font-mono">HOST</code> to the machine's Tailscale address (the <code class="font-mono">100.x.y.z</code> one), and podkit listens on that interface alone.</p>
@@ -95,27 +107,27 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Tailscale</h2>
+<h2 class="cn-card-title">Tailscale</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-2 text-sm">
 <p>Auth key: not set</p>
 <p class="text-muted-foreground">Only people who can update the team may change these.</p>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">podkit on the tailnet</h2>
-<p class="ui-card-sub">Keep podkit's own web UI off the public internet.</p>
+<h2 class="cn-card-title">podkit on the tailnet</h2>
+<p class="cn-card-text">Keep podkit's own web UI off the public internet.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-3 text-sm">
 <p>On the machine that runs podkit, start <code class="font-mono">tailscale serve --bg 8080</code> and set <code class="font-mono">HOST=127.0.0.1</code> in podkit's configuration. Only your tailnet reaches it then, over HTTPS.</p>
 <p>Or set <code class="font-mono">HOST</code> to the machine's Tailscale address (the <code class="font-mono">100.x.y.z</code> one), and podkit listens on that interface alone.</p>
@@ -138,72 +150,84 @@
 <div class="flex flex-col gap-6">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;ts_key&quot;:&quot;&quot;,&quot;ts_login_server&quot;:&quot;&quot;,&quot;ts_tags&quot;:&quot;&quot;}">
 <form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/tailscale')">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Tailscale auth key</h2>
-<p class="ui-card-sub">Used to start the sidecar of each application you put on the tailnet. It is stored encrypted, sent only to the sidecar, and can't be read back.</p>
+<h2 class="cn-card-title">Tailscale auth key</h2>
+<p class="cn-card-text">Used to start the sidecar of each application you put on the tailnet. It is stored encrypted, sent only to the sidecar, and can't be read back.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="flex items-center gap-3 text-sm">
-<span class="ui-tag ui-tag-neutral">Not set</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Not set</span>
 <span class="text-muted-foreground">Create one in the Tailscale admin console, under Settings → Keys.</span>
 </div>
 <div class="flex max-w-md flex-col gap-2">
-<label class="ui-label" for="ts-key">Auth key</label>
-<input id="ts-key" class="ui-field font-mono" type="password" name="ts_key" maxlength="512" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-key-help" placeholder="tskey-auth-…" data-bind:ts_key>
+<label class="cn-field cn-label" for="ts-key">Auth key</label>
+<input id="ts-key" class="cn-input font-mono" type="password" name="ts_key" maxlength="512" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-key-help" placeholder="tskey-auth-…" data-bind:ts_key>
 <p id="ts-key-help" class="text-sm text-muted-foreground">A reusable key works for every application. A key that expires is only needed the first time a node joins.</p>
 </div>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Connection</h2>
-<p class="ui-card-sub">Leave both empty to join Tailscale itself with the key's own tags.</p>
+<h2 class="cn-card-title">Connection</h2>
+<p class="cn-card-text">Leave both empty to join Tailscale itself with the key's own tags.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex max-w-md flex-col gap-4">
 <div class="flex flex-col gap-2">
-<label class="ui-label" for="ts-login-server">Login server (Headscale)</label>
-<input id="ts-login-server" class="ui-field font-mono" type="url" name="ts_login_server" maxlength="255" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-login-help" placeholder="https://headscale.example.com" data-bind:ts_login_server>
+<label class="cn-field cn-label" for="ts-login-server">Login server (Headscale)</label>
+<input id="ts-login-server" class="cn-input font-mono" type="url" name="ts_login_server" maxlength="255" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-login-help" placeholder="https://headscale.example.com" data-bind:ts_login_server>
 <p id="ts-login-help" class="text-sm text-muted-foreground">Only for a self-hosted Headscale control server. Use its address and a pre-auth key from it.</p>
 </div>
 <div class="flex flex-col gap-2">
-<label class="ui-label" for="ts-tags">Tags</label>
-<input id="ts-tags" class="ui-field font-mono" type="text" name="ts_tags" maxlength="500" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-tags-help" placeholder="tag:podkit" data-bind:ts_tags>
+<label class="cn-field cn-label" for="ts-tags">Tags</label>
+<input id="ts-tags" class="cn-input font-mono" type="text" name="ts_tags" maxlength="500" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-tags-help" placeholder="tag:podkit" data-bind:ts_tags>
 <p id="ts-tags-help" class="text-sm text-muted-foreground">Tags the sidecars advertise, separated by spaces. The auth key must be allowed to use them.</p>
 </div>
 </div>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {ts_key: $ts_key, ts_login_server: $ts_login_server, ts_tags: $ts_tags})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($ts_key !== $_initial.ts_key || $ts_login_server !== $_initial.ts_login_server || $ts_tags !== $_initial.ts_tags)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$ts_key !== $_initial.ts_key, $ts_login_server !== $_initial.ts_login_server, $ts_tags !== $_initial.ts_tags].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$ts_key, $ts_login_server, $ts_tags]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$ts_key = $_initial.ts_key; $ts_login_server = $_initial.ts_login_server; $ts_tags = $_initial.ts_tags; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$ts_key, $ts_login_server, $ts_tags] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">podkit on the tailnet</h2>
-<p class="ui-card-sub">Keep podkit's own web UI off the public internet.</p>
+<h2 class="cn-card-title">podkit on the tailnet</h2>
+<p class="cn-card-text">Keep podkit's own web UI off the public internet.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-3 text-sm">
 <p>On the machine that runs podkit, start <code class="font-mono">tailscale serve --bg 8080</code> and set <code class="font-mono">HOST=127.0.0.1</code> in podkit's configuration. Only your tailnet reaches it then, over HTTPS.</p>
 <p>Or set <code class="font-mono">HOST</code> to the machine's Tailscale address (the <code class="font-mono">100.x.y.z</code> one), and podkit listens on that interface alone.</p>

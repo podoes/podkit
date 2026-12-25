@@ -44,7 +44,7 @@ async fn logs_page(
 			@if d.job.is_some() {
 				(log_viewer("job-log", "Job log", &format!("{base}/job-log")))
 			} @else {
-				p class="ui-hint" { "No jobs have run yet. Provisioning, starting and backing up show their output here." }
+				p class="cn-help" { "No jobs have run yet. Provisioning, starting and backing up show their output here." }
 			}
 		}))
 	});

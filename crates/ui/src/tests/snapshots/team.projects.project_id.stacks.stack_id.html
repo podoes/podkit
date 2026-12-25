@@ -14,11 +14,7 @@
 <p class="ui-reshead-kind">Compose stack</p>
 <div class="ui-reshead-title">
 <h1>observability</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>1 service</span>
@@ -26,46 +22,47 @@
 </div>
 </div>
 <div class="ui-app-actions">
-<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/stacks/1/compose">
+<a class="cn-button cn-button-secondary ui-app-secondary" href="/teams/1/projects/1/stacks/1/compose">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
 <use href="/static/icons.svg?v=HASH#file-text">
 </use>
 </svg>Edit compose</a>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/1/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/stacks/1/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
 </svg>Deploy</button>
-<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for observability" command="toggle-popover" commandfor="stack-menu">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="stack-menu-trigger" popovertarget="stack-menu" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for observability" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="stack-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
-<a href="/teams/1/projects/1/stacks/1/compose" class="ui-menu-item">
+<div id="stack-menu" role="menu" aria-labelledby="stack-menu-trigger" popover="auto" class="cn-menu">
+<a href="/teams/1/projects/1/stacks/1/compose" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
 <use href="/static/icons.svg?v=HASH#file-text">
 </use>
 </svg>Compose file</a>
-<a href="/teams/1/projects/1/stacks/1/logs" class="ui-menu-item">
+<a href="/teams/1/projects/1/stacks/1/logs" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
 </svg>Logs</a>
-<a href="/teams/1/projects/1/stacks/1/env" class="ui-menu-item">
+<a href="/teams/1/projects/1/stacks/1/env" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
 <use href="/static/icons.svg?v=HASH#key-round">
 </use>
 </svg>Environment</a>
-<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/1/stop')" data-attr:disabled="$_acting">
+<button type="button" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/1/stop')" data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
 <use href="/static/icons.svg?v=HASH#square">
 </use>
 </svg>Stop</button>
-<hr>
-<a href="/teams/1/projects/1/stacks/1/advanced" class="ui-menu-item ui-menu-item-danger">
+<div class="cn-menu-line" role="separator">
+</div>
+<a href="/teams/1/projects/1/stacks/1/advanced" class="cn-menu-item cn-menu-danger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -74,35 +71,35 @@
 </div>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<nav aria-label="Stack sections" class="ui-tabs">
-<a href="/teams/1/projects/1/stacks/1" class="ui-tab ui-tab-on" aria-current="page">Services</a>
-<a href="/teams/1/projects/1/stacks/1/compose" class="ui-tab">Compose</a>
-<a href="/teams/1/projects/1/stacks/1/env" class="ui-tab">Env</a>
-<a href="/teams/1/projects/1/stacks/1/domains" class="ui-tab">Domains</a>
-<a href="/teams/1/projects/1/stacks/1/volumes" class="ui-tab">Volumes</a>
-<a href="/teams/1/projects/1/stacks/1/deployments" class="ui-tab">Deployments</a>
-<a href="/teams/1/projects/1/stacks/1/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/stacks/1/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/stacks/1/networks" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Stack sections" class="cn-tabs">
+<a href="/teams/1/projects/1/stacks/1" aria-current="page" class="cn-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/1/compose" class="cn-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="cn-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/1/domains" class="cn-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/1/volumes" class="cn-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/1/deployments" class="cn-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/1/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/1/networks" class="cn-tab">Settings</a>
 </nav>
 <div class="flex flex-col gap-6">
 <div id="stack-services">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Services</h2>
+<h2 class="cn-card-title">Services</h2>
 </div>
 <div class="ui-card-action">
 <span class="text-xs text-muted-foreground">1 running</span>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="stack-services-table-caption" id="stack-services-table">
-<table class="ui-table">
-<caption id="stack-services-table-caption" class="ui-visually-hidden">Services of this stack</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="stack-services-table" role="region" aria-label="Services of this stack" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Services of this stack</caption>
 <thead>
 <tr>
 <th scope="col">Service</th>
@@ -126,11 +123,7 @@
 <span class="ui-mono break-words">grafana/grafana</span>
 </td>
 <td data-label="Status">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </td>
 <td data-label="Health">
 <span class="text-sm whitespace-nowrap text-muted-foreground">no check</span>
@@ -147,18 +140,18 @@
 <td data-label="Ports">
 <span class="text-muted-foreground">none</span>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 <div class="flex items-center justify-end gap-2">
-<a class="ui-button ui-button-ghost ui-button-sm" href="/teams/1/projects/1/stacks/1/logs?service=grafana" aria-label="Logs of grafana">Logs</a>
-<button id="svc-grafana-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for grafana" command="toggle-popover" commandfor="svc-grafana">
+<a class="cn-button cn-button-ghost cn-button-sm" href="/teams/1/projects/1/stacks/1/logs?service=grafana" aria-label="Logs of grafana">Logs</a>
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="svc-grafana-trigger" popovertarget="svc-grafana" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for grafana" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="svc-grafana" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="svc-grafana-trigger">
-<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/1/services/grafana/restart')" data-attr:disabled="$_acting" data-indicator:_acting>
+<div id="svc-grafana" role="menu" aria-labelledby="svc-grafana-trigger" popover="auto" class="cn-menu">
+<button type="button" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/1/services/grafana/restart')" data-attr:disabled="$_acting" data-indicator:_acting>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
 <use href="/static/icons.svg?v=HASH#refresh-cw">
 </use>
@@ -174,16 +167,16 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Compose file</h2>
+<h2 class="cn-card-title">Compose file</h2>
 </div>
 <div class="ui-card-action">
-<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/stacks/1/compose">Edit</a>
+<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/projects/1/stacks/1/compose">Edit</a>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <pre class="ui-compose" tabindex="0" aria-label="Compose file">
 <code>services:
   grafana:
@@ -215,11 +208,7 @@ volumes:
 <p class="ui-reshead-kind">Compose stack</p>
 <div class="ui-reshead-title">
 <h1>observability</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>1 service</span>
@@ -229,35 +218,35 @@ volumes:
 <div class="ui-app-actions">
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<nav aria-label="Stack sections" class="ui-tabs">
-<a href="/teams/1/projects/1/stacks/1" class="ui-tab ui-tab-on" aria-current="page">Services</a>
-<a href="/teams/1/projects/1/stacks/1/compose" class="ui-tab">Compose</a>
-<a href="/teams/1/projects/1/stacks/1/env" class="ui-tab">Env</a>
-<a href="/teams/1/projects/1/stacks/1/domains" class="ui-tab">Domains</a>
-<a href="/teams/1/projects/1/stacks/1/volumes" class="ui-tab">Volumes</a>
-<a href="/teams/1/projects/1/stacks/1/deployments" class="ui-tab">Deployments</a>
-<a href="/teams/1/projects/1/stacks/1/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/stacks/1/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/stacks/1/networks" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Stack sections" class="cn-tabs">
+<a href="/teams/1/projects/1/stacks/1" aria-current="page" class="cn-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/1/compose" class="cn-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/1/env" class="cn-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/1/domains" class="cn-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/1/volumes" class="cn-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/1/deployments" class="cn-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/1/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/1/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/1/networks" class="cn-tab">Settings</a>
 </nav>
 <div class="flex flex-col gap-6">
 <div id="stack-services">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Services</h2>
+<h2 class="cn-card-title">Services</h2>
 </div>
 <div class="ui-card-action">
 <span class="text-xs text-muted-foreground">1 running</span>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="stack-services-table-caption" id="stack-services-table">
-<table class="ui-table">
-<caption id="stack-services-table-caption" class="ui-visually-hidden">Services of this stack</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="stack-services-table" role="region" aria-label="Services of this stack" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Services of this stack</caption>
 <thead>
 <tr>
 <th scope="col">Service</th>
@@ -281,11 +270,7 @@ volumes:
 <span class="ui-mono break-words">grafana/grafana</span>
 </td>
 <td data-label="Status">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </td>
 <td data-label="Health">
 <span class="text-sm whitespace-nowrap text-muted-foreground">no check</span>
@@ -302,9 +287,9 @@ volumes:
 <td data-label="Ports">
 <span class="text-muted-foreground">none</span>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 <div class="flex items-center justify-end gap-2">
-<a class="ui-button ui-button-ghost ui-button-sm" href="/teams/1/projects/1/stacks/1/logs?service=grafana" aria-label="Logs of grafana">Logs</a>
+<a class="cn-button cn-button-ghost cn-button-sm" href="/teams/1/projects/1/stacks/1/logs?service=grafana" aria-label="Logs of grafana">Logs</a>
 </div>
 </td>
 </tr>
@@ -314,16 +299,16 @@ volumes:
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Compose file</h2>
+<h2 class="cn-card-title">Compose file</h2>
 </div>
 <div class="ui-card-action">
-<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/stacks/1/compose">Open</a>
+<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/projects/1/stacks/1/compose">Open</a>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <pre class="ui-compose" tabindex="0" aria-label="Compose file">
 <code>services:
   grafana:
@@ -355,11 +340,7 @@ volumes:
 <p class="ui-reshead-kind">Compose stack</p>
 <div class="ui-reshead-title">
 <h1>broken</h1>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </div>
 <div class="ui-head-sub">
 <span>1 service</span>
@@ -367,46 +348,47 @@ volumes:
 </div>
 </div>
 <div class="ui-app-actions">
-<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/stacks/2/compose">
+<a class="cn-button cn-button-secondary ui-app-secondary" href="/teams/1/projects/1/stacks/2/compose">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
 <use href="/static/icons.svg?v=HASH#file-text">
 </use>
 </svg>Edit compose</a>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/2/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/stacks/2/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
 </svg>Deploy</button>
-<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for broken" command="toggle-popover" commandfor="stack-menu">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="stack-menu-trigger" popovertarget="stack-menu" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for broken" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="stack-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
-<a href="/teams/1/projects/1/stacks/2/compose" class="ui-menu-item">
+<div id="stack-menu" role="menu" aria-labelledby="stack-menu-trigger" popover="auto" class="cn-menu">
+<a href="/teams/1/projects/1/stacks/2/compose" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
 <use href="/static/icons.svg?v=HASH#file-text">
 </use>
 </svg>Compose file</a>
-<a href="/teams/1/projects/1/stacks/2/logs" class="ui-menu-item">
+<a href="/teams/1/projects/1/stacks/2/logs" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
 </svg>Logs</a>
-<a href="/teams/1/projects/1/stacks/2/env" class="ui-menu-item">
+<a href="/teams/1/projects/1/stacks/2/env" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
 <use href="/static/icons.svg?v=HASH#key-round">
 </use>
 </svg>Environment</a>
-<button type="button" class="ui-menu-item" disabled data-on:click="@post('/teams/1/projects/1/stacks/2/stop')" data-attr:disabled="$_acting">
+<button type="button" class="cn-menu-item" disabled data-on:click="@post('/teams/1/projects/1/stacks/2/stop')" data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
 <use href="/static/icons.svg?v=HASH#square">
 </use>
 </svg>Stop</button>
-<hr>
-<a href="/teams/1/projects/1/stacks/2/advanced" class="ui-menu-item ui-menu-item-danger">
+<div class="cn-menu-line" role="separator">
+</div>
+<a href="/teams/1/projects/1/stacks/2/advanced" class="cn-menu-item cn-menu-danger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -416,44 +398,46 @@ volumes:
 </div>
 </div>
 <div data-status-message>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>This stack failed.</b> port already in use</div>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
-<nav aria-label="Stack sections" class="ui-tabs">
-<a href="/teams/1/projects/1/stacks/2" class="ui-tab ui-tab-on" aria-current="page">Services</a>
-<a href="/teams/1/projects/1/stacks/2/compose" class="ui-tab">Compose</a>
-<a href="/teams/1/projects/1/stacks/2/env" class="ui-tab">Env</a>
-<a href="/teams/1/projects/1/stacks/2/domains" class="ui-tab">Domains</a>
-<a href="/teams/1/projects/1/stacks/2/volumes" class="ui-tab">Volumes</a>
-<a href="/teams/1/projects/1/stacks/2/deployments" class="ui-tab">Deployments</a>
-<a href="/teams/1/projects/1/stacks/2/logs" class="ui-tab">Logs</a>
-<a href="/teams/1/projects/1/stacks/2/monitoring" class="ui-tab">Monitoring</a>
-<a href="/teams/1/projects/1/stacks/2/networks" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Stack sections" class="cn-tabs">
+<a href="/teams/1/projects/1/stacks/2" aria-current="page" class="cn-tab">Services</a>
+<a href="/teams/1/projects/1/stacks/2/compose" class="cn-tab">Compose</a>
+<a href="/teams/1/projects/1/stacks/2/env" class="cn-tab">Env</a>
+<a href="/teams/1/projects/1/stacks/2/domains" class="cn-tab">Domains</a>
+<a href="/teams/1/projects/1/stacks/2/volumes" class="cn-tab">Volumes</a>
+<a href="/teams/1/projects/1/stacks/2/deployments" class="cn-tab">Deployments</a>
+<a href="/teams/1/projects/1/stacks/2/logs" class="cn-tab">Logs</a>
+<a href="/teams/1/projects/1/stacks/2/monitoring" class="cn-tab">Monitoring</a>
+<a href="/teams/1/projects/1/stacks/2/networks" class="cn-tab">Settings</a>
 </nav>
 <div class="flex flex-col gap-6">
 <div id="stack-services">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Services</h2>
+<h2 class="cn-card-title">Services</h2>
 </div>
 <div class="ui-card-action">
 <span class="text-xs text-muted-foreground">1 failed · 0 running</span>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="stack-services-table-caption" id="stack-services-table">
-<table class="ui-table">
-<caption id="stack-services-table-caption" class="ui-visually-hidden">Services of this stack</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="stack-services-table" role="region" aria-label="Services of this stack" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Services of this stack</caption>
 <thead>
 <tr>
 <th scope="col">Service</th>
@@ -477,11 +461,7 @@ volumes:
 <span class="ui-mono break-words">nginx</span>
 </td>
 <td data-label="Status">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </td>
 <td data-label="Health">
 <span class="text-sm whitespace-nowrap text-muted-foreground">no check</span>
@@ -492,17 +472,17 @@ volumes:
 <td data-label="Ports">
 <span class="text-muted-foreground">none</span>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 <div class="flex items-center justify-end gap-2">
-<button id="svc-web-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for web" command="toggle-popover" commandfor="svc-web">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="svc-web-trigger" popovertarget="svc-web" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for web" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="svc-web" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="svc-web-trigger">
-<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/2/services/web/restart')" data-attr:disabled="$_acting" data-indicator:_acting>
+<div id="svc-web" role="menu" aria-labelledby="svc-web-trigger" popover="auto" class="cn-menu">
+<button type="button" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/2/services/web/restart')" data-attr:disabled="$_acting" data-indicator:_acting>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
 <use href="/static/icons.svg?v=HASH#refresh-cw">
 </use>
@@ -518,16 +498,16 @@ volumes:
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Compose file</h2>
+<h2 class="cn-card-title">Compose file</h2>
 </div>
 <div class="ui-card-action">
-<a class="ui-button ui-button-outline ui-button-sm" href="/teams/1/projects/1/stacks/2/compose">Edit</a>
+<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/projects/1/stacks/2/compose">Edit</a>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <pre class="ui-compose" tabindex="0" aria-label="Compose file">
 <code>services:
   web:

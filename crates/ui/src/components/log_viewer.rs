@@ -20,8 +20,8 @@ use maud::{Markup, html};
 use super::icon::icon;
 use crate::sse::js_string;
 
-const SEARCH: &str = "ui-field";
-const TOOL: &str = "ui-button ui-button-outline ui-button-sm";
+const SEARCH: &str = "cn-input";
+const TOOL: &str = "cn-button cn-button-secondary cn-button-sm";
 
 /// The filters: the chip's word and the level it keeps (`None`: all lines).
 const FILTERS: [(&str, Option<&str>); 4] = [
@@ -89,7 +89,7 @@ pub fn log_viewer_titled(
 					}
 					div class="ui-logbar-end" {
 						label class="ui-check text-xs text-muted-foreground" {
-							input type="checkbox" class="ui-checkbox" "data-bind:_follow";
+							input type="checkbox" class="cn-checkbox" "data-bind:_follow";
 							"Follow"
 						}
 						button type="button" class=(TOOL) "data-on:click"=(copy_script(id)) {

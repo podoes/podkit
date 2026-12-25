@@ -10,11 +10,7 @@ data: elements <div id="deployment-status" class="flex flex-col gap-4">
 <div>
 <dt>Status</dt>
 <dd>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </dd>
 </div>
 <div>
@@ -50,12 +46,12 @@ data: elements <div id="app-header" class="flex flex-col gap-3">
 <div class="ui-apphead ui-apphead-view">
 <h1>Deployments</h1>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-outline" disabled>
+<button type="button" class="cn-button cn-button-secondary" disabled>
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="undo-2">
 <use href="/static/icons.svg?v=HASH#undo-2">
 </use>
 </svg>Roll back</button>
-<button type="button" class="ui-button ui-button-default" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
+<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="deploy-dialog" data-on:click="$_action_error = ''; @get('/teams/1/projects/1/apps/1/deploy-diff'); el.commandForElement || document.getElementById('deploy-dialog').showModal()">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
@@ -77,11 +73,7 @@ data: elements <div id="app-phone-head" class="ui-phone-head">
 <div>
 <p>
 <b>storefront</b>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </p>
 <p class="ui-head-ref">shop/storefront @ main</p>
 </div>
@@ -101,11 +93,7 @@ data: elements <div id="deployment-status" class="flex flex-col gap-4">
 <div>
 <dt>Status</dt>
 <dd>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </dd>
 </div>
 <div>
@@ -156,11 +144,7 @@ data: elements <div id="app-phone-head" class="ui-phone-head">
 <div>
 <p>
 <b>storefront</b>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </p>
 <p class="ui-head-ref">shop/storefront @ main</p>
 </div>

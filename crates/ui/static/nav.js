@@ -158,13 +158,19 @@ async function visit(url, how = "push") {
 
 /* ---- What asks for a visit ------------------------------------------------------------------------- */
 
-/* For the server's redirects and reloads (ui::sse) and for guard.js. */
+/* For the server's redirects and reloads (ui::sse). */
 podkit.go = (url) => {
 	const to = new URL(url, location.href);
 	if (to.origin !== location.origin || !shellOf(d)) return location.assign(to.href);
 	return visit(to.href, "stay");
 };
 podkit.reload = () => (shellOf(d) ? visit(location.href, "stay") : location.reload());
+
+/* A save bar held a link back and the person chose to discard. */
+d.addEventListener("chadcn:leave", (e) => {
+	e.preventDefault();
+	podkit.go(e.detail.href);
+});
 
 /* On window, so it runs after everything that may have claimed the click or the submit. */
 addEventListener("click", (e) => {
@@ -209,8 +215,8 @@ addEventListener("popstate", (e) => {
 		return;
 	}
 	const delta = (to ?? index - 1) - index;
-	if (!sure && delta && podkit.ask && d.querySelector(".ui-save-bar[data-dirty]")) {
-		undoing = () => podkit.ask().then((ok) => ok && ((sure = true), history.go(delta)));
+	if (!sure && delta && window.chadcn?.unsaved?.()) {
+		undoing = () => chadcn.ask().then((ok) => ok && ((sure = true), history.go(delta)));
 		return history.go(-delta);
 	}
 	sure = false;

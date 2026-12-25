@@ -164,23 +164,23 @@ fn password_card(ctx: &TeamCtx, has_password: bool, second_factor: bool) -> Mark
 		(card_content(&html! {
 			@if has_password {
 				form class="flex flex-col gap-4" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&format!("{base}/password"))) ")" } {
-					div class="ui-field-group" {
+					div class="cn-field" {
 						label class=(LABEL) for="pw-current" { "Current password" }
 						input id="pw-current" class=(INPUT) type="password" autocomplete="current-password" required "data-bind:cur";
 					}
-					div class="ui-field-group" {
+					div class="cn-field" {
 						label class=(LABEL) for="pw-new" { "New password" }
 						input id="pw-new" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:npw";
-						p class="ui-hint" { "At least 8 characters. A passphrase works well." }
+						p class="cn-help" { "At least 8 characters. A passphrase works well." }
 					}
 					(password_strength("npw"))
-					div class="ui-field-group" {
+					div class="cn-field" {
 						label class=(LABEL) for="pw-confirm" { "Repeat it" }
 						input id="pw-confirm" class=(INPUT) type="password" autocomplete="new-password" required minlength="8" "data-bind:ncf";
 						(mismatch("npw", "ncf"))
 					}
 					@if second_factor {
-						div class="ui-field-group" {
+						div class="cn-field" {
 							label class=(LABEL) for="pw-code" { "Code from your app, or a recovery code" }
 							input id="pw-code" class=(INPUT) type="text" autocomplete="one-time-code" required spellcheck="false" "data-bind:tfcode";
 						}
@@ -204,7 +204,7 @@ fn factor_rows(ctx: &TeamCtx, status: &Status, pending: Option<&Enrollment>) -> 
 	let totp_off = format!("{base}/totp/disable");
 	html! {
 		div id="two-factor" {
-			table class="ui-table" {
+			table {
 				caption class="ui-visually-hidden" { "Two-factor methods and passkeys" }
 				thead { tr {
 					th scope="col" { "Method" }
@@ -218,7 +218,7 @@ fn factor_rows(ctx: &TeamCtx, status: &Status, pending: Option<&Enrollment>) -> 
 							th scope="row" { "Passkey · " (p.name) }
 							td data-label="Added" { (fmt::utc(p.created_at)) }
 							td data-label="Last used" { @if let Some(at) = p.last_used_at { (fmt::utc(at)) } @else { "Never" } }
-							td class="ui-table-act" {
+							td class="cn-table-act" {
 								(confirm_button(
 									"Remove",
 									&format!("{base}/passkeys/{}/remove", p.id),
@@ -237,7 +237,7 @@ fn factor_rows(ctx: &TeamCtx, status: &Status, pending: Option<&Enrollment>) -> 
 						}
 						td {}
 						td {}
-						td class="ui-table-act" {
+						td class="cn-table-act" {
 							@if status.totp {
 								(confirm_button(
 									"Turn off",
@@ -274,7 +274,7 @@ fn factor_rows(ctx: &TeamCtx, status: &Status, pending: Option<&Enrollment>) -> 
 						}
 						td {}
 						td {}
-						td class="ui-table-act" {
+						td class="cn-table-act" {
 							@if status.enrolled() {
 								(confirm_button(
 									"Make new codes",
@@ -298,9 +298,9 @@ fn factor_rows(ctx: &TeamCtx, status: &Status, pending: Option<&Enrollment>) -> 
 fn totp_setup(base: &str, setup: &Enrollment) -> Markup {
 	let qr = totp::qr(&setup.uri);
 	html! {
-		div class="ui-card-b" {
+		div class="cn-card-body" {
 			h3 class="ui-dialog-sub" { "Set up the authenticator app" }
-			p class="ui-hint" { "Scan the code with an app such as Aegis, 2FAS, Google Authenticator or your password manager." }
+			p class="cn-help" { "Scan the code with an app such as Aegis, 2FAS, Google Authenticator or your password manager." }
 			div class="ui-totp-setup" {
 				@if let Some(qr) = &qr {
 					svg class="ui-qr" viewBox={ "0 0 " (qr.size) " " (qr.size) } role="img" aria-label="QR code for your authenticator app" shape-rendering="crispEdges" {
@@ -308,14 +308,14 @@ fn totp_setup(base: &str, setup: &Enrollment) -> Markup {
 					}
 				}
 				div class="ui-totp-key" {
-					p class="ui-hint" { "Can't scan it? Type this key into the app:" }
+					p class="cn-help" { "Can't scan it? Type this key into the app:" }
 					code class="ui-mono ui-totp-secret" { (setup.secret) }
 				}
 			}
 			form class="ui-totp-confirm" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&format!("{base}/totp/confirm"))) ")" } {
-				div class="ui-field-group" {
+				div class="cn-field" {
 					label class=(LABEL) for="totp-code" { "Code from the app" }
-					p id="totp-code-hint" class="ui-hint" { "Six digits. Enter it to finish." }
+					p id="totp-code-hint" class="cn-help" { "Six digits. Enter it to finish." }
 					input id="totp-code" class=(INPUT) type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required aria-describedby="totp-code-hint" "data-bind:code";
 				}
 				(form_error())
@@ -352,7 +352,7 @@ fn confirm_dialog(has_password: bool) -> Markup {
 				h3 class="ui-dialog-sub" "data-text"="$_title" {}
 				p class="text-sm" "data-text"="$_text" {}
 				@if has_password {
-					div class="ui-field-group" {
+					div class="cn-field" {
 						label class=(LABEL) for="confirm-pw" { "Your password" }
 						input id="confirm-pw" class=(INPUT) type="password" autocomplete="current-password" "data-bind:pw";
 					}
@@ -396,7 +396,7 @@ fn two_factor_card(
 		(card_content(&html! {
 			div data-passkey-scope {
 				div data-passkey-register-form {
-					div class="ui-field-group" {
+					div class="cn-field" {
 						label class=(LABEL) for="passkey-name" { "New passkey's name" }
 						input id="passkey-name" class=(INPUT) type="text" maxlength="60" autocomplete="off" placeholder="Laptop, phone, YubiKey";
 					}
@@ -404,8 +404,8 @@ fn two_factor_card(
 						button type="button" class=(BUTTON_OUTLINE) data-passkey="register" hidden { (icon("key-round")) span { "Add a passkey" } }
 					}
 				}
-				p class="ui-hint" data-passkey-status role="status" {}
-				p class="ui-hint" data-passkey-note hidden { "Passkeys need a secure connection (HTTPS, or localhost) and a browser that supports them." }
+				p class="cn-help" data-passkey-status role="status" {}
+				p class="cn-help" data-passkey-note hidden { "Passkeys need a secure connection (HTTPS, or localhost) and a browser that supports them." }
 			}
 			(rp_sync)
 		}))
@@ -425,7 +425,7 @@ fn sessions_card(ctx: &TeamCtx, sessions: &[auth::session::Entry]) -> Markup {
 				}
 			}
 			@if sessions.iter().any(|s| !s.current) {
-				div class="ui-card-b" {
+				div class="cn-card-body" {
 					button type="button" class=(button_class(Variant::Outline, Size::Md))
 						"data-on:click"={ "@post(" (js_string(&format!("{base}/sessions/revoke-others"))) ")" } { "Sign out all other sessions" }
 				}
@@ -440,7 +440,7 @@ fn session_table<'a>(
 	sessions: impl Iterator<Item = &'a auth::session::Entry>,
 ) -> Markup {
 	html! {
-		table class="ui-table" {
+		table {
 			caption class="ui-visually-hidden" { (caption) }
 			thead { tr {
 				th scope="col" { "Session" }
@@ -457,7 +457,7 @@ fn session_table<'a>(
 						}
 						td data-label="Signed in with" { (method_label(&s.method)) }
 						td data-label="Started" { (fmt::utc(s.created_at)) }
-						td class="ui-table-act" {
+						td class="cn-table-act" {
 							@if s.current {
 								(badge(Tone::Success, "This device"))
 							} @else {
@@ -490,7 +490,7 @@ fn linked_card(ctx: &TeamCtx, linkages: &[signin::Linkage]) -> Markup {
 					li class="ui-sec-item" {
 						div class="ui-sec-main" {
 							b { (l.provider) }
-							@if let Some(email) = &l.email { small class="ui-hint" { (email) } }
+							@if let Some(email) = &l.email { small class="cn-help" { (email) } }
 						}
 						button type="button" class=(button_class(Variant::Ghost, Size::Md))
 							"data-on:click"={ "@post(" (js_string(&format!("{base}/identities/{}/unlink", l.id.0))) ")" } { "Unlink" }

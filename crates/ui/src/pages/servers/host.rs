@@ -155,12 +155,7 @@ fn state_word(state: ContainerState) -> Markup {
 		ContainerState::Dead => ("failed", "Dead"),
 		ContainerState::Unknown => ("stopped", "Unknown"),
 	};
-	html! {
-		span class="ui-badge" data-status=(key) {
-			span class="ui-dot" aria-hidden="true" {}
-			span { (label) }
-		}
-	}
+	crate::components::keyed_mark(key, label)
 }
 
 fn dash() -> Markup {
@@ -345,7 +340,7 @@ fn actions(ctx: &TeamCtx, server: ServerId, c: &HostInspect) -> Markup {
 				(confirmed("restart-container", "Restart", "It is stopped and started again.", &format!("{base}/restart"), &small))
 			}
 			@if ctx.perms.can(Action::Delete, Resource::HostContainer) {
-				(confirmed("remove-container", "Remove", "The container and what was written inside it are gone for good. Its volumes are kept, anonymous ones too; they then show under unused volumes.", &format!("{base}/remove"), &format!("{BUTTON_DANGER} ui-button-sm")))
+				(confirmed("remove-container", "Remove", "The container and what was written inside it are gone for good. Its volumes are kept, anonymous ones too; they then show under unused volumes.", &format!("{base}/remove"), &format!("{BUTTON_DANGER} cn-button-sm")))
 			}
 			@if running && terminal::allowed(ctx) {
 				a class=(&small) href=(format!("{base}/terminal")) data-nav="false" { "Terminal" }

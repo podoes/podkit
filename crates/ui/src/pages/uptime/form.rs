@@ -111,7 +111,7 @@ pub fn fields(http: bool) -> Markup {
 				"URL"
 				input class=(INPUT) type="url" autocomplete="off" spellcheck="false" autocapitalize="off" inputmode="url"
 					placeholder="https://example.com/health" "data-bind:url";
-				span class="ui-hint" { "Do not put a password or token in the address: it is shown to everyone on the team." }
+				span class="cn-help" { "Do not put a password or token in the address: it is shown to everyone on the team." }
 			}
 			div class="ui-pair" {
 				label class=(LABEL) {
@@ -124,19 +124,19 @@ pub fn fields(http: bool) -> Markup {
 				label class=(LABEL) {
 					"Expected status"
 					input class=(INPUT) type="number" min="0" max="599" "data-bind:expected_status";
-					span class="ui-hint" { "0 accepts anything below 400." }
+					span class="cn-help" { "0 accepts anything below 400." }
 				}
 			}
 			div class="ui-pair" {
 				label class=(LABEL) {
 					"Keyword (optional)"
 					input class=(INPUT) type="text" maxlength="200" autocomplete="off" "data-bind:keyword";
-					span class="ui-hint" { "The answer must contain it. Needs GET." }
+					span class="cn-help" { "The answer must contain it. Needs GET." }
 				}
 				label class=(LABEL) {
 					"Warn before the certificate expires (days)"
 					input class=(INPUT) type="number" min="0" max="90" "data-bind:tls_warn_days";
-					span class="ui-hint" { "HTTPS only. 0 turns the warning off." }
+					span class="cn-help" { "HTTPS only. 0 turns the warning off." }
 				}
 			}
 			div class="flex flex-col gap-1" {
@@ -144,7 +144,7 @@ pub fn fields(http: bool) -> Markup {
 					input id="chk-skip-tls" type="checkbox" class=(CHECKBOX) aria-describedby="skip-tls-hint" "data-bind:tls_skip_verify";
 					label for="chk-skip-tls" class="cursor-pointer" { "Skip TLS verification" }
 				}
-				span id="skip-tls-hint" class="ui-hint" {
+				span id="skip-tls-hint" class="cn-help" {
 					"For a service with a self-signed certificate on your own network. The check then trusts any certificate, so it cannot tell you the site was swapped. HTTPS only."
 				}
 			}
@@ -163,7 +163,7 @@ pub fn fields(http: bool) -> Markup {
 			label class=(LABEL) {
 				"Check every (seconds)"
 				input class=(INPUT) type="number" min="30" max="86400" required "data-bind:interval_secs";
-				span class="ui-hint" { "30 at the least." }
+				span class="cn-help" { "30 at the least." }
 			}
 			label class=(LABEL) {
 				"Give up after (seconds)"
@@ -183,7 +183,7 @@ pub fn fields(http: bool) -> Markup {
 			label class=(LABEL) {
 				"Name on the status page"
 				input class=(INPUT) type="text" maxlength="60" autocomplete="off" placeholder="Same as the name" "data-bind:status_name";
-				span class="ui-hint" { "The page shows this name, the state and the uptime, never the address." }
+				span class="cn-help" { "The page shows this name, the state and the uptime, never the address." }
 			}
 		}
 	}

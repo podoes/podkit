@@ -174,7 +174,7 @@ fn destination_row(target: &BackupTarget, covered: &[Covered], can_delete: bool)
 				(provider.mark())
 				div class="ui-svc-id" {
 					span class="ui-svc-name" { (target.name) }
-					span class="ui-hint font-normal" { (provider.label()) }
+					span class="cn-help font-normal" { (provider.label()) }
 				}
 			}
 		},
@@ -236,7 +236,7 @@ fn schedule_row(ctx: &TeamCtx, c: &Covered) -> Vec<Markup> {
 		html! {
 			div class="ui-svc-id" {
 				a class="ui-link" href=(url) { (c.name) }
-				span class="ui-hint font-normal" {
+				span class="cn-help font-normal" {
 					@match &c.volume {
 						Some(volume) => { "Volume " span class="ui-mono" { (volume) } },
 						None => "Database",
@@ -341,7 +341,7 @@ fn add_dialog(team: TeamId) -> Markup {
 					"Endpoint"
 					input class=(INPUT) type="text" required autocomplete="off" spellcheck="false" inputmode="url"
 						"data-bind:endpoint" "data-attr:placeholder"=(hints);
-					span class="ui-hint" { "Use https, and an address podkit can reach: localhost and 127.0.0.1 are refused." }
+					span class="cn-help" { "Use https, and an address podkit can reach: localhost and 127.0.0.1 are refused." }
 				}
 				div class="ui-pair" {
 					label class=(LABEL) {

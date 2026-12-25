@@ -1,23 +1,23 @@
 event: datastar-patch-elements
 data: elements <div id="cron-runs">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Runs</h2>
-<p class="ui-card-sub">The newest first. Old runs are removed after a while.</p>
+<h2 class="cn-card-title">Runs</h2>
+<p class="cn-card-text">The newest first. Old runs are removed after a while.</p>
 </div>
 <div class="ui-card-action">
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/cron/1/run')" data-indicator:_starting data-attr:disabled="$_starting">
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/cron/1/run')" data-indicator:_starting data-attr:disabled="$_starting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
 <use href="/static/icons.svg?v=HASH#play">
 </use>
 </svg>Run now</button>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="cron-run-table-caption" id="cron-run-table">
-<table class="ui-table">
-<caption id="cron-run-table-caption" class="ui-visually-hidden">Runs of this task</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="cron-run-table" role="region" aria-label="Runs of this task" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Runs of this task</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -39,14 +39,10 @@ data: elements <div id="cron-runs">
 </td>
 <td data-label="Result">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Succeeded</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Succeeded</span>
 </div>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 <div class="flex items-center gap-2">
 </div>
 </td>
@@ -62,19 +58,19 @@ data: elements <div id="cron-runs">
 <!-- viewer: 200 -->
 event: datastar-patch-elements
 data: elements <div id="cron-runs">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Runs</h2>
-<p class="ui-card-sub">The newest first. Old runs are removed after a while.</p>
+<h2 class="cn-card-title">Runs</h2>
+<p class="cn-card-text">The newest first. Old runs are removed after a while.</p>
 </div>
 <div class="ui-card-action">
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="cron-run-table-caption" id="cron-run-table">
-<table class="ui-table">
-<caption id="cron-run-table-caption" class="ui-visually-hidden">Runs of this task</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="cron-run-table" role="region" aria-label="Runs of this task" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Runs of this task</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -96,14 +92,10 @@ data: elements <div id="cron-runs">
 </td>
 <td data-label="Result">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Succeeded</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Succeeded</span>
 </div>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 <div class="flex items-center gap-2">
 </div>
 </td>
@@ -119,24 +111,24 @@ data: elements <div id="cron-runs">
 <!-- task_id 2: 200 -->
 event: datastar-patch-elements
 data: elements <div id="cron-runs">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Runs</h2>
-<p class="ui-card-sub">The newest first. Old runs are removed after a while.</p>
+<h2 class="cn-card-title">Runs</h2>
+<p class="cn-card-text">The newest first. Old runs are removed after a while.</p>
 </div>
 <div class="ui-card-action">
-<button type="button" class="ui-button ui-button-outline ui-button-sm" data-on:click="@post('/teams/1/projects/1/cron/2/run')" data-indicator:_starting data-attr:disabled="$_starting">
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/cron/2/run')" data-indicator:_starting data-attr:disabled="$_starting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
 <use href="/static/icons.svg?v=HASH#play">
 </use>
 </svg>Run now</button>
 </div>
 </div>
-<div class="ui-card-b">
-<div class="ui-table-wrap" tabindex="0" role="region" aria-labelledby="cron-run-table-caption" id="cron-run-table">
-<table class="ui-table">
-<caption id="cron-run-table-caption" class="ui-visually-hidden">Runs of this task</caption>
+<div class="cn-card-body">
+<div data-ui="table" id="cron-run-table" role="region" aria-label="Runs of this task" tabindex="0" class="cn-table cn-table-stacked">
+<table>
+<caption class="cn-sr">Runs of this task</caption>
 <thead>
 <tr>
 <th scope="col">Started</th>
@@ -158,16 +150,12 @@ data: elements <div id="cron-runs">
 </td>
 <td data-label="Result">
 <div class="ui-stat-cell">
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
-<p class="ui-hint">exit code 1</p>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
+<p class="cn-help">exit code 1</p>
 <p class="ui-cell-err">exit status 1</p>
 </div>
 </td>
-<td class="ui-table-act">
+<td class="cn-table-act">
 <div class="flex items-center gap-2">
 </div>
 </td>

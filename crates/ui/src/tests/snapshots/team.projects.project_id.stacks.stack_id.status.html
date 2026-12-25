@@ -13,11 +13,7 @@ data: elements <div id="stack-header" class="flex flex-col gap-5" data-signals="
 <p class="ui-reshead-kind">Compose stack</p>
 <div class="ui-reshead-title">
 <h1>observability</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>1 service</span>
@@ -25,46 +21,47 @@ data: elements <div id="stack-header" class="flex flex-col gap-5" data-signals="
 </div>
 </div>
 <div class="ui-app-actions">
-<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/stacks/1/compose">
+<a class="cn-button cn-button-secondary ui-app-secondary" href="/teams/1/projects/1/stacks/1/compose">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
 <use href="/static/icons.svg?v=HASH#file-text">
 </use>
 </svg>Edit compose</a>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/1/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/stacks/1/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
 </svg>Deploy</button>
-<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for observability" command="toggle-popover" commandfor="stack-menu">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="stack-menu-trigger" popovertarget="stack-menu" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for observability" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="stack-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
-<a href="/teams/1/projects/1/stacks/1/compose" class="ui-menu-item">
+<div id="stack-menu" role="menu" aria-labelledby="stack-menu-trigger" popover="auto" class="cn-menu">
+<a href="/teams/1/projects/1/stacks/1/compose" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
 <use href="/static/icons.svg?v=HASH#file-text">
 </use>
 </svg>Compose file</a>
-<a href="/teams/1/projects/1/stacks/1/logs" class="ui-menu-item">
+<a href="/teams/1/projects/1/stacks/1/logs" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
 </svg>Logs</a>
-<a href="/teams/1/projects/1/stacks/1/env" class="ui-menu-item">
+<a href="/teams/1/projects/1/stacks/1/env" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
 <use href="/static/icons.svg?v=HASH#key-round">
 </use>
 </svg>Environment</a>
-<button type="button" class="ui-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/1/stop')" data-attr:disabled="$_acting">
+<button type="button" class="cn-menu-item" data-on:click="@post('/teams/1/projects/1/stacks/1/stop')" data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
 <use href="/static/icons.svg?v=HASH#square">
 </use>
 </svg>Stop</button>
-<hr>
-<a href="/teams/1/projects/1/stacks/1/advanced" class="ui-menu-item ui-menu-item-danger">
+<div class="cn-menu-line" role="separator">
+</div>
+<a href="/teams/1/projects/1/stacks/1/advanced" class="cn-menu-item cn-menu-danger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -73,7 +70,7 @@ data: elements <div id="stack-header" class="flex flex-col gap-5" data-signals="
 </div>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 
@@ -94,11 +91,7 @@ data: elements <div id="stack-header" class="flex flex-col gap-5" data-signals="
 <p class="ui-reshead-kind">Compose stack</p>
 <div class="ui-reshead-title">
 <h1>observability</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>1 service</span>
@@ -108,7 +101,7 @@ data: elements <div id="stack-header" class="flex flex-col gap-5" data-signals="
 <div class="ui-app-actions">
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 
@@ -129,11 +122,7 @@ data: elements <div id="stack-header" class="flex flex-col gap-5" data-signals="
 <p class="ui-reshead-kind">Compose stack</p>
 <div class="ui-reshead-title">
 <h1>broken</h1>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </div>
 <div class="ui-head-sub">
 <span>1 service</span>
@@ -141,46 +130,47 @@ data: elements <div id="stack-header" class="flex flex-col gap-5" data-signals="
 </div>
 </div>
 <div class="ui-app-actions">
-<a class="ui-button ui-button-outline ui-app-secondary" href="/teams/1/projects/1/stacks/2/compose">
+<a class="cn-button cn-button-secondary ui-app-secondary" href="/teams/1/projects/1/stacks/2/compose">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
 <use href="/static/icons.svg?v=HASH#file-text">
 </use>
 </svg>Edit compose</a>
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/stacks/2/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/stacks/2/deploy')" data-busy-label="Deploying…" data-indicator:_acting data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="rocket">
 <use href="/static/icons.svg?v=HASH#rocket">
 </use>
 </svg>Deploy</button>
-<button id="stack-menu-trigger" type="button" class="ui-button ui-button-outline ui-button-icon ui-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for broken" command="toggle-popover" commandfor="stack-menu">
+<div data-ui="menu" class="cn-menu-root">
+<button type="button" id="stack-menu-trigger" popovertarget="stack-menu" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for broken" class="cn-button cn-button-secondary cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
 <use href="/static/icons.svg?v=HASH#ellipsis">
 </use>
 </svg>
 </button>
-<div id="stack-menu" popover class="ui-menu">
-<div data-menu focusgroup="menu nomemory" aria-labelledby="stack-menu-trigger">
-<a href="/teams/1/projects/1/stacks/2/compose" class="ui-menu-item">
+<div id="stack-menu" role="menu" aria-labelledby="stack-menu-trigger" popover="auto" class="cn-menu">
+<a href="/teams/1/projects/1/stacks/2/compose" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
 <use href="/static/icons.svg?v=HASH#file-text">
 </use>
 </svg>Compose file</a>
-<a href="/teams/1/projects/1/stacks/2/logs" class="ui-menu-item">
+<a href="/teams/1/projects/1/stacks/2/logs" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
 <use href="/static/icons.svg?v=HASH#terminal">
 </use>
 </svg>Logs</a>
-<a href="/teams/1/projects/1/stacks/2/env" class="ui-menu-item">
+<a href="/teams/1/projects/1/stacks/2/env" class="cn-menu-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
 <use href="/static/icons.svg?v=HASH#key-round">
 </use>
 </svg>Environment</a>
-<button type="button" class="ui-menu-item" disabled data-on:click="@post('/teams/1/projects/1/stacks/2/stop')" data-attr:disabled="$_acting">
+<button type="button" class="cn-menu-item" disabled data-on:click="@post('/teams/1/projects/1/stacks/2/stop')" data-attr:disabled="$_acting">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="square">
 <use href="/static/icons.svg?v=HASH#square">
 </use>
 </svg>Stop</button>
-<hr>
-<a href="/teams/1/projects/1/stacks/2/advanced" class="ui-menu-item ui-menu-item-danger">
+<div class="cn-menu-line" role="separator">
+</div>
+<a href="/teams/1/projects/1/stacks/2/advanced" class="cn-menu-item cn-menu-danger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
 <use href="/static/icons.svg?v=HASH#trash-2">
 </use>
@@ -190,16 +180,18 @@ data: elements <div id="stack-header" class="flex flex-col gap-5" data-signals="
 </div>
 </div>
 <div data-status-message>
-<div class="ui-banner" role="alert">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
-<use href="/static/icons.svg?v=HASH#circle-alert">
-</use>
+<div data-ui="notice" role="alert" class="cn-notice cn-notice-danger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
 </svg>
-<div class="ui-banner-body">
+<div class="cn-notice-text">
+<span class="cn-sr">Error: </span>
 <b>This stack failed.</b> port already in use</div>
 </div>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_action_error" data-text="$_action_error" style="display: none">
 </p>
 </div>
 

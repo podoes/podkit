@@ -221,7 +221,7 @@ fn form_dialog(team: TeamId) -> Markup {
 				label class=(LABEL) {
 					"Zones"
 					textarea class=(TEXTAREA) rows="2" required spellcheck="false" placeholder="example.com" "data-bind:zones" {}
-					span class="ui-hint" { "One per line or separated by commas. A zone covers its subdomains." }
+					span class="cn-help" { "One per line or separated by commas. A zone covers its subdomains." }
 				}
 				div class="flex flex-col gap-4" "data-show"="$kind == 'rfc2136'" {
 					label class=(LABEL) {
@@ -246,13 +246,13 @@ fn form_dialog(team: TeamId) -> Markup {
 					label class=(LABEL) {
 						"Webhook URL"
 						input class={ (INPUT) " font-mono" } type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://dns.example.com/acme" "data-bind:url";
-						span class="ui-hint" { "Gets POST <url>/present and <url>/cleanup with {\"fqdn\", \"value\"} as JSON. Use https. Plain http is only accepted for localhost." }
+						span class="cn-help" { "Gets POST <url>/present and <url>/cleanup with {\"fqdn\", \"value\"} as JSON. Use https. Plain http is only accepted for localhost." }
 					}
 				}
 				label class=(LABEL) {
 					span "data-text"="$kind == 'rfc2136' ? 'TSIG secret (base64)' : 'Basic-auth password (optional, user podkit)'" {}
 					input class={ (INPUT) " font-mono" } type="password" autocomplete="new-password" spellcheck="false" "data-bind:secret";
-					span class="ui-hint" "data-show"="$_edit_id" style="display: none" { "Leave empty to keep the stored secret." }
+					span class="cn-help" "data-show"="$_edit_id" style="display: none" { "Leave empty to keep the stored secret." }
 				}
 				(form_error())
 			}
@@ -315,8 +315,8 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 				"Testing " strong "data-text"="$_testing_name" {} ": this publishes a TXT record, looks for it and removes it. It takes a few seconds."
 			}
 			div id="dns-test-result" {}
-			section class="ui-card" aria-labelledby="dns-title" {
-				div class="ui-card-h" { h2 id="dns-title" class="ui-card-title" { "Providers" } }
+			section class="cn-card cn-card-flush" aria-labelledby="dns-title" {
+				div class="cn-card-head" { h2 id="dns-title" class="cn-card-title" { "Providers" } }
 				@if providers.is_empty() {
 					(empty_state(
 						"globe",
@@ -325,7 +325,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 						None,
 					))
 				} @else {
-					div class="ui-card-b" {
+					div class="cn-card-body" {
 						(table(
 							"dns-provider-table",
 							"DNS providers",

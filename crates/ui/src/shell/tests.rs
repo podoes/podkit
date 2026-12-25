@@ -491,7 +491,7 @@ async fn the_team_switcher_lists_the_users_teams_only(db: PgPool) {
 	let (_, _, body) = get_html(&app, &format!("/teams/{alice_team}/projects"), Some(&alice)).await;
 	assert_contains(
 		&body,
-		&format!("href=\"/teams/{alice_team}/projects\" class=\"ui-menu-item\""),
+		&format!("href=\"/teams/{alice_team}/projects\" class=\"cn-menu-item\""),
 	);
 	assert_not_contains(&body, &format!("/teams/{bob_team}/"));
 	assert_contains(&body, "href=\"/teams/new\"");
@@ -637,7 +637,7 @@ async fn the_owner_renames_the_team_and_sees_a_message_once(db: PgPool) {
 	let with_flash = format!("{alice}; {flash_pair}");
 	let (s, h, body) = get_html(&app, &page, Some(&with_flash)).await;
 	assert_eq!(s, StatusCode::OK);
-	assert_contains(&body, "class=\"ui-toast\"");
+	assert_contains(&body, "data-ui=\"toast\"");
 	assert_contains(&body, "Team renamed to Orbit Labs.");
 	// (`js_string` writes the space as an escape.)
 	assert_contains(&body, "name: 'Orbit\\u0020Labs'");
@@ -650,7 +650,7 @@ async fn the_owner_renames_the_team_and_sees_a_message_once(db: PgPool) {
 	);
 	// Without the cookie there is no message.
 	let (_, h, body) = get_html(&app, &page, Some(&alice)).await;
-	assert_not_contains(&body, "class=\"ui-toast\"");
+	assert_not_contains(&body, "data-ui=\"toast\"");
 	assert!(h.get_all(header::SET_COOKIE).iter().next().is_none());
 
 	assert_eq!(team_name(&db, team).await, "Orbit Labs");
@@ -939,7 +939,6 @@ async fn the_sidebar_cookie_renders_the_rail_and_a_toggle(db: PgPool) {
 	assert_contains(&rail, "aria-label=\"Expand sidebar\"");
 	// Every place has a tooltip for the rail, and the discard question is on the page.
 	assert_contains(&rail, "id=\"nav-tip-0\"");
-	assert_contains(&rail, "id=\"discard-confirm\"");
 	// Any other value of the cookie is the open sidebar.
 	let (_, _, junk) = get_html(&app, &path, Some(&format!("{cookie}; sidebar=nonsense"))).await;
 	assert_contains(&junk, "class=\"ui-shell\"");
@@ -984,7 +983,7 @@ async fn a_project_and_an_application_list_what_is_in_them(db: PgPool) {
 	let side = sidebar(&body);
 	assert_contains(side, "aria-label=\"Application sections\"");
 	assert_not_contains(side, "aria-label=\"Primary\"");
-	assert_not_contains(page_main(&body), "class=\"ui-tabs\"");
+	assert_not_contains(page_main(&body), "class=\"cn-tabs\"");
 	assert_contains(side, &format!("href=\"{app_url}\" class=\"ui-nav-link\""));
 	assert_eq!(side.matches("aria-current=\"page\"").count(), 1, "{side}");
 	let open = section(side, "<details class=\"ui-place-group\" open", "</details>");

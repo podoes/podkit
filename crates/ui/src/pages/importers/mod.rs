@@ -89,7 +89,7 @@ fn blurb(source: Source) -> &'static str {
 
 fn start_card(mark: &Markup, title: &str, hint: &str, start: &Markup) -> Markup {
 	html! {
-		li class="ui-card ui-import-card" {
+		li class="cn-card cn-card-flush ui-import-card" {
 			(mark)
 			div {
 				h2 { (title) }
@@ -145,17 +145,17 @@ fn source_picker() -> Markup {
 fn credential_help() -> Markup {
 	let line = |source: Source, text: &str| {
 		html! {
-			span class="ui-hint" "data-show"=(format!("$imp_source == '{}'", source.as_str())) style="display: none" {
+			span class="cn-help" "data-show"=(format!("$imp_source == '{}'", source.as_str())) style="display: none" {
 				(text)
 			}
 		}
 	};
 	html! {
-		span id="imp-token-help" class="ui-hint" {
+		span id="imp-token-help" class="cn-help" {
 			(line(Source::Coolify, "A token with the read and read:sensitive abilities; without read:sensitive the variables come over without values."))
 			(line(Source::Dokploy, "An API key from the profile page of a user who can read the projects."))
 			(line(Source::Caprover, "The dashboard password. It is used to log in once; podkit only reads."))
-			span class="ui-hint" { " It is used for this read only and is never stored." }
+			span class="cn-help" { " It is used for this read only and is never stored." }
 		}
 	}
 }
@@ -163,24 +163,24 @@ fn credential_help() -> Markup {
 fn form(servers: &[(String, String)]) -> Markup {
 	html! {
 		(source_picker())
-		div class="ui-field-group" {
+		div class="cn-field" {
 			label for="imp-url" class=(LABEL) { "Address" }
 			input id="imp-url" name="url" class=(INPUT) type="url" required inputmode="url"
 				autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
 				placeholder="https://coolify.example.com" aria-describedby="imp-url-help"
 				"data-bind:imp_url";
-			span id="imp-url-help" class="ui-hint" { "Where you open the platform in a browser." }
+			span id="imp-url-help" class="cn-help" { "Where you open the platform in a browser." }
 		}
-		div class="ui-field-group" {
+		div class="cn-field" {
 			label for="imp-token" class=(LABEL) { "Credential" }
 			input id="imp-token" name="token" class=(INPUT) type="password" required
 				autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
 				aria-describedby="imp-token-help" "data-bind:imp_token";
 			(credential_help())
 		}
-		div class="ui-field-group" {
+		div class="cn-field" {
 			label for="imp-server" class=(LABEL) { "Put everything on" }
-			div class="ui-select-wrap" {
+			div class="cn-select" {
 				select id="imp-server" name="server" class=(SELECT) required aria-describedby="imp-server-help"
 					"data-bind:imp_server" {
 					button { selectedcontent {} }
@@ -188,7 +188,7 @@ fn form(servers: &[(String, String)]) -> Markup {
 				}
 				(icon("chevron-down"))
 			}
-			span id="imp-server-help" class="ui-hint" {
+			span id="imp-server-help" class="cn-help" {
 				"The server the applications and databases run on. Move them later if you need to."
 			}
 		}
@@ -221,7 +221,7 @@ fn apply_dialog(post_to: &str) -> Markup {
 						"data-bind:imp_deploy";
 					label for="imp-deploy" class="cursor-pointer" { "Deploy after importing" }
 				}
-				p id="imp-deploy-help" class="ui-hint pl-6" {
+				p id="imp-deploy-help" class="cn-help pl-6" {
 					"Queue a deploy of every application and stack that is made. Leave it off to look first."
 				}
 			}

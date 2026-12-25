@@ -13,11 +13,7 @@ data: elements <div id="model-status" class="ui-stack">
 <p class="ui-reshead-kind">AI model · Shop</p>
 <div class="ui-reshead-title">
 <h1>assistant</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>llama.cpp (CPU)</span>
@@ -27,12 +23,12 @@ data: elements <div id="model-status" class="ui-stack">
 </div>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/models/1/stop')">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/models/1/stop')">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="power">
 <use href="/static/icons.svg?v=HASH#power">
 </use>
 </svg>Stop</button>
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/models/1/restart')" data-busy-label="Restarting…">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/models/1/restart')" data-busy-label="Restarting…">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
 <use href="/static/icons.svg?v=HASH#refresh-cw">
 </use>
@@ -43,14 +39,14 @@ data: elements <div id="model-status" class="ui-stack">
 
 event: datastar-patch-elements
 data: elements <div id="model-log-card">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Log</h2>
-<p class="ui-card-sub">The engine's own output.</p>
+<h2 class="cn-card-title">Log</h2>
+<p class="cn-card-text">The engine's own output.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-2" data-signals="{_live: true, _follow: true}">
 <div class="flex items-center justify-between text-xs text-muted-foreground">
 <span data-text="$_live ? 'Live' : 'Ended'">
@@ -84,11 +80,7 @@ data: elements <div id="model-status" class="ui-stack">
 <p class="ui-reshead-kind">AI model · Shop</p>
 <div class="ui-reshead-title">
 <h1>assistant</h1>
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Running</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Running</span>
 </div>
 <div class="ui-head-sub">
 <span>llama.cpp (CPU)</span>
@@ -102,14 +94,14 @@ data: elements <div id="model-status" class="ui-stack">
 
 event: datastar-patch-elements
 data: elements <div id="model-log-card">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Log</h2>
-<p class="ui-card-sub">The engine's own output.</p>
+<h2 class="cn-card-title">Log</h2>
+<p class="cn-card-text">The engine's own output.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-2" data-signals="{_live: true, _follow: true}">
 <div class="flex items-center justify-between text-xs text-muted-foreground">
 <span data-text="$_live ? 'Live' : 'Ended'">
@@ -143,11 +135,7 @@ data: elements <div id="model-status" class="ui-stack">
 <p class="ui-reshead-kind">AI model · Shop</p>
 <div class="ui-reshead-title">
 <h1>coder</h1>
-<span class="ui-badge" data-status="failed">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Failed</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Failed</span>
 </div>
 <div class="ui-head-sub">
 <span>llama.cpp (CPU)</span>
@@ -157,12 +145,12 @@ data: elements <div id="model-status" class="ui-stack">
 </div>
 </div>
 <div class="ui-app-actions">
-<button type="button" class="ui-button ui-button-default" data-on:click="@post('/teams/1/projects/1/models/2/start')" data-busy-label="Starting…">
+<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/projects/1/models/2/start')" data-busy-label="Starting…">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="play">
 <use href="/static/icons.svg?v=HASH#play">
 </use>
 </svg>Start</button>
-<button type="button" class="ui-button ui-button-outline" data-on:click="@post('/teams/1/projects/1/models/2/restart')" data-busy-label="Restarting…">
+<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/projects/1/models/2/restart')" data-busy-label="Restarting…">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
 <use href="/static/icons.svg?v=HASH#refresh-cw">
 </use>

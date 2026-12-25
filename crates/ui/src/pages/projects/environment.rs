@@ -452,8 +452,8 @@ fn volumes_panel(list: &Listing<'_>, filter: &Filter) -> Markup {
 	let base = project_url(list.ctx.team.id, list.view.project.id);
 	html! {
 		@if !shown.is_empty() {
-			section class="ui-card ui-res-panel" aria-label="Volumes" {
-				div class="ui-res-panel-h" { h2 class="ui-card-title" { "Volumes" } }
+			section class="cn-card cn-card-flush ui-res-panel" aria-label="Volumes" {
+				div class="ui-res-panel-h" { h2 class="cn-card-title" { "Volumes" } }
 				ul class="ui-res-rows" {
 					@for v in shown {
 						@let (word, tile) = crate::pages::backups::volume_kind(v.volume.kind, v.volume.source_id.is_some());
@@ -612,9 +612,9 @@ fn rows_panel(
 ) -> Markup {
 	html! {
 		@if !cards.is_empty() || extra.is_some() {
-			section class="ui-card ui-res-panel" aria-label=(title) {
+			section class="cn-card cn-card-flush ui-res-panel" aria-label=(title) {
 				div class="ui-res-panel-h" {
-					h2 class="ui-card-title" { (title) }
+					h2 class="cn-card-title" { (title) }
 					@if let Some(note) = note { p { (note) } }
 				}
 				ul class="ui-res-rows" {
@@ -815,8 +815,8 @@ fn requests_card(list: &Listing<'_>, records: &[DeploymentRecord]) -> Markup {
 	let requests = &list.trends.requests;
 	if requests.is_empty() {
 		return html! {
-			section class="ui-card ui-res-chart" aria-label="Requests" {
-				h2 class="ui-card-title" { "Requests" }
+			section class="cn-card cn-card-flush ui-res-chart" aria-label="Requests" {
+				h2 class="cn-card-title" { "Requests" }
 				p class="ui-res-nodata" { "No requests recorded in the last 24 hours. They appear once a public address is visited." }
 			}
 		};
@@ -833,9 +833,9 @@ fn requests_card(list: &Listing<'_>, records: &[DeploymentRecord]) -> Markup {
 		.collect();
 	let clock = |at: OffsetDateTime| format!("{:02}:{:02}", at.hour(), at.minute());
 	html! {
-		section class="ui-card ui-res-chart" aria-label="Requests" {
+		section class="cn-card cn-card-flush ui-res-chart" aria-label="Requests" {
 			div class="ui-res-chart-h" {
-				h2 class="ui-card-title" { (total) " requests in the last 24 hours" }
+				h2 class="cn-card-title" { (total) " requests in the last 24 hours" }
 				@if !marks.is_empty() {
 					p class="ui-res-deploys" { span aria-hidden="true" {} "Deploys" }
 				}
@@ -865,8 +865,8 @@ fn memory_card(list: &Listing<'_>) -> Markup {
 		.collect();
 	if parts.is_empty() {
 		return html! {
-			section class="ui-card ui-res-mem" aria-label="Memory" {
-				h2 class="ui-card-title" { "Memory" }
+			section class="cn-card cn-card-flush ui-res-mem" aria-label="Memory" {
+				h2 class="cn-card-title" { "Memory" }
 				p class="ui-res-nodata" { "No memory readings yet. podkit samples what is running every 30 seconds." }
 			}
 		};
@@ -878,9 +878,9 @@ fn memory_card(list: &Listing<'_>) -> Markup {
 	}
 	let used = parts.iter().map(|p| p.1).sum();
 	html! {
-		section class="ui-card ui-res-mem" aria-labelledby="env-mem-h" {
+		section class="cn-card cn-card-flush ui-res-mem" aria-labelledby="env-mem-h" {
 			div class="ui-res-mem-h" {
-				h2 id="env-mem-h" class="ui-card-title" { (format_memory(used)) " in use" }
+				h2 id="env-mem-h" class="cn-card-title" { (format_memory(used)) " in use" }
 				@if !list.trends.servers.is_empty() {
 					p { "on " (list.trends.servers.join(", ")) }
 				}
@@ -978,7 +978,7 @@ fn env_menu(ctx: &TeamCtx, view: &EnvironmentView, previews: &HashSet<Environmen
 				a href=(env_url(ctx.team.id, view.project.id, &e.slug)) class=(MENU_ITEM)
 					aria-current=[current.then_some("page")] {
 					span class="ui-menu-grow" { (e.name) }
-					@if previews.contains(&e.id) { span class="ui-tag ui-tag-neutral" { "preview" } }
+					@if previews.contains(&e.id) { span class="cn-badge cn-badge-plain" { "preview" } }
 					@if current { (icon("check")) }
 				}
 			}

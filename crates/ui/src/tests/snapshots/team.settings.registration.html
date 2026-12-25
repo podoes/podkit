@@ -7,14 +7,14 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Sign-ups on this instance</h2>
-<p class="ui-card-sub">Who may create an account.</p>
+<h2 class="cn-card-title">Sign-ups on this instance</h2>
+<p class="cn-card-text">Who may create an account.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <ul class="ui-policy-list">
 <li>
@@ -31,7 +31,7 @@
 </li>
 </ul>
 <div class="flex items-center gap-3">
-<span class="ui-tag ui-tag-warning">Open</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Open</span>
 <span class="text-sm text-muted-foreground">The sign-up page is open right now.</span>
 </div>
 <p class="text-sm">Anyone who can reach this instance may create an account. Use it only when that is what you want, for example on a hosted instance behind your own sign-in.</p>
@@ -39,85 +39,109 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Requests to private networks</h2>
-<p class="ui-card-sub">Whether podkit may reach addresses on your own network when you point it at one.</p>
+<h2 class="cn-card-title">Requests to private networks</h2>
+<p class="cn-card-text">Whether podkit may reach addresses on your own network when you point it at one.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="flex items-center gap-3">
-<span class="ui-tag ui-tag-neutral">Blocked</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Blocked</span>
 <span class="text-sm text-muted-foreground">The default for this instance's sign-up policy.</span>
 </div>
 <p class="text-sm">Notification channels, imports, uptime checks, git providers, identity providers, backup storage and log export send requests to addresses people type. Loopback (127.0.0.1, ::1), link-local and cloud metadata (169.254.169.254) addresses and podkit's own address are never reachable, and a redirect is never followed. Private networks (10.x, 172.16–31.x, 192.168.x, 100.64–127.x and fc00::/7) are reachable only while this is on.</p>
 <form data-on:submit="evt.preventDefault(); @post('/teams/1/settings/registration')" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;outbound&quot;:false}">
 <div class="ui-check-row">
-<input id="outbound-private" type="checkbox" switch role="switch" class="ui-switch" data-bind:outbound aria-describedby="outbound-private-help">
+<input id="outbound-private" type="checkbox" switch role="switch" class="cn-switch" data-bind:outbound aria-describedby="outbound-private-help">
 <div>
 <label for="outbound-private" class="ui-check-title">Allow requests to private network addresses</label>
 <small id="outbound-private-help">Applies at once to every team on this instance.</small>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {outbound: $outbound})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($outbound !== $_initial.outbound)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$outbound !== $_initial.outbound].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$outbound]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$outbound = $_initial.outbound; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$outbound] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Uploads</h2>
-<p class="ui-card-sub">The largest directory `podkit up` may send, compressed.</p>
+<h2 class="cn-card-title">Uploads</h2>
+<p class="cn-card-text">The largest directory `podkit up` may send, compressed.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/registration/uploads')" data-signals="{&quot;_uploads_error&quot;:&quot;&quot;,&quot;uploadmb&quot;:&quot;200&quot;}">
-<label class="ui-label">Largest archive (MB)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-bind:uploadmb>
+<label class="cn-field cn-label">Largest archive (MB)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-bind:uploadmb>
 </label>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial_uploads: ''}" data-effect="$_initial_uploads === '' &amp;&amp; ($_initial_uploads = {uploadmb: $uploadmb})" data-attr:data-dirty="$_initial_uploads !== '' &amp;&amp; ($uploadmb !== $_initial_uploads.uploadmb)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_uploads === '' ? 0 : [$uploadmb !== $_initial_uploads.uploadmb].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_uploads_error" data-text="$_uploads_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$uploadmb]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_uploads_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_uploads_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$uploadmb = $_initial_uploads.uploadmb; $_uploads_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_uploads_busy" data-attr:disabled="$_uploads_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$uploadmb] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_uploads_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_uploads_busy" data-attr:disabled="$_uploads_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Backup of podkit itself</h2>
-<p class="ui-card-sub">podkit's database holds every project, secret and token. This dumps it on a schedule, encrypts it to this instance's key and stores it in one of the team's S3 destinations.</p>
+<h2 class="cn-card-title">Backup of podkit itself</h2>
+<p class="cn-card-text">podkit's database holds every project, secret and token. This dumps it on a schedule, encrypts it to this instance's key and stores it in one of the team's S3 destinations.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <p class="text-sm">The dump opens only with <code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs">AGE_SECRET_KEY</code>. Keep that key somewhere other than the bucket: without it the backup restores nothing.</p>
 <form id="cp-backup-settings" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;cp_container&quot;:&quot;&quot;,&quot;cp_database&quot;:&quot;podkit&quot;,&quot;cp_keep&quot;:&quot;7&quot;,&quot;cp_schedule&quot;:&quot;0 3 * * *&quot;,&quot;cp_target&quot;:&quot;&quot;,&quot;cp_user&quot;:&quot;postgres&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/registration/backup')">
 <div class="flex flex-col gap-4">
-<label class="ui-label">Destination<select class="ui-field ui-select" data-bind:cp_target>
+<label class="cn-field cn-label">Destination<select class="cn-input" data-bind:cp_target>
 <button>
 <selectedcontent>
 </selectedcontent>
@@ -127,31 +151,31 @@
 </select>
 <a class="ui-link" href="/teams/1/backup-targets">Add an S3 destination</a>
 </label>
-<label class="ui-label">Database container<input class="ui-field font-mono" type="text" autocomplete="off" spellcheck="false" placeholder="podkit-database-1" data-bind:cp_container>
+<label class="cn-field cn-label">Database container<input class="cn-input font-mono" type="text" autocomplete="off" spellcheck="false" placeholder="podkit-database-1" data-bind:cp_container>
 <small>The Postgres container podkit runs on. With compose: <code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs">podman ps</code> lists it.</small>
 </label>
 <div class="grid grid-cols-2 gap-4">
-<label class="ui-label">Postgres user<input class="ui-field font-mono" type="text" autocomplete="off" spellcheck="false" data-bind:cp_user>
+<label class="cn-field cn-label">Postgres user<input class="cn-input font-mono" type="text" autocomplete="off" spellcheck="false" data-bind:cp_user>
 </label>
-<label class="ui-label">Database<input class="ui-field font-mono" type="text" autocomplete="off" spellcheck="false" data-bind:cp_database>
+<label class="cn-field cn-label">Database<input class="cn-input font-mono" type="text" autocomplete="off" spellcheck="false" data-bind:cp_database>
 </label>
 </div>
 <div class="grid grid-cols-2 gap-4">
-<label class="ui-label">Schedule (cron, UTC)<input class="ui-field font-mono" type="text" autocomplete="off" spellcheck="false" placeholder="0 3 * * *" data-bind:cp_schedule>
+<label class="cn-field cn-label">Schedule (cron, UTC)<input class="cn-input font-mono" type="text" autocomplete="off" spellcheck="false" placeholder="0 3 * * *" data-bind:cp_schedule>
 </label>
-<label class="ui-label">Backups to keep<input class="ui-field" type="text" inputmode="numeric" placeholder="7" data-bind:cp_keep>
+<label class="cn-field cn-label">Backups to keep<input class="cn-input" type="text" inputmode="numeric" placeholder="7" data-bind:cp_keep>
 </label>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
-<button type="submit" class="ui-button ui-button-default" data-indicator:_busy data-attr:disabled="$_busy">
+<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="save">
 <use href="/static/icons.svg?v=HASH#save">
 </use>
 </svg>Save</button>
 </div>
 </form>
-<p class="ui-hint">To restore into a new install, download the object from the destination and run <code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs">podkit restore-control-plane --file &lt;dump&gt; --container &lt;db container&gt; --user &lt;role&gt; --database &lt;name&gt;</code> with <code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs">AGE_SECRET_KEY</code> set.</p>
+<p class="cn-help">To restore into a new install, download the object from the destination and run <code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs">podkit restore-control-plane --file &lt;dump&gt; --container &lt;db container&gt; --user &lt;role&gt; --database &lt;name&gt;</code> with <code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs">AGE_SECRET_KEY</code> set.</p>
 </div>
 </div>
 </div>
@@ -170,14 +194,14 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Sign-ups on this instance</h2>
-<p class="ui-card-sub">Who may create an account.</p>
+<h2 class="cn-card-title">Sign-ups on this instance</h2>
+<p class="cn-card-text">Who may create an account.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <ul class="ui-policy-list">
 <li>
@@ -194,7 +218,7 @@
 </li>
 </ul>
 <div class="flex items-center gap-3">
-<span class="ui-tag ui-tag-warning">Open</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Open</span>
 <span class="text-sm text-muted-foreground">The sign-up page is open right now.</span>
 </div>
 <p class="text-sm">Anyone who can reach this instance may create an account. Use it only when that is what you want, for example on a hosted instance behind your own sign-in.</p>
@@ -202,17 +226,17 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Requests to private networks</h2>
-<p class="ui-card-sub">Whether podkit may reach addresses on your own network when you point it at one.</p>
+<h2 class="cn-card-title">Requests to private networks</h2>
+<p class="cn-card-text">Whether podkit may reach addresses on your own network when you point it at one.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="flex items-center gap-3">
-<span class="ui-tag ui-tag-neutral">Blocked</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Blocked</span>
 <span class="text-sm text-muted-foreground">The default for this instance's sign-up policy.</span>
 </div>
 <p class="text-sm">Notification channels, imports, uptime checks, git providers, identity providers, backup storage and log export send requests to addresses people type. Loopback (127.0.0.1, ::1), link-local and cloud metadata (169.254.169.254) addresses and podkit's own address are never reachable, and a redirect is never followed. Private networks (10.x, 172.16–31.x, 192.168.x, 100.64–127.x and fc00::/7) are reachable only while this is on.</p>
@@ -220,14 +244,14 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Uploads</h2>
-<p class="ui-card-sub">The largest directory `podkit up` may send, compressed.</p>
+<h2 class="cn-card-title">Uploads</h2>
+<p class="cn-card-text">The largest directory `podkit up` may send, compressed.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <p class="text-sm">200 MB</p>
 <p class="text-sm text-muted-foreground">Only the administrator of this podkit instance can change it.</p>
 </div>
@@ -245,14 +269,14 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Sign-ups on this instance</h2>
-<p class="ui-card-sub">Who may create an account.</p>
+<h2 class="cn-card-title">Sign-ups on this instance</h2>
+<p class="cn-card-text">Who may create an account.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <ul class="ui-policy-list">
 <li>
@@ -269,7 +293,7 @@
 </li>
 </ul>
 <div class="flex items-center gap-3">
-<span class="ui-tag ui-tag-warning">Open</span>
+<span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Open</span>
 <span class="text-sm text-muted-foreground">The sign-up page is open right now.</span>
 </div>
 <p class="text-sm">Anyone who can reach this instance may create an account. Use it only when that is what you want, for example on a hosted instance behind your own sign-in.</p>
@@ -277,80 +301,104 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Requests to private networks</h2>
-<p class="ui-card-sub">Whether podkit may reach addresses on your own network when you point it at one.</p>
+<h2 class="cn-card-title">Requests to private networks</h2>
+<p class="cn-card-text">Whether podkit may reach addresses on your own network when you point it at one.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <div class="flex items-center gap-3">
-<span class="ui-tag ui-tag-neutral">Blocked</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Blocked</span>
 <span class="text-sm text-muted-foreground">The default for this instance's sign-up policy.</span>
 </div>
 <p class="text-sm">Notification channels, imports, uptime checks, git providers, identity providers, backup storage and log export send requests to addresses people type. Loopback (127.0.0.1, ::1), link-local and cloud metadata (169.254.169.254) addresses and podkit's own address are never reachable, and a redirect is never followed. Private networks (10.x, 172.16–31.x, 192.168.x, 100.64–127.x and fc00::/7) are reachable only while this is on.</p>
 <form data-on:submit="evt.preventDefault(); @post('/teams/4/settings/registration')" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;outbound&quot;:false}">
 <div class="ui-check-row">
-<input id="outbound-private" type="checkbox" switch role="switch" class="ui-switch" data-bind:outbound aria-describedby="outbound-private-help">
+<input id="outbound-private" type="checkbox" switch role="switch" class="cn-switch" data-bind:outbound aria-describedby="outbound-private-help">
 <div>
 <label for="outbound-private" class="ui-check-title">Allow requests to private network addresses</label>
 <small id="outbound-private-help">Applies at once to every team on this instance.</small>
 </div>
 </div>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial: ''}" data-effect="$_initial === '' &amp;&amp; ($_initial = {outbound: $outbound})" data-attr:data-dirty="$_initial !== '' &amp;&amp; ($outbound !== $_initial.outbound)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial === '' ? 0 : [$outbound !== $_initial.outbound].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_error" data-text="$_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$outbound]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$outbound = $_initial.outbound; $_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_busy" data-attr:disabled="$_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$outbound] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_busy" data-attr:disabled="$_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Uploads</h2>
-<p class="ui-card-sub">The largest directory `podkit up` may send, compressed.</p>
+<h2 class="cn-card-title">Uploads</h2>
+<p class="cn-card-text">The largest directory `podkit up` may send, compressed.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/registration/uploads')" data-signals="{&quot;_uploads_error&quot;:&quot;&quot;,&quot;uploadmb&quot;:&quot;200&quot;}">
-<label class="ui-label">Largest archive (MB)<input class="ui-field" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-bind:uploadmb>
+<label class="cn-field cn-label">Largest archive (MB)<input class="cn-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-bind:uploadmb>
 </label>
-<div class="ui-save-bar" data-save-bar data-signals="{_initial_uploads: ''}" data-effect="$_initial_uploads === '' &amp;&amp; ($_initial_uploads = {uploadmb: $uploadmb})" data-attr:data-dirty="$_initial_uploads !== '' &amp;&amp; ($uploadmb !== $_initial_uploads.uploadmb)">
-<script type="module" src="/static/guard.js?v=HASH">
-</script>
-<div class="ui-save-msg">
-<span class="ui-save-title" data-text="(n =&gt; n === 1 ? '1 change' : n + ' changes')($_initial_uploads === '' ? 0 : [$uploadmb !== $_initial_uploads.uploadmb].filter(Boolean).length)">Unsaved changes</span>
-<p class="text-sm text-destructive" role="alert" data-show="$_uploads_error" data-text="$_uploads_error" style="display: none">
+<div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$uploadmb]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
+<span class="cn-sr" role="status">
+</span>
+<div class="cn-save-panel">
+<div class="cn-save-text">
+<strong>Unsaved changes</strong> <span class="cn-save-count">
+</span>
+<p role="alert" data-show="$_uploads_error" style="display: none" class="cn-error">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<line x1="12" x2="12" y1="8" y2="12"/>
+<line x1="12" x2="12.01" y1="16" y2="16"/>
+</svg>
+<span data-text="$_uploads_error">
+</span>
 </p>
 </div>
-<div class="ui-save-act">
-<button type="button" class="ui-button ui-button-ghost" data-on:click="$uploadmb = $_initial_uploads.uploadmb; $_uploads_error = ''">Discard</button>
-<button type="submit" class="ui-button ui-button-default" data-indicator="_uploads_busy" data-attr:disabled="$_uploads_busy" data-busy-label="Saving…">Save</button>
+<div class="cn-save-actions">
+<button type="reset" data-on:click="el.closest('form').dispatchEvent(new Event('chadcn:discard')); evt.preventDefault(); [$uploadmb] = JSON.parse(el.closest('.cn-save-bar').cnSaved); $_uploads_error = ''" class="cn-button cn-button-ghost">Discard</button>
+<button type="submit" data-indicator="_uploads_busy" data-attr:disabled="$_uploads_busy" class="cn-button cn-button-primary">
+<span>Save</span>
+</button>
+</div>
 </div>
 </div>
 </form>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Backup of podkit itself</h2>
-<p class="ui-card-sub">podkit's database holds every project, secret and token. This dumps it on a schedule, encrypts it to this instance's key and stores it in one of the team's S3 destinations.</p>
+<h2 class="cn-card-title">Backup of podkit itself</h2>
+<p class="cn-card-text">podkit's database holds every project, secret and token. This dumps it on a schedule, encrypts it to this instance's key and stores it in one of the team's S3 destinations.</p>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <p class="text-sm">The dump opens only with <code class="rounded-[length:var(--r-xs)] bg-muted px-1 py-0.5 font-mono text-xs">AGE_SECRET_KEY</code>. Keep that key somewhere other than the bucket: without it the backup restores nothing.</p>
 <p class="text-sm text-muted-foreground">This team has no server on this machine. podkit's database runs beside podkit, so the backup is set from the team that owns the local server.</p>

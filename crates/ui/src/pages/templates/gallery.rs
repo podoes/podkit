@@ -184,8 +184,8 @@ fn card(place: Place, l: &Loaded, index: usize) -> Markup {
 				}
 			}
 			div class="ui-tpl-meta" {
-				span class="ui-tag ui-tag-neutral" { (category_label(&t.category)) }
-				@if let Some(database) = database_of(l) { span class="ui-tag ui-tag-neutral" { (database) } }
+				span class="cn-badge cn-badge-plain" { (category_label(&t.category)) }
+				@if let Some(database) = database_of(l) { span class="cn-badge cn-badge-plain" { (database) } }
 				@if let Some((tone, label)) = status_tag(t.status) { (badge(tone, label)) }
 				@if !t.version.is_empty() { span class="ui-tpl-ver" { (version_label(&t.version)) } }
 			}
@@ -233,7 +233,7 @@ fn pager(place: Place, view: &View, page: usize, pages: usize) -> Markup {
 				} @else {
 					span {}
 				}
-				span class="ui-hint" { "Page " (page) " of " (pages) }
+				span class="cn-help" { "Page " (page) " of " (pages) }
 				@if page < pages {
 					(link_button(Variant::Outline, Size::Md, &href(place, view, page + 1), &html! { "Next" (icon("chevron-right")) }))
 				} @else {

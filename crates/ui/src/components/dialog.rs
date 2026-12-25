@@ -7,24 +7,21 @@
 //! button (`data-on:click`) and through `page.js`; both do nothing where the command already
 //! worked.
 //!
-//! Every dialog uses `closedby="any"`: Esc and a click outside both close it (`page.js` does
-//! the click outside where the attribute is unsupported, by sending the same `cancel` event
-//! Esc does). That includes a dialog with a form. When something typed in it has not been
-//! submitted, `guard.js` (loaded by `dialog` itself) holds the close back and asks "Discard
-//! changes?" (`discard_confirm`), so a stray click cannot lose input; the dialog's own Close
-//! and Cancel buttons are deliberate and close at once.
+//! Every dialog uses `closedby="any"`: Esc and a click outside both close it, after "Discard
+//! changes?" when something typed in it has not been submitted. A dialog a page writes by hand
+//! takes chadcn's `discard_question` as its last child for the same.
 //!
 //! Put `autofocus` on the safe action (Cancel, Keep) of a destructive confirmation, or on
 //! the first field of a form. Close with `dialog_cancel` (a `<form method="dialog">`) or
 //! any `<form method="dialog">` button.
 
+use chadcn::Id;
+use chadcn_components::dialog::Dialog;
 use maud::{Markup, PreEscaped, Render, html};
 
 use super::button::{BUTTON_DANGER, Size, Variant, button_class};
 use super::field::signal_error;
-use super::icon::icon;
 use crate::act::{self, Js};
-use crate::assets::guard_script;
 use crate::sse::js_string;
 
 /// The button that opens the dialog `id`. `class` is a button class list.
@@ -49,8 +46,9 @@ pub fn dialog_cancel(class: &str, label: &Markup) -> Markup {
 	}
 }
 
-/// A modal dialog named by `title`. `body` is the content, `footer` the actions (usually
-/// a `dialog_cancel` and one confirming button).
+/// A modal dialog named by `title`: chadcn's `dialog`, which asks "Discard changes?" before
+/// Esc or a click outside throws typed input away. `body` is the content, `footer` the
+/// actions (usually a `dialog_cancel` and one confirming button).
 pub fn dialog(
 	id: &str,
 	title: &str,
@@ -58,50 +56,13 @@ pub fn dialog(
 	body: &Markup,
 	footer: &Markup,
 ) -> Markup {
-	let title_id = format!("{id}-title");
-	let description_id = format!("{id}-description");
-	html! {
-		dialog id=(id) class="ui-dialog" closedby="any" aria-labelledby=(title_id)
-			aria-describedby=[description.map(|_| description_id.as_str())] {
-			div class="ui-dialog-head" {
-				div {
-					h2 id=(title_id) class="ui-dialog-title" { (title) }
-					@if let Some(description) = description {
-						p id=(description_id) class="ui-dialog-desc" { (description) }
-					}
-				}
-				form method="dialog" {
-					button class="ui-icon-btn" aria-label="Close" { (icon("x")) }
-				}
-			}
-			div class="ui-dialog-body" { (body) }
-			@if !footer.0.is_empty() {
-				div class="ui-dialog-foot" { (footer) }
-			}
-		}
-		(guard_script())
+	let mut dialog = Dialog::new(Id::new(id), title)
+		.body(body.clone())
+		.footer(footer.clone());
+	if let Some(description) = description {
+		dialog = dialog.description(description);
 	}
-}
-
-/// The "Discard changes?" question `guard.js` asks before a dialog with unsaved input is
-/// closed by Esc or a click outside, or before the page is left with unsaved changes. One
-/// per page, in the shell; it answers through its `returnValue` (`keep` or `discard`).
-pub fn discard_confirm() -> Markup {
-	html! {
-		dialog id="discard-confirm" class="ui-dialog" closedby="any"
-			aria-labelledby="discard-confirm-title" aria-describedby="discard-confirm-description" {
-			div class="ui-dialog-head" {
-				div {
-					h2 id="discard-confirm-title" class="ui-dialog-title" { "Discard changes?" }
-					p id="discard-confirm-description" class="ui-dialog-desc" { "What you changed has not been saved." }
-				}
-			}
-			div class="ui-dialog-foot" {
-				form method="dialog" { button value="keep" class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep editing" } }
-				form method="dialog" { button value="discard" class=(button_class(Variant::Destructive, Size::Md)) { "Discard" } }
-			}
-		}
-	}
+	dialog.render()
 }
 
 /// A hidden element that closes the dialog `id` around it when the server sets `$signal` to
@@ -320,7 +281,10 @@ mod tests {
 	#[test]
 	fn a_dialog_is_named_and_described_without_redundant_roles() {
 		let html = sample();
-		assert!(html.starts_with("<dialog id=\"del\""), "{html}");
+		assert!(
+			html.starts_with("<dialog data-ui=\"dialog\" id=\"del\""),
+			"{html}"
+		);
 		assert!(html.contains("aria-labelledby=\"del-title\""), "{html}");
 		assert!(
 			html.contains("aria-describedby=\"del-description\""),
@@ -333,9 +297,8 @@ mod tests {
 
 	#[test]
 	fn every_dialog_closes_on_a_click_outside() {
-		assert!(sample().contains("closedby=\"any\""));
-		assert!(!sample().contains("closerequest"));
-		assert!(discard_confirm().into_string().contains("closedby=\"any\""));
+		// Only the question asked over it answers to nothing but its own buttons.
+		assert_eq!(sample().matches("closedby=\"any\"").count(), 1);
 	}
 
 	#[test]
@@ -381,21 +344,6 @@ mod tests {
 		let html = dialog("d", "<script>x</script>", None, &html! {}, &html! {}).into_string();
 		assert!(!html.contains("<script>"), "{html}");
 		assert!(html.contains("aria-label=\"Close\""), "{html}");
-		assert!(html.contains("<form method=\"dialog\""), "{html}");
-	}
-
-	#[test]
-	fn the_discard_question_offers_keep_first_and_discard() {
-		let html = discard_confirm().into_string();
-		assert!(html.contains("Discard changes?"), "{html}");
-		assert!(html.contains("value=\"keep\""), "{html}");
-		assert!(html.contains("value=\"discard\""), "{html}");
-		// The safe answer holds focus: `autofocus` sits between "keep" and "discard".
-		let keep = html.find("value=\"keep\"").unwrap();
-		let discard = html.find("value=\"discard\"").unwrap();
-		let focus = html.find("autofocus").unwrap();
-		assert!(keep < focus && focus < discard, "{html}");
-		assert_eq!(html.matches("autofocus").count(), 1, "{html}");
 	}
 
 	#[test]

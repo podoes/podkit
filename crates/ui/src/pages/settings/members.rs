@@ -153,7 +153,7 @@ fn member_status(ctx: &TeamCtx, data: &Data, member: UserId) -> Markup {
 	);
 	html! {
 		@if let Some(left) = data.locked.get(&member) {
-			span class="ui-tag ui-tag-warning" { "Locked, " (throttle::describe(*left)) " left" }
+			span class="cn-badge cn-badge-warning cn-badge-plain" { "Locked, " (throttle::describe(*left)) " left" }
 			@if ctx.perms.can(Action::Update, Resource::Membership) {
 				" "
 				button type="button" class=(BUTTON_OUTLINE) data-user=(member.0)
@@ -165,10 +165,7 @@ fn member_status(ctx: &TeamCtx, data: &Data, member: UserId) -> Markup {
 			@if signin.suspended {
 				(badge(Tone::Danger, "Suspended"))
 			} @else {
-				span class="ui-badge" data-status="running" {
-					span class="ui-dot" aria-hidden="true" {}
-					span { "Active" }
-				}
+				(crate::components::keyed_mark("running", "Active"))
 			}
 		}
 	}
@@ -195,7 +192,7 @@ fn member_list(ctx: &TeamCtx, data: &Data) -> Markup {
 	let status = manage || !data.locked.is_empty();
 	html! {
 		div id="member-list" {
-			table class="ui-table" {
+			table {
 				caption class="ui-visually-hidden" { "Team members" }
 				thead {
 					tr {
@@ -228,7 +225,7 @@ fn member_list(ctx: &TeamCtx, data: &Data) -> Markup {
 							}
 							td data-label="Role" {
 								@if can_update {
-									div class="ui-select-wrap ui-select-sm" {
+									div class="cn-select ui-select-sm" {
 										select class=(SELECT) aria-label={ "Role of " (m.display_name) }
 											data-user=(m.user_id.0) "data-on:change"=(post) {
 											button { selectedcontent {} }
@@ -256,7 +253,7 @@ fn member_list(ctx: &TeamCtx, data: &Data) -> Markup {
 								}
 							}
 							@if can_remove {
-								td class="ui-table-act" { (row_actions(ctx, data, m)) }
+								td class="cn-table-act" { (row_actions(ctx, data, m)) }
 							}
 						}
 					}
@@ -378,18 +375,18 @@ fn access_card(ctx: &TeamCtx, data: &Data, m: &MemberDetail) -> Markup {
 			@if !by_resource.is_empty() {
 				div class="ui-access-grants" {
 					@for (resource, actions) in &by_resource {
-						span class="ui-tag ui-tag-neutral" { (resource.replace('_', " ")) ": " (actions.join(", ")) }
+						span class="cn-badge cn-badge-plain" { (resource.replace('_', " ")) ": " (actions.join(", ")) }
 					}
 				}
 			}
 		}))
 		@if ctx.perms.can(Action::Read, Resource::ApiToken) {
 			@if tokens.is_empty() {
-				div class="ui-card-b" { p class="ui-hint" { "No API tokens in this team." } }
+				div class="cn-card-body" { p class="cn-help" { "No API tokens in this team." } }
 			} @else {
 				(token_table(ctx, data, &tokens, false))
 				@if can_revoke {
-					div class="ui-card-b" {
+					div class="cn-card-body" {
 						@let open = format!(
 							"$target = {}; $_tk_name = {}; $_tk_error = ''",
 							js_string(&m.user_id.0.to_string()),
@@ -421,16 +418,16 @@ fn token_card(ctx: &TeamCtx, data: &Data, selected: Option<UserId>) -> Markup {
 				(access_card(ctx, data, m))
 			} @else if ctx.perms.can(Action::Read, Resource::ApiToken) {
 				(card(&html! {
-					div class="ui-card-h" {
+					div class="cn-card-head" {
 						div {
-							h2 class="ui-card-title" { "Members' API tokens" span class="ui-count" { (data.tokens.len()) } }
-							p class="ui-card-sub" {
+							h2 class="cn-card-title" { "Members' API tokens" span class="ui-count" { (data.tokens.len()) } }
+							p class="cn-card-text" {
 								"What each member made in this team, without the secrets. A token acts as its member and stops working when you revoke it or remove the member."
 							}
 						}
 					}
 					@if data.tokens.is_empty() {
-						div class="ui-card-b" { p class="ui-hint" { "No member has an API token in this team." } }
+						div class="cn-card-body" { p class="cn-help" { "No member has an API token in this team." } }
 					} @else {
 						(token_table(ctx, data, &all, true))
 					}
@@ -444,7 +441,7 @@ fn token_table(ctx: &TeamCtx, data: &Data, tokens: &[&MemberToken], with_member:
 	let can_revoke = ctx.perms.can(Action::Delete, Resource::ApiToken);
 	let who = |id: UserId| data.members.iter().find(|m| m.user_id == id);
 	html! {
-		table class="ui-table" {
+		table {
 			caption class="ui-visually-hidden" { "API tokens of the team's members" }
 			thead {
 				tr {
@@ -473,14 +470,14 @@ fn token_table(ctx: &TeamCtx, data: &Data, tokens: &[&MemberToken], with_member:
 							small class="ui-mono" { (PREFIX) (t.token.prefix) "_…" }
 							div class="ui-token-scopes" {
 								@for scope in &t.token.scopes {
-									span class="ui-tag ui-tag-neutral" { (scope.as_str()) }
+									span class="cn-badge cn-badge-plain" { (scope.as_str()) }
 								}
 							}
 						}
 						td data-label="Expires" { (expires_cell(&t.token)) }
 						td data-label="Last used" { (last_used(&t.token)) }
 						@if can_revoke {
-							td class="ui-table-act" {
+							td class="cn-table-act" {
 								@let open = format!(
 									"$target = {}; $token = {}; $_tk_name = {}; $_tk_error = ''",
 									js_string(&t.user_id.0.to_string()),
@@ -548,9 +545,9 @@ fn revoke_token_dialog(team: TeamId) -> Markup {
 
 fn role_field(id: &str, signal: &str, data: &Data) -> Markup {
 	html! {
-		div class="ui-field-group" {
+		div class="cn-field" {
 			label class=(LABEL) for=(id) { "Role" }
-			div class="ui-select-wrap" {
+			div class="cn-select" {
 				select id=(id) class=(SELECT) data-bind=(signal) {
 					button { selectedcontent {} }
 					@for r in &data.roles {
@@ -579,7 +576,7 @@ fn add_dialog(ctx: &TeamCtx, data: &Data) -> Markup {
 		Some("The person needs a podkit account already. Use the email they signed up with."),
 		&html! {
 			form id="add-member" class="flex flex-col gap-4" "data-on:submit"=(post) {
-				div class="ui-field-group" {
+				div class="cn-field" {
 					label class=(LABEL) for="member-email" { "Email" }
 					input id="member-email" class=(INPUT) type="email" required placeholder="name@example.com" "data-bind:email";
 				}
@@ -604,7 +601,7 @@ fn invite_dialog(ctx: &TeamCtx, data: &Data) -> Markup {
 		),
 		&html! {
 			form id="invite-member" class="flex flex-col gap-4" "data-on:submit"=(post) {
-				div class="ui-field-group" {
+				div class="cn-field" {
 					label class=(LABEL) for="invite-email" { "Email" }
 					input id="invite-email" class=(INPUT) type="email" required maxlength="100" placeholder="name@example.com" "data-bind:invemail";
 				}
@@ -632,7 +629,7 @@ fn invite_result(issued: Option<(&Issued, String)>) -> Markup {
 					(banner(BannerKind::Warning, Some(lead.as_str()), note, None))
 				}
 				(copy_field("invite-link", "Invite link", &link))
-				p class="ui-hint" { "Anyone with this link can join as " (issued.invite.email) ". It is shown only now." }
+				p class="cn-help" { "Anyone with this link can join as " (issued.invite.email) ". It is shown only now." }
 			}
 		}
 	}
@@ -655,16 +652,16 @@ fn invite_list(ctx: &TeamCtx, data: &Data) -> Markup {
 		div id="invite-list" {
 			@if !data.invites.is_empty() {
 				(card(&html! {
-					div class="ui-card-h" {
+					div class="cn-card-head" {
 						div {
-							h2 class="ui-card-title" { "Pending invites" span class="ui-count" { (data.invites.len()) } }
-							p class="ui-card-sub" {
+							h2 class="cn-card-title" { "Pending invites" span class="ui-count" { (data.invites.len()) } }
+							p class="cn-card-text" {
 								"Sent and not accepted yet."
 								@if can_send { " Resending makes a new link; the old one stops working." }
 							}
 						}
 					}
-					table class="ui-table" {
+					table {
 						caption class="ui-visually-hidden" { "Pending invites" }
 						thead {
 							tr {
@@ -688,7 +685,7 @@ fn invite_list(ctx: &TeamCtx, data: &Data) -> Markup {
 									td data-label="Role" { (i.role_name) }
 									td data-label="Expires" {
 										@if i.expired(now) {
-											span class="ui-tag ui-tag-warning" { "Expired" }
+											span class="cn-badge cn-badge-warning cn-badge-plain" { "Expired" }
 										} @else {
 											(i.expires_at.date()) " UTC"
 										}
@@ -764,10 +761,10 @@ async fn page(
 		div class="ui-settings-members" data-signals=(signals) "data-on:close__capture"="$_error = ''" {
 			(invite_result(None))
 			(card(&html! {
-				div class="ui-card-h" {
+				div class="cn-card-head" {
 					div {
-						h2 class="ui-card-title" { (count) @if count == 1 { " member" } @else { " members" } }
-						p class="ui-card-sub" {
+						h2 class="cn-card-title" { (count) @if count == 1 { " member" } @else { " members" } }
+						p class="cn-card-text" {
 							"Everyone who can work in this team."
 							@if ctx.perms.can(Action::Read, Resource::Role) {
 								" What each role allows is under "
@@ -778,7 +775,7 @@ async fn page(
 					}
 				}
 				(member_list(&ctx, &data))
-				div class="ui-card-b" { (form_error()) }
+				div class="cn-card-body" { (form_error()) }
 			}))
 			@if can_add { (add_dialog(&ctx, &data)) }
 			@if can_add { (invite_dialog(&ctx, &data)) }

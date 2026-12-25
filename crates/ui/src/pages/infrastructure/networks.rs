@@ -66,9 +66,9 @@ fn table_of(ctx: &TeamCtx, per_server: &[(Server, Vec<NetworkView>)]) -> Markup 
 	}
 	let empty = per_server.iter().filter(|(_, views)| views.is_empty());
 	html! {
-		section class="ui-card" aria-labelledby="networks-title" {
-			div class="ui-card-h" { h2 id="networks-title" class="ui-card-title" { "Networks" } }
-			div class="ui-card-b" {
+		section class="cn-card cn-card-flush" aria-labelledby="networks-title" {
+			div class="cn-card-head" { h2 id="networks-title" class="cn-card-title" { "Networks" } }
+			div class="cn-card-body" {
 				@if !rows.is_empty() {
 					(table("team-networks", "Networks of every server", &["Network", "Kind", "Members", "Server", ""], &rows))
 				}
@@ -106,9 +106,9 @@ fn new_network(ctx: &TeamCtx, per_server: &[(Server, Vec<NetworkView>)]) -> Mark
 /// The private network between servers, designed and not built.
 fn mesh() -> Markup {
 	html! {
-		section class="ui-card" aria-labelledby="mesh-title" {
-			div class="ui-card-h" { h2 id="mesh-title" class="ui-card-title" { "Server mesh" } }
-			div class="ui-card-b" {
+		section class="cn-card cn-card-flush" aria-labelledby="mesh-title" {
+			div class="cn-card-head" { h2 id="mesh-title" class="cn-card-title" { "Server mesh" } }
+			div class="cn-card-body" {
 				(later_notice("WireGuard between servers, so one network can span them.", None))
 				(later_table("Server mesh", &["Server", "Mesh address", "Latency", "Tunnel"], "No mesh between servers yet."))
 			}

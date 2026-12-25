@@ -1,31 +1,33 @@
 <main id="main" tabindex="-1" class="ui-page">
 <div class="ui-wide ui-page-body">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>Export Shop</h1>
-<p class="ui-lede">The project and its data as one bundle, or its settings alone.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">Export Shop</h1>
+<p class="cn-page-text">The project and its data as one bundle, or its settings alone.</p>
+</div>
 </div>
 </header>
 <div class="ui-two">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Export</h2>
+<h2 class="cn-card-title">Export</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <form method="post" action="/teams/1/projects/1/iac/bundle" class="flex flex-col gap-4">
 <p>One sealed file with the project, its secret values and the data of its volumes and databases. Nothing in it can be read without the key.</p>
 <p>Left out: the buckets assets and their objects. Make them again where you import.</p>
-<label class="ui-label">Passphrase, at least 12 characters<input class="ui-field" type="password" name="passphrase" minlength="12" autocomplete="new-password">
+<label class="cn-field cn-label">Passphrase, at least 12 characters<input class="cn-input" type="password" name="passphrase" minlength="12" autocomplete="new-password">
 </label>
-<label class="ui-label">Or an age public key<input class="ui-field" type="text" name="recipient" autocomplete="off" spellcheck="false" placeholder="age1…">
+<label class="cn-field cn-label">Or an age public key<input class="cn-input" type="text" name="recipient" autocomplete="off" spellcheck="false" placeholder="age1…">
 </label>
 <label class="ui-check text-sm">
-<input type="checkbox" class="ui-checkbox" name="stop" value="on">Stop the applications and stacks while their data is read</label>
+<input type="checkbox" class="cn-checkbox" name="stop" value="on">Stop the applications and stacks while their data is read</label>
 <div class="flex justify-end">
-<button type="submit" class="ui-button ui-button-default">
+<button type="submit" class="cn-button cn-button-primary">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
 <use href="/static/icons.svg?v=HASH#download">
 </use>
@@ -34,12 +36,12 @@
 </form>
 <p>Without data: the project as a podkit.toml, with secrets left as placeholders, or as Podman Quadlet units.</p>
 <div class="flex flex-wrap gap-3">
-<a class="ui-button ui-button-outline" href="/teams/1/projects/1/iac/export" download="podkit.toml">
+<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/iac/export" download="podkit.toml">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
 <use href="/static/icons.svg?v=HASH#download">
 </use>
 </svg>Download podkit.toml</a>
-<a class="ui-button ui-button-outline" href="/teams/1/projects/1/quadlet">
+<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/quadlet">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
 <use href="/static/icons.svg?v=HASH#package">
 </use>
@@ -48,13 +50,13 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Import</h2>
+<h2 class="cn-card-title">Import</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <p>Bundles are imported on the command line, which shows the plan first and makes a new project only with --apply:</p>
 <pre class="whitespace-pre-wrap break-words text-sm">
@@ -72,29 +74,31 @@
 <!-- viewer: 200 -->
 <main id="main" tabindex="-1" class="ui-page">
 <div class="ui-wide ui-page-body">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>Export Shop</h1>
-<p class="ui-lede">The project and its data as one bundle, or its settings alone.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">Export Shop</h1>
+<p class="cn-page-text">The project and its data as one bundle, or its settings alone.</p>
+</div>
 </div>
 </header>
 <div class="ui-two">
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Export</h2>
+<h2 class="cn-card-title">Export</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <p>Without data: the project as a podkit.toml, with secrets left as placeholders, or as Podman Quadlet units.</p>
 <div class="flex flex-wrap gap-3">
-<a class="ui-button ui-button-outline" href="/teams/1/projects/1/iac/export" download="podkit.toml">
+<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/iac/export" download="podkit.toml">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
 <use href="/static/icons.svg?v=HASH#download">
 </use>
 </svg>Download podkit.toml</a>
-<a class="ui-button ui-button-outline" href="/teams/1/projects/1/quadlet">
+<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/quadlet">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
 <use href="/static/icons.svg?v=HASH#package">
 </use>
@@ -103,13 +107,13 @@
 </div>
 </div>
 </div>
-<div class="ui-card">
-<div class="ui-card-h">
+<div class="cn-card cn-card-flush" data-ui="card">
+<div class="cn-card-head">
 <div>
-<h2 class="ui-card-title">Import</h2>
+<h2 class="cn-card-title">Import</h2>
 </div>
 </div>
-<div class="ui-card-b">
+<div class="cn-card-body">
 <div class="flex flex-col gap-4">
 <p>Your role cannot create projects.</p>
 </div>

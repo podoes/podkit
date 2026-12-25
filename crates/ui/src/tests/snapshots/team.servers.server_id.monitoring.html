@@ -6,26 +6,22 @@
 <div class="ui-srv-title">
 <h1>local</h1>
 <span id="server-badge">
-<span class="ui-badge" data-status="running">
-<span class="ui-dot" aria-hidden="true">
+<span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Online</span>
 </span>
-<span>Online</span>
-</span>
-</span>
-<span class="ui-tag ui-tag-neutral">Local</span>
+<span class="cn-badge cn-badge-plain">Local</span>
 </div>
 <p class="ui-lede">Linux · x86_64 · this host · agent 0.3.0</p>
 </div>
 <div class="ui-page-actions">
 </div>
 </header>
-<nav aria-label="Server sections" class="ui-tabs">
-<a href="/teams/1/servers/1" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
-<a href="/teams/1/servers/1/containers" class="ui-tab">Containers</a>
-<a href="/teams/1/servers/1/networks" class="ui-tab">Networks</a>
-<a href="/teams/1/servers/1/volumes" class="ui-tab">Volumes</a>
-<a href="/teams/1/servers/1/firewall" class="ui-tab">Firewall</a>
-<a href="/teams/1/servers/1/settings" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Server sections" class="cn-tabs">
+<a href="/teams/1/servers/1" aria-current="page" class="cn-tab">Overview</a>
+<a href="/teams/1/servers/1/containers" class="cn-tab">Containers</a>
+<a href="/teams/1/servers/1/networks" class="cn-tab">Networks</a>
+<a href="/teams/1/servers/1/volumes" class="cn-tab">Volumes</a>
+<a href="/teams/1/servers/1/firewall" class="cn-tab">Firewall</a>
+<a href="/teams/1/servers/1/settings" class="cn-tab">Settings</a>
 </nav>
 </div>
 <section id="metrics" aria-labelledby="metrics-title" class="flex flex-col gap-4" data-signals="{_tables: false}" data-on-interval__duration.30s="document.hidden || @get('/teams/1/servers/1/monitoring/charts?range=1h')" data-on:visibilitychange__window="document.hidden || @get('/teams/1/servers/1/monitoring/charts?range=1h')">
@@ -37,7 +33,7 @@
 <a href="/teams/1/servers/1/monitoring?range=24h" class="ui-range-link">24h</a>
 <a href="/teams/1/servers/1/monitoring?range=7d" class="ui-range-link">7d</a>
 </nav>
-<button type="button" class="ui-button ui-button-outline ui-button-sm" aria-pressed="false" data-on:click="$_tables = !$_tables" data-attr:aria-pressed="$_tables ? 'true' : 'false'">Data tables</button>
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-pressed="false" data-on:click="$_tables = !$_tables" data-attr:aria-pressed="$_tables ? 'true' : 'false'">Data tables</button>
 </div>
 </div>
 <div id="metrics-body" class="flex flex-col gap-4">
@@ -104,11 +100,7 @@
 <div class="ui-srv-title">
 <h1>edge-fra</h1>
 <span id="server-badge">
-<span class="ui-badge" data-status="unreachable">
-<span class="ui-dot" aria-hidden="true">
-</span>
-<span>Unreachable</span>
-</span>
+<span data-ui="badge" class="cn-badge cn-badge-unreachable" data-status="unreachable">Unreachable</span>
 </span>
 </div>
 <p class="ui-lede">Linux · 10.0.0.10:22</p>
@@ -116,13 +108,13 @@
 <div class="ui-page-actions">
 </div>
 </header>
-<nav aria-label="Server sections" class="ui-tabs">
-<a href="/teams/1/servers/10" class="ui-tab ui-tab-on" aria-current="page">Overview</a>
-<a href="/teams/1/servers/10/containers" class="ui-tab">Containers</a>
-<a href="/teams/1/servers/10/networks" class="ui-tab">Networks</a>
-<a href="/teams/1/servers/10/volumes" class="ui-tab">Volumes</a>
-<a href="/teams/1/servers/10/firewall" class="ui-tab">Firewall</a>
-<a href="/teams/1/servers/10/settings" class="ui-tab">Settings</a>
+<nav data-ui="link-tabs" aria-label="Server sections" class="cn-tabs">
+<a href="/teams/1/servers/10" aria-current="page" class="cn-tab">Overview</a>
+<a href="/teams/1/servers/10/containers" class="cn-tab">Containers</a>
+<a href="/teams/1/servers/10/networks" class="cn-tab">Networks</a>
+<a href="/teams/1/servers/10/volumes" class="cn-tab">Volumes</a>
+<a href="/teams/1/servers/10/firewall" class="cn-tab">Firewall</a>
+<a href="/teams/1/servers/10/settings" class="cn-tab">Settings</a>
 </nav>
 </div>
 <section id="metrics" aria-labelledby="metrics-title" class="flex flex-col gap-4" data-signals="{_tables: false}" data-on-interval__duration.30s="document.hidden || @get('/teams/1/servers/10/monitoring/charts?range=1h')" data-on:visibilitychange__window="document.hidden || @get('/teams/1/servers/10/monitoring/charts?range=1h')">
@@ -134,7 +126,7 @@
 <a href="/teams/1/servers/10/monitoring?range=24h" class="ui-range-link">24h</a>
 <a href="/teams/1/servers/10/monitoring?range=7d" class="ui-range-link">7d</a>
 </nav>
-<button type="button" class="ui-button ui-button-outline ui-button-sm" aria-pressed="false" data-on:click="$_tables = !$_tables" data-attr:aria-pressed="$_tables ? 'true' : 'false'">Data tables</button>
+<button type="button" class="cn-button cn-button-secondary cn-button-sm" aria-pressed="false" data-on:click="$_tables = !$_tables" data-attr:aria-pressed="$_tables ? 'true' : 'false'">Data tables</button>
 </div>
 </div>
 <div id="metrics-body" class="flex flex-col gap-4">
