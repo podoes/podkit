@@ -261,9 +261,10 @@ static VOLATILE: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
 		(r">(just now|in \d+ (min|h|d))<", ">WHEN<"),
 		// The test process's own memory.
 		(r"(Control plane</dt>\n<dd>)\d+ MB", "${1}SIZE"),
-		(env!("CARGO_PKG_VERSION"), "VERSION"),
 		// Snowflake ids of rows the run itself made (sessions and the like).
 		(r"\b\d{15,}\b", "ID"),
+		// After the ids: its dots match any character, so it would eat digits inside one.
+		(env!("CARGO_PKG_VERSION"), "VERSION"),
 	]
 	.into_iter()
 	.map(|(pattern, to)| (Regex::new(pattern).unwrap(), to))
