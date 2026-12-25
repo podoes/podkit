@@ -29,6 +29,7 @@ const SCRIPTS: &[&str] = &[
 	"date_picker",
 	"dialog",
 	"field",
+	"file_drop",
 	"menu",
 	"save_bar",
 	"sidebar",
