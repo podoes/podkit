@@ -113,7 +113,7 @@ pub fn select(
 	include_env: bool,
 	include_git: bool,
 ) -> Result<(Vec<PathBuf>, Vec<PathBuf>)> {
-	let docker = DockerIgnore::read(dir)?;
+	let dockerignore = DockerIgnore::read(dir)?;
 	let absolute = std::path::absolute(dir).map_err(|e| Fail::new(e.to_string()))?;
 	// Inside a repository git also reads the parents' rules; outside, nobody else's apply.
 	let in_repo = absolute.ancestors().any(|a| a.join(".git").exists());
@@ -145,7 +145,7 @@ pub fn select(
 			path.to_str(),
 			Some("Dockerfile" | ".dockerignore" | ".containerignore")
 		);
-		if !always && docker.excludes(path) {
+		if !always && dockerignore.excludes(path) {
 			continue;
 		}
 		if !include_env && is_env_file(&entry.file_name().to_string_lossy()) {

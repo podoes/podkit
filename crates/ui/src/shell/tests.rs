@@ -733,6 +733,21 @@ async fn a_cross_origin_rename_is_refused(db: PgPool) {
 }
 
 #[db_test(migrator = "podkit_core::db::MIGRATOR")]
+async fn a_wrong_upload_limit_is_reported_in_its_own_form(db: PgPool) {
+	let app = crate::tests::app_with_registration(db, podkit_core::state::Registration::Open).await;
+	let (alice, team) = ui_session(&app, "alice").await;
+	let path = format!("/teams/{team}/settings/registration/uploads");
+	for (mb, error) in [("a lot", "whole number of MB"), ("500", "")] {
+		let (s, _, body) =
+			post_signals(&app, &path, Some(&alice), &json!({ "uploadmb": mb })).await;
+		assert_eq!(s, StatusCode::OK);
+		assert_contains(&body, "_uploads_error");
+		assert_contains(&body, error);
+		assert_not_contains(&body, "\"_error\"");
+	}
+}
+
+#[db_test(migrator = "podkit_core::db::MIGRATOR")]
 async fn the_registration_page_shows_the_instance_policy_read_only(db: PgPool) {
 	let app =
 		crate::tests::app_with_registration(db.clone(), podkit_core::state::Registration::Open)

@@ -75,12 +75,13 @@ fn command_line(ctx: &Ctx) -> Result<Cli> {
 	.map_err(fail)
 }
 
+/// None before the first upload: podkit makes the directory then.
 async fn archives(ctx: &Ctx) -> Result<usize> {
 	let list = ctx
 		.nodes
 		.ssh(
 			"server",
-			&format!("ls -1 {UPLOADS} | grep -c tar.gz || true"),
+			&format!("ls -1 {UPLOADS} 2>/dev/null | grep -c tar.gz || true"),
 		)
 		.await?;
 	list.trim().parse().context("count the archives")
@@ -118,7 +119,7 @@ async fn prove(ctx: &Ctx, project: &str, dir: &Path) -> Result<()> {
 		settle: 0,
 		timeout: 900,
 	};
-	let before = archives_if_any(ctx).await?;
+	let before = archives(ctx).await?;
 
 	for (n, up_as) in [(1, &what), (2, &again)] {
 		std::fs::write(dir.join("index.html"), format!("podkit-up-{n}"))?;
@@ -142,13 +143,6 @@ async fn prove(ctx: &Ctx, project: &str, dir: &Path) -> Result<()> {
 		"six different uploads keep {kept} archives, not 5"
 	);
 	Ok(())
-}
-
-async fn archives_if_any(ctx: &Ctx) -> Result<usize> {
-	ctx.nodes
-		.ssh("server", &format!("mkdir -p {UPLOADS}"))
-		.await?;
-	archives(ctx).await
 }
 
 async fn application(ctx: &Ctx, project: &str, slug: &str) -> Result<Value> {
