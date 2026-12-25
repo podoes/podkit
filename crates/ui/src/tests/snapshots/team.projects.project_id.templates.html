@@ -9,15 +9,18 @@
 </div>
 </header>
 <form method="get" action="/teams/1/projects/1/templates" role="search" class="ui-tpl-search" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/1/templates/results')">
-<div class="ui-field-icon">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
 </svg>
-<input type="search" name="q" value="" class="cn-input" autocomplete="off" maxlength="100" aria-label="Search templates" placeholder="Search templates" data-bind:q data-on:input__debounce.300ms="@get('/teams/1/projects/1/templates/results')">
-</div>
+<span class="cn-sr">Search templates</span>
+<input name="q" type="search" value="" placeholder="Search templates" class="cn-search-input" autocomplete="off" maxlength="100" data-bind:q data-on:input__debounce.300ms="@get('/teams/1/projects/1/templates/results')">
+</label>
 <noscript>
-<button type="submit" class="cn-button cn-button-secondary">Search</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Search</span>
+</button>
 </noscript>
 </form>
 <div id="tpl-browser" class="ui-tpl-layout">
@@ -97,8 +100,8 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Other</span>
-<span class="cn-badge cn-badge-plain">Postgres</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Other</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Postgres</span>
 <span class="ui-tpl-ver">v1.4.1</span>
 </div>
 </li>
@@ -115,7 +118,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Databases</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Databases</span>
 <span data-ui="badge" class="cn-badge cn-badge-danger cn-badge-plain">Broken</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
@@ -133,7 +136,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Development</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Development</span>
 <span class="ui-tpl-ver">v5f5dd27e-ls102</span>
 </div>
 </li>
@@ -150,7 +153,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Databases</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Databases</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -167,7 +170,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Databases</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Databases</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -184,7 +187,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Development</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Development</span>
 <span class="ui-tpl-ver">v2</span>
 </div>
 </li>
@@ -201,8 +204,8 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Storage</span>
-<span class="cn-badge cn-badge-plain">Postgres</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Storage</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Postgres</span>
 <span class="ui-tpl-ver">v16</span>
 </div>
 </li>
@@ -219,7 +222,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Storage</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Storage</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -236,8 +239,8 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">CMS</span>
-<span class="cn-badge cn-badge-plain">MySQL</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">CMS</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">MySQL</span>
 <span class="ui-tpl-ver">v6.0.0</span>
 </div>
 </li>
@@ -254,7 +257,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Other</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Other</span>
 <span class="ui-tpl-ver">v2.9.1</span>
 </div>
 </li>
@@ -271,7 +274,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Monitoring</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Monitoring</span>
 <span class="ui-tpl-ver">v12.4</span>
 </div>
 </li>
@@ -288,7 +291,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">AI</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">AI</span>
 <span class="ui-tpl-ver">v2026.6.19</span>
 </div>
 </li>
@@ -305,7 +308,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Tools</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Tools</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -322,7 +325,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Games</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Games</span>
 <span class="ui-tpl-ver">v8-21</span>
 </div>
 </li>
@@ -339,8 +342,8 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Finance</span>
-<span class="cn-badge cn-badge-plain">Postgres</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Finance</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Postgres</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -357,7 +360,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">AI</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">AI</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -374,7 +377,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">AI</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">AI</span>
 <span class="ui-tpl-ver">v1.0.2</span>
 </div>
 </li>
@@ -391,7 +394,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">AI</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">AI</span>
 <span class="ui-tpl-ver">v2.2.0</span>
 </div>
 </li>
@@ -408,7 +411,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">AI</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">AI</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -425,7 +428,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Automation</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Automation</span>
 <span class="ui-tpl-ver">v1.123.0</span>
 </div>
 </li>
@@ -442,7 +445,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Other</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Other</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -459,7 +462,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Monitoring</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Monitoring</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -476,7 +479,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Communication</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Communication</span>
 <span class="ui-tpl-ver">v0.3.7</span>
 </div>
 </li>
@@ -493,7 +496,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">AI</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">AI</span>
 <span class="ui-tpl-ver">v2026.2.6</span>
 </div>
 </li>
@@ -502,15 +505,18 @@
 <span>
 </span>
 <span class="cn-help">Page 1 of 2</span>
-<a href="/teams/1/projects/1/templates?page=2" class="cn-button cn-button-secondary">Next<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-right">
-<use href="/static/icons.svg?v=HASH#chevron-right">
-</use>
+<a data-ui="button" href="/teams/1/projects/1/templates?page=2" class="cn-button cn-button-secondary">
+<span>Next</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
 </svg>
 </a>
 </nav>
 </div>
 <p class="ui-tpl-source">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/templates/refresh')" data-indicator:refreshing data-attr:disabled="$refreshing">Refresh the catalog</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/templates/refresh')" data-indicator:refreshing data-attr:disabled="$refreshing">
+<span>Refresh the catalog</span>
+</button>
 </p>
 </div>
 </div>
@@ -527,15 +533,18 @@
 </div>
 </header>
 <form method="get" action="/teams/1/projects/1/templates" role="search" class="ui-tpl-search" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/1/templates/results')">
-<div class="ui-field-icon">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
 </svg>
-<input type="search" name="q" value="" class="cn-input" autocomplete="off" maxlength="100" aria-label="Search templates" placeholder="Search templates" data-bind:q data-on:input__debounce.300ms="@get('/teams/1/projects/1/templates/results')">
-</div>
+<span class="cn-sr">Search templates</span>
+<input name="q" type="search" value="" placeholder="Search templates" class="cn-search-input" autocomplete="off" maxlength="100" data-bind:q data-on:input__debounce.300ms="@get('/teams/1/projects/1/templates/results')">
+</label>
 <noscript>
-<button type="submit" class="cn-button cn-button-secondary">Search</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Search</span>
+</button>
 </noscript>
 </form>
 <div id="tpl-browser" class="ui-tpl-layout">
@@ -615,8 +624,8 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Other</span>
-<span class="cn-badge cn-badge-plain">Postgres</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Other</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Postgres</span>
 <span class="ui-tpl-ver">v1.4.1</span>
 </div>
 </li>
@@ -633,7 +642,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Databases</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Databases</span>
 <span data-ui="badge" class="cn-badge cn-badge-danger cn-badge-plain">Broken</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
@@ -651,7 +660,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Development</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Development</span>
 <span class="ui-tpl-ver">v5f5dd27e-ls102</span>
 </div>
 </li>
@@ -668,7 +677,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Databases</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Databases</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -685,7 +694,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Databases</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Databases</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -702,7 +711,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Development</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Development</span>
 <span class="ui-tpl-ver">v2</span>
 </div>
 </li>
@@ -719,8 +728,8 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Storage</span>
-<span class="cn-badge cn-badge-plain">Postgres</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Storage</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Postgres</span>
 <span class="ui-tpl-ver">v16</span>
 </div>
 </li>
@@ -737,7 +746,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Storage</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Storage</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -754,8 +763,8 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">CMS</span>
-<span class="cn-badge cn-badge-plain">MySQL</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">CMS</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">MySQL</span>
 <span class="ui-tpl-ver">v6.0.0</span>
 </div>
 </li>
@@ -772,7 +781,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Other</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Other</span>
 <span class="ui-tpl-ver">v2.9.1</span>
 </div>
 </li>
@@ -789,7 +798,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Monitoring</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Monitoring</span>
 <span class="ui-tpl-ver">v12.4</span>
 </div>
 </li>
@@ -806,7 +815,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">AI</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">AI</span>
 <span class="ui-tpl-ver">v2026.6.19</span>
 </div>
 </li>
@@ -823,7 +832,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Tools</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Tools</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -840,7 +849,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Games</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Games</span>
 <span class="ui-tpl-ver">v8-21</span>
 </div>
 </li>
@@ -857,8 +866,8 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Finance</span>
-<span class="cn-badge cn-badge-plain">Postgres</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Finance</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Postgres</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -875,7 +884,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">AI</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">AI</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -892,7 +901,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">AI</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">AI</span>
 <span class="ui-tpl-ver">v1.0.2</span>
 </div>
 </li>
@@ -909,7 +918,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">AI</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">AI</span>
 <span class="ui-tpl-ver">v2.2.0</span>
 </div>
 </li>
@@ -926,7 +935,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">AI</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">AI</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -943,7 +952,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Automation</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Automation</span>
 <span class="ui-tpl-ver">v1.123.0</span>
 </div>
 </li>
@@ -960,7 +969,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Other</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Other</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -977,7 +986,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Monitoring</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Monitoring</span>
 <span class="ui-tpl-ver">latest</span>
 </div>
 </li>
@@ -994,7 +1003,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">Communication</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Communication</span>
 <span class="ui-tpl-ver">v0.3.7</span>
 </div>
 </li>
@@ -1011,7 +1020,7 @@
 </div>
 </div>
 <div class="ui-tpl-meta">
-<span class="cn-badge cn-badge-plain">AI</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">AI</span>
 <span class="ui-tpl-ver">v2026.2.6</span>
 </div>
 </li>
@@ -1020,9 +1029,10 @@
 <span>
 </span>
 <span class="cn-help">Page 1 of 2</span>
-<a href="/teams/1/projects/1/templates?page=2" class="cn-button cn-button-secondary">Next<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="chevron-right">
-<use href="/static/icons.svg?v=HASH#chevron-right">
-</use>
+<a data-ui="button" href="/teams/1/projects/1/templates?page=2" class="cn-button cn-button-secondary">
+<span>Next</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
 </svg>
 </a>
 </nav>

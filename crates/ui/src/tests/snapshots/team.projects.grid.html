@@ -2,7 +2,8 @@ event: datastar-patch-elements
 data: elements <div id="project-grid">
 <div class="ui-proj-grid ui-reveal">
 <div class="ui-proj-cell" style="--i:0">
-<article class="cn-card cn-card-flush ui-link-card ui-proj" data-project="1">
+<div data-ui="card" class="cn-card cn-card-flush ui-link-card ui-proj" role="article" data-project="1">
+<div class="cn-card-body">
 <div class="ui-proj-head">
 <div class="ui-proj-title">
 <h2 class="ui-proj-name">
@@ -20,15 +21,18 @@ data: elements <div id="project-grid">
 </button>
 <div id="project-menu-1" role="menu" aria-labelledby="project-menu-1-trigger" popover="auto" class="cn-menu">
 <div class="cn-menu-heading" role="presentation">Project</div>
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="project-rename" data-id="1" data-name="Shop" data-on:click="$target = el.dataset.id; $name = el.dataset.name; $_error = ''; el.commandForElement || document.getElementById('project-rename').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="pencil">
-<use href="/static/icons.svg?v=HASH#pencil">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="project-rename" class="cn-menu-item" data-id="1" data-name="Shop" data-on:click="$target = el.dataset.id; $name = el.dataset.name; $_error = ''; el.commandForElement || document.getElementById('project-rename').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+<path d="m15 5 4 4" />
 </svg>Rename</button>
-<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="project-delete" data-id="1" data-slug="shop" data-on:click="$target = el.dataset.id; $targetSlug = el.dataset.slug; $confirm = ''; $_error = ''; el.commandForElement || document.getElementById('project-delete').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="project-delete" class="cn-menu-item cn-menu-danger" data-id="1" data-slug="shop" data-on:click="$target = el.dataset.id; $targetSlug = el.dataset.slug; $confirm = ''; $_error = ''; el.commandForElement || document.getElementById('project-delete').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>Delete</button>
 </div>
 </div>
@@ -44,18 +48,24 @@ data: elements <div id="project-grid">
 <span class="sr-only">Contains storefront, worker, preview, tools, orders, cache, legacy, assistant, coder, assets, observability, broken</span>
 </div>
 <ul class="ui-proj-envs" aria-label="Environments">
-<li class="cn-badge cn-badge-plain">production</li>
-<li class="cn-badge cn-badge-plain">Staging</li>
+<li>
+<span data-ui="badge" class="cn-badge cn-badge-plain">production</span>
+</li>
+<li>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Staging</span>
+</li>
 </ul>
 <div class="ui-proj-foot">
 <span>12 resources · 5 failed · 1 deploying</span>
 <span>Failed <time datetime="DATE" title="DATE">WHEN</time>
 </span>
 </div>
-</article>
+</div>
+</div>
 </div>
 <div class="ui-proj-cell" style="--i:1">
-<article class="cn-card cn-card-flush ui-link-card ui-proj" data-project="2">
+<div data-ui="card" class="cn-card cn-card-flush ui-link-card ui-proj" role="article" data-project="2">
+<div class="cn-card-body">
 <div class="ui-proj-head">
 <div class="ui-proj-title">
 <h2 class="ui-proj-name">
@@ -73,28 +83,34 @@ data: elements <div id="project-grid">
 </button>
 <div id="project-menu-2" role="menu" aria-labelledby="project-menu-2-trigger" popover="auto" class="cn-menu">
 <div class="cn-menu-heading" role="presentation">Project</div>
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="project-rename" data-id="2" data-name="Blog" data-on:click="$target = el.dataset.id; $name = el.dataset.name; $_error = ''; el.commandForElement || document.getElementById('project-rename').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="pencil">
-<use href="/static/icons.svg?v=HASH#pencil">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="project-rename" class="cn-menu-item" data-id="2" data-name="Blog" data-on:click="$target = el.dataset.id; $name = el.dataset.name; $_error = ''; el.commandForElement || document.getElementById('project-rename').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+<path d="m15 5 4 4" />
 </svg>Rename</button>
-<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="project-delete" data-id="2" data-slug="blog" data-on:click="$target = el.dataset.id; $targetSlug = el.dataset.slug; $confirm = ''; $_error = ''; el.commandForElement || document.getElementById('project-delete').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="project-delete" class="cn-menu-item cn-menu-danger" data-id="2" data-slug="blog" data-on:click="$target = el.dataset.id; $targetSlug = el.dataset.slug; $confirm = ''; $_error = ''; el.commandForElement || document.getElementById('project-delete').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>Delete</button>
 </div>
 </div>
 </div>
 </div>
 <ul class="ui-proj-envs" aria-label="Environments">
-<li class="cn-badge cn-badge-plain">production</li>
+<li>
+<span data-ui="badge" class="cn-badge cn-badge-plain">production</span>
+</li>
 </ul>
 <div class="ui-proj-foot">
 <span>No resources yet</span>
 <span>Never deployed</span>
 </div>
-</article>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -105,7 +121,8 @@ event: datastar-patch-elements
 data: elements <div id="project-grid">
 <div class="ui-proj-grid ui-reveal">
 <div class="ui-proj-cell" style="--i:0">
-<article class="cn-card cn-card-flush ui-link-card ui-proj" data-project="1">
+<div data-ui="card" class="cn-card cn-card-flush ui-link-card ui-proj" role="article" data-project="1">
+<div class="cn-card-body">
 <div class="ui-proj-head">
 <div class="ui-proj-title">
 <h2 class="ui-proj-name">
@@ -124,18 +141,24 @@ data: elements <div id="project-grid">
 <span class="sr-only">Contains storefront, worker, preview, tools, orders, cache, legacy, assistant, coder, assets, observability, broken</span>
 </div>
 <ul class="ui-proj-envs" aria-label="Environments">
-<li class="cn-badge cn-badge-plain">production</li>
-<li class="cn-badge cn-badge-plain">Staging</li>
+<li>
+<span data-ui="badge" class="cn-badge cn-badge-plain">production</span>
+</li>
+<li>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Staging</span>
+</li>
 </ul>
 <div class="ui-proj-foot">
 <span>12 resources · 5 failed · 1 deploying</span>
 <span>Failed <time datetime="DATE" title="DATE">WHEN</time>
 </span>
 </div>
-</article>
+</div>
+</div>
 </div>
 <div class="ui-proj-cell" style="--i:1">
-<article class="cn-card cn-card-flush ui-link-card ui-proj" data-project="2">
+<div data-ui="card" class="cn-card cn-card-flush ui-link-card ui-proj" role="article" data-project="2">
+<div class="cn-card-body">
 <div class="ui-proj-head">
 <div class="ui-proj-title">
 <h2 class="ui-proj-name">
@@ -145,13 +168,16 @@ data: elements <div id="project-grid">
 </div>
 </div>
 <ul class="ui-proj-envs" aria-label="Environments">
-<li class="cn-badge cn-badge-plain">production</li>
+<li>
+<span data-ui="badge" class="cn-badge cn-badge-plain">production</span>
+</li>
 </ul>
 <div class="ui-proj-foot">
 <span>No resources yet</span>
 <span>Never deployed</span>
 </div>
-</article>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -170,7 +196,9 @@ data: elements <div id="project-grid">
 <h2>No projects match “”</h2>
 <p>Nothing in this team is called that. Clear the filter to see all 0 projects.</p>
 <div class="ui-empty-act">
-<button type="button" class="cn-button cn-button-secondary" data-on:click="$q = ''; @get('/teams/4/projects/grid')">Clear filter</button>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="$q = ''; @get('/teams/4/projects/grid')">
+<span>Clear filter</span>
+</button>
 </div>
 </div>
 </div>

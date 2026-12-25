@@ -305,17 +305,15 @@ pub(super) fn fields(layout: &Layout<'_>) -> Markup {
 	} else if !(locked_app || editing) {
 		application = application.required().option("", "Pick an application");
 	}
-	let application = apps
-		.iter()
-		.fold(application, |select, (value, name)| select.option(value, name));
+	let application = apps.iter().fold(application, |select, (value, name)| {
+		select.option(value, name)
+	});
 	let mut server = SelectField::new(Label("Server"), "server_id")
 		.id("cron-server_id")
 		.help("Only used when no application is picked.")
 		.flag("data-bind:server_id");
 	if choices.servers.is_empty() {
-		server = server
-			.disabled(true)
-			.option("", "The application's server");
+		server = server.disabled(true).option("", "The application's server");
 	} else if !editing {
 		server = server.option("", "The application's server");
 	}

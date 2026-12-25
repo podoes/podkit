@@ -8,22 +8,25 @@
 </div>
 <div class="ui-page-actions">
 <div data-ui="menu" class="cn-menu-root">
-<button type="button" id="add-provider-menu-trigger" popovertarget="add-provider-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Add provider" class="cn-button cn-button-primary ui-menu-trigger">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add provider</button>
+<button type="button" id="add-provider-menu-trigger" popovertarget="add-provider-menu" aria-haspopup="menu" aria-expanded="false" class="cn-button cn-button-secondary cn-button-primary">
+<span>Add provider</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</button>
 <div id="add-provider-menu" role="menu" aria-labelledby="add-provider-menu-trigger" popover="auto" class="cn-menu">
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="connect-github" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-github').showModal()">GitHub</button>
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="connect-gitlab" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-gitlab').showModal()">GitLab</button>
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="connect-gitea" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-gitea').showModal()">Gitea</button>
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="connect-bitbucket" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-bitbucket').showModal()">Bitbucket</button>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="connect-github" class="cn-menu-item" data-on:click="el.commandForElement || document.getElementById('connect-github').showModal()">GitHub</button>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="connect-gitlab" class="cn-menu-item" data-on:click="el.commandForElement || document.getElementById('connect-gitlab').showModal()">GitLab</button>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="connect-gitea" class="cn-menu-item" data-on:click="el.commandForElement || document.getElementById('connect-gitea').showModal()">Gitea</button>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="connect-bitbucket" class="cn-menu-item" data-on:click="el.commandForElement || document.getElementById('connect-bitbucket').showModal()">Bitbucket</button>
 </div>
 </div>
 </div>
 </header>
 <ul class="ui-gp-grid" id="provider-list" aria-label="Git providers">
-<li class="cn-card cn-card-flush ui-gp">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-gp">
+<div class="cn-card-body">
 <div class="ui-gp-head">
 <span class="ui-pick-icon" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
@@ -37,25 +40,29 @@
 </div>
 <span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Connected</span>
 <div data-ui="menu" class="cn-menu-root">
-<button type="button" id="provider-menu-1-trigger" popovertarget="provider-menu-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for forge" class="cn-button cn-button-ghost cn-button-square ui-menu-trigger">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button type="button" id="provider-menu-1-trigger" popovertarget="provider-menu-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for forge" class="cn-button cn-button-secondary cn-button-square">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <div id="provider-menu-1" role="menu" aria-labelledby="provider-menu-1-trigger" popover="auto" class="cn-menu">
 <div class="cn-menu-heading" role="presentation">Provider</div>
-<button type="button" class="cn-menu-item" data-on:click="@post('/teams/1/git-providers/1/test')">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-check">
-<use href="/static/icons.svg?v=HASH#circle-check">
-</use>
+<button type="button" role="menuitem" tabindex="-1" class="cn-menu-item" data-on:click="@post('/teams/1/git-providers/1/test')">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10"/>
+<path d="m16 9-5.5 5.5L8 12"/>
 </svg>Test connection</button>
 <div class="cn-menu-line" role="separator">
 </div>
-<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="delete-provider" aria-haspopup="dialog" data-on:click="$_p_id = '1'; $_p_name = 'forge'; $_p_uses = ''; $_delete_error = ''; el.commandForElement || document.getElementById('delete-provider').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="delete-provider" class="cn-menu-item cn-menu-danger" data-on:click="$_p_id = '1'; $_p_name = 'forge'; $_p_uses = ''; $_delete_error = ''; el.commandForElement || document.getElementById('delete-provider').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>Delete…</button>
 </div>
 </div>
@@ -67,8 +74,12 @@
 <span class="ui-infra-note">Added <time datetime="DATE" title="DATE">WHEN</time>
 </span>
 </div>
+</div>
+</div>
 </li>
-<li class="cn-card cn-card-flush ui-gp">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-gp">
+<div class="cn-card-body">
 <div class="ui-gp-head">
 <span class="ui-pick-icon" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
@@ -83,11 +94,17 @@
 </div>
 <div class="ui-gp-foot">
 <span class="ui-infra-note">Not connected</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="connect-github" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-github').showModal()">Connect<span class="ui-visually-hidden"> GitHub</span>
+<button data-ui="button" type="button" command="show-modal" commandfor="connect-github" aria-haspopup="dialog" class="cn-button cn-button-secondary cn-button-sm">
+<span>Connect</span>
+<span class="ui-visually-hidden"> GitHub</span>
 </button>
 </div>
+</div>
+</div>
 </li>
-<li class="cn-card cn-card-flush ui-gp">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-gp">
+<div class="cn-card-body">
 <div class="ui-gp-head">
 <span class="ui-pick-icon" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
@@ -102,11 +119,17 @@
 </div>
 <div class="ui-gp-foot">
 <span class="ui-infra-note">Not connected</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="connect-gitlab" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-gitlab').showModal()">Connect<span class="ui-visually-hidden"> GitLab</span>
+<button data-ui="button" type="button" command="show-modal" commandfor="connect-gitlab" aria-haspopup="dialog" class="cn-button cn-button-secondary cn-button-sm">
+<span>Connect</span>
+<span class="ui-visually-hidden"> GitLab</span>
 </button>
 </div>
+</div>
+</div>
 </li>
-<li class="cn-card cn-card-flush ui-gp">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-gp">
+<div class="cn-card-body">
 <div class="ui-gp-head">
 <span class="ui-pick-icon" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
@@ -121,11 +144,17 @@
 </div>
 <div class="ui-gp-foot">
 <span class="ui-infra-note">Not connected</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="connect-bitbucket" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-bitbucket').showModal()">Connect<span class="ui-visually-hidden"> Bitbucket</span>
+<button data-ui="button" type="button" command="show-modal" commandfor="connect-bitbucket" aria-haspopup="dialog" class="cn-button cn-button-secondary cn-button-sm">
+<span>Connect</span>
+<span class="ui-visually-hidden"> Bitbucket</span>
 </button>
 </div>
+</div>
+</div>
 </li>
-<li class="cn-card cn-card-flush ui-gp">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-gp">
+<div class="cn-card-body">
 <div class="ui-gp-head">
 <span class="ui-pick-icon" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
@@ -140,8 +169,12 @@
 </div>
 <div class="ui-gp-foot">
 <span class="ui-infra-note">No connection needed</span>
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/projects">Add<span class="ui-visually-hidden"> an application from a git URL</span>
+<a data-ui="button" href="/teams/1/projects" class="cn-button cn-button-secondary cn-button-sm">
+<span>Add</span>
+<span class="ui-visually-hidden"> an application from a git URL</span>
 </a>
+</div>
+</div>
 </div>
 </li>
 </ul>
@@ -160,15 +193,21 @@
 </header>
 <div class="cn-dialog-body">
 <form id="github-form" class="flex flex-col gap-4" data-show="!$_gh_ready" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/github/start')" data-indicator:_busy>
-<label class="cn-field cn-label">App name<input class="cn-input" type="text" required maxlength="34" autocomplete="off" placeholder="podkit" autofocus data-bind:gh_name>
-<span class="cn-help">GitHub app names are unique across GitHub, so make it your own.</span>
-</label>
-<label class="cn-field cn-label">Organization<input class="cn-input" type="text" maxlength="39" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Optional" data-bind:gh_org>
-<span class="cn-help">Create the app under an organization. Leave empty for your own account.</span>
-</label>
-<label class="cn-field cn-label">GitHub Enterprise address<input class="cn-input" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Optional: https://github.example.com" data-bind:gh_url>
-<span class="cn-help">Only for GitHub Enterprise Server. Leave empty for github.com.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="gh-name" class="cn-label">App name</label>
+<input id="gh-name" name="gh-name" type="text" placeholder="podkit" autocomplete="off" aria-describedby="gh-name-help" required class="cn-input" maxlength="34" autofocus data-bind:gh_name>
+<p id="gh-name-help" class="cn-help">GitHub app names are unique across GitHub, so make it your own.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="gh-org" class="cn-label">Organization</label>
+<input id="gh-org" name="gh-org" type="text" placeholder="Optional" autocomplete="off" aria-describedby="gh-org-help" class="cn-input" spellcheck="false" autocapitalize="off" data-bind="gh_org" maxlength="39">
+<p id="gh-org-help" class="cn-help">Create the app under an organization. Leave empty for your own account.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="gh-url" class="cn-label">GitHub Enterprise address</label>
+<input id="gh-url" name="gh-url" type="url" placeholder="Optional: https://github.example.com" autocomplete="off" aria-describedby="gh-url-help" class="cn-input" spellcheck="false" autocapitalize="off" data-bind="gh_url">
+<p id="gh-url-help" class="cn-help">Only for GitHub Enterprise Server. Leave empty for github.com.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
@@ -177,16 +216,20 @@
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="!$_gh_ready">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="github-form" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Continue</button>
+<button data-ui="button" type="button" command="close" commandfor="connect-github" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="github-form" data-attr:disabled="$_busy">
+<span>Continue</span>
+</button>
 </div>
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_gh_ready" style="display: none">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="github-go-form" class="cn-button cn-button-primary">Continue to GitHub</button>
+<button data-ui="button" type="button" command="close" commandfor="connect-github" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="github-go-form">
+<span>Continue to GitHub</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="connect-github-discard">
@@ -221,24 +264,46 @@
 </header>
 <div class="cn-dialog-body">
 <form id="gitlab-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/gitlab')" data-indicator:_busy>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="gitlab.com" data-bind="gl_name">
-</label>
-<label class="cn-field cn-label">Address<input class="cn-input" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="https://gitlab.com" data-bind="gl_url">
-<span class="cn-help">Leave empty for gitlab.com. Self-managed: the address of your GitLab.</span>
-</label>
-<label class="cn-field cn-label">Access token<input class="cn-input" type="password" required autocomplete="off" spellcheck="false" data-bind="gl_token">
-<span class="cn-help">A personal or group access token with the read_repository and api scopes. api lets podkit create the push webhook. Stored encrypted and never shown again.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="gitlab-name" class="cn-label">Name</label>
+<input id="gitlab-name" name="gitlab-name" type="text" placeholder="gitlab.com" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="gl_name">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="gitlab-url" class="cn-label">Address</label>
+<input id="gitlab-url" name="gitlab-url" type="url" placeholder="https://gitlab.com" autocomplete="off" aria-describedby="gitlab-url-help" class="cn-input" spellcheck="false" autocapitalize="off" data-bind="gl_url">
+<p id="gitlab-url-help" class="cn-help">Leave empty for gitlab.com. Self-managed: the address of your GitLab.</p>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="gitlab-token" class="cn-label">Access token</label>
+<div class="cn-password">
+<input id="gitlab-token" name="gitlab-token" type="password" autocomplete="new-password" aria-describedby="gitlab-token-help" required class="cn-input" spellcheck="false" data-bind="gl_token">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="gitlab-token-help" class="cn-help">A personal or group access token with the read_repository and api scopes. api lets podkit create the push webhook. Stored encrypted and never shown again.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="gitlab-form" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Connect GitLab</button>
+<button data-ui="button" type="button" command="close" commandfor="connect-gitlab" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="gitlab-form" data-attr:disabled="$_busy">
+<span>Connect GitLab</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="connect-gitlab-discard">
@@ -273,24 +338,46 @@
 </header>
 <div class="cn-dialog-body">
 <form id="gitea-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/gitea')" data-indicator:_busy>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="home" data-bind="ge_name">
-</label>
-<label class="cn-field cn-label">Address<input class="cn-input" type="url" required autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="https://git.example.com" data-bind="ge_url">
-<span class="cn-help">The address of your Gitea or Forgejo, like https://git.example.com.</span>
-</label>
-<label class="cn-field cn-label">Access token<input class="cn-input" type="password" required autocomplete="off" spellcheck="false" data-bind="ge_token">
-<span class="cn-help">An access token with read access to repositories (read:repository) and write access to repository hooks (write:repository). Stored encrypted and never shown again.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="gitea-name" class="cn-label">Name</label>
+<input id="gitea-name" name="gitea-name" type="text" placeholder="home" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="ge_name">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="gitea-url" class="cn-label">Address</label>
+<input id="gitea-url" name="gitea-url" type="url" placeholder="https://git.example.com" autocomplete="off" aria-describedby="gitea-url-help" required class="cn-input" spellcheck="false" autocapitalize="off" data-bind="ge_url">
+<p id="gitea-url-help" class="cn-help">The address of your Gitea or Forgejo, like https://git.example.com.</p>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="gitea-token" class="cn-label">Access token</label>
+<div class="cn-password">
+<input id="gitea-token" name="gitea-token" type="password" autocomplete="new-password" aria-describedby="gitea-token-help" required class="cn-input" spellcheck="false" data-bind="ge_token">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="gitea-token-help" class="cn-help">An access token with read access to repositories (read:repository) and write access to repository hooks (write:repository). Stored encrypted and never shown again.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="gitea-form" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Connect Gitea</button>
+<button data-ui="button" type="button" command="close" commandfor="connect-gitea" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="gitea-form" data-attr:disabled="$_busy">
+<span>Connect Gitea</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="connect-gitea-discard">
@@ -325,27 +412,51 @@
 </header>
 <div class="cn-dialog-body">
 <form id="bitbucket-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/git-providers/bitbucket')" data-indicator:_busy>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="acme" data-bind="bb_name">
-</label>
-<label class="cn-field cn-label">Workspace<input class="cn-input font-mono" type="text" required maxlength="100" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="acme" data-bind="bb_workspace">
-<span class="cn-help">The short name in your Bitbucket address: acme in bitbucket.org/acme. Applications pick repositories of this workspace.</span>
-</label>
-<label class="cn-field cn-label">Address<input class="cn-input" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="" data-bind="bb_url">
-<span class="cn-help">Leave empty for Bitbucket Cloud. Another address is taken to serve Bitbucket's 2.0 API under /2.0, like a proxy in front of it.</span>
-</label>
-<label class="cn-field cn-label">Access token<input class="cn-input" type="password" required autocomplete="off" spellcheck="false" data-bind="bb_token">
-<span class="cn-help">An API token (Atlassian account settings, Security) or a workspace access token, with scopes to read repositories, read and write pull requests and webhooks, and write commit statuses. Stored encrypted and never shown again.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="bitbucket-name" class="cn-label">Name</label>
+<input id="bitbucket-name" name="bitbucket-name" type="text" placeholder="acme" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="bb_name">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="bitbucket-workspace" class="cn-label">Workspace</label>
+<input id="bitbucket-workspace" name="bitbucket-workspace" type="text" placeholder="acme" autocomplete="off" aria-describedby="bitbucket-workspace-help" required class="cn-input font-mono" spellcheck="false" autocapitalize="off" data-bind="bb_workspace" maxlength="100">
+<p id="bitbucket-workspace-help" class="cn-help">The short name in your Bitbucket address: acme in bitbucket.org/acme. Applications pick repositories of this workspace.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="bitbucket-url" class="cn-label">Address</label>
+<input id="bitbucket-url" name="bitbucket-url" type="url" placeholder="" autocomplete="off" aria-describedby="bitbucket-url-help" class="cn-input" spellcheck="false" autocapitalize="off" data-bind="bb_url">
+<p id="bitbucket-url-help" class="cn-help">Leave empty for Bitbucket Cloud. Another address is taken to serve Bitbucket's 2.0 API under /2.0, like a proxy in front of it.</p>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="bitbucket-token" class="cn-label">Access token</label>
+<div class="cn-password">
+<input id="bitbucket-token" name="bitbucket-token" type="password" autocomplete="new-password" aria-describedby="bitbucket-token-help" required class="cn-input" spellcheck="false" data-bind="bb_token">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="bitbucket-token-help" class="cn-help">An API token (Atlassian account settings, Security) or a workspace access token, with scopes to read repositories, read and write pull requests and webhooks, and write commit statuses. Stored encrypted and never shown again.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="bitbucket-form" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Connect Bitbucket</button>
+<button data-ui="button" type="button" command="close" commandfor="connect-bitbucket" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="bitbucket-form" data-attr:disabled="$_busy">
+<span>Connect Bitbucket</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="connect-bitbucket-discard">
@@ -384,7 +495,7 @@
 </strong>?</p>
 <p class="text-sm text-destructive" data-show="$_p_uses !== ''" style="display: none">It is in use by <span data-text="$_p_uses">
 </span>. Move them to another source first.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>
@@ -392,7 +503,7 @@
 <form method="dialog">
 <button class="cn-button cn-button-secondary" autofocus>Keep it</button>
 </form>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/git-providers/' + $_p_id + '/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $_p_uses !== ''">Delete provider</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/git-providers/' + $_p_id + '/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $_p_uses !== ''" disabled>Delete provider</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-provider-discard">
 <header class="cn-dialog-head">
@@ -425,7 +536,9 @@
 </div>
 </header>
 <ul class="ui-gp-grid" id="provider-list" aria-label="Git providers">
-<li class="cn-card cn-card-flush ui-gp">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-gp">
+<div class="cn-card-body">
 <div class="ui-gp-head">
 <span class="ui-pick-icon" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
@@ -439,10 +552,11 @@
 </div>
 <span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Connected</span>
 <div data-ui="menu" class="cn-menu-root">
-<button type="button" id="provider-menu-1-trigger" popovertarget="provider-menu-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for forge" class="cn-button cn-button-ghost cn-button-square ui-menu-trigger">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
-<use href="/static/icons.svg?v=HASH#ellipsis">
-</use>
+<button type="button" id="provider-menu-1-trigger" popovertarget="provider-menu-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for forge" class="cn-button cn-button-secondary cn-button-square">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="1"/>
+<circle cx="19" cy="12" r="1"/>
+<circle cx="5" cy="12" r="1"/>
 </svg>
 </button>
 <div id="provider-menu-1" role="menu" aria-labelledby="provider-menu-1-trigger" popover="auto" class="cn-menu">
@@ -456,6 +570,8 @@
 </span>
 <span class="ui-infra-note">Added <time datetime="DATE" title="DATE">WHEN</time>
 </span>
+</div>
+</div>
 </div>
 </li>
 </ul>
@@ -473,22 +589,25 @@
 </div>
 <div class="ui-page-actions">
 <div data-ui="menu" class="cn-menu-root">
-<button type="button" id="add-provider-menu-trigger" popovertarget="add-provider-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Add provider" class="cn-button cn-button-primary ui-menu-trigger">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add provider</button>
+<button type="button" id="add-provider-menu-trigger" popovertarget="add-provider-menu" aria-haspopup="menu" aria-expanded="false" class="cn-button cn-button-secondary cn-button-primary">
+<span>Add provider</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</button>
 <div id="add-provider-menu" role="menu" aria-labelledby="add-provider-menu-trigger" popover="auto" class="cn-menu">
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="connect-github" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-github').showModal()">GitHub</button>
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="connect-gitlab" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-gitlab').showModal()">GitLab</button>
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="connect-gitea" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-gitea').showModal()">Gitea</button>
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="connect-bitbucket" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-bitbucket').showModal()">Bitbucket</button>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="connect-github" class="cn-menu-item" data-on:click="el.commandForElement || document.getElementById('connect-github').showModal()">GitHub</button>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="connect-gitlab" class="cn-menu-item" data-on:click="el.commandForElement || document.getElementById('connect-gitlab').showModal()">GitLab</button>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="connect-gitea" class="cn-menu-item" data-on:click="el.commandForElement || document.getElementById('connect-gitea').showModal()">Gitea</button>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="connect-bitbucket" class="cn-menu-item" data-on:click="el.commandForElement || document.getElementById('connect-bitbucket').showModal()">Bitbucket</button>
 </div>
 </div>
 </div>
 </header>
 <ul class="ui-gp-grid" aria-label="Git providers">
-<li class="cn-card cn-card-flush ui-gp">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-gp">
+<div class="cn-card-body">
 <div class="ui-gp-head">
 <span class="ui-pick-icon" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
@@ -503,11 +622,17 @@
 </div>
 <div class="ui-gp-foot">
 <span class="ui-infra-note">Not connected</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="connect-github" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-github').showModal()">Connect<span class="ui-visually-hidden"> GitHub</span>
+<button data-ui="button" type="button" command="show-modal" commandfor="connect-github" aria-haspopup="dialog" class="cn-button cn-button-secondary cn-button-sm">
+<span>Connect</span>
+<span class="ui-visually-hidden"> GitHub</span>
 </button>
 </div>
+</div>
+</div>
 </li>
-<li class="cn-card cn-card-flush ui-gp">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-gp">
+<div class="cn-card-body">
 <div class="ui-gp-head">
 <span class="ui-pick-icon" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
@@ -522,11 +647,17 @@
 </div>
 <div class="ui-gp-foot">
 <span class="ui-infra-note">Not connected</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="connect-gitlab" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-gitlab').showModal()">Connect<span class="ui-visually-hidden"> GitLab</span>
+<button data-ui="button" type="button" command="show-modal" commandfor="connect-gitlab" aria-haspopup="dialog" class="cn-button cn-button-secondary cn-button-sm">
+<span>Connect</span>
+<span class="ui-visually-hidden"> GitLab</span>
 </button>
 </div>
+</div>
+</div>
 </li>
-<li class="cn-card cn-card-flush ui-gp">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-gp">
+<div class="cn-card-body">
 <div class="ui-gp-head">
 <span class="ui-pick-icon" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
@@ -541,11 +672,17 @@
 </div>
 <div class="ui-gp-foot">
 <span class="ui-infra-note">Not connected</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="connect-gitea" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-gitea').showModal()">Connect<span class="ui-visually-hidden"> Gitea</span>
+<button data-ui="button" type="button" command="show-modal" commandfor="connect-gitea" aria-haspopup="dialog" class="cn-button cn-button-secondary cn-button-sm">
+<span>Connect</span>
+<span class="ui-visually-hidden"> Gitea</span>
 </button>
 </div>
+</div>
+</div>
 </li>
-<li class="cn-card cn-card-flush ui-gp">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-gp">
+<div class="cn-card-body">
 <div class="ui-gp-head">
 <span class="ui-pick-icon" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
@@ -560,11 +697,17 @@
 </div>
 <div class="ui-gp-foot">
 <span class="ui-infra-note">Not connected</span>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" command="show-modal" commandfor="connect-bitbucket" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('connect-bitbucket').showModal()">Connect<span class="ui-visually-hidden"> Bitbucket</span>
+<button data-ui="button" type="button" command="show-modal" commandfor="connect-bitbucket" aria-haspopup="dialog" class="cn-button cn-button-secondary cn-button-sm">
+<span>Connect</span>
+<span class="ui-visually-hidden"> Bitbucket</span>
 </button>
 </div>
+</div>
+</div>
 </li>
-<li class="cn-card cn-card-flush ui-gp">
+<li>
+<div data-ui="card" class="cn-card cn-card-flush ui-gp">
+<div class="cn-card-body">
 <div class="ui-gp-head">
 <span class="ui-pick-icon" aria-hidden="true">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
@@ -579,8 +722,12 @@
 </div>
 <div class="ui-gp-foot">
 <span class="ui-infra-note">No connection needed</span>
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/4/projects">Add<span class="ui-visually-hidden"> an application from a git URL</span>
+<a data-ui="button" href="/teams/4/projects" class="cn-button cn-button-secondary cn-button-sm">
+<span>Add</span>
+<span class="ui-visually-hidden"> an application from a git URL</span>
 </a>
+</div>
+</div>
 </div>
 </li>
 </ul>
@@ -599,15 +746,21 @@
 </header>
 <div class="cn-dialog-body">
 <form id="github-form" class="flex flex-col gap-4" data-show="!$_gh_ready" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/github/start')" data-indicator:_busy>
-<label class="cn-field cn-label">App name<input class="cn-input" type="text" required maxlength="34" autocomplete="off" placeholder="podkit" autofocus data-bind:gh_name>
-<span class="cn-help">GitHub app names are unique across GitHub, so make it your own.</span>
-</label>
-<label class="cn-field cn-label">Organization<input class="cn-input" type="text" maxlength="39" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Optional" data-bind:gh_org>
-<span class="cn-help">Create the app under an organization. Leave empty for your own account.</span>
-</label>
-<label class="cn-field cn-label">GitHub Enterprise address<input class="cn-input" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Optional: https://github.example.com" data-bind:gh_url>
-<span class="cn-help">Only for GitHub Enterprise Server. Leave empty for github.com.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="gh-name" class="cn-label">App name</label>
+<input id="gh-name" name="gh-name" type="text" placeholder="podkit" autocomplete="off" aria-describedby="gh-name-help" required class="cn-input" maxlength="34" autofocus data-bind:gh_name>
+<p id="gh-name-help" class="cn-help">GitHub app names are unique across GitHub, so make it your own.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="gh-org" class="cn-label">Organization</label>
+<input id="gh-org" name="gh-org" type="text" placeholder="Optional" autocomplete="off" aria-describedby="gh-org-help" class="cn-input" spellcheck="false" autocapitalize="off" data-bind="gh_org" maxlength="39">
+<p id="gh-org-help" class="cn-help">Create the app under an organization. Leave empty for your own account.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="gh-url" class="cn-label">GitHub Enterprise address</label>
+<input id="gh-url" name="gh-url" type="url" placeholder="Optional: https://github.example.com" autocomplete="off" aria-describedby="gh-url-help" class="cn-input" spellcheck="false" autocapitalize="off" data-bind="gh_url">
+<p id="gh-url-help" class="cn-help">Only for GitHub Enterprise Server. Leave empty for github.com.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
@@ -616,16 +769,20 @@
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="!$_gh_ready">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="github-form" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Continue</button>
+<button data-ui="button" type="button" command="close" commandfor="connect-github" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="github-form" data-attr:disabled="$_busy">
+<span>Continue</span>
+</button>
 </div>
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_gh_ready" style="display: none">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="github-go-form" class="cn-button cn-button-primary">Continue to GitHub</button>
+<button data-ui="button" type="button" command="close" commandfor="connect-github" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="github-go-form">
+<span>Continue to GitHub</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="connect-github-discard">
@@ -660,24 +817,46 @@
 </header>
 <div class="cn-dialog-body">
 <form id="gitlab-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/gitlab')" data-indicator:_busy>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="gitlab.com" data-bind="gl_name">
-</label>
-<label class="cn-field cn-label">Address<input class="cn-input" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="https://gitlab.com" data-bind="gl_url">
-<span class="cn-help">Leave empty for gitlab.com. Self-managed: the address of your GitLab.</span>
-</label>
-<label class="cn-field cn-label">Access token<input class="cn-input" type="password" required autocomplete="off" spellcheck="false" data-bind="gl_token">
-<span class="cn-help">A personal or group access token with the read_repository and api scopes. api lets podkit create the push webhook. Stored encrypted and never shown again.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="gitlab-name" class="cn-label">Name</label>
+<input id="gitlab-name" name="gitlab-name" type="text" placeholder="gitlab.com" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="gl_name">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="gitlab-url" class="cn-label">Address</label>
+<input id="gitlab-url" name="gitlab-url" type="url" placeholder="https://gitlab.com" autocomplete="off" aria-describedby="gitlab-url-help" class="cn-input" spellcheck="false" autocapitalize="off" data-bind="gl_url">
+<p id="gitlab-url-help" class="cn-help">Leave empty for gitlab.com. Self-managed: the address of your GitLab.</p>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="gitlab-token" class="cn-label">Access token</label>
+<div class="cn-password">
+<input id="gitlab-token" name="gitlab-token" type="password" autocomplete="new-password" aria-describedby="gitlab-token-help" required class="cn-input" spellcheck="false" data-bind="gl_token">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="gitlab-token-help" class="cn-help">A personal or group access token with the read_repository and api scopes. api lets podkit create the push webhook. Stored encrypted and never shown again.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="gitlab-form" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Connect GitLab</button>
+<button data-ui="button" type="button" command="close" commandfor="connect-gitlab" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="gitlab-form" data-attr:disabled="$_busy">
+<span>Connect GitLab</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="connect-gitlab-discard">
@@ -712,24 +891,46 @@
 </header>
 <div class="cn-dialog-body">
 <form id="gitea-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/gitea')" data-indicator:_busy>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="home" data-bind="ge_name">
-</label>
-<label class="cn-field cn-label">Address<input class="cn-input" type="url" required autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="https://git.example.com" data-bind="ge_url">
-<span class="cn-help">The address of your Gitea or Forgejo, like https://git.example.com.</span>
-</label>
-<label class="cn-field cn-label">Access token<input class="cn-input" type="password" required autocomplete="off" spellcheck="false" data-bind="ge_token">
-<span class="cn-help">An access token with read access to repositories (read:repository) and write access to repository hooks (write:repository). Stored encrypted and never shown again.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="gitea-name" class="cn-label">Name</label>
+<input id="gitea-name" name="gitea-name" type="text" placeholder="home" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="ge_name">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="gitea-url" class="cn-label">Address</label>
+<input id="gitea-url" name="gitea-url" type="url" placeholder="https://git.example.com" autocomplete="off" aria-describedby="gitea-url-help" required class="cn-input" spellcheck="false" autocapitalize="off" data-bind="ge_url">
+<p id="gitea-url-help" class="cn-help">The address of your Gitea or Forgejo, like https://git.example.com.</p>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="gitea-token" class="cn-label">Access token</label>
+<div class="cn-password">
+<input id="gitea-token" name="gitea-token" type="password" autocomplete="new-password" aria-describedby="gitea-token-help" required class="cn-input" spellcheck="false" data-bind="ge_token">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="gitea-token-help" class="cn-help">An access token with read access to repositories (read:repository) and write access to repository hooks (write:repository). Stored encrypted and never shown again.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="gitea-form" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Connect Gitea</button>
+<button data-ui="button" type="button" command="close" commandfor="connect-gitea" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="gitea-form" data-attr:disabled="$_busy">
+<span>Connect Gitea</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="connect-gitea-discard">
@@ -764,27 +965,51 @@
 </header>
 <div class="cn-dialog-body">
 <form id="bitbucket-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/4/git-providers/bitbucket')" data-indicator:_busy>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="acme" data-bind="bb_name">
-</label>
-<label class="cn-field cn-label">Workspace<input class="cn-input font-mono" type="text" required maxlength="100" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="acme" data-bind="bb_workspace">
-<span class="cn-help">The short name in your Bitbucket address: acme in bitbucket.org/acme. Applications pick repositories of this workspace.</span>
-</label>
-<label class="cn-field cn-label">Address<input class="cn-input" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="" data-bind="bb_url">
-<span class="cn-help">Leave empty for Bitbucket Cloud. Another address is taken to serve Bitbucket's 2.0 API under /2.0, like a proxy in front of it.</span>
-</label>
-<label class="cn-field cn-label">Access token<input class="cn-input" type="password" required autocomplete="off" spellcheck="false" data-bind="bb_token">
-<span class="cn-help">An API token (Atlassian account settings, Security) or a workspace access token, with scopes to read repositories, read and write pull requests and webhooks, and write commit statuses. Stored encrypted and never shown again.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="bitbucket-name" class="cn-label">Name</label>
+<input id="bitbucket-name" name="bitbucket-name" type="text" placeholder="acme" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind="bb_name">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="bitbucket-workspace" class="cn-label">Workspace</label>
+<input id="bitbucket-workspace" name="bitbucket-workspace" type="text" placeholder="acme" autocomplete="off" aria-describedby="bitbucket-workspace-help" required class="cn-input font-mono" spellcheck="false" autocapitalize="off" data-bind="bb_workspace" maxlength="100">
+<p id="bitbucket-workspace-help" class="cn-help">The short name in your Bitbucket address: acme in bitbucket.org/acme. Applications pick repositories of this workspace.</p>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="bitbucket-url" class="cn-label">Address</label>
+<input id="bitbucket-url" name="bitbucket-url" type="url" placeholder="" autocomplete="off" aria-describedby="bitbucket-url-help" class="cn-input" spellcheck="false" autocapitalize="off" data-bind="bb_url">
+<p id="bitbucket-url-help" class="cn-help">Leave empty for Bitbucket Cloud. Another address is taken to serve Bitbucket's 2.0 API under /2.0, like a proxy in front of it.</p>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="bitbucket-token" class="cn-label">Access token</label>
+<div class="cn-password">
+<input id="bitbucket-token" name="bitbucket-token" type="password" autocomplete="new-password" aria-describedby="bitbucket-token-help" required class="cn-input" spellcheck="false" data-bind="bb_token">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="bitbucket-token-help" class="cn-help">An API token (Atlassian account settings, Security) or a workspace access token, with scopes to read repositories, read and write pull requests and webhooks, and write commit statuses. Stored encrypted and never shown again.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="bitbucket-form" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Connect Bitbucket</button>
+<button data-ui="button" type="button" command="close" commandfor="connect-bitbucket" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="bitbucket-form" data-attr:disabled="$_busy">
+<span>Connect Bitbucket</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="connect-bitbucket-discard">
@@ -823,7 +1048,7 @@
 </strong>?</p>
 <p class="text-sm text-destructive" data-show="$_p_uses !== ''" style="display: none">It is in use by <span data-text="$_p_uses">
 </span>. Move them to another source first.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>
@@ -831,7 +1056,7 @@
 <form method="dialog">
 <button class="cn-button cn-button-secondary" autofocus>Keep it</button>
 </form>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/4/git-providers/' + $_p_id + '/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $_p_uses !== ''">Delete provider</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/4/git-providers/' + $_p_id + '/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $_p_uses !== ''" disabled>Delete provider</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-provider-discard">
 <header class="cn-dialog-head">

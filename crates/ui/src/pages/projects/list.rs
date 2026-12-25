@@ -27,7 +27,9 @@ use time::OffsetDateTime;
 use tower_cookies::Cookies;
 
 use super::cards::{logo_row, relative_time};
-use crate::components::{BannerKind, Tone, badge, banner, empty_state, glyph, menu_label, row_menu};
+use crate::components::{
+	BannerKind, Tone, badge, banner, empty_state, glyph, menu_label, row_menu,
+};
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page, form_error};
 use crate::pages::infrastructure::setup_url;

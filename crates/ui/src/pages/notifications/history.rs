@@ -15,9 +15,7 @@ use serde::Deserialize;
 use serde_json::json;
 use time::OffsetDateTime;
 
-use crate::components::{
-	Status, Tone, badge, chip, chip_group, empty_state, glyph, state_mark,
-};
+use crate::components::{Status, Tone, badge, chip, chip_group, empty_state, glyph, state_mark};
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
 use crate::pages::projects::cards::relative_time;

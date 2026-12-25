@@ -13,6 +13,8 @@ mod tests;
 
 use axum::Router;
 use axum::extract::State;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
 use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
@@ -20,8 +22,6 @@ use chadcn_components::choice::Checkbox;
 use chadcn_components::dialog::Dialog;
 use chadcn_components::field::Input;
 use chadcn_components::icon as icons;
-use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -29,7 +29,7 @@ use serde_json::json;
 use time::OffsetDateTime;
 
 use crate::components::{
-	Tone, badge, empty_state, icon, glyph, percent_text, save_bar_in, save_bar_saved, table,
+	Tone, badge, empty_state, glyph, icon, percent_text, save_bar_in, save_bar_saved, table,
 	uptime_strip,
 };
 use crate::extract::TeamCtx;

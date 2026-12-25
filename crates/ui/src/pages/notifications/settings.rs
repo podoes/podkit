@@ -414,11 +414,23 @@ fn channels_card(ctx: &TeamCtx, data: &Data, now: OffsetDateTime) -> Markup {
 		.map(|c| channel_row(ctx.team.id, c, data, can_edit, can_delete, now))
 		.collect();
 	let list = if rows.is_empty() {
-		empty_state("bell", "No channels yet.",
-			Some(if can_create { "Press Add channel, then Send test, then point a rule at it." } else { "Ask someone who can manage notifications to add one." }),
-			None)
+		empty_state(
+			"bell",
+			"No channels yet.",
+			Some(if can_create {
+				"Press Add channel, then Send test, then point a rule at it."
+			} else {
+				"Ask someone who can manage notifications to add one."
+			}),
+			None,
+		)
 	} else {
-		table("channels-table", "Notification channels", &["Channel", "Kind", "Sends", "Last test", ""], &rows)
+		table(
+			"channels-table",
+			"Notification channels",
+			&["Channel", "Kind", "Sends", "Last test", ""],
+			&rows,
+		)
 	};
 	html! {
 		section id="channels" aria-label="Channels" {
@@ -478,7 +490,12 @@ fn routes_card(data: &Data) -> Markup {
 		.flush()
 		.title("What goes where")
 		.description("By the rules below. An event no rule sends still shows in the bell.")
-		.body(table("routes-table", "Which channels each event reaches", &headers, &rows))
+		.body(table(
+			"routes-table",
+			"Which channels each event reaches",
+			&headers,
+			&rows,
+		))
 		.render()
 }
 
@@ -598,7 +615,10 @@ fn smtp_section(ctx: &TeamCtx, data: &Data) -> Markup {
 fn scope_options(data: &Data) -> Vec<(String, String)> {
 	let mut out = vec![(String::new(), "Everything in the team".to_owned())];
 	for (project, name, envs) in &data.scopes {
-		out.push((format!("p:{project}"), format!("{name} (every environment)")));
+		out.push((
+			format!("p:{project}"),
+			format!("{name} (every environment)"),
+		));
 		for (env, env_name) in envs {
 			out.push((format!("e:{project}:{env}"), format!("{name} · {env_name}")));
 		}
@@ -681,7 +701,10 @@ fn add_rule_card(ctx: &TeamCtx, data: &Data) -> Markup {
 		}
 	}
 	let event = |kind: EventKind| {
-		let (id, signal) = (format!("ev-{}", kind.as_str()), format!("ev_{}", kind.as_str()));
+		let (id, signal) = (
+			format!("ev-{}", kind.as_str()),
+			format!("ev_{}", kind.as_str()),
+		);
 		Checkbox::new(Label(kind.label()), &signal)
 			.id(&id)
 			.attr("data-bind", &signal)
@@ -847,7 +870,10 @@ fn metric_select<'a>() -> SelectField<'a> {
 		.option("mem", "Memory (% of the server)")
 		.option("disk", "Disk (% of the server)")
 		.option("gpu", "GPU (% of the server)")
-		.option("mem_mb", "Memory (MiB, for an app, database, model or stack)")
+		.option(
+			"mem_mb",
+			"Memory (MiB, for an app, database, model or stack)",
+		)
 		.group("Apps and stacks")
 		.option("rps", "Requests per second")
 		.option("err_5xx", "5xx responses (% of requests)")

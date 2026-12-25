@@ -8,7 +8,7 @@
 <p class="ui-lede">This is what will be kept. Read it before you save: a preset is meant to be handed to others.</p>
 </div>
 </header>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">What is kept</h2>
@@ -343,7 +343,7 @@ aliases = [&quot;web&quot;]
 </pre>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Name it</h2>
@@ -351,18 +351,23 @@ aliases = [&quot;web&quot;]
 </div>
 <div class="cn-card-body">
 <form class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/presets/save/1')" data-indicator:_busy>
-<label class="cn-field cn-label" for="pv-name">Name<input id="pv-name" class="cn-input" type="text" required maxlength="120" data-bind:pv_name>
-</label>
-<label class="cn-field cn-label" for="pv-description">Description (optional)<input id="pv-description" class="cn-input" type="text" maxlength="500" data-bind:pv_description>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="pv-name" class="cn-label">Name</label>
+<input id="pv-name" name="pv_name" type="text" required class="cn-input" maxlength="120" data-bind:pv_name>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="pv-description" class="cn-label">Description (optional)</label>
+<input id="pv-description" name="pv_description" type="text" class="cn-input" maxlength="500" data-bind:pv_description>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end">
-<button type="submit" class="cn-button cn-button-primary" data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="check">
-<use href="/static/icons.svg?v=HASH#check">
-</use>
-</svg>Save as a preset</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M20 6 9 17l-5-5"/>
+</svg>
+<span>Save as a preset</span>
+</button>
 </div>
 </form>
 </div>

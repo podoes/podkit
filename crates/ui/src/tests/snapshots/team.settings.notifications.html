@@ -7,15 +7,17 @@
 <p class="ui-lede">Where podkit tells you about deploys, failures, certificates and alerts.</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="add-channel-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-channel-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add channel</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="add-channel-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add channel</span>
+</button>
 </div>
 </header>
 <section id="channels" aria-label="Channels">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Channels</h2>
@@ -53,12 +55,19 @@
 </td>
 <td class="cn-table-act">
 <div class="ui-notif-act">
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/settings/notifications/channels/1/test')" data-indicator:_testing data-attr:disabled="$_testing">Send test</button>
-<button type="button" class="cn-button cn-button-ghost cn-button-sm" data-on:click="@post('/teams/1/settings/notifications/channels/1/disable')">Turn off</button>
-<button type="button" class="cn-button cn-button-ghost cn-button-square" aria-label="Delete ops" command="show-modal" commandfor="delete-note-dialog" aria-haspopup="dialog" data-on:click="$_del_url = '/teams/1/settings/notifications/channels/1/delete'; $_del_name = 'ops'; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/settings/notifications/channels/1/test')" data-indicator:_testing data-attr:disabled="$_testing">
+<span>Send test</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-ghost cn-button-sm" data-on:click="@post('/teams/1/settings/notifications/channels/1/disable')">
+<span>Turn off</span>
+</button>
+<button data-ui="icon-button" type="button" aria-label="Delete ops" command="show-modal" commandfor="delete-note-dialog" class="cn-button cn-button-square cn-button-ghost" data-on:click="$_del_url = '/teams/1/settings/notifications/channels/1/delete'; $_del_name = 'ops'; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>
 </button>
 </div>
@@ -70,7 +79,7 @@
 </div>
 </div>
 </section>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">What goes where</h2>
@@ -105,15 +114,15 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">In the bell</h2>
 <p class="cn-card-text">The newest five, read and unread.</p>
 </div>
-<div class="ui-card-action">
-<a href="/teams/1/notifications" class="cn-button cn-button-secondary cn-button-sm">See all</a>
-</div>
+<a data-ui="button" href="/teams/1/notifications" class="cn-button cn-button-secondary cn-button-sm">
+<span>See all</span>
+</a>
 </div>
 <div class="cn-card-body">
 <ul class="ui-notif-bell">
@@ -132,35 +141,67 @@
 <section class="ui-stack" aria-labelledby="smtp-title" id="smtp">
 <h2 id="smtp-title" class="ui-sec-h">Email server</h2>
 <p class="ui-lede">Email channels send through this SMTP server. Without one they cannot send.</p>
-<div class="cn-card cn-card-flush" data-ui="card">
-<form id="smtp-form" aria-label="Email server" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/smtp')">
+<form id="smtp-form" class="flex flex-col gap-6" aria-label="Email server" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/smtp')">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Email server</legend>
 <div class="ui-pair">
-<label class="cn-field cn-label">Host<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" placeholder="smtp.example.com" data-bind:smtp_host>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="smtp_host" class="cn-label">Host</label>
+<input id="smtp_host" name="smtp_host" type="text" placeholder="smtp.example.com" autocomplete="off" required class="cn-input" spellcheck="false" data-bind="smtp_host">
+</div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Port<input class="cn-input" type="number" min="1" max="65535" required inputmode="numeric" data-bind:smtp_port>
-</label>
-<label class="cn-field cn-label">Security<select class="cn-input" data-bind:smtp_security>
+<div data-ui="input" class="cn-field">
+<label for="smtp_port" class="cn-label">Port</label>
+<input id="smtp_port" name="smtp_port" type="number" required class="cn-input" min="1" max="65535" data-bind="smtp_port" inputmode="numeric">
+</div>
+<div data-ui="select" class="cn-field">
+<label for="smtp_security" class="cn-label">Security</label>
+<div class="cn-select">
+<select id="smtp_security" name="smtp_security" class="cn-input" data-bind:smtp_security>
 <option value="starttls">STARTTLS (587)</option>
 <option value="tls">TLS (465)</option>
 <option value="none">None (trusted network only)</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Username<input class="cn-input" type="text" autocomplete="off" spellcheck="false" data-bind:smtp_user>
-</label>
-<label class="cn-field cn-label">Password<input class="cn-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="" data-bind:smtp_password>
-<span class="cn-help">Stored encrypted and never shown again.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="smtp_user" class="cn-label">Username</label>
+<input id="smtp_user" name="smtp_user" type="text" autocomplete="off" class="cn-input" spellcheck="false" data-bind="smtp_user">
 </div>
-<label class="cn-field cn-label">From<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" placeholder="podkit &lt;podkit@example.com&gt;" data-bind:smtp_from>
-</label>
+<div data-ui="password" class="cn-field">
+<label for="smtp_password" class="cn-label">Password</label>
+<div class="cn-password">
+<input id="smtp_password" name="smtp_password" type="password" autocomplete="new-password" aria-describedby="smtp_password-help" class="cn-input" spellcheck="false" data-bind="smtp_password" placeholder="">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="smtp_password-help" class="cn-help">Stored encrypted and never shown again.</p>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="smtp_from" class="cn-label">From</label>
+<input id="smtp_from" name="smtp_from" type="text" placeholder="podkit &lt;podkit@example.com&gt;" autocomplete="off" required class="cn-input" spellcheck="false" data-bind="smtp_from">
+</div>
 </fieldset>
+</div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$smtp_host, $smtp_port, $smtp_security, $smtp_user, $smtp_password, $smtp_from]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
 <span class="cn-sr" role="status">
@@ -188,13 +229,13 @@
 </div>
 </div>
 </form>
-</div>
 </section>
 <section class="ui-stack" aria-labelledby="rules-title" id="rules">
 <h2 id="rules-title" class="ui-sec-h">Rules</h2>
 <p class="ui-lede">Which events go to which channels, optionally for one project or environment and above a severity.</p>
-<div class="cn-card cn-card-flush" data-ui="card">
-<ul class="m-0 list-none p-4">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-body">
+<ul class="m-0 list-none p-0">
 <li class="ui-list-row">
 <div class="ui-list-main">
 <strong>failures</strong>
@@ -203,18 +244,24 @@
 </div>
 <span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Warning and up</span>
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">On</span>
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/settings/notifications/rules/1/disable')">Turn off</button>
-<button type="button" class="cn-button cn-button-ghost cn-button-square" aria-label="Delete rule failures" command="show-modal" commandfor="delete-note-dialog" aria-haspopup="dialog" data-on:click="$_del_url = '/teams/1/settings/notifications/rules/1/delete'; $_del_name = 'failures'; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/settings/notifications/rules/1/disable')">
+<span>Turn off</span>
+</button>
+<button data-ui="icon-button" type="button" aria-label="Delete rule failures" command="show-modal" commandfor="delete-note-dialog" class="cn-button cn-button-square cn-button-ghost" data-on:click="$_del_url = '/teams/1/settings/notifications/rules/1/delete'; $_del_name = 'failures'; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>
 </button>
 </li>
 </ul>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
 <form id="add-rule" aria-label="Add a rule" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/rules')">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Add a rule</h2>
@@ -222,187 +269,336 @@
 </div>
 </div>
 <div class="cn-card-body">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="Failures to chat" data-bind:rule_name>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="rule_name" class="cn-label">Name</label>
+<input id="rule_name" name="rule_name" type="text" placeholder="Failures to chat" autocomplete="off" required class="cn-input" maxlength="60" data-bind:rule_name>
+</div>
 <fieldset class="ui-checks">
 <legend>Deploys</legend>
-<div class="ui-check">
-<input id="ev-deploy_succeeded" type="checkbox" class="cn-checkbox" data-bind="ev_deploy_succeeded">
-<label for="ev-deploy_succeeded" class="cursor-pointer">Deploy succeeded</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-deploy_succeeded" name="ev_deploy_succeeded" type="checkbox" class="cn-checkbox" data-bind="ev_deploy_succeeded">
+<div class="cn-toggle-text">
+<label for="ev-deploy_succeeded" class="cn-label">Deploy succeeded</label>
 </div>
-<div class="ui-check">
-<input id="ev-deploy_failed" type="checkbox" class="cn-checkbox" data-bind="ev_deploy_failed">
-<label for="ev-deploy_failed" class="cursor-pointer">Deploy failed</label>
 </div>
-<div class="ui-check">
-<input id="ev-rollback" type="checkbox" class="cn-checkbox" data-bind="ev_rollback">
-<label for="ev-rollback" class="cursor-pointer">Rollback started</label>
 </div>
-<div class="ui-check">
-<input id="ev-preview_failed" type="checkbox" class="cn-checkbox" data-bind="ev_preview_failed">
-<label for="ev-preview_failed" class="cursor-pointer">Preview failed</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-deploy_failed" name="ev_deploy_failed" type="checkbox" class="cn-checkbox" data-bind="ev_deploy_failed">
+<div class="cn-toggle-text">
+<label for="ev-deploy_failed" class="cn-label">Deploy failed</label>
 </div>
-<div class="ui-check">
-<input id="ev-database_upgrade_succeeded" type="checkbox" class="cn-checkbox" data-bind="ev_database_upgrade_succeeded">
-<label for="ev-database_upgrade_succeeded" class="cursor-pointer">Database upgraded</label>
 </div>
-<div class="ui-check">
-<input id="ev-database_upgrade_failed" type="checkbox" class="cn-checkbox" data-bind="ev_database_upgrade_failed">
-<label for="ev-database_upgrade_failed" class="cursor-pointer">Database upgrade failed</label>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-rollback" name="ev_rollback" type="checkbox" class="cn-checkbox" data-bind="ev_rollback">
+<div class="cn-toggle-text">
+<label for="ev-rollback" class="cn-label">Rollback started</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-preview_failed" name="ev_preview_failed" type="checkbox" class="cn-checkbox" data-bind="ev_preview_failed">
+<div class="cn-toggle-text">
+<label for="ev-preview_failed" class="cn-label">Preview failed</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-database_upgrade_succeeded" name="ev_database_upgrade_succeeded" type="checkbox" class="cn-checkbox" data-bind="ev_database_upgrade_succeeded">
+<div class="cn-toggle-text">
+<label for="ev-database_upgrade_succeeded" class="cn-label">Database upgraded</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-database_upgrade_failed" name="ev_database_upgrade_failed" type="checkbox" class="cn-checkbox" data-bind="ev_database_upgrade_failed">
+<div class="cn-toggle-text">
+<label for="ev-database_upgrade_failed" class="cn-label">Database upgrade failed</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Servers</legend>
-<div class="ui-check">
-<input id="ev-server_unreachable" type="checkbox" class="cn-checkbox" data-bind="ev_server_unreachable">
-<label for="ev-server_unreachable" class="cursor-pointer">Server unreachable</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-server_unreachable" name="ev_server_unreachable" type="checkbox" class="cn-checkbox" data-bind="ev_server_unreachable">
+<div class="cn-toggle-text">
+<label for="ev-server_unreachable" class="cn-label">Server unreachable</label>
 </div>
-<div class="ui-check">
-<input id="ev-server_recovered" type="checkbox" class="cn-checkbox" data-bind="ev_server_recovered">
-<label for="ev-server_recovered" class="cursor-pointer">Server recovered</label>
 </div>
-<div class="ui-check">
-<input id="ev-server_health_held" type="checkbox" class="cn-checkbox" data-bind="ev_server_health_held">
-<label for="ev-server_health_held" class="cursor-pointer">Servers out of reach together</label>
 </div>
-<div class="ui-check">
-<input id="ev-server_down" type="checkbox" class="cn-checkbox" data-bind="ev_server_down">
-<label for="ev-server_down" class="cursor-pointer">Server down</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-server_recovered" name="ev_server_recovered" type="checkbox" class="cn-checkbox" data-bind="ev_server_recovered">
+<div class="cn-toggle-text">
+<label for="ev-server_recovered" class="cn-label">Server recovered</label>
 </div>
-<div class="ui-check">
-<input id="ev-failover_failed" type="checkbox" class="cn-checkbox" data-bind="ev_failover_failed">
-<label for="ev-failover_failed" class="cursor-pointer">Failover failed</label>
 </div>
-<div class="ui-check">
-<input id="ev-disk_high" type="checkbox" class="cn-checkbox" data-bind="ev_disk_high">
-<label for="ev-disk_high" class="cursor-pointer">Disk almost full</label>
 </div>
-<div class="ui-check">
-<input id="ev-firewall_reverted" type="checkbox" class="cn-checkbox" data-bind="ev_firewall_reverted">
-<label for="ev-firewall_reverted" class="cursor-pointer">Firewall change reverted</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-server_health_held" name="ev_server_health_held" type="checkbox" class="cn-checkbox" data-bind="ev_server_health_held">
+<div class="cn-toggle-text">
+<label for="ev-server_health_held" class="cn-label">Servers out of reach together</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-server_down" name="ev_server_down" type="checkbox" class="cn-checkbox" data-bind="ev_server_down">
+<div class="cn-toggle-text">
+<label for="ev-server_down" class="cn-label">Server down</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-failover_failed" name="ev_failover_failed" type="checkbox" class="cn-checkbox" data-bind="ev_failover_failed">
+<div class="cn-toggle-text">
+<label for="ev-failover_failed" class="cn-label">Failover failed</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-disk_high" name="ev_disk_high" type="checkbox" class="cn-checkbox" data-bind="ev_disk_high">
+<div class="cn-toggle-text">
+<label for="ev-disk_high" class="cn-label">Disk almost full</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-firewall_reverted" name="ev_firewall_reverted" type="checkbox" class="cn-checkbox" data-bind="ev_firewall_reverted">
+<div class="cn-toggle-text">
+<label for="ev-firewall_reverted" class="cn-label">Firewall change reverted</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Backups and jobs</legend>
-<div class="ui-check">
-<input id="ev-backup_failed" type="checkbox" class="cn-checkbox" data-bind="ev_backup_failed">
-<label for="ev-backup_failed" class="cursor-pointer">Backup failed</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-backup_failed" name="ev_backup_failed" type="checkbox" class="cn-checkbox" data-bind="ev_backup_failed">
+<div class="cn-toggle-text">
+<label for="ev-backup_failed" class="cn-label">Backup failed</label>
 </div>
-<div class="ui-check">
-<input id="ev-backup_succeeded" type="checkbox" class="cn-checkbox" data-bind="ev_backup_succeeded">
-<label for="ev-backup_succeeded" class="cursor-pointer">Backup succeeded</label>
 </div>
-<div class="ui-check">
-<input id="ev-cron_failed" type="checkbox" class="cn-checkbox" data-bind="ev_cron_failed">
-<label for="ev-cron_failed" class="cursor-pointer">Cron job failed</label>
 </div>
-<div class="ui-check">
-<input id="ev-cron_recovered" type="checkbox" class="cn-checkbox" data-bind="ev_cron_recovered">
-<label for="ev-cron_recovered" class="cursor-pointer">Cron job recovered</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-backup_succeeded" name="ev_backup_succeeded" type="checkbox" class="cn-checkbox" data-bind="ev_backup_succeeded">
+<div class="cn-toggle-text">
+<label for="ev-backup_succeeded" class="cn-label">Backup succeeded</label>
 </div>
-<div class="ui-check">
-<input id="ev-restore_drill_failed" type="checkbox" class="cn-checkbox" data-bind="ev_restore_drill_failed">
-<label for="ev-restore_drill_failed" class="cursor-pointer">Restore drill failed</label>
 </div>
-<div class="ui-check">
-<input id="ev-pitr_archive_behind" type="checkbox" class="cn-checkbox" data-bind="ev_pitr_archive_behind">
-<label for="ev-pitr_archive_behind" class="cursor-pointer">WAL archive behind</label>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-cron_failed" name="ev_cron_failed" type="checkbox" class="cn-checkbox" data-bind="ev_cron_failed">
+<div class="cn-toggle-text">
+<label for="ev-cron_failed" class="cn-label">Cron job failed</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-cron_recovered" name="ev_cron_recovered" type="checkbox" class="cn-checkbox" data-bind="ev_cron_recovered">
+<div class="cn-toggle-text">
+<label for="ev-cron_recovered" class="cn-label">Cron job recovered</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-restore_drill_failed" name="ev_restore_drill_failed" type="checkbox" class="cn-checkbox" data-bind="ev_restore_drill_failed">
+<div class="cn-toggle-text">
+<label for="ev-restore_drill_failed" class="cn-label">Restore drill failed</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-pitr_archive_behind" name="ev_pitr_archive_behind" type="checkbox" class="cn-checkbox" data-bind="ev_pitr_archive_behind">
+<div class="cn-toggle-text">
+<label for="ev-pitr_archive_behind" class="cn-label">WAL archive behind</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Security</legend>
-<div class="ui-check">
-<input id="ev-vulnerability" type="checkbox" class="cn-checkbox" data-bind="ev_vulnerability">
-<label for="ev-vulnerability" class="cursor-pointer">New critical vulnerability</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-vulnerability" name="ev_vulnerability" type="checkbox" class="cn-checkbox" data-bind="ev_vulnerability">
+<div class="cn-toggle-text">
+<label for="ev-vulnerability" class="cn-label">New critical vulnerability</label>
 </div>
-<div class="ui-check">
-<input id="ev-cert_expiring" type="checkbox" class="cn-checkbox" data-bind="ev_cert_expiring">
-<label for="ev-cert_expiring" class="cursor-pointer">Certificate expiring</label>
 </div>
-<div class="ui-check">
-<input id="ev-sign_in_locked" type="checkbox" class="cn-checkbox" data-bind="ev_sign_in_locked">
-<label for="ev-sign_in_locked" class="cursor-pointer">Sign-in locked</label>
 </div>
-<div class="ui-check">
-<input id="ev-policy_changed" type="checkbox" class="cn-checkbox" data-bind="ev_policy_changed">
-<label for="ev-policy_changed" class="cursor-pointer">Policy changed</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-cert_expiring" name="ev_cert_expiring" type="checkbox" class="cn-checkbox" data-bind="ev_cert_expiring">
+<div class="cn-toggle-text">
+<label for="ev-cert_expiring" class="cn-label">Certificate expiring</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-sign_in_locked" name="ev_sign_in_locked" type="checkbox" class="cn-checkbox" data-bind="ev_sign_in_locked">
+<div class="cn-toggle-text">
+<label for="ev-sign_in_locked" class="cn-label">Sign-in locked</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-policy_changed" name="ev_policy_changed" type="checkbox" class="cn-checkbox" data-bind="ev_policy_changed">
+<div class="cn-toggle-text">
+<label for="ev-policy_changed" class="cn-label">Policy changed</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Containers and models</legend>
-<div class="ui-check">
-<input id="ev-container_oom" type="checkbox" class="cn-checkbox" data-bind="ev_container_oom">
-<label for="ev-container_oom" class="cursor-pointer">Container out of memory</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-container_oom" name="ev_container_oom" type="checkbox" class="cn-checkbox" data-bind="ev_container_oom">
+<div class="cn-toggle-text">
+<label for="ev-container_oom" class="cn-label">Container out of memory</label>
 </div>
-<div class="ui-check">
-<input id="ev-crash_loop" type="checkbox" class="cn-checkbox" data-bind="ev_crash_loop">
-<label for="ev-crash_loop" class="cursor-pointer">Container crashed</label>
 </div>
-<div class="ui-check">
-<input id="ev-model_crashed" type="checkbox" class="cn-checkbox" data-bind="ev_model_crashed">
-<label for="ev-model_crashed" class="cursor-pointer">Model crashed</label>
 </div>
-<div class="ui-check">
-<input id="ev-tailnet_failed" type="checkbox" class="cn-checkbox" data-bind="ev_tailnet_failed">
-<label for="ev-tailnet_failed" class="cursor-pointer">Private access failed</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-crash_loop" name="ev_crash_loop" type="checkbox" class="cn-checkbox" data-bind="ev_crash_loop">
+<div class="cn-toggle-text">
+<label for="ev-crash_loop" class="cn-label">Container crashed</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-model_crashed" name="ev_model_crashed" type="checkbox" class="cn-checkbox" data-bind="ev_model_crashed">
+<div class="cn-toggle-text">
+<label for="ev-model_crashed" class="cn-label">Model crashed</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-tailnet_failed" name="ev_tailnet_failed" type="checkbox" class="cn-checkbox" data-bind="ev_tailnet_failed">
+<div class="cn-toggle-text">
+<label for="ev-tailnet_failed" class="cn-label">Private access failed</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Uptime</legend>
-<div class="ui-check">
-<input id="ev-uptime_down" type="checkbox" class="cn-checkbox" data-bind="ev_uptime_down">
-<label for="ev-uptime_down" class="cursor-pointer">Uptime check down</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-uptime_down" name="ev_uptime_down" type="checkbox" class="cn-checkbox" data-bind="ev_uptime_down">
+<div class="cn-toggle-text">
+<label for="ev-uptime_down" class="cn-label">Uptime check down</label>
 </div>
-<div class="ui-check">
-<input id="ev-uptime_up" type="checkbox" class="cn-checkbox" data-bind="ev_uptime_up">
-<label for="ev-uptime_up" class="cursor-pointer">Uptime check up</label>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-uptime_up" name="ev_uptime_up" type="checkbox" class="cn-checkbox" data-bind="ev_uptime_up">
+<div class="cn-toggle-text">
+<label for="ev-uptime_up" class="cn-label">Uptime check up</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Metric alerts</legend>
-<div class="ui-check">
-<input id="ev-metric_alert" type="checkbox" class="cn-checkbox" data-bind="ev_metric_alert">
-<label for="ev-metric_alert" class="cursor-pointer">Metric alert</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-metric_alert" name="ev_metric_alert" type="checkbox" class="cn-checkbox" data-bind="ev_metric_alert">
+<div class="cn-toggle-text">
+<label for="ev-metric_alert" class="cn-label">Metric alert</label>
 </div>
-<div class="ui-check">
-<input id="ev-metric_recovered" type="checkbox" class="cn-checkbox" data-bind="ev_metric_recovered">
-<label for="ev-metric_recovered" class="cursor-pointer">Metric alert recovered</label>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-metric_recovered" name="ev_metric_recovered" type="checkbox" class="cn-checkbox" data-bind="ev_metric_recovered">
+<div class="cn-toggle-text">
+<label for="ev-metric_recovered" class="cn-label">Metric alert recovered</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Logs</legend>
-<div class="ui-check">
-<input id="ev-log_export_failing" type="checkbox" class="cn-checkbox" data-bind="ev_log_export_failing">
-<label for="ev-log_export_failing" class="cursor-pointer">Log forwarding failing</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-log_export_failing" name="ev_log_export_failing" type="checkbox" class="cn-checkbox" data-bind="ev_log_export_failing">
+<div class="cn-toggle-text">
+<label for="ev-log_export_failing" class="cn-label">Log forwarding failing</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Imports</legend>
-<div class="ui-check">
-<input id="ev-import_failed" type="checkbox" class="cn-checkbox" data-bind="ev_import_failed">
-<label for="ev-import_failed" class="cursor-pointer">Import failed</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-import_failed" name="ev_import_failed" type="checkbox" class="cn-checkbox" data-bind="ev_import_failed">
+<div class="cn-toggle-text">
+<label for="ev-import_failed" class="cn-label">Import failed</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Quotas</legend>
-<div class="ui-check">
-<input id="ev-quota_warning" type="checkbox" class="cn-checkbox" data-bind="ev_quota_warning">
-<label for="ev-quota_warning" class="cursor-pointer">Quota almost used</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-quota_warning" name="ev_quota_warning" type="checkbox" class="cn-checkbox" data-bind="ev_quota_warning">
+<div class="cn-toggle-text">
+<label for="ev-quota_warning" class="cn-label">Quota almost used</label>
 </div>
-<div class="ui-check">
-<input id="ev-quota_exceeded" type="checkbox" class="cn-checkbox" data-bind="ev_quota_exceeded">
-<label for="ev-quota_exceeded" class="cursor-pointer">Quota reached</label>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-quota_exceeded" name="ev_quota_exceeded" type="checkbox" class="cn-checkbox" data-bind="ev_quota_exceeded">
+<div class="cn-toggle-text">
+<label for="ev-quota_exceeded" class="cn-label">Quota reached</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Send to</legend>
-<div class="ui-check">
-<input id="rch-1" type="checkbox" class="cn-checkbox" data-bind="rch_1">
-<label for="rch-1" class="cursor-pointer">ops (Webhook)</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="rch-1" name="rch_1" type="checkbox" class="cn-checkbox" data-bind="rch_1">
+<div class="cn-toggle-text">
+<label for="rch-1" class="cn-label">ops (Webhook)</label>
+</div>
+</div>
 </div>
 </fieldset>
 <div class="ui-pair">
-<label class="cn-field cn-label">Only for<select class="cn-input" data-bind:rule_scope>
+<div data-ui="select" class="cn-field">
+<label for="rule_scope" class="cn-label">Only for</label>
+<div class="cn-select">
+<select id="rule_scope" name="rule_scope" class="cn-input" data-bind:rule_scope>
 <option value="">Everything in the team</option>
 <option value="p:2">Blog (every environment)</option>
 <option value="e:2:2">Blog · production</option>
@@ -410,28 +606,42 @@
 <option value="e:1:1">Shop · production</option>
 <option value="e:1:3">Shop · Staging</option>
 </select>
-</label>
-<label class="cn-field cn-label">Minimum severity<select class="cn-input" data-bind:rule_min>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="rule_min" class="cn-label">Minimum severity</label>
+<div class="cn-select">
+<select id="rule_min" name="rule_min" class="cn-input" data-bind="rule_min">
 <option value="info">Info</option>
 <option value="warning">Warning</option>
 <option value="critical">Critical</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_rule_error" data-text="$_rule_error" style="display: none">
+</div>
+</div>
+<p class="cn-error" role="alert" data-show="$_rule_error" data-text="$_rule_error" style="display: none">
 </p>
 </div>
 <div class="cn-card-foot">
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_rule_busy data-attr:disabled="$_rule_busy">Add rule</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-attr:disabled="$_rule_busy" data-indicator:_rule_busy>
+<span>Add rule</span>
+</button>
+</div>
 </div>
 </form>
-</div>
 </section>
 <section class="ui-stack" aria-labelledby="alerts-title" id="alerts">
 <h2 id="alerts-title" class="ui-sec-h">Metric alerts</h2>
 <p class="ui-lede">Checked every time podkit samples its servers. An alert sends a “Metric alert” event; rules route it like any other.</p>
-<div class="cn-card cn-card-flush" data-ui="card">
-<ul class="m-0 list-none p-4">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-body">
+<ul class="m-0 list-none p-0">
 <li class="ui-list-row">
 <div class="ui-list-main">
 <strong>hot server</strong>
@@ -439,18 +649,24 @@
 </div>
 <span data-ui="badge" class="cn-badge cn-badge-danger cn-badge-plain">Critical</span>
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Watching</span>
-<button type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/settings/notifications/alerts/1/disable')">Turn off</button>
-<button type="button" class="cn-button cn-button-ghost cn-button-square" aria-label="Delete alert hot server" command="show-modal" commandfor="delete-note-dialog" aria-haspopup="dialog" data-on:click="$_del_url = '/teams/1/settings/notifications/alerts/1/delete'; $_del_name = 'hot\u0020server'; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/settings/notifications/alerts/1/disable')">
+<span>Turn off</span>
+</button>
+<button data-ui="icon-button" type="button" aria-label="Delete alert hot server" command="show-modal" commandfor="delete-note-dialog" class="cn-button cn-button-square cn-button-ghost" data-on:click="$_del_url = '/teams/1/settings/notifications/alerts/1/delete'; $_del_name = 'hot\u0020server'; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>
 </button>
 </li>
 </ul>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
 <form id="add-alert" aria-label="Add a metric alert" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/alerts')">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Add a metric alert</h2>
@@ -459,9 +675,14 @@
 </div>
 <div class="cn-card-body">
 <div class="ui-pair">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="Disk almost full" data-bind:al_name>
-</label>
-<label class="cn-field cn-label">Watch<select class="cn-input" required data-bind:al_target>
+<div data-ui="input" class="cn-field">
+<label for="al_name" class="cn-label">Name</label>
+<input id="al_name" name="al_name" type="text" placeholder="Disk almost full" autocomplete="off" required class="cn-input" maxlength="60" data-bind:al_name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="al_target" class="cn-label">Watch</label>
+<div class="cn-select">
+<select id="al_target" name="al_target" required class="cn-input" data-bind:al_target>
 <option value="">Choose…</option>
 <option value="server:10">Server · edge-fra</option>
 <option value="server:1">Server · local</option>
@@ -479,10 +700,17 @@
 <option value="application:4">application · tools</option>
 <option value="application:2">application · worker</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Metric<select class="cn-input" data-bind:al_metric>
+<div data-ui="select" class="cn-field">
+<label for="al_metric" class="cn-label">Metric</label>
+<div class="cn-select">
+<select id="al_metric" name="al_metric" class="cn-input" data-bind:al_metric>
 <option value="cpu">CPU (%)</option>
 <option value="mem">Memory (% of the server)</option>
 <option value="disk">Disk (% of the server)</option>
@@ -503,56 +731,84 @@
 <option value="tok_s">Model tokens per second</option>
 </optgroup>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Over<input class="cn-input" type="number" min="1" step="any" required inputmode="decimal" data-bind:al_threshold>
-</label>
-<label class="cn-field cn-label">For (minutes)<input class="cn-input" type="number" min="1" max="1440" required inputmode="numeric" data-bind:al_minutes>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="al_threshold" class="cn-label">Over</label>
+<input id="al_threshold" name="al_threshold" type="number" required class="cn-input" min="1" step="any" inputmode="decimal" data-bind:al_threshold>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="al_minutes" class="cn-label">For (minutes)</label>
+<input id="al_minutes" name="al_minutes" type="number" required class="cn-input" min="1" max="1440" data-bind="al_minutes" inputmode="numeric">
 </div>
 </div>
-<label class="cn-field cn-label">Severity<select class="cn-input" data-bind:al_severity>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="al_severity" class="cn-label">Severity</label>
+<div class="cn-select">
+<select id="al_severity" name="al_severity" class="cn-input" data-bind="al_severity">
 <option value="info">Info</option>
 <option value="warning">Warning</option>
 <option value="critical">Critical</option>
 </select>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_al_error" data-text="$_al_error" style="display: none">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<p class="cn-error" role="alert" data-show="$_al_error" data-text="$_al_error" style="display: none">
 </p>
 </div>
 <div class="cn-card-foot">
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_al_busy data-attr:disabled="$_al_busy">Add alert</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-attr:disabled="$_al_busy" data-indicator:_al_busy>
+<span>Add alert</span>
+</button>
+</div>
 </div>
 </form>
-</div>
 </section>
 <section class="ui-stack" aria-labelledby="noise-title" id="noise">
 <h2 id="noise-title" class="ui-sec-h">Noise control</h2>
-<div class="cn-card cn-card-flush" data-ui="card">
-<form id="noise-form" aria-label="Noise control" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/noise')">
+<form id="noise-form" class="flex flex-col gap-6" aria-label="Noise control" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/noise')">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Noise control</legend>
-<label class="cn-field cn-label">Collapse repeats within (minutes)<input class="cn-input" type="number" min="1" max="1440" required inputmode="numeric" data-bind:nz_dedup>
-<span class="cn-help">The same event inside this time is sent once; a follow-up says how many times it happened.</span>
-</label>
-<div class="ui-check-row">
-<input id="nz-quiet" type="checkbox" switch role="switch" class="cn-switch" data-bind:nz_quiet aria-describedby="nz-quiet-help">
-<div>
-<label for="nz-quiet" class="ui-check-title">Quiet hours</label>
-<small id="nz-quiet-help">Between these times only critical events are sent at once; the rest arrive as one digest when they end.</small>
+<div data-ui="input" class="cn-field">
+<label for="nz_dedup" class="cn-label">Collapse repeats within (minutes)</label>
+<input id="nz_dedup" name="nz_dedup" type="number" aria-describedby="nz_dedup-help" required class="cn-input" min="1" max="1440" data-bind="nz_dedup" inputmode="numeric">
+<p id="nz_dedup-help" class="cn-help">The same event inside this time is sent once; a follow-up says how many times it happened.</p>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="nz-quiet" name="nz_quiet" type="checkbox" role="switch" aria-describedby="nz-quiet-help" class="cn-switch" data-bind:nz_quiet>
+<div class="cn-toggle-text">
+<label for="nz-quiet" class="cn-label">Quiet hours</label>
+<p id="nz-quiet-help" class="cn-help">Between these times only critical events are sent at once; the rest arrive as one digest when they end.</p>
+</div>
 </div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">From<input class="cn-input" type="time" required data-bind:nz_start>
-</label>
-<label class="cn-field cn-label">Until<input class="cn-input" type="time" required data-bind:nz_end>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="nz_start" class="cn-label">From</label>
+<input id="nz_start" name="nz_start" type="time" required class="cn-input" data-bind="nz_start">
 </div>
-<label class="cn-field cn-label">Your time zone, in hours from UTC<input class="cn-input" type="number" min="-14" max="14" step="0.25" required inputmode="decimal" data-bind:nz_offset>
-<span class="cn-help">Quiet hours follow this offset all year; change it when the clocks change.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="nz_end" class="cn-label">Until</label>
+<input id="nz_end" name="nz_end" type="time" required class="cn-input" data-bind="nz_end">
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="nz_offset" class="cn-label">Your time zone, in hours from UTC</label>
+<input id="nz_offset" name="nz_offset" type="number" aria-describedby="nz_offset-help" required class="cn-input" min="-14" max="14" data-bind="nz_offset" step="0.25" inputmode="decimal">
+<p id="nz_offset-help" class="cn-help">Quiet hours follow this offset all year; change it when the clocks change.</p>
+</div>
 </fieldset>
+</div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$nz_dedup, $nz_quiet, $nz_start, $nz_end, $nz_offset]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
 <span class="cn-sr" role="status">
@@ -580,7 +836,6 @@
 </div>
 </div>
 </form>
-</div>
 </section>
 <section class="ui-stack" aria-labelledby="log-title" id="deliveries">
 <h2 id="log-title" class="ui-sec-h">Delivery log</h2>
@@ -612,9 +867,14 @@
 <div class="cn-dialog-body">
 <form id="add-channel" class="flex flex-col gap-4" aria-label="Add a channel" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/channels')" data-indicator:_ch_busy>
 <div class="ui-pair">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="Team chat" data-bind:ch_name>
-</label>
-<label class="cn-field cn-label">Type<select class="cn-input" data-bind:ch_kind>
+<div data-ui="input" class="cn-field">
+<label for="ch_name" class="cn-label">Name</label>
+<input id="ch_name" name="ch_name" type="text" placeholder="Team chat" autocomplete="off" required class="cn-input" maxlength="60" data-bind:ch_name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="ch_kind" class="cn-label">Type</label>
+<div class="cn-select">
+<select id="ch_kind" name="ch_kind" class="cn-input" data-bind:ch_kind>
 <option value="discord">Discord</option>
 <option value="slack">Slack</option>
 <option value="telegram">Telegram</option>
@@ -622,51 +882,115 @@
 <option value="email">Email</option>
 <option value="webhook">Webhook</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 <div class="flex flex-col gap-4" data-show="['discord', 'slack', 'webhook'].includes($ch_kind)">
-<label class="cn-field cn-label">Webhook URL<input class="cn-input" type="url" autocomplete="off" spellcheck="false" inputmode="url" data-bind:ch_url>
-<span class="cn-help">It carries a token, so it is stored encrypted like a password.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="ch_url" class="cn-label">Webhook URL</label>
+<input id="ch_url" name="ch_url" type="url" autocomplete="off" aria-describedby="ch_url-help" class="cn-input" spellcheck="false" data-bind="ch_url" inputmode="url">
+<p id="ch_url-help" class="cn-help">It carries a token, so it is stored encrypted like a password.</p>
+</div>
 </div>
 <div class="flex flex-col gap-4" data-show="['webhook'].includes($ch_kind)" style="display: none">
-<label class="cn-field cn-label">Signing secret<input class="cn-input" type="password" autocomplete="new-password" spellcheck="false" data-bind:ch_signing>
-<span class="cn-help">Each call carries X-Podkit-Signature: sha256=…, an HMAC-SHA256 of the body made with this secret. At least 8 characters.</span>
-</label>
+<div data-ui="password" class="cn-field">
+<label for="ch_signing" class="cn-label">Signing secret</label>
+<div class="cn-password">
+<input id="ch_signing" name="ch_signing" type="password" autocomplete="new-password" aria-describedby="ch_signing-help" class="cn-input" spellcheck="false" data-bind="ch_signing">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="ch_signing-help" class="cn-help">Each call carries X-Podkit-Signature: sha256=…, an HMAC-SHA256 of the body made with this secret. At least 8 characters.</p>
+</div>
 </div>
 <div class="flex flex-col gap-4" data-show="['telegram'].includes($ch_kind)" style="display: none">
 <div class="ui-pair">
-<label class="cn-field cn-label">Bot token<input class="cn-input" type="password" autocomplete="new-password" spellcheck="false" data-bind:ch_token>
-</label>
-<label class="cn-field cn-label">Chat ID<input class="cn-input" type="text" autocomplete="off" spellcheck="false" placeholder="-1001234567890" data-bind:ch_chat>
-</label>
+<div data-ui="password" class="cn-field">
+<label for="ch-token-telegram" class="cn-label">Bot token</label>
+<div class="cn-password">
+<input id="ch-token-telegram" name="ch_token" type="password" autocomplete="new-password" class="cn-input" spellcheck="false" data-bind="ch_token">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="ch_chat" class="cn-label">Chat ID</label>
+<input id="ch_chat" name="ch_chat" type="text" placeholder="-1001234567890" autocomplete="off" class="cn-input" spellcheck="false" data-bind="ch_chat">
+</div>
 </div>
 </div>
 <div class="flex flex-col gap-4" data-show="['ntfy'].includes($ch_kind)" style="display: none">
 <div class="ui-pair">
-<label class="cn-field cn-label">Server<input class="cn-input" type="url" autocomplete="off" spellcheck="false" inputmode="url" placeholder="https://ntfy.sh" data-bind:ch_server>
-</label>
-<label class="cn-field cn-label">Topic<input class="cn-input" type="text" autocomplete="off" spellcheck="false" data-bind:ch_topic>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="ch_server" class="cn-label">Server</label>
+<input id="ch_server" name="ch_server" type="url" placeholder="https://ntfy.sh" autocomplete="off" class="cn-input" spellcheck="false" data-bind="ch_server" inputmode="url">
 </div>
-<label class="cn-field cn-label">Access token (optional)<input class="cn-input" type="password" autocomplete="new-password" spellcheck="false" data-bind:ch_token>
-<span class="cn-help">Only for a topic that needs a login. Anyone who knows an open topic's name can read it.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="ch_topic" class="cn-label">Topic</label>
+<input id="ch_topic" name="ch_topic" type="text" autocomplete="off" class="cn-input" spellcheck="false" data-bind="ch_topic">
+</div>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="ch-token-ntfy" class="cn-label">Access token (optional)</label>
+<div class="cn-password">
+<input id="ch-token-ntfy" name="ch_token" type="password" autocomplete="new-password" aria-describedby="ch-token-ntfy-help" class="cn-input" spellcheck="false" data-bind="ch_token">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="ch-token-ntfy-help" class="cn-help">Only for a topic that needs a login. Anyone who knows an open topic's name can read it.</p>
+</div>
 </div>
 <div class="flex flex-col gap-4" data-show="['email'].includes($ch_kind)" style="display: none">
-<label class="cn-field cn-label">Send to<input class="cn-input" type="email" autocomplete="off" data-bind:ch_to>
-<span class="cn-help">Uses the team's email server, further down this page.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="ch_to" class="cn-label">Send to</label>
+<input id="ch_to" name="ch_to" type="email" autocomplete="off" aria-describedby="ch_to-help" class="cn-input" data-bind:ch_to>
+<p id="ch_to-help" class="cn-help">Uses the team's email server, further down this page.</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_ch_error" data-text="$_ch_error" style="display: none">
+</div>
+<p class="cn-error" role="alert" data-show="$_ch_error" data-text="$_ch_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="add-channel" class="cn-button cn-button-primary" data-attr:disabled="$_ch_busy">Add channel</button>
+<button data-ui="button" type="button" command="close" commandfor="add-channel-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="add-channel" data-attr:disabled="$_ch_busy">
+<span>Add channel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="add-channel-dialog-discard">
 <header class="cn-dialog-head">
@@ -702,7 +1026,7 @@
 <div class="flex flex-col gap-3">
 <p>Delete <strong class="break-all" data-text="$_del_name">
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_del_error" data-text="$_del_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_del_error" data-text="$_del_error" style="display: none">
 </p>
 </div>
 </div>
@@ -743,7 +1067,7 @@
 </div>
 </header>
 <section id="channels" aria-label="Channels">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Channels</h2>
@@ -790,7 +1114,7 @@
 </div>
 </div>
 </section>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">What goes where</h2>
@@ -825,15 +1149,15 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">In the bell</h2>
 <p class="cn-card-text">The newest five, read and unread.</p>
 </div>
-<div class="ui-card-action">
-<a href="/teams/1/notifications" class="cn-button cn-button-secondary cn-button-sm">See all</a>
-</div>
+<a data-ui="button" href="/teams/1/notifications" class="cn-button cn-button-secondary cn-button-sm">
+<span>See all</span>
+</a>
 </div>
 <div class="cn-card-body">
 <ul class="ui-notif-bell">
@@ -852,44 +1176,76 @@
 <section class="ui-stack" aria-labelledby="smtp-title" id="smtp">
 <h2 id="smtp-title" class="ui-sec-h">Email server</h2>
 <p class="ui-lede">Email channels send through this SMTP server. Without one they cannot send.</p>
-<div class="cn-card cn-card-flush" data-ui="card">
-<form id="smtp-form" aria-label="Email server" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/smtp')">
+<form id="smtp-form" class="flex flex-col gap-6" aria-label="Email server" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/smtp')">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
 <legend class="ui-visually-hidden">Email server</legend>
 <div class="ui-pair">
-<label class="cn-field cn-label">Host<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" placeholder="smtp.example.com" data-bind:smtp_host>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="smtp_host" class="cn-label">Host</label>
+<input id="smtp_host" name="smtp_host" type="text" placeholder="smtp.example.com" autocomplete="off" required class="cn-input" spellcheck="false" data-bind="smtp_host">
+</div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Port<input class="cn-input" type="number" min="1" max="65535" required inputmode="numeric" data-bind:smtp_port>
-</label>
-<label class="cn-field cn-label">Security<select class="cn-input" data-bind:smtp_security>
+<div data-ui="input" class="cn-field">
+<label for="smtp_port" class="cn-label">Port</label>
+<input id="smtp_port" name="smtp_port" type="number" required class="cn-input" min="1" max="65535" data-bind="smtp_port" inputmode="numeric">
+</div>
+<div data-ui="select" class="cn-field">
+<label for="smtp_security" class="cn-label">Security</label>
+<div class="cn-select">
+<select id="smtp_security" name="smtp_security" class="cn-input" data-bind:smtp_security>
 <option value="starttls">STARTTLS (587)</option>
 <option value="tls">TLS (465)</option>
 <option value="none">None (trusted network only)</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Username<input class="cn-input" type="text" autocomplete="off" spellcheck="false" data-bind:smtp_user>
-</label>
-<label class="cn-field cn-label">Password<input class="cn-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="" data-bind:smtp_password>
-<span class="cn-help">Stored encrypted and never shown again.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="smtp_user" class="cn-label">Username</label>
+<input id="smtp_user" name="smtp_user" type="text" autocomplete="off" class="cn-input" spellcheck="false" data-bind="smtp_user">
 </div>
-<label class="cn-field cn-label">From<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" placeholder="podkit &lt;podkit@example.com&gt;" data-bind:smtp_from>
-</label>
+<div data-ui="password" class="cn-field">
+<label for="smtp_password" class="cn-label">Password</label>
+<div class="cn-password">
+<input id="smtp_password" name="smtp_password" type="password" autocomplete="new-password" aria-describedby="smtp_password-help" class="cn-input" spellcheck="false" data-bind="smtp_password" placeholder="">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="smtp_password-help" class="cn-help">Stored encrypted and never shown again.</p>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="smtp_from" class="cn-label">From</label>
+<input id="smtp_from" name="smtp_from" type="text" placeholder="podkit &lt;podkit@example.com&gt;" autocomplete="off" required class="cn-input" spellcheck="false" data-bind="smtp_from">
+</div>
 </fieldset>
 </div>
-</form>
 </div>
+</form>
 </section>
 <section class="ui-stack" aria-labelledby="rules-title" id="rules">
 <h2 id="rules-title" class="ui-sec-h">Rules</h2>
 <p class="ui-lede">Which events go to which channels, optionally for one project or environment and above a severity.</p>
-<div class="cn-card cn-card-flush" data-ui="card">
-<ul class="m-0 list-none p-4">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-body">
+<ul class="m-0 list-none p-0">
 <li class="ui-list-row">
 <div class="ui-list-main">
 <strong>failures</strong>
@@ -901,12 +1257,14 @@
 </li>
 </ul>
 </div>
+</div>
 </section>
 <section class="ui-stack" aria-labelledby="alerts-title" id="alerts">
 <h2 id="alerts-title" class="ui-sec-h">Metric alerts</h2>
 <p class="ui-lede">Checked every time podkit samples its servers. An alert sends a “Metric alert” event; rules route it like any other.</p>
-<div class="cn-card cn-card-flush" data-ui="card">
-<ul class="m-0 list-none p-4">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-body">
+<ul class="m-0 list-none p-0">
 <li class="ui-list-row">
 <div class="ui-list-main">
 <strong>hot server</strong>
@@ -917,37 +1275,48 @@
 </li>
 </ul>
 </div>
+</div>
 </section>
 <section class="ui-stack" aria-labelledby="noise-title" id="noise">
 <h2 id="noise-title" class="ui-sec-h">Noise control</h2>
-<div class="cn-card cn-card-flush" data-ui="card">
-<form id="noise-form" aria-label="Noise control" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/noise')">
+<form id="noise-form" class="flex flex-col gap-6" aria-label="Noise control" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/notifications/noise')">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
 <legend class="ui-visually-hidden">Noise control</legend>
-<label class="cn-field cn-label">Collapse repeats within (minutes)<input class="cn-input" type="number" min="1" max="1440" required inputmode="numeric" data-bind:nz_dedup>
-<span class="cn-help">The same event inside this time is sent once; a follow-up says how many times it happened.</span>
-</label>
-<div class="ui-check-row">
-<input id="nz-quiet" type="checkbox" switch role="switch" class="cn-switch" data-bind:nz_quiet aria-describedby="nz-quiet-help">
-<div>
-<label for="nz-quiet" class="ui-check-title">Quiet hours</label>
-<small id="nz-quiet-help">Between these times only critical events are sent at once; the rest arrive as one digest when they end.</small>
+<div data-ui="input" class="cn-field">
+<label for="nz_dedup" class="cn-label">Collapse repeats within (minutes)</label>
+<input id="nz_dedup" name="nz_dedup" type="number" aria-describedby="nz_dedup-help" required class="cn-input" min="1" max="1440" data-bind="nz_dedup" inputmode="numeric">
+<p id="nz_dedup-help" class="cn-help">The same event inside this time is sent once; a follow-up says how many times it happened.</p>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="nz-quiet" name="nz_quiet" type="checkbox" role="switch" aria-describedby="nz-quiet-help" class="cn-switch" data-bind:nz_quiet>
+<div class="cn-toggle-text">
+<label for="nz-quiet" class="cn-label">Quiet hours</label>
+<p id="nz-quiet-help" class="cn-help">Between these times only critical events are sent at once; the rest arrive as one digest when they end.</p>
+</div>
 </div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">From<input class="cn-input" type="time" required data-bind:nz_start>
-</label>
-<label class="cn-field cn-label">Until<input class="cn-input" type="time" required data-bind:nz_end>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="nz_start" class="cn-label">From</label>
+<input id="nz_start" name="nz_start" type="time" required class="cn-input" data-bind="nz_start">
 </div>
-<label class="cn-field cn-label">Your time zone, in hours from UTC<input class="cn-input" type="number" min="-14" max="14" step="0.25" required inputmode="decimal" data-bind:nz_offset>
-<span class="cn-help">Quiet hours follow this offset all year; change it when the clocks change.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="nz_end" class="cn-label">Until</label>
+<input id="nz_end" name="nz_end" type="time" required class="cn-input" data-bind="nz_end">
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="nz_offset" class="cn-label">Your time zone, in hours from UTC</label>
+<input id="nz_offset" name="nz_offset" type="number" aria-describedby="nz_offset-help" required class="cn-input" min="-14" max="14" data-bind="nz_offset" step="0.25" inputmode="decimal">
+<p id="nz_offset-help" class="cn-help">Quiet hours follow this offset all year; change it when the clocks change.</p>
+</div>
 </fieldset>
 </div>
-</form>
 </div>
+</form>
 </section>
 <section class="ui-stack" aria-labelledby="log-title" id="deliveries">
 <h2 id="log-title" class="ui-sec-h">Delivery log</h2>
@@ -976,21 +1345,24 @@
 <p class="ui-lede">Where podkit tells you about deploys, failures, certificates and alerts.</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="add-channel-dialog" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('add-channel-dialog').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add channel</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="add-channel-dialog" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add channel</span>
+</button>
 </div>
 </header>
 <section id="channels" aria-label="Channels">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Channels</h2>
 <p class="cn-card-text">Where a message can go: Discord, Slack, Telegram, ntfy, email or a webhook of your own.</p>
 </div>
 </div>
+<div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="bell">
@@ -1002,16 +1374,17 @@
 <p>Press Add channel, then Send test, then point a rule at it.</p>
 </div>
 </div>
+</div>
 </section>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">In the bell</h2>
 <p class="cn-card-text">The newest five, read and unread.</p>
 </div>
-<div class="ui-card-action">
-<a href="/teams/4/notifications" class="cn-button cn-button-secondary cn-button-sm">See all</a>
-</div>
+<a data-ui="button" href="/teams/4/notifications" class="cn-button cn-button-secondary cn-button-sm">
+<span>See all</span>
+</a>
 </div>
 <div class="cn-card-body">
 <p class="text-sm text-muted-foreground">Nothing yet.</p>
@@ -1020,35 +1393,67 @@
 <section class="ui-stack" aria-labelledby="smtp-title" id="smtp">
 <h2 id="smtp-title" class="ui-sec-h">Email server</h2>
 <p class="ui-lede">Email channels send through this SMTP server. Without one they cannot send.</p>
-<div class="cn-card cn-card-flush" data-ui="card">
-<form id="smtp-form" aria-label="Email server" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/smtp')">
+<form id="smtp-form" class="flex flex-col gap-6" aria-label="Email server" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/smtp')">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Email server</legend>
 <div class="ui-pair">
-<label class="cn-field cn-label">Host<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" placeholder="smtp.example.com" data-bind:smtp_host>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="smtp_host" class="cn-label">Host</label>
+<input id="smtp_host" name="smtp_host" type="text" placeholder="smtp.example.com" autocomplete="off" required class="cn-input" spellcheck="false" data-bind="smtp_host">
+</div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Port<input class="cn-input" type="number" min="1" max="65535" required inputmode="numeric" data-bind:smtp_port>
-</label>
-<label class="cn-field cn-label">Security<select class="cn-input" data-bind:smtp_security>
+<div data-ui="input" class="cn-field">
+<label for="smtp_port" class="cn-label">Port</label>
+<input id="smtp_port" name="smtp_port" type="number" required class="cn-input" min="1" max="65535" data-bind="smtp_port" inputmode="numeric">
+</div>
+<div data-ui="select" class="cn-field">
+<label for="smtp_security" class="cn-label">Security</label>
+<div class="cn-select">
+<select id="smtp_security" name="smtp_security" class="cn-input" data-bind:smtp_security>
 <option value="starttls">STARTTLS (587)</option>
 <option value="tls">TLS (465)</option>
 <option value="none">None (trusted network only)</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Username<input class="cn-input" type="text" autocomplete="off" spellcheck="false" data-bind:smtp_user>
-</label>
-<label class="cn-field cn-label">Password<input class="cn-input" type="password" autocomplete="new-password" spellcheck="false" placeholder="" data-bind:smtp_password>
-<span class="cn-help">Stored encrypted and never shown again.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="smtp_user" class="cn-label">Username</label>
+<input id="smtp_user" name="smtp_user" type="text" autocomplete="off" class="cn-input" spellcheck="false" data-bind="smtp_user">
 </div>
-<label class="cn-field cn-label">From<input class="cn-input" type="text" required autocomplete="off" spellcheck="false" placeholder="podkit &lt;podkit@example.com&gt;" data-bind:smtp_from>
-</label>
+<div data-ui="password" class="cn-field">
+<label for="smtp_password" class="cn-label">Password</label>
+<div class="cn-password">
+<input id="smtp_password" name="smtp_password" type="password" autocomplete="new-password" aria-describedby="smtp_password-help" class="cn-input" spellcheck="false" data-bind="smtp_password" placeholder="">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="smtp_password-help" class="cn-help">Stored encrypted and never shown again.</p>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="smtp_from" class="cn-label">From</label>
+<input id="smtp_from" name="smtp_from" type="text" placeholder="podkit &lt;podkit@example.com&gt;" autocomplete="off" required class="cn-input" spellcheck="false" data-bind="smtp_from">
+</div>
 </fieldset>
+</div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$smtp_host, $smtp_port, $smtp_security, $smtp_user, $smtp_password, $smtp_from]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
 <span class="cn-sr" role="status">
@@ -1076,7 +1481,6 @@
 </div>
 </div>
 </form>
-</div>
 </section>
 <section class="ui-stack" aria-labelledby="rules-title" id="rules">
 <h2 id="rules-title" class="ui-sec-h">Rules</h2>
@@ -1091,8 +1495,8 @@
 <h2>No rules yet.</h2>
 <p>Without a rule an event only shows up in the bell.</p>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
 <form id="add-rule" aria-label="Add a rule" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/rules')">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Add a rule</h2>
@@ -1100,199 +1504,357 @@
 </div>
 </div>
 <div class="cn-card-body">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="Failures to chat" data-bind:rule_name>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="rule_name" class="cn-label">Name</label>
+<input id="rule_name" name="rule_name" type="text" placeholder="Failures to chat" autocomplete="off" required class="cn-input" maxlength="60" data-bind:rule_name>
+</div>
 <fieldset class="ui-checks">
 <legend>Deploys</legend>
-<div class="ui-check">
-<input id="ev-deploy_succeeded" type="checkbox" class="cn-checkbox" data-bind="ev_deploy_succeeded">
-<label for="ev-deploy_succeeded" class="cursor-pointer">Deploy succeeded</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-deploy_succeeded" name="ev_deploy_succeeded" type="checkbox" class="cn-checkbox" data-bind="ev_deploy_succeeded">
+<div class="cn-toggle-text">
+<label for="ev-deploy_succeeded" class="cn-label">Deploy succeeded</label>
 </div>
-<div class="ui-check">
-<input id="ev-deploy_failed" type="checkbox" class="cn-checkbox" data-bind="ev_deploy_failed">
-<label for="ev-deploy_failed" class="cursor-pointer">Deploy failed</label>
 </div>
-<div class="ui-check">
-<input id="ev-rollback" type="checkbox" class="cn-checkbox" data-bind="ev_rollback">
-<label for="ev-rollback" class="cursor-pointer">Rollback started</label>
 </div>
-<div class="ui-check">
-<input id="ev-preview_failed" type="checkbox" class="cn-checkbox" data-bind="ev_preview_failed">
-<label for="ev-preview_failed" class="cursor-pointer">Preview failed</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-deploy_failed" name="ev_deploy_failed" type="checkbox" class="cn-checkbox" data-bind="ev_deploy_failed">
+<div class="cn-toggle-text">
+<label for="ev-deploy_failed" class="cn-label">Deploy failed</label>
 </div>
-<div class="ui-check">
-<input id="ev-database_upgrade_succeeded" type="checkbox" class="cn-checkbox" data-bind="ev_database_upgrade_succeeded">
-<label for="ev-database_upgrade_succeeded" class="cursor-pointer">Database upgraded</label>
 </div>
-<div class="ui-check">
-<input id="ev-database_upgrade_failed" type="checkbox" class="cn-checkbox" data-bind="ev_database_upgrade_failed">
-<label for="ev-database_upgrade_failed" class="cursor-pointer">Database upgrade failed</label>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-rollback" name="ev_rollback" type="checkbox" class="cn-checkbox" data-bind="ev_rollback">
+<div class="cn-toggle-text">
+<label for="ev-rollback" class="cn-label">Rollback started</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-preview_failed" name="ev_preview_failed" type="checkbox" class="cn-checkbox" data-bind="ev_preview_failed">
+<div class="cn-toggle-text">
+<label for="ev-preview_failed" class="cn-label">Preview failed</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-database_upgrade_succeeded" name="ev_database_upgrade_succeeded" type="checkbox" class="cn-checkbox" data-bind="ev_database_upgrade_succeeded">
+<div class="cn-toggle-text">
+<label for="ev-database_upgrade_succeeded" class="cn-label">Database upgraded</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-database_upgrade_failed" name="ev_database_upgrade_failed" type="checkbox" class="cn-checkbox" data-bind="ev_database_upgrade_failed">
+<div class="cn-toggle-text">
+<label for="ev-database_upgrade_failed" class="cn-label">Database upgrade failed</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Servers</legend>
-<div class="ui-check">
-<input id="ev-server_unreachable" type="checkbox" class="cn-checkbox" data-bind="ev_server_unreachable">
-<label for="ev-server_unreachable" class="cursor-pointer">Server unreachable</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-server_unreachable" name="ev_server_unreachable" type="checkbox" class="cn-checkbox" data-bind="ev_server_unreachable">
+<div class="cn-toggle-text">
+<label for="ev-server_unreachable" class="cn-label">Server unreachable</label>
 </div>
-<div class="ui-check">
-<input id="ev-server_recovered" type="checkbox" class="cn-checkbox" data-bind="ev_server_recovered">
-<label for="ev-server_recovered" class="cursor-pointer">Server recovered</label>
 </div>
-<div class="ui-check">
-<input id="ev-server_health_held" type="checkbox" class="cn-checkbox" data-bind="ev_server_health_held">
-<label for="ev-server_health_held" class="cursor-pointer">Servers out of reach together</label>
 </div>
-<div class="ui-check">
-<input id="ev-server_down" type="checkbox" class="cn-checkbox" data-bind="ev_server_down">
-<label for="ev-server_down" class="cursor-pointer">Server down</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-server_recovered" name="ev_server_recovered" type="checkbox" class="cn-checkbox" data-bind="ev_server_recovered">
+<div class="cn-toggle-text">
+<label for="ev-server_recovered" class="cn-label">Server recovered</label>
 </div>
-<div class="ui-check">
-<input id="ev-failover_failed" type="checkbox" class="cn-checkbox" data-bind="ev_failover_failed">
-<label for="ev-failover_failed" class="cursor-pointer">Failover failed</label>
 </div>
-<div class="ui-check">
-<input id="ev-disk_high" type="checkbox" class="cn-checkbox" data-bind="ev_disk_high">
-<label for="ev-disk_high" class="cursor-pointer">Disk almost full</label>
 </div>
-<div class="ui-check">
-<input id="ev-firewall_reverted" type="checkbox" class="cn-checkbox" data-bind="ev_firewall_reverted">
-<label for="ev-firewall_reverted" class="cursor-pointer">Firewall change reverted</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-server_health_held" name="ev_server_health_held" type="checkbox" class="cn-checkbox" data-bind="ev_server_health_held">
+<div class="cn-toggle-text">
+<label for="ev-server_health_held" class="cn-label">Servers out of reach together</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-server_down" name="ev_server_down" type="checkbox" class="cn-checkbox" data-bind="ev_server_down">
+<div class="cn-toggle-text">
+<label for="ev-server_down" class="cn-label">Server down</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-failover_failed" name="ev_failover_failed" type="checkbox" class="cn-checkbox" data-bind="ev_failover_failed">
+<div class="cn-toggle-text">
+<label for="ev-failover_failed" class="cn-label">Failover failed</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-disk_high" name="ev_disk_high" type="checkbox" class="cn-checkbox" data-bind="ev_disk_high">
+<div class="cn-toggle-text">
+<label for="ev-disk_high" class="cn-label">Disk almost full</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-firewall_reverted" name="ev_firewall_reverted" type="checkbox" class="cn-checkbox" data-bind="ev_firewall_reverted">
+<div class="cn-toggle-text">
+<label for="ev-firewall_reverted" class="cn-label">Firewall change reverted</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Backups and jobs</legend>
-<div class="ui-check">
-<input id="ev-backup_failed" type="checkbox" class="cn-checkbox" data-bind="ev_backup_failed">
-<label for="ev-backup_failed" class="cursor-pointer">Backup failed</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-backup_failed" name="ev_backup_failed" type="checkbox" class="cn-checkbox" data-bind="ev_backup_failed">
+<div class="cn-toggle-text">
+<label for="ev-backup_failed" class="cn-label">Backup failed</label>
 </div>
-<div class="ui-check">
-<input id="ev-backup_succeeded" type="checkbox" class="cn-checkbox" data-bind="ev_backup_succeeded">
-<label for="ev-backup_succeeded" class="cursor-pointer">Backup succeeded</label>
 </div>
-<div class="ui-check">
-<input id="ev-cron_failed" type="checkbox" class="cn-checkbox" data-bind="ev_cron_failed">
-<label for="ev-cron_failed" class="cursor-pointer">Cron job failed</label>
 </div>
-<div class="ui-check">
-<input id="ev-cron_recovered" type="checkbox" class="cn-checkbox" data-bind="ev_cron_recovered">
-<label for="ev-cron_recovered" class="cursor-pointer">Cron job recovered</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-backup_succeeded" name="ev_backup_succeeded" type="checkbox" class="cn-checkbox" data-bind="ev_backup_succeeded">
+<div class="cn-toggle-text">
+<label for="ev-backup_succeeded" class="cn-label">Backup succeeded</label>
 </div>
-<div class="ui-check">
-<input id="ev-restore_drill_failed" type="checkbox" class="cn-checkbox" data-bind="ev_restore_drill_failed">
-<label for="ev-restore_drill_failed" class="cursor-pointer">Restore drill failed</label>
 </div>
-<div class="ui-check">
-<input id="ev-pitr_archive_behind" type="checkbox" class="cn-checkbox" data-bind="ev_pitr_archive_behind">
-<label for="ev-pitr_archive_behind" class="cursor-pointer">WAL archive behind</label>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-cron_failed" name="ev_cron_failed" type="checkbox" class="cn-checkbox" data-bind="ev_cron_failed">
+<div class="cn-toggle-text">
+<label for="ev-cron_failed" class="cn-label">Cron job failed</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-cron_recovered" name="ev_cron_recovered" type="checkbox" class="cn-checkbox" data-bind="ev_cron_recovered">
+<div class="cn-toggle-text">
+<label for="ev-cron_recovered" class="cn-label">Cron job recovered</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-restore_drill_failed" name="ev_restore_drill_failed" type="checkbox" class="cn-checkbox" data-bind="ev_restore_drill_failed">
+<div class="cn-toggle-text">
+<label for="ev-restore_drill_failed" class="cn-label">Restore drill failed</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-pitr_archive_behind" name="ev_pitr_archive_behind" type="checkbox" class="cn-checkbox" data-bind="ev_pitr_archive_behind">
+<div class="cn-toggle-text">
+<label for="ev-pitr_archive_behind" class="cn-label">WAL archive behind</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Security</legend>
-<div class="ui-check">
-<input id="ev-vulnerability" type="checkbox" class="cn-checkbox" data-bind="ev_vulnerability">
-<label for="ev-vulnerability" class="cursor-pointer">New critical vulnerability</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-vulnerability" name="ev_vulnerability" type="checkbox" class="cn-checkbox" data-bind="ev_vulnerability">
+<div class="cn-toggle-text">
+<label for="ev-vulnerability" class="cn-label">New critical vulnerability</label>
 </div>
-<div class="ui-check">
-<input id="ev-cert_expiring" type="checkbox" class="cn-checkbox" data-bind="ev_cert_expiring">
-<label for="ev-cert_expiring" class="cursor-pointer">Certificate expiring</label>
 </div>
-<div class="ui-check">
-<input id="ev-sign_in_locked" type="checkbox" class="cn-checkbox" data-bind="ev_sign_in_locked">
-<label for="ev-sign_in_locked" class="cursor-pointer">Sign-in locked</label>
 </div>
-<div class="ui-check">
-<input id="ev-policy_changed" type="checkbox" class="cn-checkbox" data-bind="ev_policy_changed">
-<label for="ev-policy_changed" class="cursor-pointer">Policy changed</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-cert_expiring" name="ev_cert_expiring" type="checkbox" class="cn-checkbox" data-bind="ev_cert_expiring">
+<div class="cn-toggle-text">
+<label for="ev-cert_expiring" class="cn-label">Certificate expiring</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-sign_in_locked" name="ev_sign_in_locked" type="checkbox" class="cn-checkbox" data-bind="ev_sign_in_locked">
+<div class="cn-toggle-text">
+<label for="ev-sign_in_locked" class="cn-label">Sign-in locked</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-policy_changed" name="ev_policy_changed" type="checkbox" class="cn-checkbox" data-bind="ev_policy_changed">
+<div class="cn-toggle-text">
+<label for="ev-policy_changed" class="cn-label">Policy changed</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Containers and models</legend>
-<div class="ui-check">
-<input id="ev-container_oom" type="checkbox" class="cn-checkbox" data-bind="ev_container_oom">
-<label for="ev-container_oom" class="cursor-pointer">Container out of memory</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-container_oom" name="ev_container_oom" type="checkbox" class="cn-checkbox" data-bind="ev_container_oom">
+<div class="cn-toggle-text">
+<label for="ev-container_oom" class="cn-label">Container out of memory</label>
 </div>
-<div class="ui-check">
-<input id="ev-crash_loop" type="checkbox" class="cn-checkbox" data-bind="ev_crash_loop">
-<label for="ev-crash_loop" class="cursor-pointer">Container crashed</label>
 </div>
-<div class="ui-check">
-<input id="ev-model_crashed" type="checkbox" class="cn-checkbox" data-bind="ev_model_crashed">
-<label for="ev-model_crashed" class="cursor-pointer">Model crashed</label>
 </div>
-<div class="ui-check">
-<input id="ev-tailnet_failed" type="checkbox" class="cn-checkbox" data-bind="ev_tailnet_failed">
-<label for="ev-tailnet_failed" class="cursor-pointer">Private access failed</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-crash_loop" name="ev_crash_loop" type="checkbox" class="cn-checkbox" data-bind="ev_crash_loop">
+<div class="cn-toggle-text">
+<label for="ev-crash_loop" class="cn-label">Container crashed</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-model_crashed" name="ev_model_crashed" type="checkbox" class="cn-checkbox" data-bind="ev_model_crashed">
+<div class="cn-toggle-text">
+<label for="ev-model_crashed" class="cn-label">Model crashed</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-tailnet_failed" name="ev_tailnet_failed" type="checkbox" class="cn-checkbox" data-bind="ev_tailnet_failed">
+<div class="cn-toggle-text">
+<label for="ev-tailnet_failed" class="cn-label">Private access failed</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Uptime</legend>
-<div class="ui-check">
-<input id="ev-uptime_down" type="checkbox" class="cn-checkbox" data-bind="ev_uptime_down">
-<label for="ev-uptime_down" class="cursor-pointer">Uptime check down</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-uptime_down" name="ev_uptime_down" type="checkbox" class="cn-checkbox" data-bind="ev_uptime_down">
+<div class="cn-toggle-text">
+<label for="ev-uptime_down" class="cn-label">Uptime check down</label>
 </div>
-<div class="ui-check">
-<input id="ev-uptime_up" type="checkbox" class="cn-checkbox" data-bind="ev_uptime_up">
-<label for="ev-uptime_up" class="cursor-pointer">Uptime check up</label>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-uptime_up" name="ev_uptime_up" type="checkbox" class="cn-checkbox" data-bind="ev_uptime_up">
+<div class="cn-toggle-text">
+<label for="ev-uptime_up" class="cn-label">Uptime check up</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Metric alerts</legend>
-<div class="ui-check">
-<input id="ev-metric_alert" type="checkbox" class="cn-checkbox" data-bind="ev_metric_alert">
-<label for="ev-metric_alert" class="cursor-pointer">Metric alert</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-metric_alert" name="ev_metric_alert" type="checkbox" class="cn-checkbox" data-bind="ev_metric_alert">
+<div class="cn-toggle-text">
+<label for="ev-metric_alert" class="cn-label">Metric alert</label>
 </div>
-<div class="ui-check">
-<input id="ev-metric_recovered" type="checkbox" class="cn-checkbox" data-bind="ev_metric_recovered">
-<label for="ev-metric_recovered" class="cursor-pointer">Metric alert recovered</label>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-metric_recovered" name="ev_metric_recovered" type="checkbox" class="cn-checkbox" data-bind="ev_metric_recovered">
+<div class="cn-toggle-text">
+<label for="ev-metric_recovered" class="cn-label">Metric alert recovered</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Logs</legend>
-<div class="ui-check">
-<input id="ev-log_export_failing" type="checkbox" class="cn-checkbox" data-bind="ev_log_export_failing">
-<label for="ev-log_export_failing" class="cursor-pointer">Log forwarding failing</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-log_export_failing" name="ev_log_export_failing" type="checkbox" class="cn-checkbox" data-bind="ev_log_export_failing">
+<div class="cn-toggle-text">
+<label for="ev-log_export_failing" class="cn-label">Log forwarding failing</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Imports</legend>
-<div class="ui-check">
-<input id="ev-import_failed" type="checkbox" class="cn-checkbox" data-bind="ev_import_failed">
-<label for="ev-import_failed" class="cursor-pointer">Import failed</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-import_failed" name="ev_import_failed" type="checkbox" class="cn-checkbox" data-bind="ev_import_failed">
+<div class="cn-toggle-text">
+<label for="ev-import_failed" class="cn-label">Import failed</label>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-checks">
 <legend>Quotas</legend>
-<div class="ui-check">
-<input id="ev-quota_warning" type="checkbox" class="cn-checkbox" data-bind="ev_quota_warning">
-<label for="ev-quota_warning" class="cursor-pointer">Quota almost used</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-quota_warning" name="ev_quota_warning" type="checkbox" class="cn-checkbox" data-bind="ev_quota_warning">
+<div class="cn-toggle-text">
+<label for="ev-quota_warning" class="cn-label">Quota almost used</label>
 </div>
-<div class="ui-check">
-<input id="ev-quota_exceeded" type="checkbox" class="cn-checkbox" data-bind="ev_quota_exceeded">
-<label for="ev-quota_exceeded" class="cursor-pointer">Quota reached</label>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="ev-quota_exceeded" name="ev_quota_exceeded" type="checkbox" class="cn-checkbox" data-bind="ev_quota_exceeded">
+<div class="cn-toggle-text">
+<label for="ev-quota_exceeded" class="cn-label">Quota reached</label>
+</div>
+</div>
 </div>
 </fieldset>
 <p class="text-sm text-muted-foreground">Add a channel first: a rule needs somewhere to send to.</p>
 <div class="ui-pair">
-<label class="cn-field cn-label">Only for<select class="cn-input" data-bind:rule_scope>
+<div data-ui="select" class="cn-field">
+<label for="rule_scope" class="cn-label">Only for</label>
+<div class="cn-select">
+<select id="rule_scope" name="rule_scope" class="cn-input" data-bind:rule_scope>
 <option value="">Everything in the team</option>
 </select>
-</label>
-<label class="cn-field cn-label">Minimum severity<select class="cn-input" data-bind:rule_min>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="rule_min" class="cn-label">Minimum severity</label>
+<div class="cn-select">
+<select id="rule_min" name="rule_min" class="cn-input" data-bind="rule_min">
 <option value="info">Info</option>
 <option value="warning">Warning</option>
 <option value="critical">Critical</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_rule_error" data-text="$_rule_error" style="display: none">
+</div>
+</div>
+<p class="cn-error" role="alert" data-show="$_rule_error" data-text="$_rule_error" style="display: none">
 </p>
 </div>
 <div class="cn-card-foot">
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_rule_busy data-attr:disabled="$_rule_busy">Add rule</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-attr:disabled="$_rule_busy" data-indicator:_rule_busy>
+<span>Add rule</span>
+</button>
+</div>
 </div>
 </form>
-</div>
 </section>
 <section class="ui-stack" aria-labelledby="alerts-title" id="alerts">
 <h2 id="alerts-title" class="ui-sec-h">Metric alerts</h2>
@@ -1307,8 +1869,8 @@
 <h2>No metric alerts.</h2>
 <p>Try “Disk over 90% for 10 minutes” on your main server.</p>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
 <form id="add-alert" aria-label="Add a metric alert" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/alerts')">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Add a metric alert</h2>
@@ -1317,15 +1879,27 @@
 </div>
 <div class="cn-card-body">
 <div class="ui-pair">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="Disk almost full" data-bind:al_name>
-</label>
-<label class="cn-field cn-label">Watch<select class="cn-input" required data-bind:al_target>
+<div data-ui="input" class="cn-field">
+<label for="al_name" class="cn-label">Name</label>
+<input id="al_name" name="al_name" type="text" placeholder="Disk almost full" autocomplete="off" required class="cn-input" maxlength="60" data-bind:al_name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="al_target" class="cn-label">Watch</label>
+<div class="cn-select">
+<select id="al_target" name="al_target" required class="cn-input" data-bind:al_target>
 <option value="">Choose…</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Metric<select class="cn-input" data-bind:al_metric>
+<div data-ui="select" class="cn-field">
+<label for="al_metric" class="cn-label">Metric</label>
+<div class="cn-select">
+<select id="al_metric" name="al_metric" class="cn-input" data-bind:al_metric>
 <option value="cpu">CPU (%)</option>
 <option value="mem">Memory (% of the server)</option>
 <option value="disk">Disk (% of the server)</option>
@@ -1346,56 +1920,84 @@
 <option value="tok_s">Model tokens per second</option>
 </optgroup>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Over<input class="cn-input" type="number" min="1" step="any" required inputmode="decimal" data-bind:al_threshold>
-</label>
-<label class="cn-field cn-label">For (minutes)<input class="cn-input" type="number" min="1" max="1440" required inputmode="numeric" data-bind:al_minutes>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="al_threshold" class="cn-label">Over</label>
+<input id="al_threshold" name="al_threshold" type="number" required class="cn-input" min="1" step="any" inputmode="decimal" data-bind:al_threshold>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="al_minutes" class="cn-label">For (minutes)</label>
+<input id="al_minutes" name="al_minutes" type="number" required class="cn-input" min="1" max="1440" data-bind="al_minutes" inputmode="numeric">
 </div>
 </div>
-<label class="cn-field cn-label">Severity<select class="cn-input" data-bind:al_severity>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="al_severity" class="cn-label">Severity</label>
+<div class="cn-select">
+<select id="al_severity" name="al_severity" class="cn-input" data-bind="al_severity">
 <option value="info">Info</option>
 <option value="warning">Warning</option>
 <option value="critical">Critical</option>
 </select>
-</label>
-<p class="text-sm text-destructive" role="alert" data-show="$_al_error" data-text="$_al_error" style="display: none">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<p class="cn-error" role="alert" data-show="$_al_error" data-text="$_al_error" style="display: none">
 </p>
 </div>
 <div class="cn-card-foot">
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_al_busy data-attr:disabled="$_al_busy">Add alert</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-attr:disabled="$_al_busy" data-indicator:_al_busy>
+<span>Add alert</span>
+</button>
+</div>
 </div>
 </form>
-</div>
 </section>
 <section class="ui-stack" aria-labelledby="noise-title" id="noise">
 <h2 id="noise-title" class="ui-sec-h">Noise control</h2>
-<div class="cn-card cn-card-flush" data-ui="card">
-<form id="noise-form" aria-label="Noise control" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/noise')">
+<form id="noise-form" class="flex flex-col gap-6" aria-label="Noise control" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/noise')">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Noise control</legend>
-<label class="cn-field cn-label">Collapse repeats within (minutes)<input class="cn-input" type="number" min="1" max="1440" required inputmode="numeric" data-bind:nz_dedup>
-<span class="cn-help">The same event inside this time is sent once; a follow-up says how many times it happened.</span>
-</label>
-<div class="ui-check-row">
-<input id="nz-quiet" type="checkbox" switch role="switch" class="cn-switch" data-bind:nz_quiet aria-describedby="nz-quiet-help">
-<div>
-<label for="nz-quiet" class="ui-check-title">Quiet hours</label>
-<small id="nz-quiet-help">Between these times only critical events are sent at once; the rest arrive as one digest when they end.</small>
+<div data-ui="input" class="cn-field">
+<label for="nz_dedup" class="cn-label">Collapse repeats within (minutes)</label>
+<input id="nz_dedup" name="nz_dedup" type="number" aria-describedby="nz_dedup-help" required class="cn-input" min="1" max="1440" data-bind="nz_dedup" inputmode="numeric">
+<p id="nz_dedup-help" class="cn-help">The same event inside this time is sent once; a follow-up says how many times it happened.</p>
+</div>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="nz-quiet" name="nz_quiet" type="checkbox" role="switch" aria-describedby="nz-quiet-help" class="cn-switch" data-bind:nz_quiet>
+<div class="cn-toggle-text">
+<label for="nz-quiet" class="cn-label">Quiet hours</label>
+<p id="nz-quiet-help" class="cn-help">Between these times only critical events are sent at once; the rest arrive as one digest when they end.</p>
+</div>
 </div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">From<input class="cn-input" type="time" required data-bind:nz_start>
-</label>
-<label class="cn-field cn-label">Until<input class="cn-input" type="time" required data-bind:nz_end>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="nz_start" class="cn-label">From</label>
+<input id="nz_start" name="nz_start" type="time" required class="cn-input" data-bind="nz_start">
 </div>
-<label class="cn-field cn-label">Your time zone, in hours from UTC<input class="cn-input" type="number" min="-14" max="14" step="0.25" required inputmode="decimal" data-bind:nz_offset>
-<span class="cn-help">Quiet hours follow this offset all year; change it when the clocks change.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="nz_end" class="cn-label">Until</label>
+<input id="nz_end" name="nz_end" type="time" required class="cn-input" data-bind="nz_end">
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="nz_offset" class="cn-label">Your time zone, in hours from UTC</label>
+<input id="nz_offset" name="nz_offset" type="number" aria-describedby="nz_offset-help" required class="cn-input" min="-14" max="14" data-bind="nz_offset" step="0.25" inputmode="decimal">
+<p id="nz_offset-help" class="cn-help">Quiet hours follow this offset all year; change it when the clocks change.</p>
+</div>
 </fieldset>
+</div>
 </div>
 <div data-ui="save-bar" data-effect="el.cnNow = JSON.stringify([$nz_dedup, $nz_quiet, $nz_start, $nz_end, $nz_offset]); el.dispatchEvent(new Event('chadcn:values', { bubbles: true }))" class="cn-save-bar">
 <span class="cn-sr" role="status">
@@ -1423,7 +2025,6 @@
 </div>
 </div>
 </form>
-</div>
 </section>
 <section class="ui-stack" aria-labelledby="log-title" id="deliveries">
 <h2 id="log-title" class="ui-sec-h">Delivery log</h2>
@@ -1455,9 +2056,14 @@
 <div class="cn-dialog-body">
 <form id="add-channel" class="flex flex-col gap-4" aria-label="Add a channel" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/notifications/channels')" data-indicator:_ch_busy>
 <div class="ui-pair">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="Team chat" data-bind:ch_name>
-</label>
-<label class="cn-field cn-label">Type<select class="cn-input" data-bind:ch_kind>
+<div data-ui="input" class="cn-field">
+<label for="ch_name" class="cn-label">Name</label>
+<input id="ch_name" name="ch_name" type="text" placeholder="Team chat" autocomplete="off" required class="cn-input" maxlength="60" data-bind:ch_name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="ch_kind" class="cn-label">Type</label>
+<div class="cn-select">
+<select id="ch_kind" name="ch_kind" class="cn-input" data-bind:ch_kind>
 <option value="discord">Discord</option>
 <option value="slack">Slack</option>
 <option value="telegram">Telegram</option>
@@ -1465,51 +2071,115 @@
 <option value="email">Email</option>
 <option value="webhook">Webhook</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
 </div>
 <div class="flex flex-col gap-4" data-show="['discord', 'slack', 'webhook'].includes($ch_kind)">
-<label class="cn-field cn-label">Webhook URL<input class="cn-input" type="url" autocomplete="off" spellcheck="false" inputmode="url" data-bind:ch_url>
-<span class="cn-help">It carries a token, so it is stored encrypted like a password.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="ch_url" class="cn-label">Webhook URL</label>
+<input id="ch_url" name="ch_url" type="url" autocomplete="off" aria-describedby="ch_url-help" class="cn-input" spellcheck="false" data-bind="ch_url" inputmode="url">
+<p id="ch_url-help" class="cn-help">It carries a token, so it is stored encrypted like a password.</p>
+</div>
 </div>
 <div class="flex flex-col gap-4" data-show="['webhook'].includes($ch_kind)" style="display: none">
-<label class="cn-field cn-label">Signing secret<input class="cn-input" type="password" autocomplete="new-password" spellcheck="false" data-bind:ch_signing>
-<span class="cn-help">Each call carries X-Podkit-Signature: sha256=…, an HMAC-SHA256 of the body made with this secret. At least 8 characters.</span>
-</label>
+<div data-ui="password" class="cn-field">
+<label for="ch_signing" class="cn-label">Signing secret</label>
+<div class="cn-password">
+<input id="ch_signing" name="ch_signing" type="password" autocomplete="new-password" aria-describedby="ch_signing-help" class="cn-input" spellcheck="false" data-bind="ch_signing">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="ch_signing-help" class="cn-help">Each call carries X-Podkit-Signature: sha256=…, an HMAC-SHA256 of the body made with this secret. At least 8 characters.</p>
+</div>
 </div>
 <div class="flex flex-col gap-4" data-show="['telegram'].includes($ch_kind)" style="display: none">
 <div class="ui-pair">
-<label class="cn-field cn-label">Bot token<input class="cn-input" type="password" autocomplete="new-password" spellcheck="false" data-bind:ch_token>
-</label>
-<label class="cn-field cn-label">Chat ID<input class="cn-input" type="text" autocomplete="off" spellcheck="false" placeholder="-1001234567890" data-bind:ch_chat>
-</label>
+<div data-ui="password" class="cn-field">
+<label for="ch-token-telegram" class="cn-label">Bot token</label>
+<div class="cn-password">
+<input id="ch-token-telegram" name="ch_token" type="password" autocomplete="new-password" class="cn-input" spellcheck="false" data-bind="ch_token">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="ch_chat" class="cn-label">Chat ID</label>
+<input id="ch_chat" name="ch_chat" type="text" placeholder="-1001234567890" autocomplete="off" class="cn-input" spellcheck="false" data-bind="ch_chat">
+</div>
 </div>
 </div>
 <div class="flex flex-col gap-4" data-show="['ntfy'].includes($ch_kind)" style="display: none">
 <div class="ui-pair">
-<label class="cn-field cn-label">Server<input class="cn-input" type="url" autocomplete="off" spellcheck="false" inputmode="url" placeholder="https://ntfy.sh" data-bind:ch_server>
-</label>
-<label class="cn-field cn-label">Topic<input class="cn-input" type="text" autocomplete="off" spellcheck="false" data-bind:ch_topic>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="ch_server" class="cn-label">Server</label>
+<input id="ch_server" name="ch_server" type="url" placeholder="https://ntfy.sh" autocomplete="off" class="cn-input" spellcheck="false" data-bind="ch_server" inputmode="url">
 </div>
-<label class="cn-field cn-label">Access token (optional)<input class="cn-input" type="password" autocomplete="new-password" spellcheck="false" data-bind:ch_token>
-<span class="cn-help">Only for a topic that needs a login. Anyone who knows an open topic's name can read it.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="ch_topic" class="cn-label">Topic</label>
+<input id="ch_topic" name="ch_topic" type="text" autocomplete="off" class="cn-input" spellcheck="false" data-bind="ch_topic">
+</div>
+</div>
+<div data-ui="password" class="cn-field">
+<label for="ch-token-ntfy" class="cn-label">Access token (optional)</label>
+<div class="cn-password">
+<input id="ch-token-ntfy" name="ch_token" type="password" autocomplete="new-password" aria-describedby="ch-token-ntfy-help" class="cn-input" spellcheck="false" data-bind="ch_token">
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="ch-token-ntfy-help" class="cn-help">Only for a topic that needs a login. Anyone who knows an open topic's name can read it.</p>
+</div>
 </div>
 <div class="flex flex-col gap-4" data-show="['email'].includes($ch_kind)" style="display: none">
-<label class="cn-field cn-label">Send to<input class="cn-input" type="email" autocomplete="off" data-bind:ch_to>
-<span class="cn-help">Uses the team's email server, further down this page.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="ch_to" class="cn-label">Send to</label>
+<input id="ch_to" name="ch_to" type="email" autocomplete="off" aria-describedby="ch_to-help" class="cn-input" data-bind:ch_to>
+<p id="ch_to-help" class="cn-help">Uses the team's email server, further down this page.</p>
 </div>
-<p class="text-sm text-destructive" role="alert" data-show="$_ch_error" data-text="$_ch_error" style="display: none">
+</div>
+<p class="cn-error" role="alert" data-show="$_ch_error" data-text="$_ch_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="add-channel" class="cn-button cn-button-primary" data-attr:disabled="$_ch_busy">Add channel</button>
+<button data-ui="button" type="button" command="close" commandfor="add-channel-dialog" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="add-channel" data-attr:disabled="$_ch_busy">
+<span>Add channel</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="add-channel-dialog-discard">
 <header class="cn-dialog-head">
@@ -1545,7 +2215,7 @@
 <div class="flex flex-col gap-3">
 <p>Delete <strong class="break-all" data-text="$_del_name">
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_del_error" data-text="$_del_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_del_error" data-text="$_del_error" style="display: none">
 </p>
 </div>
 </div>

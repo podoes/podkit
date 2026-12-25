@@ -823,10 +823,15 @@ fn compact(n: f64) -> String {
 fn requests_card(list: &Listing<'_>, records: &[DeploymentRecord]) -> Markup {
 	let requests = &list.trends.requests;
 	if requests.is_empty() {
-		return region_card("ui-res-chart", "aria-label", "Requests", html! {
-			h2 class="cn-card-title" { "Requests" }
-			p class="ui-res-nodata" { "No requests recorded in the last 24 hours. They appear once a public address is visited." }
-		});
+		return region_card(
+			"ui-res-chart",
+			"aria-label",
+			"Requests",
+			html! {
+				h2 class="cn-card-title" { "Requests" }
+				p class="ui-res-nodata" { "No requests recorded in the last 24 hours. They appear once a public address is visited." }
+			},
+		);
 	}
 	let total = compact(trends::request_total(requests, list.now));
 	let (xs, values): (Vec<i64>, Vec<Option<f64>>) =
@@ -839,24 +844,29 @@ fn requests_card(list: &Listing<'_>, records: &[DeploymentRecord]) -> Markup {
 		.filter(|at| (from..=to).contains(at))
 		.collect();
 	let clock = |at: OffsetDateTime| format!("{:02}:{:02}", at.hour(), at.minute());
-	region_card("ui-res-chart", "aria-label", "Requests", html! {
-			div class="ui-res-chart-h" {
-				h2 class="cn-card-title" { (total) " requests in the last 24 hours" }
-				@if !marks.is_empty() {
-					p class="ui-res-deploys" { span aria-hidden="true" {} "Deploys" }
+	region_card(
+		"ui-res-chart",
+		"aria-label",
+		"Requests",
+		html! {
+				div class="ui-res-chart-h" {
+					h2 class="cn-card-title" { (total) " requests in the last 24 hours" }
+					@if !marks.is_empty() {
+						p class="ui-res-deploys" { span aria-hidden="true" {} "Deploys" }
+					}
 				}
-			}
-			(trend(&xs, &values, from, to, &marks))
-			p class="ui-res-axis" aria-hidden="true" {
-				span { "yesterday " (clock(list.now - trends::WINDOW)) }
-				span { (clock(list.now - trends::WINDOW / 2)) }
-				span { "now" }
-			}
-			p class="ui-visually-hidden" {
-				"Requests over the last 24 hours, times in UTC. Deployments started in that time: "
-				(marks.len()) "."
-			}
-	})
+				(trend(&xs, &values, from, to, &marks))
+				p class="ui-res-axis" aria-hidden="true" {
+					span { "yesterday " (clock(list.now - trends::WINDOW)) }
+					span { (clock(list.now - trends::WINDOW / 2)) }
+					span { "now" }
+				}
+				p class="ui-visually-hidden" {
+					"Requests over the last 24 hours, times in UTC. Deployments started in that time: "
+					(marks.len()) "."
+				}
+		},
+	)
 }
 
 /// Who holds the memory right now: one bar cut by resource, largest first, and the figures.
@@ -869,10 +879,15 @@ fn memory_card(list: &Listing<'_>) -> Markup {
 		.filter(|(_, mem)| *mem > 0)
 		.collect();
 	if parts.is_empty() {
-		return region_card("ui-res-mem", "aria-label", "Memory", html! {
-			h2 class="cn-card-title" { "Memory" }
-			p class="ui-res-nodata" { "No memory readings yet. podkit samples what is running every 30 seconds." }
-		});
+		return region_card(
+			"ui-res-mem",
+			"aria-label",
+			"Memory",
+			html! {
+				h2 class="cn-card-title" { "Memory" }
+				p class="ui-res-nodata" { "No memory readings yet. podkit samples what is running every 30 seconds." }
+			},
+		);
 	}
 	parts.sort_unstable_by_key(|p| std::cmp::Reverse(p.1));
 	if parts.len() > 5 {
@@ -880,30 +895,35 @@ fn memory_card(list: &Listing<'_>) -> Markup {
 		parts.push(("everything else", rest));
 	}
 	let used = parts.iter().map(|p| p.1).sum();
-	region_card("ui-res-mem", "aria-labelledby", "env-mem-h", html! {
-			div class="ui-res-mem-h" {
-				h2 id="env-mem-h" class="cn-card-title" { (format_memory(used)) " in use" }
-				@if !list.trends.servers.is_empty() {
-					p { "on " (list.trends.servers.join(", ")) }
-				}
-			}
-			div class="ui-mem-bar" aria-hidden="true" {
-				@for (i, (name, bytes)) in parts.iter().enumerate() {
-					span data-n=(i + 1) style={ "flex-grow:" (bytes) } title={ (name) " " (format_memory(*bytes)) } {
-						@if i < 3 { (name) }
+	region_card(
+		"ui-res-mem",
+		"aria-labelledby",
+		"env-mem-h",
+		html! {
+				div class="ui-res-mem-h" {
+					h2 id="env-mem-h" class="cn-card-title" { (format_memory(used)) " in use" }
+					@if !list.trends.servers.is_empty() {
+						p { "on " (list.trends.servers.join(", ")) }
 					}
 				}
-			}
-			ul class="ui-res-legend" {
-				@for (i, (name, bytes)) in parts.iter().enumerate() {
-					li {
-						span class="ui-res-key" data-n=(i + 1) aria-hidden="true" {}
-						span { (name) }
-						span { (format_memory(*bytes)) }
+				div class="ui-mem-bar" aria-hidden="true" {
+					@for (i, (name, bytes)) in parts.iter().enumerate() {
+						span data-n=(i + 1) style={ "flex-grow:" (bytes) } title={ (name) " " (format_memory(*bytes)) } {
+							@if i < 3 { (name) }
+						}
 					}
 				}
-			}
-	})
+				ul class="ui-res-legend" {
+					@for (i, (name, bytes)) in parts.iter().enumerate() {
+						li {
+							span class="ui-res-key" data-n=(i + 1) aria-hidden="true" {}
+							span { (name) }
+							span { (format_memory(*bytes)) }
+						}
+					}
+				}
+		},
+	)
 }
 
 /// A card that is a landmark: `attr` names it (`aria-label` or `aria-labelledby`) and `class`
@@ -1000,12 +1020,9 @@ fn env_menu(ctx: &TeamCtx, view: &EnvironmentView, previews: &HashSet<Environmen
 		.collect();
 	let label = format!("Environment: {}. Switch or change", view.environment.name);
 	// The button draws the label it is given; its accessible name says what it does.
-	let mut menu = Menu::new(
-		Id::new("environment-menu"),
-		Label(&view.environment.name),
-	)
-	.attr("aria-label", label)
-	.heading("Environments");
+	let mut menu = Menu::new(Id::new("environment-menu"), Label(&view.environment.name))
+		.attr("aria-label", label)
+		.heading("Environments");
 	for (name, href, current) in &environments {
 		let mut item = Item::link(name, href);
 		if *current {
@@ -1025,7 +1042,11 @@ fn env_menu(ctx: &TeamCtx, view: &EnvironmentView, previews: &HashSet<Environmen
 		menu = menu.item(dialog_item("Rename", RENAME_ENV).icon(glyph("pencil")));
 	}
 	if can_delete {
-		menu = menu.item(dialog_item("Delete", DELETE_ENV).danger().icon(icons::TRASH));
+		menu = menu.item(
+			dialog_item("Delete", DELETE_ENV)
+				.danger()
+				.icon(icons::TRASH),
+		);
 	}
 	menu.render()
 }

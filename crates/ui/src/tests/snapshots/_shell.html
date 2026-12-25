@@ -1047,19 +1047,25 @@
 <p class="ui-lede">Each project holds environments, and each environment its apps, databases, models and volumes.</p>
 </div>
 <div class="ui-page-actions">
-<a class="cn-button cn-button-secondary" href="/teams/1/import">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="download">
-<use href="/static/icons.svg?v=HASH#download">
-</use>
-</svg>Import</a>
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="project-create" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('project-create').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>New project</button>
+<a data-ui="button" href="/teams/1/import" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 15V3" />
+<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+<path d="m7 10 5 5 5-5" />
+</svg>
+<span>Import</span>
+</a>
+<button data-ui="button" type="button" command="show-modal" commandfor="project-create" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>New project</span>
+</button>
 </div>
 </header>
-<section class="cn-card cn-card-flush ui-attn" aria-labelledby="attention-title">
+<div data-ui="card" class="cn-card cn-card-flush ui-attn" role="region" aria-labelledby="attention-title">
+<div class="cn-card-body">
 <h2 id="attention-title" class="cn-card-title">Needs attention</h2>
 <ul>
 <li>
@@ -1114,33 +1120,42 @@
 <a class="ui-link" href="/teams/1/servers">Open servers</a>
 </li>
 </ul>
-</section>
-<form method="get" action="/teams/1/projects" role="search" class="ui-res-filter" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/grid')">
-<div class="ui-res-search">
-<span class="ui-res-search-ic">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
-</svg>
-</span>
-<input type="search" name="q" value="" class="cn-input" autocomplete="off" aria-label="Filter projects" placeholder="Filter projects" data-bind:q data-on:input__debounce.150ms="@get('/teams/1/projects/grid')">
 </div>
-<select name="sort" class="cn-input ui-proj-sort" aria-label="Sort projects" data-bind:sort data-on:change="@get('/teams/1/projects/grid')">
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+</div>
+<form method="get" action="/teams/1/projects" role="search" class="ui-res-filter" data-on:submit="evt.preventDefault(); @get('/teams/1/projects/grid')">
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-sr">Filter projects</span>
+<input name="q" type="search" value="" placeholder="Filter projects" class="cn-search-input" autocomplete="off" data-bind:q data-on:input__debounce.150ms="@get('/teams/1/projects/grid')">
+</label>
+<div class="ui-proj-sort">
+<div data-ui="select" class="cn-field">
+<label for="project-sort" class="cn-label">Sort projects</label>
+<div class="cn-select">
+<select id="project-sort" name="sort" class="cn-input" data-bind:sort data-on:change="@get('/teams/1/projects/grid')">
 <option value="recent" selected>Recently deployed</option>
 <option value="name">Name</option>
 </select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+</div>
 <noscript>
-<button type="submit" class="cn-button cn-button-secondary">Filter</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary">
+<span>Filter</span>
+</button>
 </noscript>
 </form>
 <div id="project-grid">
 <div class="ui-proj-grid ui-reveal">
 <div class="ui-proj-cell" style="--i:0">
-<article class="cn-card cn-card-flush ui-link-card ui-proj" data-project="1">
+<div data-ui="card" class="cn-card cn-card-flush ui-link-card ui-proj" role="article" data-project="1">
+<div class="cn-card-body">
 <div class="ui-proj-head">
 <div class="ui-proj-title">
 <h2 class="ui-proj-name">
@@ -1158,15 +1173,18 @@
 </button>
 <div id="project-menu-1" role="menu" aria-labelledby="project-menu-1-trigger" popover="auto" class="cn-menu">
 <div class="cn-menu-heading" role="presentation">Project</div>
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="project-rename" data-id="1" data-name="Shop" data-on:click="$target = el.dataset.id; $name = el.dataset.name; $_error = ''; el.commandForElement || document.getElementById('project-rename').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="pencil">
-<use href="/static/icons.svg?v=HASH#pencil">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="project-rename" class="cn-menu-item" data-id="1" data-name="Shop" data-on:click="$target = el.dataset.id; $name = el.dataset.name; $_error = ''; el.commandForElement || document.getElementById('project-rename').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+<path d="m15 5 4 4" />
 </svg>Rename</button>
-<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="project-delete" data-id="1" data-slug="shop" data-on:click="$target = el.dataset.id; $targetSlug = el.dataset.slug; $confirm = ''; $_error = ''; el.commandForElement || document.getElementById('project-delete').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="project-delete" class="cn-menu-item cn-menu-danger" data-id="1" data-slug="shop" data-on:click="$target = el.dataset.id; $targetSlug = el.dataset.slug; $confirm = ''; $_error = ''; el.commandForElement || document.getElementById('project-delete').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>Delete</button>
 </div>
 </div>
@@ -1182,18 +1200,24 @@
 <span class="sr-only">Contains storefront, worker, preview, tools, orders, cache, legacy, assistant, coder, assets, observability, broken</span>
 </div>
 <ul class="ui-proj-envs" aria-label="Environments">
-<li class="cn-badge cn-badge-plain">production</li>
-<li class="cn-badge cn-badge-plain">Staging</li>
+<li>
+<span data-ui="badge" class="cn-badge cn-badge-plain">production</span>
+</li>
+<li>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Staging</span>
+</li>
 </ul>
 <div class="ui-proj-foot">
 <span>12 resources · 5 failed · 1 deploying</span>
 <span>Failed <time datetime="DATE" title="DATE">WHEN</time>
 </span>
 </div>
-</article>
+</div>
+</div>
 </div>
 <div class="ui-proj-cell" style="--i:1">
-<article class="cn-card cn-card-flush ui-link-card ui-proj" data-project="2">
+<div data-ui="card" class="cn-card cn-card-flush ui-link-card ui-proj" role="article" data-project="2">
+<div class="cn-card-body">
 <div class="ui-proj-head">
 <div class="ui-proj-title">
 <h2 class="ui-proj-name">
@@ -1211,28 +1235,34 @@
 </button>
 <div id="project-menu-2" role="menu" aria-labelledby="project-menu-2-trigger" popover="auto" class="cn-menu">
 <div class="cn-menu-heading" role="presentation">Project</div>
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="project-rename" data-id="2" data-name="Blog" data-on:click="$target = el.dataset.id; $name = el.dataset.name; $_error = ''; el.commandForElement || document.getElementById('project-rename').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="pencil">
-<use href="/static/icons.svg?v=HASH#pencil">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="project-rename" class="cn-menu-item" data-id="2" data-name="Blog" data-on:click="$target = el.dataset.id; $name = el.dataset.name; $_error = ''; el.commandForElement || document.getElementById('project-rename').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+<path d="m15 5 4 4" />
 </svg>Rename</button>
-<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="project-delete" data-id="2" data-slug="blog" data-on:click="$target = el.dataset.id; $targetSlug = el.dataset.slug; $confirm = ''; $_error = ''; el.commandForElement || document.getElementById('project-delete').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="project-delete" class="cn-menu-item cn-menu-danger" data-id="2" data-slug="blog" data-on:click="$target = el.dataset.id; $targetSlug = el.dataset.slug; $confirm = ''; $_error = ''; el.commandForElement || document.getElementById('project-delete').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>Delete</button>
 </div>
 </div>
 </div>
 </div>
 <ul class="ui-proj-envs" aria-label="Environments">
-<li class="cn-badge cn-badge-plain">production</li>
+<li>
+<span data-ui="badge" class="cn-badge cn-badge-plain">production</span>
+</li>
 </ul>
 <div class="ui-proj-foot">
 <span>No resources yet</span>
 <span>Never deployed</span>
 </div>
-</article>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -1251,19 +1281,25 @@
 </header>
 <div class="cn-dialog-body">
 <form id="project-create-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects')">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus placeholder="e.g. Web shop" data-bind:name data-on:input="$slug = $name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)">
-</label>
-<label class="cn-field cn-label">Slug<input class="cn-input font-mono" type="text" required maxlength="60" autocomplete="off" placeholder="e.g. web-shop" data-bind:slug>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="project-name" class="cn-label">Name</label>
+<input id="project-name" name="name" type="text" placeholder="e.g. Web shop" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:name data-on:input="$slug = $name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="project-slug" class="cn-label">Slug</label>
+<input id="project-slug" name="slug" type="text" placeholder="e.g. web-shop" autocomplete="off" required class="cn-input font-mono" maxlength="60" data-bind:slug>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="project-create-form" class="cn-button cn-button-primary" data-busy-label="Creating…" data-indicator:_busy data-attr:disabled="$_busy">Create project</button>
+<button data-ui="button" type="button" command="close" commandfor="project-create" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="project-create-form" data-busy-label="Creating…" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Create project</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="project-create-discard">
 <header class="cn-dialog-head">
@@ -1297,17 +1333,21 @@
 </header>
 <div class="cn-dialog-body">
 <form id="project-rename-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/rename')">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" autofocus data-bind:name>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="project-new-name" class="cn-label">Name</label>
+<input id="project-new-name" name="name" type="text" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:name>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="project-rename-form" class="cn-button cn-button-primary" data-busy-label="Saving…" data-indicator:_busy data-attr:disabled="$_busy">Save name</button>
+<button data-ui="button" type="button" command="close" commandfor="project-rename" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="project-rename-form" data-busy-label="Saving…" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Save name</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="project-rename-discard">
 <header class="cn-dialog-head">
@@ -1342,16 +1382,21 @@
 <form id="project-delete-form" class="flex flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/delete')">
 <p>Only an empty project can be deleted: remove its applications, databases, models and stacks first. Type <strong class="font-mono" data-text="$targetSlug">
 </strong> to confirm.</p>
-<input class="cn-input" type="text" autocomplete="off" aria-label="Project slug" data-bind:confirm>
+<div data-ui="input" class="cn-field">
+<label for="confirm" class="cn-label">Project slug</label>
+<input id="confirm" name="confirm" type="text" autocomplete="off" class="cn-input" data-bind:confirm>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary" autofocus>Cancel</button>
-</form>
-<button type="submit" form="project-delete-form" class="cn-button cn-button-danger" data-busy-label="Deleting…" data-indicator:_busy data-attr:disabled="$_busy">Delete project</button>
+<button data-ui="button" type="button" command="close" commandfor="project-delete" class="cn-button cn-button-secondary" autofocus>
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-danger" form="project-delete-form" data-busy-label="Deleting…" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Delete project</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="project-delete-discard">
 <header class="cn-dialog-head">

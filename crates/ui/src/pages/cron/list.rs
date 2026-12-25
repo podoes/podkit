@@ -55,7 +55,11 @@ pub fn tab_card(
 		empty_state(
 			"clock",
 			"No scheduled commands.",
-			Some(if can_create { "Add one to run a command in this app every hour, night or minute." } else { "Ask someone who can manage scheduled tasks to add one." }),
+			Some(if can_create {
+				"Add one to run a command in this app every hour, night or minute."
+			} else {
+				"Ask someone who can manage scheduled tasks to add one."
+			}),
 			None,
 		)
 	} else {

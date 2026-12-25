@@ -108,9 +108,23 @@ pub(super) fn section(
 		}
 	};
 	let list = if runs.is_empty() {
-		empty_state("clock", "No runs yet.", Some(if can_update { "The first one starts when the schedule comes up, or when you press Run now." } else { "The first one starts when the schedule comes up." }), None)
+		empty_state(
+			"clock",
+			"No runs yet.",
+			Some(if can_update {
+				"The first one starts when the schedule comes up, or when you press Run now."
+			} else {
+				"The first one starts when the schedule comes up."
+			}),
+			None,
+		)
 	} else {
-		table("cron-run-table", "Runs of this task", &["Started", "Trigger", "Took", "Result", ""], &rows)
+		table(
+			"cron-run-table",
+			"Runs of this task",
+			&["Started", "Trigger", "Took", "Result", ""],
+			&rows,
+		)
 	};
 	html! {
 		div id="cron-runs" {

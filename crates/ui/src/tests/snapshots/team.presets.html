@@ -7,18 +7,20 @@
 <p class="ui-lede">Whole projects, saved so a new one starts the same way: environments, databases and applications.</p>
 </div>
 <div class="ui-page-actions">
-<a class="cn-button cn-button-primary" href="#new-preset">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>New preset</a>
+<a data-ui="button" href="#new-preset" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>New preset</span>
+</a>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Templates sections" class="cn-tabs">
 <a href="/teams/1/templates" class="cn-tab">Templates</a>
 <a href="/teams/1/presets" aria-current="page" class="cn-tab">Presets</a>
 </nav>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Presets</h2>
@@ -56,8 +58,12 @@
 </td>
 <td class="cn-table-act">
 <div class="flex justify-end gap-2">
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/presets/kept/1" aria-label="Use Web and database">Use</a>
-<button type="button" class="cn-button cn-button-ghost cn-button-sm" aria-haspopup="dialog" aria-label="Remove Web and database" data-on:click="$_remove_id = '1'; $_remove_name = 'Web\u0020and\u0020database'; document.getElementById('preset-remove').showModal()">Remove</button>
+<a data-ui="button" href="/teams/1/presets/kept/1" class="cn-button cn-button-secondary cn-button-sm" aria-label="Use Web and database">
+<span>Use</span>
+</a>
+<button data-ui="button" type="button" command="show-modal" commandfor="preset-remove" aria-haspopup="dialog" class="cn-button cn-button-ghost cn-button-sm" aria-label="Remove Web and database" data-on:click="$_remove_id = '1'; $_remove_name = 'Web\u0020and\u0020database'; el.commandForElement || document.getElementById('preset-remove').showModal()">
+<span>Remove</span>
+</button>
 </div>
 </td>
 </tr>
@@ -108,7 +114,7 @@
 </dialog>
 </dialog>
 <div id="new-preset">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">How presets are made</h2>
@@ -131,10 +137,14 @@
 <p class="text-sm text-muted-foreground">You read what will be kept before it is saved.</p>
 <ul class="flex flex-wrap gap-2">
 <li>
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/presets/save/2">Blog</a>
+<a data-ui="button" href="/teams/1/presets/save/2" class="cn-button cn-button-secondary cn-button-sm">
+<span>Blog</span>
+</a>
 </li>
 <li>
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/presets/save/1">Shop</a>
+<a data-ui="button" href="/teams/1/presets/save/1" class="cn-button cn-button-secondary cn-button-sm">
+<span>Shop</span>
+</a>
 </li>
 </ul>
 </div>
@@ -142,18 +152,36 @@
 <h3 class="font-medium">Keep a preset from a file</h3>
 <p class="text-sm text-muted-foreground">A podkit.toml with one project. It is marked unofficial: nobody here wrote it.</p>
 <form class="flex flex-col gap-4" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pk_file&quot;:[],&quot;pk_name&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/1/presets/keep')" data-indicator:_busy>
-<label class="cn-field cn-label" for="pk-name">Name<input id="pk-name" class="cn-input" type="text" required maxlength="120" data-bind:pk_name>
+<div data-ui="input" class="cn-field">
+<label for="pk-name" class="cn-label">Name</label>
+<input id="pk-name" name="pk_name" type="text" required class="cn-input" maxlength="120" data-bind:pk_name>
+</div>
+<div data-ui="file-drop" class="cn-field">
+<label class="cn-drop">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 3v12"/>
+<path d="m17 8-5-5-5 5"/>
+<path d="M5 21h14"/>
+</svg>
+<span id="pk-file-chosen" role="status" class="cn-drop-chosen">
+</span>
+<span id="pk-file-label" class="cn-drop-title">File</span>
+<span id="pk-file-hint" class="cn-drop-hint">or click to choose a file</span>
+<span class="cn-drop-swap" aria-hidden="true">Drop another one to swap it</span>
+<input id="pk-file" name="pk_file" type="file" accept=".toml,application/toml,text/plain" aria-labelledby="pk-file-label" aria-describedby="pk-file-hint pk-file-chosen" required class="cn-drop-input" data-bind:pk_file>
 </label>
-<label class="cn-field cn-label" for="pk-file">File<input id="pk-file" class="cn-input" type="file" required accept=".toml,application/toml,text/plain" data-bind:pk_file>
-</label>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end">
-<button type="submit" class="cn-button cn-button-secondary" data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="upload">
-<use href="/static/icons.svg?v=HASH#upload">
-</use>
-</svg>Keep</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 3v12"/>
+<path d="m17 8-5-5-5 5"/>
+<path d="M5 21h14"/>
+</svg>
+<span>Keep</span>
+</button>
 </div>
 </form>
 </div>
@@ -178,7 +206,7 @@
 <a href="/teams/1/templates" class="cn-tab">Templates</a>
 <a href="/teams/1/presets" aria-current="page" class="cn-tab">Presets</a>
 </nav>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Presets</h2>
@@ -216,7 +244,9 @@
 </td>
 <td class="cn-table-act">
 <div class="flex justify-end gap-2">
-<a class="cn-button cn-button-secondary cn-button-sm" href="/teams/1/presets/kept/1" aria-label="Use Web and database">Use</a>
+<a data-ui="button" href="/teams/1/presets/kept/1" class="cn-button cn-button-secondary cn-button-sm" aria-label="Use Web and database">
+<span>Use</span>
+</a>
 </div>
 </td>
 </tr>
@@ -239,18 +269,20 @@
 <p class="ui-lede">Whole projects, saved so a new one starts the same way: environments, databases and applications.</p>
 </div>
 <div class="ui-page-actions">
-<a class="cn-button cn-button-primary" href="#new-preset">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>New preset</a>
+<a data-ui="button" href="#new-preset" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>New preset</span>
+</a>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Templates sections" class="cn-tabs">
 <a href="/teams/4/templates" class="cn-tab">Templates</a>
 <a href="/teams/4/presets" aria-current="page" class="cn-tab">Presets</a>
 </nav>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Presets</h2>
@@ -263,7 +295,7 @@
 </div>
 </div>
 <div id="new-preset">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">How presets are made</h2>
@@ -290,18 +322,36 @@
 <h3 class="font-medium">Keep a preset from a file</h3>
 <p class="text-sm text-muted-foreground">A podkit.toml with one project. It is marked unofficial: nobody here wrote it.</p>
 <form class="flex flex-col gap-4" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;pk_file&quot;:[],&quot;pk_name&quot;:&quot;&quot;}" data-on:submit="evt.preventDefault(); @post('/teams/4/presets/keep')" data-indicator:_busy>
-<label class="cn-field cn-label" for="pk-name">Name<input id="pk-name" class="cn-input" type="text" required maxlength="120" data-bind:pk_name>
+<div data-ui="input" class="cn-field">
+<label for="pk-name" class="cn-label">Name</label>
+<input id="pk-name" name="pk_name" type="text" required class="cn-input" maxlength="120" data-bind:pk_name>
+</div>
+<div data-ui="file-drop" class="cn-field">
+<label class="cn-drop">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 3v12"/>
+<path d="m17 8-5-5-5 5"/>
+<path d="M5 21h14"/>
+</svg>
+<span id="pk-file-chosen" role="status" class="cn-drop-chosen">
+</span>
+<span id="pk-file-label" class="cn-drop-title">File</span>
+<span id="pk-file-hint" class="cn-drop-hint">or click to choose a file</span>
+<span class="cn-drop-swap" aria-hidden="true">Drop another one to swap it</span>
+<input id="pk-file" name="pk_file" type="file" accept=".toml,application/toml,text/plain" aria-labelledby="pk-file-label" aria-describedby="pk-file-hint pk-file-chosen" required class="cn-drop-input" data-bind:pk_file>
 </label>
-<label class="cn-field cn-label" for="pk-file">File<input id="pk-file" class="cn-input" type="file" required accept=".toml,application/toml,text/plain" data-bind:pk_file>
-</label>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 <div class="flex justify-end">
-<button type="submit" class="cn-button cn-button-secondary" data-attr:disabled="$_busy">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="upload">
-<use href="/static/icons.svg?v=HASH#upload">
-</use>
-</svg>Keep</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-attr:disabled="$_busy">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M12 3v12"/>
+<path d="m17 8-5-5-5 5"/>
+<path d="M5 21h14"/>
+</svg>
+<span>Keep</span>
+</button>
 </div>
 </form>
 </div>

@@ -11,7 +11,7 @@
 </div>
 </header>
 <form id="cron-form" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/cron')" aria-label="New scheduled task">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Task</h2>
@@ -20,28 +20,40 @@
 </div>
 <div class="cn-card-body">
 <div class="ui-pair">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" name="name" required maxlength="100" autocomplete="off" placeholder="Laravel scheduler" data-bind:name>
-</label>
-<label class="cn-field cn-label">Application<select class="cn-input" name="application_id" required data-bind:application_id>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="input" class="cn-field">
+<label for="cron-name" class="cn-label">Name</label>
+<input id="cron-name" name="name" type="text" placeholder="Laravel scheduler" autocomplete="off" required class="cn-input" maxlength="100" data-bind:name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="cron-application_id" class="cn-label">Application</label>
+<div class="cn-select">
+<select id="cron-application_id" name="application_id" required class="cn-input" data-bind:application_id>
 <option value="">Pick an application</option>
 <option value="1">storefront</option>
 <option value="2">worker</option>
 <option value="4">tools</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<label class="cn-field cn-label">Command, run in the app's container<textarea class="cn-input cn-textarea font-mono text-sm" name="command" required rows="2" maxlength="4000" spellcheck="false" autocapitalize="none" placeholder="php artisan schedule:run" data-bind:command>
+</div>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="cron-command" class="cn-label">Command, run in the app's container</label>
+<textarea id="cron-command" name="command" rows="2" aria-describedby="cron-command-help" required class="cn-input cn-textarea font-mono text-sm" maxlength="4000" spellcheck="false" autocapitalize="none" placeholder="php artisan schedule:run" data-bind:command>
 </textarea>
-<span class="cn-help">Split on spaces. Quotes group words; there is no shell, so pipes and &amp;&amp; do nothing. Run sh -c '…' for those.</span>
-</label>
+<p id="cron-command-help" class="cn-help">Split on spaces. Quotes group words; there is no shell, so pipes and &amp;&amp; do nothing. Run sh -c '…' for those.</p>
+</div>
 <div class="ui-pair">
-<label class="cn-field cn-label">Schedule (cron, five fields)<input class="cn-input font-mono" type="text" name="schedule" required autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="*/5 * * * *" data-bind:schedule data-on:input__debounce.400ms="@post('/teams/1/projects/1/cron/preview')">
-</label>
-<label class="cn-field cn-label">Time zone<input class="cn-input" type="text" name="timezone" required list="cron-zones" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="UTC" data-bind:timezone data-on:input__debounce.400ms="@post('/teams/1/projects/1/cron/preview')">
+<div data-ui="input" class="cn-field">
+<label for="cron-schedule" class="cn-label">Schedule (cron, five fields)</label>
+<input id="cron-schedule" name="schedule" type="text" placeholder="*/5 * * * *" autocomplete="off" required class="cn-input font-mono" spellcheck="false" autocapitalize="none" data-bind:schedule data-on:input__debounce.400ms="@post('/teams/1/projects/1/cron/preview')">
+</div>
+<div data-ui="input" class="cn-field">
+<label for="cron-timezone" class="cn-label">Time zone</label>
+<input id="cron-timezone" name="timezone" type="text" placeholder="UTC" autocomplete="off" required class="cn-input" spellcheck="false" autocapitalize="none" list="cron-zones" data-bind:timezone data-on:input__debounce.400ms="@post('/teams/1/projects/1/cron/preview')">
+</div>
 <datalist id="cron-zones">
 <option value="UTC">
 </option>
@@ -92,7 +104,6 @@
 <option value="Pacific/Auckland">
 </option>
 </datalist>
-</label>
 </div>
 <div id="cron-hint" class="text-sm font-normal" role="status">
 <p class="text-xs text-muted-foreground">Next runs, in UTC</p>
@@ -111,51 +122,61 @@
 <button type="button" class="ui-chip" data-on:click="$schedule = '0\u00203\u0020*\u0020*\u0020*'; @post('/teams/1/projects/1/cron/preview')">Daily at 03:00</button>
 <button type="button" class="ui-chip" data-on:click="$schedule = '0\u00203\u0020*\u0020*\u00200'; @post('/teams/1/projects/1/cron/preview')">Weekly, Sunday 03:00</button>
 </div>
-<fieldset class="ui-cron-policy">
-<legend>If the previous run is still going</legend>
-<div class="ui-choice-grid">
-<label class="ui-choice">
-<input type="radio" name="concurrency" value="skip" data-bind:concurrency>
-<span class="flex flex-col gap-0.5">
-<span class="text-sm font-medium">Skip it</span>
-<span class="text-xs text-muted-foreground">The new run is recorded as skipped.</span>
-</span>
+<fieldset data-ui="radio-cards" class="cn-field cn-fieldset">
+<legend class="cn-label">If the previous run is still going</legend>
+<div class="cn-cards">
+<label class="cn-radio-card">
+<input type="radio" name="concurrency" value="skip" class="cn-radio" data-bind:concurrency>
+<span class="cn-radio-title">Skip it</span>
+<span class="cn-radio-text">The new run is recorded as skipped.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="concurrency" value="queue" data-bind:concurrency>
-<span class="flex flex-col gap-0.5">
-<span class="text-sm font-medium">Queue it</span>
-<span class="text-xs text-muted-foreground">The new run waits until the old one ends.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="concurrency" value="queue" class="cn-radio" data-bind:concurrency>
+<span class="cn-radio-title">Queue it</span>
+<span class="cn-radio-text">The new run waits until the old one ends.</span>
 </label>
-<label class="ui-choice">
-<input type="radio" name="concurrency" value="allow" data-bind:concurrency>
-<span class="flex flex-col gap-0.5">
-<span class="text-sm font-medium">Run both</span>
-<span class="text-xs text-muted-foreground">Both run at the same time.</span>
-</span>
+<label class="cn-radio-card">
+<input type="radio" name="concurrency" value="allow" class="cn-radio" data-bind:concurrency>
+<span class="cn-radio-title">Run both</span>
+<span class="cn-radio-text">Both run at the same time.</span>
 </label>
 </div>
 </fieldset>
 <div class="ui-pair">
-<label class="cn-field cn-label">Timeout (seconds)<input class="cn-input" type="text" name="timeout_s" required inputmode="numeric" autocomplete="off" data-bind:timeout_s>
-<span class="cn-help">The run is killed after this long. At most 86400.</span>
-</label>
-<label class="cn-field cn-label">Retries<input class="cn-input" type="text" name="max_retries" required inputmode="numeric" autocomplete="off" data-bind:max_retries>
-<span class="cn-help">Extra attempts after a failure, 0 to 10.</span>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="timeout_s" class="cn-label">Timeout (seconds)</label>
+<input id="timeout_s" name="timeout_s" type="text" autocomplete="off" aria-describedby="timeout_s-help" required class="cn-input" inputmode="numeric" data-bind:timeout_s>
+<p id="timeout_s-help" class="cn-help">The run is killed after this long. At most 86400.</p>
 </div>
-<label class="cn-field cn-label">Delay before a retry (seconds)<input class="cn-input" type="text" name="retry_backoff_s" required inputmode="numeric" autocomplete="off" data-bind:retry_backoff_s>
-<span class="cn-help">It doubles with every attempt.</span>
-</label>
-<label class="ui-check">
-<input type="checkbox" class="cn-checkbox" name="enabled" data-bind:enabled>Enabled. A paused task keeps its history and does not run.</label>
+<div data-ui="input" class="cn-field">
+<label for="max_retries" class="cn-label">Retries</label>
+<input id="max_retries" name="max_retries" type="text" autocomplete="off" aria-describedby="max_retries-help" required class="cn-input" inputmode="numeric" data-bind:max_retries>
+<p id="max_retries-help" class="cn-help">Extra attempts after a failure, 0 to 10.</p>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="retry_backoff_s" class="cn-label">Delay before a retry (seconds)</label>
+<input id="retry_backoff_s" name="retry_backoff_s" type="text" autocomplete="off" aria-describedby="retry_backoff_s-help" required class="cn-input" inputmode="numeric" data-bind:retry_backoff_s>
+<p id="retry_backoff_s-help" class="cn-help">It doubles with every attempt.</p>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="cron-enabled" name="enabled" type="checkbox" class="cn-checkbox" data-bind:enabled>
+<div class="cn-toggle-text">
+<label for="cron-enabled" class="cn-label">Enabled. A paused task keeps its history and does not run.</label>
+</div>
+</div>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 <div class="cn-card-foot">
-<a class="cn-button cn-button-secondary" href="/teams/1/projects/1/cron">Cancel</a>
-<button type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Create task</button>
+<a data-ui="button" href="/teams/1/projects/1/cron" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</a>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Create task</span>
+</button>
 </div>
 </div>
 </form>

@@ -205,11 +205,12 @@ pub async fn clone_dialog(
 		js_string(&format!("{}/clone/preview", base(ctx.team.id, project)))
 	);
 	let slugged = "$cloneSlug = $cloneName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)";
-	let option = |label: &'static str, name: &'static str, signal: &'static str, help: &'static str| {
-		Checkbox::new(Label(label), name)
-			.help(help)
-			.attr("data-bind", signal)
-	};
+	let option =
+		|label: &'static str, name: &'static str, signal: &'static str, help: &'static str| {
+			Checkbox::new(Label(label), name)
+				.help(help)
+				.attr("data-bind", signal)
+		};
 	let target_ids: Vec<(String, &str)> = destinations
 		.iter()
 		.map(|(target, name)| (target.0.to_string(), name.as_str()))
