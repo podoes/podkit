@@ -8,6 +8,8 @@ fn app(id: i64) -> RequestLogApp {
 		keep_query: false,
 		client_ip: ClientIpMode::Masked,
 		forward: false,
+		team: 0,
+		team_max_bytes: 0,
 	}
 }
 

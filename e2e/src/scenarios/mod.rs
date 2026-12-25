@@ -16,6 +16,7 @@ mod forgejo;
 mod host_containers;
 mod iac;
 mod install;
+mod log_teams;
 mod mcp;
 mod password;
 mod pitr;
@@ -74,6 +75,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("canary.promote.live", scenario!(canary::promote_live)),
 	("deployments.predeploy.live", scenario!(predeploy::live)),
 	("apps.requests.live", scenario!(requests::live)),
+	("logs.forwarding.teams", scenario!(log_teams::live)),
 	("sandboxes.live", scenario!(sandboxes::live)),
 	("servers.containers.live", scenario!(host_containers::live)),
 	("secrets.openbao.rotate", scenario!(secrets::openbao)),

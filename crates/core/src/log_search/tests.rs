@@ -647,9 +647,7 @@ async fn log_search_dropped_lines_tell_the_team_once_per_increase(db: PgPool) {
 	super::sync::tick(&w.s, &server, &agent).await;
 	assert_eq!(events().await, 0, "nothing dropped yet");
 
-	w.agent
-		.dropped
-		.store(40, std::sync::atomic::Ordering::Relaxed);
+	w.agent.dropped.lock().unwrap().insert(w.team, 40);
 	super::sync::tick(&w.s, &server, &agent).await;
 	assert_eq!(events().await, 1);
 	let (kind, title, link): (String, String, Option<String>) =
@@ -664,4 +662,288 @@ async fn log_search_dropped_lines_tell_the_team_once_per_increase(db: PgPool) {
 	// The same count again: nothing new to say.
 	super::sync::tick(&w.s, &server, &agent).await;
 	assert_eq!(events().await, 1);
+}
+
+// --- two teams on one host ---------------------------------------------------------------------
+
+/// A project and application 5003 of `team` on its own `local` row.
+async fn second_application(w: &World, db: &PgPool, token: &str, team: i64) {
+	let (status, project) = call(
+		&w.app,
+		"POST",
+		&format!("/api/v1/teams/{team}/projects"),
+		Some(token),
+		Some(json!({ "name": "blog", "slug": "blog" })),
+	)
+	.await;
+	assert!(status.is_success(), "{project}");
+	sqlx::query(
+		"INSERT INTO applications (id, project_id, server_id, name, slug, repo_url, container_port)
+		VALUES (5003, $1, $2, 'Api', 'api', 'https://example.com/r.git', 3000)",
+	)
+	.bind(project_id(db, "blog").await)
+	.bind(local_server_id(db, team).await)
+	.execute(db)
+	.await
+	.unwrap();
+}
+
+async fn tick_team(w: &World, db: &PgPool, team: i64) {
+	let server = crate::servers::find(db, ServerId(local_server_id(db, team).await))
+		.await
+		.unwrap()
+		.unwrap();
+	let agent = w.s.agents.client(&w.s, &server).await.unwrap();
+	super::sync::tick(&w.s, &server, &agent).await;
+}
+
+async fn alice_forwards(w: &World) {
+	let saved = SettingsInput {
+		retention_days: 3,
+		export_kind: "loki".into(),
+		export_url: "https://loki.example.com".into(),
+		..input()
+	};
+	service::update_settings(&w.s, w.user, TeamId(w.team), &saved)
+		.await
+		.unwrap();
+}
+
+/// Alice and bob share `local`; only alice forwards.
+async fn shared_host(db: &PgPool) -> (World, String, i64) {
+	let w = world(db.clone()).await;
+	let (bob, bobs) = user_with_team(&w.app, "bob").await;
+	second_application(&w, db, &bob, bobs).await;
+	(w, bob, bobs)
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn log_search_two_teams_on_one_host_keep_their_own_settings(db: PgPool) {
+	let (w, bob, bobs) = shared_host(&db).await;
+	alice_forwards(&w).await;
+	tick_team(&w, &db, bobs).await;
+	tick_team(&w, &db, w.team).await;
+	let configs = w.agent.configs();
+	assert_eq!(
+		configs.len(),
+		1,
+		"both rows tell the one agent the same, so it is told once: {configs:?}"
+	);
+	let config = &configs[0];
+	assert_eq!(
+		config.export, None,
+		"a host two teams use forwards nothing as a whole"
+	);
+	assert_eq!(
+		(config.retention_days, config.max_bytes),
+		(7, 1 << 30),
+		"the longer of the two"
+	);
+	let team = |id: i64| config.teams.iter().find(|t| t.id == id).unwrap();
+	let alice = team(w.team);
+	assert_eq!(alice.retention_days, 3);
+	assert_eq!(alice.services, ["app-5001", "db-6001"]);
+	assert_eq!(
+		alice.export.as_ref().unwrap().url,
+		"https://loki.example.com"
+	);
+	assert_eq!(
+		alice.export.as_ref().unwrap().labels,
+		[
+			("team".to_owned(), "alice".to_owned()),
+			("server".to_owned(), "local".to_owned())
+		]
+	);
+	let bobs_config = team(bobs);
+	assert_eq!(bobs_config.retention_days, 7);
+	assert_eq!(bobs_config.services, ["app-5003"]);
+	assert_eq!(bobs_config.export, None);
+	let settings = format!("/api/v1/teams/{}/logs/settings", w.team);
+	let (_, body) = call(&w.app, "GET", &settings, Some(&w.token), None).await;
+	assert_eq!(body["not_forwarded_from"], json!([]));
+	let settings = format!("/api/v1/teams/{bobs}/logs/settings");
+	let (_, body) = call(&w.app, "GET", &settings, Some(&bob), None).await;
+	assert_eq!(body["export"], Value::Null);
+}
+
+/// A new control plane with an agent that holds one forwarding target for the host.
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn log_search_an_older_agent_forwards_only_while_one_team_uses_the_host(db: PgPool) {
+	let w = world(db.clone()).await;
+	w.agent.features.lock().unwrap().clear();
+	alice_forwards(&w).await;
+	let alone = w.agent.configs();
+	assert_eq!(
+		alone
+			.last()
+			.unwrap()
+			.export
+			.as_ref()
+			.map(|e| e.url.as_str()),
+		Some("https://loki.example.com"),
+		"alone on the host, forwarding works as before"
+	);
+	let settings = format!("/api/v1/teams/{}/logs/settings", w.team);
+	let (_, body) = call(&w.app, "GET", &settings, Some(&w.token), None).await;
+	assert_eq!(body["not_forwarded_from"], json!([]));
+
+	let (bob, bobs) = user_with_team(&w.app, "bob").await;
+	second_application(&w, &db, &bob, bobs).await;
+	for team in [bobs, w.team] {
+		tick_team(&w, &db, team).await;
+	}
+	let configs = w.agent.configs();
+	assert_eq!(configs.last().unwrap().export, None, "{configs:?}");
+	let (_, body) = call(&w.app, "GET", &settings, Some(&w.token), None).await;
+	assert_eq!(body["not_forwarded_from"], json!(["local"]));
+
+	// The agent is updated: it is told again, and nothing is held back.
+	let before = w.agent.configs().len();
+	w.agent
+		.features
+		.lock()
+		.unwrap()
+		.push(proto::FEATURE_LOG_TEAMS.to_owned());
+	tick_team(&w, &db, w.team).await;
+	assert_eq!(w.agent.configs().len(), before + 1);
+	let (_, body) = call(&w.app, "GET", &settings, Some(&w.token), None).await;
+	assert_eq!(body["not_forwarded_from"], json!([]));
+}
+
+/// A borrower with no server row of its own: saving reaches the lender's agent, and the
+/// borrower's lines are the borrower's, not the lender's.
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn log_search_a_lent_server_carries_the_borrowers_settings(db: PgPool) {
+	let (w, _, bobs) = shared_host(&db).await;
+	let lent = local_server_id(&db, w.team).await;
+	sqlx::query("INSERT INTO server_grants (server_id, team_id) VALUES ($1, $2)")
+		.bind(lent)
+		.bind(bobs)
+		.execute(&db)
+		.await
+		.unwrap();
+	sqlx::query("UPDATE applications SET server_id = $1 WHERE id = 5003")
+		.bind(lent)
+		.execute(&db)
+		.await
+		.unwrap();
+	sqlx::query("DELETE FROM servers WHERE team_id = $1")
+		.bind(bobs)
+		.execute(&db)
+		.await
+		.unwrap();
+	let settings = SettingsInput {
+		export_kind: "loki".into(),
+		export_url: "https://bob.example.com".into(),
+		..input()
+	};
+	let bob = UserId(user_id(&db, "bob").await);
+	service::update_settings(&w.s, bob, TeamId(bobs), &settings)
+		.await
+		.unwrap();
+	let configs = w.agent.configs();
+	let config = configs.last().expect("the lender's agent was told");
+	assert_eq!(config.export, None);
+	let team = |id: i64| config.teams.iter().find(|t| t.id == id).unwrap();
+	assert_eq!(team(w.team).export, None);
+	assert_eq!(team(bobs).services, ["app-5003"]);
+	let export = team(bobs).export.as_ref().unwrap();
+	assert_eq!(export.url, "https://bob.example.com");
+	assert_eq!(
+		export.labels,
+		[
+			("team".to_owned(), "bob".to_owned()),
+			("server".to_owned(), "local".to_owned())
+		]
+	);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn log_search_dropped_lines_are_told_to_the_team_whose_lines_they_were(db: PgPool) {
+	let (w, _, bobs) = shared_host(&db).await;
+	tick_team(&w, &db, w.team).await;
+	w.agent.dropped.lock().unwrap().insert(bobs, 2);
+	tick_team(&w, &db, w.team).await;
+	tick_team(&w, &db, bobs).await;
+	let told: Vec<(i64, String)> = sqlx::query_as("SELECT team_id, link FROM notification_events")
+		.fetch_all(&db)
+		.await
+		.unwrap();
+	assert_eq!(told, [(bobs, format!("/teams/{bobs}/logs"))]);
+}
+
+/// One team saving a target is pushed at once, before anything else is told to the agent: it
+/// must not take over the lines of the team that was forwarding, the request log's included.
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn log_search_a_second_target_does_not_take_over_the_first_teams_lines(db: PgPool) {
+	let (w, _, bobs) = shared_host(&db).await;
+	alice_forwards(&w).await;
+	let bob = UserId(user_id(&db, "bob").await);
+	let target = SettingsInput {
+		export_kind: "loki".into(),
+		export_url: "https://bob.example.com".into(),
+		..input()
+	};
+	service::update_settings(&w.s, bob, TeamId(bobs), &target)
+		.await
+		.unwrap();
+	let config = w.agent.configs().pop().unwrap();
+	assert_eq!(config.export, None);
+	let routes: Vec<(i64, Option<&str>, &[String])> = config
+		.teams
+		.iter()
+		.map(|t| {
+			let url = t.export.as_ref().map(|e| e.url.as_str());
+			(t.id, url, t.services.as_slice())
+		})
+		.collect();
+	let alices = ["app-5001".to_owned(), "db-6001".to_owned()];
+	let mut expected = [
+		(w.team, Some("https://loki.example.com"), &alices[..]),
+		(
+			bobs,
+			Some("https://bob.example.com"),
+			&["app-5003".to_owned()][..],
+		),
+	];
+	expected.sort_by_key(|(team, ..)| *team);
+	assert_eq!(routes, expected);
+}
+
+/// The other team's row leaves the host: the agent is told again, although what one team alone
+/// is told was already sent once through the same row.
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn log_search_a_team_leaving_the_host_has_the_rest_sent_again(db: PgPool) {
+	let w = world(db.clone()).await;
+	alice_forwards(&w).await;
+	let alone = w.agent.configs().pop().unwrap();
+	let (bob, bobs) = user_with_team(&w.app, "bob").await;
+	// Bob's row is the older of the two: the first of the host while it is there.
+	sqlx::query("DELETE FROM servers WHERE team_id = $1")
+		.bind(bobs)
+		.execute(&db)
+		.await
+		.unwrap();
+	sqlx::query(
+		"INSERT INTO servers (id, team_id, name, hostname, podman_socket_path, is_local, status)
+		VALUES (1, $1, 'local', 'localhost', '/run/podman.sock', TRUE, 'active')",
+	)
+	.bind(bobs)
+	.execute(&db)
+	.await
+	.unwrap();
+	second_application(&w, &db, &bob, bobs).await;
+	tick_team(&w, &db, bobs).await;
+	assert_eq!(w.agent.configs().pop().unwrap().teams.len(), 2);
+	sqlx::query("DELETE FROM applications WHERE id = 5003")
+		.execute(&db)
+		.await
+		.unwrap();
+	sqlx::query("DELETE FROM servers WHERE team_id = $1")
+		.bind(bobs)
+		.execute(&db)
+		.await
+		.unwrap();
+	tick_team(&w, &db, w.team).await;
+	assert_eq!(w.agent.configs().pop().unwrap(), alone);
 }

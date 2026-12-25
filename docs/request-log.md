@@ -30,7 +30,7 @@ Deleting the application deletes its lines on the control plane's next check of 
 
 ## Servers several teams share
 
-Every team's `local` server is the same machine with one agent, and so are two teams' rows for the same remote host. Each team reads only its own applications. The size cap there is the largest request log cap among those teams (256 MB for a team that set none). The agent holds one log forwarding target for the machine, so request lines are forwarded only while exactly one of those teams has forwarding set up, and only that team's lines.
+Every team's `local` server is the same machine with one agent, and so are two teams' rows for the same remote host. Each team reads only its own applications. Each team's lines have its own size cap (256 MB for a team that set none) and go only to its own log forwarding; see [logs on a server several teams share](api.md#logs-on-a-server-several-teams-share) for what an older agent does instead.
 
 ## Searching
 
@@ -40,7 +40,7 @@ MCP offers the same search of the last hour as the resource `podkit://projects/{
 
 ## Forwarding
 
-With [log forwarding](api.md) set up, request lines go out the same way, one JSON object per line with the stream `request`. Only lines of applications owned by the server's team are forwarded: an application on a server lent to another team stays out of the lender's backend.
+With [log forwarding](api.md) set up, request lines go out the same way, one JSON object per line with the stream `request`. Lines go to the backend of the team that owns the application: an application on a server lent by another team is forwarded to the borrower's backend, never to the lender's.
 
 ## Which servers
 

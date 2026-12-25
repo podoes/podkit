@@ -172,6 +172,12 @@ run = ["bin/podkit-e2e", "scenario", "pitr.restore.garage"]
 timeout_secs = 1800
 
 [[scenario]]
+id = "logs.forwarding.teams"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "logs.forwarding.teams"]
+timeout_secs = 900
+
+[[scenario]]
 id = "apps.requests.live"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "apps.requests.live"]
@@ -694,8 +700,8 @@ scenarios = ["smoke.notifications"]
 id = "logs"
 title = "Read and search application logs"
 doc = "docs/api.md"
-paths = ["crates/core/src/logs.rs", "crates/core/src/log_search/**", "crates/ui/src/pages/logs/**"]
-scenarios = ["smoke.logs"]
+paths = ["crates/core/src/logs.rs", "crates/core/src/log_search/**", "agent/src/logstore/**", "crates/ui/src/pages/logs/**"]
+scenarios = ["smoke.logs", "logs.forwarding.teams"]
 
 [[feature]]
 id = "request_log"

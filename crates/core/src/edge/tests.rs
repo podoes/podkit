@@ -70,7 +70,7 @@ impl World {
 		sqlx::query(
 			"INSERT INTO servers (id, team_id, name, hostname, ssh_user, ssh_key_id, podman_socket_path,
 				is_local, status, agent_version, health, health_since, last_seen_at)
-			VALUES ($1, $2, $3, '203.0.113.7', 'root', $4, '/run/podman.sock', FALSE, 'active',
+			VALUES ($1, $2, $3, CASE WHEN $3::TEXT = 'backend' THEN '203.0.113.7' ELSE $3 || '.test' END, 'root', $4, '/run/podman.sock', FALSE, 'active',
 				'0.0.9', 'healthy', NOW(), NOW())",
 		)
 		.bind(id)
@@ -479,4 +479,36 @@ async fn edge_after_a_failover_the_edge_routes_to_the_new_server(db: PgPool) {
 	let sent = tables.lock().unwrap().last().cloned().unwrap();
 	assert_eq!(sent["routes"][0]["backend"], "10.0.0.8:8480");
 	assert_eq!(sent["routes"].as_array().unwrap().len(), 1);
+}
+
+/// The proxy of a host replaces its whole table, so the table is the same whichever of the
+/// host's rows is asked for.
+#[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
+async fn an_edge_host_with_two_rows_routes_the_applications_of_both(db: PgPool) {
+	let w = World::new(db).await;
+	w.give_address(w.backend, "10.0.0.5").await;
+	let twin = w.server("edge-twin").await;
+	sqlx::query(
+		"UPDATE servers SET hostname = (SELECT hostname FROM servers WHERE id = $1) WHERE id = $2",
+	)
+	.bind(w.edge)
+	.bind(twin)
+	.execute(&w.state.db)
+	.await
+	.unwrap();
+	let app = w.create_app("shop", w.backend).await;
+	w.add_domain(app, "shop.example.com").await;
+	sqlx::query("UPDATE applications SET edge_server_id = $2 WHERE id = $1")
+		.bind(app)
+		.bind(twin)
+		.execute(&w.state.db)
+		.await
+		.unwrap();
+	let edge = crate::servers::find(&w.state.db, ServerId(w.edge))
+		.await
+		.unwrap()
+		.unwrap();
+	let table = super::table(&w.state, &edge).await.unwrap();
+	let routed: Vec<String> = table.routes.iter().map(|r| r.service.clone()).collect();
+	assert_eq!(routed, [format!("app-{app}")]);
 }
