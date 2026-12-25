@@ -26,6 +26,7 @@ pub const DEFAULT_LIMIT: usize = 8;
 
 /// One Hugging Face repo that has GGUF files.
 #[derive(Debug, Serialize, PartialEq)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Hit {
 	/// `owner/name`.
 	pub repo: String,
@@ -42,6 +43,7 @@ pub struct Hit {
 
 /// One quantization of a repo.
 #[derive(Debug, Serialize, PartialEq)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Variant {
 	/// Quantization label, like `Q4_K_M` or `UD-Q4_K_XL`.
 	pub quant: String,

@@ -2,6 +2,7 @@
 //! and the images and volumes nothing uses. Who may see any of it is
 //! [`podkit_core::servers::host`]'s to say.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
@@ -581,8 +582,8 @@ fn reclaimable_section(ctx: &TeamCtx, server: ServerId, found: &Reclaimable) -> 
 	.to_string();
 	let summary = format!(
 		"{} and {}, up to {}",
-		count(images.len(), "image"),
-		count(volumes.len(), "volume"),
+		fmt::counted(images.len(), "image"),
+		fmt::counted(volumes.len(), "volume"),
 		size(total)
 	);
 	let post = format!("@post('{}')", unused_url(ctx.team.id, server));
@@ -608,10 +609,6 @@ fn reclaimable_section(ctx: &TeamCtx, server: ServerId, found: &Reclaimable) -> 
 			}
 		}
 	}
-}
-
-fn count(n: usize, what: &str) -> String {
-	format!("{n} {what}{}", if n == 1 { "" } else { "s" })
 }
 
 async fn unused(
@@ -646,7 +643,7 @@ fn pruned_note(pruned: &Pruned) -> Markup {
 	html! {
 		div id=(UNUSED_ID) class="ui-stack" {
 			p role="status" {
-				"Removed " (count(pruned.images.len(), "image")) " and " (count(pruned.volumes.len(), "volume")) "."
+				"Removed " (fmt::counted(pruned.images.len(), "image")) " and " (fmt::counted(pruned.volumes.len(), "volume")) "."
 				@if !pruned.skipped.is_empty() {
 					" Left in place, in use again or gone: " (pruned.skipped.join(", ")) "."
 				}

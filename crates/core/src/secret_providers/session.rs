@@ -81,10 +81,9 @@ impl Session {
 		if wanted.is_empty() {
 			return Ok(values);
 		}
-		let team: TeamId = sqlx::query_scalar("SELECT team_id FROM projects WHERE id = $1")
-			.bind(project)
-			.fetch_one(&s.db)
-			.await?;
+		let team = crate::projects::team_of(&s.db, project)
+			.await?
+			.ok_or(sqlx::Error::RowNotFound)?;
 		let mut clients: HashMap<SecretProviderId, Client> = HashMap::new();
 		for (owner, reference) in wanted {
 			let Some(path) = reference.field else {

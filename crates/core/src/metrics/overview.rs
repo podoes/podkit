@@ -114,17 +114,10 @@ pub async fn load(db: &PgPool, team: i64, kinds: &[Kind]) -> Result<Vec<Busy>, s
 	let kinds: Vec<&str> = kinds.iter().map(|k| k.as_str()).collect();
 	sqlx::query_as::<_, Busy>(
 		"WITH res AS (
-			SELECT 'application'::varchar AS kind, a.id, a.project_id, a.name
-				FROM applications a JOIN projects p ON p.id = a.project_id WHERE p.team_id = $1
-			UNION ALL
-			SELECT 'database', d.id, d.project_id, d.name
-				FROM databases d JOIN projects p ON p.id = d.project_id WHERE p.team_id = $1
-			UNION ALL
-			SELECT 'model', m.id, m.project_id, m.name
-				FROM models m JOIN projects p ON p.id = m.project_id WHERE p.team_id = $1
-			UNION ALL
-			SELECT 'stack', s.id, s.project_id, s.name
-				FROM stacks s JOIN projects p ON p.id = s.project_id WHERE p.team_id = $1
+			SELECT r.kind, r.id, r.project_id, r.name FROM project_resources r
+				JOIN projects p ON p.id = r.project_id
+				WHERE p.team_id = $1
+					AND r.kind IN ('application', 'database', 'model', 'stack', 'bucket')
 		)
 		SELECT res.kind, res.id, res.project_id, res.name,
 			m.cpu, m.mem, x.req_rate, x.r5xx_rate, COALESCE(e.n, 0) AS restarts

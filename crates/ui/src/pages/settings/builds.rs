@@ -10,6 +10,7 @@
 //! The service authorizes: reading needs `read server`, saving and pruning `update server`.
 //! Someone who may not update sees the same facts as text.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -24,7 +25,6 @@ use crate::components::{
 	card_heading, empty_state, save_bar, save_bar_saved,
 };
 use crate::extract::TeamCtx;
-use crate::pages::apps::chrome::bytes;
 use crate::sse::{self, js_string};
 use crate::{error, shell};
 use podkit_core::auth::permission::{Action, Resource};
@@ -125,7 +125,7 @@ fn cache_cell(row: &ServerRow) -> Markup {
 	html! {
 		span id={ "build-cache-" (row.server.id) } {
 			@match &row.cache {
-				Some(cache) => { (bytes(i64::try_from(cache.bytes).unwrap_or(i64::MAX))) " in " (cache.layers) " unused layers" }
+				Some(cache) => { (fmt::decimal_size(i64::try_from(cache.bytes).unwrap_or(i64::MAX))) " in " (cache.layers) " unused layers" }
 				None => { "not reachable" }
 			}
 		}
@@ -334,14 +334,14 @@ async fn run_prune(
 		Ok(pruned) => {
 			let cell = html! {
 				span id={ "build-cache-" (server) } {
-					(bytes(i64::try_from(pruned.remaining_bytes).unwrap_or(i64::MAX)))
+					(fmt::decimal_size(i64::try_from(pruned.remaining_bytes).unwrap_or(i64::MAX)))
 				}
 			};
 			let said = format!(
 				"Removed {} layer{}, freed {}.",
 				pruned.removed,
 				if pruned.removed == 1 { "" } else { "s" },
-				bytes(i64::try_from(pruned.freed_bytes).unwrap_or(i64::MAX)),
+				fmt::decimal_size(i64::try_from(pruned.freed_bytes).unwrap_or(i64::MAX)),
 			);
 			sse::patch(&cell).and(sse::toast(&said)).into_response()
 		}

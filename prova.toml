@@ -25,6 +25,23 @@ unmapped = [
 	"crates/core/src/sec_regression.rs",
 	"crates/core/src/validate.rs",
 	"crates/proto/src/lib.rs",
+	"crates/proto/src/names.rs",
+	"crates/proto/src/backup.rs",
+	"crates/proto/src/build.rs",
+	"crates/proto/src/database.rs",
+	"crates/proto/src/deploy.rs",
+	"crates/proto/src/dns_tests.rs",
+	"crates/proto/src/events.rs",
+	"crates/proto/src/gateway.rs",
+	"crates/proto/src/health.rs",
+	"crates/proto/src/ingress.rs",
+	"crates/proto/src/jobs.rs",
+	"crates/proto/src/logs.rs",
+	"crates/proto/src/networks.rs",
+	"crates/proto/src/scan.rs",
+	"crates/proto/src/stats.rs",
+	"crates/proto/src/terminal.rs",
+	"crates/proto/src/unknown_from_a_newer_agent.rs",
 	"e2e/src/**",
 ]
 
@@ -391,6 +408,15 @@ title = "Create scoped API tokens and use them from the API and the CLI"
 doc = "docs/api.md"
 paths = ["crates/core/src/auth/tokens/**", "cli/src/**", "crates/crypto/src/token.rs", "crates/ui/src/pages/settings/tokens.rs"]
 scenarios = ["smoke.tokens"]
+
+[[feature]]
+id = "api.openapi"
+title = "Describe the API in OpenAPI and generate a TypeScript client from it"
+doc = "docs/api.md"
+paths = ["crates/core/src/openapi/**"]
+unproven = [
+	{ what = "the description served by an installed podkit, and the generated client against it, in the lab", issue = 598, blocks_release = false },
+]
 
 [[feature]]
 id = "audit.log"

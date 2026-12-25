@@ -13,17 +13,19 @@ use super::service::{self, SettingsInput, View};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{ApplicationId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(show).put(update))
-		.route("/check", post(check))
+		.route("/", get(api!(show)).put(api!(update)))
+		.route("/check", post(api!(check)))
 }
 
 type Params = Path<(TeamId, ProjectId, ApplicationId)>;
 
 #[derive(Deserialize, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct WindowBody {
 	/// `HH:MM`.
 	start: String,
@@ -33,6 +35,8 @@ struct WindowBody {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "AutoUpdateUpdateRequest"))]
 struct UpdateRequest {
 	enabled: bool,
 	/// `hourly`, `6h` or `daily`.
@@ -44,6 +48,7 @@ struct UpdateRequest {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct AutoUpdateResponse {
 	enabled: bool,
 	interval: &'static str,

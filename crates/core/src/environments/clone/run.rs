@@ -30,7 +30,7 @@ use crate::error::AppResult;
 use crate::ids::{
 	ApplicationId, BackupTargetId, CloneId, CronTaskId, DatabaseId, ModelId, StackId, UserId,
 };
-use crate::jobs::{self, Job, JobFailure, JobKind, JobStatus};
+use crate::jobs::{self, Job, JobFailure, JobKind, JobStatus, LockKey};
 use crate::logs::JobLog;
 use crate::models::{self, Model};
 use crate::stacks::{self, Stack, translate};
@@ -381,7 +381,7 @@ async fn restore_loan(
 			JobKind::Restore,
 			clone.server_id,
 			loan,
-			format!("db:{}", clone.id),
+			LockKey::Database(clone.id),
 		)
 		.await
 		{

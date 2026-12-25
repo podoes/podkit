@@ -13,18 +13,21 @@ use crate::auth::AuthUser;
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{TeamId, UserId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
-	Router::new().route("/", get(status).put(set).delete(remove))
+	Router::new().route("/", get(api!(status)).put(api!(set)).delete(api!(remove)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct SetTokenRequest {
 	token: String,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct TokenStatus {
 	configured: bool,
 }

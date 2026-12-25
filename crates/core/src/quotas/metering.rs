@@ -65,18 +65,11 @@ fn hour_floor(at: OffsetDateTime) -> OffsetDateTime {
 
 const SQL: &str = "
 WITH res AS (
-	SELECT 'application'::text AS kind, a.id AS rid, p.team_id,
+	SELECT r.kind, r.id AS rid, p.team_id,
 		COALESCE((s.hardware #>> '{cpu,threads}')::int, 1) AS threads
-		FROM applications a JOIN projects p ON p.id = a.project_id JOIN servers s ON s.id = a.server_id
-	UNION ALL
-	SELECT 'database', d.id, p.team_id, COALESCE((s.hardware #>> '{cpu,threads}')::int, 1)
-		FROM databases d JOIN projects p ON p.id = d.project_id JOIN servers s ON s.id = d.server_id
-	UNION ALL
-	SELECT 'model', m.id, p.team_id, COALESCE((s.hardware #>> '{cpu,threads}')::int, 1)
-		FROM models m JOIN projects p ON p.id = m.project_id JOIN servers s ON s.id = m.server_id
-	UNION ALL
-	SELECT 'stack', st.id, p.team_id, COALESCE((s.hardware #>> '{cpu,threads}')::int, 1)
-		FROM stacks st JOIN projects p ON p.id = st.project_id JOIN servers s ON s.id = st.server_id
+		FROM project_resources r JOIN projects p ON p.id = r.project_id
+		JOIN servers s ON s.id = r.server_id
+		WHERE r.kind IN ('application', 'database', 'model', 'stack', 'bucket')
 ),
 cpu_slots AS (
 	SELECT r.team_id, r.threads,

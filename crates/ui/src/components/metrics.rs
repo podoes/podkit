@@ -292,3 +292,24 @@ mod tests {
 		assert_eq!(range_phrase(Range::Week), "last 7 days");
 	}
 }
+
+/// The `?range=` of a monitoring page and of its refresh.
+#[derive(serde::Deserialize)]
+pub struct RangeQuery {
+	pub range: Option<String>,
+}
+
+impl RangeQuery {
+	/// An unknown or missing range is the default one, not an error: the link may be old.
+	pub fn range(&self) -> Range {
+		self.range
+			.as_deref()
+			.and_then(Range::parse)
+			.unwrap_or(Range::Hour)
+	}
+}
+
+/// The moment the charts are drawn up to.
+pub fn now() -> i64 {
+	time::OffsetDateTime::now_utc().unix_timestamp()
+}

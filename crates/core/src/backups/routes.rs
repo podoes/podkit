@@ -13,16 +13,19 @@ use super::{Backup, BackupStatus};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{BackupId, BackupTargetId, DatabaseId, ProjectId, TeamId, UserId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{backup_id}", delete(remove))
-		.route("/{backup_id}/restore", post(restore))
+		.route("/", post(api!(create => .status(202))).get(api!(list)))
+		.route("/{backup_id}", delete(api!(remove)))
+		.route("/{backup_id}/restore", post(api!(restore => .status(202))))
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "BackupsBackupResponse"))]
 pub struct BackupResponse {
 	pub id: BackupId,
 	pub database_id: DatabaseId,
@@ -56,11 +59,14 @@ impl From<&Backup> for BackupResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DeleteBackupResponse {
 	id: BackupId,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "BackupsListParams"))]
 struct ListParams {
 	limit: Option<i64>,
 	before: Option<BackupId>,

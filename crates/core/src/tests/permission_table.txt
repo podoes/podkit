@@ -74,6 +74,7 @@ GET /api/v1/instance/users 404 404 404 403 403
 GET /api/v1/instance/users/{user_id} 404 404 404 403 403
 GET /api/v1/instance/volume-sources 400 404 404 403 403
 GET /api/v1/me 400 200 200 200 200
+GET /api/v1/openapi.json 200 200 200 200 200
 GET /api/v1/permissions 400 200 200 200 403
 GET /api/v1/teams 400 200 200 200 200
 GET /api/v1/teams/{team_id}/api-tokens 400 404 200 403 403

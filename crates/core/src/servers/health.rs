@@ -28,7 +28,9 @@ pub const MAX_GRACE_S: i32 = 1800;
 
 /// Where a server is, as far as the control plane can tell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "openapi", schemars(rename = "ServersHealthState"))]
 pub enum State {
 	/// Answered the last check.
 	Healthy,

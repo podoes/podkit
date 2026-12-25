@@ -17,19 +17,26 @@ use crate::error::AppResult;
 use crate::ids::{
 	ApplicationId, CronRunId, CronTaskId, EnvironmentId, ProjectId, ServerId, TeamId,
 };
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/preview", get(preview))
-		.route("/{task_id}", get(show).patch(update).delete(remove))
-		.route("/{task_id}/run", post(run_now))
-		.route("/{task_id}/pause", post(pause))
-		.route("/{task_id}/resume", post(resume))
-		.route("/{task_id}/runs", get(list_runs))
-		.route("/{task_id}/runs/{run_id}", get(show_run))
-		.route("/{task_id}/runs/{run_id}/cancel", post(cancel))
+		.route("/", post(api!(create => .status(201))).get(api!(list)))
+		.route("/preview", get(api!(preview)))
+		.route(
+			"/{task_id}",
+			get(api!(show)).patch(api!(update)).delete(api!(remove)),
+		)
+		.route("/{task_id}/run", post(api!(run_now => .status(202))))
+		.route("/{task_id}/pause", post(api!(pause)))
+		.route("/{task_id}/resume", post(api!(resume)))
+		.route("/{task_id}/runs", get(api!(list_runs)))
+		.route("/{task_id}/runs/{run_id}", get(api!(show_run)))
+		.route(
+			"/{task_id}/runs/{run_id}/cancel",
+			post(api!(cancel => .status(202))),
+		)
 }
 
 fn time_text(t: OffsetDateTime) -> String {
@@ -37,6 +44,7 @@ fn time_text(t: OffsetDateTime) -> String {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct TaskResponse {
 	id: CronTaskId,
 	environment_id: EnvironmentId,
@@ -94,6 +102,7 @@ impl From<&TaskView> for TaskResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct RunResponse {
 	id: CronRunId,
 	task_id: CronTaskId,
@@ -127,6 +136,8 @@ impl From<&CronRun> for RunResponse {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "CronCreateRequest"))]
 pub struct CreateRequest {
 	environment_id: EnvironmentId,
 	name: String,
@@ -203,6 +214,8 @@ async fn create(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "CronListParams"))]
 struct ListParams {
 	environment_id: Option<EnvironmentId>,
 	application_id: Option<ApplicationId>,
@@ -228,6 +241,7 @@ async fn list(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct PreviewParams {
 	schedule: String,
 	#[serde(default = "utc")]
@@ -235,6 +249,7 @@ struct PreviewParams {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct PreviewResponse {
 	runs: Vec<String>,
 	error: Option<String>,
@@ -271,6 +286,8 @@ async fn show(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "CronUpdateRequest"))]
 struct UpdateRequest {
 	name: Option<String>,
 	/// Empty removes it.
@@ -318,6 +335,7 @@ async fn update(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct Deleted {
 	id: CronTaskId,
 }
@@ -361,6 +379,7 @@ async fn resume(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RunsParams {
 	limit: Option<i64>,
 	before: Option<CronRunId>,

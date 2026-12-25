@@ -12,25 +12,28 @@
 //! or compose name is typed; the dialog only asks for it. S3 secrets never get here:
 //! the page names a destination and nothing else about it.
 
+use crate::act;
+use crate::error::Fail;
+use crate::fmt;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::State;
-use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::components::{
-	BUTTON, BUTTON_DANGER, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size,
-	Status as Shape, Variant, button_class, card, card_content, card_section, dialog,
-	dropdown_menu, empty_state, icon, table,
+	BUTTON, Confirm, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size, Status as Shape,
+	Variant, button_class, card, card_content, card_section, closer, dialog, dropdown_menu,
+	empty_state, icon, signal_error, table,
 };
-use crate::error;
 use crate::extract::TeamCtx;
 use crate::pages::apps::chrome;
-use crate::pages::databases::{schedule_hint, when};
-use crate::sse::{self, js_string};
+use crate::pages::databases::schedule_hint;
+use crate::sse;
 use crate::status::{Status, poll as poll_when};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::backups::BackupStatus;
@@ -112,22 +115,6 @@ pub fn signals() -> Value {
 	})
 }
 
-/// `1.5 MB`: binary multiples, one decimal above a kilobyte.
-#[allow(clippy::cast_precision_loss)]
-fn human_size(bytes: i64) -> String {
-	const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
-	if bytes < 1024 {
-		return format!("{} B", bytes.max(0));
-	}
-	let mut value = bytes as f64 / 1024.0;
-	let mut unit = 0;
-	while value >= 1024.0 && unit < UNITS.len() - 1 {
-		value /= 1024.0;
-		unit += 1;
-	}
-	format!("{value:.1} {}", UNITS[unit])
-}
-
 /// The id of a volume in a url and in the section's element id: an application's volume
 /// id, or a stack volume's compose name.
 fn ident(v: &View) -> String {
@@ -176,14 +163,6 @@ const fn consistency_word(c: Consistency) -> &'static str {
 	}
 }
 
-fn trigger(entry: &Entry) -> String {
-	match (&entry.triggered_by, entry.backup.triggered_by) {
-		(Some(name), _) => format!("manual \u{b7} {name}"),
-		(None, Some(_)) => "manual \u{b7} a removed user".to_owned(),
-		(None, None) => "scheduled".to_owned(),
-	}
-}
-
 // --- the section --------------------------------------------------------------------------
 
 fn history_actions(ctx: &TeamCtx, url: &str, v: &View, entry: &Entry) -> Markup {
@@ -192,18 +171,20 @@ fn history_actions(ctx: &TeamCtx, url: &str, v: &View, entry: &Entry) -> Markup 
 		&& backup.status == BackupStatus::Succeeded
 		&& backup.target_id.is_some();
 	let can_remove = ctx.perms.can(Action::Delete, Resource::Backup) && !backup.status.in_flight();
-	let label = when(backup.created_at);
-	let open = |dialog: &str, extra: &str| {
-		format!(
-			"$vb_url = {}; $vb_backup = '{}'; $vb_label = {}; $vb_when = {}; $vb_confirm = ''; $vb_mode = 'same'; $vb_new = ''; $_vb_error = ''; {extra}el.commandForElement || document.getElementById('{dialog}').showModal()",
-			js_string(url),
-			backup.id.0,
-			js_string(&v.subject.label),
-			js_string(&label),
-		)
+	let label = fmt::utc(backup.created_at);
+	let open = |dialog: &str| {
+		act::set("vb_url", url)
+			.set("vb_backup", &backup.id.0.to_string())
+			.set("vb_label", &v.subject.label)
+			.set("vb_when", &label)
+			.set("vb_confirm", "")
+			.set("vb_mode", "same")
+			.set("vb_new", "")
+			.set("_vb_error", "")
+			.open(dialog)
 	};
-	let restore = open("vb-restore-dialog", "");
-	let delete = open("vb-delete-dialog", "");
+	let restore = open("vb-restore-dialog");
+	let delete = open("vb-delete-dialog");
 	html! {
 		@if can_restore || can_remove {
 			(dropdown_menu(
@@ -248,7 +229,7 @@ fn size_cell(entry: &Entry) -> Markup {
 	let backup = &entry.backup;
 	html! {
 		div class="ui-stat-cell" {
-			span class="whitespace-nowrap" { (backup.size_bytes.map_or_else(|| "\u{2014}".to_owned(), human_size)) }
+			span class="whitespace-nowrap" { (backup.size_bytes.map_or_else(|| "\u{2014}".to_owned(), fmt::binary_size)) }
 			@if let (Some(entries), Some(sha)) = (backup.entries, &backup.sha256) {
 				span class="ui-hint" title=(sha) { (entries) " items \u{b7} sha256 " code { (sha.get(..12).unwrap_or(sha)) } }
 			}
@@ -263,7 +244,7 @@ fn restore_line(r: &Restore) -> Markup {
 	};
 	html! {
 		li {
-			(r.status.label()) " " (how) " \u{b7} " (when(r.created_at))
+			(r.status.label()) " " (how) " \u{b7} " (fmt::utc(r.created_at))
 			@if let Some(error) = &r.error {
 				" \u{b7} " span class="text-destructive" { (error) }
 			}
@@ -283,17 +264,18 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 	let keep = policy.map_or(podkit_core::volume_backups::DEFAULT_KEEP, |p| p.keep);
 	let schedule = policy.and_then(|p| p.schedule.as_deref());
 
-	let start = format!("@post({})", js_string(url));
-	let settings = format!(
-		"$vb_url = {}; $vb_target = '{}'; $vb_schedule = {}; $vb_keep = '{keep}'; $vb_consistency = '{}'; $_vb_error = ''; @post({}); el.commandForElement || document.getElementById('vb-settings-dialog').showModal()",
-		js_string(url),
-		policy
-			.and_then(|p| p.target_id)
-			.map_or(String::new(), |t| t.0.to_string()),
-		js_string(schedule.unwrap_or("")),
-		consistency.as_str(),
-		js_string(&format!("{url}/schedule")),
-	);
+	let start = act::post(url);
+	let target = policy
+		.and_then(|p| p.target_id)
+		.map_or(String::new(), |t| t.0.to_string());
+	let settings = act::set("vb_url", url)
+		.set("vb_target", &target)
+		.set("vb_schedule", schedule.unwrap_or(""))
+		.set("vb_keep", &keep.to_string())
+		.set("vb_consistency", consistency.as_str())
+		.set("_vb_error", "")
+		.then(&act::post(&format!("{url}/schedule")))
+		.open("vb-settings-dialog");
 	let action = html! {
 		div class="flex flex-wrap items-center gap-2" {
 			@if can_start {
@@ -315,8 +297,8 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 		.iter()
 		.map(|entry| {
 			vec![
-				html! { span class="whitespace-nowrap" { (when(entry.backup.created_at)) } },
-				html! { (trigger(entry)) },
+				html! { span class="whitespace-nowrap" { (fmt::utc(entry.backup.created_at)) } },
+				html! { (fmt::trigger(entry.triggered_by.as_deref(), entry.backup.triggered_by.is_some())) },
 				size_cell(entry),
 				status_cell(entry),
 				history_actions(ctx, url, v, entry),
@@ -338,7 +320,7 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 							dt { "Schedule (cron, UTC)" }
 							dd {
 								@if let Some(schedule) = schedule { code { (schedule) } } @else { "None" }
-								@if let Some(next) = v.next_runs.first() { " \u{b7} next " (when(*next)) }
+								@if let Some(next) = v.next_runs.first() { " \u{b7} next " (fmt::utc(*next)) }
 							}
 						}
 						div {
@@ -370,24 +352,8 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 
 // --- the dialogs --------------------------------------------------------------------------
 
-/// A hidden element that closes the dialog around it when the server sets `_vb_close` to
-/// the dialog's id.
-fn closer(id: &str) -> Markup {
-	let effect = format!(
-		"if ($_vb_close === {}) {{ el.closest('dialog').close(); $_vb_close = '' }}",
-		js_string(id)
-	);
-	html! { span hidden "data-effect"=(effect) {} }
-}
-
-fn dialog_error() -> Markup {
-	html! {
-		p class="text-sm text-destructive" role="alert" "data-show"="$_vb_error" "data-text"="$_vb_error" style="display: none" {}
-	}
-}
-
-fn preset(label: &str, cron: &str, preview: &str) -> Markup {
-	let click = format!("$vb_schedule = {}; {preview}", js_string(cron));
+fn preset(label: &str, cron: &str, preview: &act::Js) -> Markup {
+	let click = act::set("vb_schedule", cron).then(preview);
 	html! { button type="button" class="ui-chip" "data-on:click"=(click) { (label) } }
 }
 
@@ -396,14 +362,14 @@ fn settings_dialog(
 	destinations: &[(BackupTargetId, String)],
 	can_add: bool,
 ) -> Markup {
-	let save = "evt.preventDefault(); @post($vb_url + '/settings')";
-	let preview = "@post($vb_url + '/schedule')";
+	let save = act::on_submit(&act::post_at("vb_url", "settings"));
+	let preview = act::post_at("vb_url", "schedule");
 	dialog(
 		"vb-settings-dialog",
 		"Volume backups",
 		Some("Where this volume is backed up, when, and how many copies are kept."),
 		&html! {
-			(closer("vb-settings-dialog"))
+			(closer("_vb_close", "vb-settings-dialog"))
 			form id="vb-settings-form" class="flex flex-col gap-4" "data-on:submit"=(save) {
 				label class=(LABEL) {
 					"Destination"
@@ -425,9 +391,9 @@ fn settings_dialog(
 					(schedule_hint(None))
 				}
 				div class="ui-chips" role="group" aria-label="Schedule presets" {
-					(preset("Every hour", "0 * * * *", preview))
-					(preset("Daily at 03:00", "0 3 * * *", preview))
-					(preset("Weekly, Sunday 03:00", "0 3 * * 0", preview))
+					(preset("Every hour", "0 * * * *", &preview))
+					(preset("Daily at 03:00", "0 3 * * *", &preview))
+					(preset("Weekly, Sunday 03:00", "0 3 * * 0", &preview))
 				}
 				label class=(LABEL) {
 					"Backups to keep"
@@ -444,7 +410,7 @@ fn settings_dialog(
 						"Live reads the files as they are, so something that writes while it is read can end up inconsistent in the copy; the backup says when that may have happened. Stopping takes a short downtime for a consistent copy."
 					}
 				}
-				(dialog_error())
+				(signal_error("_vb_error"))
 			}
 		},
 		&html! {
@@ -455,72 +421,60 @@ fn settings_dialog(
 }
 
 fn restore_dialog(kind: Kind) -> Markup {
-	let action = "@post($vb_url + '/' + $vb_backup + '/restore')";
+	let action = act::post_row_at("vb_url", "vb_backup", "restore");
 	// The button stays off until the path or name matches; the service checks it again.
-	let off = "$_vb_restoring || $vb_confirm !== $vb_label || ($vb_mode === 'new' && $vb_new.trim() === '')";
-	dialog(
-		"vb-restore-dialog",
-		"Restore this backup?",
-		None,
-		&html! {
-			(closer("vb-restore-dialog"))
-			div class="flex flex-col gap-3" {
-				p {
-					"Restoring the backup from " strong "data-text"="$vb_when" {} " writes its files back."
-				}
-				label class=(LABEL) {
-					"Restore"
-					select class=(SELECT) "data-bind:vb_mode" {
-						button { selectedcontent {} }
-						option value="same" { "Into this volume, replacing its files" }
-						option value="new" { "Into a new volume, leaving this one alone" }
-					}
-				}
-				p class="font-medium text-destructive" "data-show"="$vb_mode === 'same'" {
-					"Everything in this volume now is deleted first. " (kind.owner()) " is stopped while the files are written and started again after."
-				}
-				label class=(LABEL) "data-show"="$vb_mode === 'new'" style="display: none" {
-					(kind.new_volume_label())
-					input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
-						placeholder=(kind.new_volume_hint()) "data-bind:vb_new";
-				}
-				p {
-					"Type " strong class="break-all" "data-text"="$vb_label" {} " to confirm."
-				}
-				input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
-					aria-label="Volume name" "data-bind:vb_confirm";
-				(dialog_error())
+	let off =
+		act::fixed("$vb_confirm !== $vb_label || ($vb_mode === 'new' && $vb_new.trim() === '')");
+	Confirm::new("vb-restore-dialog", "Restore this backup?", "Restore", action)
+		.closes_on("_vb_close")
+		.stacked()
+		.body(html! {
+			p {
+				"Restoring the backup from " strong "data-text"="$vb_when" {} " writes its files back."
 			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Cancel" }
+			label class=(LABEL) {
+				"Restore"
+				select class=(SELECT) "data-bind:vb_mode" {
+					button { selectedcontent {} }
+					option value="same" { "Into this volume, replacing its files" }
+					option value="new" { "Into a new volume, leaving this one alone" }
+				}
 			}
-			button type="button" class=(BUTTON_DANGER) "data-on:click"=(action) "data-indicator:_vb_restoring"
-				"data-attr:disabled"=(off) disabled { "Restore" }
-		},
-	)
+			p class="font-medium text-destructive" "data-show"="$vb_mode === 'same'" {
+				"Everything in this volume now is deleted first. " (kind.owner()) " is stopped while the files are written and started again after."
+			}
+			label class=(LABEL) "data-show"="$vb_mode === 'new'" style="display: none" {
+				(kind.new_volume_label())
+				input class={ (INPUT) " font-mono" } type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
+					placeholder=(kind.new_volume_hint()) "data-bind:vb_new";
+			}
+			p {
+				"Type " strong class="break-all" "data-text"="$vb_label" {} " to confirm."
+			}
+			input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
+				aria-label="Volume name" "data-bind:vb_confirm";
+		})
+		.error("_vb_error")
+		.keep("Cancel")
+		.quiet()
+		.busy("_vb_restoring")
+		.disabled_when(off)
+		.render()
 }
 
 fn delete_dialog() -> Markup {
-	let action = "@post($vb_url + '/' + $vb_backup + '/delete')";
-	dialog(
+	Confirm::new(
 		"vb-delete-dialog",
 		"Delete this backup?",
-		Some("Its file is removed from the destination. This can't be undone."),
-		&html! {
-			(closer("vb-delete-dialog"))
-			p { "The backup from " strong "data-text"="$vb_when" {} "." }
-			(dialog_error())
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_vb_deleting" "data-attr:disabled"="$_vb_deleting" { "Delete backup" }
-		},
+		"Delete backup",
+		act::post_row_at("vb_url", "vb_backup", "delete"),
 	)
+	.description("Its file is removed from the destination. This can't be undone.")
+	.closes_on("_vb_close")
+	.body(html! { p { "The backup from " strong "data-text"="$vb_when" {} "." } })
+	.error("_vb_error")
+	.busy("_vb_deleting")
+	.render()
 }
 
 /// Every volume's card and the three dialogs, for a Volumes tab. `volumes_base` is the
@@ -542,7 +496,7 @@ pub fn panel(
 	let can_configure = ctx.perms.can(Action::Update, Resource::Backup);
 	html! {
 		div class="flex flex-col gap-6" data-signals=(signals().to_string()) {
-			p class="text-sm text-destructive" role="alert" "data-show"="$_vb_note" "data-text"="$_vb_note" style="display: none" {}
+			(signal_error("_vb_note"))
 			@for v in views { (section(ctx, &volume_url(volumes_base, v), v)) }
 			@if can_configure { (settings_dialog(ctx.team.id, destinations, ctx.perms.can(Action::Create, Resource::Backup))) }
 			@if can_restore { (restore_dialog(kind)) }
@@ -562,30 +516,21 @@ async fn refreshed(
 	Ok(section(ctx, &route_url(ctx, route), &view))
 }
 
-/// A failure of an action on the page, said above the cards.
-fn note(e: &podkit_core::error::ServerError) -> Response {
-	sse::signals(&json!({ "_vb_note": error::message(e) })).into_response()
-}
-
-async fn back_up(State(s): State<AppState>, ctx: TeamCtx, route: VolRoute) -> Response {
-	let result = async {
+async fn back_up(State(s): State<AppState>, ctx: TeamCtx, route: VolRoute) -> Result<Events, Fail> {
+	let card = async {
 		service::create(&s, ctx.user.id, ctx.team.id, route.project, &route.vol).await?;
 		refreshed(&s, &ctx, &route).await
 	}
-	.await;
-	match result {
-		Ok(card) => sse::patch(&card)
-			.and(sse::signals(&json!({ "_vb_note": "" })))
-			.into_response(),
-		Err(e) => note(&e),
-	}
+	.await
+	.map_err(Fail::signal("_vb_note"))?;
+	Ok(sse::patch(&card).and(sse::signals(&json!({ "_vb_note": "" }))))
 }
 
-async fn poll(State(s): State<AppState>, ctx: TeamCtx, route: VolRoute) -> Response {
-	match refreshed(&s, &ctx, &route).await {
-		Ok(card) => sse::patch(&card).into_response(),
-		Err(e) => note(&e),
-	}
+async fn poll(State(s): State<AppState>, ctx: TeamCtx, route: VolRoute) -> Result<Events, Fail> {
+	let card = refreshed(&s, &ctx, &route)
+		.await
+		.map_err(Fail::signal("_vb_note"))?;
+	Ok(sse::patch(&card))
 }
 
 fn number(value: &Value) -> Option<i64> {
@@ -638,8 +583,8 @@ async fn save_settings(
 	ctx: TeamCtx,
 	route: VolRoute,
 	ReadSignals(sig): ReadSignals<SettingsSignals>,
-) -> Response {
-	let result = async {
+) -> Result<Events, Fail> {
+	let card = async {
 		let input = sig.input()?;
 		service::save_settings(
 			&s,
@@ -652,16 +597,13 @@ async fn save_settings(
 		.await?;
 		refreshed(&s, &ctx, &route).await
 	}
-	.await;
-	match result {
-		Ok(card) => sse::patch(&card)
-			.and(sse::signals(
-				&json!({ "_vb_error": "", "_vb_close": "vb-settings-dialog" }),
-			))
-			.and(sse::toast("Backup settings saved"))
-			.into_response(),
-		Err(e) => sse::signals(&json!({ "_vb_error": error::message(&e) })).into_response(),
-	}
+	.await
+	.map_err(Fail::signal("_vb_error"))?;
+	Ok(sse::patch(&card)
+		.and(sse::signals(
+			&json!({ "_vb_error": "", "_vb_close": "vb-settings-dialog" }),
+		))
+		.and(sse::toast("Backup settings saved")))
 }
 
 async fn schedule_preview(
@@ -669,12 +611,12 @@ async fn schedule_preview(
 	ctx: TeamCtx,
 	route: VolRoute,
 	ReadSignals(sig): ReadSignals<SettingsSignals>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let schedule = sig.vb_schedule.trim();
 	if schedule.is_empty() {
-		return sse::patch(&schedule_hint(None)).into_response();
+		return Ok(sse::patch(&schedule_hint(None)));
 	}
-	match service::preview_schedule(
+	let runs = service::preview_schedule(
 		&s,
 		ctx.user.id,
 		ctx.team.id,
@@ -683,10 +625,8 @@ async fn schedule_preview(
 		schedule,
 	)
 	.await
-	{
-		Ok(runs) => sse::patch(&schedule_hint(Some(&runs))).into_response(),
-		Err(e) => note(&e),
-	}
+	.map_err(Fail::signal("_vb_note"))?;
+	Ok(sse::patch(&schedule_hint(Some(&runs))))
 }
 
 #[derive(Deserialize, Default)]
@@ -706,13 +646,13 @@ async fn restore(
 	ctx: TeamCtx,
 	route: VolRoute,
 	ReadSignals(sig): ReadSignals<RestoreSignals>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let mode = if sig.vb_mode == "new" {
 		RestoreMode::New
 	} else {
 		RestoreMode::Same
 	};
-	let result = async {
+	let card = async {
 		let backup = route.backup()?;
 		service::restore(
 			&s,
@@ -730,20 +670,17 @@ async fn restore(
 		.await?;
 		refreshed(&s, &ctx, &route).await
 	}
-	.await;
-	match result {
-		Ok(card) => sse::patch(&card)
-			.and(sse::signals(&json!({
-				"_vb_error": "", "vb_confirm": "", "vb_new": "", "_vb_close": "vb-restore-dialog",
-			})))
-			.and(sse::toast("Restore queued"))
-			.into_response(),
-		Err(e) => sse::signals(&json!({ "_vb_error": error::message(&e) })).into_response(),
-	}
+	.await
+	.map_err(Fail::signal("_vb_error"))?;
+	Ok(sse::patch(&card)
+		.and(sse::signals(&json!({
+			"_vb_error": "", "vb_confirm": "", "vb_new": "", "_vb_close": "vb-restore-dialog",
+		})))
+		.and(sse::toast("Restore queued")))
 }
 
-async fn remove(State(s): State<AppState>, ctx: TeamCtx, route: VolRoute) -> Response {
-	let result = async {
+async fn remove(State(s): State<AppState>, ctx: TeamCtx, route: VolRoute) -> Result<Events, Fail> {
+	let card = async {
 		let backup = route.backup()?;
 		service::remove(
 			&s,
@@ -756,16 +693,13 @@ async fn remove(State(s): State<AppState>, ctx: TeamCtx, route: VolRoute) -> Res
 		.await?;
 		refreshed(&s, &ctx, &route).await
 	}
-	.await;
-	match result {
-		Ok(card) => sse::patch(&card)
-			.and(sse::signals(
-				&json!({ "_vb_error": "", "_vb_close": "vb-delete-dialog" }),
-			))
-			.and(sse::toast("Backup deleted"))
-			.into_response(),
-		Err(e) => sse::signals(&json!({ "_vb_error": error::message(&e) })).into_response(),
-	}
+	.await
+	.map_err(Fail::signal("_vb_error"))?;
+	Ok(sse::patch(&card)
+		.and(sse::signals(
+			&json!({ "_vb_error": "", "_vb_close": "vb-delete-dialog" }),
+		))
+		.and(sse::toast("Backup deleted")))
 }
 
 /// What the Volumes tab of an application or stack needs to draw its backup cards.

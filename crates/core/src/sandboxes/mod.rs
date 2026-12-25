@@ -47,8 +47,10 @@ pub const MAX_LIFETIME_S: i32 = 24 * 60 * 60;
 pub const DEFAULT_EXEC_TIMEOUT_S: u32 = 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "openapi", schemars(rename = "SandboxesStatus"))]
 pub enum Status {
 	Creating,
 	Running,
@@ -78,6 +80,7 @@ impl Status {
 
 /// Where files go beside the image's own filesystem.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Workspace {
 	/// Nothing: files go to the container and are gone with it.
@@ -129,6 +132,7 @@ pub(crate) async fn instance_id(db: &PgPool) -> Result<String, sqlx::Error> {
 
 /// A credential a sandbox uses without reading it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Injected {
 	/// The variable that holds the placeholder in the sandbox.
 	pub variable: String,
@@ -139,6 +143,7 @@ pub struct Injected {
 
 /// Row of `sandboxes`, without its secrets.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Sandbox {
 	pub id: SandboxId,
 	pub team_id: TeamId,
@@ -157,21 +162,26 @@ pub struct Sandbox {
 	/// The allow list of an allowlist sandbox.
 	pub allow: Vec<String>,
 	/// Which variable the proxy puts into which header of which host.
+	#[cfg_attr(feature = "openapi", schemars(with = "Vec<Injected>"))]
 	pub injections: sqlx::types::Json<Vec<Injected>>,
 	pub memory_mb: i32,
 	pub cpu_millis: i32,
 	pub pids_limit: i32,
 	pub idle_s: i32,
 	pub lifetime_s: i32,
+	#[cfg_attr(feature = "openapi", schemars(with = "Workspace"))]
 	pub workspace: sqlx::types::Json<Workspace>,
 	pub variables: Vec<String>,
 	pub status: Status,
 	pub status_message: Option<String>,
 	pub removed: bool,
+	#[cfg_attr(feature = "openapi", schemars(with = "String"))]
 	#[serde(serialize_with = "rfc3339")]
 	pub created_at: OffsetDateTime,
+	#[cfg_attr(feature = "openapi", schemars(with = "String"))]
 	#[serde(serialize_with = "rfc3339")]
 	pub expires_at: OffsetDateTime,
+	#[cfg_attr(feature = "openapi", schemars(with = "String"))]
 	#[serde(serialize_with = "rfc3339")]
 	pub last_activity_at: OffsetDateTime,
 }
@@ -185,7 +195,9 @@ fn rfc3339<S: serde::Serializer>(t: &OffsetDateTime, s: S) -> Result<S::Ok, S::E
 
 /// [`SandboxNetwork`] as a column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(transparent)]
+#[cfg_attr(feature = "openapi", schemars(rename = "SandboxNetworkColumn"))]
 pub struct Network(pub SandboxNetwork);
 
 impl TryFrom<String> for Network {

@@ -11,10 +11,10 @@ use super::{
 	BaseBackup, base_key, expired, find_base, mark_base_running, mark_base_succeeded, usable_bases,
 	wal_objects, wal_prefix,
 };
-use crate::backups::{call, db_failure, failed, s3};
+use crate::backups::{call, db_failure, s3};
 use crate::databases::{self, Database};
 use crate::ids::DatabaseId;
-use crate::jobs::{Job, JobFailure};
+use crate::jobs::{Job, JobFailure, failed};
 use crate::logs::JobLog;
 use crate::state::AppState;
 

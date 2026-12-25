@@ -1,6 +1,10 @@
 //! A task's run history: the table (polled while a run is going), Run now, Cancel and the
 //! log of one run.
 
+use crate::act;
+use crate::error::Fail;
+use crate::fmt;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -15,8 +19,6 @@ use crate::components::{
 };
 use crate::extract::TeamCtx;
 use crate::live::job_log;
-use crate::pages::databases::when;
-use crate::sse::js_string;
 use crate::status::poll;
 use crate::{error, sse};
 use podkit_core::auth::SessionToken;
@@ -65,12 +67,9 @@ pub(super) fn section(
 	let rows: Vec<Vec<Markup>> = runs
 		.iter()
 		.map(|run| {
-			let cancel = format!(
-				"@post({})",
-				js_string(&format!("{base}/runs/{}/cancel", run.id.0))
-			);
+			let cancel = act::post(&format!("{base}/runs/{}/cancel", run.id.0));
 			vec![
-				html! { span class="whitespace-nowrap" { (when(run.started_at.unwrap_or(run.created_at))) } },
+				html! { span class="whitespace-nowrap" { (fmt::utc(run.started_at.unwrap_or(run.created_at))) } },
 				html! { (trigger_text(run)) },
 				html! { span class="whitespace-nowrap" { (took(run)) } },
 				html! {
@@ -98,7 +97,7 @@ pub(super) fn section(
 			]
 		})
 		.collect();
-	let run_url = format!("@post({})", js_string(&format!("{base}/run")));
+	let run_url = act::post(&format!("{base}/run"));
 	let action = html! {
 		@if can_update {
 			button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(run_url)
@@ -129,7 +128,7 @@ pub(super) fn log_card(
 ) -> Markup {
 	let stream = format!("{}/runs/{}/log", base(ctx, project, task.id), run.id.0);
 	let title = html! {
-		span class="font-medium" { "Log of " (when(run.started_at.unwrap_or(run.created_at))) }
+		span class="font-medium" { "Log of " (fmt::utc(run.started_at.unwrap_or(run.created_at))) }
 	};
 	html! {
 		div id="cron-log-box" {
@@ -169,48 +168,38 @@ async fn runs_poll(
 	ctx: TeamCtx,
 	Path((_, project, task)): Path<(TeamId, ProjectId, CronTaskId)>,
 	axum::extract::Query(q): axum::extract::Query<PollQuery>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let selected = q.run.filter(|r| *r > 0).map(CronRunId);
-	match refreshed(&s, &ctx, project, task, selected).await {
-		Ok(section) => sse::patch(&section).into_response(),
-		Err(e) => error::action(&e),
-	}
+	let section = refreshed(&s, &ctx, project, task, selected).await?;
+	Ok(sse::patch(&section))
 }
 
 async fn run_now(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, task)): Path<(TeamId, ProjectId, CronTaskId)>,
-) -> Response {
-	let result = async {
+) -> Result<Events, Fail> {
+	let section = async {
 		let run = service::run_now(&s, ctx.user.id, ctx.team.id, project, task).await?;
 		refreshed(&s, &ctx, project, task, Some(run.id)).await
 	}
-	.await;
-	match result {
-		Ok(section) => sse::patch(&section)
-			.and(sse::toast("Run queued"))
-			.into_response(),
-		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
-	}
+	.await
+	.map_err(Fail::toast)?;
+	Ok(sse::patch(&section).and(sse::toast("Run queued")))
 }
 
 async fn cancel(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, task, run)): Path<(TeamId, ProjectId, CronTaskId, CronRunId)>,
-) -> Response {
-	let result = async {
+) -> Result<Events, Fail> {
+	let section = async {
 		service::cancel(&s, ctx.user.id, ctx.team.id, project, task, run).await?;
 		refreshed(&s, &ctx, project, task, Some(run)).await
 	}
-	.await;
-	match result {
-		Ok(section) => sse::patch(&section)
-			.and(sse::toast("Cancelling the run"))
-			.into_response(),
-		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
-	}
+	.await
+	.map_err(Fail::toast)?;
+	Ok(sse::patch(&section).and(sse::toast("Cancelling the run")))
 }
 
 async fn log(

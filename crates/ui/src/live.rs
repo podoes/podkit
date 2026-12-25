@@ -7,9 +7,11 @@
 //! thousands of lines costs a few events. When the source ends (or the server
 //! shuts down, or the viewer's access ends) the stream sends the signal `_live: false`.
 
+use crate::fmt;
 use std::convert::Infallible;
 use std::time::Duration;
 
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response, Sse, sse::Event, sse::KeepAlive};
 use datastar::consts::ElementPatchMode;
 use datastar::prelude::*;
@@ -331,23 +333,6 @@ fn line_markup(stream: proto::Stream, line: &str, ts: Option<i64>) -> Markup {
 	}
 }
 
-/// `11-22 14:03:01` in UTC: a stored line may be days old, so the day is part of it.
-fn stamp(ts: i64) -> String {
-	time::OffsetDateTime::from_unix_timestamp(ts.div_euclid(1000)).map_or_else(
-		|_| String::new(),
-		|at| {
-			format!(
-				"{:02}-{:02} {:02}:{:02}:{:02}",
-				u8::from(at.month()),
-				at.day(),
-				at.hour(),
-				at.minute(),
-				at.second()
-			)
-		},
-	)
-}
-
 /// A stored line: day and time, level, where it came from and the text. The level is the one the
 /// line said; a line that said nothing is read like a live one.
 fn stored_markup(l: &StoredLine) -> Markup {
@@ -361,7 +346,7 @@ fn stored_markup(l: &StoredLine) -> Markup {
 	};
 	html! {
 		div class="ui-log-line ui-log-stored" data-lv=(lv) {
-			span class="ui-log-ts" { (stamp(l.ts)) }
+			span class="ui-log-ts" { (fmt::stamp(l.ts)) }
 			span class="ui-log-lv" { (lv) }
 			span class="ui-log-src" title=(l.source) { (l.source) }
 			span class="ui-log-tx" { (l.line) }
@@ -438,6 +423,19 @@ pub(super) fn test_router() -> axum::Router<AppState> {
 	axum::Router::new()
 		.route("/_test/live/job/{id}", get(job))
 		.route("/_test/live/view", get(view))
+}
+
+/// Why a stream could not start. Not found and not allowed are plain status codes, like any
+/// other page; anything else (nothing running, the agent down) is written into the log itself.
+pub fn stream_failure(e: &ServerError, target: &str) -> Response {
+	let status = e.status();
+	if status == StatusCode::NOT_FOUND || status == StatusCode::FORBIDDEN {
+		return status.into_response();
+	}
+	let line = error_line(&error::message(e));
+	sse::patch_into(&format!("#{target}"), ElementPatchMode::Append, &line)
+		.and(sse::signals(&json!({ "_live": false })))
+		.into_response()
 }
 
 #[cfg(test)]

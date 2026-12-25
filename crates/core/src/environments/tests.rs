@@ -681,6 +681,7 @@ async fn environments_migration_backfills_and_round_trips(db: PgPool) {
 	// Back to the shape before 0034 (undoing 0126, 0125, 0124, 0123, 0122, 0120, 0119, 0097, 0085, 0059, 0055, 0054, 0052, 0050, 0048, 0040 and
 	// 0036, which depend on it, first), then seed it the way it used to be filled.
 	for down in [
+		include_str!("../../migrations/0144_project_resources.down.sql"),
 		include_str!("../../migrations/0137_buckets.down.sql"),
 		include_str!("../../migrations/0126_external_resources.down.sql"),
 		include_str!("../../migrations/0125_canvas_node_kinds.down.sql"),

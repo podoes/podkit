@@ -42,6 +42,7 @@ use crate::state::AppState;
 
 /// What to do with variables that may hold secrets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum Secrets {
 	/// Copy every value as it is.
@@ -53,6 +54,7 @@ pub enum Secrets {
 
 /// What a clone is asked to do beyond copying configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Options {
 	#[serde(default)]
 	pub secrets: Secrets,
@@ -80,6 +82,7 @@ impl Default for Options {
 
 /// How far a clone is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum CloneStatus {
@@ -111,6 +114,7 @@ impl CloneStatus {
 
 /// State of one step of a clone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum StepStatus {
 	Pending,
@@ -122,6 +126,7 @@ pub enum StepStatus {
 
 /// One line of a clone's report.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Step {
 	pub label: String,
 	pub status: StepStatus,
@@ -149,7 +154,9 @@ pub struct Pair {
 
 /// The kinds of resource a clone copies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "openapi", schemars(rename = "EnvironmentsCloneKind"))]
 pub enum Kind {
 	Application,
 	Database,
@@ -254,22 +261,19 @@ pub async fn fail_clone(
 	state: &AppState,
 	target_id: i64,
 	failure: &JobFailure,
-) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
-	let message = match failure {
-		JobFailure::Cancelled => "cancelled".to_owned(),
-		JobFailure::Failed(m) => m.clone(),
-	};
+) -> Result<(), sqlx::Error> {
+	let message = failure.message("cancelled");
 	let Some(clone) = find_by_id(&state.db, CloneId(target_id)).await? else {
-		return Ok(sqlx::postgres::PgQueryResult::default());
+		return Ok(());
 	};
 	if clone.status.is_final() {
-		return Ok(sqlx::postgres::PgQueryResult::default());
+		return Ok(());
 	}
 	let mut report = clone.report.0;
 	for step in &mut report {
 		if matches!(step.status, StepStatus::Pending | StepStatus::Running) {
 			step.status = StepStatus::Skipped;
-			step.detail = Some(message.clone());
+			step.detail = Some(message.to_owned());
 		}
 	}
 	sqlx::query(
@@ -279,5 +283,6 @@ pub async fn fail_clone(
 	.bind(clone.id)
 	.bind(Json(&report))
 	.execute(&state.db)
-	.await
+	.await?;
+	Ok(())
 }

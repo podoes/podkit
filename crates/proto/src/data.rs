@@ -48,6 +48,7 @@ impl std::fmt::Debug for DataRequest {
 
 /// One value as the database prints it; binary values are hexadecimal.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DataCell {
 	/// `None` is SQL `NULL`.
 	pub value: Option<String>,
@@ -58,6 +59,7 @@ pub struct DataCell {
 
 /// The answer to [`DataRequest`].
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DataResult {
 	/// Empty when there is no row.
 	pub columns: Vec<String>,

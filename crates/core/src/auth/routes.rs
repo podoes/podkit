@@ -10,27 +10,35 @@ use zeroize::Zeroizing;
 
 use super::{AuthUser, SessionToken, cookie, password, service, session, users};
 use crate::audit::{Diff, Target};
+use crate::openapi::api;
 use crate::throttle::{self, Who};
 use crate::{error::ServerError, state::AppState};
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/register", post(register))
-		.route("/login", post(login))
-		.route("/logout", post(logout))
-		.route("/password", post(change_password))
-		.route("/password/forgot", post(forgot_password))
-		.route("/password/reset", post(reset_password))
-		.route("/invites/accept", post(accept_invite))
+		.route("/register", post(api!(register => .status(201))))
+		.route("/login", post(api!(login)))
+		.route("/logout", post(api!(logout => .status(204))))
+		.route("/password", post(api!(change_password)))
+		.route(
+			"/password/forgot",
+			post(api!(forgot_password => .status(202))),
+		)
+		.route(
+			"/password/reset",
+			post(api!(reset_password => .status(204))),
+		)
+		.route("/invites/accept", post(api!(accept_invite)))
 }
 
 /// `GET /me`: who the caller is. Outside `/auth` because tokens may not reach that.
 pub fn me_router() -> Router<AppState> {
-	Router::new().route("/me", get(me))
+	Router::new().route("/me", get(api!(me)))
 }
 
 /// The caller, and for an API token what it may do. Never carries the secret.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct MeResponse {
 	id: crate::ids::UserId,
 	name: String,
@@ -40,6 +48,7 @@ struct MeResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct MeToken {
 	id: crate::ids::ApiTokenId,
 	team_id: crate::ids::TeamId,
@@ -76,6 +85,7 @@ fn hashing_failed(e: &anyhow::Error) -> ServerError {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RegisterRequest {
 	name: String,
 	email: String,
@@ -121,11 +131,13 @@ async fn register(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct AcceptInviteRequest {
 	token: String,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct AcceptedInvite {
 	team_id: crate::ids::TeamId,
 }
@@ -142,6 +154,7 @@ async fn accept_invite(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Credentials {
 	pub email: String,
 	pub password: String,
@@ -152,6 +165,8 @@ pub struct Credentials {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "AuthLoginResponse"))]
 struct LoginResponse {
 	token: String,
 }
@@ -316,6 +331,7 @@ pub async fn log_in(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ChangePasswordRequest {
 	current_password: String,
 	new_password: String,
@@ -326,6 +342,7 @@ struct ChangePasswordRequest {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct PasswordChanged {
 	/// How many other sessions were signed out.
 	sessions_ended: u64,
@@ -354,6 +371,7 @@ async fn change_password(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ForgotPasswordRequest {
 	email: String,
 }
@@ -368,6 +386,7 @@ async fn forgot_password(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ResetPasswordRequest {
 	token: String,
 	password: String,

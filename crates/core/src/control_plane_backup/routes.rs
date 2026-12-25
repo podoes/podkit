@@ -10,6 +10,7 @@ use super::{BackupView, Overview, SaveInput, SettingsView};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{BackupTargetId, ServerId};
+use crate::openapi::api;
 use crate::quotas::service::is_instance_admin;
 use crate::state::AppState;
 
@@ -17,11 +18,12 @@ const RECENT: i64 = 50;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(overview).put(save))
-		.route("/run", post(run))
+		.route("/", get(api!(overview)).put(api!(save)))
+		.route("/run", post(api!(run)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct SaveRequest {
 	server_id: ServerId,
 	container: String,

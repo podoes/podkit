@@ -6,9 +6,8 @@ use tracing::warn;
 
 use proto::{AccessRules, DnsHost, PathRoute, WwwRedirect};
 
-use super::run::failed;
 use crate::applications::Application;
-use crate::jobs::JobFailure;
+use crate::jobs::{JobFailure, failed};
 use crate::servers::Server;
 use crate::{domains, state::AppState};
 

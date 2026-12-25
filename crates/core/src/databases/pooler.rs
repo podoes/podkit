@@ -23,7 +23,7 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{DatabaseId, ProjectId, ServerId, TeamId, UserId};
-use crate::jobs::JobKind;
+use crate::jobs::{JobFailure, JobKind, LockKey};
 use crate::servers::{self, Server};
 use crate::shared_env::resolve;
 use crate::state::AppState;
@@ -51,6 +51,7 @@ const MAX_CLIENTS: i32 = 10_000;
 const AUTH_TIMEOUT: Duration = Duration::from_secs(90);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum PoolMode {
@@ -87,6 +88,7 @@ pub struct Pooler {
 
 /// The settings the API and the pages show; no secret.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct PoolerView {
 	pub mode: PoolMode,
 	pub pool_size: i32,
@@ -117,6 +119,7 @@ impl From<&Pooler> for PoolerView {
 
 /// What a `PUT` sets; a field left out takes its default.
 #[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct PoolerInput {
 	#[serde(default)]
 	pub mode: PoolMode,
@@ -468,7 +471,7 @@ async fn deploy(
 	client: &AgentClient,
 ) -> AppResult<()> {
 	let spec = spec(s, instance_id, database, pooler, password).await?;
-	let team = crate::quotas::service::team_of_project(&s.db, database.project_id)
+	let team = crate::projects::team_of(&s.db, database.project_id)
 		.await?
 		.ok_or(ServerError::NotFound)?;
 	let admitted = crate::quotas::guard::deploy(&s.db, team, &spec).await?;
@@ -536,8 +539,14 @@ pub(crate) async fn reconcile(
 				_ => false,
 			};
 		if wanted {
-			crate::jobs::enqueue(s, JobKind::DatabasePooler, server, id.0, format!("db:{id}"))
-				.await?;
+			crate::jobs::enqueue(
+				s,
+				JobKind::DatabasePooler,
+				server,
+				id.0,
+				LockKey::Database(id),
+			)
+			.await?;
 		}
 	}
 	Ok(())
@@ -852,3 +861,13 @@ mod tests;
 
 #[cfg(test)]
 mod live_tests;
+
+/// Records on the pooler why its job did not succeed.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	set_message(&state.db, DatabaseId(id), failure.message("cancelled")).await?;
+	Ok(())
+}

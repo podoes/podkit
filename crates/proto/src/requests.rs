@@ -58,6 +58,7 @@ pub struct RequestLogStatus {
 
 /// One stored request.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct RequestEntry {
 	/// Unix milliseconds the request arrived.
 	pub ts: i64,
@@ -107,6 +108,7 @@ pub struct RequestSearchRequest {
 
 /// Figures over every line that matched, not only the returned ones.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct RequestSummary {
 	/// Lines that matched.
 	pub matched: u64,

@@ -4,6 +4,7 @@
 //! members made in the team and revokes them here. The roles themselves are on the Roles
 //! page.
 
+use crate::fmt;
 use std::collections::HashMap;
 
 use axum::Router;
@@ -37,7 +38,7 @@ use podkit_core::state::AppState;
 use podkit_core::throttle;
 
 use super::frame::{head, settings_body_with, settings_crumbs};
-use super::tokens::{expires_cell, last_used, when};
+use super::tokens::{expires_cell, last_used};
 
 const ADD_DIALOG: &str = "add-member-dialog";
 const INVITE_DIALOG: &str = "invite-dialog";
@@ -249,7 +250,7 @@ fn member_list(ctx: &TeamCtx, data: &Data) -> Markup {
 								td data-label="Two-factor" { @if let Some(x) = signin { (two_factor(x)) } }
 								td data-label="Last sign-in" {
 									@match signin.and_then(|x| x.last_sign_in_at) {
-										Some(at) => { (when(at)) }
+										Some(at) => { (fmt::utc(at)) }
 										None => { "Never" }
 									}
 								}
@@ -371,7 +372,7 @@ fn access_card(ctx: &TeamCtx, data: &Data, m: &MemberDetail) -> Markup {
 				(user_avatar(&m.display_name, m.user_id, m.avatar.as_deref()))
 				div {
 					b { (m.display_name) }
-					small { (m.role_name) " · member since " (when(m.joined_at)) }
+					small { (m.role_name) " · member since " (fmt::utc(m.joined_at)) }
 				}
 			}
 			@if !by_resource.is_empty() {

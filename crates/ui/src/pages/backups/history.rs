@@ -8,28 +8,31 @@
 //! patching the history section (`#backup-section`): picking a destination is what lets a
 //! backup start, so the section's button and its message change without a reload.
 
+use crate::act;
+use crate::error::Fail;
+use crate::fmt;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::components::{
-	BUTTON, BUTTON_DANGER, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size,
-	Status as Shape, Variant, button_class, card, card_content, card_section, dialog,
-	dropdown_menu, empty_state, icon, table,
+	BUTTON, Confirm, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, SELECT, Size, Status as Shape,
+	Variant, button_class, card, card_content, card_section, dropdown_menu, empty_state, icon,
+	signal_error, table,
 };
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::pages::apps::chrome;
 use crate::pages::databases::{
 	SettingsSignals, Tab, database_url, forbid_unless_allowed, load, page, reloaded, schedule_hint,
-	when,
 };
-use crate::sse::js_string;
 use crate::status::{Status, poll};
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
@@ -55,22 +58,6 @@ pub fn router() -> Router<AppState> {
 		.route(&at("/backups/{backup_id}/delete"), post(remove_backup))
 }
 
-/// `1.5 MB`: binary multiples, one decimal above a kilobyte.
-#[allow(clippy::cast_precision_loss)]
-pub(crate) fn human_size(bytes: i64) -> String {
-	const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
-	if bytes < 1024 {
-		return format!("{} B", bytes.max(0));
-	}
-	let mut value = bytes as f64 / 1024.0;
-	let mut unit = 0;
-	while value >= 1024.0 && unit < UNITS.len() - 1 {
-		value /= 1024.0;
-		unit += 1;
-	}
-	format!("{value:.1} {}", UNITS[unit])
-}
-
 fn backups_url(ctx: &TeamCtx, project: ProjectId, database: DatabaseId) -> String {
 	format!("{}/backups", database_url(ctx.team.id, project, database))
 }
@@ -85,21 +72,20 @@ fn actions(ctx: &TeamCtx, entry: &Entry) -> Markup {
 		&& backup.status == BackupStatus::Succeeded
 		&& backup.target_id.is_some();
 	let can_remove = ctx.perms.can(Action::Delete, Resource::Backup) && !backup.status.in_flight();
-	let label = when(backup.created_at);
-	let restore = format!(
-		"$restore_id = '{}'; $confirm = ''; $_dialog_error = ''; $_restore_label = {}; el.commandForElement || document.getElementById('restore-dialog').showModal()",
-		backup.id.0,
-		js_string(&label)
-	);
+	let label = fmt::utc(backup.created_at);
+	let restore = act::set("restore_id", &backup.id.0.to_string())
+		.set("confirm", "")
+		.set("_dialog_error", "")
+		.set("_restore_label", &label)
+		.open("restore-dialog");
 	let what = match backup.size_bytes {
-		Some(size) => format!("{label}, {}", human_size(size)),
+		Some(size) => format!("{label}, {}", fmt::binary_size(size)),
 		None => label.clone(),
 	};
-	let delete = format!(
-		"$backup_id = '{}'; $_delete_label = {}; $_dialog_error = ''; el.commandForElement || document.getElementById('delete-backup-dialog').showModal()",
-		backup.id.0,
-		js_string(&what)
-	);
+	let delete = act::set("backup_id", &backup.id.0.to_string())
+		.set("_delete_label", &what)
+		.set("_dialog_error", "")
+		.open("delete-backup-dialog");
 	html! {
 		@if can_restore || can_remove {
 			(dropdown_menu(
@@ -147,31 +133,22 @@ fn status_cell(entry: &Entry) -> Markup {
 	}
 }
 
-/// What started the backup: the schedule, or a person.
-fn trigger(entry: &Entry) -> String {
-	match (&entry.triggered_by, entry.backup.triggered_by) {
-		(Some(name), _) => format!("manual \u{b7} {name}"),
-		(None, Some(_)) => "manual \u{b7} a removed user".to_owned(),
-		(None, None) => "scheduled".to_owned(),
-	}
-}
-
 /// The history card: the list, and the button that starts a backup or says why it cannot.
 /// It is re-fetched every few seconds while a backup is queued or running, and patched whole
 /// when the destination changes.
 fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 	let in_flight = o.entries.iter().any(|e| e.backup.status.in_flight());
 	let can_create = ctx.perms.can(Action::Create, Resource::Backup);
-	let start = format!("@post({})", js_string(base));
+	let start = act::post(base);
 	let rows: Vec<Vec<Markup>> = o
 		.entries
 		.iter()
 		.map(|entry| {
 			let backup = &entry.backup;
 			vec![
-				html! { span class="whitespace-nowrap" { (when(backup.created_at)) } },
-				html! { (trigger(entry)) },
-				html! { span class="whitespace-nowrap" { (backup.size_bytes.map_or_else(|| "\u{2014}".to_owned(), human_size)) } },
+				html! { span class="whitespace-nowrap" { (fmt::utc(backup.created_at)) } },
+				html! { (fmt::trigger(entry.triggered_by.as_deref(), entry.backup.triggered_by.is_some())) },
+				html! { span class="whitespace-nowrap" { (backup.size_bytes.map_or_else(|| "\u{2014}".to_owned(), fmt::binary_size)) } },
 				status_cell(entry),
 				actions(ctx, entry),
 			]
@@ -206,8 +183,8 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 // --- the schedule -------------------------------------------------------------------------
 
 /// A preset for the cron field: sets it and asks for the preview.
-fn preset(label: &str, cron: &str, preview: &str) -> Markup {
-	let click = format!("$backup_schedule = {}; {preview}", js_string(cron));
+fn preset(label: &str, cron: &str, preview: &act::Js) -> Markup {
+	let click = act::set("backup_schedule", cron).then(preview);
 	html! {
 		button type="button" class="ui-chip" "data-on:click"=(click) { (label) }
 	}
@@ -245,11 +222,8 @@ async fn schedule_card(
 		.await
 		.map_err(|e| error::page(ctx, &e))?;
 	let db_base = database_url(ctx.team.id, database.project_id, database.id);
-	let save = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{db_base}/backups/settings"))
-	);
-	let preview_call = format!("@post({})", js_string(&format!("{db_base}/schedule")));
+	let save = act::submit(&format!("{db_base}/backups/settings"));
+	let preview_call = act::post(&format!("{db_base}/schedule"));
 	let pitr = supports_pitr(database.engine());
 	Ok(card(&html! {
 		form id="schedule" "data-on:submit"=(save) {
@@ -323,13 +297,13 @@ fn pitr_card(
 		.iter()
 		.map(|b| {
 			vec![
-				html! { span class="whitespace-nowrap" { (when(b.started_at)) } },
-				html! { span class="whitespace-nowrap" { (b.size.map_or_else(|| "\u{2014}".to_owned(), human_size)) } },
+				html! { span class="whitespace-nowrap" { (fmt::utc(b.started_at)) } },
+				html! { span class="whitespace-nowrap" { (b.size.map_or_else(|| "\u{2014}".to_owned(), fmt::binary_size)) } },
 				html! { (format!("{:?}", b.status).to_lowercase()) @if let Some(e) = &b.error { p class="ui-cell-err" { (e) } } },
 			]
 		})
 		.collect();
-	let restore = format!("@post({})", js_string(&format!("{base}/pitr/restore")));
+	let restore = act::post(&format!("{base}/pitr/restore"));
 	card(&html! {
 		(card_section(
 			"Point-in-time recovery",
@@ -349,7 +323,7 @@ fn pitr_card(
 					dt { "Restorable" }
 					dd {
 						@match o.window {
-							Some((from, until)) => { (when(from)) " to " (when(until)) },
+							Some((from, until)) => { (fmt::utc(from)) " to " (fmt::utc(until)) },
 							None => "Not yet",
 						}
 					}
@@ -369,7 +343,7 @@ fn pitr_card(
 							"Name of the new database"
 							input class=(INPUT) type="text" autocomplete="off" maxlength="60" "data-bind:pitr_name";
 						}
-						p class="text-sm text-destructive" role="alert" "data-show"="$_pitr_error" "data-text"="$_pitr_error" style="display: none" {}
+						(signal_error("_pitr_error"))
 						button type="button" class=(button_class(Variant::Outline, Size::Sm)) "data-on:click"=(restore)
 							"data-indicator:_pitr_restoring" "data-attr:disabled"="$_pitr_restoring" {
 							(icon("rotate-ccw")) "Restore to a new database"
@@ -405,121 +379,86 @@ async fn pitr_restore(
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
 	ReadSignals(sig): ReadSignals<PitrRestoreSignals>,
-) -> Response {
-	let result = async {
-		pitr::restore(
-			&s,
-			ctx.user.id,
-			ctx.team.id,
-			project,
-			database,
-			pitr::RestoreInput {
-				target_time: parse_local(&sig.pitr_time)?,
-				name: sig.pitr_name,
-			},
-		)
-		.await
+) -> Result<Events, Fail> {
+	let copy = async {
+		let input = pitr::RestoreInput {
+			target_time: parse_local(&sig.pitr_time)?,
+			name: sig.pitr_name,
+		};
+		pitr::restore(&s, ctx.user.id, ctx.team.id, project, database, input).await
 	}
-	.await;
-	match result {
-		Ok(copy) => sse::signals(&json!({ "_pitr_error": "", "pitr_time": "", "pitr_name": "" }))
+	.await
+	.map_err(Fail::signal("_pitr_error"))?;
+	Ok(
+		sse::signals(&json!({ "_pitr_error": "", "pitr_time": "", "pitr_name": "" }))
 			.and(sse::toast(
 				"Restore queued. The new database appears when it has replayed the WAL.",
 			))
-			.and(sse::redirect(&database_url(ctx.team.id, project, copy.id)))
-			.into_response(),
-		Err(e) => sse::signals(&json!({ "_pitr_error": error::message(&e) })).into_response(),
-	}
+			.and(sse::redirect(&database_url(ctx.team.id, project, copy.id))),
+	)
 }
 
 // --- dialogs ------------------------------------------------------------------------------
 
-/// A hidden element that closes the dialog around it when the server sets `_close` to the
-/// dialog's id, so an action can close the form it came from.
-pub(super) fn closer(id: &str) -> Markup {
-	let effect = format!(
-		"if ($_close === {}) {{ el.closest('dialog').close(); $_close = '' }}",
-		js_string(id)
-	);
-	html! { span hidden "data-effect"=(effect) {} }
-}
-
-fn dialog_error() -> Markup {
-	html! {
-		p class="text-sm text-destructive" role="alert" "data-show"="$_dialog_error" "data-text"="$_dialog_error" style="display: none" {}
-	}
-}
-
 /// The typed confirmation of a restore. `base` is the database's Backups address and `users`
 /// the applications that hold its address, so the dialog names what will see the old data.
 pub(super) fn restore_dialog(base: &str, name: &str, users: &[String]) -> Markup {
-	let action = format!(
-		"@post({} + $restore_id + '/restore')",
-		js_string(&format!("{base}/"))
-	);
-	// The button stays off until the name matches; the service checks it again.
-	let differs = format!("$confirm !== {}", js_string(name));
-	dialog(
+	Confirm::new(
 		"restore-dialog",
 		"Restore this backup?",
-		None,
-		&html! {
-			(closer("restore-dialog"))
-			div class="flex flex-col gap-3" {
-				p class="font-medium text-destructive" {
-					"Restoring the backup from " span "data-text"="$_restore_label" {}
-					" overwrites the current data of this database."
-				}
-				@if !users.is_empty() {
-					p {
-						strong { (users.join(", ")) }
-						@if users.len() == 1 { " uses" } @else { " use" }
-						" this database and will see the older data."
-					}
-				}
-				p {
-					"Everything written since that backup is lost. Type "
-					strong class="break-all" { (name) }
-					" to confirm."
-				}
-				input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
-					aria-label="Database name" "data-bind:confirm";
-				(dialog_error())
-			}
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus
-					"data-on:click"="$restore_id = ''; $confirm = ''; $_dialog_error = ''" { "Cancel" }
-			}
-			button type="button" class=(BUTTON_DANGER) "data-on:click"=(action) "data-indicator:_restoring"
-				"data-attr:disabled"={ "$_restoring || " (differs) } disabled data-busy-label="Queuing\u{2026}" { "Restore and overwrite" }
-		},
+		"Restore and overwrite",
+		act::post_row(base, "restore_id", "restore"),
 	)
+	.closes_on("_close")
+	.stacked()
+	.body(html! {
+		p class="font-medium text-destructive" {
+			"Restoring the backup from " span "data-text"="$_restore_label" {}
+			" overwrites the current data of this database."
+		}
+		@if !users.is_empty() {
+			p {
+				strong { (users.join(", ")) }
+				@if users.len() == 1 { " uses" } @else { " use" }
+				" this database and will see the older data."
+			}
+		}
+		p {
+			"Everything written since that backup is lost. Type "
+			strong class="break-all" { (name) }
+			" to confirm."
+		}
+		input class=(INPUT) type="text" autocomplete="off" spellcheck="false" autocapitalize="off"
+			aria-label="Database name" "data-bind:confirm";
+	})
+	.error("_dialog_error")
+	.keep("Cancel")
+	.on_keep(
+		act::set("restore_id", "")
+			.set("confirm", "")
+			.set("_dialog_error", ""),
+	)
+	.quiet()
+	.busy("_restoring")
+	// The button stays off until the name matches; the service checks it again.
+	.disabled_when(act::differs("confirm", name))
+	.busy_label("Queuing\u{2026}")
+	.render()
 }
 
 fn delete_dialog(base: &str) -> Markup {
-	let action = format!(
-		"@post({} + $backup_id + '/delete')",
-		js_string(&format!("{base}/"))
-	);
-	dialog(
+	Confirm::new(
 		"delete-backup-dialog",
 		"Delete this backup?",
-		Some("Its file is removed from the destination. This can't be undone."),
-		&html! {
-			(closer("delete-backup-dialog"))
-			p { "The backup of " strong "data-text"="$_delete_label" {} " will be gone." }
-			(dialog_error())
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus "data-on:click"="$backup_id = ''" { "Keep it" }
-			}
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(action)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" { "Delete backup" }
-		},
+		"Delete backup",
+		act::post_row(base, "backup_id", "delete"),
 	)
+	.description("Its file is removed from the destination. This can't be undone.")
+	.closes_on("_close")
+	.body(html! { p { "The backup of " strong "data-text"="$_delete_label" {} " will be gone." } })
+	.error("_dialog_error")
+	.on_keep(act::set("backup_id", ""))
+	.render()
 }
 
 // --- pages and actions --------------------------------------------------------------------
@@ -591,29 +530,18 @@ async fn backups_poll(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
-) -> Response {
-	match refreshed(&s, &ctx, project, database).await {
-		Ok(list) => sse::patch(&list).into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	Ok(sse::patch(&refreshed(&s, &ctx, project, database).await?))
 }
 
 async fn back_up_now(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
-) -> Response {
-	let result = async {
-		backups::create(&s, ctx.user.id, ctx.team.id, project, database).await?;
-		refreshed(&s, &ctx, project, database).await
-	}
-	.await;
-	match result {
-		Ok(list) => sse::patch(&list)
-			.and(sse::signals(&json!({ "_error": "" })))
-			.into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	backups::create(&s, ctx.user.id, ctx.team.id, project, database).await?;
+	let list = refreshed(&s, &ctx, project, database).await?;
+	Ok(sse::patch(&list).and(sse::error("")))
 }
 
 /// Saves the schedule form. The settings are stored exactly as the Overview tab stores them
@@ -625,37 +553,25 @@ async fn save_settings(
 	ctx: TeamCtx,
 	Path((_, project, database)): Path<(TeamId, ProjectId, DatabaseId)>,
 	ReadSignals(sig): ReadSignals<SettingsSignals>,
-) -> Response {
-	let result = async {
-		let input = sig.input()?;
-		// A bad cron is the field's problem; say it under the field.
-		let runs = sig
-			.schedule()
-			.map(|schedule| databases::upcoming_runs(schedule, databases::PREVIEW_RUNS));
-		if let Some(Err(_)) = &runs {
-			return Ok(Err(schedule_hint(runs.as_ref())));
-		}
-		let saved =
-			databases::update_settings(&s, ctx.user.id, ctx.team.id, project, database, input)
-				.await?;
-		Ok::<_, ServerError>(Ok((saved, runs)))
+) -> Result<Events, Fail> {
+	let input = sig.input()?;
+	// A bad cron is the field's problem; say it under the field.
+	let runs = sig
+		.schedule()
+		.map(|schedule| databases::upcoming_runs(schedule, databases::PREVIEW_RUNS));
+	if let Some(Err(_)) = &runs {
+		return Ok(sse::patch(&schedule_hint(runs.as_ref())).and(sse::error("")));
 	}
-	.await;
-	match result {
-		Ok(Err(hint)) => sse::patch(&hint)
-			.and(sse::signals(&json!({ "_error": "" })))
-			.into_response(),
-		Ok(Ok(((updated, true), _))) => reloaded(&ctx, &updated),
-		Ok(Ok(((_, false), runs))) => match refreshed(&s, &ctx, project, database).await {
-			Ok(history) => sse::patch(&schedule_hint(runs.as_ref()))
-				.and(sse::patch(&history))
-				.and(sse::signals(&json!({ "_error": "" })))
-				.and(sse::toast("Schedule saved"))
-				.into_response(),
-			Err(e) => error::action(&e),
-		},
-		Err(e) => error::action(&e),
+	let (updated, recreated) =
+		databases::update_settings(&s, ctx.user.id, ctx.team.id, project, database, input).await?;
+	if recreated {
+		return Ok(reloaded(&ctx, &updated));
 	}
+	let history = refreshed(&s, &ctx, project, database).await?;
+	Ok(sse::patch(&schedule_hint(runs.as_ref()))
+		.and(sse::patch(&history))
+		.and(sse::error(""))
+		.and(sse::toast("Schedule saved")))
 }
 
 #[derive(Deserialize, Default)]
@@ -669,8 +585,8 @@ async fn restore(
 	ctx: TeamCtx,
 	Path((_, project, database, backup)): Path<(TeamId, ProjectId, DatabaseId, BackupId)>,
 	ReadSignals(sig): ReadSignals<RestoreSignals>,
-) -> Response {
-	let result = backups::restore_confirmed(
+) -> Result<Events, Fail> {
+	backups::restore_confirmed(
 		&s,
 		ctx.user.id,
 		ctx.team.id,
@@ -679,36 +595,30 @@ async fn restore(
 		backup,
 		&sig.confirm,
 	)
-	.await;
-	match result {
-		Ok(_) => sse::signals(&json!({
-			"_dialog_error": "", "restore_id": "", "confirm": "", "_close": "restore-dialog",
-		}))
-		.and(sse::toast(
-			"Restore queued. The database is overwritten when it runs.",
-		))
-		.into_response(),
-		Err(e) => sse::signals(&json!({ "_dialog_error": error::message(&e) })).into_response(),
-	}
+	.await
+	.map_err(Fail::signal("_dialog_error"))?;
+	Ok(sse::signals(&json!({
+		"_dialog_error": "", "restore_id": "", "confirm": "", "_close": "restore-dialog",
+	}))
+	.and(sse::toast(
+		"Restore queued. The database is overwritten when it runs.",
+	)))
 }
 
 async fn remove_backup(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, database, backup)): Path<(TeamId, ProjectId, DatabaseId, BackupId)>,
-) -> Response {
-	let result = async {
+) -> Result<Events, Fail> {
+	let list = async {
 		backups::remove(&s, ctx.user.id, ctx.team.id, project, database, backup).await?;
 		refreshed(&s, &ctx, project, database).await
 	}
-	.await;
-	match result {
-		Ok(list) => sse::patch(&list)
-			.and(sse::signals(&json!({
-				"_dialog_error": "", "backup_id": "", "_close": "delete-backup-dialog",
-			})))
-			.and(sse::toast("Backup deleted"))
-			.into_response(),
-		Err(e) => sse::signals(&json!({ "_dialog_error": error::message(&e) })).into_response(),
-	}
+	.await
+	.map_err(Fail::signal("_dialog_error"))?;
+	Ok(sse::patch(&list)
+		.and(sse::signals(&json!({
+			"_dialog_error": "", "backup_id": "", "_close": "delete-backup-dialog",
+		})))
+		.and(sse::toast("Backup deleted")))
 }

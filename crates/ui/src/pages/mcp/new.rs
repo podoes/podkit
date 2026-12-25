@@ -1,6 +1,7 @@
 //! The form that makes an MCP server: an image or a git repository, how it is reached,
 //! and the server it runs on. Templates are the other way in; a link says so.
 
+use crate::components::card_fields;
 use axum::Router;
 use axum::extract::{Form, Path, Query, State};
 use axum::response::{IntoResponse, Response};
@@ -10,8 +11,8 @@ use serde::Deserialize;
 
 use super::{mcp_url, new_url};
 use crate::components::{
-	Size, Variant, button_class, card, card_content, card_section, checkbox_field, link_button,
-	select_field, text_field, textarea_field,
+	Size, Variant, button_class, checkbox_field, link_button, select_field, text_field,
+	textarea_field,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -34,13 +35,6 @@ pub fn router() -> Router<AppState> {
 #[derive(Deserialize, Default)]
 struct NewQuery {
 	environment: Option<i64>,
-}
-
-fn group(title: &str, description: Option<&str>, fields: &Markup) -> Markup {
-	card(&html! {
-		(card_section(title, description, None))
-		(card_content(&html! { div class="flex flex-col gap-4" { (fields) } }))
-	})
 }
 
 async fn page(
@@ -98,15 +92,15 @@ async fn page(
 				}
 			}
 			form class="flex flex-col gap-6" "data-on:submit"=(post) {
-				(group("Server", None, &html! {
+				(card_fields("Server", None, &html! {
 					(text_field("mcp-name", "name", "Name", "text", None, Some("It is also the name in the gateway URL."), None))
 					(select_field("mcp-server", "server_id", "Runs on", &server_options, server_options.first().map(|(v, _)| *v), None, None))
 				}))
-				(group("Source", Some("Fill in one. A private image or repository takes its credentials on the application's page afterwards."), &html! {
+				(card_fields("Source", Some("Fill in one. A private image or repository takes its credentials on the application's page afterwards."), &html! {
 					(text_field("mcp-image", "image", "Image", "text", None, Some("For example ghcr.io/acme/mcp-server:1.2"), None))
 					(text_field("mcp-repo", "repo_url", "Git repository", "url", None, Some("Built from its Dockerfile on the main branch."), None))
 				}))
-				(group("How it is reached", None, &html! {
+				(card_fields("How it is reached", None, &html! {
 					(select_field("mcp-transport", "transport", "Transport", &[("stdio", "stdio, wrapped by podkit's bridge"), ("http", "Streamable HTTP, served by the image")], Some("stdio"), None, None))
 					(text_field("mcp-port", "container_port", "Port", "number", Some("8080"), Some("What the server, or the bridge for a stdio server, listens on."), None))
 					(text_field("mcp-path", "path", "Endpoint path", "text", Some("/mcp"), None, None))

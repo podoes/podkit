@@ -2,6 +2,7 @@
 //! applications and stacks with `${{ext.<name>.<KEY>}}`. A literal value is write-only, so
 //! no page here ever holds one.
 
+use crate::pages::project_url;
 use std::fmt::Write as _;
 
 use axum::Router;
@@ -19,7 +20,7 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::pages::apps::app_url;
-use crate::pages::databases::{project_url, resource_head};
+use crate::pages::databases::resource_head;
 use crate::pages::in_env::InEnv;
 use crate::pages::settings::secret_providers;
 use crate::sse::js_string;

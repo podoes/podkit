@@ -18,7 +18,7 @@ use time::OffsetDateTime;
 
 use crate::error::ServerError;
 use crate::ids::{ModelFileId, ServerId, TeamId};
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobKind, LockKey};
 use crate::state::AppState;
 
 pub use routes::router;
@@ -28,6 +28,7 @@ mod api_tests;
 
 /// Lifecycle state of a model file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum ModelFileStatus {
@@ -189,7 +190,7 @@ pub async fn enqueue(state: &AppState, file: &ModelFile) -> Result<(), ServerErr
 		JobKind::ModelDownload,
 		file.server_id,
 		file.id.0,
-		format!("model-file:{}", file.id),
+		LockKey::ModelFile(file.id),
 	)
 	.await?;
 	Ok(())

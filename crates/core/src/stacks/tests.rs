@@ -1206,8 +1206,10 @@ async fn migration_down_removes_the_tables_and_permissions(db: PgPool) {
 			.await
 			.unwrap();
 	assert_eq!(permissions, 4);
-	// The sidebar, volume backups and the record of template deploys hang off stacks, so they go first.
+	// The resource view, the sidebar, volume backups and the record of template deploys hang off
+	// stacks, so they go first.
 	for down in [
+		include_str!("../../migrations/0144_project_resources.down.sql"),
 		include_str!("../../migrations/0119_sidebar.down.sql"),
 		include_str!("../../migrations/0085_template_deploys.down.sql"),
 		include_str!("../../migrations/0054_volume_backups.down.sql"),

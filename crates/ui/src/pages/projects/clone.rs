@@ -6,6 +6,7 @@
 //! default domains and the conflicts shown are the ones the clone will make. The clone page
 //! polls while the job runs, then shows the report: every step, what it did, what failed.
 
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -92,10 +93,6 @@ const fn kind_icon(kind: Kind) -> &'static str {
 	}
 }
 
-fn count(n: usize, one: &str, many: &str) -> String {
-	format!("{n} {}", if n == 1 { one } else { many })
-}
-
 // --- the dialog ---------------------------------------------------------------------------
 
 /// What the dialog shows before there is a name to plan with, or when the plan cannot be made.
@@ -111,13 +108,14 @@ fn preview_note(text: &str) -> Markup {
 fn preview_plan(plan: &Plan) -> Markup {
 	let summary = [
 		(plan.shared_vars > 0)
-			.then(|| count(plan.shared_vars, "shared variable", "shared variables")),
-		(plan.links > 0).then(|| count(plan.links, "model link", "model links")),
+			.then(|| fmt::count(plan.shared_vars, "shared variable", "shared variables")),
+		(plan.links > 0).then(|| fmt::count(plan.links, "model link", "model links")),
 		(plan.networks > 0)
-			.then(|| count(plan.networks, "network attachment", "network attachments")),
-		(plan.blanked > 0).then(|| format!("{} emptied", count(plan.blanked, "value", "values"))),
+			.then(|| fmt::count(plan.networks, "network attachment", "network attachments")),
+		(plan.blanked > 0)
+			.then(|| format!("{} emptied", fmt::count(plan.blanked, "value", "values"))),
 		(plan.skipped_domains > 0).then(|| {
-			count(
+			fmt::count(
 				plan.skipped_domains,
 				"custom domain left behind",
 				"custom domains left behind",

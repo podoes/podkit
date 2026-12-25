@@ -6,10 +6,11 @@ use super::{Settings, Update};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{ApplicationId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
-	Router::new().route("/", get(show).put(set))
+	Router::new().route("/", get(api!(show)).put(api!(set)))
 }
 
 async fn show(

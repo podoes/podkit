@@ -159,6 +159,8 @@ pub(crate) async fn scoped(
 
 /// A volume with who mounts it.
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "VolumesSummary"))]
 pub struct Summary {
 	#[serde(flatten)]
 	pub volume: Volume,
@@ -192,6 +194,8 @@ pub async fn list_in_project(
 
 /// One volume in full.
 #[derive(Debug, Clone, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "VolumesDetail"))]
 pub struct Detail {
 	#[serde(flatten)]
 	pub summary: Summary,
@@ -424,6 +428,8 @@ pub async fn create_volume(
 
 /// What a `PATCH` changes; `None` leaves it.
 #[derive(Debug, Clone, Default, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "VolumesChange"))]
 pub struct Change {
 	#[serde(default)]
 	pub name: Option<String>,

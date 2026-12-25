@@ -10,13 +10,27 @@ use super::menu::dropdown_menu;
 
 /// The page's `<h1>`, the sentence under it and the page's actions on the title's line.
 pub fn page_head(title: &str, lede: Option<&str>, actions: Option<&Markup>) -> Markup {
+	let lede = lede.map(|lede| html! { (lede) });
+	page_head_parts(None, title, lede.as_ref(), actions, None)
+}
+
+/// [`page_head`] with the parts that are markup; `layout::Page` draws its head with it.
+pub fn page_head_parts(
+	eyebrow: Option<&Markup>,
+	title: &str,
+	lede: Option<&Markup>,
+	actions: Option<&Markup>,
+	lone_action: Option<&Markup>,
+) -> Markup {
 	html! {
 		header class="ui-page-head" {
 			div class="ui-page-title" {
+				@if let Some(eyebrow) = eyebrow { p class="ui-eyebrow" { (eyebrow) } }
 				h1 { (title) }
 				@if let Some(lede) = lede { p class="ui-lede" { (lede) } }
 			}
 			@if let Some(actions) = actions { div class="ui-page-actions" { (actions) } }
+			@if let Some(action) = lone_action { (action) }
 		}
 	}
 }
@@ -130,6 +144,21 @@ pub fn code_block(label: &str, code: &str) -> Markup {
 				aria-label={ "Copy " (label) } "data-on:click"=(COPY_CODE) {
 				(icon("copy"))
 				span { "Copy" }
+			}
+		}
+	}
+}
+
+/// Labelled values in a row.
+#[must_use]
+pub fn facts(rows: &[(&str, Markup)]) -> Markup {
+	html! {
+		dl class="ui-facts" {
+			@for (label, value) in rows {
+				div class="ui-fact" {
+					dt { (label) }
+					dd { (value) }
+				}
 			}
 		}
 	}

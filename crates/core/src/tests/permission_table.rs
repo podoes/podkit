@@ -7,6 +7,7 @@
 //! router answers now is written to the temporary directory, to copy from once every changed
 //! cell is known to be right.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::time::Duration;
@@ -20,8 +21,14 @@ use tower::ServiceExt;
 
 use super::route_table::{fill, methods, paths};
 use super::{call, rich, state};
+use crate::auth::permission::ASKED;
 
 const TABLE: &str = include_str!("permission_table.txt");
+
+/// `METHOD route resource:action…`: what [`authorize`](crate::auth::permission::authorize)
+/// was asked for while the Viewer called the route, for the `x-podkit-permission` of the API
+/// description. A write stops at the first refusal, so it names the one that gates it.
+const PERMISSIONS: &str = include_str!("../openapi/permissions.txt");
 
 /// The columns of the table.
 const CALLERS: [&str; 5] = [
@@ -117,7 +124,7 @@ const UPLOAD: &str = "--x\r\nContent-Disposition: form-data; name=\"file\"; file
 const BUNDLE_HEADER: (&str, &str) = ("x-podkit-bundle", "eyJwYXNzcGhyYXNlIjoieCJ9");
 
 /// The seeded row or the known name a path parameter stands for on `route`.
-fn param(route: &str, name: &str) -> String {
+pub(crate) fn param(route: &str, name: &str) -> String {
 	match name {
 		"env_slug" => "production",
 		"kind" if route.contains("/security/") => "applications",
@@ -136,14 +143,14 @@ fn param(route: &str, name: &str) -> String {
 }
 
 /// A request that gets past the extractors, as far as it could be worked out.
-struct Payload {
+pub(crate) struct Payload {
 	body: Value,
 	query: BTreeMap<String, String>,
 }
 
 impl Payload {
 	/// What is known about the route before asking it.
-	fn of(method: &str, route: &str) -> Self {
+	pub(crate) fn of(method: &str, route: &str) -> Self {
 		let under = route.trim_start_matches("/api/v1/teams/{team_id}");
 		let key = format!("{method} {under}");
 		let body = BODIES.iter().find(|(k, _)| *k == key);
@@ -156,7 +163,7 @@ impl Payload {
 		}
 	}
 
-	fn uri(&self, path: &str) -> String {
+	pub(crate) fn uri(&self, path: &str) -> String {
 		let query: Vec<String> = self.query.iter().map(|(k, v)| format!("{k}={v}")).collect();
 		if query.is_empty() {
 			path.to_owned()
@@ -166,7 +173,7 @@ impl Payload {
 	}
 
 	/// Changes what the extractor's `refusal` names; `false` when there is nothing to change.
-	fn amend(&mut self, refusal: &str) -> bool {
+	pub(crate) fn amend(&mut self, refusal: &str) -> bool {
 		let in_query = refusal.contains("query string");
 		let Some(reason) = refusal
 			.split_once("target type: ")
@@ -322,6 +329,8 @@ async fn token_of(app: &Router, owner: &str, body: Value) -> String {
 /// What each caller got, and the request it was.
 struct Row {
 	got: [u16; 5],
+	/// What the Viewer's request was checked against, and whether it held it.
+	asked: BTreeMap<String, bool>,
 	request: String,
 }
 
@@ -339,10 +348,16 @@ async fn probe(app: &Router, method: &str, route: &str, tokens: &[Option<String>
 	let path = fill(route, |name| param(route, name));
 	let mut payload = Payload::of(method, route);
 	let mut got = [0; 5];
+	let mut asked = BTreeMap::new();
 	for _ in 0..24 {
-		let (status, refusal) =
-			send(app, method, &path, tokens[LEARNER].as_deref(), &payload).await;
+		let ((status, refusal), now) = ASKED
+			.scope(RefCell::default(), async {
+				let answer = send(app, method, &path, tokens[LEARNER].as_deref(), &payload).await;
+				(answer, ASKED.with(RefCell::take))
+			})
+			.await;
 		got[LEARNER] = status;
+		asked = now;
 		if !refusal.is_some_and(|r| payload.amend(&r)) {
 			break;
 		}
@@ -356,7 +371,11 @@ async fn probe(app: &Router, method: &str, route: &str, tokens: &[Option<String>
 	if method != "GET" {
 		let _ = write!(request, " {}", payload.body);
 	}
-	Row { got, request }
+	Row {
+		got,
+		asked,
+		request,
+	}
 }
 
 fn expected() -> BTreeMap<String, Vec<u16>> {
@@ -401,6 +420,42 @@ fn differences(rows: &BTreeMap<String, Row>) -> Vec<String> {
 	wrong
 }
 
+/// What differs between the permissions the walk saw and the committed ones, which
+/// `PODKIT_BLESS=1` rewrites.
+fn permissions_differ(rows: &BTreeMap<String, Row>) -> Option<String> {
+	let mut now = String::new();
+	for line in PERMISSIONS.lines().take_while(|l| l.starts_with('#')) {
+		let _ = writeln!(now, "{line}");
+	}
+	for (key, row) in rows.iter().filter(|(_, row)| !row.asked.is_empty()) {
+		let asked: Vec<&str> = row.asked.keys().map(String::as_str).collect();
+		let _ = writeln!(now, "{key} {}", asked.join(" "));
+	}
+	if now == PERMISSIONS {
+		return None;
+	}
+	if std::env::var_os("PODKIT_BLESS").is_some() {
+		let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/openapi/permissions.txt");
+		std::fs::write(path, now).unwrap();
+		return None;
+	}
+	let was: Vec<&str> = PERMISSIONS.lines().collect();
+	let is: Vec<&str> = now.lines().collect();
+	let added = is
+		.iter()
+		.filter(|l| !was.contains(l))
+		.map(|l| format!("  + {l}"));
+	let gone = was
+		.iter()
+		.filter(|l| !is.contains(l))
+		.map(|l| format!("  - {l}"));
+	Some(format!(
+		"src/openapi/permissions.txt is not what the routes ask for (`PODKIT_BLESS=1` writes it, \
+		 then regenerate openapi.json):\n{}",
+		added.chain(gone).collect::<Vec<_>>().join("\n")
+	))
+}
+
 #[sqlx::test(migrator = "crate::db::MIGRATOR")]
 async fn permission_table_every_api_route_answers_as_listed(db: PgPool) {
 	let state = state(db);
@@ -434,7 +489,15 @@ async fn permission_table_every_api_route_answers_as_listed(db: PgPool) {
 		rows.insert(format!("{method} {route}"), row);
 	}
 
-	let wrong = differences(&rows);
+	let mut wrong = differences(&rows);
+	// A refused Viewer whose every check passed was refused by something the description
+	// does not name.
+	wrong.extend(rows.iter().filter_map(|(key, row)| {
+		let unnamed = row.got[LEARNER] == 403 && row.asked.values().all(|held| *held);
+		(unnamed && !row.asked.is_empty())
+			.then(|| format!("{key}: the Viewer is refused by no permission the route asked for"))
+	}));
+	wrong.extend(permissions_differ(&rows));
 	if !wrong.is_empty() {
 		let now: String = rows.iter().map(|(k, r)| r.line(k) + "\n").collect();
 		let requests: String = rows.values().map(|r| r.request.clone() + "\n").collect();

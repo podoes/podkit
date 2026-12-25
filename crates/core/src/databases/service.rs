@@ -18,7 +18,7 @@ use crate::error::{AppResult, ServerError};
 use crate::ids::{
 	ApplicationId, BackupTargetId, DatabaseId, EnvironmentId, JobId, ProjectId, TeamId, UserId,
 };
-use crate::jobs::{self, JobKind, JobStatus};
+use crate::jobs::{self, JobKind, JobStatus, LockKey};
 use crate::projects::graph::db_host_marker;
 use crate::servers::{self, Server};
 use crate::shared_env::resolve;
@@ -62,6 +62,7 @@ pub struct SettingsInput {
 /// How to reach a database, password included. Only for callers who may
 /// update it.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Connection {
 	pub internal_url: String,
 	#[serde(skip_serializing_if = "Option::is_none")]
@@ -963,7 +964,7 @@ pub async fn remove(
 		.set("name", database.name.clone())
 		.set("purge_data", purge_data);
 	if let Some(server) = &left_on {
-		jobs::worker::cancel_active(s, &format!("db:{}", database.id)).await?;
+		jobs::worker::cancel_active(s, LockKey::Database(database.id)).await?;
 		databases::delete(&s.db, database.id).await?;
 		diff = diff
 			.set("containers_removed", false)

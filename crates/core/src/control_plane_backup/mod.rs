@@ -17,21 +17,16 @@ use tracing::warn;
 
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
-use crate::backups::{
-	self, BackupStatus, BackupTarget, call, decrypt_secret, failed, find_target, s3,
-};
+use crate::backups::{self, BackupStatus, BackupTarget, call, decrypt_secret, find_target, s3};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{BackupTargetId, ControlPlaneBackupId, ServerId, UserId};
-use crate::jobs::{self, Job, JobFailure, JobKind};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey, failed};
 use crate::logs::JobLog;
 use crate::quotas::service::is_instance_admin;
 use crate::servers;
 use crate::state::AppState;
 
 pub use routes::router;
-
-/// Jobs sharing this key never run together, so two backups never write at once.
-const LOCK_KEY: &str = "control-plane";
 
 /// The one settings row.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -286,7 +281,7 @@ pub async fn queue(
 		JobKind::ControlPlaneBackup,
 		server,
 		id.0,
-		LOCK_KEY.to_owned(),
+		LockKey::ControlPlaneBackup,
 	)
 	.await
 	{
@@ -654,11 +649,8 @@ pub async fn fail(
 	state: &AppState,
 	target_id: i64,
 	failure: &JobFailure,
-) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
-	let message = match failure {
-		JobFailure::Cancelled => "cancelled",
-		JobFailure::Failed(m) => m.as_str(),
-	};
+) -> Result<(), sqlx::Error> {
+	let message = failure.message("cancelled");
 	sqlx::query(
 		"UPDATE control_plane_backups SET status = 'failed', error = $2, finished_at = NOW()
 		WHERE id = $1 AND status IN ('queued', 'running')",
@@ -666,7 +658,8 @@ pub async fn fail(
 	.bind(target_id)
 	.bind(message)
 	.execute(&state.db)
-	.await
+	.await?;
+	Ok(())
 }
 
 /// The team that owns the target a backup went to: who hears about its outcome.
@@ -683,12 +676,15 @@ pub async fn team_of(db: &PgPool, id: i64) -> Option<crate::ids::TeamId> {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "ControlPlaneBackupOverview"))]
 pub struct Overview {
 	pub settings: Option<SettingsView>,
 	pub backups: Vec<BackupView>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct SettingsView {
 	pub server_id: Option<ServerId>,
 	pub container: String,
@@ -703,6 +699,7 @@ pub struct SettingsView {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct BackupView {
 	pub id: ControlPlaneBackupId,
 	pub target_id: Option<BackupTargetId>,

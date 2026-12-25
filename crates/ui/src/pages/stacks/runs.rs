@@ -1,13 +1,13 @@
 //! The Deployments tab (the newest job of the stack with its live log) and the Logs tab (a
 //! service's container output).
 
+use crate::live::stream_failure;
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
-use datastar::consts::ElementPatchMode;
+
+use axum::response::Response;
+
 use maud::{Markup, html};
 use serde::Deserialize;
-use serde_json::json;
 
 use super::frame::{self, Loaded, Tab};
 use crate::components::{
@@ -15,10 +15,10 @@ use crate::components::{
 	log_viewer_titled,
 };
 use crate::extract::TeamCtx;
-use crate::live::{container_log, error_line, job_log};
+use crate::live::{container_log, job_log};
 use crate::pages::apps::chrome;
 use crate::pages::security;
-use crate::{error, sse};
+
 use podkit_core::auth::SessionToken;
 use podkit_core::auth::access::{Need, StreamAccess};
 use podkit_core::auth::permission::{Action, Resource};
@@ -121,19 +121,6 @@ pub(super) async fn deployment_log(
 		),
 		Err(e) => stream_failure(&e, "deploy-log"),
 	}
-}
-
-/// Why a stream could not start. Not found and not allowed are plain status codes; anything
-/// else (nothing running, the agent down) is written into the log itself.
-fn stream_failure(e: &podkit_core::error::ServerError, target: &str) -> Response {
-	let status = e.status();
-	if status == StatusCode::NOT_FOUND || status == StatusCode::FORBIDDEN {
-		return status.into_response();
-	}
-	let line = error_line(&error::message(e));
-	sse::patch_into(&format!("#{target}"), ElementPatchMode::Append, &line)
-		.and(sse::signals(&json!({ "_live": false })))
-		.into_response()
 }
 
 #[derive(Debug, Default, Deserialize)]

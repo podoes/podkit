@@ -4,23 +4,26 @@
 //! Each row binds its own signals (`h<i>` for the hostname, `p<i>` for the port), `i` being
 //! the service's place in the name-sorted list, so one page can hold every row's form.
 
+use crate::act;
+use crate::error::Fail;
+use crate::pages::public_link;
+use crate::sse::Events;
 use std::collections::BTreeMap;
 
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::frame::{self, Tab};
-use super::services::public_link;
 use crate::components::{
 	BUTTON, INPUT, Size, Variant, button_class, card, card_content, card_heading, empty_state, icon,
 };
 use crate::extract::TeamCtx;
-use crate::sse::{self, js_string};
-use crate::{error, status::status_badge};
+use crate::sse;
+use crate::status::status_badge;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::ids::{ProjectId, StackId, TeamId};
 use podkit_core::stacks::service;
@@ -74,7 +77,7 @@ pub(super) async fn page(
 									}
 									@if can_update {
 										form class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem_auto]"
-											"data-on:submit"=(format!("evt.preventDefault(); @post({})", js_string(&format!("{base}/domains/{}", svc.name)))) {
+											"data-on:submit"=(act::submit(&format!("{base}/domains/{}", svc.name))) {
 											label class="flex flex-col gap-2 text-sm font-medium" {
 												span class="sr-only" { "Hostname for " (svc.name) }
 												input class=(INPUT) type="text" autocomplete="off" spellcheck="false"
@@ -88,7 +91,7 @@ pub(super) async fn page(
 												button type="submit" class=(BUTTON) "data-indicator:_busy" "data-attr:disabled"="$_busy" { "Save" }
 												@if svc.domain.is_some() {
 													button type="button" class=(button_class(Variant::Outline, Size::Md))
-														"data-on:click"=(format!("@post({})", js_string(&format!("{base}/domains/{}/clear", svc.name)))) { "Remove" }
+														"data-on:click"=(act::post(&format!("{base}/domains/{}/clear", svc.name))) { "Remove" }
 												}
 											}
 										}
@@ -139,42 +142,34 @@ pub(super) async fn set(
 	ctx: TeamCtx,
 	Path((_, project, id, name)): Path<(TeamId, ProjectId, StackId, String)>,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let i = index_of(&s, &ctx, project, id, &name).await?;
-		let host = text(&sig, &format!("h{i}"));
-		let port = match text(&sig, &format!("p{i}")).as_str() {
-			"" => None,
-			raw => Some(raw.parse::<u16>().map_err(|_| {
-				podkit_core::error::ServerError::Validation("The port must be a number.".to_owned())
-			})?),
-		};
-		service::set_domain(
-			&s,
-			ctx.user.id,
-			ctx.team.id,
-			project,
-			id,
-			&name,
-			&host,
-			port,
-		)
-		.await
-	}
-	.await;
-	match result {
-		Ok(_) => sse::reload().into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	let i = index_of(&s, &ctx, project, id, &name).await?;
+	let host = text(&sig, &format!("h{i}"));
+	let port = match text(&sig, &format!("p{i}")).as_str() {
+		"" => None,
+		raw => Some(raw.parse::<u16>().map_err(|_| {
+			podkit_core::error::ServerError::Validation("The port must be a number.".to_owned())
+		})?),
+	};
+	service::set_domain(
+		&s,
+		ctx.user.id,
+		ctx.team.id,
+		project,
+		id,
+		&name,
+		&host,
+		port,
+	)
+	.await?;
+	Ok(sse::reload())
 }
 
 pub(super) async fn clear(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, id, name)): Path<(TeamId, ProjectId, StackId, String)>,
-) -> Response {
-	match service::clear_domain(&s, ctx.user.id, ctx.team.id, project, id, &name).await {
-		Ok(_) => sse::reload().into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	service::clear_domain(&s, ctx.user.id, ctx.team.id, project, id, &name).await?;
+	Ok(sse::reload())
 }

@@ -53,6 +53,7 @@ pub fn is_secret(field: &str) -> bool {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum BucketStatus {
@@ -78,6 +79,7 @@ impl BucketStatus {
 
 /// What of the bucket the internet reaches.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum Public {
@@ -92,6 +94,7 @@ pub enum Public {
 /// Row of `buckets`. The sealed columns never leave this module in the clear except into a
 /// container or a reference.
 #[derive(Debug, Clone, sqlx::FromRow, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Bucket {
 	pub id: BucketId,
 	pub environment_id: EnvironmentId,
@@ -118,8 +121,10 @@ pub struct Bucket {
 	/// The internet may still reach the bucket here: a change to `public` or `domain` that no
 	/// deploy has applied yet.
 	pub former_domain: Option<String>,
+	#[cfg_attr(feature = "openapi", schemars(with = "String"))]
 	#[serde(serialize_with = "rfc3339")]
 	pub keys_at: OffsetDateTime,
+	#[cfg_attr(feature = "openapi", schemars(with = "String"))]
 	#[serde(serialize_with = "rfc3339")]
 	pub created_at: OffsetDateTime,
 }

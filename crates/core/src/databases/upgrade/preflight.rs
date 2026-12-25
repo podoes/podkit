@@ -13,7 +13,12 @@ const BYTES_PER_SECOND: u64 = 10 << 20;
 const FIXED_DOWNTIME_SECS: u64 = 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(
+	feature = "openapi",
+	schemars(rename = "DatabasesUpgradePreflightLevel")
+)]
 pub enum Level {
 	Pass,
 	/// Allowed once acknowledged.
@@ -23,6 +28,7 @@ pub enum Level {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Finding {
 	pub title: &'static str,
 	pub level: Level,

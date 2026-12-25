@@ -11,15 +11,16 @@
 //! The password is write-only in spirit: no page and no signal carries it. It exists in the
 //! response to the **Reveal** action and nowhere else, and that response may not be stored.
 
+use crate::layout::crumbs;
+use crate::pages::project_url;
 use axum::Router;
 use maud::{Markup, html};
-use serde::{Deserialize, Deserializer};
-use serde_json::{Value, json};
-use time::OffsetDateTime;
+
+use serde_json::json;
 
 use crate::components::{TabItem, copy_field, tabs};
 use crate::extract::TeamCtx;
-use crate::layout::{Crumb, app_page};
+use crate::layout::app_page;
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::databases::service::DatabaseDetail;
@@ -70,27 +71,12 @@ pub fn router() -> Router<AppState> {
 
 // --- urls and small pieces ----------------------------------------------------
 
-pub fn project_url(team: TeamId, project: ProjectId) -> String {
-	format!("/teams/{team}/projects/{project}")
-}
-
 fn databases_url(team: TeamId, project: ProjectId) -> String {
 	format!("{}/databases", project_url(team, project))
 }
 
 pub fn database_url(team: TeamId, project: ProjectId, database: DatabaseId) -> String {
 	format!("{}/{database}", databases_url(team, project))
-}
-
-fn crumbs<'a>(ctx: &TeamCtx, project: &'a Project, last: &'a str) -> Vec<Crumb<'a>> {
-	vec![
-		("Projects", Some(format!("/teams/{}/projects", ctx.team.id))),
-		(
-			project.name.as_str(),
-			Some(project_url(ctx.team.id, project.id)),
-		),
-		(last, None),
-	]
 }
 
 pub fn engine_label(engine: EngineKind) -> &'static str {
@@ -123,49 +109,6 @@ fn parse_engine(raw: &str) -> Result<EngineKind, ServerError> {
 		.into_iter()
 		.find(|e| engine_value(*e) == raw)
 		.ok_or_else(|| ServerError::Validation("Pick an engine.".to_owned()))
-}
-
-/// `2026-11-18 03:00 UTC`.
-pub(crate) fn when(t: OffsetDateTime) -> String {
-	format!(
-		"{:04}-{:02}-{:02} {:02}:{:02} UTC",
-		t.year(),
-		u8::from(t.month()),
-		t.day(),
-		t.hour(),
-		t.minute()
-	)
-}
-
-/// `03:00 UTC` today, `Nov 18` earlier this year, `2025-11-18` before that.
-pub(crate) fn recent(t: OffsetDateTime) -> String {
-	let now = OffsetDateTime::now_utc();
-	if t.date() == now.date() {
-		format!("{:02}:{:02} UTC", t.hour(), t.minute())
-	} else if t.year() == now.year() {
-		format!("{} {}", &t.month().to_string()[..3], t.day())
-	} else {
-		t.date().to_string()
-	}
-}
-
-/// A signal value as text, whether Datastar sent it as a string, a number or nothing.
-fn lenient<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
-	Ok(match Value::deserialize(d)? {
-		Value::String(s) => s,
-		Value::Number(n) => n.to_string(),
-		_ => String::new(),
-	})
-}
-
-fn number<T: std::str::FromStr>(raw: &str, what: &str) -> Result<Option<T>, ServerError> {
-	let raw = raw.trim();
-	if raw.is_empty() {
-		return Ok(None);
-	}
-	raw.parse()
-		.map(Some)
-		.map_err(|_| ServerError::Validation(format!("{what} must be a number.")))
 }
 
 fn id<T>(raw: &str, what: &str, make: fn(i64) -> T) -> Result<Option<T>, ServerError> {
@@ -464,5 +407,10 @@ pub(crate) async fn page(
 		Tab::General => database.name.clone(),
 		tab => format!("{} · {}", tab.label(), database.name),
 	};
-	app_page(&ctx, &title, &crumbs(&ctx, project, &database.name), &body)
+	app_page(
+		&ctx,
+		&title,
+		&crumbs(&ctx, project, [(database.name.as_str(), None)]),
+		&body,
+	)
 }

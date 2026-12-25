@@ -6,14 +6,13 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 use super::common::{Deployed, Session, create_app, server_active};
-use super::proxy::AGENT;
+
 use super::servers::enroll;
 use crate::ctx::{Ctx, until};
+use crate::remote::AS_PODKIT;
 
 const NODE: &str = "rootless";
 const CALLER: &str = "server";
-const PODMAN: &str =
-	"cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) podman";
 const CONF_DIR: &str = "/home/podkit/.config/containers";
 const RUN: &str = "/run/user/1000/containers/networks";
 const HELPERS: &str = "pasta|aardvark-dns|rootlessport";
@@ -105,7 +104,7 @@ async fn seen(ctx: &Ctx, id: &Value, label: &str) -> Result<String> {
 async fn forwarder(ctx: &Ctx, id: &Value, on: bool) -> Result<()> {
 	let ssh = |cmd: String| async move { ctx.nodes.ssh(NODE, &cmd).await };
 	agent_down(ctx).await?;
-	ssh(format!("{PODMAN} rm -af -t 2"))
+	ssh(format!("{AS_PODKIT} podman rm -af -t 2"))
 		.await
 		.context("remove the containers")?;
 	let left = netns_state(ctx).await;
@@ -146,7 +145,7 @@ async fn agent_down(ctx: &Ctx) -> Result<()> {
 		.ssh(
 			NODE,
 			&format!(
-				"{AGENT} stop podkit-agent.service && {AGENT} stop podman.socket podman.service"
+				"{AS_PODKIT} systemctl --user stop podkit-agent.service && {AS_PODKIT} systemctl --user stop podman.socket podman.service"
 			),
 		)
 		.await
@@ -159,7 +158,7 @@ async fn agent_up(ctx: &Ctx, id: &Value) -> Result<()> {
 	ctx.nodes
 		.ssh(
 			NODE,
-			&format!("{AGENT} start podman.socket && {AGENT} start podkit-agent.service"),
+			&format!("{AS_PODKIT} systemctl --user start podman.socket && {AS_PODKIT} systemctl --user start podkit-agent.service"),
 		)
 		.await
 		.context("start the Podman socket and the agent")?;
@@ -192,7 +191,7 @@ pub async fn rootless_dns_recovery(ctx: &Ctx) -> Result<()> {
 	let ssh = |cmd: String| async move { ctx.nodes.ssh(NODE, &cmd).await };
 
 	agent_down(ctx).await?;
-	ssh(format!("{PODMAN} rm -af -t 2"))
+	ssh(format!("{AS_PODKIT} podman rm -af -t 2"))
 		.await
 		.context("remove the containers")?;
 	agent_up(ctx, &id).await?;
@@ -200,10 +199,10 @@ pub async fn rootless_dns_recovery(ctx: &Ctx) -> Result<()> {
 	// creating one clears the file. It logs when it is done.
 	until("the host is empty and the agent has probed it", 90, || async {
 		let probed = ssh(format!(
-			"journalctl -b -o cat _PID=$({AGENT} show -P MainPID podkit-agent.service) | grep -c 'runtime classes probed'; true"
+			"journalctl -b -o cat _PID=$({AS_PODKIT} systemctl --user show -P MainPID podkit-agent.service) | grep -c 'runtime classes probed'; true"
 		))
 		.await?;
-		let left = ssh(format!("{PODMAN} ps -aq | wc -l")).await?;
+		let left = ssh(format!("{AS_PODKIT} podman ps -aq | wc -l")).await?;
 		Ok((probed.trim() == "1" && left.trim() == "0").then_some(()))
 	})
 	.await?;
@@ -278,7 +277,7 @@ async fn reset_netns(ctx: &Ctx, conf: &str) -> Result<()> {
 	until("the helper processes are gone", 60, gone).await?;
 	// The pause process holds the mount of the namespace, so `system migrate` drops that too.
 	ssh(format!(
-		"{PODMAN} system migrate && rm -rf {RUN}/rootless-netns {RUN}/aardvark-dns/*"
+		"{AS_PODKIT} podman system migrate && rm -rf {RUN}/rootless-netns {RUN}/aardvark-dns/*"
 	))
 	.await
 	.context("drop the rootless network namespace")?;
@@ -287,9 +286,9 @@ async fn reset_netns(ctx: &Ctx, conf: &str) -> Result<()> {
 		.context("write containers.conf")?;
 	let net = "podkit-e2e-probe";
 	ssh(format!(
-		"{PODMAN} network rm -f {net} >/dev/null 2>&1; \
-		 {PODMAN} network create {net} >/dev/null && {PODMAN} run --rm --network {net} {PROBE} -help >/dev/null; \
-		 rc=$?; {PODMAN} network rm -f {net} >/dev/null 2>&1; [ $rc -lt 125 ]"
+		"{AS_PODKIT} podman network rm -f {net} >/dev/null 2>&1; \
+		 {AS_PODKIT} podman network create {net} >/dev/null && {AS_PODKIT} podman run --rm --network {net} {PROBE} -help >/dev/null; \
+		 rc=$?; {AS_PODKIT} podman network rm -f {net} >/dev/null 2>&1; [ $rc -lt 125 ]"
 	))
 	.await
 	.context("run a container on a network with DNS")?;
@@ -299,7 +298,7 @@ async fn reset_netns(ctx: &Ctx, conf: &str) -> Result<()> {
 /// What the node's rootless networking holds, for a failure message.
 async fn netns_state(ctx: &Ctx) -> String {
 	let cmd = format!(
-		"{PODMAN} ps -a 2>&1; {PODMAN} network ls 2>&1; ls -la {RUN}/aardvark-dns 2>&1; \
+		"{AS_PODKIT} podman ps -a 2>&1; {AS_PODKIT} podman network ls 2>&1; ls -la {RUN}/aardvark-dns 2>&1; \
 		 head -n 4 {RUN}/aardvark-dns/* 2>&1; pgrep -a -u podkit '{HELPERS}'; \
 		 journalctl --no-pager -t aardvark-dns -n 10; true"
 	);

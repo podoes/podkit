@@ -13,15 +13,17 @@ use super::{Drill, DrillStatus, service};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{BackupId, DatabaseId, ProjectId, RestoreDrillId, TeamId, UserId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(list).post(run_now))
-		.route("/schedule", get(schedule).put(set_schedule))
+		.route("/", get(api!(list)).post(api!(run_now => .status(202))))
+		.route("/schedule", get(api!(schedule)).put(api!(set_schedule)))
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DrillResponse {
 	pub id: RestoreDrillId,
 	pub database_id: DatabaseId,
@@ -62,6 +64,7 @@ impl From<&Drill> for DrillResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ScheduleResponse {
 	schedule: Option<String>,
 	next_run_at: Option<String>,
@@ -77,12 +80,15 @@ impl From<&Settings> for ScheduleResponse {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "BackupsDrillsListParams"))]
 struct ListParams {
 	limit: Option<i64>,
 	before: Option<RestoreDrillId>,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ScheduleBody {
 	/// A five-field UTC cron; `null` or blank turns scheduled drills off.
 	schedule: Option<String>,

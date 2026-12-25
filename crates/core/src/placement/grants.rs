@@ -14,10 +14,13 @@ use crate::state::AppState;
 
 /// A team a server is lent to.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "PlacementGrantsGrant"))]
 pub struct Grant {
 	pub team_id: TeamId,
 	pub team_name: String,
 	pub team_slug: String,
+	#[cfg_attr(feature = "openapi", schemars(with = "String"))]
 	#[serde(serialize_with = "rfc3339")]
 	pub granted_at: OffsetDateTime,
 	/// What the team has on the server now; revoking leaves it running.
@@ -33,6 +36,7 @@ fn rfc3339<S: serde::Serializer>(t: &OffsetDateTime, s: S) -> Result<S::Ok, S::E
 
 /// A server lent to the team.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Lent {
 	pub server_id: ServerId,
 	pub server_name: String,
@@ -53,14 +57,12 @@ pub async fn list(
 	let server = scope::server(db, team, server).await?;
 	Ok(sqlx::query_as::<_, Grant>(
 		"SELECT g.team_id, t.name AS team_name, t.slug AS team_slug, g.granted_at,
-			(SELECT COUNT(*) FROM applications a JOIN projects p ON p.id = a.project_id
-				WHERE a.server_id = g.server_id AND p.team_id = g.team_id)
-			+ (SELECT COUNT(*) FROM databases d JOIN projects p ON p.id = d.project_id
-				WHERE d.server_id = g.server_id AND p.team_id = g.team_id)
-			+ (SELECT COUNT(*) FROM models m JOIN projects p ON p.id = m.project_id
-				WHERE m.server_id = g.server_id AND p.team_id = g.team_id)
-			+ (SELECT COUNT(*) FROM stacks k JOIN projects p ON p.id = k.project_id
-				WHERE k.server_id = g.server_id AND p.team_id = g.team_id) AS resources
+			(SELECT COUNT(*) FROM project_resources r JOIN projects p ON p.id = r.project_id
+				WHERE r.server_id = g.server_id AND p.team_id = g.team_id
+					AND r.kind IN ('application', 'database', 'model', 'stack', 'bucket'))
+			+ (SELECT COUNT(*) FROM sandboxes x
+				WHERE x.server_id = g.server_id AND x.team_id = g.team_id
+					AND x.status IN ('creating', 'running')) AS resources
 		FROM server_grants g JOIN teams t ON t.id = g.team_id
 		WHERE g.server_id = $1 ORDER BY t.name, t.id",
 	)
@@ -142,9 +144,11 @@ pub async fn grant(
 
 /// What a revoke left behind.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Revoked {
 	pub team_name: String,
-	/// Applications, databases, models and stacks of the team that stay on the server.
+	/// Applications, databases, models, stacks, storage buckets and sandboxes of the team that
+	/// stay on the server.
 	pub still_running: i64,
 }
 

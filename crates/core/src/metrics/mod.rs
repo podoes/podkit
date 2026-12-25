@@ -85,6 +85,7 @@ impl Range {
 /// One reading of a server. `at` is unix seconds. Counters (`net_*`) are bytes
 /// since boot.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct ServerPoint {
 	pub at: i64,
 	pub cpu: Option<f64>,
@@ -98,8 +99,9 @@ pub struct ServerPoint {
 	pub vram_used: Option<i64>,
 }
 
-/// One reading of an application, database, model or stack. `at` is unix seconds.
+/// One reading of an application, database, model, stack or storage bucket. `at` is unix seconds.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct ResourcePoint {
 	pub at: i64,
 	pub cpu: Option<f64>,
@@ -113,6 +115,7 @@ pub enum Kind {
 	Database,
 	Model,
 	Stack,
+	Bucket,
 }
 
 impl Kind {
@@ -123,6 +126,7 @@ impl Kind {
 			Self::Database => "database",
 			Self::Model => "model",
 			Self::Stack => "stack",
+			Self::Bucket => "bucket",
 		}
 	}
 }

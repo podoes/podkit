@@ -4,6 +4,7 @@
 //! What is podkit's is decided by [`crate::managed`]. Every operation on one container goes
 //! through [`unmanaged`], which refuses those, whatever the caller asks.
 
+use proto::names;
 use std::collections::{HashMap, HashSet};
 use std::os::unix::fs::MetadataExt as _;
 use std::sync::Mutex;
@@ -196,7 +197,7 @@ pub async fn list(podman: &Podman, host: &Host) -> Result<HostContainers, HostEr
 					resource: c
 						.labels
 						.as_ref()
-						.and_then(|l| l.get("podkit.service"))
+						.and_then(|l| l.get(names::SERVICE_LABEL))
 						.and_then(|s| resource_of(s)),
 				}),
 				id,

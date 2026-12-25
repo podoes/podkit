@@ -35,6 +35,7 @@ const SOURCE: &str = include_str!("../../catalog/models.toml");
 
 /// chiko's tier list. `S` is best; models without a tier are not ranked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub enum Tier {
 	S,
 	A,
@@ -45,6 +46,7 @@ pub enum Tier {
 
 /// How big a model is, by total parameters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub enum SizeClass {
 	/// Under 8B.
 	Tiny,
@@ -75,6 +77,7 @@ impl SizeClass {
 
 /// What a model is good at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Tag {
 	Coding,
@@ -84,6 +87,7 @@ pub enum Tag {
 
 /// A decode speed from the engine spike (`docs/spikes/engines.json`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Measured {
 	/// The spike's variant name, like `llama-cuda`.
@@ -94,6 +98,7 @@ pub struct Measured {
 
 /// One way to run a model: an engine, a quantization and the files it needs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Recipe {
 	/// Unique within the model.
@@ -146,6 +151,7 @@ impl Recipe {
 
 /// A model of the catalog.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Model {
 	/// Stable slug, like `qwen3-5-4b`.

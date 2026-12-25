@@ -217,6 +217,13 @@ pub fn describe(action: Action, resource: Resource) -> String {
 	}
 }
 
+#[cfg(test)]
+tokio::task_local! {
+	/// Every `resource:action` [`authorize`] is asked for, and whether it said yes: how the
+	/// permission walk learns what a route needs.
+	pub static ASKED: std::cell::RefCell<std::collections::BTreeMap<String, bool>>;
+}
+
 /// Checks that `user` holds `action` on `resource` through their role in `team`.
 ///
 /// # Errors
@@ -244,6 +251,11 @@ pub async fn authorize(
 	)
 	.fetch_one(db)
 	.await?;
+	#[cfg(test)]
+	let _ = ASKED.try_with(|asked| {
+		let permission = format!("{}:{}", resource.as_str(), action.as_str());
+		asked.borrow_mut().insert(permission, allowed);
+	});
 
 	if !allowed {
 		// A stranger to the team learns nothing about it: 404, as for any resource of

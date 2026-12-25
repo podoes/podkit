@@ -22,11 +22,11 @@ use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
-use super::{BackupStatus, call, db_failure, failed, s3};
+use super::{BackupStatus, call, db_failure, s3};
 use crate::databases::{self, Database, DatabaseStatus, engines};
 use crate::error::ServerError;
 use crate::ids::{BackupId, DatabaseId, RestoreDrillId, UserId};
-use crate::jobs::{self, Job, JobFailure, JobKind};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey, failed};
 use crate::logs::JobLog;
 use crate::state::AppState;
 
@@ -45,6 +45,7 @@ pub const READY_TIMEOUT_S: u32 = 300;
 
 /// Lifecycle of one drill.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum DrillStatus {
@@ -312,15 +313,8 @@ async fn mark_passed(db: impl PgExecutor<'_>, id: RestoreDrillId) -> Result<(), 
 ///
 /// # Errors
 /// A database error.
-pub async fn fail(
-	state: &AppState,
-	id: i64,
-	failure: &JobFailure,
-) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
-	let message = match failure {
-		JobFailure::Cancelled => "cancelled",
-		JobFailure::Failed(m) => m.as_str(),
-	};
+pub async fn fail(state: &AppState, id: i64, failure: &JobFailure) -> Result<(), sqlx::Error> {
+	let message = failure.message("cancelled");
 	sqlx::query(
 		"UPDATE restore_drills SET status = 'failed', error = $2, finished_at = NOW(),
 			duration_ms = (EXTRACT(EPOCH FROM (NOW() - started_at)) * 1000)::BIGINT
@@ -329,7 +323,8 @@ pub async fn fail(
 	.bind(id)
 	.bind(message)
 	.execute(&state.db)
-	.await
+	.await?;
+	Ok(())
 }
 
 // --- queueing ---------------------------------------------------------------------------
@@ -376,7 +371,7 @@ pub async fn queue(
 		JobKind::RestoreDrill,
 		database.server_id,
 		drill.id.0,
-		format!("drill:{}", database.id),
+		LockKey::Drill(database.id),
 	)
 	.await
 	{

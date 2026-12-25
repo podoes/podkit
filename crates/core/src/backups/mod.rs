@@ -27,7 +27,7 @@ use crate::agents::AgentClient;
 use crate::databases::{self, Database};
 use crate::error::ServerError;
 use crate::ids::{BackupId, BackupTargetId, DatabaseId, ProjectId, ServerId, TeamId, UserId};
-use crate::jobs::{self, Job, JobFailure, JobKind};
+use crate::jobs::{self, Job, JobFailure, JobKind, LockKey, define_db_failure, failed};
 use crate::logs::JobLog;
 use crate::scope;
 use crate::state::AppState;
@@ -57,6 +57,7 @@ pub struct BackupTarget {
 
 /// Lifecycle state of one backup attempt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum BackupStatus {
@@ -147,7 +148,7 @@ pub async fn queue(
 		JobKind::Backup,
 		server,
 		backup.id.0,
-		format!("db:{database}"),
+		LockKey::Database(database),
 	)
 	.await
 	{
@@ -423,14 +424,7 @@ pub async fn purge(state: &AppState, backup: &Backup) -> Result<(), ServerError>
 	Ok(())
 }
 
-pub(crate) fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
-
-pub(crate) fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("backup job database error: {e}");
-	failed("database error")
-}
+define_db_failure!(pub(crate) db_failure, "backup job database error");
 
 /// Everything a Backup or Restore job needs, resolved up front so a missing
 /// piece fails the job before it touches the agent.
@@ -445,14 +439,10 @@ struct Prepared {
 }
 
 pub(crate) async fn team_of(db: &PgPool, project: ProjectId) -> Result<TeamId, JobFailure> {
-	sqlx::query_scalar!(
-		r#"SELECT team_id AS "team_id!: TeamId" FROM projects WHERE id = $1"#,
-		project.0,
-	)
-	.fetch_optional(db)
-	.await
-	.map_err(|e| db_failure(&e))?
-	.ok_or_else(|| failed("project not found"))
+	crate::projects::team_of(db, project)
+		.await
+		.map_err(|e| db_failure(&e))?
+		.ok_or_else(|| failed("project not found"))
 }
 
 /// A backup with everything needed to reach its dump and its database's server: what a
@@ -764,6 +754,46 @@ pub async fn run_restore(
 			"server agent finished the restore without confirming it",
 		));
 	};
+	Ok(())
+}
+
+/// Ends the backup of a failed or cancelled job.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	// The status guard keeps a finished backup from being rewritten.
+	sqlx::query(
+		"UPDATE backups SET status = 'failed', error = $2, finished_at = NOW()
+				WHERE id = $1 AND status IN ('queued', 'running')",
+	)
+	.bind(id)
+	.bind(failure.message("cancelled"))
+	.execute(&state.db)
+	.await?;
+	Ok(())
+}
+
+/// A failed restore leaves the dump intact and restorable, so it is reported on the database
+/// instead of the backup.
+pub(crate) async fn restore_failed(
+	state: &AppState,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	let message = match failure {
+		JobFailure::Cancelled => "restore cancelled".to_owned(),
+		JobFailure::Failed(m) => format!("restore failed: {m}"),
+	};
+	sqlx::query(
+		"UPDATE databases SET status_message = $2, updated_at = NOW()
+				WHERE id = (SELECT database_id FROM backups WHERE id = $1)",
+	)
+	.bind(id)
+	.bind(message)
+	.execute(&state.db)
+	.await?;
 	Ok(())
 }
 

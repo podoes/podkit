@@ -15,6 +15,7 @@ pub mod routes;
 
 /// Whether teams see only a folder of their own below the root, or the root itself.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
 pub enum Isolation {
@@ -25,6 +26,7 @@ pub enum Isolation {
 
 /// Whether the folder is relabelled for `SELinux`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
 pub enum Relabel {
@@ -35,6 +37,8 @@ pub enum Relabel {
 
 /// A row of `volume_sources` with its server's name. The root is the administrator's to see.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "VolumeSourcesSource"))]
 pub struct Source {
 	pub id: VolumeSourceId,
 	pub name: String,
@@ -47,6 +51,7 @@ pub struct Source {
 }
 
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Team {
 	#[serde(skip)]
 	source_id: VolumeSourceId,
@@ -56,6 +61,8 @@ pub struct Team {
 
 /// A source as the administrator sees it.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "VolumeSourcesView"))]
 pub struct View {
 	#[serde(flatten)]
 	pub source: Source,
@@ -67,6 +74,7 @@ pub struct View {
 
 /// A source as a team it is granted to sees it: never the root.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Offer {
 	pub id: VolumeSourceId,
 	pub name: String,
@@ -77,6 +85,7 @@ pub struct Offer {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct NewSource {
 	pub name: String,
 	pub server_id: ServerId,
@@ -93,6 +102,8 @@ pub struct NewSource {
 /// What may change. The server, root and isolation decide which data a volume sees, so another
 /// one is another source.
 #[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "VolumeSourcesChange"))]
 pub struct Change {
 	#[serde(default)]
 	pub name: Option<String>,

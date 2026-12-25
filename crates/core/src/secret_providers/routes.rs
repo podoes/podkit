@@ -12,17 +12,20 @@ use crate::auth::AuthUser;
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::AppResult;
 use crate::ids::{ApplicationId, ProjectId, SecretProviderId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{id}", put(update).delete(remove))
-		.route("/{id}/test", post(test))
-		.route("/names/{name}", get(names))
+		.route("/", post(api!(create)).get(api!(list)))
+		.route("/{id}", put(api!(update)).delete(api!(remove)))
+		.route("/{id}/test", post(api!(test)))
+		.route("/names/{name}", get(api!(names)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "SecretProvidersBody"))]
 struct Body {
 	name: String,
 	kind: Kind,
@@ -46,6 +49,8 @@ impl From<Body> for Input {
 /// Members get names; where it points and how it signs in are for who may change it. The
 /// credential goes in once and does not come back out.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "SecretProvidersView"))]
 struct View {
 	id: SecretProviderId,
 	name: String,
@@ -89,6 +94,8 @@ async fn list(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "SecretProvidersOutcome"))]
 struct Outcome {
 	id: SecretProviderId,
 	ok: bool,
@@ -142,7 +149,9 @@ async fn remove(
 }
 
 #[derive(Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(default)]
+#[cfg_attr(feature = "openapi", schemars(rename = "SecretProvidersTestBody"))]
 struct TestBody {
 	/// A reference to look for; without it the connection is tested.
 	reference: Option<String>,
@@ -160,6 +169,7 @@ async fn test(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct Dir {
 	#[serde(default)]
 	dir: String,
@@ -180,8 +190,8 @@ async fn names(
 /// application runs with is still what the providers hold.
 pub fn application_router() -> Router<AppState> {
 	Router::new()
-		.route("/", get(status).put(set_redeploy))
-		.route("/check", post(check))
+		.route("/", get(api!(status)).put(api!(set_redeploy)))
+		.route("/check", post(api!(check)))
 }
 
 type App = Path<(TeamId, ProjectId, ApplicationId)>;
@@ -203,6 +213,7 @@ async fn check(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct Redeploy {
 	redeploy: bool,
 }

@@ -149,22 +149,8 @@ pub async fn resources(
 ) -> Result<Vec<(String, String)>, sqlx::Error> {
 	sqlx::query_as(
 		"SELECT kind, name::TEXT FROM (
-			SELECT 'application' AS kind, name, 0 AS ord, id FROM applications
-				WHERE environment_id = $1
-			UNION ALL
-			SELECT 'database', name, 1, id FROM databases WHERE environment_id = $1
-			UNION ALL
-			SELECT 'model', name, 2, id FROM models WHERE environment_id = $1
-			UNION ALL
-			SELECT 'stack', name, 3, id FROM stacks WHERE environment_id = $1
-			UNION ALL
-			SELECT 'volume', label, 4, id FROM volumes
-				WHERE environment_id = $1 AND standalone
-			UNION ALL
-			SELECT 'external resource', name, 5, id FROM external_resources
-				WHERE environment_id = $1
-			UNION ALL
-			SELECT 'storage bucket', name, 5, id FROM buckets WHERE environment_id = $1
+			SELECT label AS kind, name, rank AS ord, id FROM project_resources
+				WHERE environment_id = $1 AND listed
 			UNION ALL
 			SELECT 'scheduled task', name, 6, id FROM cron_tasks WHERE environment_id = $1
 			UNION ALL
@@ -179,6 +165,7 @@ pub async fn resources(
 
 /// The optional `?environment_id=` of a resource list endpoint.
 #[derive(Debug, Default, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct EnvironmentFilter {
 	#[serde(default)]
 	pub environment_id: Option<EnvironmentId>,

@@ -8,6 +8,7 @@ use crate::ids::{PresetId, TeamId, UserId};
 
 /// Where a kept preset came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum Origin {
 	/// Made from a project of this team.
@@ -41,6 +42,8 @@ impl TryFrom<String> for Origin {
 
 /// One kept preset.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "PresetsPreset"))]
 pub struct Preset {
 	pub id: PresetId,
 	pub team_id: TeamId,
@@ -53,6 +56,7 @@ pub struct Preset {
 	#[serde(skip_serializing_if = "String::is_empty")]
 	pub file: String,
 	pub created_by: Option<UserId>,
+	#[cfg_attr(feature = "openapi", schemars(with = "String"))]
 	#[serde(serialize_with = "rfc3339")]
 	pub created_at: OffsetDateTime,
 }

@@ -50,6 +50,7 @@ use crate::state::AppState;
 
 /// Where a move is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
 pub enum MoveStatus {
@@ -112,6 +113,7 @@ const MOVE_COLUMNS: &str = "id, application_id, from_server_id, to_server_id, fr
 
 /// Where a drain is. `Partial`: some things moved, some stayed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
 pub enum DrainStatus {
@@ -144,6 +146,7 @@ impl DrainStatus {
 
 /// What sits on a server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ItemKind {
 	Application,
@@ -153,6 +156,9 @@ pub enum ItemKind {
 	Model,
 	ModelFile,
 	CronTask,
+	Sandbox,
+	/// A data volume no application mounts.
+	Volume,
 }
 
 impl ItemKind {
@@ -166,13 +172,17 @@ impl ItemKind {
 			Self::Model => "model",
 			Self::ModelFile => "model file",
 			Self::CronTask => "scheduled task",
+			Self::Sandbox => "sandbox",
+			Self::Volume => "volume",
 		}
 	}
 }
 
 /// What became of one thing in a drain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "openapi", schemars(rename = "MovesOutcome"))]
 pub enum Outcome {
 	/// Will be moved; not reached yet.
 	Pending,
@@ -188,6 +198,8 @@ pub enum Outcome {
 
 /// One thing a drain found on the server, and what became of it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "MovesItem"))]
 pub struct Item {
 	pub kind: ItemKind,
 	pub id: i64,

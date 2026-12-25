@@ -52,6 +52,7 @@ fn yes() -> bool {
 /// What a create or an update sets. Empty strings and zeros mean "not set" for the fields the
 /// kind does not use.
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct CheckInput {
 	pub name: String,
 	/// `http` or `tcp`.

@@ -6,6 +6,7 @@
 //! button. Every action goes through [`podkit_core::iac::service`], which authorizes and scopes it
 //! exactly as the JSON API does, so a forged POST is refused the same way.
 
+use crate::pages::project_url;
 use axum::Router;
 use axum::extract::{Form, Path, State};
 use axum::http::header;
@@ -68,10 +69,6 @@ pub fn router() -> Router<AppState> {
 		.route("/teams/{team_id}/import", get(import_page))
 		.route("/teams/{team_id}/import/plan", post(import_plan))
 		.route("/teams/{team_id}/import/apply", post(import_apply))
-}
-
-fn project_url(team: TeamId, project: ProjectId) -> String {
-	format!("/teams/{team}/projects/{project}")
 }
 
 fn iac_url(team: TeamId, project: ProjectId) -> String {

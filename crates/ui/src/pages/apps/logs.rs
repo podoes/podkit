@@ -4,6 +4,7 @@
 //! without script. The stream endpoint answers with `live::container_log`; a failure to start
 //! (nothing running, the agent down) is written into the log itself rather than a 500.
 
+use crate::live::stream_failure;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::Response;
@@ -11,7 +12,6 @@ use axum::routing::get;
 use maud::{Markup, html};
 use serde::Deserialize;
 
-use super::deployments_tab::stream_failure;
 use super::{Tab, app_url, load, page};
 use crate::components::{
 	SELECT, Size, Variant, button_class, chip, chip_group, empty_state, log_viewer,

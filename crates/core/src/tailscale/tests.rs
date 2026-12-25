@@ -298,9 +298,12 @@ async fn tailscale_a_refused_auth_key_fails_with_a_reason(db: PgPool) {
 	let client = s.state.agents.client(&s.state, &server).await.unwrap();
 	// The real grace period is 40 seconds; shortened here.
 	let result = run::wait_joined(
-		&s.state,
-		&CancellationToken::new(),
-		&mut log,
+		&mut crate::jobs::JobCtx {
+			state: &s.state,
+			job: &job,
+			cancel: &CancellationToken::new(),
+			log: &mut log,
+		},
 		app.id,
 		&client,
 		"side1",

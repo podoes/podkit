@@ -14,12 +14,11 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use super::common::{Deployed, Session, expect_page, local_server};
+use super::containers::podman;
 use crate::ctx::{Ctx, until};
 
 const ADMIN: &str = "e2e-admin";
 const PASSWORD: &str = "e2e-password-0123456789";
-const PODMAN_PS: &str = "cd /tmp && runuser -u podkit -- env XDG_RUNTIME_DIR=/run/user/$(id -u podkit) podman ps --format '{{.Names}}'";
-
 /// The Dockerfile of the test application: whoami, named `name`.
 pub(super) fn dockerfile(name: &str) -> String {
 	format!("FROM docker.io/traefik/whoami:v1.10\nENV WHOAMI_NAME={name}\n")
@@ -335,7 +334,7 @@ fn recent_pushes(html: &str) -> Result<String> {
 /// Containers the server runs for applications of podkit, except those of application `except`.
 async fn app_containers(ctx: &Ctx, except: &str) -> Result<usize> {
 	let own = format!("podkit-app-{except}-");
-	let out = ctx.nodes.ssh("server", PODMAN_PS).await?;
+	let out = podman(ctx, "server", "ps --format '{{.Names}}'").await?;
 	Ok(out
 		.lines()
 		.filter(|n| n.starts_with("podkit-app-") && !n.starts_with(&own))

@@ -16,34 +16,82 @@ use crate::ids::{
 	MetricAlertId, NotificationChannelId, NotificationDeliveryId, NotificationEventId,
 	NotificationRuleId, TeamId,
 };
+use crate::openapi::api;
 use crate::state::AppState;
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct IdAnswer {
+	id: i64,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct SavedAnswer {
+	saved: bool,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct UnreadAnswer {
+	unread: u32,
+}
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/events", get(event_kinds))
-		.route("/channels", get(list_channels).post(create_channel))
+		.route("/events", get(api!(event_kinds)))
+		.route(
+			"/channels",
+			get(api!(list_channels)).post(api!(create_channel)),
+		)
 		.route(
 			"/channels/{channel_id}",
-			patch(update_channel).delete(remove_channel),
+			patch(api!(update_channel)).delete(api!(remove_channel => .json::<IdAnswer>())),
 		)
-		.route("/channels/{channel_id}/test", post(test_channel))
-		.route("/smtp", get(get_smtp).put(put_smtp).delete(delete_smtp))
-		.route("/settings", get(get_settings).put(put_settings))
-		.route("/rules", get(list_rules).post(create_rule))
-		.route("/rules/{rule_id}", patch(update_rule).delete(remove_rule))
-		.route("/alerts", get(list_alerts).post(create_alert))
+		.route("/channels/{channel_id}/test", post(api!(test_channel)))
+		.route(
+			"/smtp",
+			get(api!(get_smtp))
+				.put(api!(put_smtp => .json::<SavedAnswer>()))
+				.delete(api!(delete_smtp => .json::<SavedAnswer>())),
+		)
+		.route("/settings", get(api!(get_settings)).put(api!(put_settings)))
+		.route(
+			"/rules",
+			get(api!(list_rules)).post(api!(create_rule => .json::<IdAnswer>())),
+		)
+		.route(
+			"/rules/{rule_id}",
+			patch(api!(update_rule => .json::<IdAnswer>()))
+				.delete(api!(remove_rule => .json::<IdAnswer>())),
+		)
+		.route(
+			"/alerts",
+			get(api!(list_alerts)).post(api!(create_alert => .json::<IdAnswer>())),
+		)
 		.route(
 			"/alerts/{alert_id}",
-			patch(update_alert).delete(remove_alert),
+			patch(api!(update_alert => .json::<IdAnswer>()))
+				.delete(api!(remove_alert => .json::<IdAnswer>())),
 		)
-		.route("/deliveries", get(list_deliveries))
-		.route("/deliveries/{delivery_id}/retry", post(retry_delivery))
-		.route("/feed", get(feed))
-		.route("/feed/read-all", post(read_all))
-		.route("/feed/{event_id}/read", post(read_one))
+		.route("/deliveries", get(api!(list_deliveries)))
+		.route(
+			"/deliveries/{delivery_id}/retry",
+			post(api!(retry_delivery => .json::<IdAnswer>())),
+		)
+		.route("/feed", get(api!(feed)))
+		.route(
+			"/feed/read-all",
+			post(api!(read_all => .json::<UnreadAnswer>())),
+		)
+		.route(
+			"/feed/{event_id}/read",
+			post(api!(read_one => .json::<IdAnswer>())),
+		)
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct EventKindResponse {
 	kind: &'static str,
 	label: &'static str,
@@ -70,6 +118,7 @@ async fn event_kinds(_user: AuthUser) -> Json<Vec<EventKindResponse>> {
 
 /// No secret in here: not the URL, the token or the signing key. `hint` is the host.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct ChannelResponse {
 	id: NotificationChannelId,
 	name: String,
@@ -97,6 +146,7 @@ impl From<&Channel> for ChannelResponse {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct CreateChannelRequest {
 	name: String,
 	kind: ChannelKind,
@@ -105,6 +155,7 @@ struct CreateChannelRequest {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct UpdateChannelRequest {
 	#[serde(default)]
 	name: Option<String>,
@@ -159,6 +210,8 @@ async fn remove_channel(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "NotificationsTestResponse"))]
 struct TestResponse {
 	ok: bool,
 	message: String,
@@ -177,6 +230,7 @@ async fn test_channel(
 
 /// No password: only whether one is stored.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct SmtpResponse {
 	host: String,
 	port: i32,
@@ -187,6 +241,7 @@ struct SmtpResponse {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct SmtpRequest {
 	host: String,
 	port: i32,
@@ -242,6 +297,8 @@ async fn delete_smtp(
 }
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "NotificationsSettingsBody"))]
 struct SettingsBody {
 	dedup_minutes: i32,
 	quiet_enabled: bool,
@@ -290,6 +347,7 @@ async fn put_settings(
 // --- rules ----------------------------------------------------------------------------------
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RuleResponse {
 	id: NotificationRuleId,
 	name: String,
@@ -317,6 +375,7 @@ impl From<&Rule> for RuleResponse {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RuleRequest {
 	name: String,
 	kinds: Vec<String>,
@@ -394,6 +453,7 @@ async fn remove_rule(
 // --- metric alerts --------------------------------------------------------------------------
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct AlertResponse {
 	id: MetricAlertId,
 	name: String,
@@ -429,6 +489,7 @@ impl From<&MetricAlert> for AlertResponse {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct AlertRequest {
 	name: String,
 	scope: String,
@@ -452,6 +513,7 @@ fn warning() -> Severity {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct AlertEnabledRequest {
 	enabled: bool,
 }
@@ -509,6 +571,7 @@ async fn remove_alert(
 // --- delivery log and the bell ----------------------------------------------------------------
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DeliveryResponse {
 	id: NotificationDeliveryId,
 	channel: String,
@@ -536,6 +599,7 @@ impl From<&DeliveryRow> for DeliveryResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct DeliveriesResponse {
 	recent: Vec<DeliveryResponse>,
 	dead: Vec<DeliveryResponse>,
@@ -563,12 +627,14 @@ async fn retry_delivery(
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct FeedResponse {
 	unread: i64,
 	items: Vec<FeedItemResponse>,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct FeedItemResponse {
 	id: NotificationEventId,
 	kind: String,

@@ -36,6 +36,7 @@ const VLLM_VRAM_PERCENT: u64 = 75;
 
 /// How a recipe fits a server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum FitKind {
 	/// The whole model sits in GPU memory.
@@ -50,6 +51,7 @@ pub enum FitKind {
 
 /// The verdict for one recipe on one server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Fit {
 	/// The verdict.
 	pub kind: FitKind,

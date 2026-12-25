@@ -12,6 +12,7 @@ use crate::state::AppState;
 
 /// One server of a pool.
 #[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct PoolServer {
 	pub id: ServerId,
 	pub name: String,

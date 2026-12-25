@@ -2,6 +2,7 @@
 //! carries them.
 
 use std::fmt::Write as _;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
@@ -10,6 +11,21 @@ fn main() {
 	// a migration that was added would otherwise be missing from the next test binary.
 	println!("cargo::rerun-if-changed=migrations");
 	embed_templates();
+	compress_openapi();
+}
+
+/// The description of the API, gzipped, for `GET /api/v1/openapi.json`.
+fn compress_openapi() {
+	println!("cargo::rerun-if-changed=openapi.json");
+	let spec = fs::read_to_string("openapi.json").expect("read openapi.json");
+	// Without the indentation that makes its diffs readable: no string in JSON holds a newline.
+	let spec: String = spec.lines().map(str::trim_start).collect();
+	let path = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("openapi.json.gz");
+	let file = fs::File::create(path).expect("create openapi.json.gz");
+	let mut gzip = flate2::write::GzEncoder::new(file, flate2::Compression::best());
+	gzip.write_all(spec.as_bytes())
+		.expect("write openapi.json.gz");
+	gzip.finish().expect("finish openapi.json.gz");
 }
 
 const LOGOS_DIR: &str = "static/logos";

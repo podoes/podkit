@@ -66,6 +66,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.100.0
       - uses: Swatinem/rust-cache@v2
+      # The smoke test of the TypeScript client (sdk/ts) runs it with node.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
       # The database lives as long as the job, so durability only slows the tests down.
       - name: turn off Postgres durability
         run: |
@@ -85,6 +89,15 @@ jobs:
         run: sqlx migrate run --source crates/core/migrations
       - name: cargo test
         run: cargo test --workspace --all-features
+      # crates/core/openapi.json and sdk/ts/client.ts are what the code says. The build above is
+      # reused: same features.
+      - name: API description and client are current
+        run: |
+          PODKIT_BLESS=1 cargo test --workspace --all-features openapi::tests::the_committed
+          git diff --exit-code -- crates/core/openapi.json sdk/ts
+      - name: type-check the TypeScript client
+        working-directory: sdk/ts
+        run: npx -y -p typescript@5.9.3 -p @types/node@24 -c 'tsc -p tsconfig.json --typeRoots "$(dirname "$(dirname "$(which tsc)")")/@types"'
 
   footprint:
     name: footprint / idle RSS budgets

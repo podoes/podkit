@@ -2,6 +2,7 @@
 //! public access, objects and backup target, and the rows of the environment page. A key is in
 //! a page only after **Reveal**.
 
+use crate::pages::project_url;
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Multipart, Path, Query, State};
@@ -23,7 +24,7 @@ use crate::components::{
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
 use crate::pages::apps::app_url;
-use crate::pages::databases::{project_url, resource_head};
+use crate::pages::databases::resource_head;
 use crate::pages::projects::cards::{relative_text, status_badge};
 use crate::sse::js_string;
 use crate::{error, sse};

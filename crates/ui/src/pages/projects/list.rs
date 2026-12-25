@@ -4,6 +4,7 @@
 //! This is an Explore surface (a team browsing what it runs), so the page is the grid;
 //! the single primary action is "New project".
 
+use crate::fmt;
 use std::fmt::Write as _;
 
 use axum::Router;
@@ -63,10 +64,6 @@ fn crumbs<'a>(ctx: &TeamCtx) -> Vec<Crumb<'a>> {
 	vec![("Projects", Some(list_url(ctx.team.id)))]
 }
 
-fn plural(n: usize, one: &str, many: &str) -> String {
-	format!("{n} {}", if n == 1 { one } else { many })
-}
-
 /// "3 resources · 1 failed": how many there are, then what is worth saying about them.
 fn state_line(card: &ProjectCard) -> String {
 	let n = card.logos.len();
@@ -74,7 +71,7 @@ fn state_line(card: &ProjectCard) -> String {
 		return "No resources yet".to_owned();
 	}
 	let health = card.health;
-	let mut line = plural(n, "resource", "resources");
+	let mut line = fmt::count(n, "resource", "resources");
 	if health.failed > 0 {
 		let _ = write!(line, " · {} failed", health.failed);
 	}
@@ -229,7 +226,7 @@ fn project_grid(ctx: &TeamCtx, all: &[ProjectCard], view: &View, now: OffsetDate
 					&format!("No projects match \u{201c}{}\u{201d}", view.q.trim()),
 					Some(&format!(
 						"Nothing in this team is called that. Clear the filter to see all {}.",
-						plural(all.len(), "project", "projects")
+						fmt::count(all.len(), "project", "projects")
 					)),
 					Some(&html! {
 						button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(clear) {
@@ -293,7 +290,7 @@ fn attention(ctx: &TeamCtx) -> Markup {
 	if failed.len() > NAMED {
 		let more = failed.len() - NAMED;
 		rest.push((
-			plural(more, "more resource failed", "more resources failed"),
+			fmt::count(more, "more resource failed", "more resources failed"),
 			None,
 		));
 	}

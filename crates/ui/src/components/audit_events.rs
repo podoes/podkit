@@ -5,27 +5,13 @@
 //! Every value in an event is data someone typed (a name, a hostname, a user agent), so it
 //! goes through maud's escaping like any other text; nothing here uses `PreEscaped`.
 
+use crate::fmt;
 use maud::{Markup, html};
-use time::OffsetDateTime;
 
 use super::{card, card_content, card_heading, empty_state, table};
 use podkit_core::audit::service::actor_label;
 use podkit_core::audit::{ActorKind, Event};
 use podkit_core::ids::TeamId;
-
-/// `2026-11-17 20:03 UTC`: no locale, no JS, the same everywhere.
-#[must_use]
-pub fn when(t: OffsetDateTime) -> String {
-	let t = t.to_offset(time::UtcOffset::UTC);
-	format!(
-		"{}-{:02}-{:02} {:02}:{:02} UTC",
-		t.date().year(),
-		t.month() as u8,
-		t.day(),
-		t.hour(),
-		t.minute(),
-	)
-}
 
 /// The page of the resource an event is about, when there is one to go to. Deleting something
 /// leaves nothing to open.
@@ -121,7 +107,7 @@ pub fn audit_table(id: &str, caption: &str, team: TeamId, events: &[Event]) -> M
 		.iter()
 		.map(|e| {
 			vec![
-				html! { time datetime=(e.created_at.unix_timestamp()) { (when(e.created_at)) } },
+				html! { time datetime=(e.created_at.unix_timestamp()) { (fmt::utc(e.created_at)) } },
 				who(e),
 				what(team, e),
 				from(e),
@@ -158,6 +144,7 @@ mod tests {
 
 	use super::*;
 	use podkit_core::ids::{AuditEventId, ProjectId};
+	use time::OffsetDateTime;
 
 	fn event(kind: &str, action: &str, id: Option<i64>, diff: serde_json::Value) -> Event {
 		Event {

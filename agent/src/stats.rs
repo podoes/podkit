@@ -6,6 +6,7 @@
 //! previous sample is kept in memory; the first one after a start waits a
 //! moment and reads twice.
 
+use proto::names;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -18,8 +19,6 @@ use proto::{ContainerStats, DiskStats, HostStats, ResourceRef, Stats, VolumeStat
 use crate::hardware::{NVIDIA_SMI, run};
 use crate::podman::{Podman, summary_name};
 
-const SERVICE_LABEL: &str = "podkit.service";
-const CONTAINER_PREFIX: &str = "podkit-";
 const FIRST_SAMPLE_WAIT: Duration = Duration::from_millis(250);
 const STATS_TIMEOUT: Duration = Duration::from_secs(5);
 const CONCURRENT_CONTAINERS: usize = 8;
@@ -189,7 +188,7 @@ pub(crate) async fn sample(
 }
 
 async fn containers(podman: &Podman) -> (Vec<ContainerStats>, Vec<ContainerSummary>) {
-	let Ok(summaries) = podman.list(CONTAINER_PREFIX).await else {
+	let Ok(summaries) = podman.list(names::PREFIX).await else {
 		return (Vec::new(), Vec::new());
 	};
 	let targets: Vec<(String, String, ResourceRef)> = summaries
@@ -198,7 +197,7 @@ async fn containers(podman: &Podman) -> (Vec<ContainerStats>, Vec<ContainerSumma
 		.filter_map(|s| {
 			let id = s.id.clone()?;
 			let name = summary_name(s)?.to_string();
-			let service = s.labels.as_ref()?.get(SERVICE_LABEL)?;
+			let service = s.labels.as_ref()?.get(names::SERVICE_LABEL)?;
 			Some((id, name, resource_of(service)?))
 		})
 		.collect();
@@ -238,7 +237,7 @@ pub fn volume_mounts(summaries: &[ContainerSummary]) -> Vec<(ResourceRef, String
 		let Some(resource) = summary
 			.labels
 			.as_ref()
-			.and_then(|l| l.get(SERVICE_LABEL))
+			.and_then(|l| l.get(names::SERVICE_LABEL))
 			.and_then(|service| resource_of(service))
 		else {
 			continue;
@@ -357,7 +356,7 @@ async fn vram(summaries: &[ContainerSummary]) -> Vec<VramStats> {
 		let Some(resource) = summaries
 			.iter()
 			.find(|s| s.id.as_deref() == Some(id.as_str()))
-			.and_then(|s| s.labels.as_ref()?.get(SERVICE_LABEL))
+			.and_then(|s| s.labels.as_ref()?.get(names::SERVICE_LABEL))
 			.and_then(|service| resource_of(service))
 		else {
 			continue;
@@ -486,7 +485,7 @@ pub fn parse_nvidia_usage(text: &str) -> Option<(f64, u64)> {
 }
 
 /// The podkit resource behind a `podkit.service` label: `app-<id>`,
-/// `db-<id>`, `model-<id>` or `stack-<id>-<service>`.
+/// `db-<id>`, `model-<id>`, `bucket-<id>` or `stack-<id>-<service>`.
 #[must_use]
 pub fn resource_of(service: &str) -> Option<ResourceRef> {
 	let (kind, rest) = service.split_once('-')?;
@@ -494,6 +493,7 @@ pub fn resource_of(service: &str) -> Option<ResourceRef> {
 		"app" => ("application", rest, None),
 		"db" => ("database", rest, None),
 		"model" => ("model", rest, None),
+		"bucket" => ("bucket", rest, None),
 		"stack" => {
 			let (id, name) = rest.split_once('-')?;
 			if name.is_empty() {
@@ -658,6 +658,8 @@ mod tests {
 			("application", 76_699_709_579_710_464, None)
 		);
 		assert_eq!(resource_of("db-5").unwrap().kind, "database");
+		let bucket = resource_of("bucket-7").unwrap();
+		assert_eq!((bucket.kind.as_str(), bucket.id), ("bucket", 7));
 		assert_eq!(resource_of("model-9").unwrap().kind, "model");
 		let s = resource_of("stack-12-web-api").unwrap();
 		assert_eq!((s.kind.as_str(), s.id), ("stack", 12));

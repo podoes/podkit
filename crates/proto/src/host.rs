@@ -58,7 +58,7 @@ impl HostAction {
 /// That a container is podkit's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Managed {
-	/// The application, database, model or stack service it runs, when its labels say.
+	/// The application, database, model, bucket or stack service it runs, when its labels say.
 	pub resource: Option<ResourceRef>,
 }
 
@@ -98,6 +98,7 @@ pub struct HostContainers {
 
 /// One mount of a container.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct HostMount {
 	/// `bind`, `volume` or `tmpfs`.
 	pub kind: String,
@@ -111,6 +112,7 @@ pub struct HostMount {
 
 /// What only a reader who may see secrets gets: any of it can carry one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct HostSecrets {
 	/// `NAME=value`.
 	pub env: Vec<String>,
@@ -126,6 +128,7 @@ pub struct HostSecrets {
 
 /// `GET /v1/host/containers/{id}?reveal=`: one container podkit did not make.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct HostInspect {
 	/// The full id.
 	pub id: String,
@@ -157,6 +160,7 @@ pub struct HostInspect {
 
 /// An image no container uses.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct HostImage {
 	/// Without the `sha256:` prefix.
 	pub id: String,
@@ -168,6 +172,7 @@ pub struct HostImage {
 
 /// A volume no container mounts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct HostVolume {
 	/// The volume's name.
 	pub name: String,
@@ -177,6 +182,7 @@ pub struct HostVolume {
 
 /// What a prune would remove: `POST /v1/host/reclaimable`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Reclaimable {
 	/// Unused images.
 	pub images: Vec<HostImage>,
@@ -205,6 +211,7 @@ pub struct PruneRequest {
 
 /// What a prune did.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Pruned {
 	/// Images removed.
 	pub images: Vec<HostImage>,

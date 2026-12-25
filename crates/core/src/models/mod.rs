@@ -19,7 +19,7 @@ use time::OffsetDateTime;
 
 use crate::error::ServerError;
 use crate::ids::{EnvironmentId, ModelFileId, ModelId, ProjectId, ServerId};
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobKind, LockKey};
 use crate::state::AppState;
 
 pub use engines::EngineKind;
@@ -32,6 +32,7 @@ pub const SLUG_CONSTRAINT: &str = "models_slug_key";
 
 /// Lifecycle state of a model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum ModelStatus {
@@ -273,7 +274,7 @@ pub async fn enqueue(state: &AppState, kind: JobKind, model: &Model) -> Result<(
 		kind,
 		model.server_id,
 		model.id.0,
-		format!("model:{}", model.id),
+		LockKey::Model(model.id),
 	)
 	.await?;
 	Ok(())

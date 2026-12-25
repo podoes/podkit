@@ -6,13 +6,16 @@
 //! permission) lands in the `_action_error` signal, which the header shows, so no tab needs
 //! its own line. While a job or a status change is in flight the header polls itself.
 
+use crate::fmt;
+use crate::pages::project_url;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use maud::{Markup, html};
 
-use super::{Tab, action_error, busy, database_url, engine_label, engine_value, load, project_url};
+use super::{Tab, action_error, busy, database_url, engine_label, engine_value, load};
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, BannerKind, CHECKBOX, INPUT, LABEL, LogoSize, MENU_ITEM,
 	MENU_ITEM_DANGER, Size, Status as Shape, Variant, button_class, dialog, dropdown_menu, icon,
@@ -234,13 +237,13 @@ pub async fn header(s: &AppState, ctx: &TeamCtx, d: &DatabaseDetail) -> Markup {
 					}
 					span { (d.server_name) }
 					@if let Some(size) = size {
-						span { (chrome::bytes(size)) }
+						span { (fmt::decimal_size(size)) }
 					}
 					@if let Some(point) = &point {
 						@if let Some(cpu) = point.cpu {
 							span { "CPU " (format!("{cpu:.1}%")) }
 						}
-						span { (chrome::bytes(point.mem)) " memory" }
+						span { (fmt::decimal_size(point.mem)) " memory" }
 					}
 				},
 				database.status_message.as_deref(),
@@ -378,14 +381,14 @@ async fn fragment(State(s): State<AppState>, ctx: TeamCtx, path: DbPath) -> Resp
 }
 
 /// Starts a lifecycle job and reloads the page, which then follows its log.
-pub(crate) fn reloaded(ctx: &TeamCtx, database: &Database) -> Response {
-	sse::redirect(&database_url(ctx.team.id, database.project_id, database.id)).into_response()
+pub(crate) fn reloaded(ctx: &TeamCtx, database: &Database) -> Events {
+	sse::redirect(&database_url(ctx.team.id, database.project_id, database.id))
 }
 
 async fn start(State(s): State<AppState>, ctx: TeamCtx, path: DbPath) -> Response {
 	let Path((_, project, database)) = path;
 	match service::start(&s, ctx.user.id, ctx.team.id, project, database).await {
-		Ok(d) => reloaded(&ctx, &d),
+		Ok(d) => reloaded(&ctx, &d).into_response(),
 		Err(e) => fail(&e),
 	}
 }
@@ -393,7 +396,7 @@ async fn start(State(s): State<AppState>, ctx: TeamCtx, path: DbPath) -> Respons
 async fn stop(State(s): State<AppState>, ctx: TeamCtx, path: DbPath) -> Response {
 	let Path((_, project, database)) = path;
 	match service::stop(&s, ctx.user.id, ctx.team.id, project, database).await {
-		Ok(d) => reloaded(&ctx, &d),
+		Ok(d) => reloaded(&ctx, &d).into_response(),
 		Err(e) => fail(&e),
 	}
 }
@@ -401,7 +404,7 @@ async fn stop(State(s): State<AppState>, ctx: TeamCtx, path: DbPath) -> Response
 async fn restart(State(s): State<AppState>, ctx: TeamCtx, path: DbPath) -> Response {
 	let Path((_, project, database)) = path;
 	match service::restart(&s, ctx.user.id, ctx.team.id, project, database).await {
-		Ok(d) => reloaded(&ctx, &d),
+		Ok(d) => reloaded(&ctx, &d).into_response(),
 		Err(e) => fail(&e),
 	}
 }

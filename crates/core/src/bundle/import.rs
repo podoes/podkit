@@ -59,7 +59,9 @@ pub struct Options {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "openapi", schemars(rename = "BundleImportState"))]
 pub enum State {
 	/// The project is made.
 	New,
@@ -71,6 +73,7 @@ pub enum State {
 
 /// One data file of the bundle and what happens to it.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DataPlan {
 	pub what: String,
 	pub bytes: u64,
@@ -80,6 +83,8 @@ pub struct DataPlan {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "BundleImportPlan"))]
 pub struct Plan {
 	pub project: String,
 	pub state: State,
@@ -929,10 +934,8 @@ async fn check_networks(
 			"SELECT n.id, COALESCE(n.kind = 'user' AND NOT n.imported AND n.created_at >= i.started_at
 				AND NOT EXISTS (SELECT 1 FROM resource_networks r WHERE r.network_id = n.id
 					AND r.resource_id NOT IN (
-						SELECT id FROM applications WHERE project_id = $3
-						UNION ALL SELECT id FROM databases WHERE project_id = $3
-						UNION ALL SELECT id FROM models WHERE project_id = $3
-						UNION ALL SELECT id FROM stacks WHERE project_id = $3)), FALSE)
+						SELECT id FROM project_resources WHERE project_id = $3
+							AND kind IN ('application', 'database', 'model', 'stack'))), FALSE)
 			FROM networks n LEFT JOIN bundle_imports i ON i.project_id = $3
 			WHERE n.server_id = $1 AND n.slug = $2",
 		)

@@ -25,17 +25,50 @@ use crate::auth::tokens::Scope;
 use crate::error::{AppResult, ServerError};
 use crate::iac::service::ImportOutcome;
 use crate::ids::TeamId;
+use crate::openapi::api;
 use crate::state::AppState;
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+struct Previewed {
+	id: String,
+	source: Source,
+	file: String,
+	report: super::Report,
+	projects: Vec<crate::iac::service::ProjectPlan>,
+}
+
+#[cfg(feature = "openapi")]
+#[derive(serde::Serialize, schemars::JsonSchema)]
+/// The preview, when this call made it, and what was applied or why nothing was.
+struct ImportAnswer {
+	#[serde(skip_serializing_if = "Option::is_none")]
+	id: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	source: Option<Source>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	file: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	report: Option<super::Report>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	projects: Option<Vec<crate::iac::service::ProjectPlan>>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	applied: Option<Vec<crate::iac::service::Imported>>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	error: Option<String>,
+}
 
 /// Under `/teams/{team_id}/importers`.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/{source}/plan", post(plan))
-		.route("/{source}/apply", post(apply))
+		.route("/{source}/plan", post(api!(opaque plan => .json::<Previewed>())))
+		.route("/{source}/apply", post(api!(opaque apply => .json::<ImportAnswer>().also::<ImportAnswer>(409).also::<ImportAnswer>(422))))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "openapi", schemars(rename = "ImportersBody"))]
 struct Body {
 	#[serde(default)]
 	url: String,

@@ -2,6 +2,7 @@
 
 /// One built-in image.
 #[derive(Debug, Clone, Copy, serde::Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Template {
 	pub name: &'static str,
 	pub image: &'static str,

@@ -1,25 +1,26 @@
 //! A task's page: what it runs and when, Pause and Delete, the settings behind a save bar,
 //! the run history and the log of the selected run.
 
+use crate::act;
+use crate::error::Fail;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, Query, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
-use serde_json::json;
 
 use super::form::{self, FIELDS, Signals};
 use super::{cron_url, runs, target};
 use crate::components::{
-	BUTTON_DANGER, Size, Variant, button_class, card, card_content, card_section, dialog, icon,
-	save_bar, save_bar_saved,
+	Confirm, Size, Variant, button_class, card, card_content, card_section, icon, save_bar,
+	save_bar_saved,
 };
 use crate::extract::TeamCtx;
-use crate::layout::{Crumb, app_page};
-use crate::pages::apps::project_url;
-use crate::sse::js_string;
+use crate::layout::{Page, crumbs};
 use crate::{error, sse};
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::cron::service::{self, TaskView};
@@ -56,32 +57,24 @@ fn facts(view: &TaskView) -> Markup {
 }
 
 fn delete_dialog(ctx: &TeamCtx, project: ProjectId, view: &TaskView) -> Markup {
-	let action = format!(
-		"@post({})",
-		js_string(&format!(
-			"{}/delete",
-			super::task_url(ctx.team.id, project, view.task.id)
-		))
-	);
-	dialog(
+	let action = act::post(&format!(
+		"{}/delete",
+		super::task_url(ctx.team.id, project, view.task.id)
+	));
+	Confirm::new(
 		"delete-cron-dialog",
 		"Delete this task?",
-		Some("A run that is going is cancelled. The history and its logs go with it."),
-		&html! {
-			p { "Delete " strong class="break-all" { (view.task.name) } "?" }
-		},
-		&html! {
-			form method="dialog" {
-				button class=(button_class(Variant::Outline, Size::Md)) autofocus { "Keep it" }
-			}
-			button type="button" class=(BUTTON_DANGER) "data-on:click"=(action)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" { "Delete task" }
-		},
+		"Delete task",
+		action,
 	)
+	.description("A run that is going is cancelled. The history and its logs go with it.")
+	.body(html! { p { "Delete " strong class="break-all" { (view.task.name) } "?" } })
+	.quiet()
+	.render()
 }
 
-/// The page body for a task; `selected` is the run whose log is shown.
-async fn body(
+/// The page of a task; `selected` is the run whose log is shown.
+async fn task_page(
 	s: &AppState,
 	ctx: &TeamCtx,
 	project: &projects::Project,
@@ -97,13 +90,10 @@ async fn body(
 	let can_update = ctx.perms.can(Action::Update, Resource::Cron);
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Cron);
 	let base = super::task_url(ctx.team.id, project.id, task.id);
-	let toggle = format!(
-		"@post({})",
-		js_string(&format!(
-			"{base}/{}",
-			if task.enabled { "pause" } else { "resume" }
-		))
-	);
+	let toggle = act::post(&format!(
+		"{base}/{}",
+		if task.enabled { "pause" } else { "resume" }
+	));
 	let signals = form::seed(
 		Some(task),
 		task.kind,
@@ -115,7 +105,7 @@ async fn body(
 	let kind = task.kind;
 	let settings = if can_update {
 		let choices = form::choices(s, ctx, project.id, task.environment_id).await?;
-		let save = format!("evt.preventDefault(); @post({})", js_string(&base));
+		let save = act::submit(&base);
 		html! {
 			form id="cron-settings" "data-on:submit"=(save) aria-label="Task settings" {
 				(card(&html! {
@@ -132,32 +122,39 @@ async fn body(
 			(card_content(&form::hint(&runs_preview, &task.timezone)))
 		})
 	};
-	Ok(html! {
-		div class="ui-wide ui-page-body" "data-signals"=(signals) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					p class="ui-eyebrow" { (project.name) " \u{b7} " (kind.label()) }
-					h1 { (task.name) }
-					p class="ui-lede" { code { (task.command) } }
-				}
-				div class="ui-page-actions" {
-					@if can_update {
-						button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(toggle) {
-							@if task.enabled { (icon("pause")) "Pause" } @else { (icon("play")) "Resume" }
-						}
-					}
-					@if can_delete {
-						button type="button" class=(button_class(Variant::Outline, Size::Md)) command="show-modal"
-							commandfor="delete-cron-dialog" aria-haspopup="dialog" { (icon("trash-2")) "Delete" }
-					}
-				}
+	let actions = html! {
+		@if can_update {
+			button type="button" class=(button_class(Variant::Outline, Size::Md)) "data-on:click"=(toggle) {
+				@if task.enabled { (icon("pause")) "Pause" } @else { (icon("play")) "Resume" }
 			}
+		}
+		@if can_delete {
+			button type="button" class=(button_class(Variant::Outline, Size::Md)) command="show-modal"
+				commandfor="delete-cron-dialog" aria-haspopup="dialog" { (icon("trash-2")) "Delete" }
+		}
+	};
+	let content = html! {
 			(runs::section(ctx, project.id, task, &history, chosen.map(|r| r.id)))
 			@if let Some(run) = chosen { (runs::log_card(ctx, project.id, task, run)) }
 			(settings)
 			@if can_delete { (delete_dialog(ctx, project.id, view)) }
-		}
-	})
+	};
+	Ok(Page::new(&task.name)
+		.eyebrow(html! { (project.name) " \u{b7} " (kind.label()) })
+		.description(html! { code { (task.command) } })
+		.actions(actions)
+		.crumbs(crumbs(
+			ctx,
+			project,
+			[
+				("Scheduled tasks", Some(cron_url(ctx.team.id, project.id))),
+				(task.name.as_str(), None),
+			],
+		))
+		.class("ui-wide ui-page-body")
+		.signals(signals)
+		.body(content)
+		.render(ctx))
 }
 
 async fn page(
@@ -174,19 +171,9 @@ async fn page(
 		.await
 		.map_err(fail)?;
 	let selected = q.run.filter(|r| *r > 0).map(CronRunId);
-	let content = body(&s, &ctx, &project, &view, selected)
+	task_page(&s, &ctx, &project, &view, selected)
 		.await
-		.map_err(fail)?;
-	let crumbs: Vec<Crumb<'_>> = vec![
-		("Projects", Some(format!("/teams/{}/projects", ctx.team.id))),
-		(
-			project.name.as_str(),
-			Some(project_url(ctx.team.id, project.id)),
-		),
-		("Scheduled tasks", Some(cron_url(ctx.team.id, project.id))),
-		(view.task.name.as_str(), None),
-	];
-	Ok(app_page(&ctx, &view.task.name, &crumbs, &content))
+		.map_err(fail)
 }
 
 async fn save(
@@ -194,24 +181,15 @@ async fn save(
 	ctx: TeamCtx,
 	Path((_, project, task)): Path<(TeamId, ProjectId, CronTaskId)>,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let current = service::get(&s.db, ctx.user.id, ctx.team.id, project, task).await?;
-		let input = sig.update_input(&current.task)?;
-		service::update(&s.db, ctx.user.id, ctx.team.id, project, task, input).await
-	}
-	.await;
-	match result {
-		Ok(saved) => {
-			let runs = form::upcoming(&saved.schedule, &saved.timezone);
-			sse::patch(&form::hint(&runs, &saved.timezone))
-				.and(sse::signals(&json!({ "_error": "" })))
-				.and(sse::toast("Task saved"))
-				.and(save_bar_saved())
-				.into_response()
-		}
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	let current = service::get(&s.db, ctx.user.id, ctx.team.id, project, task).await?;
+	let input = sig.update_input(&current.task)?;
+	let saved = service::update(&s.db, ctx.user.id, ctx.team.id, project, task, input).await?;
+	let runs = form::upcoming(&saved.schedule, &saved.timezone);
+	Ok(sse::patch(&form::hint(&runs, &saved.timezone))
+		.and(sse::error(""))
+		.and(sse::toast("Task saved"))
+		.and(save_bar_saved()))
 }
 
 async fn set_enabled(
@@ -220,18 +198,18 @@ async fn set_enabled(
 	project: ProjectId,
 	task: CronTaskId,
 	on: bool,
-) -> Response {
-	match service::set_enabled(&s.db, ctx.user.id, ctx.team.id, project, task, on).await {
-		Ok(_) => sse::redirect(&super::task_url(ctx.team.id, project, task)).into_response(),
-		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
-	}
+) -> Result<Events, Fail> {
+	service::set_enabled(&s.db, ctx.user.id, ctx.team.id, project, task, on)
+		.await
+		.map_err(Fail::toast)?;
+	Ok(sse::redirect(&super::task_url(ctx.team.id, project, task)))
 }
 
 async fn pause(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, task)): Path<(TeamId, ProjectId, CronTaskId)>,
-) -> Response {
+) -> Result<Events, Fail> {
 	set_enabled(&s, &ctx, project, task, false).await
 }
 
@@ -239,7 +217,7 @@ async fn resume(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, task)): Path<(TeamId, ProjectId, CronTaskId)>,
-) -> Response {
+) -> Result<Events, Fail> {
 	set_enabled(&s, &ctx, project, task, true).await
 }
 
@@ -247,9 +225,9 @@ async fn delete(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, task)): Path<(TeamId, ProjectId, CronTaskId)>,
-) -> Response {
-	match service::remove(&s, ctx.user.id, ctx.team.id, project, task).await {
-		Ok(_) => sse::redirect(&cron_url(ctx.team.id, project)).into_response(),
-		Err(e) => sse::toast_error(&error::message(&e)).into_response(),
-	}
+) -> Result<Events, Fail> {
+	service::remove(&s, ctx.user.id, ctx.team.id, project, task)
+		.await
+		.map_err(Fail::toast)?;
+	Ok(sse::redirect(&cron_url(ctx.team.id, project)))
 }

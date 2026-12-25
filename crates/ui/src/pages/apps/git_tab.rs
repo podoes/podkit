@@ -9,13 +9,16 @@
 //!
 //! The page reads and writes through `autodeploy::service`, which authorizes and scopes.
 
+use super::chrome::fact;
+use crate::extract::text_or_number;
+use crate::fmt;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
@@ -74,15 +77,6 @@ pub fn router() -> Router<AppState> {
 			post(remove_freeze),
 		)
 		.route(&format!("{APP}/pushes/{{push_id}}/deploy"), post(force))
-}
-
-/// A number the browser may send as a number or as the text typed.
-fn text_or_number<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
-	Ok(match Value::deserialize(d)? {
-		Value::Number(n) => n.to_string(),
-		Value::String(s) => s,
-		_ => String::new(),
-	})
 }
 
 #[derive(Deserialize, Default)]
@@ -217,34 +211,6 @@ const DAYS: [&str; 7] = [
 	"Sunday",
 ];
 
-/// `UTC+02:00` for 120 minutes.
-fn offset_label(minutes: i32) -> String {
-	let sign = if minutes < 0 { '-' } else { '+' };
-	let m = minutes.abs();
-	format!("UTC{sign}{:02}:{:02}", m / 60, m % 60)
-}
-
-pub(super) fn stamp(t: OffsetDateTime) -> String {
-	let t = t.to_offset(time::UtcOffset::UTC);
-	format!(
-		"{:04}-{:02}-{:02} {:02}:{:02} UTC",
-		t.year(),
-		u8::from(t.month()),
-		t.day(),
-		t.hour(),
-		t.minute()
-	)
-}
-
-fn fact(label: &str, value: &Markup) -> Markup {
-	html! {
-		div class="flex flex-col gap-1" {
-			dt class="text-muted-foreground" { (label) }
-			dd class="font-medium break-words" { (value) }
-		}
-	}
-}
-
 /// The rules as a form. The everyday ones are on the card; branches, tags and commit checks
 /// wait behind a disclosure.
 fn rules_fields(has_provider: bool, git_ref: &str) -> Markup {
@@ -326,9 +292,9 @@ fn freeze_text(f: &Freeze) -> String {
 			"Every week, {} to {} ({})",
 			rules::minute_label(start),
 			rules::minute_label(end),
-			offset_label(i32::try_from(offset).unwrap_or(0))
+			fmt::utc_offset(i32::try_from(offset).unwrap_or(0))
 		),
-		Some(Window::Once { from, to }) => format!("{} to {}", stamp(from), stamp(to)),
+		Some(Window::Once { from, to }) => format!("{} to {}", fmt::utc(from), fmt::utc(to)),
 		None => "Unreadable freeze".to_owned(),
 	}
 }
@@ -396,7 +362,7 @@ fn freeze_form(base: &str) -> Markup {
 				label class=(LABEL) {
 					"Clock"
 					select class=(SELECT) "data-bind:fz_offset" {
-						@for m in (-24..=28).map(|h| h * 30) { option value=(m) { (offset_label(m)) } }
+						@for m in (-24..=28).map(|h| h * 30) { option value=(m) { (fmt::utc_offset(m)) } }
 					}
 					span class=(HELP) { "A fixed offset from UTC: it does not follow daylight saving." }
 				}
@@ -497,7 +463,7 @@ fn pushes_card(base: &str, pushes: &[PushRow], can_deploy: bool) -> Markup {
 						@if !p.detail.is_empty() { span class="text-muted-foreground break-words" { (p.detail) } }
 					}
 				},
-				html! { time datetime=(stamp(p.created_at)) { (stamp(p.created_at)) } },
+				html! { time datetime=(fmt::utc(p.created_at)) { (fmt::utc(p.created_at)) } },
 				html! {
 					@if waiting && can_deploy {
 						button type="button" class=(button_class(Variant::Outline, Size::Sm))
@@ -795,9 +761,9 @@ mod tests {
 
 	#[test]
 	fn git_tab_offset_labels() {
-		assert_eq!(offset_label(0), "UTC+00:00");
-		assert_eq!(offset_label(-330), "UTC-05:30");
-		assert_eq!(offset_label(120), "UTC+02:00");
+		assert_eq!(fmt::utc_offset(0), "UTC+00:00");
+		assert_eq!(fmt::utc_offset(-330), "UTC-05:30");
+		assert_eq!(fmt::utc_offset(120), "UTC+02:00");
 	}
 
 	#[test]

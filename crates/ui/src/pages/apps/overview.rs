@@ -5,6 +5,7 @@
 //! While a deploy is in flight the deploy card and the versions poll `overview/live`; the build
 //! log tail is left alone by the patches and streams by itself.
 
+use crate::live::stream_failure;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Redirect, Response};
@@ -14,8 +15,7 @@ use time::{Duration, OffsetDateTime};
 
 use super::chrome;
 use super::deployments_tab::{
-	gated, history_rows, message_of, rollback_button, short_sha, stages, state_in, stream_failure,
-	trigger_label,
+	gated, history_rows, message_of, rollback_button, short_sha, stages, state_in, trigger_label,
 };
 use super::header::{self, deployment_url, fail};
 use super::{AppPath, Tab, app_url, load, page};

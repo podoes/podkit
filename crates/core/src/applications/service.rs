@@ -21,6 +21,7 @@ use crate::ids::{
 	ApplicationId, EnvironmentId, GitProviderId, ProjectId, RegistryId, ServerId, SshKeyId, TeamId,
 	UserId,
 };
+use crate::jobs::LockKey;
 use crate::registries;
 use crate::servers::Server;
 use crate::ssh_keys::service::{self as ssh_key_service, KeyChoice};
@@ -1174,7 +1175,7 @@ const DEPLOY_STOP_WAIT: std::time::Duration = std::time::Duration::from_secs(30)
 /// Cancels the application's queued and running deploys and waits for the running ones to end:
 /// a deploy that outlived the delete would start a container nothing owns. Whether there were any.
 async fn stop_deploys(s: &AppState, app: ApplicationId) -> AppResult<bool> {
-	let lock = format!("app:{app}");
+	let lock = LockKey::App(app).to_string();
 	let active: Vec<crate::ids::JobId> = sqlx::query_scalar(
 		"SELECT id FROM jobs WHERE lock_key = $1 AND kind = 'deploy' AND status IN ('queued', 'running')",
 	)

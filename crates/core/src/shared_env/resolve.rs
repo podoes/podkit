@@ -458,10 +458,9 @@ pub async fn shared_keys(
 }
 
 async fn team_of(db: &PgPool, project: ProjectId) -> Result<TeamId, sqlx::Error> {
-	sqlx::query_scalar("SELECT team_id FROM projects WHERE id = $1")
-		.bind(project)
-		.fetch_one(db)
-		.await
+	crate::projects::team_of(db, project)
+		.await?
+		.ok_or(sqlx::Error::RowNotFound)
 }
 
 /// The environment of an application: the shared variables it inherits, then its own

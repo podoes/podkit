@@ -7,15 +7,17 @@ use super::{Domain, service};
 use crate::auth::AuthUser;
 use crate::error::AppResult;
 use crate::ids::{ApplicationId, DnsProviderId, DomainId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/{domain_id}", delete(remove))
+		.route("/", post(api!(create)).get(api!(list)))
+		.route("/{domain_id}", delete(api!(remove)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct CreateDomainRequest {
 	/// `*.example.com` is a wildcard, which needs `dns_provider_id`.
 	pub hostname: String,
@@ -35,6 +37,7 @@ pub struct CreateDomainRequest {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DomainResponse {
 	pub id: DomainId,
 	pub application_id: ApplicationId,
@@ -60,6 +63,7 @@ impl From<&Domain> for DomainResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DeleteDomainResponse {
 	pub id: DomainId,
 }

@@ -16,7 +16,7 @@ use time::OffsetDateTime;
 
 use crate::error::ServerError;
 use crate::ids::{BackupTargetId, DatabaseId, EnvironmentId, ProjectId, ServerId};
-use crate::jobs::{self, JobKind};
+use crate::jobs::{self, JobKind, LockKey};
 use crate::state::AppState;
 
 pub use routes::router;
@@ -28,8 +28,10 @@ pub const NAME_CONSTRAINT: &str = "databases_project_id_name_key";
 
 /// [`proto::Engine`] as a `VARCHAR` column, in the same `snake_case` spelling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "openapi", schemars(rename = "DatabasesEngineKind"))]
 pub enum EngineKind {
 	Postgres,
 	Mysql,
@@ -50,6 +52,7 @@ impl From<EngineKind> for Engine {
 
 /// Lifecycle state of a database.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum DatabaseStatus {
@@ -350,7 +353,7 @@ pub async fn enqueue(
 		kind,
 		database.server_id,
 		database.id.0,
-		format!("db:{}", database.id),
+		LockKey::Database(database.id),
 	)
 	.await?;
 	Ok(())

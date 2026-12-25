@@ -16,7 +16,7 @@ pub mod mcp_servers;
 pub mod models_env;
 pub mod notifications_ui;
 #[cfg(test)]
-mod permission_table;
+pub(crate) mod permission_table;
 pub mod registries_ui;
 pub mod rich;
 pub mod route_table;

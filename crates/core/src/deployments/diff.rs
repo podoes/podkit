@@ -188,6 +188,8 @@ impl Fingerprint {
 
 /// One setting that differs. `from` is absent for a setting the last deployment did not have.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "DeploymentsDiffChange"))]
 pub struct Change {
 	pub name: String,
 	pub from: Option<String>,
@@ -196,6 +198,7 @@ pub struct Change {
 
 /// The environment variables that differ, by name.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct EnvChanges {
 	pub added: Vec<String>,
 	pub removed: Vec<String>,
@@ -204,6 +207,7 @@ pub struct EnvChanges {
 
 /// The deployment the diff is against.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Previous {
 	pub deployment: DeploymentId,
 	pub commit_sha: Option<String>,
@@ -212,6 +216,7 @@ pub struct Previous {
 
 /// What the next deploy changes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct DeployDiff {
 	/// The last deployment that succeeded; absent before the first one.
 	pub previous: Option<Previous>,

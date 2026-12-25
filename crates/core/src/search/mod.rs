@@ -20,6 +20,7 @@ pub enum Kind {
 	Application,
 	Database,
 	Model,
+	Stack,
 	Volume,
 	External,
 	Bucket,

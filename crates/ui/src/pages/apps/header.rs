@@ -7,6 +7,8 @@
 //! lands in the `_action_error` signal, which the header shows, so no tab needs its own line.
 //! While the newest deployment is in flight the overview's header polls itself.
 
+use crate::fmt;
+use crate::pages::public_link;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
@@ -14,7 +16,7 @@ use axum::routing::{get, post};
 use maud::{Markup, html};
 use serde_json::json;
 
-use super::{AppPath, app_url, chrome, phone_head, public_link};
+use super::{AppPath, app_url, chrome, phone_head};
 use crate::components::{
 	BUTTON, BUTTON_OUTLINE, INPUT, LABEL, MENU_ITEM, MENU_ITEM_DANGER, Size, Status as Shape,
 	Variant, button_class, dialog, dropdown_menu, icon, menu_label, menu_separator,
@@ -177,8 +179,8 @@ pub(super) fn upload_line(app: &ApplicationView) -> String {
 		|u| {
 			format!(
 				"{}, uploaded {}{}",
-				chrome::bytes(u.size_bytes),
-				crate::components::when(u.created_at),
+				fmt::decimal_size(u.size_bytes),
+				fmt::utc(u.created_at),
 				u.uploaded_by
 					.as_deref()
 					.map(|name| format!(" by {name}"))

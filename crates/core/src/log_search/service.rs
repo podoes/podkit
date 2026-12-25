@@ -94,6 +94,8 @@ pub(super) async fn sealed_authorization(db: &PgPool, team: TeamId) -> AppResult
 
 /// What a save sets. The `Authorization` value is write-only: empty keeps the one saved.
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "LogSearchSettingsInput"))]
 pub struct SettingsInput {
 	pub retention_days: i32,
 	pub max_mb: i32,
@@ -391,6 +393,7 @@ pub async fn sources(db: &PgPool, user: UserId, team: TeamId) -> AppResult<Vec<S
 
 /// What a search asks.
 #[derive(Debug, Clone, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 pub struct Query {
 	/// Sources (`app-7`); empty searches all the team's.
 	#[serde(default)]

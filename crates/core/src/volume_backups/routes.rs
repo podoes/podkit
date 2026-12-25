@@ -20,6 +20,7 @@ use crate::ids::{
 	ApplicationId, BackupTargetId, ProjectId, StackId, TeamId, UserId, VolumeBackupId, VolumeId,
 	VolumeRestoreId,
 };
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// Routes under an application volume's `/backups`.
@@ -34,10 +35,13 @@ pub fn stack_router() -> Router<AppState> {
 
 fn router() -> Router<AppState> {
 	Router::new()
-		.route("/", post(create).get(list))
-		.route("/settings", axum::routing::get(settings).put(save_settings))
-		.route("/{backup_id}", delete(remove))
-		.route("/{backup_id}/restore", post(restore))
+		.route("/", post(api!(create => .status(202))).get(api!(list)))
+		.route(
+			"/settings",
+			axum::routing::get(api!(settings)).put(api!(save_settings)),
+		)
+		.route("/{backup_id}", delete(api!(remove)))
+		.route("/{backup_id}/restore", post(api!(restore => .status(202))))
 }
 
 /// The volume a request path names, whichever kind of owner it is under. The UI and
@@ -51,6 +55,10 @@ pub struct VolRoute {
 	pub vol: Vol,
 	pub backup: Option<VolumeBackupId>,
 }
+
+/// It reads the path, which the router names.
+#[cfg(feature = "openapi")]
+impl crate::openapi::describe::Input for VolRoute {}
 
 impl<S: Send + Sync> FromRequestParts<S> for VolRoute {
 	type Rejection = ServerError;
@@ -108,6 +116,8 @@ impl VolRoute {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "VolumeBackupsBackupResponse"))]
 struct BackupResponse {
 	id: VolumeBackupId,
 	target_id: Option<BackupTargetId>,
@@ -147,6 +157,11 @@ impl From<&VolumeBackup> for BackupResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(
+	feature = "openapi",
+	schemars(rename = "VolumeBackupsSettingsResponse")
+)]
 struct SettingsResponse {
 	target_id: Option<BackupTargetId>,
 	schedule: Option<String>,
@@ -168,6 +183,8 @@ impl From<&Policy> for SettingsResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "VolumeBackupsRestoreResponse"))]
 struct RestoreResponse {
 	id: VolumeRestoreId,
 	backup_id: VolumeBackupId,
@@ -189,17 +206,23 @@ impl From<&Restore> for RestoreResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "VolumeBackupsDeleteResponse"))]
 struct DeleteResponse {
 	id: VolumeBackupId,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "VolumeBackupsListParams"))]
 struct ListParams {
 	limit: Option<i64>,
 	before: Option<VolumeBackupId>,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "VolumeBackupsSettingsBody"))]
 struct SettingsBody {
 	target_id: Option<BackupTargetId>,
 	schedule: Option<String>,
@@ -208,6 +231,7 @@ struct SettingsBody {
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RestoreBody {
 	mode: RestoreMode,
 	new_volume: Option<String>,

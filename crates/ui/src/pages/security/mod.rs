@@ -17,7 +17,6 @@ use std::collections::HashMap;
 use axum::Router;
 use axum::routing::{get, post};
 use maud::Markup;
-use time::OffsetDateTime;
 
 use crate::components::security_badge;
 use crate::extract::TeamCtx;
@@ -98,18 +97,6 @@ pub(crate) fn tab_url(
 		Subject::Model(id) => format!("{base}/models/{id}?tab=security"),
 		Subject::Stack(id) => format!("{base}/stacks/{id}/security"),
 	}
-}
-
-/// `2026-11-18 03:00 UTC`.
-pub(crate) fn when(t: OffsetDateTime) -> String {
-	format!(
-		"{:04}-{:02}-{:02} {:02}:{:02} UTC",
-		t.year(),
-		u8::from(t.month()),
-		t.day(),
-		t.hour(),
-		t.minute()
-	)
 }
 
 /// Whether the person may see scan results at all; without it there is no tab and no badge.

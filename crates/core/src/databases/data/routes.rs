@@ -9,19 +9,23 @@ use super::{Browse, Change, Page, Settings, Start, TableInfo};
 use crate::auth::AuthUser;
 use crate::error::{AppResult, ServerError};
 use crate::ids::{DatabaseId, ProjectId, TeamId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 /// Under a project's databases.
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/{database_id}/data/tables", get(tables))
-		.route("/{database_id}/data/rows", get(rows).post(change))
-		.route("/{database_id}/data/query", post(query))
+		.route("/{database_id}/data/tables", get(api!(tables)))
+		.route(
+			"/{database_id}/data/rows",
+			get(api!(rows)).post(api!(change => .status(204))),
+		)
+		.route("/{database_id}/data/query", post(api!(query)))
 }
 
 /// Under `/teams/{team_id}/database-data`.
 pub fn settings_router() -> Router<AppState> {
-	Router::new().route("/", get(get_settings).put(put_settings))
+	Router::new().route("/", get(api!(get_settings)).put(api!(put_settings)))
 }
 
 type DbPath = Path<(TeamId, ProjectId, DatabaseId)>;
@@ -37,6 +41,7 @@ async fn tables(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RowsParams {
 	schema: String,
 	table: String,
@@ -51,6 +56,7 @@ struct RowsParams {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RowsResponse {
 	#[serde(flatten)]
 	page: Page,
@@ -60,6 +66,7 @@ struct RowsResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct Position {
 	#[serde(skip_serializing_if = "Option::is_none")]
 	after: Option<String>,
@@ -146,6 +153,7 @@ async fn rows(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct QueryBody {
 	sql: String,
 }

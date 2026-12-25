@@ -114,23 +114,6 @@ pub fn stats_with_sub(label: &str, items: &[(&str, String, Option<String>)]) -> 
 	}
 }
 
-/// `412 MB`, `1.2 GB`: base-1000 like the rest of podkit's sizes.
-#[must_use]
-pub fn bytes(n: i64) -> String {
-	const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
-	let mut value = n.max(0) as f64;
-	let mut unit = 0;
-	while value >= 1000.0 && unit < UNITS.len() - 1 {
-		value /= 1000.0;
-		unit += 1;
-	}
-	if unit == 0 || value >= 100.0 {
-		format!("{value:.0} {}", UNITS[unit])
-	} else {
-		format!("{value:.1} {}", UNITS[unit])
-	}
-}
-
 /// `12 min`, `3 h`, `2 d`: the one largest unit, for a figure that has little room.
 #[must_use]
 pub fn span(d: time::Duration) -> String {
@@ -140,6 +123,16 @@ pub fn span(d: time::Duration) -> String {
 		60..=3599 => format!("{} min", secs / 60),
 		3600..=86_399 => format!("{} h", secs / 3600),
 		_ => format!("{} d", secs / 86_400),
+	}
+}
+
+/// One labelled value of a definition list.
+pub(super) fn fact(label: &str, value: &Markup) -> Markup {
+	html! {
+		div class="flex flex-col gap-1" {
+			dt class="text-muted-foreground" { (label) }
+			dd class="font-medium break-words" { (value) }
+		}
 	}
 }
 
@@ -160,10 +153,10 @@ mod tests {
 
 	#[test]
 	fn sizes_and_spans_read_in_one_unit() {
-		assert_eq!(bytes(412_000_000), "412 MB");
-		assert_eq!(bytes(1_181_116_006), "1.2 GB");
-		assert_eq!(bytes(999), "999 B");
-		assert_eq!(bytes(-5), "0 B");
+		assert_eq!(crate::fmt::decimal_size(412_000_000), "412 MB");
+		assert_eq!(crate::fmt::decimal_size(1_181_116_006), "1.2 GB");
+		assert_eq!(crate::fmt::decimal_size(999), "999 B");
+		assert_eq!(crate::fmt::decimal_size(-5), "0 B");
 		assert_eq!(span(time::Duration::seconds(45)), "45 s");
 		assert_eq!(span(time::Duration::seconds(720)), "12 min");
 		assert_eq!(span(time::Duration::seconds(7300)), "2 h");

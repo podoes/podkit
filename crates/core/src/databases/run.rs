@@ -13,7 +13,9 @@ use crate::agents::AgentClient;
 use crate::databases;
 use crate::error::ServerError;
 use crate::ids::DatabaseId;
-use crate::jobs::{Job, JobFailure, JobKind};
+use crate::jobs::{
+	Job, JobCtx, JobFailure, JobKind, define_agent_failure, define_db_failure, failed,
+};
 use crate::logs::JobLog;
 use crate::networks;
 use crate::servers;
@@ -21,25 +23,9 @@ use crate::state::AppState;
 
 const LOST_CONNECTION: &str = "lost connection to server agent";
 
-fn failed(message: impl Into<String>) -> JobFailure {
-	JobFailure::Failed(message.into())
-}
+define_db_failure!(db_failure, "database job database error");
 
-fn db_failure(e: &sqlx::Error) -> JobFailure {
-	tracing::error!("database job database error: {e}");
-	failed("database error")
-}
-
-/// Keeps the agent's own client-facing messages and hides the rest.
-fn agent_failure(e: ServerError) -> JobFailure {
-	match e {
-		ServerError::Conflict(m) | ServerError::Validation(m) => failed(m),
-		e => {
-			warn!("agent request failed: {e}");
-			failed("server agent unavailable")
-		}
-	}
-}
+define_agent_failure!();
 
 /// Runs one Database* job.
 ///
@@ -52,6 +38,12 @@ pub async fn run(
 	cancel: &CancellationToken,
 	log: &mut JobLog,
 ) -> Result<(), JobFailure> {
+	let cx = &mut JobCtx {
+		state,
+		job,
+		cancel,
+		log,
+	};
 	let database = databases::find_by_id(&state.db, DatabaseId(job.target_id))
 		.await
 		.map_err(|e| db_failure(&e))?
@@ -81,14 +73,14 @@ pub async fn run(
 
 	match job.kind {
 		JobKind::DatabaseProvision => {
-			provision(state, job, cancel, log, &database, &client, true).await?;
-			follow_pooler(state, job, log, &database, &client).await;
+			provision(cx, &database, &client, true).await?;
+			follow_pooler(state, job, cx.log, &database, &client).await;
 			Ok(())
 		}
 		JobKind::DatabaseStart | JobKind::DatabaseStop => {
 			let start = job.kind == JobKind::DatabaseStart;
-			set_running(state, log, &database, &client, start).await?;
-			follow_pooler(state, job, log, &database, &client).await;
+			set_running(state, cx.log, &database, &client, start).await?;
+			follow_pooler(state, job, cx.log, &database, &client).await;
 			Ok(())
 		}
 		JobKind::DatabasePooler => {
@@ -96,14 +88,10 @@ pub async fn run(
 				.await
 				.map_err(|e| failed(e.to_string()))
 		}
-		JobKind::PitrRestore => {
-			crate::backups::pitr::run_restore(state, job, cancel, log, &database, &client).await
-		}
-		JobKind::DatabaseUpgrade => {
-			crate::databases::upgrade::run(state, job, cancel, log, &database, &client).await
-		}
-		JobKind::DatabaseRemove => remove_database(state, log, &database, &client, false).await,
-		JobKind::DatabasePurge => remove_database(state, log, &database, &client, true).await,
+		JobKind::PitrRestore => crate::backups::pitr::run_restore(cx, &database, &client).await,
+		JobKind::DatabaseUpgrade => crate::databases::upgrade::run(cx, &database, &client).await,
+		JobKind::DatabaseRemove => remove_database(state, cx.log, &database, &client, false).await,
+		JobKind::DatabasePurge => remove_database(state, cx.log, &database, &client, true).await,
 		_ => Err(failed("not a database job")),
 	}
 }
@@ -127,14 +115,14 @@ async fn follow_pooler(
 /// it is up; without it the container id is recorded and the status stays `pending`, for a
 /// container a job still replaces (the server that replays the WAL of a restore to a time).
 pub(crate) async fn provision(
-	state: &AppState,
-	job: &Job,
-	cancel: &CancellationToken,
-	log: &mut JobLog,
+	cx: &mut JobCtx<'_>,
 	database: &Database,
 	client: &AgentClient,
 	ready: bool,
 ) -> Result<(), JobFailure> {
+	let JobCtx {
+		state, job, cancel, ..
+	} = *cx;
 	// Leaves `running` so the status sync does not flag the container this deploy replaces.
 	// An upgrade's database stays `upgrading` until the upgrade says otherwise.
 	sqlx::query(
@@ -147,7 +135,7 @@ pub(crate) async fn provision(
 	.map_err(|e| db_failure(&e))?;
 
 	let spec = full_spec(state, job.id.0, database).await?;
-	let team = crate::quotas::service::team_of_project(&state.db, database.project_id)
+	let team = crate::projects::team_of(&state.db, database.project_id)
 		.await
 		.map_err(|e| db_failure(&e))?
 		.ok_or_else(|| failed("the database's project no longer exists"))?;
@@ -165,7 +153,7 @@ pub(crate) async fn provision(
 			event = events.next() => event,
 		};
 		match event {
-			Some(Ok(Event::Log { stream, line })) => log.push(stream, &line).await,
+			Some(Ok(Event::Log { stream, line })) => cx.log.push(stream, &line).await,
 			Some(Ok(Event::Deployed {
 				container_id,
 				image,
@@ -527,4 +515,29 @@ async fn remove_database(
 	databases::delete(&state.db, database.id)
 		.await
 		.map_err(|e| db_failure(&e))
+}
+
+/// A failed job of the database itself leaves it failed; an upgrade keeps its own status.
+pub(crate) async fn job_failed(
+	state: &AppState,
+	kind: JobKind,
+	id: i64,
+	failure: &JobFailure,
+) -> Result<(), sqlx::Error> {
+	if matches!(kind, JobKind::DatabaseRemove | JobKind::DatabasePurge) {
+		sqlx::query("UPDATE databases SET status = 'failed', updated_at = NOW() WHERE id = $1")
+			.bind(id)
+			.execute(&state.db)
+			.await?;
+		return Ok(());
+	}
+	sqlx::query(
+		"UPDATE databases SET status = 'failed', status_message = $2, updated_at = NOW()
+				WHERE id = $1 AND status <> 'upgrading'",
+	)
+	.bind(id)
+	.bind(failure.message("cancelled"))
+	.execute(&state.db)
+	.await?;
+	Ok(())
 }

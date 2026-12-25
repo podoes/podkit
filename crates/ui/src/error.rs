@@ -2,9 +2,11 @@
 //! page for navigations, an `_error` signal for Datastar actions. Details of
 //! internal failures are logged and never sent.
 
+use axum::Json;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use maud::{Markup, html};
+use serde_json::{Map, Value, json};
 
 use super::components::{BUTTON, BUTTON_OUTLINE, dialog_open_button, icon, kbd};
 use super::extract::{TeamCtx, UiUser};
@@ -230,6 +232,70 @@ pub fn action(err: &ServerError) -> Response {
 	sse::error(&message(err)).into_response()
 }
 
+/// The answer a script reads (the passkey ceremony): the status and the message.
+pub fn json(err: &ServerError) -> Response {
+	(err.status(), Json(json!({ "error": message(err) }))).into_response()
+}
+
+/// Why a Datastar action did not happen, as what the page is told. A handler that returns
+/// `Result<Events, Fail>` can use `?` on a service call: the message lands in `$_error`.
+/// Name another signal, and the secrets to forget, with `.map_err(..)`.
+pub struct Fail(sse::Events);
+
+impl Fail {
+	/// The message lands in `$signal`.
+	pub fn signal(signal: &'static str) -> impl FnOnce(ServerError) -> Self {
+		Self::clearing(signal, &[])
+	}
+
+	/// The message lands in `$signal`, and each of `secrets` (a typed password, say) is
+	/// emptied in the same patch.
+	pub fn clearing(
+		signal: &'static str,
+		secrets: &'static [&'static str],
+	) -> impl FnOnce(ServerError) -> Self {
+		move |err| {
+			let mut patch = Map::new();
+			patch.insert(signal.to_owned(), Value::String(message(&err)));
+			for secret in secrets {
+				patch.insert((*secret).to_owned(), Value::String(String::new()));
+			}
+			Self(sse::signals(&Value::Object(patch)))
+		}
+	}
+
+	/// The message is a toast that stays until dismissed.
+	#[allow(clippy::needless_pass_by_value, reason = "it is what `map_err` takes")]
+	pub fn toast(err: ServerError) -> Self {
+		Self(sse::toast_error(&message(&err)))
+	}
+
+	/// More patches after the message.
+	#[must_use]
+	pub fn and(self, events: sse::Events) -> Self {
+		Self(self.0.and(events))
+	}
+}
+
+impl From<ServerError> for Fail {
+	fn from(err: ServerError) -> Self {
+		Self::signal("_error")(err)
+	}
+}
+
+/// A refusal that says more than one line, such as a panel of problems.
+impl From<sse::Events> for Fail {
+	fn from(events: sse::Events) -> Self {
+		Self(events)
+	}
+}
+
+impl IntoResponse for Fail {
+	fn into_response(self) -> Response {
+		self.0.into_response()
+	}
+}
+
 /// Picks the page or action form for a failure before a handler could.
 pub fn respond(method: &Method, user: Option<&UiUser>, err: &ServerError) -> Response {
 	if method == Method::GET || method == Method::HEAD {
@@ -269,6 +335,19 @@ mod tests {
 		let (s, body) = text(bare(None, &ServerError::Forbidden)).await;
 		assert_eq!(s, StatusCode::FORBIDDEN);
 		assert!(body.contains("permission"));
+	}
+
+	#[tokio::test]
+	async fn a_failure_fills_its_signal_and_empties_the_secrets() {
+		let refused = || ServerError::Validation("No.".to_owned());
+		let fail = Fail::clearing("_edit_error", &["password"])(refused());
+		let (_, body) = text(fail.into_response()).await;
+		assert!(
+			body.contains(r#"signals {"_edit_error":"No.","password":""}"#),
+			"{body}"
+		);
+		let (_, body) = text(Fail::from(refused()).into_response()).await;
+		assert!(body.contains(r#"signals {"_error":"No."}"#), "{body}");
 	}
 
 	#[test]

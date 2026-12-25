@@ -74,6 +74,7 @@ pub mod moves;
 pub mod net;
 pub mod networks;
 pub mod notifications;
+pub mod openapi;
 pub mod placement;
 pub mod predeploy;
 pub mod presets;
@@ -118,6 +119,10 @@ pub mod webhooks;
 mod input_limits_tests;
 #[cfg(test)]
 mod lifecycle_tests;
+#[cfg(test)]
+mod resource_lists_tests;
+#[cfg(test)]
+mod resource_omissions_tests;
 #[cfg(test)]
 mod sec_regression;
 /// What the tests of this crate and of `podkit-ui` share: a test `AppState`, the router

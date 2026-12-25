@@ -1,5 +1,6 @@
 //! A server's page.
 
+use crate::components::facts;
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
@@ -34,19 +35,6 @@ pub fn router() -> Router<AppState> {
 		.route(M, get(page))
 		.route(&format!("{M}/tools"), post(tools))
 		.route(&format!("{M}/unlink"), post(unlink))
-}
-
-fn facts(rows: &[(&str, Markup)]) -> Markup {
-	html! {
-		dl class="ui-facts" {
-			@for (label, value) in rows {
-				div class="ui-fact" {
-					dt { (label) }
-					dd { (value) }
-				}
-			}
-		}
-	}
 }
 
 fn header(ctx: &TeamCtx, project_name: &str, detail: &Detail) -> Markup {

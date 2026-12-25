@@ -1,26 +1,31 @@
 //! One volume's own page: who mounts it, what it is, a file volume's content, a data volume's
 //! backups, and its removal. Browsing the files of a data volume is designed and coming later.
 
+use crate::act;
+use crate::error::Fail;
+use crate::fmt;
+use crate::pages::project_url;
+use crate::sse::Events;
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use axum::routing::{get, post};
 use datastar::axum::ReadSignals;
+use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::components::{
-	BUTTON_OUTLINE, INPUT, LABEL, SELECT, Size, TEXTAREA, TabItem, Tone, Variant, badge,
+	BUTTON_OUTLINE, Confirm, INPUT, LABEL, SELECT, Size, TEXTAREA, TabItem, Tone, Variant, badge,
 	button_class, card, card_content, card_section, dialog, dialog_cancel, dialog_open_button,
 	icon, later_empty, later_notice, table, tabs_with_soon,
 };
 use crate::extract::TeamCtx;
-use crate::layout::{app_page, form_error};
+use crate::layout::{app_page, crumbs, form_error};
 use crate::pages::apps::redeploy;
-use crate::pages::databases::{project_url, resource_head, when};
+use crate::pages::databases::resource_head;
 use crate::pages::volume_backups::{self as vb, Kind, Listing};
-use crate::sse::js_string;
 use crate::{error, sse};
 use podkit_core::applications;
 use podkit_core::auth::permission::{Action, Resource};
@@ -119,10 +124,6 @@ async fn load(
 	Ok((project, found))
 }
 
-fn apps_word(n: usize) -> String {
-	format!("{n} app{}", if n == 1 { "" } else { "s" })
-}
-
 fn page(ctx: &TeamCtx, project: &Project, detail: &Detail, tab: Tab, content: &Markup) -> Markup {
 	let volume = &detail.summary.volume;
 	let base = volume_url(ctx.team.id, project.id, volume.id);
@@ -149,7 +150,7 @@ fn page(ctx: &TeamCtx, project: &Project, detail: &Detail, tab: Tab, content: &M
 				&html! { span class="ui-pick-icon" aria-hidden="true" { (icon(glyph)) } },
 				&html! { "Volume \u{b7} " (word) },
 				name,
-				&html! { (badge(Tone::Neutral, &format!("{mounts} mount{}", if mounts == 1 { "" } else { "s" }))) },
+				&html! { (badge(Tone::Neutral, &fmt::counted(mounts, "mount"))) },
 				&html! {
 					@if let Some(server) = &detail.server {
 						span { (server) }
@@ -184,60 +185,41 @@ fn page(ctx: &TeamCtx, project: &Project, detail: &Detail, tab: Tab, content: &M
 		Tab::Overview => name.to_owned(),
 		tab => format!("{} · {name}", tab.label()),
 	};
-	app_page(
-		ctx,
-		&title,
-		&[
-			("Projects", Some(format!("/teams/{}/projects", ctx.team.id))),
-			(
-				project.name.as_str(),
-				Some(project_url(ctx.team.id, project.id)),
-			),
-			(name, None),
-		],
-		&body,
-	)
-}
-
-fn dialog_error() -> Markup {
-	html! {
-		p class="text-sm text-destructive" role="alert" "data-show"="$_error" "data-text"="$_error" style="display: none" {}
-	}
+	app_page(ctx, &title, &crumbs(ctx, project, [(name, None)]), &body)
 }
 
 fn delete_dialog(base: &str, detail: &Detail) -> Markup {
-	let post = format!("@post({})", js_string(&format!("{base}/delete")));
+	let post = act::post(&format!("{base}/delete"));
 	let file = detail.summary.volume.kind == VolumeKind::File;
-	dialog(
-		"delete-volume-dialog",
-		"Delete this volume?",
-		None,
-		&html! {
-			div class="flex flex-col gap-3" {
-				p {
-					@if let Some(source) = &detail.summary.volume.source {
-						strong { "This removes " (detail.summary.volume.label) " from podkit." }
-						" The files in " (source) " are not deleted."
-					} @else if detail.summary.volume.kind == VolumeKind::Tmpfs {
-						strong { "This removes " (detail.summary.volume.label) "." }
-					} @else if file {
-						strong { "This permanently deletes the content of " (detail.summary.volume.label) "." }
-					} @else {
-						strong { "This permanently deletes all data in " (detail.summary.volume.label) "." }
-						" The files are removed from " (detail.server.as_deref().unwrap_or("its server")) " and can't be recovered."
-					}
+	let kept =
+		detail.summary.volume.source.is_some() || detail.summary.volume.kind == VolumeKind::Tmpfs;
+	let verb = if kept {
+		"Delete volume"
+	} else {
+		"Delete volume and its data"
+	};
+	Confirm::new("delete-volume-dialog", "Delete this volume?", verb, post)
+		.stacked()
+		.body(html! {
+			p {
+				@if let Some(source) = &detail.summary.volume.source {
+					strong { "This removes " (detail.summary.volume.label) " from podkit." }
+					" The files in " (source) " are not deleted."
+				} @else if detail.summary.volume.kind == VolumeKind::Tmpfs {
+					strong { "This removes " (detail.summary.volume.label) "." }
+				} @else if file {
+					strong { "This permanently deletes the content of " (detail.summary.volume.label) "." }
+				} @else {
+					strong { "This permanently deletes all data in " (detail.summary.volume.label) "." }
+					" The files are removed from " (detail.server.as_deref().unwrap_or("its server")) " and can't be recovered."
 				}
-				(dialog_error())
 			}
-		},
-		&html! {
-			(dialog_cancel(&button_class(Variant::Outline, Size::Md), &html! { "Cancel" }))
-			button type="button" class=(button_class(Variant::Destructive, Size::Md)) "data-on:click"=(post)
-				"data-indicator:_deleting" "data-attr:disabled"="$_deleting" data-busy-label="Deleting\u{2026}" {
-				@if detail.summary.volume.source.is_some() || detail.summary.volume.kind == VolumeKind::Tmpfs { "Delete volume" } @else { "Delete volume and its data" }
-			}
-		},
-	)
+		})
+		.error("_error")
+		.keep("Cancel")
+		.no_autofocus()
+		.busy_label("Deleting\u{2026}")
+		.render()
 }
 
 fn danger(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
@@ -254,7 +236,7 @@ fn danger(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 								p class="text-sm font-medium" { "Delete " (name) }
 								p class="text-sm text-muted-foreground" {
 									@if mounts > 0 {
-										(apps_word(mounts)) " still " (if mounts == 1 { "mounts" } else { "mount" }) " it. Detach first."
+										(fmt::counted(mounts, "app")) " still " (if mounts == 1 { "mounts" } else { "mount" }) " it. Detach first."
 									} @else {
 										@if detail.summary.volume.source.is_some() {
 											"Nothing mounts it. The files stay in the source."
@@ -290,14 +272,10 @@ fn mounted_by(ctx: &TeamCtx, project: &Project, base: &str, detail: &Detail) -> 
 		.mounted_by
 		.iter()
 		.map(|m| {
-			let post = format!(
-				"if (confirm({})) @post({})",
-				js_string(&format!(
-					"Detach {} from {}? The data stays; a running app is redeployed.",
-					detail.summary.volume.label, m.application
-				)),
-				js_string(&format!("{base}/detach/{}", m.application_id))
-			);
+			let post = act::post(&format!("{base}/detach/{}", m.application_id)).confirmed(&format!(
+				"Detach {} from {}? The data stays; a running app is redeployed.",
+				detail.summary.volume.label, m.application
+			));
 			let read_only = m.read_only || detail.summary.volume.kind == VolumeKind::File;
 			vec![
 				html! { a class="ui-link" href=(format!("{project_base}/apps/{}/volumes", m.application_id)) { (m.application) } },
@@ -336,10 +314,7 @@ fn file_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 		if !ctx.perms.can(Action::Create, Resource::Volume) {
 			return html! {};
 		}
-		let post = format!(
-			"evt.preventDefault(); @post({})",
-			js_string(&format!("{base}/new-file"))
-		);
+		let post = act::submit(&format!("{base}/new-file"));
 		return html! {
 			div id="new-file-volume" {
 				(card(&html! {
@@ -362,8 +337,8 @@ fn file_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 			(card_content(&html! { p class="ui-lede" { "Reading the content needs the permission to update volumes: it may hold secrets." } }))
 		});
 	};
-	let save = format!("@post({})", js_string(&format!("{base}/content")));
-	let save_and_redeploy = format!("@post({})", js_string(&format!("{base}/redeploy")));
+	let save = act::post(&format!("{base}/content"));
+	let save_and_redeploy = act::post(&format!("{base}/redeploy"));
 	let mounts = detail.summary.mounted_by.len();
 	card(&html! {
 		(card_section("Content", Some("Encrypted at rest and mounted read only. A save changes what the next deploy of each app writes."), None))
@@ -374,7 +349,7 @@ fn file_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 				div class="flex flex-wrap justify-end gap-2" {
 					button type="button" class=(BUTTON_OUTLINE) "data-on:click"=(save) { "Save" }
 					@if mounts > 0 && ctx.perms.can(Action::Create, Resource::Deployment) {
-						button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(save_and_redeploy) { "Save and redeploy " (apps_word(mounts)) }
+						button type="button" class=(button_class(Variant::Default, Size::Md)) "data-on:click"=(save_and_redeploy) { "Save and redeploy " (fmt::counted(mounts, "app")) }
 					}
 				}
 			}
@@ -404,10 +379,7 @@ async fn attach_dialog(
 				.all(|m| m.application_id != a.id)
 		})
 		.collect();
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/attach"))
-	);
+	let post = act::submit(&format!("{base}/attach"));
 	Ok(dialog(
 		"attach-volume-dialog",
 		"Attach to an app",
@@ -435,7 +407,7 @@ async fn attach_dialog(
 				p class="text-sm text-muted-foreground" {
 					"A running app is redeployed. An app of another environment or, for a data volume, another server is not offered."
 				}
-				(dialog_error())
+				(form_error())
 			}
 		},
 		&html! {
@@ -487,7 +459,7 @@ async fn overview(
 							@if let Some(mb) = v.size_mb { div { dt { "Size cap" } dd { (mb) " MB" } } }
 							@if let Some(server) = &detail.server { div { dt { "Server" } dd { (server) } } }
 							@if file { div { dt { "Size" } dd { (v.content_size) " bytes" } } }
-							div { dt { "Created" } dd { (when(v.created_at)) } }
+							div { dt { "Created" } dd { (fmt::utc(v.created_at)) } }
 							div { dt { "Standalone" } dd { (if v.standalone { "Yes, kept when an app is deleted" } else { "No, it goes with its app unless another mounts it" }) } }
 						}
 					}))
@@ -550,10 +522,7 @@ async fn settings(
 	let (project, detail) = load(&s, &ctx, project, volume).await?;
 	let v = &detail.summary.volume;
 	let base = volume_url(ctx.team.id, project.id, v.id);
-	let post = format!(
-		"evt.preventDefault(); @post({})",
-		js_string(&format!("{base}/rename"))
-	);
+	let post = act::submit(&format!("{base}/rename"));
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(json!({ "_error": "", "name": v.label }).to_string()) {
 			(card(&html! {
@@ -592,19 +561,17 @@ struct Signals {
 }
 
 /// Reloads the page, so every part of it shows the change.
-fn reload(url: &str, message: &str) -> Response {
-	sse::toast(message).and(sse::redirect(url)).into_response()
+fn reload(url: &str, message: &str) -> Events {
+	sse::toast(message).and(sse::redirect(url))
 }
 
 async fn remove(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, volume)): VolumePath,
-) -> Response {
-	match volumes::remove(&s, ctx.user.id, ctx.team.id, project, volume).await {
-		Ok(_) => sse::redirect(&project_url(ctx.team.id, project)).into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	volumes::remove(&s, ctx.user.id, ctx.team.id, project, volume).await?;
+	Ok(sse::redirect(&project_url(ctx.team.id, project)))
 }
 
 async fn attach(
@@ -612,47 +579,41 @@ async fn attach(
 	ctx: TeamCtx,
 	Path((_, project, volume)): VolumePath,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let app = sig
-			.attach_app
-			.parse()
-			.map(ApplicationId)
-			.map_err(|_| ServerError::Validation("Choose an app.".to_owned()))?;
-		volumes::attach(
-			&s.db,
-			ctx.user.id,
-			ctx.team.id,
-			project,
-			app,
-			volume,
-			sig.attach_path.trim(),
-			sig.attach_ro,
-		)
-		.await?;
-		redeploy(&s, &ctx, project, &[app]).await
-	}
-	.await;
-	match result {
-		Ok(_) => reload(&volume_url(ctx.team.id, project, volume), "Volume attached"),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	let app = sig
+		.attach_app
+		.parse()
+		.map(ApplicationId)
+		.map_err(|_| ServerError::Validation("Choose an app.".to_owned()))?;
+	volumes::attach(
+		&s.db,
+		ctx.user.id,
+		ctx.team.id,
+		project,
+		app,
+		volume,
+		sig.attach_path.trim(),
+		sig.attach_ro,
+	)
+	.await?;
+	redeploy(&s, &ctx, project, &[app]).await?;
+	Ok(reload(
+		&volume_url(ctx.team.id, project, volume),
+		"Volume attached",
+	))
 }
 
 async fn detach(
 	State(s): State<AppState>,
 	ctx: TeamCtx,
 	Path((_, project, volume, app)): Path<(TeamId, ProjectId, VolumeId, ApplicationId)>,
-) -> Response {
-	let result = async {
-		volumes::unlink(&s.db, ctx.user.id, ctx.team.id, project, app, volume).await?;
-		redeploy(&s, &ctx, project, &[app]).await
-	}
-	.await;
-	match result {
-		Ok(_) => reload(&volume_url(ctx.team.id, project, volume), "Volume detached"),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	volumes::unlink(&s.db, ctx.user.id, ctx.team.id, project, app, volume).await?;
+	redeploy(&s, &ctx, project, &[app]).await?;
+	Ok(reload(
+		&volume_url(ctx.team.id, project, volume),
+		"Volume detached",
+	))
 }
 
 async fn update_content(
@@ -675,13 +636,9 @@ async fn save_content(
 	ctx: TeamCtx,
 	Path((_, project, volume)): VolumePath,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	match update_content(&s, &ctx, project, volume, sig.content).await {
-		Ok(_) => sse::signals(&json!({ "_error": "" }))
-			.and(sse::toast("Saved. Apps write it on their next deploy."))
-			.into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	update_content(&s, &ctx, project, volume, sig.content).await?;
+	Ok(sse::error("").and(sse::toast("Saved. Apps write it on their next deploy.")))
 }
 
 async fn save_and_redeploy(
@@ -689,24 +646,19 @@ async fn save_and_redeploy(
 	ctx: TeamCtx,
 	Path((_, project, volume)): VolumePath,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let detail = update_content(&s, &ctx, project, volume, sig.content).await?;
-		let apps: Vec<_> = detail
-			.summary
-			.mounted_by
-			.iter()
-			.map(|m| m.application_id)
-			.collect();
-		redeploy(&s, &ctx, project, &apps).await
-	}
-	.await;
-	match result {
-		Ok(n) => sse::signals(&json!({ "_error": "" }))
-			.and(sse::toast(&format!("Saved. Redeploying {}.", apps_word(n))))
-			.into_response(),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	let detail = update_content(&s, &ctx, project, volume, sig.content).await?;
+	let apps: Vec<_> = detail
+		.summary
+		.mounted_by
+		.iter()
+		.map(|m| m.application_id)
+		.collect();
+	let n = redeploy(&s, &ctx, project, &apps).await?;
+	Ok(sse::error("").and(sse::toast(&format!(
+		"Saved. Redeploying {}.",
+		fmt::counted(n, "app")
+	))))
 }
 
 async fn new_file(
@@ -714,29 +666,23 @@ async fn new_file(
 	ctx: TeamCtx,
 	Path((_, project, volume)): VolumePath,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
-	let result = async {
-		let here = volumes::get(&s, ctx.user.id, ctx.team.id, project, volume).await?;
-		let new = NewStandalone {
-			environment_id: Some(here.summary.volume.environment_id),
-			name: sig.file_name,
-			kind: VolumeKind::File,
-			server_id: None,
-			content: Some(sig.file_content.replace("\r\n", "\n")),
-			source_id: None,
-			subpath: None,
-			size_mb: None,
-		};
-		volumes::create_volume(&s, ctx.user.id, ctx.team.id, project, new).await
-	}
-	.await;
-	match result {
-		Ok(made) => reload(
-			&volume_url(ctx.team.id, project, made.id),
-			"File volume created",
-		),
-		Err(e) => error::action(&e),
-	}
+) -> Result<Events, Fail> {
+	let here = volumes::get(&s, ctx.user.id, ctx.team.id, project, volume).await?;
+	let new = NewStandalone {
+		environment_id: Some(here.summary.volume.environment_id),
+		name: sig.file_name,
+		kind: VolumeKind::File,
+		server_id: None,
+		content: Some(sig.file_content.replace("\r\n", "\n")),
+		source_id: None,
+		subpath: None,
+		size_mb: None,
+	};
+	let made = volumes::create_volume(&s, ctx.user.id, ctx.team.id, project, new).await?;
+	Ok(reload(
+		&volume_url(ctx.team.id, project, made.id),
+		"File volume created",
+	))
 }
 
 async fn rename(
@@ -744,16 +690,14 @@ async fn rename(
 	ctx: TeamCtx,
 	Path((_, project, volume)): VolumePath,
 	ReadSignals(sig): ReadSignals<Signals>,
-) -> Response {
+) -> Result<Events, Fail> {
 	let change = Change {
 		name: Some(sig.name),
 		content: None,
 	};
-	match volumes::update(&s, ctx.user.id, ctx.team.id, project, volume, change).await {
-		Ok(_) => reload(
-			&format!("{}/settings", volume_url(ctx.team.id, project, volume)),
-			"Saved",
-		),
-		Err(e) => error::action(&e),
-	}
+	volumes::update(&s, ctx.user.id, ctx.team.id, project, volume, change).await?;
+	Ok(reload(
+		&format!("{}/settings", volume_url(ctx.team.id, project, volume)),
+		"Saved",
+	))
 }

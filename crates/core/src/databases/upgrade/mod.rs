@@ -20,7 +20,7 @@ use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{DatabaseId, ProjectId, ServerId, TeamId, UserId};
-use crate::jobs::{self, JobFailure, JobKind};
+use crate::jobs::{self, JobFailure, JobKind, LockKey};
 use crate::notifications::event::EventKind;
 use crate::state::AppState;
 use crate::{databases, scope};
@@ -32,8 +32,10 @@ const PROBE_TIMEOUT: Duration = Duration::from_mins(10);
 
 /// Where an upgrade stands. Written before the step it names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 #[sqlx(type_name = "varchar", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "openapi", schemars(rename = "DatabasesUpgradePhase"))]
 pub enum Phase {
 	/// Asked for; the old version serves.
 	Queued,
@@ -168,6 +170,8 @@ pub fn targets(database: &Database) -> Vec<&'static str> {
 
 /// What a preflight found.
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "DatabasesUpgradeReport"))]
 pub struct Report {
 	pub from_version: String,
 	pub to_version: String,
@@ -610,11 +614,8 @@ pub(crate) async fn job_failed(
 	state: &AppState,
 	database: DatabaseId,
 	failure: &JobFailure,
-) -> Result<sqlx::postgres::PgQueryResult, sqlx::Error> {
-	let message = match failure {
-		JobFailure::Cancelled => "cancelled",
-		JobFailure::Failed(m) => m.as_str(),
-	};
+) -> Result<(), sqlx::Error> {
+	let message = failure.message("cancelled");
 	let mut tx = state.db.begin().await?;
 	let ended: Option<Upgrade> = sqlx::query_as(
 		"UPDATE database_upgrades SET
@@ -631,7 +632,7 @@ pub(crate) async fn job_failed(
 	.fetch_optional(&mut *tx)
 	.await?;
 	let failed = ended.as_ref().is_some_and(|u| u.phase == Phase::Failed);
-	let done = sqlx::query(
+	sqlx::query(
 		"UPDATE databases SET status = CASE WHEN $2 THEN 'running' ELSE status END,
 			status_message = $3, updated_at = NOW()
 		WHERE id = $1 AND status = 'upgrading'",
@@ -651,7 +652,7 @@ pub(crate) async fn job_failed(
 		)
 		.await;
 	}
-	Ok(done)
+	Ok(())
 }
 
 /// Says how an upgrade ended. No data and nothing a server printed.
@@ -696,7 +697,7 @@ pub(crate) async fn reconcile(state: &AppState, server: ServerId) -> AppResult<(
 			JobKind::DatabaseUpgrade,
 			server,
 			id.0,
-			format!("db:{id}"),
+			LockKey::Database(id),
 		)
 		.await?;
 	}

@@ -12,38 +12,64 @@ use crate::auth::tokens::TokenResponse;
 use crate::auth::tokens::service as tokens;
 use crate::error::AppResult;
 use crate::ids::{ApiTokenId, RoleId, TeamId, TeamInviteId, UserId};
+use crate::openapi::api;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
 	Router::new()
-		.route("/members", get(list).post(add))
-		.route("/members/{user_id}", patch(update_role).delete(remove))
-		.route("/members/{user_id}/api-tokens", get(list_member_tokens))
+		.route("/members", get(api!(list)).post(api!(add)))
+		.route(
+			"/members/{user_id}",
+			patch(api!(update_role => .status(204))).delete(api!(remove => .status(204))),
+		)
+		.route(
+			"/members/{user_id}/api-tokens",
+			get(api!(list_member_tokens)),
+		)
 		.route(
 			"/members/{user_id}/api-tokens/{token_id}",
-			delete(revoke_member_token),
+			delete(api!(revoke_member_token)),
 		)
-		.route("/members/{user_id}/unlock", post(unlock))
-		.route("/roles", get(list_roles).post(create_role))
-		.route("/roles/{role_id}", put(edit_role).delete(delete_role))
-		.route("/invites", get(list_invites).post(invite))
-		.route("/invites/{invite_id}", delete(revoke_invite))
-		.route("/invites/{invite_id}/resend", post(resend_invite))
+		.route(
+			"/members/{user_id}/unlock",
+			post(api!(unlock => .status(204))),
+		)
+		.route(
+			"/roles",
+			get(api!(list_roles)).post(api!(create_role => .status(201))),
+		)
+		.route(
+			"/roles/{role_id}",
+			put(api!(edit_role)).delete(api!(delete_role => .status(204))),
+		)
+		.route(
+			"/invites",
+			get(api!(list_invites)).post(api!(invite => .status(201))),
+		)
+		.route(
+			"/invites/{invite_id}",
+			delete(api!(revoke_invite => .status(204))),
+		)
+		.route("/invites/{invite_id}/resend", post(api!(resend_invite)))
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct AddMemberRequest {
 	email: String,
 	role_id: RoleId,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct AddedMemberResponse {
 	user_id: UserId,
 	role_id: RoleId,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "MembersMemberResponse"))]
 struct MemberResponse {
 	user_id: UserId,
 	email: String,
@@ -73,16 +99,20 @@ impl From<&MemberDetail> for MemberResponse {
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "openapi", schemars(rename = "MembersRevokedResponse"))]
 struct RevokedResponse {
 	id: ApiTokenId,
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct UpdateRoleRequest {
 	role_id: RoleId,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct RoleResponse {
 	id: RoleId,
 	name: String,
@@ -222,7 +252,7 @@ async fn delete_role(
 
 /// The permissions a role can hold, for any signed-in user building one.
 pub fn permissions_router() -> Router<AppState> {
-	Router::new().route("/permissions", get(list_permissions))
+	Router::new().route("/permissions", get(api!(list_permissions)))
 }
 
 async fn list_permissions(
@@ -243,12 +273,14 @@ async fn unlock(
 }
 
 #[derive(Deserialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct InviteRequest {
 	email: String,
 	role_id: RoleId,
 }
 
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct InviteResponse {
 	id: TeamInviteId,
 	email: String,
@@ -278,6 +310,7 @@ impl From<&Invite> for InviteResponse {
 /// A new or resent invite. `link` is there only when the email was not sent: the caller
 /// passes it on, and it is never shown again.
 #[derive(Serialize)]
+#[cfg_attr(feature = "openapi", derive(schemars::JsonSchema))]
 struct IssuedResponse {
 	#[serde(flatten)]
 	invite: InviteResponse,

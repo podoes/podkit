@@ -5,10 +5,10 @@
 //! This is not `components.rs` on purpose: `build.rs` treats every string
 //! literal there as a class list, and the labels here are not.
 
+use crate::act;
 use maud::{Markup, html};
 
 use super::components::Tone;
-use super::sse::js_string;
 use podkit_core::backups::BackupStatus;
 use podkit_core::buckets::BucketStatus;
 use podkit_core::databases::DatabaseStatus;
@@ -341,7 +341,7 @@ pub fn status_badge(status: impl Status) -> Markup {
 pub fn poll(url: &str, active: bool) -> Markup {
 	html! {
 		@if active {
-			div hidden "data-on-interval__duration.3s"=(format!("@get({})", js_string(url))) {}
+			div hidden "data-on-interval__duration.3s"=(act::get(url)) {}
 		}
 	}
 }
