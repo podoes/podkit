@@ -69,7 +69,7 @@ WITH res AS (
 		COALESCE((s.hardware #>> '{cpu,threads}')::int, 1) AS threads
 		FROM project_resources r JOIN projects p ON p.id = r.project_id
 		JOIN servers s ON s.id = r.server_id
-		WHERE r.kind IN ('application', 'database', 'model', 'stack')
+		WHERE r.kind IN ('application', 'database', 'model', 'stack', 'bucket')
 ),
 cpu_slots AS (
 	SELECT r.team_id, r.threads,
