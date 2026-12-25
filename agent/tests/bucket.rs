@@ -49,6 +49,10 @@ fn signed(host: &str, key: &BucketKey, method: &str, object: &str) -> BucketRequ
 
 #[tokio::test]
 #[ignore = "needs PODKIT_LIVE_PODMAN_SOCKET; pulls the Garage and Python images"]
+#[allow(
+	clippy::too_many_lines,
+	reason = "one story against one engine, in order"
+)]
 async fn a_bucket_is_set_up_used_limited_rotated_and_private() {
 	outbound::install_ring_provider();
 	let socket = std::env::var("PODKIT_LIVE_PODMAN_SOCKET").expect("PODKIT_LIVE_PODMAN_SOCKET");
