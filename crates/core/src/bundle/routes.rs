@@ -54,15 +54,23 @@ fn need(user: &AuthUser, scope: Scope, name: &'static str) -> AppResult<()> {
 	}
 }
 
+/// The shortest passphrase a bundle is sealed with. An import takes any.
+pub const MIN_PASSPHRASE: usize = 12;
+
 /// What the bundle is sealed to, from exactly one of the two.
 ///
 /// # Errors
-/// Neither, both, or an empty passphrase.
+/// Neither, both, or a passphrase shorter than [`MIN_PASSPHRASE`].
 pub fn seal_of(passphrase: Option<String>, recipient: Option<String>) -> AppResult<Seal> {
 	match (
 		passphrase.filter(|p| !p.is_empty()),
 		recipient.filter(|r| !r.trim().is_empty()),
 	) {
+		(Some(passphrase), None) if passphrase.chars().count() < MIN_PASSPHRASE => {
+			Err(ServerError::Validation(format!(
+				"the passphrase needs at least {MIN_PASSPHRASE} characters: it is all that protects the secrets and data"
+			)))
+		}
 		(Some(passphrase), None) => Ok(Seal::Passphrase(SecretString::from(passphrase))),
 		(None, Some(recipient)) => Ok(Seal::Recipient(recipient)),
 		_ => Err(ServerError::Validation(

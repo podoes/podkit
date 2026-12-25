@@ -102,6 +102,9 @@ pub enum JobKind {
 	ApplicationMove,
 	/// `target_id` is a server drain id. Moves the server's applications one at a time.
 	ServerDrain,
+	/// `target_id` is the id of the rows of `bundle_stopped` a bundle export wrote. Starts
+	/// what it stopped on this server, when the export could not.
+	BundleRestart,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, serde::Serialize, serde::Deserialize)]
@@ -487,6 +490,10 @@ pub async fn fail_target(state: &AppState, kind: JobKind, target_id: i64, failur
 		}
 		// A move cut off after its switch is put back on the old server.
 		JobKind::ApplicationMove => crate::moves::fail_move(state, target_id, failure)
+			.await
+			.map(|()| sqlx::postgres::PgQueryResult::default()),
+		// The containers are still stopped: cut off, not failed, the job runs again.
+		JobKind::BundleRestart => crate::bundle::restart::fail(state, target_id, failure)
 			.await
 			.map(|()| sqlx::postgres::PgQueryResult::default()),
 		// The report keeps what it said; the server stays draining.

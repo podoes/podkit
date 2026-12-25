@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Read, Write};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use age::secrecy::SecretString;
@@ -22,6 +22,9 @@ use sqlx::PgPool;
 use tower::ServiceExt as _;
 
 use super::format::{self, Data, DataRef, Entry, Key, Manifest, Reader, Seal, hex};
+use super::import::bounded;
+use super::lease::Lease;
+use super::restart;
 use crate::state::AppState;
 use crate::tests::volume_backups::ndjson;
 use crate::tests::{call, server_id, state, user_with_team};
@@ -40,6 +43,10 @@ struct Agent {
 	fail_dump: AtomicBool,
 	fail_database_restore: AtomicBool,
 	old: AtomicBool,
+	fail_stop: AtomicBool,
+	fail_start: AtomicBool,
+	/// Megabytes short of the plenty a server has.
+	disk_full: AtomicU64,
 }
 
 impl Agent {
@@ -108,9 +115,47 @@ fn fake_agent(state: &AppState) -> Arc<Agent> {
 			post(
 				|State(a): A, Path((id, verb)): Path<(String, String)>| async move {
 					a.log(format!("{verb} {id}"));
-					StatusCode::NO_CONTENT
+					let fails = match verb.as_str() {
+						"stop" => &a.fail_stop,
+						_ => &a.fail_start,
+					};
+					if fails.load(Ordering::SeqCst) {
+						StatusCode::INTERNAL_SERVER_ERROR
+					} else {
+						StatusCode::NO_CONTENT
+					}
 				},
 			),
+		)
+		.route(
+			"/v1/hardware",
+			get(|State(a): A| async move {
+				let mut hardware = proto::Hardware::default();
+				hardware.disks.push(proto::Disk {
+					path: "/var".to_owned(),
+					free_mb: 1_000_000 - a.disk_full.load(Ordering::SeqCst),
+					total_mb: 1_000_000,
+				});
+				axum::Json(hardware)
+			}),
+		)
+		.route(
+			"/v1/networks",
+			post(|body: Bytes| async move {
+				let req: Value = serde_json::from_slice(&body).unwrap();
+				axum::Json(
+					json!({ "name": req["name"], "internal": false, "driver": "bridge",
+					"containers": [] }),
+				)
+			}),
+		)
+		.route(
+			"/v1/networks/{name}",
+			axum::routing::delete(|| async { StatusCode::NO_CONTENT }),
+		)
+		.route(
+			"/v1/networks/{name}/connect",
+			post(|| async { StatusCode::NO_CONTENT }),
 		)
 		.route(
 			"/v1/volume-backups/dump",
@@ -141,6 +186,7 @@ fn fake_agent(state: &AppState) -> Arc<Agent> {
 				let req = request(&body);
 				let container = req["container"].as_str().unwrap().to_owned();
 				a.log(format!("dump {container}"));
+				a.log(format!("portable {}", req["bundle"]));
 				let raw = a
 					.databases
 					.lock()
@@ -216,6 +262,7 @@ fn fake_agent(state: &AppState) -> Arc<Agent> {
 }
 
 struct World {
+	state: AppState,
 	app: Router,
 	db: PgPool,
 	agent: Arc<Agent>,
@@ -252,7 +299,7 @@ impl World {
 	async fn new(db: PgPool) -> Self {
 		let state = state(db.clone());
 		let agent = fake_agent(&state);
-		let app = crate::routes::routes(state).await.unwrap();
+		let app = crate::routes::routes(state.clone()).await.unwrap();
 		let (token, team) = user_with_team(&app, "alice").await;
 		server_id(&db, team).await;
 		// Stands in for the provision job: a new database runs.
@@ -269,6 +316,7 @@ impl World {
 			}
 		});
 		let mut world = Self {
+			state,
 			app,
 			db,
 			agent,
@@ -509,12 +557,18 @@ async fn bundle_round_trip_restores_config_and_data_and_a_second_run_does_nothin
 	assert_eq!(volumes, [FILE.as_bytes()]);
 	assert_eq!(databases, [ROWS.as_bytes()]);
 	w.nothing_staged().await;
+	assert_eq!(
+		w.agent.calls_with("portable ")[0],
+		"portable true",
+		"the dump leaves users and grants behind"
+	);
 	let new: i64 = sqlx::query_scalar("SELECT id FROM projects")
 		.fetch_one(&w.db)
 		.await
 		.unwrap();
 	let again = World {
 		project: new,
+		state: w.state.clone(),
 		app: w.app.clone(),
 		db: w.db.clone(),
 		agent: w.agent.clone(),
@@ -886,3 +940,435 @@ fn bundle_reader_refuses_what_its_manifest_does_not_say() {
 	newer.version = 2;
 	refused(tar_of(&newer, &files), "bundle version 2");
 }
+
+// ----- what a review found
+
+impl World {
+	/// A deployment of the application that runs, so that `--stop` has something to stop.
+	async fn running(&self) {
+		sqlx::query(
+			"INSERT INTO deployments (id, application_id, status, container_id)
+			SELECT 1, id, 'running', 'ctr-web' FROM applications",
+		)
+		.execute(&self.db)
+		.await
+		.unwrap();
+	}
+
+	async fn count(&self, sql: &'static str) -> i64 {
+		sqlx::query_scalar(sql).fetch_one(&self.db).await.unwrap()
+	}
+
+	async fn apply_toml(&self, project: i64, file: &str) {
+		let (s, body) = self
+			.call(
+				"POST",
+				&format!("/projects/{project}/apply"),
+				Some(json!({ "file": file, "secrets": { "production/web/TOKEN": SECRET } })),
+			)
+			.await;
+		assert_eq!(s, StatusCode::OK, "{body}");
+	}
+
+	/// The run of the queued restart job, as the dispatcher does it.
+	async fn run_restart_job(&self) {
+		sqlx::query("UPDATE jobs SET run_after = NOW() WHERE kind = 'bundle_restart'")
+			.execute(&self.db)
+			.await
+			.unwrap();
+		sqlx::query("UPDATE jobs SET status = 'succeeded' WHERE kind <> 'bundle_restart'")
+			.execute(&self.db)
+			.await
+			.unwrap();
+		let job = crate::jobs::worker::claim(&self.db, 4, self.state.jobs.instance)
+			.await
+			.unwrap()
+			.expect("a restart job is queued");
+		let token = self.state.jobs.track(job.id);
+		crate::jobs::worker::run_job(self.state.clone(), job, token).await;
+	}
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn bundle_upload_holds_no_transaction_and_keeps_others_out_until_it_ends(db: PgPool) {
+	let w = World::new(db).await;
+	let bundle = w.bundle().await;
+	w.delete_project().await;
+	let (rest, gate) = tokio::sync::oneshot::channel::<()>();
+	let (head, tail) = bundle.split_at(64);
+	let (head, tail) = (Bytes::copy_from_slice(head), Bytes::copy_from_slice(tail));
+	let body = futures_util::stream::unfold(
+		(Some(head), Some((gate, tail))),
+		|(head, tail)| async move {
+			if let Some(head) = head {
+				return Some((Ok::<_, std::io::Error>(head), (None, tail)));
+			}
+			let (gate, tail) = tail?;
+			gate.await.ok()?;
+			Some((Ok(tail), (None, None)))
+		},
+	);
+	let choices = base64::engine::general_purpose::STANDARD
+		.encode(json!({ "passphrase": PASSPHRASE, "servers": { "local": "local" } }).to_string());
+	let request = Request::builder()
+		.method(Method::POST)
+		.uri(format!("/api/v1/teams/{}/bundles/apply", w.team))
+		.header(header::AUTHORIZATION, format!("Bearer {}", w.token))
+		.header("x-podkit-bundle", choices)
+		.body(Body::from_stream(body))
+		.unwrap();
+	let app = w.app.clone();
+	let slow = tokio::spawn(async move {
+		let resp = app.oneshot(request).await.unwrap();
+		let status = resp.status();
+		let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+			.await
+			.unwrap();
+		(status, String::from_utf8_lossy(&bytes).into_owned())
+	});
+	w.until("SELECT COUNT(*) FROM bundle_import_leases", 1)
+		.await;
+	tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+
+	assert_eq!(
+		w.count(
+			"SELECT COUNT(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND state = 'idle in transaction'"
+		)
+		.await,
+		0
+	);
+	let (s, body) = w.import("apply", bundle.clone(), PASSPHRASE).await;
+	assert_eq!(s, StatusCode::CONFLICT, "{body}");
+
+	rest.send(()).unwrap();
+	let (s, lines) = slow.await.unwrap();
+	assert_eq!(s, StatusCode::OK, "{lines}");
+	assert!(lines.trim_end().ends_with(r#"{"type":"done"}"#), "{lines}");
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM bundle_import_leases").await,
+		0
+	);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn bundle_leases_expire_and_bound_the_imports_at_once(db: PgPool) {
+	let w = World::new(db).await;
+	let mut teams = vec![crate::ids::TeamId(w.team)];
+	for name in ["bob", "carol"] {
+		teams.push(crate::ids::TeamId(user_with_team(&w.app, name).await.1));
+	}
+	let first = Lease::acquire(&w.db, teams[0]).await.unwrap();
+	assert!(Lease::acquire(&w.db, teams[0]).await.is_err(), "same team");
+	let second = Lease::acquire(&w.db, teams[1]).await.unwrap();
+	assert!(Lease::acquire(&w.db, teams[2]).await.is_err(), "too many");
+
+	// What a process that died leaves behind.
+	sqlx::query(
+		"UPDATE bundle_import_leases SET expires_at = NOW() - INTERVAL '1 second' WHERE team_id = $1",
+	)
+	.bind(teams[0])
+	.execute(&w.db)
+	.await
+	.unwrap();
+	let third = Lease::acquire(&w.db, teams[2]).await.unwrap();
+	assert!(first.check().await.is_err(), "it lost its turn");
+	second.check().await.unwrap();
+	second.release().await;
+	third.release().await;
+}
+
+#[tokio::test]
+async fn bundle_an_upload_that_trickles_has_a_deadline() {
+	use futures_util::StreamExt as _;
+	let body = Body::from_stream(futures_util::stream::unfold((), |()| async {
+		tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+		Some((Ok::<_, std::io::Error>(Bytes::from_static(b"x")), ()))
+	}));
+	let chunks = bounded(
+		body,
+		std::time::Duration::from_secs(60),
+		std::time::Duration::from_millis(100),
+	);
+	let last = tokio::time::timeout(
+		std::time::Duration::from_secs(5),
+		chunks.collect::<Vec<_>>(),
+	)
+	.await
+	.expect("the upload ends")
+	.pop()
+	.unwrap();
+	assert_eq!(last.unwrap_err().to_string(), "the upload took too long");
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn bundle_export_starts_a_container_whose_stop_did_not_answer(db: PgPool) {
+	let w = World::new(db).await;
+	w.running().await;
+	w.agent.fail_stop.store(true, Ordering::SeqCst);
+
+	let (s, body) = w.export(&w.token, true).await;
+
+	assert_eq!(
+		s,
+		StatusCode::CONFLICT,
+		"{}",
+		String::from_utf8_lossy(&body)
+	);
+	assert_eq!(w.agent.calls_with("start "), ["start ctr-web"]);
+	assert_eq!(w.count("SELECT COUNT(*) FROM bundle_stopped").await, 0);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn bundle_export_says_what_did_not_start_and_a_job_starts_it(db: PgPool) {
+	let w = World::new(db).await;
+	w.running().await;
+	w.agent.fail_start.store(true, Ordering::SeqCst);
+
+	let (s, body) = w.export(&w.token, true).await;
+
+	assert_eq!(s, StatusCode::CONFLICT);
+	assert!(contains(&body, "ctr-web did not start again"));
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM audit_events WHERE action = 'bundle.restart_failed'")
+			.await,
+		1
+	);
+	assert_eq!(w.count("SELECT COUNT(*) FROM bundle_stopped").await, 1);
+
+	w.agent.fail_start.store(false, Ordering::SeqCst);
+	w.run_restart_job().await;
+
+	assert_eq!(w.count("SELECT COUNT(*) FROM bundle_stopped").await, 0);
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM jobs WHERE kind = 'bundle_restart' AND status = 'succeeded'")
+			.await,
+		1
+	);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn bundle_what_a_dead_process_stopped_is_started_after_a_restart(db: PgPool) {
+	let w = World::new(db).await;
+	let (user, server): (i64, i64) =
+		sqlx::query_as("SELECT (SELECT id FROM users), (SELECT id FROM servers)")
+			.fetch_one(&w.db)
+			.await
+			.unwrap();
+	restart::record(
+		&w.state,
+		crate::ids::UserId(user),
+		crate::ids::TeamId(w.team),
+		crate::ids::ProjectId(w.project),
+		&[(crate::ids::ServerId(server), "ctr-web".to_owned())],
+	)
+	.await
+	.unwrap();
+	// The process that wrote it is gone.
+	sqlx::query(
+		"UPDATE jobs SET claimed_by = 1, heartbeat_at = NOW() - INTERVAL '1 hour'
+		WHERE kind = 'bundle_restart'",
+	)
+	.execute(&w.db)
+	.await
+	.unwrap();
+
+	crate::jobs::worker::recover(&w.state).await.unwrap();
+	w.run_restart_job().await;
+
+	assert_eq!(w.agent.calls_with("start "), ["start ctr-web"]);
+	assert_eq!(w.count("SELECT COUNT(*) FROM bundle_stopped").await, 0);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn bundle_import_finds_taken_network_names_and_ports_in_the_plan(db: PgPool) {
+	let w = World::new(db).await;
+	sqlx::query("UPDATE databases SET public_port = 5544")
+		.execute(&w.db)
+		.await
+		.unwrap();
+	w.apply_toml(w.project, &format!("{TOML}public_port = 5544\n{NETWORK}"))
+		.await;
+	let bundle = w.bundle().await;
+	w.delete_project().await;
+	// Another project takes the port and the network name.
+	let (_, other) = w
+		.call(
+			"POST",
+			"/projects",
+			Some(json!({ "name": "other", "slug": "other" })),
+		)
+		.await;
+	let file = "version = 1\n[projects.other]\nname = \"other\"\n\
+		[projects.other.environments.production]\nname = \"production\"\n\
+		[projects.other.environments.production.databases.db]\nserver = \"local\"\n\
+		engine = \"postgres\"\npublic_port = 5544\n\
+		[[projects.other.networks]]\nname = \"shared\"\nserver = \"local\"\n\
+		members = [{ environment = \"production\", kind = \"database\", name = \"db\" }]\n";
+	w.apply_toml(other["id"].as_i64().unwrap(), file).await;
+
+	let (s, plan) = w.import("plan", bundle, PASSPHRASE).await;
+
+	assert_eq!(s, StatusCode::OK, "{plan}");
+	assert!(plan.contains("public port 5544 is taken"), "{plan}");
+	assert!(
+		plan.contains("a network \\\"shared\\\" already exists"),
+		"{plan}"
+	);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn bundle_resume_reuses_the_network_the_import_made(db: PgPool) {
+	let w = World::new(db).await;
+	w.apply_toml(w.project, &format!("{TOML}{NETWORK}")).await;
+	let bundle = w.bundle().await;
+	w.delete_project().await;
+	sqlx::query("DELETE FROM networks WHERE kind = 'user'")
+		.execute(&w.db)
+		.await
+		.unwrap();
+	w.agent.fail_database_restore.store(true, Ordering::SeqCst);
+	let (_, lines) = w.import("apply", bundle.clone(), PASSPHRASE).await;
+	assert!(lines.contains("psql: boom"), "{lines}");
+	// As it is left when the apply stops before the members are attached.
+	sqlx::query(
+		"DELETE FROM resource_networks WHERE network_id IN
+			(SELECT id FROM networks WHERE kind = 'user')",
+	)
+	.execute(&w.db)
+	.await
+	.unwrap();
+	w.agent.fail_database_restore.store(false, Ordering::SeqCst);
+
+	let (s, lines) = w.import("apply", bundle, PASSPHRASE).await;
+
+	assert_eq!(s, StatusCode::OK, "{lines}");
+	assert!(lines.trim_end().ends_with(r#"{"type":"done"}"#), "{lines}");
+	assert_eq!(
+		w.count("SELECT COUNT(*) FROM networks WHERE kind = 'user'")
+			.await,
+		1
+	);
+	assert_eq!(
+		w.count(
+			"SELECT COUNT(*) FROM resource_networks r JOIN networks n ON n.id = r.network_id
+			WHERE n.kind = 'user'"
+		)
+		.await,
+		1
+	);
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn bundle_import_stages_nothing_without_every_permission_or_the_space(db: PgPool) {
+	let w = World::new(db).await;
+	let bundle = w.bundle().await;
+	w.delete_project().await;
+
+	w.agent.disk_full.store(1_000_000, Ordering::SeqCst);
+	let (s, body) = w.import("apply", bundle.clone(), PASSPHRASE).await;
+	assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+	assert!(body.contains("has 0 MB free"), "{body}");
+	w.agent.disk_full.store(0, Ordering::SeqCst);
+
+	let role = crate::tests::member_role(&w.db, w.team, "alice").await;
+	crate::tests::revoke_permission(&w.db, role, "update", "volume").await;
+	let (s, body) = w.import("apply", bundle, PASSPHRASE).await;
+	assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
+
+	assert!(w.agent.calls_with("put ").is_empty());
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn bundle_export_needs_the_right_to_change_applications_and_a_long_passphrase(db: PgPool) {
+	let w = World::new(db).await;
+	let short = crate::bundle::seal_of(Some("eleven char".to_owned()), None);
+	assert!(short.is_err());
+	assert!(crate::bundle::seal_of(Some("twelve chars".to_owned()), None).is_ok());
+
+	let role = crate::tests::member_role(&w.db, w.team, "alice").await;
+	crate::tests::revoke_permission(&w.db, role, "update", "application").await;
+	let (s, body) = w.export(&w.token, false).await;
+	assert_eq!(
+		s,
+		StatusCode::FORBIDDEN,
+		"{}",
+		String::from_utf8_lossy(&body)
+	);
+}
+
+#[test]
+fn bundle_one_key_is_derived_at_a_time() {
+	let sealed = seal(&tar_of(&manifest(b"dump"), &[]));
+	let held = format::DERIVING.lock().unwrap();
+	let (done, opened) = std::sync::mpsc::channel();
+	let other = std::thread::spawn(move || {
+		let key = Key::Passphrase(SecretString::from(PASSPHRASE.to_owned()));
+		done.send(Reader::open(&*sealed, &key).is_ok()).unwrap();
+	});
+	assert!(
+		opened
+			.recv_timeout(std::time::Duration::from_millis(100))
+			.is_err()
+	);
+	drop(held);
+	assert!(opened.recv().unwrap());
+	other.join().unwrap();
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn bundle_import_keeps_the_name_of_the_project(db: PgPool) {
+	let w = World::new(db).await;
+	sqlx::query("UPDATE projects SET name = 'The Shop'")
+		.execute(&w.db)
+		.await
+		.unwrap();
+	let bundle = w.bundle().await;
+	w.delete_project().await;
+
+	let (s, lines) = w.import("apply", bundle, PASSPHRASE).await;
+
+	assert_eq!(s, StatusCode::OK, "{lines}");
+	let name: String = sqlx::query_scalar("SELECT name FROM projects")
+		.fetch_one(&w.db)
+		.await
+		.unwrap();
+	assert_eq!(name, "The Shop");
+}
+
+#[sqlx::test(migrator = "crate::db::MIGRATOR")]
+async fn bundle_names_the_buckets_it_leaves_out(db: PgPool) {
+	let w = World::new(db).await;
+	sqlx::query(
+		"INSERT INTO volumes (id, name, environment_id, server_id, label, standalone)
+		SELECT 77, 'podkit-vol-77', e.id, s.id, 'assets-data', TRUE
+		FROM environments e, servers s",
+	)
+	.execute(&w.db)
+	.await
+	.unwrap();
+	sqlx::query(
+		"INSERT INTO buckets (id, environment_id, server_id, volume_id, name, size_limit_mb,
+			access_key_id, secret_key, rpc_secret, web_alias)
+		SELECT 78, environment_id, server_id, id, 'assets', 10, 'k', 'x', 'x', 'w'
+		FROM volumes WHERE id = 77",
+	)
+	.execute(&w.db)
+	.await
+	.unwrap();
+
+	let plain = open(&w.bundle().await);
+
+	assert!(contains(
+		&plain,
+		r#"{"what":"bucket","name":"production/assets""#
+	));
+	assert!(w.agent.calls_with("dump podkit-vol-77").is_empty());
+}
+
+const NETWORK: &str = r#"
+[[projects.shop.networks]]
+name = "shared"
+server = "local"
+members = [{ environment = "production", kind = "application", name = "web" }]
+"#;

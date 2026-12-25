@@ -743,8 +743,21 @@ impl AgentClient {
 	/// # Errors
 	/// See [`AgentClient::json`].
 	pub async fn send(&self, method: Method, path: &str) -> Result<(), ServerError> {
+		self.send_within(REQUEST_TIMEOUT, method, path).await
+	}
+
+	/// [`AgentClient::send`] for a call the agent may take longer than usual to answer.
+	///
+	/// # Errors
+	/// As [`AgentClient::send`].
+	pub async fn send_within(
+		&self,
+		limit: Duration,
+		method: Method,
+		path: &str,
+	) -> Result<(), ServerError> {
 		let request = self.request(method, path, None);
-		with_timeout(REQUEST_TIMEOUT, async {
+		with_timeout(limit, async {
 			let resp = ok_or_error(request?.await?).await?;
 			drain(resp).await
 		})

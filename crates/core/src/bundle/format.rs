@@ -28,6 +28,15 @@ const MAX_DUMP: u64 = 5 << 30;
 /// hostile one cannot make the control plane allocate gigabytes.
 const WORK_FACTOR: u8 = if cfg!(test) { 2 } else { 18 };
 const BLOCK: usize = 512;
+/// Held while a passphrase's key is derived: each derivation takes [`WORK_FACTOR`]'s memory,
+/// and any number of requests may ask for one at once.
+pub(super) static DERIVING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn deriving() -> std::sync::MutexGuard<'static, ()> {
+	DERIVING
+		.lock()
+		.unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 /// One piece of data, named as the `podkit.toml` of the bundle names it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -178,6 +187,7 @@ impl Seal {
 			}
 			Self::Recipient(key) => parse_recipient(key)?,
 		};
+		let _one_at_a_time = deriving();
 		age::Encryptor::with_recipients(std::iter::once(recipient.as_ref()))
 			.map_err(|_| BundleError::BadKey("recipient"))?
 			.wrap_output(out)
@@ -287,8 +297,10 @@ impl<R: Read> Reader<age::stream::StreamReader<R>> {
 	/// The key does not open it.
 	pub fn open(input: R, key: &Key) -> Result<Self, BundleError> {
 		let identity = key.identity()?;
-		let input = age::Decryptor::new(input)
-			.map_err(|_| BundleError::Key)?
+		// The header is read before the lock: a slow upload must not keep others waiting.
+		let input = age::Decryptor::new(input).map_err(|_| BundleError::Key)?;
+		let _one_at_a_time = deriving();
+		let input = input
 			.decrypt(std::iter::once(identity.as_ref()))
 			.map_err(|_| BundleError::Key)?;
 		Ok(Self { input })

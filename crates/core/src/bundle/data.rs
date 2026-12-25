@@ -1,5 +1,7 @@
 //! Where each piece of a bundle's data lives, and the files staged on agents for it.
 
+use std::time::Duration;
+
 use axum::http::Method;
 use futures_util::StreamExt;
 use proto::{Engine, Event};
@@ -162,13 +164,20 @@ impl Drop for Staged {
 	}
 }
 
+/// A stop lasts as long as the container's grace period; the agent gives up on Podman after
+/// 15 minutes, so its answer comes before this does.
+const STOP_TIMEOUT: Duration = Duration::from_mins(16);
+
 /// Stops or starts a container.
 pub(super) async fn container(
 	client: &AgentClient,
 	id: &str,
 	verb: &str,
 ) -> Result<(), ServerError> {
-	client
-		.send(Method::POST, &format!("/v1/containers/{id}/{verb}"))
-		.await
+	let path = format!("/v1/containers/{id}/{verb}");
+	if verb == "stop" {
+		client.send_within(STOP_TIMEOUT, Method::POST, &path).await
+	} else {
+		client.send(Method::POST, &path).await
+	}
 }

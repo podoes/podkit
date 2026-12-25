@@ -386,10 +386,13 @@ async fn dump_inner(
 			sh_quote(&access.database)
 		),
 		(Some(_), _) => return Err("an explicit dump access is for postgres only".to_owned()),
-		(None, engine) => engine
-			.dump_cmd()
-			.ok_or("redis backups are not supported")?
-			.to_owned(),
+		(None, engine) => if req.bundle {
+			engine.bundle_dump_cmd()
+		} else {
+			engine.dump_cmd()
+		}
+		.ok_or("redis backups are not supported")?
+		.to_owned(),
 	};
 	let encryptor = req
 		.age_recipient
@@ -825,25 +828,28 @@ pub(crate) async fn restore_inner(
 ) -> Result<(), String> {
 	restore_from(
 		ctx,
-		req.engine,
 		&req.container,
+		engine_restore_cmd(req.engine)?,
 		DumpSource::Url(&req.url),
 		tx,
 	)
 	.await
 }
 
-/// Feeds the gzip dump at `source` to the engine's restore command in `container`.
+fn engine_restore_cmd(engine: Engine) -> Result<&'static str, String> {
+	engine
+		.restore_cmd()
+		.ok_or_else(|| "redis restores are not supported".to_owned())
+}
+
+/// Feeds the gzip dump at `source` to the restore command `cmd` in `container`.
 pub(crate) async fn restore_from(
 	ctx: &Ctx,
-	engine: Engine,
 	container: &str,
+	cmd: &str,
 	source: DumpSource<'_>,
 	tx: &mpsc::Sender<Event>,
 ) -> Result<(), String> {
-	let cmd = engine
-		.restore_cmd()
-		.ok_or("redis restores are not supported")?;
 	let mut dump = Some(open_source(ctx, source).await?);
 
 	match restore_stdin(ctx, container, cmd, &mut dump, tx).await {

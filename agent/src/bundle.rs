@@ -35,6 +35,12 @@ pub fn staged(ctx: &Ctx, path: &str) -> Result<PathBuf, String> {
 	}
 }
 
+/// Marks a staged file as in use, so the sweep of old files leaves it for another day.
+pub fn touch(path: &Path) {
+	// A failure only means the sweep goes by when the file was written.
+	let _ = std::fs::File::open(path).and_then(|f| f.set_modified(std::time::SystemTime::now()));
+}
+
 /// Size, checksum and inflated size of a gzip file, refusing one that inflates past
 /// `max_raw`.
 ///
@@ -122,6 +128,7 @@ pub async fn receive<E: std::fmt::Display>(
 pub async fn restore_volume(ctx: Arc<Ctx>, req: RestoreStagedVolume, tx: mpsc::Sender<Event>) {
 	let event = match async {
 		let path = staged(&ctx, &req.path)?;
+		touch(&path);
 		crate::volume_backup::extract(&ctx, &path, &req.volume, true, &tx).await
 	}
 	.await
@@ -136,10 +143,15 @@ pub async fn restore_volume(ctx: Arc<Ctx>, req: RestoreStagedVolume, tx: mpsc::S
 pub async fn restore_database(ctx: Arc<Ctx>, req: RestoreStagedDatabase, tx: mpsc::Sender<Event>) {
 	let event = match async {
 		let path = staged(&ctx, &req.path)?;
+		touch(&path);
+		let cmd = req
+			.engine
+			.bundle_restore_cmd()
+			.ok_or("redis restores are not supported")?;
 		crate::backup::restore_from(
 			&ctx,
-			req.engine,
 			&req.container,
+			cmd,
 			crate::backup::DumpSource::File(&path),
 			&tx,
 		)

@@ -230,7 +230,16 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 	for sub in ["work", "backups", "traefik-acme", "gateway", "podgate"] {
 		create_private_dir(&args.data_dir.join(sub))?;
 	}
-	sweep_backups(&args.data_dir.join("backups"));
+	// Also while running: a control plane that died leaves its dumps here.
+	// shortcut: age only, a file still needed after `BACKUP_MAX_AGE` without a use is lost
+	let backups = args.data_dir.join("backups");
+	tokio::spawn(async move {
+		let mut tick = tokio::time::interval(Duration::from_hours(1));
+		loop {
+			tick.tick().await;
+			sweep_backups(&backups);
+		}
+	});
 	// Nothing runs yet, so every workspace in `work` is left over from a build that was cut off.
 	agent::work::sweep(&args.data_dir.join("work")).await;
 
@@ -337,5 +346,30 @@ fn main() -> ExitCode {
 			eprintln!("podkit-agent: {e}");
 			ExitCode::FAILURE
 		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn bundle_the_sweep_takes_old_files_and_leaves_one_in_use() {
+		let dir = tempfile::tempdir().unwrap();
+		let old = SystemTime::now() - BACKUP_MAX_AGE - Duration::from_secs(60);
+		let [orphan, used] = ["1.gz", "bundle-2"].map(|name| {
+			let path = dir.path().join(name);
+			std::fs::File::create(&path)
+				.unwrap()
+				.set_modified(old)
+				.unwrap();
+			path
+		});
+		agent::bundle::touch(&used);
+
+		sweep_backups(dir.path());
+
+		assert!(!orphan.exists());
+		assert!(used.exists());
 	}
 }
