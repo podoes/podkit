@@ -1,4 +1,4 @@
-/* page.js: tooltips, Ctrl+K and theme on top of native HTML; each part feature-detected.
+/* page.js: tooltips and theme on top of native HTML; each part feature-detected.
    Debug builds: ?nofeature=invoker,interest,anchor forces the fallbacks. */
 (() => {
 	const d = document;
@@ -84,15 +84,6 @@
 	};
 	nameSelects();
 	new MutationObserver(nameSelects).observe(d.body, { childList: true, subtree: true });
-
-	/* Ctrl/Cmd+K toggles the command palette; another open dialog is left alone. */
-	addEventListener("keydown", (e) => {
-		const p = $("#palette");
-		if (!p || !(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "k") return;
-		e.preventDefault();
-		if (p.open) p.close();
-		else if (!$("dialog[open]")) p.showModal();
-	});
 
 	/* `?new` (the sidebar's "New project") opens the page's create dialog. */
 	const openNew = () => new URLSearchParams(location.search).has("new") && $("#project-create")?.showModal();

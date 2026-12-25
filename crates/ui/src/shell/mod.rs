@@ -136,7 +136,6 @@ fn frame(
 				}
 				(foot::poll(ctx, &view))
 				(sidebar::tab_bar(ctx))
-				(palette::dialog(ctx))
 			}
 		},
 	)

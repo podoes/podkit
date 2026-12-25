@@ -1,18 +1,20 @@
 //! The command palette's results: `GET /teams/{team}/search?q=` answers with a Datastar
-//! patch that replaces the palette's listbox.
+//! patch that replaces the palette's results.
 //!
 //! Everything shown is scoped to the team in the path and to what the caller may read
 //! (the `search` service does both), pages and actions come from the same permission-aware
 //! list as the sidebar, and every name goes through maud's escaping.
 //!
-//! The palette also renders this list for an empty query ([`defaults`]), so it is useful
+//! The palette also renders these for an empty query ([`results`]), so it is useful
 //! before anything is typed.
 
 use axum::Router;
 use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use maud::{Markup, html};
+use chadcn::Id;
+use chadcn_components::command_menu::{CommandItem, CommandResults};
+use maud::{Markup, Render};
 use serde::Deserialize;
 
 use crate::components::icon;
@@ -29,8 +31,8 @@ pub fn router() -> Router<AppState> {
 	Router::new().route("/teams/{team_id}/search", get(search))
 }
 
-/// The id of the listbox element the results replace.
-pub const LIST_ID: &str = "palette-list";
+/// The id of the palette's window; its results are `{MENU}-results`.
+pub const MENU: &str = "palette";
 
 /// One thing the palette can open.
 struct Entry {
@@ -58,14 +60,18 @@ async fn search(
 	Query(query): Query<SearchQuery>,
 ) -> Response {
 	match podkit_core::search::service::search(&s.db, ctx.user.id, ctx.team.id, &query.q).await {
-		Ok(hits) => sse::patch(&list(&groups(&ctx, &query.q, &hits), &query.q)).into_response(),
+		Ok(hits) => sse::patch(&listed(&groups(&ctx, &query.q, &hits), &query.q, |r| {
+			r.render()
+		}))
+		.into_response(),
 		Err(e) => error::action(&e),
 	}
 }
 
-/// The palette before anything is typed: every page and action the user may use.
-pub fn defaults(ctx: &TeamCtx) -> Markup {
-	list(&groups(ctx, "", &[]), "")
+/// The palette before anything is typed: every page and action the user may use, handed to
+/// `draw` as the results of its window.
+pub fn results(ctx: &TeamCtx, draw: impl FnOnce(CommandResults<'_>) -> Markup) -> Markup {
+	listed(&groups(ctx, "", &[]), "", draw)
 }
 
 fn contains(haystack: &str, needle: &str) -> bool {
@@ -242,56 +248,34 @@ fn entry(team: TeamId, hit: &Hit) -> Entry {
 	}
 }
 
-/// `label` with the part matching the query in bold.
-fn highlighted(label: &str, query: &str) -> Markup {
-	// ASCII folding keeps every byte where it was, so the range cuts `label` too.
-	let found = (!query.is_empty())
-		.then(|| label.to_ascii_lowercase().find(&query.to_ascii_lowercase()))
-		.flatten();
-	if let Some(at) = found {
-		let end = at + query.len();
-		html! { (&label[..at]) b { (&label[at..end]) } (&label[end..]) }
-	} else {
-		html! { (label) }
-	}
-}
-
-/// The listbox. The first option is selected and named by the input's
-/// `aria-activedescendant`; `podkit.js` moves the selection with the arrow keys.
-fn list(groups: &[Group], query: &str) -> Markup {
+/// The groups as the results of the palette, with what matches `query` in bold.
+fn listed(
+	groups: &[Group],
+	query: &str,
+	draw: impl FnOnce(CommandResults<'_>) -> Markup,
+) -> Markup {
 	let query = query.trim();
-	let starts: Vec<usize> = groups
-		.iter()
-		.scan(0, |total, g| {
-			let start = *total;
-			*total += g.entries.len();
-			Some(start)
-		})
-		.collect();
-	html! {
-		div id=(LIST_ID) role="listbox" aria-label="Results" class="ui-palette-list" data-palette-list {
-			@if groups.is_empty() {
-				div role="option" aria-disabled="true" aria-selected="false" class="ui-palette-empty" {
-					@if query.is_empty() { "Nothing to show." } @else { "No results for “" (query) "”." }
-				}
-			}
-			@for (group, start) in groups.iter().zip(starts) {
-				div role="group" aria-label=(group.heading) {
-					div class="ui-palette-heading" aria-hidden="true" { (group.heading) }
-					@for (i, e) in group.entries.iter().enumerate() {
-						@let n = start + i;
-						a id={ "palette-opt-" (n) } href=(e.href) role="option" aria-selected=(if n == 0 { "true" } else { "false" }) tabindex="-1" class="ui-palette-option" {
-							(icon(e.icon))
-							span class="ui-palette-text" {
-								span class="ui-palette-name truncate" { (highlighted(&e.label, query)) }
-								@if let Some(detail) = &e.detail {
-									span class="ui-palette-detail truncate" { (detail) }
-								}
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+	let nothing = if query.is_empty() {
+		"Nothing to show.".to_owned()
+	} else {
+		format!("No results for “{query}”.")
+	};
+	let results = groups.iter().fold(
+		CommandResults::new(Id::new(MENU))
+			.highlight(query)
+			.empty(&nothing),
+		|results, group| {
+			group
+				.entries
+				.iter()
+				.fold(results.group(group.heading), |results, e| {
+					let item = CommandItem::link(&e.label, &e.href).mark(icon(e.icon));
+					results.item(match &e.detail {
+						Some(detail) => item.detail(detail),
+						None => item,
+					})
+				})
+		},
+	);
+	draw(results)
 }

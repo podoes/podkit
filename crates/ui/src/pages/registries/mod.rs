@@ -333,7 +333,7 @@ fn allowed_registries(team: TeamId) -> Markup {
 		(later_controls("allowed-registries", &html! {
 			div class="ui-pref-list" {
 				(Switch::new(Label("Allow only listed registries"), "allow-only-listed").help(soon_tag()))
-				(TextArea::new(Label("Allowed"), "allowed-registries").rows(3))
+				(TextArea::new(Label("Allowed"), "allowed-hosts").rows(3))
 			}
 		}))
 	};

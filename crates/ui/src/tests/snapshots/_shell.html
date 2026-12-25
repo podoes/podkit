@@ -416,17 +416,527 @@
 <span class="ui-team-mark " aria-hidden="true">A</span>
 </a>
 <p class="ui-bar-title" aria-hidden="true">Projects</p>
-<button type="button" class="ui-search" command="show-modal" commandfor="palette" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('palette').showModal()">
+<div data-ui="top-bar" class="cn-top">
+<div class="cn-top-start">
+<div data-ui="command-menu" class="cn-command-root">
+<button type="button" command="show-modal" commandfor="palette" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" class="cn-command-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-command-trigger-text">Search apps, logs, settings</span>
+<kbd class="cn-command-key" aria-hidden="true">Ctrl K</kbd>
+</button>
+<dialog data-ui="command-window" id="palette" closedby="any" aria-label="Search" class="cn-command">
+<form role="search" class="cn-command-bar">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<input type="text" name="q" role="combobox" aria-label="Search projects, resources, pages and actions" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Search projects, resources and actions…" autofocus class="cn-command-input" data-on:input__debounce.150ms="@get('/teams/1/search?q=' + encodeURIComponent(el.value))">
+<button data-ui="icon-button" type="button" aria-label="Close search" command="close" commandfor="palette" class="cn-button cn-button-square cn-button-ghost">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M18 6 6 18"/>
+<path d="m6 6 12 12"/>
+</svg>
+</button>
+</form>
+<div data-ui="command-results" id="palette-results" class="cn-command-results">
+<div id="palette-list" role="listbox" aria-label="Results" class="cn-command-list">
+<div role="group" aria-labelledby="palette-group-0" class="cn-command-group">
+<div id="palette-group-0" role="presentation" class="cn-command-heading">Pages and actions</div>
+<a href="/teams/1/projects" id="palette-option-0" role="option" tabindex="-1" aria-selected="true" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layout-grid">
+<use href="/static/icons.svg?v=HASH#layout-grid">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Projects</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/servers" id="palette-option-1" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
+<use href="/static/icons.svg?v=HASH#server">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Servers</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/models" id="palette-option-2" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="brain">
+<use href="/static/icons.svg?v=HASH#brain">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Models</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/templates" id="palette-option-3" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
+<use href="/static/icons.svg?v=HASH#package">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Templates</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/sandboxes" id="palette-option-4" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Sandboxes</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/logs" id="palette-option-5" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
+<use href="/static/icons.svg?v=HASH#scroll-text">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Logs</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/uptime" id="palette-option-6" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
+<use href="/static/icons.svg?v=HASH#globe">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Uptime</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/cron" id="palette-option-7" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
+<use href="/static/icons.svg?v=HASH#clock">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Scheduled jobs</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/infrastructure" id="palette-option-8" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Overview</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/infrastructure/networks" id="palette-option-9" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
+<use href="/static/icons.svg?v=HASH#network">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Networks</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/infrastructure/firewall" id="palette-option-10" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Firewall</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings" id="palette-option-11" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="settings">
+<use href="/static/icons.svg?v=HASH#settings">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">General</span>
+<span class="cn-command-detail">Settings · Team</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/members" id="palette-option-12" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="users">
+<use href="/static/icons.svg?v=HASH#users">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Members</span>
+<span class="cn-command-detail">Settings · Team</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/policies" id="palette-option-13" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Policies</span>
+<span class="cn-command-detail">Settings · Team</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/authentication" id="palette-option-14" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="lock">
+<use href="/static/icons.svg?v=HASH#lock">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Single sign-on</span>
+<span class="cn-command-detail">Settings · Team</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/api-tokens" id="palette-option-15" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
+<use href="/static/icons.svg?v=HASH#terminal">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">API tokens</span>
+<span class="cn-command-detail">Settings · Team</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/secret-providers" id="palette-option-16" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Secret providers</span>
+<span class="cn-command-detail">Settings · Team</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/roles" id="palette-option-17" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Roles</span>
+<span class="cn-command-detail">Settings · Team</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/registration" id="palette-option-18" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Registration</span>
+<span class="cn-command-detail">Settings · Team</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/shared-variables" id="palette-option-19" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
+<use href="/static/icons.svg?v=HASH#layers">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Shared variables</span>
+<span class="cn-command-detail">Settings · Team</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/usage" id="palette-option-20" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
+<use href="/static/icons.svg?v=HASH#activity">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Usage &amp; limits</span>
+<span class="cn-command-detail">Settings · Team</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/audit" id="palette-option-21" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="history">
+<use href="/static/icons.svg?v=HASH#history">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Audit log</span>
+<span class="cn-command-detail">Settings · Team</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/git-providers" id="palette-option-22" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
+<use href="/static/icons.svg?v=HASH#git-branch">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Git providers</span>
+<span class="cn-command-detail">Settings · Connections</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/registries" id="palette-option-23" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="container">
+<use href="/static/icons.svg?v=HASH#container">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Registries</span>
+<span class="cn-command-detail">Settings · Connections</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/keys" id="palette-option-24" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Keys</span>
+<span class="cn-command-detail">Settings · Connections</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/dns-providers" id="palette-option-25" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
+<use href="/static/icons.svg?v=HASH#globe">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">DNS providers</span>
+<span class="cn-command-detail">Settings · Connections</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/backup-targets" id="palette-option-26" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
+<use href="/static/icons.svg?v=HASH#cloud">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">S3 destinations</span>
+<span class="cn-command-detail">Settings · Connections</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/volume-sources" id="palette-option-27" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
+<use href="/static/icons.svg?v=HASH#hard-drive">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Volume sources</span>
+<span class="cn-command-detail">Settings · Connections</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/notifications" id="palette-option-28" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="bell">
+<use href="/static/icons.svg?v=HASH#bell">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Notifications</span>
+<span class="cn-command-detail">Settings · Connections</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/cloudflare" id="palette-option-29" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
+<use href="/static/icons.svg?v=HASH#cloud">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Cloudflare</span>
+<span class="cn-command-detail">Settings · Connections</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/tailscale" id="palette-option-30" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
+<use href="/static/icons.svg?v=HASH#network">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Tailscale</span>
+<span class="cn-command-detail">Settings · Connections</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/models/settings" id="palette-option-31" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
+<use href="/static/icons.svg?v=HASH#key-round">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Hugging Face token</span>
+<span class="cn-command-detail">Settings · Connections</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/administration" id="palette-option-32" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Administration</span>
+<span class="cn-command-detail">Settings · This podkit</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/security" id="palette-option-33" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
+<use href="/static/icons.svg?v=HASH#shield">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Security</span>
+<span class="cn-command-detail">Settings · This podkit</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/import" id="palette-option-34" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
+<use href="/static/icons.svg?v=HASH#file-text">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">As code</span>
+<span class="cn-command-detail">Settings · This podkit</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/import" id="palette-option-35" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="upload">
+<use href="/static/icons.svg?v=HASH#upload">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Import</span>
+<span class="cn-command-detail">Settings · This podkit</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/builds" id="palette-option-36" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="wrench">
+<use href="/static/icons.svg?v=HASH#wrench">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Builds</span>
+<span class="cn-command-detail">Settings · This podkit</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/account" id="palette-option-37" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="user">
+<use href="/static/icons.svg?v=HASH#user">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Profile</span>
+<span class="cn-command-detail">Settings · You</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/account/security" id="palette-option-38" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="lock">
+<use href="/static/icons.svg?v=HASH#lock">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Sign-in and security</span>
+<span class="cn-command-detail">Settings · You</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/settings/appearance" id="palette-option-39" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="sun">
+<use href="/static/icons.svg?v=HASH#sun">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Appearance</span>
+<span class="cn-command-detail">Settings · You</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/projects" id="palette-option-40" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Create project</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/servers" id="palette-option-41" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Add server</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/backup-targets" id="palette-option-42" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Add S3 destination</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/1/models/catalog" id="palette-option-43" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
 <use href="/static/icons.svg?v=HASH#search">
 </use>
 </svg>
-<span class="ui-search-label">Search apps, logs, settings</span>
-<span class="ui-search-kbd" aria-hidden="true">
-<kbd class="ui-kbd">Ctrl K</kbd>
+<span class="cn-command-words">
+<span class="cn-command-name">Find a model in the catalog</span>
 </span>
-</button>
-<div class="ui-bar-actions">
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+<a href="/teams/new" id="palette-option-44" role="option" tabindex="-1" aria-selected="false" class="cn-command-item">
+<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
+<use href="/static/icons.svg?v=HASH#plus">
+</use>
+</svg>
+<span class="cn-command-words">
+<span class="cn-command-name">Create team</span>
+</span>
+<kbd class="cn-command-key cn-command-enter" aria-hidden="true">Enter</kbd>
+</a>
+</div>
+</div>
+<span class="cn-sr" role="status">45 results</span>
+</div>
+<div class="cn-command-help" aria-hidden="true">
+<span>↑ ↓ move</span>
+<span>Enter open</span>
+<span>Esc close</span>
+</div>
+</dialog>
+</div>
+</div>
+<div class="cn-top-end">
 <a href="/teams/1/notifications" class="ui-icon-btn ui-bell" aria-label="Notifications, 1 unread">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="bell">
 <use href="/static/icons.svg?v=HASH#bell">
@@ -441,6 +951,7 @@
 </use>
 </svg>
 </button>
+</div>
 </div>
 </header>
 <div id="side-phone" class="ui-side-phone">
@@ -863,476 +1374,6 @@
 </li>
 </ul>
 </nav>
-<dialog id="palette" class="cn-dialog ui-palette" closedby="any" aria-label="Search">
-<div class="ui-palette-bar">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
-</svg>
-<input type="text" role="combobox" autofocus data-palette-input aria-label="Search projects, resources, pages and actions" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" aria-activedescendant="palette-opt-0" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Search projects, resources and actions…" class="ui-palette-input" data-on:input__debounce.150ms="@get('/teams/1/search?q=' + encodeURIComponent(el.value))">
-<form method="dialog">
-<button class="ui-palette-close" aria-label="Close search">
-<span class="hidden sm:inline" aria-hidden="true">
-<kbd class="ui-kbd">Esc</kbd>
-</span>
-<span class="sm:hidden">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="x">
-<use href="/static/icons.svg?v=HASH#x">
-</use>
-</svg>
-</span>
-</button>
-</form>
-</div>
-<div id="palette-list" role="listbox" aria-label="Results" class="ui-palette-list" data-palette-list>
-<div role="group" aria-label="Pages and actions">
-<div class="ui-palette-heading" aria-hidden="true">Pages and actions</div>
-<a id="palette-opt-0" href="/teams/1/projects" role="option" aria-selected="true" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layout-grid">
-<use href="/static/icons.svg?v=HASH#layout-grid">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Projects</span>
-</span>
-</a>
-<a id="palette-opt-1" href="/teams/1/servers" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="server">
-<use href="/static/icons.svg?v=HASH#server">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Servers</span>
-</span>
-</a>
-<a id="palette-opt-2" href="/teams/1/models" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="brain">
-<use href="/static/icons.svg?v=HASH#brain">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Models</span>
-</span>
-</a>
-<a id="palette-opt-3" href="/teams/1/templates" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="package">
-<use href="/static/icons.svg?v=HASH#package">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Templates</span>
-</span>
-</a>
-<a id="palette-opt-4" href="/teams/1/sandboxes" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
-<use href="/static/icons.svg?v=HASH#terminal">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Sandboxes</span>
-</span>
-</a>
-<a id="palette-opt-5" href="/teams/1/logs" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="scroll-text">
-<use href="/static/icons.svg?v=HASH#scroll-text">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Logs</span>
-</span>
-</a>
-<a id="palette-opt-6" href="/teams/1/uptime" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
-<use href="/static/icons.svg?v=HASH#globe">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Uptime</span>
-</span>
-</a>
-<a id="palette-opt-7" href="/teams/1/cron" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Scheduled jobs</span>
-</span>
-</a>
-<a id="palette-opt-8" href="/teams/1/infrastructure" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
-<use href="/static/icons.svg?v=HASH#activity">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Overview</span>
-</span>
-</a>
-<a id="palette-opt-9" href="/teams/1/infrastructure/networks" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
-<use href="/static/icons.svg?v=HASH#network">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Networks</span>
-</span>
-</a>
-<a id="palette-opt-10" href="/teams/1/infrastructure/firewall" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
-<use href="/static/icons.svg?v=HASH#shield">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Firewall</span>
-</span>
-</a>
-<a id="palette-opt-11" href="/teams/1/settings" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="settings">
-<use href="/static/icons.svg?v=HASH#settings">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">General</span>
-<span class="ui-palette-detail truncate">Settings · Team</span>
-</span>
-</a>
-<a id="palette-opt-12" href="/teams/1/members" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="users">
-<use href="/static/icons.svg?v=HASH#users">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Members</span>
-<span class="ui-palette-detail truncate">Settings · Team</span>
-</span>
-</a>
-<a id="palette-opt-13" href="/teams/1/settings/policies" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
-<use href="/static/icons.svg?v=HASH#shield">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Policies</span>
-<span class="ui-palette-detail truncate">Settings · Team</span>
-</span>
-</a>
-<a id="palette-opt-14" href="/teams/1/settings/authentication" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="lock">
-<use href="/static/icons.svg?v=HASH#lock">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Single sign-on</span>
-<span class="ui-palette-detail truncate">Settings · Team</span>
-</span>
-</a>
-<a id="palette-opt-15" href="/teams/1/settings/api-tokens" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
-<use href="/static/icons.svg?v=HASH#terminal">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">API tokens</span>
-<span class="ui-palette-detail truncate">Settings · Team</span>
-</span>
-</a>
-<a id="palette-opt-16" href="/teams/1/settings/secret-providers" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Secret providers</span>
-<span class="ui-palette-detail truncate">Settings · Team</span>
-</span>
-</a>
-<a id="palette-opt-17" href="/teams/1/settings/roles" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Roles</span>
-<span class="ui-palette-detail truncate">Settings · Team</span>
-</span>
-</a>
-<a id="palette-opt-18" href="/teams/1/settings/registration" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
-<use href="/static/icons.svg?v=HASH#shield">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Registration</span>
-<span class="ui-palette-detail truncate">Settings · Team</span>
-</span>
-</a>
-<a id="palette-opt-19" href="/teams/1/settings/shared-variables" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="layers">
-<use href="/static/icons.svg?v=HASH#layers">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Shared variables</span>
-<span class="ui-palette-detail truncate">Settings · Team</span>
-</span>
-</a>
-<a id="palette-opt-20" href="/teams/1/settings/usage" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="activity">
-<use href="/static/icons.svg?v=HASH#activity">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Usage &amp; limits</span>
-<span class="ui-palette-detail truncate">Settings · Team</span>
-</span>
-</a>
-<a id="palette-opt-21" href="/teams/1/settings/audit" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="history">
-<use href="/static/icons.svg?v=HASH#history">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Audit log</span>
-<span class="ui-palette-detail truncate">Settings · Team</span>
-</span>
-</a>
-<a id="palette-opt-22" href="/teams/1/git-providers" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="git-branch">
-<use href="/static/icons.svg?v=HASH#git-branch">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Git providers</span>
-<span class="ui-palette-detail truncate">Settings · Connections</span>
-</span>
-</a>
-<a id="palette-opt-23" href="/teams/1/registries" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="container">
-<use href="/static/icons.svg?v=HASH#container">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Registries</span>
-<span class="ui-palette-detail truncate">Settings · Connections</span>
-</span>
-</a>
-<a id="palette-opt-24" href="/teams/1/keys" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Keys</span>
-<span class="ui-palette-detail truncate">Settings · Connections</span>
-</span>
-</a>
-<a id="palette-opt-25" href="/teams/1/dns-providers" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="globe">
-<use href="/static/icons.svg?v=HASH#globe">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">DNS providers</span>
-<span class="ui-palette-detail truncate">Settings · Connections</span>
-</span>
-</a>
-<a id="palette-opt-26" href="/teams/1/backup-targets" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
-<use href="/static/icons.svg?v=HASH#cloud">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">S3 destinations</span>
-<span class="ui-palette-detail truncate">Settings · Connections</span>
-</span>
-</a>
-<a id="palette-opt-27" href="/teams/1/volume-sources" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="hard-drive">
-<use href="/static/icons.svg?v=HASH#hard-drive">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Volume sources</span>
-<span class="ui-palette-detail truncate">Settings · Connections</span>
-</span>
-</a>
-<a id="palette-opt-28" href="/teams/1/settings/notifications" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="bell">
-<use href="/static/icons.svg?v=HASH#bell">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Notifications</span>
-<span class="ui-palette-detail truncate">Settings · Connections</span>
-</span>
-</a>
-<a id="palette-opt-29" href="/teams/1/cloudflare" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="cloud">
-<use href="/static/icons.svg?v=HASH#cloud">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Cloudflare</span>
-<span class="ui-palette-detail truncate">Settings · Connections</span>
-</span>
-</a>
-<a id="palette-opt-30" href="/teams/1/settings/tailscale" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="network">
-<use href="/static/icons.svg?v=HASH#network">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Tailscale</span>
-<span class="ui-palette-detail truncate">Settings · Connections</span>
-</span>
-</a>
-<a id="palette-opt-31" href="/teams/1/models/settings" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Hugging Face token</span>
-<span class="ui-palette-detail truncate">Settings · Connections</span>
-</span>
-</a>
-<a id="palette-opt-32" href="/teams/1/settings/administration" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
-<use href="/static/icons.svg?v=HASH#shield">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Administration</span>
-<span class="ui-palette-detail truncate">Settings · This podkit</span>
-</span>
-</a>
-<a id="palette-opt-33" href="/teams/1/security" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="shield">
-<use href="/static/icons.svg?v=HASH#shield">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Security</span>
-<span class="ui-palette-detail truncate">Settings · This podkit</span>
-</span>
-</a>
-<a id="palette-opt-34" href="/teams/1/import" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="file-text">
-<use href="/static/icons.svg?v=HASH#file-text">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">As code</span>
-<span class="ui-palette-detail truncate">Settings · This podkit</span>
-</span>
-</a>
-<a id="palette-opt-35" href="/teams/1/settings/import" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="upload">
-<use href="/static/icons.svg?v=HASH#upload">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Import</span>
-<span class="ui-palette-detail truncate">Settings · This podkit</span>
-</span>
-</a>
-<a id="palette-opt-36" href="/teams/1/settings/builds" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="wrench">
-<use href="/static/icons.svg?v=HASH#wrench">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Builds</span>
-<span class="ui-palette-detail truncate">Settings · This podkit</span>
-</span>
-</a>
-<a id="palette-opt-37" href="/teams/1/account" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="user">
-<use href="/static/icons.svg?v=HASH#user">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Profile</span>
-<span class="ui-palette-detail truncate">Settings · You</span>
-</span>
-</a>
-<a id="palette-opt-38" href="/teams/1/account/security" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="lock">
-<use href="/static/icons.svg?v=HASH#lock">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Sign-in and security</span>
-<span class="ui-palette-detail truncate">Settings · You</span>
-</span>
-</a>
-<a id="palette-opt-39" href="/teams/1/settings/appearance" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="sun">
-<use href="/static/icons.svg?v=HASH#sun">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Appearance</span>
-<span class="ui-palette-detail truncate">Settings · You</span>
-</span>
-</a>
-<a id="palette-opt-40" href="/teams/1/projects" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Create project</span>
-</span>
-</a>
-<a id="palette-opt-41" href="/teams/1/servers" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Add server</span>
-</span>
-</a>
-<a id="palette-opt-42" href="/teams/1/backup-targets" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Add S3 destination</span>
-</span>
-</a>
-<a id="palette-opt-43" href="/teams/1/models/catalog" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Find a model in the catalog</span>
-</span>
-</a>
-<a id="palette-opt-44" href="/teams/new" role="option" aria-selected="false" tabindex="-1" class="ui-palette-option">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>
-<span class="ui-palette-text">
-<span class="ui-palette-name truncate">Create team</span>
-</span>
-</a>
-</div>
-</div>
-<div class="ui-palette-foot" aria-hidden="true">
-<span>
-<kbd class="ui-kbd">↑</kbd>
-<kbd class="ui-kbd">↓</kbd> move</span>
-<span>
-<kbd class="ui-kbd">↵</kbd> open</span>
-<span>
-<kbd class="ui-kbd">Esc</kbd> close</span>
-</div>
-</dialog>
 </div>
 <div data-ui="toast-region" id="toasts" aria-live="polite" class="cn-toasts" aria-label="Notifications">
 </div>

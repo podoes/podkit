@@ -122,8 +122,8 @@ code { font-size: 0.92em; }
 
 /* Number fields draw no spinner: the arrow keys still step them. */
 /* Scroll areas inside the page get a thinner bar than the page's own. */
-:is(textarea.cn-input, .ui-log, .ui-palette-list, .ui-side-scroll, .xterm-viewport)::-webkit-scrollbar { width: 8px; height: 8px; }
-:is(textarea.cn-input, .ui-log, .ui-palette-list, .ui-side-scroll, .xterm-viewport)::-webkit-scrollbar-thumb { border-width: 2px; }
+:is(textarea.cn-input, .ui-log, .ui-side-scroll, .xterm-viewport)::-webkit-scrollbar { width: 8px; height: 8px; }
+:is(textarea.cn-input, .ui-log, .ui-side-scroll, .xterm-viewport)::-webkit-scrollbar-thumb { border-width: 2px; }
 
 /* Invalid once the user touched it (`:user-invalid`), or when the server says so with
    aria-invalid. Never on page load. */
@@ -442,7 +442,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 @media (max-width: 760px) {
 	:root { --dlg-from: translateY(28px); --page-pad: var(--s-4); --card-pad: var(--s-5); }
 	/* Dialogs become bottom sheets. */
-	.cn-dialog:not(.ui-palette) { width: 100%; max-width: 100vw; margin: auto 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+	.cn-dialog { width: 100%; max-width: 100vw; margin: auto 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; }
 	.cn-menu { max-width: calc(100vw - 16px); }
 	.cn-button, .cn-input, .cn-menu-item { min-height: 2.75rem; }
 	.cn-button-square { width: 2.75rem; }
@@ -567,8 +567,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	95%, 100% { transform: translate(0, 0); }
 }
 .ui-brand:focus-visible, .ui-nav-link:focus-visible, .ui-team-trigger:focus-visible, .ui-user-trigger:focus-visible,
-.ui-search:focus-visible, .ui-crumb-link:focus-visible, .ui-palette-close:focus-visible,
-.ui-side-toggle:focus-visible, .ui-side-letter:focus-visible, .ui-agent-card:focus-visible, .ui-bar-back:focus-visible,
+.cn-command-trigger:focus-visible, .ui-crumb-link:focus-visible, .ui-side-toggle:focus-visible, .ui-side-letter:focus-visible, .ui-agent-card:focus-visible, .ui-bar-back:focus-visible,
 .ui-pill:focus-visible, .ui-placenav-links a:focus-visible {
 	outline: 2px solid var(--ring); outline-offset: 2px;
 }
@@ -794,16 +793,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .ui-crumb-link:hover { color: var(--foreground); }
 .ui-crumb-current { max-width: 22rem; color: var(--foreground); font-weight: var(--fw-medium); }
 
-.ui-search {
-	display: flex; flex: 0 1 420px; align-items: center; gap: 10px; min-width: 0; height: 44px; padding-inline: 14px 10px;
-	border: var(--bw) solid var(--border-emphasis); border-radius: var(--r-md); background-color: var(--field); color: var(--muted-foreground);
-	font: inherit; font-size: var(--fs-md); cursor: pointer;
-	transition: border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-}
-.ui-search:hover { border-color: var(--input); color: var(--foreground); }
-.ui-search:active { transform: scale(var(--press-scale)); }
-.ui-search-label { flex: 1; text-align: start; }
-
 /* The theme button shows the sun on a dark page and the moon on a light one. Both exist in
    the page; the page's color scheme (the class, or else the system setting) picks one. */
 .ui-only-dark { display: none; }
@@ -817,33 +806,10 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 
 /* ---- Command palette ----------------------------------------------------------------- */
 
-.ui-palette { width: min(600px, calc(100vw - var(--s-5))); max-height: min(34rem, 80dvh); margin-block: 12vh auto; }
-.ui-palette[open] { display: flex; flex-direction: column; overflow: hidden; }
 
-.ui-palette-bar { display: flex; flex: none; align-items: center; gap: var(--s-3); padding: 0 var(--s-5); border-block-end: var(--bw) solid var(--border); color: var(--muted-foreground); }
-.ui-palette-bar > form { display: contents; }
-.ui-palette-input { min-width: 0; height: 3.25rem; flex: 1; border: 0; background: none; color: var(--foreground); font: inherit; font-size: var(--fs-lg); outline: none; }
-.ui-palette-input::placeholder { color: var(--subtle-foreground); }
-.ui-palette-close { display: inline-flex; min-width: 2rem; height: 2rem; align-items: center; justify-content: center; border: 0; border-radius: var(--r-md); background: none; color: inherit; cursor: pointer; }
 
-.ui-palette-list { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--s-2); }
-.ui-palette-heading { padding: var(--s-3) var(--s-3) var(--s-1); color: var(--subtle-foreground); font-size: var(--fs-xs); }
-.ui-palette-option {
-	display: flex; align-items: center; gap: var(--s-3); min-height: 2.25rem; padding: var(--s-3); border-radius: var(--r-md);
-	color: var(--foreground); font-size: var(--fs-md); text-decoration: none; scroll-margin: var(--s-3); cursor: pointer;
-	transition: background-color var(--dur-1) var(--ease);
-}
-.ui-palette-option .ui-icon { color: var(--muted-foreground); }
-.ui-palette-option[aria-selected="true"] { background-color: var(--accent); }
-.ui-palette-text { display: grid; min-width: 0; flex: 1; line-height: 1.4; }
-.ui-palette-name b { font-weight: var(--fw-bold); }
-.ui-palette-detail { color: var(--muted-foreground); font-size: var(--fs-xs); }
 /* The key that opens the selected option; decoration, so it is not read out. */
-.ui-palette-option[aria-selected="true"]::after { content: "Enter" / ""; flex: none; padding: 1px 7px; border: var(--bw) solid var(--border-emphasis); border-radius: var(--r-xs); color: var(--muted-foreground); font-family: var(--font-mono); font-size: var(--fs-xs); }
-.ui-palette-empty { padding: var(--s-6) var(--s-5); color: var(--muted-foreground); font-size: var(--fs-sm); }
 
-.ui-palette-foot { display: flex; flex: none; gap: var(--s-5); padding: var(--s-3) var(--s-5); border-block-start: var(--bw) solid var(--border); color: var(--muted-foreground); font-size: var(--fs-xs); }
-.ui-palette-foot > span { display: inline-flex; align-items: center; gap: var(--s-2); }
 
 /* ---- Page frame ---------------------------------------------------------------------- */
 
@@ -913,10 +879,10 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	.ui-bar-back.ui-icon-btn { background-color: var(--secondary); }
 	.ui-bar-title { display: block; min-width: 0; flex: 1; overflow: hidden; margin: 0; font-family: var(--font-display); font-size: var(--fs-lg); font-weight: var(--fw-bold); text-overflow: ellipsis; white-space: nowrap; }
 	.ui-bar-actions { gap: 0; margin: 0; }
-	.ui-bar .ui-search { flex: none; width: 44px; justify-content: center; padding: 0; border-color: transparent; background: none; }
-	.ui-search-kbd { display: none; }
+	.ui-bar .cn-command-trigger { flex: none; width: 44px; justify-content: center; padding: 0; border-color: transparent; background: none; }
+	.cn-command-trigger > .cn-command-key { display: none; }
 	/* Visually hidden, not display:none: the button's accessible name is this label. */
-	.ui-search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	.cn-command-trigger-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	.ui-bar-actions .ui-icon-btn { width: 44px; height: 44px; border-color: transparent; }
 
 	.ui-crumbrow { padding: var(--s-3) var(--s-4) 0; }
@@ -948,10 +914,6 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 	.ui-tabbar .ui-nav-link .ui-icon { width: 20px; height: 20px; }
 	.ui-tabbar .ui-nav-link:focus-visible { outline-offset: -3px; }
 
-	.ui-palette { margin: var(--s-4) var(--s-3) auto; width: calc(100% - var(--s-5)); }
-	.ui-palette-option { min-height: 3rem; }
-	.ui-palette-foot { display: none; }
-	.ui-palette-option[aria-selected="true"]::after { display: none; }
 }
 
 /* ---- Settings ---------------------------------------------------------------------------- */
@@ -2741,3 +2703,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .cn-toast { pointer-events: auto; }
 /* The save bar stays above the phone's tab bar. */
 @media (max-width: 760px) { .cn-save-bar { bottom: calc(var(--tab-h) + var(--s-3)); } }
+/* The top bar's parts sit in the header's own row. */
+.ui-bar > [data-ui="top-bar"] { display: contents; }
+.ui-bar .cn-command-root { flex: 0 1 28rem; }
