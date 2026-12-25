@@ -6,7 +6,7 @@ use sqlx::PgPool;
 
 use super::{Fx, alpine};
 use crate::secret_providers::tests::{VALUE, fake_vault};
-use crate::tests::{call, db_test};
+use crate::tests::{call, db_test, join_by_invite, revoke_permission, signup};
 
 fn listed() -> Value {
 	json!({ "template": "alpine", "network": "allowlist", "allow": ["API.github.com.", "*.npmjs.org"] })
@@ -190,7 +190,7 @@ async fn an_injected_secret_goes_to_the_proxy_and_the_sandbox_gets_a_placeholder
 	assert_eq!(
 		spec["proxy"]["inject"],
 		json!([{ "host": "api.github.com", "port": 443, "header": "Authorization",
-			"placeholder": placeholder, "value": VALUE }])
+			"placeholder": placeholder, "value": VALUE, "masks": [VALUE] }])
 	);
 	let (_, record) = f.send("GET", &format!("/{id}"), None).await;
 	assert_eq!(
@@ -213,6 +213,80 @@ async fn an_injected_secret_goes_to_the_proxy_and_the_sandbox_gets_a_placeholder
 		)
 		.await;
 	assert_eq!(s, StatusCode::FORBIDDEN, "{refused}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_secret_the_code_cannot_read_asks_nothing_more_of_a_token(db: PgPool) {
+	let f = Fx::new(db).await;
+	let (url, _vault) = fake_vault().await;
+	let environment = f.secrets(&url).await;
+	let secret = "${{ secret.vault.team/app:key }}";
+	let injected = json!({ "key": "TOKEN", "value": format!("Bearer {secret}"),
+		"inject": { "host": "api.github.com" } });
+	let body = |env: Value| {
+		json!({ "template": "alpine", "network": "allowlist", "allow": ["api.github.com"],
+			"secrets_environment_id": environment, "env": env })
+	};
+	let only_injected = f.create(body(json!([injected]))).await;
+	let spec = f.agent.asked("create").remove(0);
+	assert_eq!(
+		spec["proxy"]["inject"][0]["value"],
+		format!("Bearer {VALUE}")
+	);
+	assert_eq!(spec["proxy"]["inject"][0]["masks"], json!([VALUE]));
+	// The same secret in a variable the code can read.
+	let also_plain = f
+		.create(body(json!([injected, { "key": "PLAIN", "value": secret }])))
+		.await;
+
+	let narrow = f.api_token(&["sandbox"]).await;
+	for (id, allowed) in [(only_injected, true), (also_plain, false)] {
+		let exec = f
+			.call(
+				&narrow,
+				"POST",
+				&format!("/{id}/exec"),
+				Some(json!({ "cmd": "true" })),
+			)
+			.await;
+		let widen = f
+			.call(
+				&narrow,
+				"PUT",
+				&format!("/{id}/network"),
+				Some(json!({ "allow": ["api.github.com", "example.com"] })),
+			)
+			.await;
+		for (status, body) in [exec, widen] {
+			assert_eq!(status != StatusCode::FORBIDDEN, allowed, "{status} {body}");
+		}
+	}
+	assert_eq!(f.agent.asked("allow").len(), 1);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn a_streamed_command_ends_when_the_callers_role_stops_allowing_it(db: PgPool) {
+	let mut f = Fx::new(db).await;
+	f.state.access_recheck = std::time::Duration::from_millis(50);
+	f.app = crate::routes::routes(f.state.clone()).await.unwrap();
+	let id = f.create(alpine()).await;
+	let developer = signup(&f.app, "dev").await;
+	join_by_invite(&f.app, &f.token, f.team, &developer, "dev@example.com", 3).await;
+	*f.agent.exec.lock().unwrap() = json!({ "runs": true });
+
+	let revoke = async {
+		while f.agent.asked("stream").is_empty() {
+			tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+		}
+		revoke_permission(&f.db, 3, "create", "sandbox").await;
+	};
+	let limit = std::time::Duration::from_secs(10);
+	let (streamed, ()) = tokio::time::timeout(limit, async {
+		tokio::join!(stream(&f, &developer, id, None), revoke)
+	})
+	.await
+	.expect("the stream ends");
+	assert_eq!(streamed.unwrap().1["error"], "your access ended");
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
@@ -372,7 +446,10 @@ async fn a_streamed_command_is_masked_audited_and_needs_to_run_one(db: PgPool) {
 
 	let reader = f.api_token(&["read"]).await;
 	assert_eq!(stream(&f, &reader, id, None).await, Err(403));
-	let runner = f.api_token(&["sandbox"]).await;
+	// The sandbox holds a secret its code can read, so streaming from it takes reading it.
+	let narrow = f.api_token(&["sandbox"]).await;
+	assert_eq!(stream(&f, &narrow, id, None).await, Err(403));
+	let runner = f.api_token(&["sandbox", "read:sensitive"]).await;
 	assert_eq!(
 		stream(&f, &runner, id, Some("https://evil.example")).await,
 		Err(403)

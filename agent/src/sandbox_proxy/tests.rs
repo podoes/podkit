@@ -29,6 +29,7 @@ fn binding(ca: &Authority, port: u16) -> Binding {
 		header: "authorization".to_owned(),
 		placeholder: PLACEHOLDER.to_owned(),
 		value: SECRET.to_owned(),
+		masks: Vec::new(),
 		cert: STANDARD.encode(cert),
 		key: STANDARD.encode(key),
 	}
@@ -52,6 +53,15 @@ struct Running {
 
 /// A proxy on loopback whose upstreams are trusted when `roots` signed them.
 async fn proxy(config: &Config, roots_pem: Option<&str>, loopback: bool) -> Running {
+	idling(config, roots_pem, loopback, IDLE).await
+}
+
+async fn idling(
+	config: &Config,
+	roots_pem: Option<&str>,
+	loopback: bool,
+	idle: Duration,
+) -> Running {
 	let (publish, policy) = watch::channel(Arc::new(Policy::new(config).unwrap()));
 	let upstream = roots(roots_pem.map(|p| p.as_bytes().to_vec())).unwrap();
 	let proxy = Arc::new(Proxy {
@@ -59,6 +69,7 @@ async fn proxy(config: &Config, roots_pem: Option<&str>, loopback: bool) -> Runn
 		stats: Mutex::default(),
 		upstream: TlsConnector::from(Arc::new(upstream)),
 		loopback,
+		idle,
 	});
 	let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
 	let address = listener.local_addr().unwrap();
@@ -416,6 +427,108 @@ async fn an_answer_that_cannot_be_searched_for_the_value_is_not_passed_on() {
 		assert!(got.starts_with("HTTP/1.1 502"), "{head}: {got}");
 		assert!(!got.contains(SECRET), "{got}");
 	}
+}
+
+#[tokio::test]
+async fn a_secret_inside_a_composite_value_is_masked_alone() {
+	const RAW: &str = "tok-0123456789";
+	let inject_ca = authority();
+	let upstream_ca = authority();
+	// The host echoes only the token, not the header it got.
+	let answer = format!(
+		"HTTP/1.1 200 OK\r\nx-echo: {RAW}\r\ncontent-length: {}\r\n\r\n{RAW}",
+		RAW.len()
+	);
+	let port = raw_upstream(&upstream_ca, answer).await;
+	let mut given = config(&[format!("localhost:{port}")]);
+	let mut composite = binding(&inject_ca, port);
+	composite.value = format!("Bearer {RAW}");
+	composite.masks = vec![RAW.to_owned()];
+	given.inject = vec![composite];
+	let running = proxy(&given, Some(&upstream_ca.pem), true).await;
+	let (stream, _) = open(&running, &format!("localhost:{port}")).await;
+	let mut stream = tls(stream, &inject_ca, "localhost").await.unwrap();
+	let got = ask(
+		&mut stream,
+		&format!(
+			"GET / HTTP/1.1\r\nHost: localhost\r\nAuthorization: {PLACEHOLDER}\r\nConnection: close\r\n\r\n"
+		),
+	)
+	.await;
+	assert!(got.starts_with("HTTP/1.1 200"), "{got}");
+	assert!(!got.contains(RAW), "{got}");
+	assert!(got.contains(&format!("x-echo: {PLACEHOLDER}")), "{got}");
+}
+
+#[tokio::test]
+async fn open_tunnels_count_against_the_connection_limit() {
+	let port = upstream(None).await;
+	let authority = format!("localhost:{port}");
+	let running = proxy(&config(std::slice::from_ref(&authority)), None, true).await;
+	let mut tunnels = Vec::new();
+	for _ in 0..MAX_CONNECTIONS {
+		let (stream, status) = open(&running, &authority).await;
+		assert_eq!(status, "HTTP/1.1 200 OK");
+		tunnels.push(stream);
+	}
+	let (_, status) = open(&running, &authority).await;
+	assert_eq!(status, "", "one more than the limit is dropped");
+}
+
+/// Answers each request with the start of a body that never ends, then says nothing.
+async fn stalling_upstream() -> u16 {
+	let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let port = listener.local_addr().unwrap().port();
+	tokio::spawn(async move {
+		let mut held = Vec::new();
+		while let Ok((mut stream, _)) = listener.accept().await {
+			let mut request = [0; 4096];
+			let _ = stream.read(&mut request).await;
+			let _ = stream
+				.write_all(b"HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n2\r\nhi\r\n")
+				.await;
+			held.push(stream);
+		}
+	});
+	port
+}
+
+/// A plain download through `running` that has begun and is still going.
+async fn downloading(running: &Running, port: u16) -> TcpStream {
+	let mut stream = TcpStream::connect(running.address).await.unwrap();
+	let status = head(
+		&mut stream,
+		&format!("GET http://localhost:{port}/ HTTP/1.1\r\nHost: localhost\r\n\r\n"),
+	)
+	.await;
+	assert_eq!(status, "HTTP/1.1 200 OK");
+	stream
+}
+
+/// Whether the connection ends soon, without the answer having been finished.
+async fn cut(stream: &mut TcpStream) -> bool {
+	let mut got = Vec::new();
+	let ended = tokio::time::timeout(Duration::from_secs(5), stream.read_to_end(&mut got)).await;
+	ended.is_ok() && !got.ends_with(b"0\r\n\r\n")
+}
+
+#[tokio::test]
+async fn taking_a_host_off_the_list_ends_its_plain_exchanges() {
+	let port = stalling_upstream().await;
+	let running = proxy(&config(&[format!("localhost:{port}")]), None, true).await;
+	let mut stream = downloading(&running, port).await;
+	let policy = Policy::new(&config(&[])).unwrap();
+	running.publish.send_replace(Arc::new(policy));
+	assert!(cut(&mut stream).await);
+}
+
+#[tokio::test]
+async fn a_plain_exchange_that_stalls_is_ended() {
+	let port = stalling_upstream().await;
+	let listed = config(&[format!("localhost:{port}")]);
+	let running = idling(&listed, None, true, Duration::from_millis(200)).await;
+	let mut stream = downloading(&running, port).await;
+	assert!(cut(&mut stream).await);
 }
 
 #[tokio::test]

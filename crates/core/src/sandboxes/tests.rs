@@ -170,11 +170,16 @@ fn serve_agent(state: &AppState) -> Arc<Agent> {
 							return;
 						};
 						a.record("stream", serde_json::from_str(command.as_str()).unwrap());
-						let chunks = a.exec.lock().unwrap()["chunks"].clone();
-						for chunk in chunks.as_array().into_iter().flatten() {
+						let played = a.exec.lock().unwrap().clone();
+						for chunk in played["chunks"].as_array().into_iter().flatten() {
 							let mut bytes = vec![1];
 							bytes.extend(chunk.as_str().unwrap().as_bytes());
 							let _ = socket.send(Message::Binary(bytes.into())).await;
+						}
+						// A command that runs on until its caller closes.
+						if played["runs"] == true {
+							while let Some(Ok(_)) = socket.recv().await {}
+							return;
 						}
 						let end = json!({ "exit_code": 3, "timed_out": false, "truncated": false });
 						let _ = socket.send(Message::Text(end.to_string().into())).await;
@@ -924,9 +929,7 @@ async fn a_token_needs_more_to_reach_into_a_sandbox_that_holds_more(db: PgPool) 
 	};
 	assert_eq!(reach(&narrow).await, [true, true, true]);
 
-	let secrets = f.state.secrets.encrypt("[]").unwrap();
-	sqlx::query("UPDATE sandboxes SET secrets = $1")
-		.bind(secrets)
+	sqlx::query("UPDATE sandboxes SET reads_secrets = TRUE")
 		.execute(&f.db)
 		.await
 		.unwrap();
@@ -934,7 +937,7 @@ async fn a_token_needs_more_to_reach_into_a_sandbox_that_holds_more(db: PgPool) 
 	assert_eq!(reach(&reader).await, [true, true, true]);
 
 	sqlx::query(
-		"UPDATE sandboxes SET secrets = NULL, workspace =
+		"UPDATE sandboxes SET reads_secrets = FALSE, workspace =
 			'{\"kind\":\"source\",\"source_id\":1,\"path\":\"/w\",\"writable\":true}'",
 	)
 	.execute(&f.db)

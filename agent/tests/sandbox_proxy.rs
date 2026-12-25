@@ -247,6 +247,7 @@ async fn sandbox_live_allowlist_reaches_listed_hosts_through_the_proxy_only() {
 			],
 			refused: Vec::new(),
 			inject: vec![SandboxInjection {
+				masks: Vec::new(),
 				host: "api.sbxtest.example".to_owned(),
 				port: 443,
 				header: "Authorization".to_owned(),
@@ -409,6 +410,19 @@ async fn sandbox_live_allowlist_reaches_listed_hosts_through_the_proxy_only() {
 	] {
 		assert!(!shown.contains("sk-live"));
 	}
+
+	// Without its proxy nothing runs in it, but its files can still be fetched and written.
+	private.must(&["stop", "-t0", &proxy]);
+	sandbox::write_file(&podman, &name, "/tmp/kept", b"kept")
+		.await
+		.unwrap();
+	assert_eq!(
+		sandbox::read_file(&podman, &name, "/tmp/kept")
+			.await
+			.unwrap(),
+		b"kept"
+	);
+	assert!(sandbox::exec(&podman, &name, &request).await.is_err());
 
 	sandbox::delete(&podman, &data, &name).await.unwrap();
 	assert!(!settings.exists());

@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use bollard::container::LogOutput;
 use bollard::exec::{CreateExecOptions, StartExecResults};
-use futures_util::StreamExt as _;
+use futures_util::{Stream, StreamExt as _};
 use proto::sandbox::{
 	SANDBOX_CREATE_LIMIT_S, SANDBOX_MAX_CMD, SANDBOX_MAX_EXEC_S, SANDBOX_MAX_FILE,
 	SANDBOX_MAX_LIST, SANDBOX_MAX_OUTPUT, SANDBOX_PREFIX, SANDBOX_USER, SandboxBlocks, SandboxExec,
@@ -48,6 +48,9 @@ const POLL: Duration = Duration::from_millis(100);
 /// How long output is still read after the command ended: a process it left running may hold
 /// the pipe open for ever.
 const DRAIN: Duration = Duration::from_millis(300);
+
+/// How long the wrapper's first line is waited for after the reader of a command left.
+const FIRST_LINE_WAIT: Duration = Duration::from_secs(5);
 
 /// Writes the start time of its own process as the first line of stderr, then becomes the
 /// command, so everything the command starts is at least that old.
@@ -283,7 +286,11 @@ fn class_spec(spec: &SandboxSpec) -> ClassSpec {
 				.collect(),
 			memory_bytes: Some(spec.memory_bytes),
 			cpu_cores: Some(spec.cpu_cores),
-			egress: spec.egress.clone(),
+			// An allow list sandbox has no way out of its own: its proxy carries the limits.
+			egress: spec
+				.egress
+				.clone()
+				.filter(|_| spec.network == SandboxNetwork::Open),
 			stop_timeout_s: Some(0),
 			options: proto::ContainerOptions {
 				user: Some(SANDBOX_USER.to_owned()),
@@ -500,6 +507,12 @@ pub async fn state(podman: &Podman, name: &str) -> Result<SandboxState, SandboxE
 /// # Errors
 /// The sandbox is missing, stopped or cannot be limited.
 pub async fn ready(podman: &Podman, name: &str) -> Result<String, SandboxError> {
+	usable(podman, name, true).await
+}
+
+/// As [`ready`]. A file call does not need an allow list's proxy to run: with it gone there is
+/// no way out at all, and the files can still be fetched.
+async fn usable(podman: &Podman, name: &str, command: bool) -> Result<String, SandboxError> {
 	check_name(name)?;
 	let info = podman
 		.inspect(name)
@@ -517,7 +530,8 @@ pub async fn ready(podman: &Podman, name: &str) -> Result<String, SandboxError> 
 		.unwrap_or_default();
 	match network {
 		SandboxNetwork::None => {}
-		SandboxNetwork::Allowlist => deploy::verify(podman, name).await?,
+		SandboxNetwork::Allowlist if command => deploy::verify(podman, name).await?,
+		SandboxNetwork::Allowlist => deploy::verify_closed(podman, name).await?,
 		SandboxNetwork::Open => egress::verify_sandbox(podman, name)
 			.await
 			.map_err(SandboxError::Failed)?,
@@ -627,6 +641,13 @@ async fn run(podman: &Podman, name: &str, run: Run<'_>) -> Result<Output, Sandbo
 			},
 		)
 		.await?;
+	// The reader left while the call waited: nothing is started for nobody.
+	if run.sink.is_some_and(mpsc::Sender::is_closed) {
+		return Ok(Output {
+			exit_code: 137,
+			..Output::default()
+		});
+	}
 	let deadline = Instant::now() + run.timeout;
 	let StartExecResults::Attached {
 		mut output,
@@ -705,6 +726,10 @@ async fn run(podman: &Podman, name: &str, run: Run<'_>) -> Result<Output, Sandbo
 	drop(input);
 
 	if gone {
+		// A reader that left at once must not cost the sandbox: the wrapper gets a moment to
+		// say when it started, within the command's time limit.
+		let until = deadline.min(Instant::now() + FIRST_LINE_WAIT);
+		await_first_line(&mut output, &mut first, until).await;
 		kill_since(podman, name, first.started).await?;
 		out.exit_code = 137;
 		return Ok(out);
@@ -731,6 +756,26 @@ async fn run(podman: &Podman, name: &str, run: Run<'_>) -> Result<Output, Sandbo
 		}
 		tokio::time::sleep(POLL).await;
 	}
+}
+
+/// Reads on, keeping nothing, until the wrapper's line is in or `until`.
+async fn await_first_line(
+	output: &mut (impl Stream<Item = Result<LogOutput, bollard::errors::Error>> + Unpin),
+	first: &mut FirstLine,
+	until: Instant,
+) {
+	let read = async {
+		while !first.seen {
+			match output.next().await {
+				Some(Ok(LogOutput::StdErr { message })) => {
+					first.strip(&message);
+				}
+				Some(Ok(_)) => {}
+				Some(Err(_)) | None => break,
+			}
+		}
+	};
+	let _ = tokio::time::timeout_at(until.into(), read).await;
 }
 
 /// Completes when nobody reads the stream any more.
@@ -855,7 +900,7 @@ async fn file_call<'a>(
 ) -> Result<Output, SandboxError> {
 	check_path(path)?;
 	let _held = hold(name).await?;
-	ready(podman, name).await?;
+	usable(podman, name, false).await?;
 	let out = run(
 		podman,
 		name,
@@ -984,6 +1029,7 @@ mod tests {
 		use axum::http::{Method, StatusCode, Uri};
 		use axum::response::IntoResponse as _;
 
+		outbound::install_ring_provider();
 		let calls = Calls::default();
 		let seen = calls.clone();
 		let socket = dir.join("podman.sock");
@@ -1020,6 +1066,9 @@ mod tests {
 						} else {
 							StatusCode::NOT_FOUND.into_response()
 						}
+					}
+					Method::POST if path.contains("/containers/") && path.ends_with("/exec") => {
+						json(serde_json::json!({ "Id": "e1" }))
 					}
 					Method::POST if path.ends_with("/start") => {
 						StatusCode::NO_CONTENT.into_response()
@@ -1091,6 +1140,46 @@ mod tests {
 				(hang == "/start", hang == "/start"),
 				"{calls:?}"
 			);
+		}
+	}
+
+	#[tokio::test]
+	async fn nothing_is_started_for_a_reader_that_has_gone() {
+		let dir = tempfile::tempdir().unwrap();
+		let (podman, calls) = fake_podman(dir.path(), "", 200);
+		let (sink, output) = mpsc::channel(1);
+		drop(output);
+		let gone = Run {
+			sink: Some(&sink),
+			argv: vec!["true"],
+			env: Vec::new(),
+			cwd: None,
+			stdin: None,
+			cap: 1024,
+			timeout: Duration::from_secs(5),
+		};
+		let out = run(&podman, "podkit-sbx-7", gone).await.unwrap();
+		assert_eq!(out.exit_code, 137);
+		let calls = calls.lock().unwrap();
+		assert!(!calls.iter().any(|c| c.contains("/exec/e1/")), "{calls:?}");
+	}
+
+	#[test]
+	fn only_an_open_sandbox_itself_carries_the_outbound_limits() {
+		let egress = Some(proto::Egress {
+			required: true,
+			rules: proto::EgressRules::default(),
+		});
+		for (network, carried) in [
+			(SandboxNetwork::Allowlist, false),
+			(SandboxNetwork::Open, true),
+		] {
+			let spec = SandboxSpec {
+				network,
+				egress: egress.clone(),
+				..spec()
+			};
+			assert_eq!(class_spec(&spec).container.egress.is_some(), carried);
 		}
 	}
 

@@ -45,9 +45,9 @@ use rustls::pki_types::pem::PemObject as _;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName};
 use rustls::{ClientConfig, RootCertStore, ServerConfig};
 use serde::{Deserialize, Serialize};
-use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
+use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{Semaphore, watch};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use tokio_rustls::{LazyConfigAcceptor, TlsConnector};
 
 /// The port it listens on, at its address on the sandbox's network.
@@ -84,6 +84,9 @@ pub struct Binding {
 	pub placeholder: String,
 	/// The secret.
 	pub value: String,
+	/// The secrets `value` is made of.
+	#[serde(default)]
+	pub masks: Vec<String>,
 	/// The server certificate, DER in base64.
 	pub cert: String,
 	/// Its PKCS#8 key, DER in base64.
@@ -110,8 +113,14 @@ pub struct Config {
 /// One host's credentials.
 struct Intercept {
 	tls: Arc<ServerConfig>,
-	/// Header, placeholder, value.
-	headers: Vec<(HeaderName, String, String)>,
+	headers: Vec<Credential>,
+}
+
+struct Credential {
+	header: HeaderName,
+	placeholder: String,
+	value: String,
+	masks: Vec<String>,
 }
 
 struct Policy {
@@ -167,7 +176,12 @@ impl Policy {
 				intercept.insert(key.clone(), (server_tls(binding)?, Vec::new()));
 			}
 			if let Some((_, headers)) = intercept.get_mut(&key) {
-				headers.push((header, binding.placeholder.clone(), binding.value.clone()));
+				headers.push(Credential {
+					header,
+					placeholder: binding.placeholder.clone(),
+					value: binding.value.clone(),
+					masks: binding.masks.clone(),
+				});
 			}
 		}
 		Ok(Self {
@@ -206,6 +220,8 @@ struct Proxy {
 	/// Lets a test put its upstreams on loopback; nothing else sets it.
 	#[cfg(test)]
 	loopback: bool,
+	/// [`IDLE`], but for a test.
+	idle: Duration,
 }
 
 /// Why an upstream was not reached.
@@ -395,12 +411,23 @@ type Needles = Vec<(Vec<u8>, Vec<u8>)>;
 /// answer. A value that cannot be a header value is an error that does not quote it.
 fn fill(headers: &mut HeaderMap, intercept: &Intercept) -> Result<Needles, ()> {
 	let mut needles = Vec::new();
-	for (name, placeholder, value) in &intercept.headers {
-		needles.push((value.clone().into_bytes(), placeholder.clone().into_bytes()));
-		let escaped = serde_json::to_string(value).map_err(|_| ())?;
-		let escaped = &escaped[1..escaped.len() - 1];
-		if escaped != value {
-			needles.push((escaped.into(), placeholder.clone().into_bytes()));
+	for Credential {
+		header: name,
+		placeholder,
+		value,
+		masks,
+	} in &intercept.headers
+	{
+		for secret in std::iter::once(value).chain(masks) {
+			needles.push((
+				secret.clone().into_bytes(),
+				placeholder.clone().into_bytes(),
+			));
+			let escaped = serde_json::to_string(secret).map_err(|_| ())?;
+			let escaped = &escaped[1..escaped.len() - 1];
+			if escaped != secret {
+				needles.push((escaped.into(), placeholder.clone().into_bytes()));
+			}
 		}
 		let filled: Vec<HeaderValue> = headers
 			.get_all(name)
@@ -490,8 +517,11 @@ where
 	Ok(sender)
 }
 
+/// The host and port of the plain exchange a connection carries, for [`serve_one`] to end.
+type Target = watch::Sender<Option<(String, u16)>>;
+
 /// A request without TLS: `GET http://host/path`.
-async fn plain(proxy: Arc<Proxy>, mut request: Request<Incoming>) -> Answer {
+async fn plain(proxy: Arc<Proxy>, target: &Target, mut request: Request<Incoming>) -> Answer {
 	let uri = request.uri().clone();
 	let asked = uri.authority().map_or("", |a| a.as_str());
 	let port = uri.port_u16().unwrap_or(80);
@@ -511,6 +541,7 @@ async fn plain(proxy: Arc<Proxy>, mut request: Request<Incoming>) -> Answer {
 		proxy.block(&host, port, "not on the allow list");
 		return forbidden();
 	}
+	target.send_replace(Some((host.clone(), port)));
 	// A credential goes over TLS to its own host, never here.
 	if policy
 		.placeholders
@@ -600,7 +631,7 @@ impl Upstream {
 		let foreign = policy
 			.placeholders
 			.iter()
-			.filter(|p| !self.intercept.headers.iter().any(|(_, own, _)| own == *p));
+			.filter(|p| !self.intercept.headers.iter().any(|c| c.placeholder == **p));
 		if foreign.into_iter().any(|p| carries(request.headers(), p)) {
 			proxy.block(
 				host,
@@ -708,6 +739,69 @@ fn server() -> hyper::server::conn::http1::Builder {
 	http
 }
 
+/// Completes once `last` is `idle` in the past.
+async fn quiet(last: &Mutex<Instant>, idle: Duration) {
+	loop {
+		let since = last
+			.lock()
+			.unwrap_or_else(PoisonError::into_inner)
+			.elapsed();
+		let Some(left) = idle.checked_sub(since).filter(|l| !l.is_zero()) else {
+			return;
+		};
+		tokio::time::sleep(left).await;
+	}
+}
+
+/// The client's socket, noting when something last moved on it.
+struct Noted {
+	stream: TcpStream,
+	last: Arc<Mutex<Instant>>,
+}
+
+impl Noted {
+	fn note(&self) {
+		*self.last.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
+	}
+}
+
+impl AsyncRead for Noted {
+	fn poll_read(
+		mut self: Pin<&mut Self>,
+		cx: &mut Context<'_>,
+		buf: &mut ReadBuf<'_>,
+	) -> Poll<std::io::Result<()>> {
+		let before = buf.filled().len();
+		let read = Pin::new(&mut self.stream).poll_read(cx, buf);
+		if buf.filled().len() > before {
+			self.note();
+		}
+		read
+	}
+}
+
+impl AsyncWrite for Noted {
+	fn poll_write(
+		mut self: Pin<&mut Self>,
+		cx: &mut Context<'_>,
+		buf: &[u8],
+	) -> Poll<std::io::Result<usize>> {
+		let written = Pin::new(&mut self.stream).poll_write(cx, buf);
+		if matches!(written, Poll::Ready(Ok(n)) if n > 0) {
+			self.note();
+		}
+		written
+	}
+
+	fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+		Pin::new(&mut self.stream).poll_flush(cx)
+	}
+
+	fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+		Pin::new(&mut self.stream).poll_shutdown(cx)
+	}
+}
+
 /// Copies both ways until both ends close, or nothing has moved for `idle`.
 async fn pipe<A, B>(client: A, upstream: B, idle: Duration)
 where
@@ -733,21 +827,9 @@ where
 	let (client_read, client_write) = tokio::io::split(client);
 	let (up_read, up_write) = tokio::io::split(upstream);
 	let last = Mutex::new(Instant::now());
-	let quiet = async {
-		loop {
-			let since = last
-				.lock()
-				.unwrap_or_else(PoisonError::into_inner)
-				.elapsed();
-			let Some(left) = idle.checked_sub(since).filter(|l| !l.is_zero()) else {
-				return;
-			};
-			tokio::time::sleep(left).await;
-		}
-	};
 	tokio::select! {
 		_ = async { tokio::join!(one(client_read, up_write, &last), one(up_read, client_write, &last)) } => {}
-		() = quiet => {}
+		() = quiet(&last, idle) => {}
 	}
 }
 
@@ -828,8 +910,12 @@ where
 		.await;
 }
 
-/// `CONNECT host:port`.
-async fn connect(proxy: Arc<Proxy>, mut request: Request<Incoming>) -> Answer {
+/// `CONNECT host:port`. The tunnel holds the connection's `slot` as long as it lives.
+async fn connect(
+	proxy: Arc<Proxy>,
+	slot: Arc<OwnedSemaphorePermit>,
+	mut request: Request<Incoming>,
+) -> Answer {
 	let asked = request.uri().authority().map_or("", |a| a.as_str());
 	let Some((host, port)) = allow::authority(asked) else {
 		proxy.block(asked, 0, "not a host name and port");
@@ -850,6 +936,7 @@ async fn connect(proxy: Arc<Proxy>, mut request: Request<Incoming>) -> Answer {
 	};
 	let upgrade = hyper::upgrade::on(&mut request);
 	tokio::spawn(async move {
+		let _slot = slot;
 		let Ok(upgraded) = upgrade.await else { return };
 		let client = TokioIo::new(upgraded);
 		let carry = async {
@@ -875,21 +962,53 @@ async fn connect(proxy: Arc<Proxy>, mut request: Request<Incoming>) -> Answer {
 	answer(StatusCode::OK, "")
 }
 
-async fn serve_one(proxy: Arc<Proxy>, stream: TcpStream) {
+/// Serves a client's connection. One that carries a plain HTTP exchange ends when its host
+/// leaves the list, or nothing has moved on it for the idle limit: the request's and the
+/// answer's bodies end with it.
+async fn serve_one(proxy: Arc<Proxy>, stream: TcpStream, slot: Arc<OwnedSemaphorePermit>) {
+	let last = Arc::new(Mutex::new(Instant::now()));
+	let (target, mut watched) = watch::channel(None);
+	let target = Arc::new(target);
+	let serving = proxy.clone();
 	let service = service_fn(move |request: Request<Incoming>| {
-		let proxy = proxy.clone();
+		let (proxy, slot, target) = (serving.clone(), slot.clone(), target.clone());
 		async move {
 			Ok::<_, std::convert::Infallible>(if request.method() == Method::CONNECT {
-				connect(proxy, request).await
+				target.send_replace(None);
+				connect(proxy, slot, request).await
 			} else {
-				plain(proxy, request).await
+				plain(proxy, &target, request).await
 			})
 		}
 	});
-	let _ = server()
+	let stream = Noted {
+		stream,
+		last: last.clone(),
+	};
+	let served = server()
 		.serve_connection(TokioIo::new(stream), service)
-		.with_upgrades()
-		.await;
+		.with_upgrades();
+	let cut = async {
+		loop {
+			let exchange = watched.borrow_and_update().clone();
+			let changed = match exchange {
+				None => watched.changed().await,
+				Some((host, port)) => tokio::select! {
+					() = proxy.revoked(&host, port) => return,
+					() = quiet(&last, proxy.idle) => return,
+					changed = watched.changed() => changed,
+				},
+			};
+			// The connection is ending by itself.
+			if changed.is_err() {
+				std::future::pending::<()>().await;
+			}
+		}
+	};
+	tokio::select! {
+		_ = served => {}
+		() = cut => {}
+	}
 }
 
 /// Accepts the sandbox's connections for ever.
@@ -910,11 +1029,7 @@ async fn accept(proxy: Arc<Proxy>, listener: TcpListener) {
 		let Ok(slot) = slots.clone().try_acquire_owned() else {
 			continue;
 		};
-		let proxy = proxy.clone();
-		tokio::spawn(async move {
-			serve_one(proxy, stream).await;
-			drop(slot);
-		});
+		tokio::spawn(serve_one(proxy.clone(), stream, Arc::new(slot)));
 	}
 }
 
@@ -966,6 +1081,7 @@ pub async fn run(dir: PathBuf, listen: String) -> Result<(), String> {
 		upstream: TlsConnector::from(Arc::new(upstream)),
 		#[cfg(test)]
 		loopback: false,
+		idle: IDLE,
 	});
 	let listener = TcpListener::bind(&listen)
 		.await

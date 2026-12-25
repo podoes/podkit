@@ -181,6 +181,42 @@ async fn sandbox_live_runs_unprivileged_with_no_network_and_within_its_limits() 
 
 #[tokio::test]
 #[ignore = "needs a rootless Podman"]
+async fn sandbox_live_a_reader_that_leaves_at_any_moment_keeps_the_sandbox() {
+	let podman = connect();
+	let name = name(7);
+	sandbox::create(&podman, &data_dir(), &spec(&name))
+		.await
+		.unwrap();
+	// From before the exec exists to after the command has begun.
+	for delay_ms in [0, 2, 5, 10, 20, 40, 80, 160, 320, 640] {
+		let (sink, output) = tokio::sync::mpsc::channel(1);
+		let reader = async {
+			tokio::time::sleep(Duration::from_millis(delay_ms)).await;
+			drop(output);
+		};
+		let command = SandboxExec {
+			cmd: "sleep 30".to_owned(),
+			cwd: None,
+			env: Vec::new(),
+			timeout_s: 60,
+		};
+		let (ran, ()) = tokio::join!(
+			sandbox::exec_stream(&podman, &name, &command, &sink),
+			reader
+		);
+		assert_eq!(ran.expect("exec").exit_code, 137, "after {delay_ms} ms");
+		assert!(
+			sandbox::state(&podman, &name).await.unwrap().running,
+			"the sandbox stopped: reader gone after {delay_ms} ms"
+		);
+	}
+	let left = processes(&podman, &name).await;
+	sandbox::delete(&podman, &data_dir(), &name).await.unwrap();
+	assert!(!left.contains("sleep 30"), "{left}");
+}
+
+#[tokio::test]
+#[ignore = "needs a rootless Podman"]
 async fn sandbox_live_a_timeout_kills_every_process_the_command_started() {
 	let podman = connect();
 	let name = name(2);

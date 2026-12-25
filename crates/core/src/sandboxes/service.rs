@@ -28,7 +28,7 @@ use crate::error::{AppResult, ServerError};
 use crate::ids::{EnvironmentId, ProjectId, SandboxId, ServerId, TeamId, UserId, VolumeId};
 use crate::quotas::{self, QuotaKind, service::Need};
 use crate::secret_providers::redact::Redactor;
-use crate::secret_providers::session::Session;
+use crate::secret_providers::session::{Session, Values};
 use crate::servers::Server;
 use crate::shared_env::resolve::{self, RefScope};
 use crate::state::AppState;
@@ -437,7 +437,7 @@ fn check_variables(env: &[Variable]) -> AppResult<()> {
 /// The variables with their secrets read, the values read, and the references named.
 struct Resolved {
 	env: Vec<(String, String)>,
-	secrets: Vec<String>,
+	values: Values,
 	references: Vec<String>,
 }
 
@@ -461,7 +461,7 @@ async fn resolve_variables(
 			.iter()
 			.map(|v| (v.key.clone(), v.value.clone()))
 			.collect(),
-		secrets: Vec::new(),
+		values: Values::new(),
 		references: Vec::new(),
 	};
 	if wanted.is_empty() {
@@ -499,26 +499,35 @@ async fn resolve_variables(
 		.iter()
 		.filter_map(|(_, r)| Some(format!("{}.{}", r.name, r.field?)))
 		.collect();
-	out.secrets = values.into_values().collect();
+	out.values = values;
 	out.references.sort();
 	out.references.dedup();
 	Ok(out)
 }
 
 /// Puts a placeholder where an injected variable's value was and returns the credentials for
-/// the proxy, with the variable each came from.
+/// the proxy, with the variable each came from. `written` are the variables as given, whose
+/// references name the secrets each value is made of.
 fn hide(
 	env: &mut [(String, String)],
 	targets: Vec<(usize, CredentialTarget)>,
+	written: &[Variable],
+	values: &Values,
 ) -> AppResult<Vec<(String, SandboxInjection)>> {
 	targets
 		.into_iter()
 		.map(|(i, target)| {
 			let (key, value) = &mut env[i];
+			let masks: Vec<String> = resolve::refs(&written[i].value)
+				.iter()
+				.map(|r| resolve::fill(&r.to_string(), values))
+				.collect();
 			// A shorter one could not be masked without masking ordinary words.
-			if value.len() < 8 || axum::http::HeaderValue::from_str(value).is_err() {
+			if masks.iter().any(|secret| secret.len() < 8)
+				|| axum::http::HeaderValue::from_str(value).is_err()
+			{
 				return Err(invalid(format!(
-					"{key}: its value cannot go in a header: at least 8 printable ASCII characters"
+					"{key}: its value cannot go in a header: printable ASCII, with secrets of at least 8 characters"
 				)));
 			}
 			let placeholder = format!("podkit-secret-{}", crypto::generate_token(16));
@@ -528,6 +537,7 @@ fn hide(
 				header: target.header,
 				value: std::mem::replace(value, placeholder.clone()),
 				placeholder,
+				masks,
 			};
 			Ok((key.clone(), injection))
 		})
@@ -756,7 +766,12 @@ pub async fn create(
 		resolve_workspace(s, caller, team, &server, limits.memory_mb, &new.workspace).await?;
 	let mut resolved =
 		resolve_variables(s, caller, team, new.secrets_environment_id, &new.env).await?;
-	let inject = hide(&mut resolved.env, targets)?;
+	let inject = hide(&mut resolved.env, targets, &new.env, &resolved.values)?;
+	// An injected variable holds a placeholder: the code cannot read its secret.
+	let reads_secrets = new
+		.env
+		.iter()
+		.any(|v| v.inject.is_none() && resolve::holds_secret(&v.value));
 	let injections: Vec<Injected> = inject
 		.iter()
 		.map(|(variable, i)| Injected {
@@ -778,10 +793,11 @@ pub async fn create(
 	} else {
 		None
 	};
-	let sealed = if resolved.secrets.is_empty() {
+	let sealed = if resolved.values.is_empty() {
 		None
 	} else {
-		let json = serde_json::to_string(&resolved.secrets).map_err(|_| ServerError::Internal)?;
+		let secrets: Vec<&String> = resolved.values.values().collect();
+		let json = serde_json::to_string(&secrets).map_err(|_| ServerError::Internal)?;
 		Some(s.secrets.encrypt(&json).map_err(|e| {
 			tracing::error!("sealing a sandbox's secrets: {e}");
 			ServerError::Internal
@@ -800,6 +816,7 @@ pub async fn create(
 		injections: &injections,
 		limits: &limits,
 		secrets: sealed,
+		reads_secrets,
 	};
 	book(s, caller, team, server.id, record).await?;
 
@@ -865,6 +882,7 @@ struct Record<'a> {
 	injections: &'a [Injected],
 	limits: &'a Limits,
 	secrets: Option<Vec<u8>>,
+	reads_secrets: bool,
 }
 
 /// Counts the sandbox against the team's limits and writes its row, in one transaction.
@@ -923,9 +941,9 @@ async fn book(
 	sqlx::query(
 		"INSERT INTO sandboxes (id, team_id, server_id, created_by, via_token, name, image,
 			runtime, network, memory_mb, cpu_millis, pids_limit, idle_s, lifetime_s, workspace,
-			variables, secrets, expires_at, allow, injections, token_id)
+			variables, secrets, expires_at, allow, injections, token_id, reads_secrets)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-			NOW() + make_interval(secs => $14), $18, $19, $20)",
+			NOW() + make_interval(secs => $14), $18, $19, $20, $21)",
 	)
 	.bind(record.id)
 	.bind(team)
@@ -954,6 +972,7 @@ async fn book(
 	.bind(record.allow)
 	.bind(sqlx::types::Json(record.injections))
 	.bind(caller.grant.as_ref().map(|g| g.token))
+	.bind(record.reads_secrets)
 	.execute(&mut *tx)
 	.await?;
 	tx.commit().await?;
@@ -1228,7 +1247,8 @@ struct Reach {
 	writes: bool,
 }
 
-/// A token needs `read:sensitive` to reach the secrets or the file volume a sandbox was given,
+/// A token needs `read:sensitive` to reach the secrets the code can read or the file volume a
+/// sandbox was given,
 /// and `write` to reach a volume or folder mounted writable: what it took to put them there.
 async fn token_reaches(
 	db: &PgPool,
@@ -1239,11 +1259,10 @@ async fn token_reaches(
 	if caller.grant.is_none() {
 		return Ok(());
 	}
-	let secrets: bool =
-		sqlx::query_scalar("SELECT secrets IS NOT NULL FROM sandboxes WHERE id = $1")
-			.bind(sandbox.id)
-			.fetch_one(db)
-			.await?;
+	let secrets: bool = sqlx::query_scalar("SELECT reads_secrets FROM sandboxes WHERE id = $1")
+		.bind(sandbox.id)
+		.fetch_one(db)
+		.await?;
 	let (file, writable) = match &sandbox.workspace.0 {
 		Workspace::Volume { volume_id, .. } => {
 			let kind: Option<String> =
@@ -1362,6 +1381,12 @@ pub async fn set_allow(
 	allow(&s.db, caller, team, Action::Update).await?;
 	may_choose_hosts(caller)?;
 	let sandbox = one(&s.db, team, id).await?;
+	// A new host is a way out for what the code can read.
+	let reach = Reach {
+		reads: true,
+		writes: false,
+	};
+	token_reaches(&s.db, caller, &sandbox, reach).await?;
 	within_ceiling(caller, sandbox.network.0, &sandbox.runtime)?;
 	allowlist(&sandbox)?;
 	running(&sandbox)?;
