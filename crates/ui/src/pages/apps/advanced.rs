@@ -66,7 +66,7 @@ fn runtime_form(base: &str, limits: &(String, String), config: Option<&HealthCon
 	);
 	let watched: Vec<&str> = LIMITS.iter().chain(health::FIELDS).copied().collect();
 	html! {
-		form class="flex flex-col gap-6" data-signals=(Value::Object(signals).to_string()) "data-on:submit"=(save) {
+		form class="flex flex-col gap-6" data-signals=(Value::Object(signals).to_string()) method="post" "data-on:submit"=(save) {
 			(field_card("Runtime", Some("Applies from the next deploy."), &html! {
 				div class="ui-limits" {
 					(limit_input("Memory limit (MB)", "memory_limit_mb", "numeric", "[0-9]+"))

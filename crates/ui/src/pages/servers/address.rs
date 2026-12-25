@@ -54,7 +54,7 @@ pub fn section(ctx: &TeamCtx, server: &Server) -> Markup {
 					"from anywhere else and no uptime check is made for them."
 				}
 			}
-			form class="flex max-w-md flex-col gap-4" "data-on:submit"=(post) {
+			form class="flex max-w-md flex-col gap-4" method="post" "data-on:submit"=(post) {
 				fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
 					legend class="ui-visually-hidden" { "Public address" }
 					(Input::new(Label("IPv4 address"), "public_address")

@@ -41,7 +41,7 @@ pub(super) async fn page(
 			(card(&html! {
 				(card_heading("Remove this stack", Some("Stops and removes every container and the stack's private network.")))
 				(card_content(&html! {
-					form class="flex max-w-xl flex-col gap-4" "data-on:submit"=(post) {
+					form class="flex max-w-xl flex-col gap-4" method="post" "data-on:submit"=(post) {
 						label class="flex cursor-pointer items-start gap-3 text-sm" {
 							input type="checkbox" class=(CHECKBOX) "data-bind:purge";
 							span class="flex flex-col gap-1" {

@@ -108,7 +108,7 @@ fn policy_card(
 	);
 	let body = html! {
 		@if can_edit {
-			form class="flex flex-col gap-4" "data-on:submit"=(save) {
+			form class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
 				(Switch::new(Label("Require two-step verification for members"), "require")
 					.id("p-require")
 					.help("A member needs an authenticator app or a passkey. Until they have one they can reach only their own Account pages.")

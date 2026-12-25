@@ -216,7 +216,7 @@ pub(crate) fn add_domain_dialog(
 		"Add a domain",
 		None,
 		&html! {
-			form id="domain-add-form" class="flex flex-col gap-4" "data-on:submit"=(add) {
+			form id="domain-add-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(add) {
 				(closer(ADD))
 				(first)
 				(literal("Hostname", "domain_hostname")

@@ -111,7 +111,7 @@ pub fn section(ctx: &TeamCtx, server: &Server, grants: &[Grant]) -> Markup {
 			}
 			(region(ctx, server.id, grants, None, can_update))
 			@if can_update {
-				form class="flex max-w-md flex-col gap-3" "data-on:submit"=(post) {
+				form class="flex max-w-md flex-col gap-3" method="post" "data-on:submit"=(post) {
 					(Input::new(Label("Team slug"), "grant_slug")
 						.required()
 						.autocomplete("off")

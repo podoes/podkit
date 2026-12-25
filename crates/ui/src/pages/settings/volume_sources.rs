@@ -141,7 +141,7 @@ fn add_form(team: TeamId, servers: &[(ServerId, String)]) -> Markup {
 		|select, (id, (_, name))| select.option(id, name),
 	);
 	let body = html! {
-		form class="flex flex-col gap-4" "data-on:submit"=(submit) {
+		form class="flex flex-col gap-4" method="post" "data-on:submit"=(submit) {
 			(Input::new(Label("Name"), "vs_name")
 				.autocomplete("off")
 				.required()

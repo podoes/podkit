@@ -222,7 +222,7 @@ async fn new_page(
 					(card_section("No active server yet", Some("A database runs on one of your servers. Add one first, then come back."), None))
 				}))
 			} @else {
-				form class="flex flex-col gap-6" "data-on:submit"=(post) {
+				form class="flex flex-col gap-6" method="post" "data-on:submit"=(post) {
 					(card(&html! {
 						(card_section("Engine", None, None))
 						(card_content(&engine_picker(engine)))

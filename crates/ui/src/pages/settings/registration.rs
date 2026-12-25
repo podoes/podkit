@@ -173,7 +173,7 @@ fn outbound_card(ctx: &TeamCtx, status: net::Status, admin: bool) -> Markup {
 					}
 				}
 				@if admin && !pinned {
-					form "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url(ctx.team.id))) ")" }
+					form method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url(ctx.team.id))) ")" }
 						"data-signals"=(json!({ "outbound": on, "_error": "" }).to_string()) {
 						(Switch::new(Label("Allow requests to private network addresses"), "outbound")
 							.id("outbound-private")
@@ -204,7 +204,7 @@ fn uploads_card(ctx: &TeamCtx, max_mb: i64, admin: bool) -> Markup {
 	let save = format!("{}/uploads", url(ctx.team.id));
 	let body = html! {
 		@if admin {
-			form class="flex flex-col gap-4" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&save)) ")" }
+			form class="flex flex-col gap-4" method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&save)) ")" }
 				"data-signals"=(json!({ "uploadmb": max_mb.to_string(), "_uploads_error": "" }).to_string()) {
 				(Input::new(Label("Largest archive (MB)"), "uploadmb")
 					.autocomplete("off")

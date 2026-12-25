@@ -118,7 +118,7 @@ fn settings_card(ctx: &TeamCtx, page: &Page) -> Markup {
 						"This team has no server on this machine. podkit's database runs beside podkit, so the backup is set from the team that owns the local server."
 					}
 				} @else {
-					form id="cp-backup-settings" "data-signals"=(initial(page).to_string()) "data-on:submit"=(save) {
+					form id="cp-backup-settings" "data-signals"=(initial(page).to_string()) method="post" "data-on:submit"=(save) {
 						div class="flex flex-col gap-4" {
 							(destination
 								.help(html! { a class="ui-link" href=(targets) { "Add an S3 destination" } })

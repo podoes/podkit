@@ -401,7 +401,7 @@ fn links_card(ctx: &TeamCtx, model: &Model, links: &ModelLinks) -> Markup {
 				}
 			}
 			@if can_link && !links.linkable.is_empty() {
-				form class="flex flex-col gap-3 border-t border-border pt-5" "data-on:submit"=(post) {
+				form class="flex flex-col gap-3 border-t border-border pt-5" method="post" "data-on:submit"=(post) {
 					(choose)
 					(Checkbox::new(Label("Make it the model PODKIT_MODEL names"), "linkDefault")
 						.attr("data-bind", "linkDefault"))

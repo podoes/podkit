@@ -137,17 +137,17 @@ code { font-size: 0.92em; }
 /* Checkbox, radio and switch: the native input, painted. Keyboard, forms and a11y stay native.
    The `html input:where` selectors paint the checkboxes and radios a page writes without a
    class: above the reset, below any class that hides or places one. */
-.cn-checkbox, html input:where([type="checkbox"]:not([role="switch"])), html input:where([type="radio"]), .cn-switch {
+html input:where([type="checkbox"]:not([role="switch"], .cn-checkbox)), html input:where([type="radio"]) {
 	appearance: none; flex-shrink: 0; margin: 0; cursor: pointer; border: 1.5px solid var(--input); background-color: var(--field);
 	transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
 }
-.cn-checkbox, html input:where([type="checkbox"]:not([role="switch"])) { display: inline-grid; place-content: center; width: 20px; height: 20px; border-radius: 6px; }
+html input:where([type="checkbox"]:not([role="switch"], .cn-checkbox)) { display: inline-grid; place-content: center; width: 20px; height: 20px; border-radius: 6px; }
 html input:where([type="radio"]) { width: 20px; height: 20px; border-radius: 50%; }
-.cn-checkbox:hover, html input:where([type="checkbox"]:not([role="switch"])):hover, html input:where([type="radio"]):hover { border-color: var(--muted-foreground); }
-.cn-checkbox:checked, .cn-checkbox:indeterminate, html input:where([type="checkbox"]:not([role="switch"])):checked { border-color: var(--primary); background-color: var(--primary); }
-.cn-checkbox:checked::after, html input:where([type="checkbox"]:not([role="switch"])):checked::after { content: ""; box-sizing: border-box; width: 10px; height: 6px; margin-top: -3px; border: solid var(--primary-foreground); border-width: 0 0 2px 2px; rotate: -45deg; }
+html input:where([type="checkbox"]:not([role="switch"], .cn-checkbox)):hover, html input:where([type="radio"]):hover { border-color: var(--muted-foreground); }
+html input:where([type="checkbox"]:not([role="switch"], .cn-checkbox)):checked { border-color: var(--primary); background-color: var(--primary); }
+html input:where([type="checkbox"]:not([role="switch"], .cn-checkbox)):checked::after { content: ""; box-sizing: border-box; width: 10px; height: 6px; margin-top: -3px; border: solid var(--primary-foreground); border-width: 0 0 2px 2px; rotate: -45deg; }
 html input:where([type="radio"]):checked { border: 6px solid var(--primary); background-color: var(--background); }
-.cn-checkbox:disabled, html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):disabled, .cn-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):disabled { opacity: 0.5; cursor: not-allowed; }
 .ui-check { display: inline-flex; align-items: center; gap: 11px; min-height: 38px; font-size: var(--fs-md); cursor: pointer; }
 .ui-check-row { display: flex; flex-direction: row-reverse; align-items: flex-start; justify-content: space-between; gap: var(--s-5); }
 .ui-check-title { display: block; font-weight: var(--fw-medium); cursor: pointer; }
@@ -175,6 +175,7 @@ html input:where([type="radio"]):checked { border: 6px solid var(--primary); bac
 .cn-card-flush > .cn-card-body { display: grid; gap: var(--s-5); padding: var(--card-pad); }
 .cn-card-flush > .cn-card-head + .cn-card-body { padding-top: var(--s-1); }
 .cn-card-flush > .cn-card-head:last-child { padding-bottom: 20px; }
+.cn-card-flush > .cn-card-head { padding-inline: var(--card-pad); }
 .cn-card-flush > .cn-card-foot { padding: var(--s-3) var(--card-pad); }
 .cn-card-head > div { min-width: 0; }
 .ui-card-action { display: flex; align-items: center; gap: var(--s-3); flex-shrink: 0; }

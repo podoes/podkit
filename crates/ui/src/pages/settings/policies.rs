@@ -138,7 +138,7 @@ fn edit_form(team: TeamId, row: &RuleView, layer: Layer) -> Markup {
 		format!("{prefix}_list"): setting.map(|s| s.allowed.join("\n")).unwrap_or_default(),
 	});
 	html! {
-		form class="flex flex-col gap-4" data-signals=(signals.to_string()) "data-on:submit"=(act::submit(&url)) {
+		form class="flex flex-col gap-4" data-signals=(signals.to_string()) method="post" "data-on:submit"=(act::submit(&url)) {
 			(Switch::new(Label(label), &id).attr("data-bind", format_args!("{prefix}_on")))
 			@if row.takes_list {
 				(TextArea::new(Label("Allowed hosts, one per line"), &format!("{id}-list"))
@@ -237,7 +237,7 @@ fn grant_form(team: TeamId, n: usize, broken: &Broken) -> Markup {
 	);
 	html! {
 		form class="flex flex-wrap items-end gap-3" data-signals=(json!({ &signal: "" }).to_string())
-			"data-on:submit"=(act::submit(&url)) {
+			method="post" "data-on:submit"=(act::submit(&url)) {
 			(Input::new(Label("Reason for an exception"), &format!("policy-reason-{n}"))
 				.required()
 				.autocomplete("off")

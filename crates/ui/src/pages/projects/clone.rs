@@ -222,7 +222,7 @@ pub async fn clone_dialog(
 		|select, (value, name)| select.option(value, name),
 	);
 	let body = html! {
-		form id="environment-clone-form" class="flex flex-col gap-4" "data-on:submit"=(post)
+		form id="environment-clone-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(post)
 			"data-on:input__debounce.300ms"=(preview) "data-on:change__debounce.300ms"=(preview) {
 			(TextInput::new(Label("New environment"), "clone-name")
 				.required()

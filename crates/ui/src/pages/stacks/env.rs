@@ -83,7 +83,7 @@ pub(super) async fn page(
 				(card(&html! {
 					(card_heading("Set a variable", None))
 					(card_content(&html! {
-						form class="flex flex-col gap-4" "data-on:submit"=(set) {
+						form class="flex flex-col gap-4" method="post" "data-on:submit"=(set) {
 							div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
 								label class=(LABEL) {
 									"Name"

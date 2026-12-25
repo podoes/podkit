@@ -68,7 +68,7 @@ pub async fn markup(
 		"New volume",
 		Some("A volume stands on its own: mount it on as many applications as need it."),
 		&html! {
-			form id="new-volume-form" class="flex flex-col gap-4" data-signals=(signals.to_string()) "data-on:submit"=(submit) {
+			form id="new-volume-form" class="flex flex-col gap-4" data-signals=(signals.to_string()) method="post" "data-on:submit"=(submit) {
 				label class=(LABEL) {
 					"Name"
 					input class=(INPUT) type="text" required maxlength="60" autofocus autocomplete="off" spellcheck="false" "data-bind:vol_name";

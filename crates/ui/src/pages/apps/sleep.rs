@@ -112,7 +112,7 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 	let card = titled("Sleep", None, body);
 	html! {
 		@if can_update {
-			form class="flex flex-col gap-6" data-signals=(signals) "data-on:submit"=(save) {
+			form class="flex flex-col gap-6" data-signals=(signals) method="post" "data-on:submit"=(save) {
 				(card)
 				(save_bar_in("sleep", &["sl_idle", "sl_wake"]))
 			}

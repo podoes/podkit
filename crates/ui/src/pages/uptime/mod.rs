@@ -268,7 +268,7 @@ fn status_card(team: TeamId, page: &service::StatusPage, auto: bool, can_edit: b
 		}
 	};
 	html! {
-		form id="uptime-status" class="flex flex-col gap-6" "data-on:submit"=(post) {
+		form id="uptime-status" class="flex flex-col gap-6" method="post" "data-on:submit"=(post) {
 			(Card::new()
 				.flush()
 				.title("Status page")
@@ -286,7 +286,7 @@ fn add_dialog(team: TeamId) -> Markup {
 			"podkit asks from the control plane every interval and tells you when the answer changes.",
 		)
 		.body(html! {
-			form id="uptime-add" class="flex flex-col gap-4" "data-on:submit"=(post) "data-indicator:_busy" {
+			form id="uptime-add" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) "data-indicator:_busy" {
 				(form::fields(true))
 				(form_error())
 			}

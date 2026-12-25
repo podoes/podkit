@@ -274,7 +274,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					@if servers.is_empty() {
 						p class="text-sm" { "No server is ready yet. Add one under Servers, or wait until it answers." }
 					} @else {
-						form id="import-form" class="flex flex-col gap-4" "data-on:submit"=(plan_post) "data-indicator:_busy" {
+						form id="import-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(plan_post) "data-indicator:_busy" {
 							(form(&servers))
 							(form_error())
 							div class="flex justify-end" {

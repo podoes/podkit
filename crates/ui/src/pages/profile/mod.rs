@@ -78,7 +78,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 						action: &format!("{base}/avatar"),
 						remove_action: ctx.user.avatar.is_some().then_some(remove.as_str()),
 					}))
-					form class="ui-pref-list" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&base)) ")" } {
+					form class="ui-pref-list" method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&base)) ")" } {
 						(Input::new(Label("Name"), "pname")
 							.id("account-name")
 							.autocomplete("name")

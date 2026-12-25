@@ -601,7 +601,7 @@ fn add_dialog(ctx: &TeamCtx, data: &Data) -> Markup {
 			"The person needs a podkit account already. Use the email they signed up with.",
 		)
 		.body(html! {
-			form id="add-member" class="flex flex-col gap-4" "data-on:submit"=(post) {
+			form id="add-member" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 				(email_field("member-email", "email"))
 				(role_field("member-role", "newrole", data))
 				(form_error())
@@ -619,7 +619,7 @@ fn invite_dialog(ctx: &TeamCtx, data: &Data) -> Markup {
 	Dialog::new(INVITE_DIALOG, "Invite by email")
 		.description("For someone without a podkit account, or who should join with one. The link lets them sign up even when sign-up is closed, works once and expires in 7 days.")
 		.body(html! {
-			form id="invite-member" class="flex flex-col gap-4" "data-on:submit"=(post) {
+			form id="invite-member" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 				(email_field("invite-email", "invemail").attr("maxlength", 100))
 				(role_field("invite-role", "invrole", data))
 				(form_error())

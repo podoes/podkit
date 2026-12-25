@@ -318,7 +318,7 @@ impl Picked<'_> {
 			(card_section(title, Some(description), None))
 			(card_content(&html! {
 				form id="row-editor" class="flex flex-col gap-4" data-signals="{_row_error: ''}"
-					"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url)) ")" } {
+					method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url)) ")" } {
 					@for (signal, value) in &carried {
 						input type="hidden" value=(value) data-bind=(signal);
 					}
@@ -403,7 +403,7 @@ fn sql_box(base: &str, timeout_s: i32) -> Markup {
 		(card_section("SQL", None, None))
 		(card_content(&html! {
 			form class="flex flex-col gap-3" data-signals="{_querying: false}" data-indicator:_querying
-				"data-on:submit"={ "evt.preventDefault(); " (run) } {
+				method="post" "data-on:submit"={ "evt.preventDefault(); " (run) } {
 				textarea class={ (TEXTAREA) " font-mono" } rows="5" aria-label="SQL query" placeholder="select 1;" spellcheck="false" data-bind="sql" {}
 				div class="flex flex-wrap items-center gap-3" {
 					button type="submit" class=(BUTTON) "data-attr:disabled"="$_querying" { (icon("play")) "Run" }

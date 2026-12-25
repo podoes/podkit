@@ -206,7 +206,7 @@ pub(super) fn section(base: &str, view: &View, can_edit: bool, can_deploy: bool)
 		@if let Some(why) = view.unavailable {
 			(titled("Auto-update", Some(lead), html! { p class="text-sm text-muted-foreground" { (why) } }))
 		} @else if can_edit {
-			form class="flex flex-col gap-6" "data-signals"=(signals(view).to_string()) "data-on:submit"=(save) {
+			form class="flex flex-col gap-6" "data-signals"=(signals(view).to_string()) method="post" "data-on:submit"=(save) {
 				(titled("Auto-update", Some(lead), html! {
 						div class="flex flex-col gap-6" {
 							div class="flex flex-col gap-4" { (fields()) }

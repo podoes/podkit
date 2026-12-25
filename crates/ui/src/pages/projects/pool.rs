@@ -92,7 +92,7 @@ pub(super) async fn section(
 				(DEFAULT_MEMORY_MB) " MB and " (DEFAULT_CPU) " core."
 			}
 			@if editable {
-				form class="flex max-w-md flex-col gap-3" "data-on:submit"=(post) {
+				form class="flex max-w-md flex-col gap-3" method="post" "data-on:submit"=(post) {
 					@for server in picks.servers() { (server_box(&picks, server)) }
 					(signal_error("_pool_error"))
 					div {

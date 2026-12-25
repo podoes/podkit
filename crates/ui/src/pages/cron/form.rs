@@ -523,7 +523,7 @@ async fn new_page(
 		}
 	};
 	let body = html! {
-			form id="cron-form" "data-on:submit"=(post) aria-label="New scheduled task" {
+			form id="cron-form" method="post" "data-on:submit"=(post) aria-label="New scheduled task" {
 				(Card::new()
 					.flush()
 					.title("Task")

@@ -69,7 +69,7 @@ fn form_dialog(team: TeamId) -> Markup {
 	Dialog::new(FORM_DIALOG, "Cloudflare account")
 		.description("Lets podkit make a tunnel and the DNS records of the domains served through it. The token, account-owned or user-owned, is checked, stored encrypted and never shown again.")
 		.body(html! {
-			form id="cloudflare-form" class="flex flex-col gap-4" "data-on:submit"=(save) {
+			form id="cloudflare-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
 				(Input::new(Label("Name"), "name")
 					.id("cloudflare-name")
 					.required()

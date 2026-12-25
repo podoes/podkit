@@ -37,7 +37,7 @@ fn typed<'a>(label: &'a str, id: &'a str, signal: &'a str) -> Input<'a> {
 pub(super) fn github_dialog(team: TeamId, public: bool) -> Markup {
 	let post = act::submit(&format!("{}/github/start", providers_url(team)));
 	let body = html! {
-		form id="github-form" class="flex flex-col gap-4" "data-show"="!$_gh_ready" "data-on:submit"=(post) "data-indicator:_busy" {
+		form id="github-form" class="flex flex-col gap-4" "data-show"="!$_gh_ready" method="post" "data-on:submit"=(post) "data-indicator:_busy" {
 			(Input::new(Label("App name"), "gh-name")
 				.required()
 				.autocomplete("off")
@@ -162,7 +162,7 @@ pub(super) fn token_dialog(team: TeamId, kind: Kind) -> Markup {
 	}
 	let token_help = format!("{scopes} Stored encrypted and never shown again.");
 	let body = html! {
-		form id=(form_id) class="flex flex-col gap-4" "data-on:submit"=(post) "data-indicator:_busy" {
+		form id=(form_id) class="flex flex-col gap-4" method="post" "data-on:submit"=(post) "data-indicator:_busy" {
 			(Input::new(Label("Name"), &name_id)
 				.required()
 				.autocomplete("off")

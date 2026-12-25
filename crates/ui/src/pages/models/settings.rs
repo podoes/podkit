@@ -52,7 +52,7 @@ pub(super) fn status_region(ctx: &TeamCtx, configured: bool) -> Markup {
 				}
 			}
 			@if can_update {
-				form class="flex flex-col gap-3" "data-on:submit"={ "evt.preventDefault(); @post('" (base) "', {contentType: 'form'})" } {
+				form class="flex flex-col gap-3" method="post" "data-on:submit"={ "evt.preventDefault(); @post('" (base) "', {contentType: 'form'})" } {
 					(PasswordField::new(Label(label), "token")
 						.id("hf-token-value")
 						.new_password()

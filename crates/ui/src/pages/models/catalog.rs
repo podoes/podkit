@@ -456,7 +456,7 @@ fn huggingface_tab(ctx: &TeamCtx, view: &View) -> Markup {
 		.title("Search Hugging Face")
 		.description("Any repo with GGUF files. Pick a quantization and podkit rates it against the server like a catalog model.")
 		.body(html! {
-			form class="flex flex-col gap-4" "data-on:submit"=(search) {
+			form class="flex flex-col gap-4" method="post" "data-on:submit"=(search) {
 				(Input::new(Label("Search"), "q")
 					.required()
 					.placeholder("qwen3 4b gguf")

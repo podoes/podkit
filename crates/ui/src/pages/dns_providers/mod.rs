@@ -220,7 +220,7 @@ fn form_dialog(team: TeamId) -> Markup {
 			"Answers ACME DNS-01 challenges. The secret is stored encrypted and never shown again.",
 		)
 		.body(html! {
-			form id="dns-form" class="flex flex-col gap-4" "data-on:submit"=(save) {
+			form id="dns-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
 				(TextInput::new(Label("Name"), "name")
 					.id("dns-name")
 					.required()

@@ -372,7 +372,7 @@ impl Setup<'_> {
 	fn form(&self) -> Markup {
 		let catalog = with_query(&catalog_url(self.ctx.team.id), &self.view.carry());
 		html! {
-			form class="flex flex-col gap-8" "data-on:submit"=(self.download_post()) {
+			form class="flex flex-col gap-8" method="post" "data-on:submit"=(self.download_post()) {
 				(self.step_recipe())
 				(self.step_overrides())
 				div class="flex flex-wrap gap-3" {
@@ -399,7 +399,7 @@ impl Setup<'_> {
 				div class="cn-dialog-body" {
 					(stepper("Set-up steps", &flow_steps(), &Current::Signal("step")))
 					div class="ui-setup-panels" {
-						form class="flex flex-col gap-6" "data-on:submit"=(self.download_post()) {
+						form class="flex flex-col gap-6" method="post" "data-on:submit"=(self.download_post()) {
 							(self.step_model())
 							(self.step_server())
 							(self.step_recipe())

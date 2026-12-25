@@ -259,7 +259,7 @@ fn add_dialog(ctx: &TeamCtx, keys: &[KeyView], can_create_key: bool) -> Markup {
 		valid("add-step-2")
 	);
 	let body = html! {
-		form id=(FORM_ID) novalidate class="flex flex-col gap-4" "data-on:submit"=(submit) "data-indicator:_busy" {
+		form id=(FORM_ID) novalidate class="flex flex-col gap-4" method="post" "data-on:submit"=(submit) "data-indicator:_busy" {
 			ol class="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Steps" {
 				(step_label(1, "Connection"))
 				(step_label(2, "SSH key"))

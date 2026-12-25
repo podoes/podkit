@@ -204,7 +204,7 @@ fn new_dialog(base: &str) -> Markup {
 	Dialog::new(NEW_DIALOG, "New network")
 		.description("Resources you attach to it reach each other by name, across environments.")
 		.body(html! {
-			form id="new-network-form" class="flex flex-col gap-4" "data-on:submit"=(create) {
+			form id="new-network-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(create) {
 				(Input::new(Label("Name"), "net_name")
 					.id("net-name")
 					.required()
@@ -247,7 +247,7 @@ fn import_dialog(base: &str, suggestions: &[String]) -> Markup {
 			"Use a Podman network that already exists on this server. podkit never removes it.",
 		)
 		.body(html! {
-			form id="import-network-form" class="flex flex-col gap-4" "data-on:submit"=(import) {
+			form id="import-network-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(import) {
 				(name)
 				datalist id=(SUGGESTIONS) {
 					@for name in suggestions { option value=(name) {} }

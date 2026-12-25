@@ -255,7 +255,7 @@ fn deploy_form(place: Place, t: &Loaded, vars: &[VariableInfo], targets: &Target
 	);
 	let questions = asked(vars);
 	html! {
-		form id="tpl-deploy-form" class="cn-dialog-body" "data-on:submit"=(act::submit(&url)) {
+		form id="tpl-deploy-form" class="cn-dialog-body" method="post" "data-on:submit"=(act::submit(&url)) {
 			div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
 				(project)
 				(environment_field(&targets.environments, targets.environment))

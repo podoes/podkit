@@ -83,7 +83,7 @@ pub(super) fn generate_dialog(team: TeamId) -> Markup {
 		js_string(&format!("{}/generate", keys_url(team)))
 	);
 	let body = html! {
-		form id="generate-form" class="flex flex-col gap-4" "data-show"="!$_gen_done" "data-on:submit"=(post) "data-indicator:_busy" {
+		form id="generate-form" class="flex flex-col gap-4" "data-show"="!$_gen_done" method="post" "data-on:submit"=(post) "data-indicator:_busy" {
 			(name_field("gen_name", "deploy-box").flag("data-bind:gen_name"))
 			(SelectField::new(Label("Type"), "gen_algorithm")
 				.option("ed25519", "Ed25519 (recommended)")

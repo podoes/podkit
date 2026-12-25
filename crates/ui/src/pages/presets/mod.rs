@@ -238,7 +238,7 @@ fn how_card(ctx: &TeamCtx, projects: &[podkit_core::projects::service::ProjectSu
 		div class="ui-stack" {
 			h3 class="font-medium" { "Keep a preset from a file" }
 			p class="text-sm text-muted-foreground" { "A podkit.toml with one project. It is marked unofficial: nobody here wrote it." }
-			form class="flex flex-col gap-4" data-signals=(keep_signals()) "data-on:submit"=(keep_post) "data-indicator:_busy" {
+			form class="flex flex-col gap-4" data-signals=(keep_signals()) method="post" "data-on:submit"=(keep_post) "data-indicator:_busy" {
 				(Input::new(Label("Name"), "pk_name")
 					.id("pk-name")
 					.required()
@@ -460,7 +460,7 @@ async fn save_page(
 				pre class="ui-iac-pre mt-4" tabindex="0" aria-label="The preset file" { (file) }
 			}))
 			(Card::new().flush().title("Name it").body(html! {
-				form class="flex flex-col gap-4" "data-on:submit"=(post) "data-indicator:_busy" {
+				form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) "data-indicator:_busy" {
 					(Input::new(Label("Name"), "pv_name")
 						.id("pv-name")
 						.required()
@@ -706,7 +706,7 @@ async fn apply_page(
 				.title("Where it goes, and what only you can answer")
 				.description("Nothing is made until you apply.")
 				.body(html! {
-					form class="flex flex-col gap-6" "data-on:submit"=(plan_post) "data-indicator:_busy" {
+					form class="flex flex-col gap-6" method="post" "data-on:submit"=(plan_post) "data-indicator:_busy" {
 						(target_fields(&projects))
 						(pickers("A server for each part", "server", &asked.needs.servers, &asked.available.servers,
 							"This team has no server yet: add one under Servers first."))

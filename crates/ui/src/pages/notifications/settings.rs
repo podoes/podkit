@@ -212,7 +212,7 @@ fn add_channel_dialog(team: TeamId) -> Markup {
 		|select, kind| select.option(kind.as_str(), kind.label()),
 	);
 	let body = html! {
-		form id="add-channel" class="flex flex-col gap-4" aria-label="Add a channel" "data-on:submit"=(post) "data-indicator:_ch_busy" {
+		form id="add-channel" class="flex flex-col gap-4" aria-label="Add a channel" method="post" "data-on:submit"=(post) "data-indicator:_ch_busy" {
 			div class="ui-pair" {
 				(Input::new(Label("Name"), "ch_name")
 					.required()
@@ -603,7 +603,7 @@ fn smtp_section(ctx: &TeamCtx, data: &Data) -> Markup {
 		section class="ui-stack" aria-labelledby="smtp-title" id="smtp" {
 			h2 id="smtp-title" class="ui-sec-h" { "Email server" }
 			p class="ui-lede" { "Email channels send through this SMTP server. Without one they cannot send." }
-			form id="smtp-form" class="flex flex-col gap-6" aria-label="Email server" "data-on:submit"=(post) {
+			form id="smtp-form" class="flex flex-col gap-6" aria-label="Email server" method="post" "data-on:submit"=(post) {
 				(card)
 				@if can_update { (save_bar_in("smtp", SMTP_FIELDS)) }
 			}
@@ -751,7 +751,7 @@ fn add_rule_card(ctx: &TeamCtx, data: &Data) -> Markup {
 		(signal_error("_rule_error"))
 	};
 	html! {
-		form id="add-rule" aria-label="Add a rule" "data-on:submit"=(post) {
+		form id="add-rule" aria-label="Add a rule" method="post" "data-on:submit"=(post) {
 			(Card::new()
 				.flush()
 				.title("Add a rule")
@@ -935,7 +935,7 @@ fn add_alert_card(ctx: &TeamCtx, data: &Data) -> Markup {
 		(signal_error("_al_error"))
 	};
 	html! {
-		form id="add-alert" aria-label="Add a metric alert" "data-on:submit"=(post) {
+		form id="add-alert" aria-label="Add a metric alert" method="post" "data-on:submit"=(post) {
 			(Card::new()
 				.flush()
 				.title("Add a metric alert")
@@ -1000,7 +1000,7 @@ fn noise_section(ctx: &TeamCtx) -> Markup {
 	html! {
 		section class="ui-stack" aria-labelledby="noise-title" id="noise" {
 			h2 id="noise-title" class="ui-sec-h" { "Noise control" }
-			form id="noise-form" class="flex flex-col gap-6" aria-label="Noise control" "data-on:submit"=(post) {
+			form id="noise-form" class="flex flex-col gap-6" aria-label="Noise control" method="post" "data-on:submit"=(post) {
 				(Card::new().flush().body(fields))
 				@if can_update { (save_bar_in("nz", NOISE_FIELDS)) }
 			}

@@ -222,7 +222,7 @@ fn attach_dialog(base: &str, view: &ResourceNetworks) -> Markup {
 			"The resource answers to these names on it. Leave them empty to use the resource's own name.",
 		)
 		.body(html! {
-			form id="network-attach-form" class="flex flex-col gap-4" "data-on:submit"=(submit) {
+			form id="network-attach-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(submit) {
 				span hidden "data-effect"=(close) {}
 				(network)
 				(Input::new(Label("Names on this network"), "net_aliases")

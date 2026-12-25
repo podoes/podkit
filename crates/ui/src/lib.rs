@@ -66,7 +66,10 @@ pub(crate) mod testing;
 mod tests;
 mod theme;
 
-use components::{BUTTON, INPUT, LABEL, icon, reveal_button};
+use chadcn::{Attributes, Label};
+use chadcn_components::button::{Button, Size};
+use chadcn_components::field::{Input, InputKind, PasswordField};
+use components::{glyph, icon};
 use extract::UiUser;
 use layout::form_banner;
 
@@ -236,10 +239,12 @@ fn provider_buttons(buttons: &[podkit_core::sso::providers::Button], next: &str)
 	let query: String = url::form_urlencoded::byte_serialize(next.as_bytes()).collect();
 	html! {
 		div class="ui-auth-alt-actions" {
-			button type="button" class="cn-button cn-button-secondary cn-button-lg ui-button-block" data-passkey="login" hidden {
-				(icon("key-round"))
-				span { "Sign in with a passkey" }
-			}
+			(Button::new("Sign in with a passkey")
+				.icon(glyph("key-round"))
+				.size(Size::Large)
+				.class("ui-button-block")
+				.attr("data-passkey", "login")
+				.flag("hidden"))
 			@for b in buttons {
 				a class="cn-button cn-button-secondary cn-button-lg ui-button-block" href={ "/sso/" (b.id) "/start?next=" (query) } {
 					@if b.kind == podkit_core::sso::Kind::Github { (components::logo("github", components::LogoSize::Sm)) } @else { (icon("key-round")) }
@@ -273,18 +278,19 @@ async fn login_page(State(s): State<AppState>, Query(query): Query<LoginQuery>) 
 			h1 id="auth-t" { "Sign in" }
 			p class="ui-lede" { "Welcome back to your podkit." }
 		}
-		form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/login')" {
-			div class="cn-field" {
-				label class=(LABEL) for="si-email" { "Email" }
-				input id="si-email" class=(INPUT) type="email" autocomplete="username" required autofocus placeholder="you@example.com" "data-bind:email";
-			}
-			div class="cn-field" {
-				label class=(LABEL) for="si-pw" { "Password" }
-				div class="ui-pw" {
-					input id="si-pw" class=(INPUT) type="password" autocomplete="current-password" required "data-bind:password";
-					(reveal_button())
-				}
-			}
+		(pages::sign_in::auth_form("'/login'", &html! {
+			(Input::new(Label("Email"), "email")
+				.kind(InputKind::Email)
+				.id("si-email")
+				.placeholder("you@example.com")
+				.autocomplete("username")
+				.required()
+				.flag("autofocus")
+				.flag("data-bind:email"))
+			(PasswordField::new(Label("Password"), "password")
+				.id("si-pw")
+				.required()
+				.flag("data-bind:password"))
 			(form_banner())
 			@if auth::password::reset_available(&s) {
 				p class="ui-auth-forgot" { a href="/login/forgot" { "Forgot password?" } }
@@ -292,10 +298,8 @@ async fn login_page(State(s): State<AppState>, Query(query): Query<LoginQuery>) 
 			p class="ui-auth-foot" "data-show"="!window.isSecureContext" style="display: none" {
 				"This connection isn't encrypted, so your password and session travel in plain text. Use HTTPS when podkit is reachable from other machines."
 			}
-			button type="submit" class={ (BUTTON) " cn-button-lg ui-button-block" } "data-indicator:_busy" "data-attr:disabled"="$_busy" "data-attr:aria-busy"="$_busy" {
-				span { "Sign in" }
-			}
-		}
+			(pages::sign_in::auth_submit("Sign in"))
+		}))
 		div class="ui-auth-or" role="separator" { span { "or" } }
 		(provider_buttons(&buttons, next))
 		(assets::passkey_script())

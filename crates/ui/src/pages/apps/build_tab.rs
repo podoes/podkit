@@ -237,7 +237,7 @@ fn image_form(base: &str, app: &ApplicationView, setting: &predeploy::Settings) 
 		js_string(&format!("{base}/build/predeploy"))
 	);
 	html! {
-		form class="flex flex-col gap-6" data-signals=(signals.to_string()) "data-on:submit"=(save) {
+		form class="flex flex-col gap-6" data-signals=(signals.to_string()) method="post" "data-on:submit"=(save) {
 			(source_card(app))
 			(pre_deploy_card(setting, true))
 			(save_bar(IMAGE_FIELDS))
@@ -348,7 +348,7 @@ fn form(
 		js_string(&format!("{base}/build"))
 	);
 	html! {
-		form class="flex flex-col gap-6" data-signals=(signals.to_string()) "data-on:submit"=(save) {
+		form class="flex flex-col gap-6" data-signals=(signals.to_string()) method="post" "data-on:submit"=(save) {
 			(source_card(app))
 			(titled("Build", Some("Applies from the next deploy."), html! {
 					div class="flex flex-col gap-4" {

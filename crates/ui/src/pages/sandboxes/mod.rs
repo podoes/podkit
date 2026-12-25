@@ -255,7 +255,7 @@ fn new_form(team: TeamId, servers: &[servers::Server], allowed: Option<&[String]
 		)
 		.attr("data-bind", "sb_runtime");
 	html! {
-		form id="new-sandbox" class="flex flex-col gap-4" data-signals=(signals.to_string()) "data-on:submit"=(post) {
+		form id="new-sandbox" class="flex flex-col gap-4" data-signals=(signals.to_string()) method="post" "data-on:submit"=(post) {
 			div class="ui-later-row" {
 				(image)
 				(lifetime)
@@ -507,7 +507,7 @@ fn run_card(base: &str) -> Markup {
 		.description("Runs with sh -c as the sandbox's user. A command ends after 60 seconds.")
 		.body(html! {
 			pre id="sb-output" class="ui-later-term whitespace-pre-wrap break-all" tabindex="0" role="log" aria-label="Output" {}
-			form class="ui-later-inline" "data-on:submit"=(submit) {
+			form class="ui-later-inline" method="post" "data-on:submit"=(submit) {
 				(inline(&command))
 				(Button::new("Run")
 					.variant(Variant::Primary)
@@ -532,7 +532,7 @@ fn files_card(base: &str, directory: &str) -> Markup {
 	Card::new().flush()
 		.title("Files")
 		.body(html! {
-			form class="ui-later-inline" "data-on:submit"=(list) {
+			form class="ui-later-inline" method="post" "data-on:submit"=(list) {
 				(inline(&folder))
 				(Button::new("List").submit())
 			}
@@ -700,7 +700,7 @@ fn network_card(base: &str, seen: &service::Network, edit: bool) -> Markup {
 		.collect();
 	let body = html! {
 		@if edit {
-			form class="flex flex-col gap-2" "data-on:submit"=(save) {
+			form class="flex flex-col gap-2" method="post" "data-on:submit"=(save) {
 				(lines_field("Allowed hosts", "sb_allow", 5))
 				div class="flex justify-end" {
 					(Button::new("Save list").submit())

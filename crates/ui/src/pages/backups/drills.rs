@@ -222,7 +222,7 @@ fn schedule_card(ctx: &TeamCtx, base: &str, settings: &Settings) -> Markup {
 	}
 	let save = act::submit(&format!("{base}/schedule"));
 	card(&html! {
-		form id="drill-schedule" "data-on:submit"=(save) {
+		form id="drill-schedule" method="post" "data-on:submit"=(save) {
 			(card_section("Drill schedule", Some("Off by default. Drills run in UTC and use the newest succeeded backup."), None))
 			(card_content(&html! {
 				label class=(LABEL) {

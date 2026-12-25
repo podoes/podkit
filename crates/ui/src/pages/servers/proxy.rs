@@ -79,7 +79,7 @@ pub fn section(
 					}
 				}
 			}
-			form class="flex max-w-md flex-col gap-4" "data-on:submit"=(post) {
+			form class="flex max-w-md flex-col gap-4" method="post" "data-on:submit"=(post) {
 				fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
 					legend class="ui-visually-hidden" { "Reverse proxy" }
 					(SelectField::new(Label("Proxy"), "ingress_proxy")

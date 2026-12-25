@@ -91,7 +91,7 @@ pub(super) async fn new_page(
 			(card(&html! {
 				(card_header("New compose stack", Some("Paste a docker-compose.yml. podkit runs every service on one private network of the server you pick.")))
 				(card_content(&html! {
-					form class="flex flex-col gap-5" "data-on:submit"=(act::submit(&url(""))) {
+					form class="flex flex-col gap-5" method="post" "data-on:submit"=(act::submit(&url(""))) {
 						div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
 							label class=(LABEL) {
 								"Name"

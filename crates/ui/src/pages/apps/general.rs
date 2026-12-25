@@ -161,7 +161,7 @@ fn edit_form(
 	);
 	html! {
 		div class="flex flex-col gap-6" data-signals=(prefilled_signals(app)) {
-			form class="flex flex-col gap-6" "data-on:submit"=(save) {
+			form class="flex flex-col gap-6" method="post" "data-on:submit"=(save) {
 				(field_card(
 					"Application",
 					Some(&format!("It runs on {}. The server can't be changed.", app.server_name)),

@@ -255,7 +255,7 @@ fn retention_card(base: &str, days: i32, can_set: bool) -> Markup {
 	let body = html! {
 		@if can_set {
 			form class="flex flex-col gap-4" data-signals=(signals)
-				"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(base)) ")" } {
+				method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(base)) ")" } {
 				(Input::new(Label("Keep events for (days)"), "days")
 					.kind(InputKind::Number)
 					.required()

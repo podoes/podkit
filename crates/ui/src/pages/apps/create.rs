@@ -164,7 +164,7 @@ async fn new_page(
 			}
 			(source_tabs)
 			div id="app-form" {
-				form class="flex flex-col gap-6" "data-on:submit"=(post) {
+				form class="flex flex-col gap-6" method="post" "data-on:submit"=(post) {
 					(field_card("Application", None, &identity_fields(Some(&picks), true)))
 					@if image {
 						(field_card("Image", Some("What to run. podkit pulls it when you deploy."), &source_fields))

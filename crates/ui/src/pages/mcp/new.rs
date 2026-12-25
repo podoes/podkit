@@ -102,7 +102,7 @@ async fn page(
 					a class="underline" href=(templates) { "start from a template" } "."
 				}
 			}
-			form class="flex flex-col gap-6" "data-on:submit"=(post) {
+			form class="flex flex-col gap-6" method="post" "data-on:submit"=(post) {
 				(fields("Server", None, &html! {
 					(text_field("mcp-name", "name", "Name", "text", None, Some("It is also the name in the gateway URL."), None))
 					(select_field("mcp-server", "server_id", "Runs on", &server_options, server_options.first().map(|(v, _)| *v), None, None))

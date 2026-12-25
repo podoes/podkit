@@ -141,7 +141,7 @@ async fn replicas_page(
 		div class="flex flex-col gap-6" data-signals=(Value::Object(signals).to_string()) {
 			(saved_slot(&ctx, &base, false))
 			@if can_update {
-				form class="flex flex-col gap-6" "data-on:submit"=(post) {
+				form class="flex flex-col gap-6" method="post" "data-on:submit"=(post) {
 					(field_card("Replicas", Some(lead), &fields(&settings, &app.server_name)))
 					(save_bar(FIELDS))
 				}

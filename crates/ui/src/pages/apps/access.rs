@@ -173,7 +173,7 @@ fn access_form(base: &str, view: &AccessView, my_ip: Option<IpAddr>, can_update:
 	});
 	let internal = view.rules.internal_only;
 	html! {
-		form class="flex flex-col gap-6" "data-on:submit"=(save) aria-label="Access rules" {
+		form class="flex flex-col gap-6" method="post" "data-on:submit"=(save) aria-label="Access rules" {
 			(titled("Who can reach it", Some("Applies from the next deploy, to the default address and every domain."), html! {
 					@if !can_update {
 						p class="text-sm text-muted-foreground" { "You can read these rules but not change them." }
@@ -224,7 +224,7 @@ fn proxy_form(base: &str, view: &AccessView, can_update: bool) -> Markup {
 		js_string(&format!("{base}/access"))
 	);
 	html! {
-		form class="flex flex-col gap-6" "data-on:submit"=(save) aria-label="Proxy rules" {
+		form class="flex flex-col gap-6" method="post" "data-on:submit"=(save) aria-label="Proxy rules" {
 			(titled("Proxy", Some("What the proxy does in front of this application. Applies from the next deploy."), html! {
 					@if !can_update {
 						p class="text-sm text-muted-foreground" { "You can read these rules but not change them." }
@@ -310,7 +310,7 @@ fn raw_card(base: &str) -> Markup {
 	);
 	html! {
 		div id="access-raw" {
-			form "data-on:submit"=(save) aria-label="Raw Traefik labels" {
+			form method="post" "data-on:submit"=(save) aria-label="Raw Traefik labels" {
 				(titled("Raw Traefik labels", Some("For what the settings above do not cover. Only an administrator can set them; each save is in the audit log."), html! {
 					div class="flex flex-col gap-4" {
 						(lines_field("Labels", "acc_raw",
@@ -347,7 +347,7 @@ fn users_card(base: &str, users: &[String], can_update: bool) -> Markup {
 			}
 		}
 		@if can_update {
-			form class="ui-card-form flex flex-col gap-4" "data-on:submit"=(add) aria-labelledby="access-user-title" {
+			form class="ui-card-form flex flex-col gap-4" method="post" "data-on:submit"=(add) aria-labelledby="access-user-title" {
 				h3 id="access-user-title" class="m-0 text-sm font-medium" { "Add a user, or set a new password" }
 				div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
 					(Input::new(Label("Username"), "acc_user")

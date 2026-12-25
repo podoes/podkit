@@ -122,7 +122,7 @@ pub fn chat_panel(ctx: &TeamCtx, model: &Model) -> Markup {
 			section class="ui-chat" aria-label="Conversation" {
 				div id="pg-thread" class="ui-msgs" {}
 				(live(""))
-				form class="ui-composer" "data-on:submit"=(post) {
+				form class="ui-composer" method="post" "data-on:submit"=(post) {
 					label for="pg-input" class="ui-visually-hidden" { "Message" }
 					textarea id="pg-input" name="message" class="ui-composer-input" rows="2" maxlength="8000"
 						placeholder="Message the model…  (Shift+Enter for a new line)" aria-describedby="pg-hint"

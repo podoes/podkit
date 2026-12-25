@@ -82,7 +82,7 @@ pub fn section(
 					" first."
 				}
 			} @else if can_update {
-				form class="flex max-w-md flex-col gap-4" "data-on:submit"=(on) {
+				form class="flex max-w-md flex-col gap-4" method="post" "data-on:submit"=(on) {
 					(options
 						.iter()
 						.fold(

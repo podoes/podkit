@@ -174,7 +174,7 @@ fn edit_dialog(team: TeamId) -> Markup {
 	Dialog::new(EDIT_DIALOG, "Edit registry")
 		.description("The address cannot change: applications pull from it by name.")
 		.body(html! {
-			form id="edit-registry" class="flex flex-col gap-4" "data-on:submit"=(action) {
+			form id="edit-registry" class="flex flex-col gap-4" method="post" "data-on:submit"=(action) {
 				(Input::new(Label("Name"), "ed_name")
 					.required()
 					.autocomplete("off")
@@ -208,7 +208,7 @@ fn add_dialog(team: TeamId) -> Markup {
 	Dialog::new(ADD_DIALOG, "Add a registry")
 		.description("The password is stored encrypted and never shown again.")
 		.body(html! {
-			form id="add-registry" class="flex flex-col gap-4" "data-on:submit"=(post) {
+			form id="add-registry" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 				(Input::new(Label("Name"), "name")
 					.id("add-name")
 					.required()

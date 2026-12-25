@@ -126,7 +126,7 @@ pub fn card_of(team: TeamId, view: &View) -> Markup {
 					(servers_table(&view.servers))
 				}
 				form class="flex flex-col gap-4" data-signals=(signals.to_string())
-					"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url(team, ""))) ")" } {
+					method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url(team, ""))) ")" } {
 					(Switch::new(Label("Limit the containers of limited teams"), "e_enabled")
 						.id("e-enabled")
 						.help("Off: no container is limited. Your own teams and teams without limits are never limited.")

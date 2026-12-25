@@ -191,7 +191,7 @@ async fn new_page(
 			(card(&html! {
 				(card_section("New storage bucket", Some("S3-compatible storage in a container of its own, with its data on a volume."), None))
 				(card_content(&html! {
-					form class="flex flex-col gap-4" "data-on:submit"=(post) {
+					form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 						label class=(LABEL) {
 							"Name"
 							input class=(INPUT) type="text" required minlength="3" maxlength="63" pattern="[a-z0-9][a-z0-9\\-]*[a-z0-9]" placeholder="media" autocomplete="off" spellcheck="false" autocapitalize="off" "data-bind"="bk_name";
@@ -549,7 +549,7 @@ fn public_card(ctx: &TeamCtx, base: &str, bucket: &Bucket) -> Markup {
 					None,
 				))
 				@if can {
-					form class="flex flex-col gap-4" "data-on:submit"=(save) {
+					form class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
 						(radio_cards("What is public", &html! {
 							(radio_card("public", "off", "Nothing", Some("Only the environment's applications reach it."), bucket.public == Public::Off, Some("bk_public")))
 							(radio_card("public", "read", "Anonymous read on a prefix", Some("Everything else stays private."), bucket.public == Public::Read, Some("bk_public")))
@@ -602,7 +602,7 @@ fn objects_card(ctx: &TeamCtx, base: &str, bucket: &Bucket) -> Markup {
 							button type="submit" class=(button_class(Variant::Outline, Size::Md)) { (icon("upload")) "Upload" }
 						}
 					}
-					form class="ui-later-inline" "data-on:submit"=(list) {
+					form class="ui-later-inline" method="post" "data-on:submit"=(list) {
 						input class={ (INPUT) " font-mono" } type="text" aria-label="Keys that start with" placeholder="Keys that start with" autocomplete="off" spellcheck="false" "data-bind"="bk_list";
 						button type="submit" class=(button_class(Variant::Outline, Size::Md)) { "List" }
 					}
@@ -826,7 +826,7 @@ fn backup_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 					None,
 				))
 				@if can && bucket.public == Public::Api {
-					form class="ui-later-inline ui-later-inline-wrap" "data-on:submit"=(create) {
+					form class="ui-later-inline ui-later-inline-wrap" method="post" "data-on:submit"=(create) {
 						label class=(LABEL) {
 							"Target name"
 							input class=(INPUT) type="text" required maxlength="60" autocomplete="off" "data-bind"="bk_target";
@@ -859,7 +859,7 @@ fn danger_card(base: &str, detail: &Detail) -> Markup {
 			(card(&html! {
 				(card_section("Danger zone", None, None))
 				(card_content(&html! {
-					form class="flex flex-col gap-4" "data-on:submit"=(delete) {
+					form class="flex flex-col gap-4" method="post" "data-on:submit"=(delete) {
 						p class="max-w-prose text-sm text-muted-foreground" {
 							"Deleting removes the bucket, its container and its keys. The data volume "
 							b { (detail.volume) } " is kept as a standalone volume."

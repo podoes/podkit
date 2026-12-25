@@ -72,7 +72,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(signals) {
 			@if can_rename {
-				form class="flex flex-col gap-6" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url)) ")" } {
+				form class="flex flex-col gap-6" method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&url)) ")" } {
 					(card("Team", None, &html! {
 						(Input::new(Label("Team name"), "name")
 							.id("team-name")
@@ -267,7 +267,7 @@ fn data_view_card(url: &str, can_update: bool, current: data::Settings) -> Marku
 	);
 	let timeout = current.timeout_s.to_string();
 	html! {
-		form class="flex flex-col gap-6" "data-on:submit"=(save) {
+		form class="flex flex-col gap-6" method="post" "data-on:submit"=(save) {
 			(card(title, about, &html! {
 				(Checkbox::new(Label("Write mode: edit, add and delete single rows"), "data_write")
 					.checked(current.write_mode)

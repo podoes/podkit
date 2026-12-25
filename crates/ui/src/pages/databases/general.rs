@@ -232,7 +232,7 @@ fn pooling(pooler: Option<&PoolerView>, base: &str) -> Markup {
 	card(&html! {
 		(card_section("Pooling", None, None))
 		(card_content(&html! {
-			form id="pooling" class="flex flex-col gap-4" "data-signals"=(signals.to_string()) "data-on:submit"=(save) {
+			form id="pooling" class="flex flex-col gap-4" "data-signals"=(signals.to_string()) method="post" "data-on:submit"=(save) {
 				label class="flex items-start justify-between gap-4" {
 					span class="flex min-w-0 flex-col gap-0.5" {
 						span class="text-sm font-medium" { "PgBouncer connection pooling" }
@@ -438,7 +438,7 @@ async fn settings_page(
 	let content = html! {
 		@if can_update {
 			div class="ui-two" {
-				form "data-on:submit"=(save) {
+				form method="post" "data-on:submit"=(save) {
 					(card(&html! {
 						(card_section("Network and limits", Some("Changing the public port or a limit recreates the container; its data is kept."), None))
 						(card_content(&html! {

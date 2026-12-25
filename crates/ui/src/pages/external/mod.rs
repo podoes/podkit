@@ -183,7 +183,7 @@ async fn new_page(
 			(card(&html! {
 				(card_section("New external resource", Some("A service that runs outside podkit. Applications of this environment refer to its variables by its name."), None))
 				(card_content(&html! {
-					form class="flex flex-col gap-4" "data-on:submit"=(post) {
+					form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 						label class=(LABEL) {
 							"Name"
 							input class=(INPUT) type="text" required maxlength="60" placeholder="billing-db" autocomplete="off" "data-bind"="ex_name";
@@ -365,7 +365,7 @@ fn variables_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 					(table("external-vars", "Variables of this resource", &["Key", "Source", "Value", ""], &rows))
 				}
 				@if can {
-					form class="flex flex-col gap-2" "data-on:submit"=(post) {
+					form class="flex flex-col gap-2" method="post" "data-on:submit"=(post) {
 						div class="ui-ext-row" {
 							input class={ (INPUT) " font-mono" } type="text" required maxlength="255" autocomplete="off"
 								spellcheck="false" placeholder="KEY" aria-label="Variable name" "data-bind"="ex_key";
@@ -464,7 +464,7 @@ async fn page(
 				(card(&html! {
 					(card_section("Details", Some("The name cannot change: references are written with it."), None))
 					(card_content(&html! {
-						form class="flex flex-col gap-4" "data-on:submit"=(save) {
+						form class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
 							label class=(LABEL) {
 								"Host"
 								input class=(INPUT) type="text" maxlength="255" autocomplete="off" "data-bind"="ex_detail";

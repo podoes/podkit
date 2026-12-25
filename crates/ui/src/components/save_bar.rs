@@ -6,7 +6,7 @@
 //! the bar as the last thing inside the `<form>`:
 //!
 //! ```ignore
-//! form "data-on:submit"=(save) { /* fields */ (save_bar(&["name", "slug"])) }
+//! form method="post" "data-on:submit"=(save) { /* fields */ (save_bar(&["name", "slug"])) }
 //! ```
 //!
 //! A successful save adds [`saved`] to its response, and what was saved is the new baseline.

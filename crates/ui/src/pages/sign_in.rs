@@ -78,7 +78,7 @@ struct StepSignals {
 }
 
 /// The wide button that sends a sign-in or sign-up form, off while the request runs.
-pub(super) fn auth_submit(label: &str) -> Button<'_> {
+pub(crate) fn auth_submit(label: &str) -> Button<'_> {
 	Button::new(label)
 		.variant(Variant::Primary)
 		.size(Size::Large)
@@ -90,7 +90,7 @@ pub(super) fn auth_submit(label: &str) -> Button<'_> {
 }
 
 /// The wide link that is the one way on from a page of the sign-in.
-pub(super) fn auth_link<'a>(label: &'a str, href: &'a str) -> Button<'a> {
+pub(crate) fn auth_link<'a>(label: &'a str, href: &'a str) -> Button<'a> {
 	Button::link(label, href)
 		.variant(Variant::Primary)
 		.size(Size::Large)
@@ -99,7 +99,7 @@ pub(super) fn auth_link<'a>(label: &'a str, href: &'a str) -> Button<'a> {
 
 /// Posts the form's signals. `method="post"` keeps a secret out of the address bar if the
 /// form is sent before the scripts run.
-pub(super) fn auth_form(url: &str, body: &Markup) -> Markup {
+pub(crate) fn auth_form(url: &str, body: &Markup) -> Markup {
 	let submit = format!("evt.preventDefault(); @post({url})");
 	html! {
 		form class="ui-auth-form" method="post" "data-on:submit"=(submit) { (body) }

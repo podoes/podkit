@@ -105,7 +105,7 @@ fn card_for(
 		Some("The server whose proxy answers the custom domains. Point their DNS at it."),
 		html! {
 			@if can_update {
-				form class="flex flex-col gap-4" "data-on:submit"=(save) {
+				form class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
 					(picker)
 					p class="text-xs text-muted-foreground" {
 						"Another server needs Traefik on both and a private address on " (own_name)

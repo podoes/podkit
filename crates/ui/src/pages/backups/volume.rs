@@ -320,7 +320,7 @@ fn file_card(ctx: &TeamCtx, base: &str, detail: &Detail) -> Markup {
 				(card(&html! {
 					(card_section("New file volume", Some("A file volume holds text, encrypted at rest, and mounts read only. It has no server, so apps anywhere can share it."), None))
 					(card_content(&html! {
-						form class="flex flex-col gap-4" "data-on:submit"=(post) {
+						form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 							label class=(LABEL) { "Name" input class=(INPUT) type="text" required maxlength="60" placeholder="nginx.conf" "data-bind:file_name"; }
 							label class=(LABEL) { "Content" textarea class=(TEXTAREA) rows="5" spellcheck="false" "data-bind:file_content" {} }
 							(form_error())
@@ -385,7 +385,7 @@ async fn attach_dialog(
 		"Attach to an app",
 		None,
 		&html! {
-			form id="attach-volume-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
+			form id="attach-volume-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 				label class=(LABEL) {
 					"App"
 					select class=(SELECT) required "data-bind:attach_app" {
@@ -528,7 +528,7 @@ async fn settings(
 			(card(&html! {
 				(card_section("Name", Some("Unique in its environment."), None))
 				(card_content(&html! {
-					form class="flex flex-col gap-4" "data-on:submit"=(post) {
+					form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 						label class=(LABEL) { "Name" input class=(INPUT) type="text" required maxlength="60" "data-bind:name" disabled[!ctx.perms.can(Action::Update, Resource::Volume)]; }
 						(form_error())
 						@if ctx.perms.can(Action::Update, Resource::Volume) {

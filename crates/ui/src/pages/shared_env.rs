@@ -248,7 +248,7 @@ async fn render(s: &AppState, ctx: &TeamCtx, scope: Scope) -> Result<Markup, Res
 				}))
 			@if can_create {
 				(Card::new().flush().title("Add or update a variable").body(html! {
-					form class="flex flex-col gap-4" "data-on:submit"=(set) {
+					form class="flex flex-col gap-4" method="post" "data-on:submit"=(set) {
 						(Input::new(Label("Name"), "sv_key")
 							.id("sv-key")
 							.required()

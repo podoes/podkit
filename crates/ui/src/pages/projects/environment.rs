@@ -1089,7 +1089,7 @@ fn create_env_dialog(team: TeamId, project: ProjectId) -> Markup {
 			"An environment holds its own applications, databases and models, such as staging next to production.",
 		)
 		.body(html! {
-			form id="environment-create-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
+			form id="environment-create-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 				(Input::new(Label("Name"), "newName")
 					.required()
 					.autocomplete("off")
@@ -1123,7 +1123,7 @@ fn rename_env_dialog(team: TeamId, project: ProjectId) -> Markup {
 	Dialog::new(RENAME_ENV, "Rename environment")
 		.description("Its slug and the links to it stay the same.")
 		.body(html! {
-			form id="environment-rename-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
+			form id="environment-rename-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 				(Input::new(Label("Name"), "envName")
 					.required()
 					.autocomplete("off")
@@ -1147,7 +1147,7 @@ fn delete_env_dialog(team: TeamId, project: ProjectId, name: &str) -> Markup {
 	);
 	Dialog::new(DELETE_ENV, "Delete environment")
 		.body(html! {
-			form id="environment-delete-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
+			form id="environment-delete-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 				p {
 					"Delete the " strong { (name) } " environment? An environment can only be deleted once it is empty, and a project keeps at least one."
 				}

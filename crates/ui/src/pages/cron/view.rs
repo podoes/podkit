@@ -110,7 +110,7 @@ async fn task_page(
 		let choices = form::choices(s, ctx, project.id, task.environment_id).await?;
 		let save = act::submit(&base);
 		html! {
-			form id="cron-settings" class="flex flex-col gap-6" "data-on:submit"=(save) aria-label="Task settings" {
+			form id="cron-settings" class="flex flex-col gap-6" method="post" "data-on:submit"=(save) aria-label="Task settings" {
 				(Card::new()
 					.flush()
 					.title("Settings")

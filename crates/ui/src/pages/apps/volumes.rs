@@ -315,7 +315,7 @@ fn attach_form(base: &str, view: &View, elsewhere: &[(String, String)]) -> Marku
 				@if choices.is_empty() {
 					p class="ui-lede" { "No volumes to attach in this environment." }
 				} @else {
-					form class="flex flex-col gap-4" "data-on:submit"=(post) {
+					form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 						(picker)
 						(mount_path("attach_path", "Where the volume appears inside the container."))
 						(Checkbox::new(Label("Read only"), "attach-read-only").flag("data-bind:attach_ro"))
@@ -363,7 +363,7 @@ fn add_dialog(base: &str) -> Markup {
 		"Add a volume",
 		None,
 		&html! {
-			form id="volume-add-form" class="flex flex-col gap-4" "data-on:submit"=(add) {
+			form id="volume-add-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(add) {
 				(closer(ADD))
 				(mount_path("volume_path", "An absolute path inside the container, such as /var/lib/app.").flag("autofocus"))
 				(form_error())

@@ -66,7 +66,7 @@ pub fn settings_card(ctx: &TeamCtx, server: ServerId, settings: Settings) -> Mar
 				"The scanner runs in a container with the limits below. A finding warns; it never blocks a deploy. "
 				"Each resource keeps its newest scan; older results are deleted after the retention below."
 			}
-			form class="flex max-w-md flex-col gap-4" "data-on:submit"=(post) {
+			form class="flex max-w-md flex-col gap-4" method="post" "data-on:submit"=(post) {
 				fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
 					legend class="ui-visually-hidden" { "Image scanning" }
 					(Switch::new(Label("Scan images"), "scan_enabled")

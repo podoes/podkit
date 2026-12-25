@@ -621,7 +621,7 @@ fn add_dialog(base: &str, team: TeamId, place: (ProjectId, EnvironmentId)) -> Ma
 		"Add or update a variable",
 		None,
 		&html! {
-			form id="env-add-form" class="flex flex-col gap-4" "data-on:submit"=(set) {
+			form id="env-add-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(set) {
 				(closer(ADD))
 				(Input::new(Label("Name"), "env_key")
 					.required()

@@ -206,7 +206,7 @@ fn settings_card(base: &str, view: &View, can_edit: bool) -> Markup {
 	signals["_error"] = json!("");
 	let save = format!("evt.preventDefault(); @post({})", js_string(base));
 	html! {
-		form class="flex flex-col gap-6" "data-signals"=(signals.to_string()) "data-on:submit"=(save) {
+		form class="flex flex-col gap-6" "data-signals"=(signals.to_string()) method="post" "data-on:submit"=(save) {
 			(body)
 			(save_bar(FIELDS))
 		}

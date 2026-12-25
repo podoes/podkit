@@ -337,7 +337,7 @@ struct ServerQuery {
 fn add_form(base: &str) -> Markup {
 	let add = act::submit(&format!("{base}/allow"));
 	html! {
-		form id="firewall-add" class="ui-fw-form" "data-on:submit"=(add) {
+		form id="firewall-add" class="ui-fw-form" method="post" "data-on:submit"=(add) {
 			(SelectField::new(Label("Protocol"), "fw_proto")
 				.id("fw-proto")
 				.option("tcp", "TCP")
@@ -369,7 +369,7 @@ fn add_form(base: &str) -> Markup {
 fn ssh_form(base: &str, can_update: bool) -> Markup {
 	let save = act::submit(&format!("{base}/ssh"));
 	html! {
-		form id="firewall-ssh" class="ui-stack" "data-on:submit"=(save) {
+		form id="firewall-ssh" class="ui-stack" method="post" "data-on:submit"=(save) {
 			(TextArea::new(Label("Limit SSH to these ranges"), "fw_ssh")
 				.id("fw-ssh")
 				.rows(2)

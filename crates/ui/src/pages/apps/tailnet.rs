@@ -196,7 +196,7 @@ fn tailnet_card(
 							))
 						} @else if can_create {
 							(expose_row(false, false, Some("$_tn_want = el.checked")))
-							form class="flex flex-col gap-4" "data-on:submit"=(enable) "data-show"="$_tn_want" style="display: none" {
+							form class="flex flex-col gap-4" method="post" "data-on:submit"=(enable) "data-show"="$_tn_want" style="display: none" {
 								(Input::new(Label("Node name"), "tn_hostname")
 									.id("tn-hostname")
 									.required()

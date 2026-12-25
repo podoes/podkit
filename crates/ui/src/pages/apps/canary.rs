@@ -98,7 +98,7 @@ fn card_for(base: &str, view: &View, can_update: bool) -> Markup {
 	);
 	html! {
 		@if can_update {
-			form class="flex flex-col gap-6" data-signals=(signals) "data-on:submit"=(save) {
+			form class="flex flex-col gap-6" data-signals=(signals) method="post" "data-on:submit"=(save) {
 				(card)
 				(save_bar(&["cn_on", "cn_step", "cn_interval", "cn_limit"]))
 			}

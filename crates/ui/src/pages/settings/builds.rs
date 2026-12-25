@@ -250,7 +250,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Response {
 	let body = if can_update {
 		html! {
 			form class="flex flex-col gap-6" data-signals=(initial(&view).to_string())
-				"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&base)) ")" } {
+				method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(&base)) ")" } {
 				(where_builds
 					.description("Applies from the next deploy.")
 					.body(html! { div class="flex flex-col gap-4" { (team_fields(&view)) } }))

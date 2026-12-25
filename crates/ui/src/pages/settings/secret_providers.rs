@@ -362,7 +362,7 @@ fn reference_card(team: TeamId, views: &[View]) -> Markup {
 		|select, (id, v)| select.option(id, &v.provider.name),
 	);
 	let body = html! {
-		form class="flex flex-col gap-3" "data-on:submit"=(post) {
+		form class="flex flex-col gap-3" method="post" "data-on:submit"=(post) {
 			(provider.required().flag("data-bind:ref_provider"))
 			(text_field("Reference", "ref_text", "payments/stripe:key"))
 			div class="ui-actions justify-end" {

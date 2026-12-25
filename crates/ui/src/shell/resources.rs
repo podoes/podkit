@@ -277,7 +277,7 @@ fn name_form(
 	let input = format!("{id}-name");
 	html! {
 		div id=(id) popover class="ui-side-form" {
-			form "data-on:submit"=(submit) {
+			form method="post" "data-on:submit"=(submit) {
 				label for=(input) { (title) }
 				input id=(input) name="name" type="text" value=(value) required maxlength="40" autocomplete="off" autofocus;
 				button type="submit" class="cn-button cn-button-secondary cn-button-sm" { "Save" }

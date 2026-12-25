@@ -548,7 +548,7 @@ pub fn popover(
 	);
 	html! {
 		div id="cv-pop" class="ui-cv-pop" popover role="dialog" aria-labelledby="cv-pop-t" aria-describedby="cv-pop-d" {
-			form "data-on:submit"=(add.as_deref().unwrap_or("evt.preventDefault()")) {
+			form method="post" "data-on:submit"=(add.as_deref().unwrap_or("evt.preventDefault()")) {
 				div class="cn-dialog-head" {
 					span class={ "ui-dialog-ic" @if unlink { " ui-dialog-ic-err" } } { (if unlink { cv_icon("unlink") } else { cv_icon("plug") }) }
 					div {

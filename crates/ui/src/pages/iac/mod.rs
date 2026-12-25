@@ -270,7 +270,7 @@ async fn project_page(
 					.title("Plan a file")
 					.description("Nothing changes until you apply.")
 					.body(html! {
-						form id="iac-form" class="flex flex-col gap-4" "data-on:submit"=(plan_post) "data-indicator:_busy" {
+						form id="iac-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(plan_post) "data-indicator:_busy" {
 							(form_fields("Delete what the file leaves out. Without it nothing is ever deleted."))
 							(form_error())
 							div class="flex justify-end" { (plan_button(glyph("file-text"), "Planning\u{2026}")) }
@@ -549,7 +549,7 @@ async fn import_page(State(_s): State<AppState>, ctx: TeamCtx) -> Result<Markup,
 				.title("Plan an import")
 				.description("Nothing is made until you import.")
 				.body(html! {
-					form id="iac-form" class="flex flex-col gap-4" "data-on:submit"=(plan_post) "data-indicator:_busy" {
+					form id="iac-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(plan_post) "data-indicator:_busy" {
 						(form_fields("Not used for new projects. An import still removes the empty production environment a new project starts with, if the file has none."))
 						(form_error())
 						div class="flex justify-end" { (plan_button(icons::UPLOAD, "Planning\u{2026}")) }

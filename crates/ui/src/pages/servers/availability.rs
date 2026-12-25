@@ -68,7 +68,7 @@ pub fn section(
 				"podkit checks this server every 30 seconds. One missed check makes it suspect; it is down once "
 				"nothing has answered for the grace window. Other servers reach it at its private address."
 			}
-			form class="flex max-w-md flex-col gap-4" "data-on:submit"=(post) {
+			form class="flex max-w-md flex-col gap-4" method="post" "data-on:submit"=(post) {
 				fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled[!can_update] {
 					legend class="ui-visually-hidden" { "Availability" }
 					(Input::new(Label("Private address"), "private_address")

@@ -399,7 +399,7 @@ fn signals(projects: &[projects::Project]) -> Value {
 fn create_dialog(team: TeamId, list: &[projects::Project]) -> Markup {
 	let post = format!("evt.preventDefault(); @post({})", js_string(&base(team)));
 	let body = html! {
-		form id="create-token" class="flex flex-col gap-5" "data-on:submit"=(post) {
+		form id="create-token" class="flex flex-col gap-5" method="post" "data-on:submit"=(post) {
 			div class="ui-pair" {
 				(Input::new(Label("Name"), "name")
 					.id("token-name")

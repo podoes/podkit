@@ -377,7 +377,7 @@ fn limits_form(
 	let names: Vec<&str> = initial.iter().map(|(name, _)| name.as_str()).collect();
 	html! {
 		form class="flex flex-col gap-6" data-signals=(signals)
-			"data-on:submit"={ "evt.preventDefault(); @post(" (js_string(action)) ")" } {
+			method="post" "data-on:submit"={ "evt.preventDefault(); @post(" (js_string(action)) ")" } {
 			@for group in [Group::Resources, Group::Capacity, Group::Monthly] {
 				div class="ui-usage-group" {
 					h3 { (group.label()) }

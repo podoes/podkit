@@ -452,7 +452,7 @@ async fn start_form(
 		.title("Start")
 		.description("The files are on the server. Choose how to run them.")
 		.body(html! {
-			form class="flex flex-col gap-4" "data-on:submit"=(post) {
+			form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 				(project)
 				(Input::new(Label("Name"), "name")
 					.id("start-name")

@@ -325,7 +325,7 @@ fn add_dialog(team: TeamId) -> Markup {
 		"Add a destination",
 		Some("The secret key is stored encrypted and never shown again."),
 		&html! {
-			form id="add-destination" class="flex flex-col gap-4" "data-on:submit"=(post) {
+			form id="add-destination" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 				(provider_picker())
 				div class="ui-pair" {
 					label class=(LABEL) {

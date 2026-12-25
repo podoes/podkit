@@ -399,7 +399,7 @@ fn recording(base: &str, view: &View, can_update: bool) -> Markup {
 		);
 	let body = html! {
 		@if can_update {
-			form class="flex flex-col gap-4" data-signals=(signals) "data-on:submit"=(post) {
+			form class="flex flex-col gap-4" data-signals=(signals) method="post" "data-on:submit"=(post) {
 				(Switch::new(Label("Record requests"), "record-requests")
 					.help("Off by default: paths and client addresses can be personal data.")
 					.flag("data-bind:rq_on"))

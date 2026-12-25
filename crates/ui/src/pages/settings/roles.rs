@@ -170,7 +170,7 @@ fn form(
 		name = name.value(&r.name);
 	}
 	let body = html! {
-		form id="role-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
+		form id="role-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 			(name)
 			(matrix(ctx, grantable, role, editable))
 			(form_error())

@@ -54,7 +54,7 @@ fn content(ctx: &TeamCtx, l: &Loaded) -> Markup {
 					"The file this stack runs."
 				})))
 				(card_content(&html! {
-					form class="flex flex-col gap-4" "data-on:submit"=(post) {
+					form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 						label class="flex flex-col gap-2 text-sm font-medium" {
 							span class="sr-only" { "docker-compose.yml" }
 							@if can_update {

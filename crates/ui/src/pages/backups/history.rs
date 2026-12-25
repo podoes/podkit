@@ -226,7 +226,7 @@ async fn schedule_card(
 	let preview_call = act::post(&format!("{db_base}/schedule"));
 	let pitr = supports_pitr(database.engine());
 	Ok(card(&html! {
-		form id="schedule" "data-on:submit"=(save) {
+		form id="schedule" method="post" "data-on:submit"=(save) {
 			(card_section("Schedule", Some("Backups run on this cron schedule (UTC) and the oldest are removed past the retention."), None))
 			(card_content(&html! {
 				label class=(LABEL) {

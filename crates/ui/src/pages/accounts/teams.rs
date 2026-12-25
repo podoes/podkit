@@ -48,7 +48,7 @@ pub async fn no_team_page(s: &AppState, user: &UiUser) -> Response {
 /// The create-team form, as a page body.
 fn create_form(intro: &str) -> Markup {
 	let form = html! {
-		form class="ui-auth-form" "data-on:submit"="evt.preventDefault(); @post('/teams/new')" {
+		form class="ui-auth-form" method="post" "data-on:submit"="evt.preventDefault(); @post('/teams/new')" {
 			(Input::new(Label("Name"), "name")
 				.id("team-name")
 				.autocomplete("off")

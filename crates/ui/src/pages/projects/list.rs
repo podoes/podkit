@@ -392,7 +392,7 @@ fn create_dialog(team: TeamId) -> Markup {
 	Dialog::new(CREATE_DIALOG, "New project")
 		.description("A project groups the applications, databases and models that belong together.")
 		.body(html! {
-			form id="project-create-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
+			form id="project-create-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 				(Input::new(Label("Name"), "name")
 					.id("project-name")
 					.required()
@@ -437,7 +437,7 @@ fn rename_dialog(team: TeamId) -> Markup {
 	Dialog::new(RENAME_DIALOG, "Rename project")
 		.description("The slug and the links to the project stay the same.")
 		.body(html! {
-			form id="project-rename-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
+			form id="project-rename-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 				(Input::new(Label("Name"), "name")
 					.id("project-new-name")
 					.required()
@@ -459,7 +459,7 @@ fn delete_dialog(team: TeamId) -> Markup {
 	let post = format!("evt.preventDefault(); @post('{}/delete')", list_url(team));
 	Dialog::new(DELETE_DIALOG, "Delete project")
 		.body(html! {
-			form id="project-delete-form" class="flex flex-col gap-4" "data-on:submit"=(post) {
+			form id="project-delete-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(post) {
 				p {
 					"Only an empty project can be deleted: remove its applications, databases, models and stacks first. Type "
 					strong class="font-mono" "data-text"="$targetSlug" {}

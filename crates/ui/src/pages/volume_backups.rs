@@ -370,7 +370,7 @@ fn settings_dialog(
 		Some("Where this volume is backed up, when, and how many copies are kept."),
 		&html! {
 			(closer("_vb_close", "vb-settings-dialog"))
-			form id="vb-settings-form" class="flex flex-col gap-4" "data-on:submit"=(save) {
+			form id="vb-settings-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
 				label class=(LABEL) {
 					"Destination"
 					select class=(SELECT) autofocus "data-bind:vb_target" {

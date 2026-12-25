@@ -131,6 +131,64 @@ fn converted_pages_write_no_component_by_hand() {
 	}
 }
 
+/// The lines of the forms sent by a script that do not say `method` before `data-on:submit`.
+fn forms_without_method(source: &str) -> Vec<usize> {
+	source
+		.match_indices("\"data-on:submit\"=")
+		.filter(|(at, _)| {
+			let before = &source[..*at];
+			let form = before.rfind("form ").unwrap_or(0);
+			!before[form..].contains("method=")
+		})
+		.map(|(at, _)| source[..at].matches('\n').count() + 1)
+		.collect()
+}
+
+/// A form sent before the scripts run is sent by the browser: without a method that is a GET,
+/// and what was typed, passwords included, ends up in the address bar and in logs.
+#[test]
+fn every_form_says_how_the_browser_sends_it() {
+	let mut files = Vec::new();
+	sources(
+		Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src/pages")),
+		&mut files,
+	);
+	sources(
+		Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src/components")),
+		&mut files,
+	);
+	sources(
+		Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src/lib.rs")),
+		&mut files,
+	);
+	let bad: Vec<String> = files
+		.iter()
+		.flat_map(|(path, source)| {
+			forms_without_method(source)
+				.into_iter()
+				.map(move |line| format!("{path}:{line}"))
+		})
+		.collect();
+	assert!(
+		bad.is_empty(),
+		"write method=\"post\" (or \"get\" for a search) before data-on:submit: {bad:#?}"
+	);
+}
+
+#[test]
+fn a_form_without_a_method_is_found() {
+	assert_eq!(
+		forms_without_method("form \"data-on:submit\"=(save) {"),
+		[1]
+	);
+	assert_eq!(
+		forms_without_method(
+			"form method=\"post\" \"data-on:submit\"=(a) {}\nform id=\"x\" \"data-on:submit\"=(b) {"
+		),
+		[2]
+	);
+}
+
 #[test]
 fn a_hand_written_component_is_found() {
 	assert_eq!(

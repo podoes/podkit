@@ -291,7 +291,7 @@ fn settings_card(team: TeamId, settings: &Settings, can_edit: bool, withheld: &[
 		"_error": "",
 	});
 	let form = html! {
-		form class="flex flex-col gap-4" data-signals=(signals.to_string()) "data-on:submit"=(act::submit(&url(team))) {
+		form class="flex flex-col gap-4" data-signals=(signals.to_string()) method="post" "data-on:submit"=(act::submit(&url(team))) {
 			div class="grid grid-cols-1 gap-4 sm:grid-cols-2" {
 				(number_field("Keep lines for (days)", "retention_days")
 					.attr("min", 1)

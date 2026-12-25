@@ -77,7 +77,7 @@ pub(super) async fn page(
 									}
 									@if can_update {
 										form class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem_auto]"
-											"data-on:submit"=(act::submit(&format!("{base}/domains/{}", svc.name))) {
+											method="post" "data-on:submit"=(act::submit(&format!("{base}/domains/{}", svc.name))) {
 											label class="flex flex-col gap-2 text-sm font-medium" {
 												span class="sr-only" { "Hostname for " (svc.name) }
 												input class=(INPUT) type="text" autocomplete="off" spellcheck="false"

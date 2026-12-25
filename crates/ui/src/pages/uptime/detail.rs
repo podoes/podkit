@@ -237,7 +237,7 @@ async fn page(
 			(metrics_section(&section, &charts(&points, range, now.unix_timestamp())))
 			(Card::new().flush().title("Incidents").body(incident_list(&incidents, now)))
 			@if can_edit {
-				form id="uptime-edit" class="flex flex-col gap-6" "data-on:submit"=(post) {
+				form id="uptime-edit" class="flex flex-col gap-6" method="post" "data-on:submit"=(post) {
 					(Card::new()
 						.flush()
 						.title("Settings")

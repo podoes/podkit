@@ -325,7 +325,7 @@ fn freeze_form(base: &str) -> Markup {
 		js_string(&format!("{base}/freezes"))
 	);
 	let form = html! {
-		form class="flex flex-col gap-4" "data-on:submit"=(submit) {
+		form class="flex flex-col gap-4" method="post" "data-on:submit"=(submit) {
 			(Segmented::new(Label("How often"), "fz_kind")
 				.hide_label()
 				.option("recurring", "Every week")
@@ -556,7 +556,7 @@ fn rules_card(
 	let lead = "What a push to the repository does. Without these rules a push to the followed branch deploys at once.";
 	html! {
 		@if can_edit {
-			form class="flex flex-col gap-6" "data-signals"=(initial.to_string()) "data-on:submit"=(save) {
+			form class="flex flex-col gap-6" "data-signals"=(initial.to_string()) method="post" "data-on:submit"=(save) {
 				(field_card("Repository", Some(lead), &html! { (repository) (rules_fields(has_provider, git_ref)) }))
 				(save_bar(RULE_FIELDS))
 			}
