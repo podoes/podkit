@@ -37,10 +37,10 @@
 <h1 id="auth-t">Reset your password</h1>
 <p class="ui-lede">We'll email you a link that works for 30 minutes.</p>
 </div>
-<form class="ui-auth-form" data-on:submit="evt.preventDefault(); @post('/login/forgot')">
-<div class="cn-field">
-<label class="cn-field cn-label" for="fp-email">Email</label>
-<input id="fp-email" class="cn-input" type="email" autocomplete="username" required autofocus placeholder="you@example.com" data-bind:email>
+<form class="ui-auth-form" method="post" data-on:submit="evt.preventDefault(); @post('/login/forgot')">
+<div data-ui="input" class="cn-field">
+<label for="fp-email" class="cn-label">Email</label>
+<input id="fp-email" name="email" type="email" placeholder="you@example.com" autocomplete="username" required class="cn-input" autofocus data-bind:email>
 </div>
 <div class="cn-notice cn-notice-danger" role="alert" data-show="$_error" style="display: none">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="circle-alert">
@@ -50,7 +50,7 @@
 <span class="cn-notice-text" data-text="$_error">
 </span>
 </div>
-<button type="submit" class="cn-button cn-button-primary cn-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
+<button data-ui="button" type="submit" class="cn-button cn-button-primary cn-button-lg ui-button-block" data-indicator:_busy data-attr:disabled="$_busy" data-attr:aria-busy="$_busy">
 <span>Send reset link</span>
 </button>
 </form>

@@ -17,7 +17,7 @@ use serde::Deserialize;
 
 use super::slug;
 use crate::components::{
-	BannerKind, act_now_marker, banner, chip, chip_group, empty_state, icon, security_badge,
+	BannerKind, act_now_marker, banner, chip, chip_group, empty_state, glyph, icon, security_badge,
 	severity_chip, table,
 };
 use crate::error;
@@ -283,14 +283,14 @@ fn scan_card(
 		div class="flex flex-wrap items-center gap-2" {
 			@if view.has_sbom {
 				(Button::link("SBOM", &sbom)
-					.class("ui-icon-lead")
-					.trailing(icon("download"))
+
+					.icon(glyph("download"))
 					.flag("download"))
 			}
 			@if can_scan && found.scanning_on && !scan.status.in_progress() {
 				(Button::new("Scan again")
-					.class("ui-icon-lead")
-					.trailing(icon("refresh-cw"))
+
+					.icon(glyph("refresh-cw"))
 					.attr("data-on:click", &again)
 					.flag("data-indicator:_busy")
 					.attr("data-attr:disabled", "$_busy"))

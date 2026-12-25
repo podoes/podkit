@@ -144,26 +144,36 @@
 <form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/security/servers/1')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Image scanning</legend>
-<div class="ui-check-row">
-<input id="scan-enabled" type="checkbox" switch role="switch" class="cn-switch" data-bind:scan_enabled aria-describedby="scan-enabled-help">
-<div>
-<label for="scan-enabled" class="ui-check-title">Scan images</label>
-<small id="scan-enabled-help">Turn it off to stop scanning on this server. Earlier results stay.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="scan-enabled" name="scan_enabled" type="checkbox" role="switch" aria-describedby="scan-enabled-help" class="cn-switch" data-bind:scan_enabled>
+<div class="cn-toggle-text">
+<label for="scan-enabled" class="cn-label">Scan images</label>
+<p id="scan-enabled-help" class="cn-help">Turn it off to stop scanning on this server. Earlier results stay.</p>
+</div>
 </div>
 </div>
 <div class="grid gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">CPUs<input class="cn-input" type="number" min="0.25" max="8" step="0.25" required inputmode="decimal" data-bind:scan_cpus>
-</label>
-<label class="cn-field cn-label">Memory (MiB)<input class="cn-input" type="number" min="256" max="16384" step="64" required inputmode="numeric" data-bind:scan_memory>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="scan_cpus" class="cn-label">CPUs</label>
+<input id="scan_cpus" name="scan_cpus" type="number" required class="cn-input" min="0.25" max="8" step="0.25" inputmode="decimal" data-bind:scan_cpus>
 </div>
-<label class="cn-field cn-label">Keep older results (days)<input class="cn-input" type="number" min="1" max="3650" step="1" required inputmode="numeric" data-bind:scan_retention>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="scan_memory" class="cn-label">Memory (MiB)</label>
+<input id="scan_memory" name="scan_memory" type="number" required class="cn-input" min="256" max="16384" step="64" inputmode="numeric" data-bind:scan_memory>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="scan_retention" class="cn-label">Keep older results (days)</label>
+<input id="scan_retention" name="scan_retention" type="number" required class="cn-input" min="1" max="3650" step="1" inputmode="numeric" data-bind:scan_retention>
+</div>
 </fieldset>
 <p class="text-sm text-destructive" role="alert" data-show="$_scan_error" data-text="$_scan_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_scan_busy data-attr:disabled="$_scan_busy">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_scan_busy data-attr:disabled="$_scan_busy">
+<span>Save</span>
+</button>
 </div>
 </form>
 </section>
@@ -329,21 +339,29 @@
 <form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/security/servers/1')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0" disabled>
 <legend class="ui-visually-hidden">Image scanning</legend>
-<div class="ui-check-row">
-<input id="scan-enabled" type="checkbox" switch role="switch" class="cn-switch" data-bind:scan_enabled aria-describedby="scan-enabled-help">
-<div>
-<label for="scan-enabled" class="ui-check-title">Scan images</label>
-<small id="scan-enabled-help">Turn it off to stop scanning on this server. Earlier results stay.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="scan-enabled" name="scan_enabled" type="checkbox" role="switch" aria-describedby="scan-enabled-help" class="cn-switch" data-bind:scan_enabled>
+<div class="cn-toggle-text">
+<label for="scan-enabled" class="cn-label">Scan images</label>
+<p id="scan-enabled-help" class="cn-help">Turn it off to stop scanning on this server. Earlier results stay.</p>
+</div>
 </div>
 </div>
 <div class="grid gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">CPUs<input class="cn-input" type="number" min="0.25" max="8" step="0.25" required inputmode="decimal" data-bind:scan_cpus>
-</label>
-<label class="cn-field cn-label">Memory (MiB)<input class="cn-input" type="number" min="256" max="16384" step="64" required inputmode="numeric" data-bind:scan_memory>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="scan_cpus" class="cn-label">CPUs</label>
+<input id="scan_cpus" name="scan_cpus" type="number" required class="cn-input" min="0.25" max="8" step="0.25" inputmode="decimal" data-bind:scan_cpus>
 </div>
-<label class="cn-field cn-label">Keep older results (days)<input class="cn-input" type="number" min="1" max="3650" step="1" required inputmode="numeric" data-bind:scan_retention>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="scan_memory" class="cn-label">Memory (MiB)</label>
+<input id="scan_memory" name="scan_memory" type="number" required class="cn-input" min="256" max="16384" step="64" inputmode="numeric" data-bind:scan_memory>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="scan_retention" class="cn-label">Keep older results (days)</label>
+<input id="scan_retention" name="scan_retention" type="number" required class="cn-input" min="1" max="3650" step="1" inputmode="numeric" data-bind:scan_retention>
+</div>
 </fieldset>
 <p class="text-sm text-destructive" role="alert" data-show="$_scan_error" data-text="$_scan_error" style="display: none">
 </p>
@@ -484,26 +502,36 @@
 <form class="flex max-w-md flex-col gap-4" data-on:submit="evt.preventDefault(); @post('/teams/1/security/servers/10')">
 <fieldset class="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
 <legend class="ui-visually-hidden">Image scanning</legend>
-<div class="ui-check-row">
-<input id="scan-enabled" type="checkbox" switch role="switch" class="cn-switch" data-bind:scan_enabled aria-describedby="scan-enabled-help">
-<div>
-<label for="scan-enabled" class="ui-check-title">Scan images</label>
-<small id="scan-enabled-help">Turn it off to stop scanning on this server. Earlier results stay.</small>
+<div data-ui="switch" class="cn-field">
+<div class="cn-toggle cn-toggle-end">
+<input id="scan-enabled" name="scan_enabled" type="checkbox" role="switch" aria-describedby="scan-enabled-help" class="cn-switch" data-bind:scan_enabled>
+<div class="cn-toggle-text">
+<label for="scan-enabled" class="cn-label">Scan images</label>
+<p id="scan-enabled-help" class="cn-help">Turn it off to stop scanning on this server. Earlier results stay.</p>
+</div>
 </div>
 </div>
 <div class="grid gap-4 sm:grid-cols-2">
-<label class="cn-field cn-label">CPUs<input class="cn-input" type="number" min="0.25" max="8" step="0.25" required inputmode="decimal" data-bind:scan_cpus>
-</label>
-<label class="cn-field cn-label">Memory (MiB)<input class="cn-input" type="number" min="256" max="16384" step="64" required inputmode="numeric" data-bind:scan_memory>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="scan_cpus" class="cn-label">CPUs</label>
+<input id="scan_cpus" name="scan_cpus" type="number" required class="cn-input" min="0.25" max="8" step="0.25" inputmode="decimal" data-bind:scan_cpus>
 </div>
-<label class="cn-field cn-label">Keep older results (days)<input class="cn-input" type="number" min="1" max="3650" step="1" required inputmode="numeric" data-bind:scan_retention>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="scan_memory" class="cn-label">Memory (MiB)</label>
+<input id="scan_memory" name="scan_memory" type="number" required class="cn-input" min="256" max="16384" step="64" inputmode="numeric" data-bind:scan_memory>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="scan_retention" class="cn-label">Keep older results (days)</label>
+<input id="scan_retention" name="scan_retention" type="number" required class="cn-input" min="1" max="3650" step="1" inputmode="numeric" data-bind:scan_retention>
+</div>
 </fieldset>
 <p class="text-sm text-destructive" role="alert" data-show="$_scan_error" data-text="$_scan_error" style="display: none">
 </p>
 <div>
-<button type="submit" class="cn-button cn-button-secondary" data-indicator:_scan_busy data-attr:disabled="$_scan_busy">Save</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-secondary" data-indicator:_scan_busy data-attr:disabled="$_scan_busy">
+<span>Save</span>
+</button>
 </div>
 </form>
 </section>

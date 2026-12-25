@@ -7,21 +7,27 @@
 <p class="ui-lede">SSH keys podkit uses to reach servers and clone repositories.</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="import-key" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('import-key').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add key</button>
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="generate-key" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('generate-key').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>Generate</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="import-key" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add key</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="generate-key" aria-haspopup="dialog" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 VERSION8.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>
+<span>Generate</span>
+</button>
 </div>
 </header>
-<section class="cn-card cn-card-flush" aria-labelledby="keys-title">
+<div data-ui="card" class="cn-card" role="region" aria-label="SSH keys">
 <div class="cn-card-head">
-<h2 id="keys-title" class="cn-card-title">SSH keys</h2>
+<div>
+<h2 class="cn-card-title">SSH keys</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div data-ui="table" id="key-list" role="region" aria-label="SSH keys" tabindex="0" class="cn-table cn-table-stacked">
@@ -45,7 +51,7 @@
 <span class="ui-key-fp">SHA256:abcdef</span>
 </td>
 <td data-label="Type">
-<span class="cn-badge cn-badge-plain">Ed25519</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Ed25519</span>
 </td>
 <td data-label="Used by">
 <span class="ui-key-uses">
@@ -57,7 +63,9 @@
 </td>
 <td class="cn-table-act">
 <div class="ui-row-actions">
-<button type="button" class="cn-button cn-button-ghost cn-button-sm" command="show-modal" commandfor="public-key-1" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('public-key-1').showModal()">Copy public key</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="public-key-1" aria-haspopup="dialog" class="cn-button cn-button-ghost cn-button-sm" data-on:click="el.commandForElement || document.getElementById('public-key-1').showModal()">
+<span>Copy public key</span>
+</button>
 <div data-ui="menu" class="cn-menu-root">
 <button type="button" id="key-menu-1-trigger" popovertarget="key-menu-1" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for deploy" class="cn-button cn-button-ghost cn-button-square ui-menu-trigger">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="ellipsis">
@@ -67,17 +75,16 @@
 </button>
 <div id="key-menu-1" role="menu" aria-labelledby="key-menu-1-trigger" popover="auto" class="cn-menu">
 <div class="cn-menu-heading" role="presentation">Key</div>
-<button type="button" class="cn-menu-item" command="show-modal" commandfor="rotate-key" aria-haspopup="dialog" data-on:click="$_k_id = '1'; $_k_name = 'deploy'; $_k_uses = 'edge-fra,\u0020new-box'; $_rotate_error = ''; $_rotated = false; $_delete_error = ''; el.commandForElement || document.getElementById('rotate-key').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="refresh-cw">
-<use href="/static/icons.svg?v=HASH#refresh-cw">
-</use>
-</svg>Rotate…</button>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="rotate-key" class="cn-menu-item" aria-haspopup="dialog" data-on:click="$_k_id = '1'; $_k_name = 'deploy'; $_k_uses = 'edge-fra,\u0020new-box'; $_rotate_error = ''; $_rotated = false; $_delete_error = ''; el.commandForElement || document.getElementById('rotate-key').showModal()">Rotate…</button>
 <div class="cn-menu-line" role="separator">
 </div>
-<button type="button" class="cn-menu-item cn-menu-danger" command="show-modal" commandfor="delete-key" aria-haspopup="dialog" data-on:click="$_k_id = '1'; $_k_name = 'deploy'; $_k_uses = 'edge-fra,\u0020new-box'; $_rotate_error = ''; $_rotated = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-key').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button type="button" role="menuitem" tabindex="-1" command="show-modal" commandfor="delete-key" class="cn-menu-item cn-menu-danger" aria-haspopup="dialog" data-on:click="$_k_id = '1'; $_k_name = 'deploy'; $_k_uses = 'edge-fra,\u0020new-box'; $_rotate_error = ''; $_rotated = false; $_delete_error = ''; el.commandForElement || document.getElementById('delete-key').showModal()">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6"/>
+<path d="M14 11v6"/>
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+<path d="M3 6h18"/>
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>Delete…</button>
 </div>
 </div>
@@ -88,18 +95,22 @@
 </table>
 </div>
 </div>
-</section>
-<section class="cn-card cn-card-flush" aria-labelledby="tokens-title">
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Looking for API tokens?">
 <div class="cn-card-head">
-<h2 id="tokens-title" class="cn-card-title">Looking for API tokens?</h2>
+<div>
+<h2 class="cn-card-title">Looking for API tokens?</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <p class="ui-lede">They are under Settings, next to the rest of what signs in to podkit.</p>
 <div>
-<a href="/teams/1/settings/api-tokens" class="cn-button cn-button-secondary">API tokens</a>
+<a data-ui="button" href="/teams/1/settings/api-tokens" class="cn-button cn-button-secondary">
+<span>API tokens</span>
+</a>
 </div>
 </div>
-</section>
+</div>
 <dialog data-ui="dialog" id="public-key-1" closedby="any" aria-labelledby="public-key-1-title" aria-describedby="public-key-1-description" class="cn-dialog">
 <header class="cn-dialog-head">
 <div>
@@ -133,9 +144,9 @@
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="public-key-1" class="cn-button cn-button-secondary">
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="public-key-1-discard">
 <header class="cn-dialog-head">
@@ -169,18 +180,23 @@
 </header>
 <div class="cn-dialog-body">
 <form id="generate-form" class="flex flex-col gap-4" data-show="!$_gen_done" data-on:submit="evt.preventDefault(); @post('/teams/1/keys/generate')" data-indicator:_busy>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="deploy-box" autofocus data-bind:gen_name>
-</label>
-<label class="cn-field cn-label">Type<select class="cn-input" data-bind:gen_algorithm>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="input" class="cn-field">
+<label for="gen_name" class="cn-label">Name</label>
+<input id="gen_name" name="gen_name" type="text" placeholder="deploy-box" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:gen_name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="gen_algorithm" class="cn-label">Type</label>
+<div class="cn-select">
+<select id="gen_algorithm" name="gen_algorithm" aria-describedby="gen_algorithm-help" class="cn-input" data-bind:gen_algorithm>
 <option value="ed25519">Ed25519 (recommended)</option>
 <option value="rsa">RSA 4096</option>
 </select>
-<span class="cn-help">Use RSA only for a server or git host that does not accept Ed25519. Making one takes a few seconds.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="gen_algorithm-help" class="cn-help">Use RSA only for a server or git host that does not accept Ed25519. Making one takes a few seconds.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
@@ -189,15 +205,17 @@
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="!$_gen_done">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="generate-form" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Generate key</button>
+<button data-ui="button" type="button" command="close" commandfor="generate-key" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="generate-form" data-attr:disabled="$_busy">
+<span>Generate key</span>
+</button>
 </div>
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_gen_done" style="display: none">
-<form method="dialog">
-<button class="cn-button cn-button-primary">Done</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="generate-key" class="cn-button cn-button-primary">
+<span>Done</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="generate-key-discard">
@@ -231,13 +249,17 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="import-form" class="flex flex-col gap-4" data-show="!$_imp_done" data-on:submit="evt.preventDefault(); @post('/teams/1/keys/import')" data-indicator:_busy>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="ci-runner" autofocus data-bind:imp_name>
-</label>
-<label class="cn-field cn-label">Private key<textarea class="cn-input cn-textarea font-mono text-sm" required rows="7" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste an OpenSSH or PEM private key" data-bind:imp_key>
+<form id="import-form" class="flex flex-col gap-4" method="post" data-show="!$_imp_done" data-on:submit="evt.preventDefault(); @post('/teams/1/keys/import')" data-indicator:_busy>
+<div data-ui="input" class="cn-field">
+<label for="imp_name" class="cn-label">Name</label>
+<input id="imp_name" name="imp_name" type="text" placeholder="ci-runner" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:imp_name>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="imp_key" class="cn-label">Private key</label>
+<textarea id="imp_key" name="imp_key" rows="7" aria-describedby="imp_key-help" required class="cn-input cn-textarea font-mono text-sm" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste an OpenSSH or PEM private key" data-bind:imp_key>
 </textarea>
-<span class="cn-help">Stored encrypted and never shown again, here or in the API. A key with a passphrase is refused: remove the passphrase first.</span>
-</label>
+<p id="imp_key-help" class="cn-help">Stored encrypted and never shown again, here or in the API. A key with a passphrase is refused: remove the passphrase first.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
@@ -246,15 +268,17 @@
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="!$_imp_done">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="import-form" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Import key</button>
+<button data-ui="button" type="button" command="close" commandfor="import-key" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="import-form" data-attr:disabled="$_busy">
+<span>Import key</span>
+</button>
 </div>
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_imp_done" style="display: none">
-<form method="dialog">
-<button class="cn-button cn-button-primary">Done</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="import-key" class="cn-button cn-button-primary">
+<span>Done</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="import-key-discard">
@@ -306,15 +330,17 @@
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="!$_rotated">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/keys/' + $_k_id + '/rotate')" data-indicator:_rotating data-attr:disabled="$_rotating || $_k_uses === ''">Rotate key</button>
+<button data-ui="button" type="button" command="close" commandfor="rotate-key" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/1/keys/' + $_k_id + '/rotate')" data-indicator:_rotating data-attr:disabled="$_rotating || $_k_uses === ''">
+<span>Rotate key</span>
+</button>
 </div>
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_rotated" style="display: none">
-<form method="dialog">
-<button class="cn-button cn-button-primary">Done</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="rotate-key" class="cn-button cn-button-primary">
+<span>Done</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rotate-key-discard">
@@ -353,7 +379,7 @@
 </strong>?</p>
 <p class="text-sm text-destructive" data-show="$_k_uses !== ''" style="display: none">It is in use by <span data-text="$_k_uses">
 </span>. Switch them to another key first.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>
@@ -361,7 +387,7 @@
 <form method="dialog">
 <button class="cn-button cn-button-secondary" autofocus>Keep it</button>
 </form>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/keys/' + $_k_id + '/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $_k_uses !== ''">Delete key</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/keys/' + $_k_id + '/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $_k_uses !== ''" disabled>Delete key</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-key-discard">
 <header class="cn-dialog-head">
@@ -393,9 +419,11 @@
 <p class="ui-lede">SSH keys podkit uses to reach servers and clone repositories.</p>
 </div>
 </header>
-<section class="cn-card cn-card-flush" aria-labelledby="keys-title">
+<div data-ui="card" class="cn-card" role="region" aria-label="SSH keys">
 <div class="cn-card-head">
-<h2 id="keys-title" class="cn-card-title">SSH keys</h2>
+<div>
+<h2 class="cn-card-title">SSH keys</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <div data-ui="table" id="key-list" role="region" aria-label="SSH keys" tabindex="0" class="cn-table cn-table-stacked">
@@ -419,7 +447,7 @@
 <span class="ui-key-fp">SHA256:abcdef</span>
 </td>
 <td data-label="Type">
-<span class="cn-badge cn-badge-plain">Ed25519</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Ed25519</span>
 </td>
 <td data-label="Used by">
 <span class="ui-key-uses">
@@ -431,7 +459,9 @@
 </td>
 <td class="cn-table-act">
 <div class="ui-row-actions">
-<button type="button" class="cn-button cn-button-ghost cn-button-sm" command="show-modal" commandfor="public-key-1" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('public-key-1').showModal()">Copy public key</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="public-key-1" aria-haspopup="dialog" class="cn-button cn-button-ghost cn-button-sm" data-on:click="el.commandForElement || document.getElementById('public-key-1').showModal()">
+<span>Copy public key</span>
+</button>
 </div>
 </td>
 </tr>
@@ -439,18 +469,22 @@
 </table>
 </div>
 </div>
-</section>
-<section class="cn-card cn-card-flush" aria-labelledby="tokens-title">
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Looking for API tokens?">
 <div class="cn-card-head">
-<h2 id="tokens-title" class="cn-card-title">Looking for API tokens?</h2>
+<div>
+<h2 class="cn-card-title">Looking for API tokens?</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <p class="ui-lede">They are under Settings, next to the rest of what signs in to podkit.</p>
 <div>
-<a href="/teams/1/settings/api-tokens" class="cn-button cn-button-secondary">API tokens</a>
+<a data-ui="button" href="/teams/1/settings/api-tokens" class="cn-button cn-button-secondary">
+<span>API tokens</span>
+</a>
 </div>
 </div>
-</section>
+</div>
 <dialog data-ui="dialog" id="public-key-1" closedby="any" aria-labelledby="public-key-1-title" aria-describedby="public-key-1-description" class="cn-dialog">
 <header class="cn-dialog-head">
 <div>
@@ -484,9 +518,9 @@
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Close</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="public-key-1" class="cn-button cn-button-secondary">
+<span>Close</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="public-key-1-discard">
 <header class="cn-dialog-head">
@@ -518,22 +552,29 @@
 <p class="ui-lede">SSH keys podkit uses to reach servers and clone repositories.</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="import-key" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('import-key').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="plus">
-<use href="/static/icons.svg?v=HASH#plus">
-</use>
-</svg>Add key</button>
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="generate-key" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('generate-key').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>Generate</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="import-key" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14"/>
+<path d="M12 5v14"/>
+</svg>
+<span>Add key</span>
+</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="generate-key" aria-haspopup="dialog" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 VERSION8.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>
+<span>Generate</span>
+</button>
 </div>
 </header>
-<section class="cn-card cn-card-flush" aria-labelledby="keys-title">
+<div data-ui="card" class="cn-card" role="region" aria-label="SSH keys">
 <div class="cn-card-head">
-<h2 id="keys-title" class="cn-card-title">SSH keys</h2>
+<div>
+<h2 class="cn-card-title">SSH keys</h2>
 </div>
+</div>
+<div class="cn-card-body">
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
@@ -544,18 +585,23 @@
 <h2>No keys yet.</h2>
 <p>Generate a key, or import one you already use. Servers log in with it and git repositories are cloned with it.</p>
 </div>
-</section>
-<section class="cn-card cn-card-flush" aria-labelledby="tokens-title">
+</div>
+</div>
+<div data-ui="card" class="cn-card" role="region" aria-label="Looking for API tokens?">
 <div class="cn-card-head">
-<h2 id="tokens-title" class="cn-card-title">Looking for API tokens?</h2>
+<div>
+<h2 class="cn-card-title">Looking for API tokens?</h2>
+</div>
 </div>
 <div class="cn-card-body">
 <p class="ui-lede">They are under Settings, next to the rest of what signs in to podkit.</p>
 <div>
-<a href="/teams/4/settings/api-tokens" class="cn-button cn-button-secondary">API tokens</a>
+<a data-ui="button" href="/teams/4/settings/api-tokens" class="cn-button cn-button-secondary">
+<span>API tokens</span>
+</a>
 </div>
 </div>
-</section>
+</div>
 <dialog data-ui="dialog" id="generate-key" closedby="any" aria-labelledby="generate-key-title" aria-describedby="generate-key-description" class="cn-dialog">
 <header class="cn-dialog-head">
 <div>
@@ -571,18 +617,23 @@
 </header>
 <div class="cn-dialog-body">
 <form id="generate-form" class="flex flex-col gap-4" data-show="!$_gen_done" data-on:submit="evt.preventDefault(); @post('/teams/4/keys/generate')" data-indicator:_busy>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="deploy-box" autofocus data-bind:gen_name>
-</label>
-<label class="cn-field cn-label">Type<select class="cn-input" data-bind:gen_algorithm>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="input" class="cn-field">
+<label for="gen_name" class="cn-label">Name</label>
+<input id="gen_name" name="gen_name" type="text" placeholder="deploy-box" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:gen_name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="gen_algorithm" class="cn-label">Type</label>
+<div class="cn-select">
+<select id="gen_algorithm" name="gen_algorithm" aria-describedby="gen_algorithm-help" class="cn-input" data-bind:gen_algorithm>
 <option value="ed25519">Ed25519 (recommended)</option>
 <option value="rsa">RSA 4096</option>
 </select>
-<span class="cn-help">Use RSA only for a server or git host that does not accept Ed25519. Making one takes a few seconds.</span>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+<p id="gen_algorithm-help" class="cn-help">Use RSA only for a server or git host that does not accept Ed25519. Making one takes a few seconds.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
@@ -591,15 +642,17 @@
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="!$_gen_done">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="generate-form" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Generate key</button>
+<button data-ui="button" type="button" command="close" commandfor="generate-key" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="generate-form" data-attr:disabled="$_busy">
+<span>Generate key</span>
+</button>
 </div>
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_gen_done" style="display: none">
-<form method="dialog">
-<button class="cn-button cn-button-primary">Done</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="generate-key" class="cn-button cn-button-primary">
+<span>Done</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="generate-key-discard">
@@ -633,13 +686,17 @@
 </button>
 </header>
 <div class="cn-dialog-body">
-<form id="import-form" class="flex flex-col gap-4" data-show="!$_imp_done" data-on:submit="evt.preventDefault(); @post('/teams/4/keys/import')" data-indicator:_busy>
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="ci-runner" autofocus data-bind:imp_name>
-</label>
-<label class="cn-field cn-label">Private key<textarea class="cn-input cn-textarea font-mono text-sm" required rows="7" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste an OpenSSH or PEM private key" data-bind:imp_key>
+<form id="import-form" class="flex flex-col gap-4" method="post" data-show="!$_imp_done" data-on:submit="evt.preventDefault(); @post('/teams/4/keys/import')" data-indicator:_busy>
+<div data-ui="input" class="cn-field">
+<label for="imp_name" class="cn-label">Name</label>
+<input id="imp_name" name="imp_name" type="text" placeholder="ci-runner" autocomplete="off" required class="cn-input" maxlength="60" autofocus data-bind:imp_name>
+</div>
+<div data-ui="textarea" class="cn-field">
+<label for="imp_key" class="cn-label">Private key</label>
+<textarea id="imp_key" name="imp_key" rows="7" aria-describedby="imp_key-help" required class="cn-input cn-textarea font-mono text-sm" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste an OpenSSH or PEM private key" data-bind:imp_key>
 </textarea>
-<span class="cn-help">Stored encrypted and never shown again, here or in the API. A key with a passphrase is refused: remove the passphrase first.</span>
-</label>
+<p id="imp_key-help" class="cn-help">Stored encrypted and never shown again, here or in the API. A key with a passphrase is refused: remove the passphrase first.</p>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </form>
@@ -648,15 +705,17 @@
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="!$_imp_done">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="import-form" class="cn-button cn-button-primary" data-attr:disabled="$_busy">Import key</button>
+<button data-ui="button" type="button" command="close" commandfor="import-key" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="import-form" data-attr:disabled="$_busy">
+<span>Import key</span>
+</button>
 </div>
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_imp_done" style="display: none">
-<form method="dialog">
-<button class="cn-button cn-button-primary">Done</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="import-key" class="cn-button cn-button-primary">
+<span>Done</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="import-key-discard">
@@ -708,15 +767,17 @@
 </div>
 <footer class="cn-dialog-foot">
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="!$_rotated">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/4/keys/' + $_k_id + '/rotate')" data-indicator:_rotating data-attr:disabled="$_rotating || $_k_uses === ''">Rotate key</button>
+<button data-ui="button" type="button" command="close" commandfor="rotate-key" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-primary" data-on:click="@post('/teams/4/keys/' + $_k_id + '/rotate')" data-indicator:_rotating data-attr:disabled="$_rotating || $_k_uses === ''">
+<span>Rotate key</span>
+</button>
 </div>
 <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-show="$_rotated" style="display: none">
-<form method="dialog">
-<button class="cn-button cn-button-primary">Done</button>
-</form>
+<button data-ui="button" type="button" command="close" commandfor="rotate-key" class="cn-button cn-button-primary">
+<span>Done</span>
+</button>
 </div>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="rotate-key-discard">
@@ -755,7 +816,7 @@
 </strong>?</p>
 <p class="text-sm text-destructive" data-show="$_k_uses !== ''" style="display: none">It is in use by <span data-text="$_k_uses">
 </span>. Switch them to another key first.</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_delete_error" data-text="$_delete_error" style="display: none">
 </p>
 </div>
 </div>
@@ -763,7 +824,7 @@
 <form method="dialog">
 <button class="cn-button cn-button-secondary" autofocus>Keep it</button>
 </form>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/4/keys/' + $_k_id + '/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $_k_uses !== ''">Delete key</button>
+<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/4/keys/' + $_k_id + '/delete')" data-indicator:_deleting data-attr:disabled="$_deleting || $_k_uses !== ''" disabled>Delete key</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-key-discard">
 <header class="cn-dialog-head">

@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use tower_cookies::Cookies;
 
 use crate::assets::passkey_script;
-use crate::components::icon;
+use crate::components::{glyph, icon};
 use crate::layout::{self, form_banner};
 use crate::{error, safe_next, sse};
 use podkit_core::auth::origin::external_base;
@@ -159,8 +159,8 @@ fn step_card(totp: bool, passkeys: bool) -> Markup {
 			div class="ui-auth-form" {
 				(Button::new("Use a passkey")
 					.size(Size::Large)
-					.class("ui-button-block ui-icon-lead")
-					.trailing(icon("key-round"))
+					.class("ui-button-block")
+					.icon(glyph("key-round"))
 					.attr("data-passkey", "second")
 					.flag("hidden"))
 				p class="cn-help" data-passkey-status role="status" {}
@@ -347,7 +347,7 @@ fn sign_in_failed(e: &ServerError) -> Response {
 			h1 id="auth-t" { "Sign-in did not work" }
 			p class="ui-lede" { (message) }
 		}
-		(auth_link("Back to sign in", "/login").class("ui-icon-lead").trailing(icon("arrow-left")))
+		(auth_link("Back to sign in", "/login").icon(glyph("arrow-left")))
 	};
 	(
 		e.status(),

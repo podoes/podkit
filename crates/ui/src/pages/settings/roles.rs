@@ -485,8 +485,8 @@ mod tests {
 		assert_contains(main, "<th scope=\"row\">Support</th>");
 		assert_not_contains(main, "Create a role");
 		assert_not_contains(main, "Delete Support");
-		assert_not_contains(main, "Edit</a>");
-		assert_contains(main, "View</a>");
+		assert_not_contains(main, "<span>Edit</span></a>");
+		assert_contains(main, "<span>View</span></a>");
 
 		// The edit page is read-only: boxes disabled, no save button.
 		let (s, _, body) = get_html(&app, &format!("{}/900", page(team)), Some(&bob)).await;

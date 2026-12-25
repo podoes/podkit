@@ -23,7 +23,7 @@ use serde_json::json;
 use tower_cookies::cookie::SameSite;
 use tower_cookies::{Cookie, Cookies};
 
-use crate::components::icon;
+use crate::components::{glyph, icon};
 use crate::layout::{self, form_banner};
 use crate::pages::sign_in::{auth_form, auth_link, auth_submit};
 use crate::{error, sse};
@@ -89,7 +89,7 @@ fn invalid_page() -> Response {
 			h1 id="auth-t" { "This invite is not valid any more" }
 			p class="ui-lede" { "It may have been used already, revoked, or it expired. Ask whoever invited you to send a new one." }
 		}
-		(auth_link("Go to sign in", "/login").class("ui-icon-lead").trailing(icon("arrow-left")))
+		(auth_link("Go to sign in", "/login").icon(glyph("arrow-left")))
 	};
 	private(
 		(

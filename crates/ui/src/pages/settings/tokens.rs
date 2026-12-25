@@ -30,7 +30,7 @@ use time::OffsetDateTime;
 use super::frame::{head, settings_body_with, settings_crumbs};
 use crate::act;
 use crate::components::{
-	BannerKind, Confirm, Tone, badge, banner, copy_field, empty_state, icon, table,
+	BannerKind, Confirm, Tone, badge, banner, copy_field, empty_state, glyph, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -469,8 +469,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	};
 	let new = Button::new("New token")
 		.variant(Variant::Primary)
-		.class("ui-icon-lead")
-		.trailing(icon("key-round"))
+		.icon(glyph("key-round"))
 		.opens(CREATE_DIALOG)
 		.render();
 	let (title, lede) = head(&ctx);

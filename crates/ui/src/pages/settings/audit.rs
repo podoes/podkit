@@ -23,7 +23,7 @@ use time::macros::format_description;
 use time::{Date, Duration, OffsetDateTime, Time};
 
 use super::frame::settings_crumbs;
-use crate::components::{Tone, audit_table, empty_state, icon, save_bar, save_bar_saved};
+use crate::components::{Tone, audit_table, empty_state, glyph, save_bar, save_bar_saved};
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
 use crate::sse::{self, js_string};
@@ -175,8 +175,8 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx, Query(p): Query<Params>) 
 				}
 				div class="ui-page-actions" {
 					(Button::link("Export CSV", &export)
-						.class("ui-icon-lead")
-						.trailing(icon("download"))
+
+						.icon(glyph("download"))
 						.flag("download"))
 				}
 			}

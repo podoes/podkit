@@ -24,7 +24,7 @@ use chadcn_components::disclosure::Disclosure;
 use chadcn_components::field::{
 	Input as TextInput, InputKind, PasswordField, SelectField, TextArea,
 };
-use chadcn_components::icon as glyph;
+use chadcn_components::icon as glyphs;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -33,7 +33,7 @@ use tower_cookies::Cookies;
 
 use super::frame::{settings_body, settings_crumbs};
 use crate::components::{
-	Tone, badge, copy_field, icon, later_controls, later_table, save_bar, save_bar_saved, soon_tag,
+	Tone, badge, copy_field, glyph, later_controls, later_table, save_bar, save_bar_saved, soon_tag,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -219,8 +219,9 @@ fn coming(ctx: &TeamCtx) -> Markup {
 		(later_controls("scim", &html! {
 			div {
 				(Button::new("New SCIM token")
-					.class("ui-icon-lead")
-					.trailing(html! { (icon("key-round")) (soon_tag()) }))
+
+					.icon(glyph("key-round"))
+					.trailing(soon_tag()))
 			}
 		}))
 	};
@@ -417,7 +418,7 @@ fn add_form(ctx: &TeamCtx, scope: Scope) -> Markup {
 			div class="ui-actions justify-end" {
 				(Button::new("Add provider")
 					.variant(variant)
-					.icon(glyph::PLUS)
+					.icon(glyphs::PLUS)
 					.submit()
 					.flag("data-indicator:_busy")
 					.attr("data-attr:disabled", "$_busy"))
@@ -502,7 +503,7 @@ async fn edit_page(
 					.description("People who signed in through it can still sign in with their password. Accounts it created have none, so they would be locked out.")
 					.footer(Button::new("Remove provider")
 						.variant(Variant::DangerSolid)
-						.icon(glyph::TRASH)
+						.icon(glyphs::TRASH)
 						.attr("data-on:click", &delete)
 						.render()))
 			}

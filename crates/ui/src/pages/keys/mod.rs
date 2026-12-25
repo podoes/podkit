@@ -13,14 +13,14 @@ use axum::routing::{get, post};
 use chadcn::{Attributes, Id};
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
-use chadcn_components::icon as glyph;
+use chadcn_components::icon as glyphs;
 use chadcn_components::menu::Item;
 use maud::{Markup, Render, html};
 use serde_json::json;
 use time::OffsetDateTime;
 
 use crate::components::{
-	Tone, badge, copy_field, empty_state, icon, menu_label, menu_separator, row_menu, table,
+	Tone, badge, copy_field, empty_state, glyph, menu_label, menu_separator, row_menu, table,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -135,7 +135,7 @@ fn row_actions(key: &KeyView, can_rotate: bool, can_delete: bool) -> Markup {
 						@if can_rotate { (menu_item("Rotate\u{2026}", dialogs::ROTATE)) }
 						@if can_delete {
 							(menu_separator())
-							(menu_item("Delete\u{2026}", dialogs::DELETE).icon(glyph::TRASH).danger())
+							(menu_item("Delete\u{2026}", dialogs::DELETE).icon(glyphs::TRASH).danger())
 						}
 					},
 				))
@@ -229,11 +229,11 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					div class="ui-page-actions" {
 						(Button::new("Add key")
 							.variant(Variant::Primary)
-							.icon(glyph::PLUS)
+							.icon(glyphs::PLUS)
 							.opens(dialogs::IMPORT))
 						(Button::new("Generate")
-							.class("ui-icon-lead")
-							.trailing(icon("key-round"))
+
+							.icon(glyph("key-round"))
 							.opens(dialogs::GENERATE))
 					}
 				}

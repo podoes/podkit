@@ -9,8 +9,8 @@
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;ts_key&quot;:&quot;&quot;,&quot;ts_login_server&quot;:&quot;&quot;,&quot;ts_tags&quot;:&quot;&quot;}">
-<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/tailscale')">
-<div class="cn-card cn-card-flush" data-ui="card">
+<form class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/tailscale')">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Tailscale auth key</h2>
@@ -23,15 +23,31 @@
 <span data-ui="badge" class="cn-badge cn-badge-plain">Not set</span>
 <span class="text-muted-foreground">Create one in the Tailscale admin console, under Settings → Keys.</span>
 </div>
-<div class="flex max-w-md flex-col gap-2">
-<label class="cn-field cn-label" for="ts-key">Auth key</label>
-<input id="ts-key" class="cn-input font-mono" type="password" name="ts_key" maxlength="512" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-key-help" placeholder="tskey-auth-…" data-bind:ts_key>
-<p id="ts-key-help" class="text-sm text-muted-foreground">A reusable key works for every application. A key that expires is only needed the first time a node joins.</p>
+<div class="max-w-md">
+<div data-ui="password" class="cn-field">
+<label for="ts-key" class="cn-label">Auth key</label>
+<div class="cn-password">
+<input id="ts-key" name="ts_key" type="password" autocomplete="new-password" aria-describedby="ts-key-help" class="cn-input font-mono" maxlength="512" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="tskey-auth-…" data-bind:ts_key>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="ts-key-help" class="cn-help">A reusable key works for every application. A key that expires is only needed the first time a node joins.</p>
 </div>
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Connection</h2>
@@ -40,15 +56,15 @@
 </div>
 <div class="cn-card-body">
 <div class="flex max-w-md flex-col gap-4">
-<div class="flex flex-col gap-2">
-<label class="cn-field cn-label" for="ts-login-server">Login server (Headscale)</label>
-<input id="ts-login-server" class="cn-input font-mono" type="url" name="ts_login_server" maxlength="255" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-login-help" placeholder="https://headscale.example.com" data-bind:ts_login_server>
-<p id="ts-login-help" class="text-sm text-muted-foreground">Only for a self-hosted Headscale control server. Use its address and a pre-auth key from it.</p>
+<div data-ui="input" class="cn-field">
+<label for="ts-login-server" class="cn-label">Login server (Headscale)</label>
+<input id="ts-login-server" name="ts_login_server" type="url" placeholder="https://headscale.example.com" autocomplete="off" aria-describedby="ts-login-server-help" class="cn-input font-mono" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="255" data-bind:ts_login_server>
+<p id="ts-login-server-help" class="cn-help">Only for a self-hosted Headscale control server. Use its address and a pre-auth key from it.</p>
 </div>
-<div class="flex flex-col gap-2">
-<label class="cn-field cn-label" for="ts-tags">Tags</label>
-<input id="ts-tags" class="cn-input font-mono" type="text" name="ts_tags" maxlength="500" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-tags-help" placeholder="tag:podkit" data-bind:ts_tags>
-<p id="ts-tags-help" class="text-sm text-muted-foreground">Tags the sidecars advertise, separated by spaces. The auth key must be allowed to use them.</p>
+<div data-ui="input" class="cn-field">
+<label for="ts-tags" class="cn-label">Tags</label>
+<input id="ts-tags" name="ts_tags" type="text" placeholder="tag:podkit" autocomplete="off" aria-describedby="ts-tags-help" class="cn-input font-mono" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" data-bind:ts_tags>
+<p id="ts-tags-help" class="cn-help">Tags the sidecars advertise, separated by spaces. The auth key must be allowed to use them.</p>
 </div>
 </div>
 </div>
@@ -80,7 +96,7 @@
 </div>
 </form>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">podkit on the tailnet</h2>
@@ -110,7 +126,7 @@
 </header>
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Tailscale</h2>
@@ -123,7 +139,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">podkit on the tailnet</h2>
@@ -154,8 +170,8 @@
 <div class="ui-settings-main">
 <div class="flex flex-col gap-6">
 <div class="flex flex-col gap-6" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;ts_key&quot;:&quot;&quot;,&quot;ts_login_server&quot;:&quot;&quot;,&quot;ts_tags&quot;:&quot;&quot;}">
-<form class="flex flex-col gap-6" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/tailscale')">
-<div class="cn-card cn-card-flush" data-ui="card">
+<form class="flex flex-col gap-6" method="post" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/tailscale')">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Tailscale auth key</h2>
@@ -168,15 +184,31 @@
 <span data-ui="badge" class="cn-badge cn-badge-plain">Not set</span>
 <span class="text-muted-foreground">Create one in the Tailscale admin console, under Settings → Keys.</span>
 </div>
-<div class="flex max-w-md flex-col gap-2">
-<label class="cn-field cn-label" for="ts-key">Auth key</label>
-<input id="ts-key" class="cn-input font-mono" type="password" name="ts_key" maxlength="512" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-key-help" placeholder="tskey-auth-…" data-bind:ts_key>
-<p id="ts-key-help" class="text-sm text-muted-foreground">A reusable key works for every application. A key that expires is only needed the first time a node joins.</p>
+<div class="max-w-md">
+<div data-ui="password" class="cn-field">
+<label for="ts-key" class="cn-label">Auth key</label>
+<div class="cn-password">
+<input id="ts-key" name="ts_key" type="password" autocomplete="new-password" aria-describedby="ts-key-help" class="cn-input font-mono" maxlength="512" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="tskey-auth-…" data-bind:ts_key>
+<button type="button" class="cn-reveal" data-cn-reveal aria-label="Show password" aria-pressed="false">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.VERSION2.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+<circle cx="12" cy="12" r="3"/>
+</svg>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+<path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+<path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+<path d="m2 2 20 20"/>
+</svg>
+</button>
+</div>
+<p id="ts-key-help" class="cn-help">A reusable key works for every application. A key that expires is only needed the first time a node joins.</p>
 </div>
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+</div>
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Connection</h2>
@@ -185,15 +217,15 @@
 </div>
 <div class="cn-card-body">
 <div class="flex max-w-md flex-col gap-4">
-<div class="flex flex-col gap-2">
-<label class="cn-field cn-label" for="ts-login-server">Login server (Headscale)</label>
-<input id="ts-login-server" class="cn-input font-mono" type="url" name="ts_login_server" maxlength="255" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-login-help" placeholder="https://headscale.example.com" data-bind:ts_login_server>
-<p id="ts-login-help" class="text-sm text-muted-foreground">Only for a self-hosted Headscale control server. Use its address and a pre-auth key from it.</p>
+<div data-ui="input" class="cn-field">
+<label for="ts-login-server" class="cn-label">Login server (Headscale)</label>
+<input id="ts-login-server" name="ts_login_server" type="url" placeholder="https://headscale.example.com" autocomplete="off" aria-describedby="ts-login-server-help" class="cn-input font-mono" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="255" data-bind:ts_login_server>
+<p id="ts-login-server-help" class="cn-help">Only for a self-hosted Headscale control server. Use its address and a pre-auth key from it.</p>
 </div>
-<div class="flex flex-col gap-2">
-<label class="cn-field cn-label" for="ts-tags">Tags</label>
-<input id="ts-tags" class="cn-input font-mono" type="text" name="ts_tags" maxlength="500" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="ts-tags-help" placeholder="tag:podkit" data-bind:ts_tags>
-<p id="ts-tags-help" class="text-sm text-muted-foreground">Tags the sidecars advertise, separated by spaces. The auth key must be allowed to use them.</p>
+<div data-ui="input" class="cn-field">
+<label for="ts-tags" class="cn-label">Tags</label>
+<input id="ts-tags" name="ts_tags" type="text" placeholder="tag:podkit" autocomplete="off" aria-describedby="ts-tags-help" class="cn-input font-mono" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="500" data-bind:ts_tags>
+<p id="ts-tags-help" class="cn-help">Tags the sidecars advertise, separated by spaces. The auth key must be allowed to use them.</p>
 </div>
 </div>
 </div>
@@ -225,7 +257,7 @@
 </div>
 </form>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">podkit on the tailnet</h2>

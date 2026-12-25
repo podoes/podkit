@@ -27,7 +27,7 @@ use time::{Duration, OffsetDateTime, Time};
 use super::egress;
 use super::frame::{settings_body, settings_crumbs};
 use crate::charts::{Chart, Series, Unit, line_chart};
-use crate::components::{MeterLevel, Tone, icon, save_bar_in, save_bar_saved, usage_meter};
+use crate::components::{MeterLevel, Tone, glyph, save_bar_in, save_bar_saved, usage_meter};
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
 use crate::sse::{self, js_string};
@@ -222,8 +222,7 @@ fn history_card(
 	let export = |label: &'static str, query: &str| {
 		let href = format!("{base}/export?{query}");
 		Button::link(label, &href)
-			.class("ui-icon-lead")
-			.trailing(icon("download"))
+			.icon(glyph("download"))
 			.flag("download")
 			.render()
 	};

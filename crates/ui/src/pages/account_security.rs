@@ -25,7 +25,7 @@ use chadcn_components::card::Card;
 use chadcn_components::dialog::Dialog;
 use chadcn_components::disclosure::Disclosure;
 use chadcn_components::field::{Input, PasswordField};
-use chadcn_components::icon as glyph;
+use chadcn_components::icon as glyphs;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -34,7 +34,7 @@ use serde_json::{Value, json};
 use tower_cookies::Cookies;
 
 use crate::assets::passkey_script;
-use crate::components::{BannerKind, Tone, badge, banner, icon, table};
+use crate::components::{BannerKind, Tone, badge, banner, glyph, icon, table};
 use crate::extract::{TeamCtx, UiUser};
 use crate::layout::{app_page, form_error};
 use crate::pages::settings::settings_body;
@@ -351,7 +351,7 @@ fn totp_setup(base: &str, setup: &Enrollment) -> Markup {
 				div class="ui-actions" {
 					(Button::new("Turn on")
 						.variant(Variant::Primary)
-						.icon(glyph::CHECK)
+						.icon(glyphs::CHECK)
 						.submit()
 						.flag("data-indicator:_busy")
 						.attr("data-attr:disabled", "$_busy"))
@@ -413,7 +413,7 @@ fn codes_block(codes: &[String], back: &str) -> Markup {
 					ol class="ui-codes" {
 						@for code in codes { li { code class="ui-mono" { (code) } } }
 					}
-					(Button::link("I saved them", back).variant(Variant::Primary).icon(glyph::CHECK))
+					(Button::link("I saved them", back).variant(Variant::Primary).icon(glyphs::CHECK))
 				}))
 		}
 	}
@@ -435,8 +435,8 @@ fn two_factor_card(
 					.attr("maxlength", 60))
 				div class="ui-actions" {
 					(Button::new("Add a passkey")
-						.class("ui-icon-lead")
-						.trailing(icon("key-round"))
+
+						.icon(glyph("key-round"))
 						.attr("data-passkey", "register")
 						.flag("hidden"))
 				}

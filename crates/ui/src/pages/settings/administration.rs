@@ -25,7 +25,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::frame::{settings_body, settings_crumbs};
-use crate::components::{TabItem, Tone, badge, empty_state, icon, table};
+use crate::components::{TabItem, Tone, badge, empty_state, glyph, table};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
@@ -184,8 +184,8 @@ fn search_box(action: &str, q: &str) -> Markup {
 				.attr("maxlength", 100))
 			(Button::new("Search")
 				.submit()
-				.class("ui-icon-lead")
-				.trailing(icon("search")))
+
+				.icon(glyph("search")))
 		}
 	}
 }
@@ -342,11 +342,8 @@ pub(super) fn confirm_dialog(
 }
 
 /// A button that opens the dialog `id`, its icon first.
-fn open_button<'a>(id: &'a str, label: &'a str, icon_name: &str) -> Button<'a> {
-	Button::new(label)
-		.class("ui-icon-lead")
-		.trailing(icon(icon_name))
-		.opens(Id::new(id))
+fn open_button<'a>(id: &'a str, label: &'a str, icon_name: &'static str) -> Button<'a> {
+	Button::new(label).icon(glyph(icon_name)).opens(Id::new(id))
 }
 
 async fn user_page(
@@ -360,7 +357,6 @@ async fn user_page(
 	let u = &detail.user;
 	let me = base(ctx.team.id);
 	let at = format!("{me}/users/{}", u.id);
-	let suspended = u.suspended_at.is_some();
 	let rows: Vec<Vec<Markup>> = detail
 		.memberships
 		.iter()
@@ -397,49 +393,7 @@ async fn user_page(
 					}
 				}))
 			@if !u.instance_admin {
-				(Card::new()
-					.title("Actions")
-					.description("Suspending ends their sessions and API tokens at once; their teams keep running.")
-					.body(html! {
-						div class="flex flex-wrap gap-2" {
-							@if suspended {
-								(Button::new("Lift suspension")
-									.attr("data-on:click", format_args!("@post({})", js_string(&format!("{at}/unsuspend")))))
-							} @else {
-								(open_button("suspend-user", "Suspend", "lock"))
-							}
-							@if !suspended {
-								(open_button("transfer-admin", "Make administrator", "key-round"))
-							}
-							@if u.two_factor {
-								(open_button("reset-second-factor", "Remove second factors", "key-round"))
-							}
-							(open_button("delete-user", "Delete", "trash-2").variant(Variant::DangerSolid))
-						}
-					}))
-				(confirm_dialog("suspend-user", "Suspend this person?",
-					"They are signed out now and cannot sign in until you lift it. Their teams keep running.",
-					&u.email, &format!("{at}/suspend"), "Suspend", &html! {}))
-				@if u.two_factor {
-					(reset_dialog(&u.email, &at))
-				}
-				(confirm_dialog("delete-user", "Delete this person?",
-					"Their account, sessions, API tokens, two-step verification and memberships go. It is refused while they are the only Owner of a team.",
-					&u.email, &format!("{at}/delete"), "Delete person", &html! {}))
-				@if !suspended {
-					(confirm_dialog("transfer-admin", "Make this person the administrator?",
-						"You lose the administrator console at once and cannot take it back yourself. Confirm with your own password.",
-						&u.email, &format!("{at}/transfer"), "Hand over the role",
-						&html! {
-							(PasswordField::new(Label("Your password"), "password")
-								.id("transfer-password")
-								.flag("data-bind:password"))
-							(Input::new(Label("Authenticator or recovery code (when you use two-step verification)"), "code")
-								.id("transfer-code")
-								.autocomplete("one-time-code")
-								.flag("data-bind:code"))
-						}))
-				}
+				(user_actions(u, &at))
 			} @else {
 				p class="cn-help" { "This is the administrator. To suspend or delete this account, hand the role to someone else first." }
 			}
@@ -456,6 +410,56 @@ async fn user_page(
 		&crumbs,
 		&settings_body(&ctx, &body),
 	))
+}
+
+/// What the administrator can do to a person, and the question each action asks first.
+fn user_actions(u: &UserRow, at: &str) -> Markup {
+	let suspended = u.suspended_at.is_some();
+	html! {
+		(Card::new()
+			.title("Actions")
+			.description("Suspending ends their sessions and API tokens at once; their teams keep running.")
+			.body(html! {
+				div class="flex flex-wrap gap-2" {
+					@if suspended {
+						(Button::new("Lift suspension")
+							.attr("data-on:click", format_args!("@post({})", js_string(&format!("{at}/unsuspend")))))
+					} @else {
+						(open_button("suspend-user", "Suspend", "lock"))
+					}
+					@if !suspended {
+						(open_button("transfer-admin", "Make administrator", "key-round"))
+					}
+					@if u.two_factor {
+						(open_button("reset-second-factor", "Remove second factors", "key-round"))
+					}
+					(open_button("delete-user", "Delete", "trash-2").variant(Variant::DangerSolid))
+				}
+			}))
+		(confirm_dialog("suspend-user", "Suspend this person?",
+			"They are signed out now and cannot sign in until you lift it. Their teams keep running.",
+			&u.email, &format!("{at}/suspend"), "Suspend", &html! {}))
+		@if u.two_factor {
+			(reset_dialog(&u.email, at))
+		}
+		(confirm_dialog("delete-user", "Delete this person?",
+			"Their account, sessions, API tokens, two-step verification and memberships go. It is refused while they are the only Owner of a team.",
+			&u.email, &format!("{at}/delete"), "Delete person", &html! {}))
+		@if !suspended {
+			(confirm_dialog("transfer-admin", "Make this person the administrator?",
+				"You lose the administrator console at once and cannot take it back yourself. Confirm with your own password.",
+				&u.email, &format!("{at}/transfer"), "Hand over the role",
+				&html! {
+					(PasswordField::new(Label("Your password"), "password")
+						.id("transfer-password")
+						.flag("data-bind:password"))
+					(Input::new(Label("Authenticator or recovery code (when you use two-step verification)"), "code")
+						.id("transfer-code")
+						.autocomplete("one-time-code")
+						.flag("data-bind:code"))
+				}))
+		}
+	}
 }
 
 fn reset_dialog(email: &str, at: &str) -> Markup {

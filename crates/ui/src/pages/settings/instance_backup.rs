@@ -20,7 +20,7 @@ use maud::{Markup, Render, html};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::components::{empty_state, icon, table};
+use crate::components::{empty_state, glyph, table};
 use crate::extract::TeamCtx;
 use crate::layout::form_error;
 use crate::pages::apps::chrome;
@@ -147,8 +147,8 @@ fn settings_card(ctx: &TeamCtx, page: &Page) -> Markup {
 							(Button::new("Save")
 								.variant(Variant::Primary)
 								.submit()
-								.class("ui-icon-lead")
-								.trailing(icon("save"))
+
+								.icon(glyph("save"))
 								.flag("data-indicator:_busy")
 								.attr("data-attr:disabled", "$_busy"))
 						}
@@ -217,8 +217,8 @@ fn history_card(ctx: &TeamCtx, page: &Page) -> Markup {
 		@if ready {
 			(Button::new("Back up now")
 				.size(Size::Small)
-				.class("ui-icon-lead")
-				.trailing(icon("archive"))
+
+				.icon(glyph("archive"))
 				.attr("data-on:click", &start)
 				.flag("data-indicator:_starting")
 				.attr("data-attr:disabled", "$_starting"))

@@ -299,17 +299,21 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">Type <strong class="break-all">alice</strong> to confirm<input class="cn-input" type="text" autocomplete="off" data-bind:confirm>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="delete-team-confirm" class="cn-label">Type alice to confirm</label>
+<input id="delete-team-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" data-bind:confirm>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/settings/delete')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'alice'">Delete team</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-team" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/settings/delete')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'alice'">
+<span>Delete team</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-team-discard">
 <header class="cn-dialog-head">
@@ -780,17 +784,21 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">Type <strong class="break-all">empty</strong> to confirm<input class="cn-input" type="text" autocomplete="off" data-bind:confirm>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="delete-team-confirm" class="cn-label">Type empty to confirm</label>
+<input id="delete-team-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" data-bind:confirm>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/4/settings/delete')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'empty'">Delete team</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-team" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/4/settings/delete')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'empty'">
+<span>Delete team</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-team-discard">
 <header class="cn-dialog-head">

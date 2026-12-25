@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::json;
 use tower_cookies::Cookies;
 
-use crate::components::icon;
+use crate::components::{glyph, icon};
 use crate::layout::{self, form_banner};
 use crate::pages::sign_in::{auth_form, auth_link, auth_submit};
 use crate::{error, sse};
@@ -32,7 +32,7 @@ fn closed_page() -> Markup {
 			h1 id="auth-t" { "Registration is closed" }
 			p class="ui-lede" { "This podkit instance doesn't accept new sign-ups. Ask an administrator to add you." }
 		}
-		(auth_link("Back to sign in", "/login").class("ui-icon-lead").trailing(icon("arrow-left")))
+		(auth_link("Back to sign in", "/login").icon(glyph("arrow-left")))
 	};
 	layout::auth_page("Registration is closed", None, &card)
 }

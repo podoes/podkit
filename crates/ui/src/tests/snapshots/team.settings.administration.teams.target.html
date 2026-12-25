@@ -12,7 +12,7 @@
 <a href="/teams/1/settings/administration/teams" aria-current="page" class="cn-tab">Teams</a>
 </nav>
 <div class="flex flex-col gap-6" data-signals="{&quot;_busy&quot;:false,&quot;_error&quot;:&quot;&quot;,&quot;confirm&quot;:&quot;&quot;,&quot;stop&quot;:false}">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">alice</h2>
@@ -34,7 +34,7 @@
 </dl>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Usage</h2>
@@ -119,7 +119,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Members</h2>
@@ -160,7 +160,7 @@
 </div>
 </div>
 </div>
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
 <h2 class="cn-card-title">Actions</h2>
@@ -169,17 +169,20 @@
 </div>
 <div class="cn-card-body">
 <div class="flex flex-wrap gap-2">
-<button type="button" class="cn-button cn-button-secondary" command="show-modal" commandfor="suspend-team" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('suspend-team').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="lock">
-<use href="/static/icons.svg?v=HASH#lock">
-</use>
+<button data-ui="button" type="button" command="show-modal" commandfor="suspend-team" aria-haspopup="dialog" class="cn-button cn-button-secondary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+<path d="M7 11V7a5 5 0 0 1 10 0v4" />
 </svg>
 <span>Suspend</span>
 </button>
-<button type="button" class="cn-button cn-button-danger-solid" command="show-modal" commandfor="delete-team" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('delete-team').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="trash-2">
-<use href="/static/icons.svg?v=HASH#trash-2">
-</use>
+<button data-ui="button" type="button" command="show-modal" commandfor="delete-team" aria-haspopup="dialog" class="cn-button cn-button-danger-solid">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 11v6" />
+<path d="M14 11v6" />
+<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+<path d="M3 6h18" />
+<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 </svg>
 <span>Delete</span>
 </button>
@@ -201,19 +204,29 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="flex items-center gap-2 text-sm">
-<input type="checkbox" data-bind:stop>Also stop every running application, database, model and stack</label>
-<label class="cn-field cn-label">Type <strong class="break-all">alice</strong> to confirm<input class="cn-input" type="text" autocomplete="off" data-bind:confirm>
-</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="suspend-stop" name="stop" type="checkbox" class="cn-checkbox" data-bind:stop>
+<div class="cn-toggle-text">
+<label for="suspend-stop" class="cn-label">Also stop every running application, database, model and stack</label>
+</div>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="suspend-team-confirm" class="cn-label">Type alice to confirm</label>
+<input id="suspend-team-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" data-bind:confirm>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/settings/administration/teams/1/suspend')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'alice'">Suspend</button>
+<button data-ui="button" type="button" command="close" commandfor="suspend-team" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/settings/administration/teams/1/suspend')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'alice'">
+<span>Suspend</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="suspend-team-discard">
 <header class="cn-dialog-head">
@@ -247,17 +260,21 @@
 </header>
 <div class="cn-dialog-body">
 <div class="flex flex-col gap-3">
-<label class="cn-field cn-label">Type <strong class="break-all">alice</strong> to confirm<input class="cn-input" type="text" autocomplete="off" data-bind:confirm>
-</label>
+<div data-ui="input" class="cn-field">
+<label for="delete-team-confirm" class="cn-label">Type alice to confirm</label>
+<input id="delete-team-confirm" name="confirm" type="text" autocomplete="off" class="cn-input" data-bind:confirm>
+</div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
 </div>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/settings/administration/teams/1/delete')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'alice'">Delete team</button>
+<button data-ui="button" type="button" command="close" commandfor="delete-team" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="button" class="cn-button cn-button-danger-solid" data-on:click="@post('/teams/1/settings/administration/teams/1/delete')" data-indicator:_busy data-attr:disabled="$_busy || $confirm.trim() !== 'alice'">
+<span>Delete team</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="delete-team-discard">
 <header class="cn-dialog-head">

@@ -468,10 +468,7 @@ mod tests {
 		let main = page_main(&body);
 		assert_contains(main, "Danger zone");
 		assert_contains(main, "Delete this team?");
-		assert_contains(
-			main,
-			"Type <strong class=\"break-all\">alice</strong> to confirm",
-		);
+		assert_contains(main, "Type alice to confirm");
 		let (_, _, body) = get_html(&app, &page, Some(&bob)).await;
 		assert_not_contains(page_main(&body), "Danger zone");
 		assert_not_contains(page_main(&body), "Delete this team?");

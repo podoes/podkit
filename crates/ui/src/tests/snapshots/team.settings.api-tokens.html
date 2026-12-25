@@ -6,27 +6,30 @@
 <p class="ui-lede">For scripts and CI. A token is shown once and stored hashed.</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="new-token" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-token').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>New token</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="new-token" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 VERSION8.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>
+<span>New token</span>
+</button>
 </div>
 </header>
 <div class="ui-settings-main">
 <div class="ui-settings-tokens" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;_rev_error&quot;:&quot;&quot;,&quot;_rev_id&quot;:&quot;&quot;,&quot;_rev_name&quot;:&quot;&quot;,&quot;c_cpu&quot;:&quot;&quot;,&quot;c_crun&quot;:false,&quot;c_edit&quot;:false,&quot;c_max&quot;:&quot;&quot;,&quot;c_memory&quot;:&quot;&quot;,&quot;c_minutes&quot;:&quot;&quot;,&quot;c_network&quot;:&quot;allowlist&quot;,&quot;c_on&quot;:false,&quot;c_runc&quot;:false,&quot;c_runsc&quot;:false,&quot;expires&quot;:&quot;90&quot;,&quot;name&quot;:&quot;&quot;,&quot;p1&quot;:false,&quot;p2&quot;:false,&quot;s_delete&quot;:false,&quot;s_deploy&quot;:false,&quot;s_exec&quot;:false,&quot;s_read&quot;:true,&quot;s_read_sensitive&quot;:false,&quot;s_root&quot;:false,&quot;s_sandbox&quot;:false,&quot;s_write&quot;:false}" data-on:close__capture="$_error = ''">
 <div id="token-list">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
-<h2 class="cn-card-title">Your tokens<span class="ui-count">1</span>
-</h2>
-<p class="cn-card-text">Yours. Send one as <code class="ui-mono">Authorization: Bearer pk_…</code>. See docs/api.md.</p>
+<h2 class="cn-card-title">Your tokens</h2>
 </div>
+<span class="ui-count">1</span>
 </div>
-<div>
+<div class="cn-card-body">
+<p class="text-sm text-muted-foreground">Yours. Send one as <code class="ui-mono">Authorization: Bearer pk_…</code>. See docs/api.md.</p>
+<div data-ui="table" id="token-table" role="region" aria-label="Your API tokens" tabindex="0" class="cn-table cn-table-stacked">
 <table>
-<caption class="ui-visually-hidden">Your API tokens</caption>
+<caption class="cn-sr">Your API tokens</caption>
 <thead>
 <tr>
 <th scope="col">Name</th>
@@ -36,29 +39,33 @@
 <th scope="col">Expires</th>
 <th scope="col">Last used</th>
 <th scope="col">
-<span class="ui-visually-hidden">Actions</span>
 </th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <th scope="row">ci</th>
-<td data-label="Token" class="ui-mono">pk_pk_abcd_…</td>
+<td data-label="Token">
+<span class="ui-mono">pk_pk_abcd_…</span>
+</td>
 <td data-label="Scopes">
 <div class="ui-token-scopes">
-<span class="cn-badge cn-badge-plain">read</span>
-<span class="cn-badge cn-badge-plain">deploy</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">read</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">deploy</span>
 </div>
 </td>
 <td data-label="Projects">All projects</td>
 <td data-label="Expires">Never</td>
 <td data-label="Last used">Never</td>
 <td class="cn-table-act">
-<button type="button" class="cn-button cn-button-danger" aria-label="Revoke ci" command="show-modal" commandfor="revoke-token-dialog" aria-haspopup="dialog" data-on:click="$_rev_id = '1'; $_rev_name = 'ci'; $_rev_error = ''; el.commandForElement || document.getElementById('revoke-token-dialog').showModal()">Revoke</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="revoke-token-dialog" aria-haspopup="dialog" class="cn-button cn-button-danger" aria-label="Revoke ci" data-on:click="$_rev_id = '1'; $_rev_name = 'ci'; $_rev_error = ''; el.commandForElement || document.getElementById('revoke-token-dialog').showModal()">
+<span>Revoke</span>
+</button>
 </td>
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 </div>
 </div>
@@ -80,136 +87,196 @@
 <div class="cn-dialog-body">
 <form id="create-token" class="flex flex-col gap-5" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/api-tokens')">
 <div class="ui-pair">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="CI deploy" data-bind:name>
-</label>
-<label class="cn-field cn-label">Expires<select class="cn-input" data-bind:expires>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="input" class="cn-field">
+<label for="token-name" class="cn-label">Name</label>
+<input id="token-name" name="name" type="text" placeholder="CI deploy" autocomplete="off" required class="cn-input" maxlength="60" data-bind:name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="expires" class="cn-label">Expires</label>
+<div class="cn-select">
+<select id="expires" name="expires" class="cn-input" data-bind:expires>
 <option value="30">In 30 days</option>
 <option value="90" selected>In 90 days</option>
 <option value="365">In a year</option>
 <option value="">Never</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<fieldset class="ui-token-fieldset">
+</div>
+</div>
+<fieldset class="ui-token-fieldset ui-token-scope-names">
 <legend>Scopes</legend>
-<div class="ui-token-scope-row">
-<input id="tok-s_read" type="checkbox" class="cn-checkbox" data-bind="s_read" checked aria-describedby="tok-s_read-hint">
-<label for="tok-s_read" class="ui-token-scope">
-<span class="ui-check-title ui-mono">read</span>
-<small id="tok-s_read-hint">Read anything you can read. Secrets stay hidden.</small>
-</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_read" name="s_read" type="checkbox" aria-describedby="tok-s_read-help" checked class="cn-checkbox" data-bind="s_read">
+<div class="cn-toggle-text">
+<label for="tok-s_read" class="cn-label">read</label>
+<p id="tok-s_read-help" class="cn-help">Read anything you can read. Secrets stay hidden.</p>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_read_sensitive" type="checkbox" class="cn-checkbox" data-bind="s_read_sensitive" aria-describedby="tok-s_read_sensitive-hint">
-<label for="tok-s_read_sensitive" class="ui-token-scope">
-<span class="ui-check-title ui-mono">read:sensitive</span>
-<small id="tok-s_read_sensitive-hint">Also reveal secrets, such as database passwords.</small>
-</label>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_write" type="checkbox" class="cn-checkbox" data-bind="s_write" aria-describedby="tok-s_write-hint">
-<label for="tok-s_write" class="ui-token-scope">
-<span class="ui-check-title ui-mono">write</span>
-<small id="tok-s_write-hint">Create and update.</small>
-</label>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_deploy" type="checkbox" class="cn-checkbox" data-bind="s_deploy" aria-describedby="tok-s_deploy-hint">
-<label for="tok-s_deploy" class="ui-token-scope">
-<span class="ui-check-title ui-mono">deploy</span>
-<small id="tok-s_deploy-hint">Deploy, restart and stop.</small>
-</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_read_sensitive" name="s_read_sensitive" type="checkbox" aria-describedby="tok-s_read_sensitive-help" class="cn-checkbox" data-bind="s_read_sensitive">
+<div class="cn-toggle-text">
+<label for="tok-s_read_sensitive" class="cn-label">read:sensitive</label>
+<p id="tok-s_read_sensitive-help" class="cn-help">Also reveal secrets, such as database passwords.</p>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_delete" type="checkbox" class="cn-checkbox" data-bind="s_delete" aria-describedby="tok-s_delete-hint">
-<label for="tok-s_delete" class="ui-token-scope">
-<span class="ui-check-title ui-mono">delete</span>
-<small id="tok-s_delete-hint">Delete.</small>
-</label>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_sandbox" type="checkbox" class="cn-checkbox" data-bind="s_sandbox" aria-describedby="tok-s_sandbox-hint">
-<label for="tok-s_sandbox" class="ui-token-scope">
-<span class="ui-check-title ui-mono">sandbox</span>
-<small id="tok-s_sandbox-hint">Everything about sandboxes, and nothing else.</small>
-</label>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_exec" type="checkbox" class="cn-checkbox" data-bind="s_exec" aria-describedby="tok-s_exec-hint">
-<label for="tok-s_exec" class="ui-token-scope">
-<span class="ui-check-title ui-mono">exec</span>
-<small id="tok-s_exec-hint">Open shells and run commands in containers.</small>
-</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_write" name="s_write" type="checkbox" aria-describedby="tok-s_write-help" class="cn-checkbox" data-bind="s_write">
+<div class="cn-toggle-text">
+<label for="tok-s_write" class="cn-label">write</label>
+<p id="tok-s_write-help" class="cn-help">Create and update.</p>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_root" type="checkbox" class="cn-checkbox" data-bind="s_root" aria-describedby="tok-s_root-hint">
-<label for="tok-s_root" class="ui-token-scope">
-<span class="ui-check-title ui-mono">root</span>
-<small id="tok-s_root-hint">Everything above, and managing API tokens.</small>
-</label>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_deploy" name="s_deploy" type="checkbox" aria-describedby="tok-s_deploy-help" class="cn-checkbox" data-bind="s_deploy">
+<div class="cn-toggle-text">
+<label for="tok-s_deploy" class="cn-label">deploy</label>
+<p id="tok-s_deploy-help" class="cn-help">Deploy, restart and stop.</p>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_delete" name="s_delete" type="checkbox" aria-describedby="tok-s_delete-help" class="cn-checkbox" data-bind="s_delete">
+<div class="cn-toggle-text">
+<label for="tok-s_delete" class="cn-label">delete</label>
+<p id="tok-s_delete-help" class="cn-help">Delete.</p>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_sandbox" name="s_sandbox" type="checkbox" aria-describedby="tok-s_sandbox-help" class="cn-checkbox" data-bind="s_sandbox">
+<div class="cn-toggle-text">
+<label for="tok-s_sandbox" class="cn-label">sandbox</label>
+<p id="tok-s_sandbox-help" class="cn-help">Everything about sandboxes, and nothing else.</p>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_exec" name="s_exec" type="checkbox" aria-describedby="tok-s_exec-help" class="cn-checkbox" data-bind="s_exec">
+<div class="cn-toggle-text">
+<label for="tok-s_exec" class="cn-label">exec</label>
+<p id="tok-s_exec-help" class="cn-help">Open shells and run commands in containers.</p>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_root" name="s_root" type="checkbox" aria-describedby="tok-s_root-help" class="cn-checkbox" data-bind="s_root">
+<div class="cn-toggle-text">
+<label for="tok-s_root" class="cn-label">root</label>
+<p id="tok-s_root-help" class="cn-help">Everything above, and managing API tokens.</p>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-token-fieldset" data-show="$s_sandbox" style="display: none">
 <legend>Sandbox limits</legend>
-<div class="ui-check">
-<input id="tok-c-on" type="checkbox" class="cn-checkbox" data-bind="c_on">
-<label for="tok-c-on" class="cursor-pointer">Limit what its sandboxes can be. Set once, now.</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-on" name="c_on" type="checkbox" class="cn-checkbox" data-bind="c_on">
+<div class="cn-toggle-text">
+<label for="tok-c-on" class="cn-label">Limit what its sandboxes can be. Set once, now.</label>
+</div>
+</div>
 </div>
 <div class="flex flex-col gap-3" data-show="$c_on" style="display: none">
 <div class="ui-pair">
-<label class="cn-field cn-label">Widest network<select class="cn-input" data-bind="c_network">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="c_network" class="cn-label">Widest network</label>
+<div class="cn-select">
+<select id="c_network" name="c_network" class="cn-input" data-bind:c_network>
 <option value="none">No network</option>
 <option value="allowlist">Listed hosts only</option>
 <option value="open">Open</option>
 </select>
-</label>
-<label class="cn-field cn-label">Most sandboxes at once<input class="cn-input" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_max">
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="c_max" class="cn-label">Most sandboxes at once</label>
+<input id="c_max" name="c_max" type="number" autocomplete="off" class="cn-input" min="0" step="1" inputmode="decimal" data-bind="c_max">
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">CPU cores each<input class="cn-input" type="number" min="0" step="0.1" inputmode="decimal" autocomplete="off" data-bind="c_cpu">
-</label>
-<label class="cn-field cn-label">Memory each, MB<input class="cn-input" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_memory">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="c_cpu" class="cn-label">CPU cores each</label>
+<input id="c_cpu" name="c_cpu" type="number" autocomplete="off" class="cn-input" min="0" step="0.1" inputmode="decimal" data-bind="c_cpu">
 </div>
-<label class="cn-field cn-label">Longest lifetime, minutes<input class="cn-input" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_minutes">
-</label>
-<div class="ui-check">
-<input id="tok-c-edit" type="checkbox" class="cn-checkbox" data-bind="c_edit">
-<label for="tok-c-edit" class="cursor-pointer">May choose which hosts an allow list holds</label>
+<div data-ui="input" class="cn-field">
+<label for="c_memory" class="cn-label">Memory each, MB</label>
+<input id="c_memory" name="c_memory" type="number" autocomplete="off" class="cn-input" min="0" step="1" inputmode="decimal" data-bind="c_memory">
 </div>
-<div class="ui-check">
-<input id="tok-c-crun" type="checkbox" class="cn-checkbox" data-bind="c_crun">
-<label for="tok-c-crun" class="cursor-pointer">Runtime class <code>crun</code> (none ticked: any)</label>
 </div>
-<div class="ui-check">
-<input id="tok-c-runc" type="checkbox" class="cn-checkbox" data-bind="c_runc">
-<label for="tok-c-runc" class="cursor-pointer">Runtime class <code>runc</code> (none ticked: any)</label>
+<div data-ui="input" class="cn-field">
+<label for="c_minutes" class="cn-label">Longest lifetime, minutes</label>
+<input id="c_minutes" name="c_minutes" type="number" autocomplete="off" class="cn-input" min="0" step="1" inputmode="decimal" data-bind="c_minutes">
 </div>
-<div class="ui-check">
-<input id="tok-c-runsc" type="checkbox" class="cn-checkbox" data-bind="c_runsc">
-<label for="tok-c-runsc" class="cursor-pointer">Runtime class <code>runsc</code> (none ticked: any)</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-edit" name="c_edit" type="checkbox" class="cn-checkbox" data-bind="c_edit">
+<div class="cn-toggle-text">
+<label for="tok-c-edit" class="cn-label">May choose which hosts an allow list holds</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-crun" name="c_crun" type="checkbox" class="cn-checkbox" data-bind="c_crun">
+<div class="cn-toggle-text">
+<label for="tok-c-crun" class="cn-label">Runtime class crun (none ticked: any)</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-runc" name="c_runc" type="checkbox" class="cn-checkbox" data-bind="c_runc">
+<div class="cn-toggle-text">
+<label for="tok-c-runc" class="cn-label">Runtime class runc (none ticked: any)</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-runsc" name="c_runsc" type="checkbox" class="cn-checkbox" data-bind="c_runsc">
+<div class="cn-toggle-text">
+<label for="tok-c-runsc" class="cn-label">Runtime class runsc (none ticked: any)</label>
+</div>
+</div>
 </div>
 </div>
 </fieldset>
 <fieldset class="ui-token-fieldset">
 <legend>Projects</legend>
 <p class="cn-help">Leave all unchecked for every project of this team, or pick the ones the token may reach. Other projects answer as if they did not exist.</p>
-<div class="ui-check">
-<input id="tok-p2" type="checkbox" class="cn-checkbox" data-bind="p2">
-<label for="tok-p2" class="cursor-pointer">Blog</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-p2" name="p2" type="checkbox" class="cn-checkbox" data-bind="p2">
+<div class="cn-toggle-text">
+<label for="tok-p2" class="cn-label">Blog</label>
 </div>
-<div class="ui-check">
-<input id="tok-p1" type="checkbox" class="cn-checkbox" data-bind="p1">
-<label for="tok-p1" class="cursor-pointer">Shop</label>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-p1" name="p1" type="checkbox" class="cn-checkbox" data-bind="p1">
+<div class="cn-toggle-text">
+<label for="tok-p1" class="cn-label">Shop</label>
+</div>
+</div>
 </div>
 </fieldset>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
@@ -217,10 +284,12 @@
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="create-token" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Create token</button>
+<button data-ui="button" type="button" command="close" commandfor="new-token" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="create-token" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Create token</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="new-token-discard">
 <header class="cn-dialog-head">
@@ -256,7 +325,7 @@
 <div class="flex flex-col gap-3">
 <p>Revoke <strong class="break-all" data-text="$_rev_name">
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
 </p>
 </div>
 </div>
@@ -296,26 +365,27 @@
 <p class="ui-lede">For scripts and CI. A token is shown once and stored hashed.</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="new-token" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-token').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>New token</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="new-token" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 VERSION8.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>
+<span>New token</span>
+</button>
 </div>
 </header>
 <div class="ui-settings-main">
 <div class="ui-settings-tokens" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;_rev_error&quot;:&quot;&quot;,&quot;_rev_id&quot;:&quot;&quot;,&quot;_rev_name&quot;:&quot;&quot;,&quot;c_cpu&quot;:&quot;&quot;,&quot;c_crun&quot;:false,&quot;c_edit&quot;:false,&quot;c_max&quot;:&quot;&quot;,&quot;c_memory&quot;:&quot;&quot;,&quot;c_minutes&quot;:&quot;&quot;,&quot;c_network&quot;:&quot;allowlist&quot;,&quot;c_on&quot;:false,&quot;c_runc&quot;:false,&quot;c_runsc&quot;:false,&quot;expires&quot;:&quot;90&quot;,&quot;name&quot;:&quot;&quot;,&quot;p1&quot;:false,&quot;p2&quot;:false,&quot;s_delete&quot;:false,&quot;s_deploy&quot;:false,&quot;s_exec&quot;:false,&quot;s_read&quot;:true,&quot;s_read_sensitive&quot;:false,&quot;s_root&quot;:false,&quot;s_sandbox&quot;:false,&quot;s_write&quot;:false}" data-on:close__capture="$_error = ''">
 <div id="token-list">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
-<h2 class="cn-card-title">Your tokens<span class="ui-count">0</span>
-</h2>
-<p class="cn-card-text">Yours. Send one as <code class="ui-mono">Authorization: Bearer pk_…</code>. See docs/api.md.</p>
+<h2 class="cn-card-title">Your tokens</h2>
 </div>
+<span class="ui-count">0</span>
 </div>
-<div>
 <div class="cn-card-body">
+<p class="text-sm text-muted-foreground">Yours. Send one as <code class="ui-mono">Authorization: Bearer pk_…</code>. See docs/api.md.</p>
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
@@ -325,7 +395,6 @@
 </span>
 <h2>No API tokens yet.</h2>
 <p>Make one with New token to call the API from a script or a CI job.</p>
-</div>
 </div>
 </div>
 </div>
@@ -348,136 +417,196 @@
 <div class="cn-dialog-body">
 <form id="create-token" class="flex flex-col gap-5" data-on:submit="evt.preventDefault(); @post('/teams/1/settings/api-tokens')">
 <div class="ui-pair">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="CI deploy" data-bind:name>
-</label>
-<label class="cn-field cn-label">Expires<select class="cn-input" data-bind:expires>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="input" class="cn-field">
+<label for="token-name" class="cn-label">Name</label>
+<input id="token-name" name="name" type="text" placeholder="CI deploy" autocomplete="off" required class="cn-input" maxlength="60" data-bind:name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="expires" class="cn-label">Expires</label>
+<div class="cn-select">
+<select id="expires" name="expires" class="cn-input" data-bind:expires>
 <option value="30">In 30 days</option>
 <option value="90" selected>In 90 days</option>
 <option value="365">In a year</option>
 <option value="">Never</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<fieldset class="ui-token-fieldset">
+</div>
+</div>
+<fieldset class="ui-token-fieldset ui-token-scope-names">
 <legend>Scopes</legend>
-<div class="ui-token-scope-row">
-<input id="tok-s_read" type="checkbox" class="cn-checkbox" data-bind="s_read" checked aria-describedby="tok-s_read-hint">
-<label for="tok-s_read" class="ui-token-scope">
-<span class="ui-check-title ui-mono">read</span>
-<small id="tok-s_read-hint">Read anything you can read. Secrets stay hidden.</small>
-</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_read" name="s_read" type="checkbox" aria-describedby="tok-s_read-help" checked class="cn-checkbox" data-bind="s_read">
+<div class="cn-toggle-text">
+<label for="tok-s_read" class="cn-label">read</label>
+<p id="tok-s_read-help" class="cn-help">Read anything you can read. Secrets stay hidden.</p>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_read_sensitive" type="checkbox" class="cn-checkbox" data-bind="s_read_sensitive" aria-describedby="tok-s_read_sensitive-hint">
-<label for="tok-s_read_sensitive" class="ui-token-scope">
-<span class="ui-check-title ui-mono">read:sensitive</span>
-<small id="tok-s_read_sensitive-hint">Also reveal secrets, such as database passwords.</small>
-</label>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_write" type="checkbox" class="cn-checkbox" data-bind="s_write" aria-describedby="tok-s_write-hint">
-<label for="tok-s_write" class="ui-token-scope">
-<span class="ui-check-title ui-mono">write</span>
-<small id="tok-s_write-hint">Create and update.</small>
-</label>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_deploy" type="checkbox" class="cn-checkbox" data-bind="s_deploy" aria-describedby="tok-s_deploy-hint">
-<label for="tok-s_deploy" class="ui-token-scope">
-<span class="ui-check-title ui-mono">deploy</span>
-<small id="tok-s_deploy-hint">Deploy, restart and stop.</small>
-</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_read_sensitive" name="s_read_sensitive" type="checkbox" aria-describedby="tok-s_read_sensitive-help" class="cn-checkbox" data-bind="s_read_sensitive">
+<div class="cn-toggle-text">
+<label for="tok-s_read_sensitive" class="cn-label">read:sensitive</label>
+<p id="tok-s_read_sensitive-help" class="cn-help">Also reveal secrets, such as database passwords.</p>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_delete" type="checkbox" class="cn-checkbox" data-bind="s_delete" aria-describedby="tok-s_delete-hint">
-<label for="tok-s_delete" class="ui-token-scope">
-<span class="ui-check-title ui-mono">delete</span>
-<small id="tok-s_delete-hint">Delete.</small>
-</label>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_sandbox" type="checkbox" class="cn-checkbox" data-bind="s_sandbox" aria-describedby="tok-s_sandbox-hint">
-<label for="tok-s_sandbox" class="ui-token-scope">
-<span class="ui-check-title ui-mono">sandbox</span>
-<small id="tok-s_sandbox-hint">Everything about sandboxes, and nothing else.</small>
-</label>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_exec" type="checkbox" class="cn-checkbox" data-bind="s_exec" aria-describedby="tok-s_exec-hint">
-<label for="tok-s_exec" class="ui-token-scope">
-<span class="ui-check-title ui-mono">exec</span>
-<small id="tok-s_exec-hint">Open shells and run commands in containers.</small>
-</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_write" name="s_write" type="checkbox" aria-describedby="tok-s_write-help" class="cn-checkbox" data-bind="s_write">
+<div class="cn-toggle-text">
+<label for="tok-s_write" class="cn-label">write</label>
+<p id="tok-s_write-help" class="cn-help">Create and update.</p>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_root" type="checkbox" class="cn-checkbox" data-bind="s_root" aria-describedby="tok-s_root-hint">
-<label for="tok-s_root" class="ui-token-scope">
-<span class="ui-check-title ui-mono">root</span>
-<small id="tok-s_root-hint">Everything above, and managing API tokens.</small>
-</label>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_deploy" name="s_deploy" type="checkbox" aria-describedby="tok-s_deploy-help" class="cn-checkbox" data-bind="s_deploy">
+<div class="cn-toggle-text">
+<label for="tok-s_deploy" class="cn-label">deploy</label>
+<p id="tok-s_deploy-help" class="cn-help">Deploy, restart and stop.</p>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_delete" name="s_delete" type="checkbox" aria-describedby="tok-s_delete-help" class="cn-checkbox" data-bind="s_delete">
+<div class="cn-toggle-text">
+<label for="tok-s_delete" class="cn-label">delete</label>
+<p id="tok-s_delete-help" class="cn-help">Delete.</p>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_sandbox" name="s_sandbox" type="checkbox" aria-describedby="tok-s_sandbox-help" class="cn-checkbox" data-bind="s_sandbox">
+<div class="cn-toggle-text">
+<label for="tok-s_sandbox" class="cn-label">sandbox</label>
+<p id="tok-s_sandbox-help" class="cn-help">Everything about sandboxes, and nothing else.</p>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_exec" name="s_exec" type="checkbox" aria-describedby="tok-s_exec-help" class="cn-checkbox" data-bind="s_exec">
+<div class="cn-toggle-text">
+<label for="tok-s_exec" class="cn-label">exec</label>
+<p id="tok-s_exec-help" class="cn-help">Open shells and run commands in containers.</p>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_root" name="s_root" type="checkbox" aria-describedby="tok-s_root-help" class="cn-checkbox" data-bind="s_root">
+<div class="cn-toggle-text">
+<label for="tok-s_root" class="cn-label">root</label>
+<p id="tok-s_root-help" class="cn-help">Everything above, and managing API tokens.</p>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-token-fieldset" data-show="$s_sandbox" style="display: none">
 <legend>Sandbox limits</legend>
-<div class="ui-check">
-<input id="tok-c-on" type="checkbox" class="cn-checkbox" data-bind="c_on">
-<label for="tok-c-on" class="cursor-pointer">Limit what its sandboxes can be. Set once, now.</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-on" name="c_on" type="checkbox" class="cn-checkbox" data-bind="c_on">
+<div class="cn-toggle-text">
+<label for="tok-c-on" class="cn-label">Limit what its sandboxes can be. Set once, now.</label>
+</div>
+</div>
 </div>
 <div class="flex flex-col gap-3" data-show="$c_on" style="display: none">
 <div class="ui-pair">
-<label class="cn-field cn-label">Widest network<select class="cn-input" data-bind="c_network">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="c_network" class="cn-label">Widest network</label>
+<div class="cn-select">
+<select id="c_network" name="c_network" class="cn-input" data-bind:c_network>
 <option value="none">No network</option>
 <option value="allowlist">Listed hosts only</option>
 <option value="open">Open</option>
 </select>
-</label>
-<label class="cn-field cn-label">Most sandboxes at once<input class="cn-input" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_max">
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="c_max" class="cn-label">Most sandboxes at once</label>
+<input id="c_max" name="c_max" type="number" autocomplete="off" class="cn-input" min="0" step="1" inputmode="decimal" data-bind="c_max">
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">CPU cores each<input class="cn-input" type="number" min="0" step="0.1" inputmode="decimal" autocomplete="off" data-bind="c_cpu">
-</label>
-<label class="cn-field cn-label">Memory each, MB<input class="cn-input" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_memory">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="c_cpu" class="cn-label">CPU cores each</label>
+<input id="c_cpu" name="c_cpu" type="number" autocomplete="off" class="cn-input" min="0" step="0.1" inputmode="decimal" data-bind="c_cpu">
 </div>
-<label class="cn-field cn-label">Longest lifetime, minutes<input class="cn-input" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_minutes">
-</label>
-<div class="ui-check">
-<input id="tok-c-edit" type="checkbox" class="cn-checkbox" data-bind="c_edit">
-<label for="tok-c-edit" class="cursor-pointer">May choose which hosts an allow list holds</label>
+<div data-ui="input" class="cn-field">
+<label for="c_memory" class="cn-label">Memory each, MB</label>
+<input id="c_memory" name="c_memory" type="number" autocomplete="off" class="cn-input" min="0" step="1" inputmode="decimal" data-bind="c_memory">
 </div>
-<div class="ui-check">
-<input id="tok-c-crun" type="checkbox" class="cn-checkbox" data-bind="c_crun">
-<label for="tok-c-crun" class="cursor-pointer">Runtime class <code>crun</code> (none ticked: any)</label>
 </div>
-<div class="ui-check">
-<input id="tok-c-runc" type="checkbox" class="cn-checkbox" data-bind="c_runc">
-<label for="tok-c-runc" class="cursor-pointer">Runtime class <code>runc</code> (none ticked: any)</label>
+<div data-ui="input" class="cn-field">
+<label for="c_minutes" class="cn-label">Longest lifetime, minutes</label>
+<input id="c_minutes" name="c_minutes" type="number" autocomplete="off" class="cn-input" min="0" step="1" inputmode="decimal" data-bind="c_minutes">
 </div>
-<div class="ui-check">
-<input id="tok-c-runsc" type="checkbox" class="cn-checkbox" data-bind="c_runsc">
-<label for="tok-c-runsc" class="cursor-pointer">Runtime class <code>runsc</code> (none ticked: any)</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-edit" name="c_edit" type="checkbox" class="cn-checkbox" data-bind="c_edit">
+<div class="cn-toggle-text">
+<label for="tok-c-edit" class="cn-label">May choose which hosts an allow list holds</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-crun" name="c_crun" type="checkbox" class="cn-checkbox" data-bind="c_crun">
+<div class="cn-toggle-text">
+<label for="tok-c-crun" class="cn-label">Runtime class crun (none ticked: any)</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-runc" name="c_runc" type="checkbox" class="cn-checkbox" data-bind="c_runc">
+<div class="cn-toggle-text">
+<label for="tok-c-runc" class="cn-label">Runtime class runc (none ticked: any)</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-runsc" name="c_runsc" type="checkbox" class="cn-checkbox" data-bind="c_runsc">
+<div class="cn-toggle-text">
+<label for="tok-c-runsc" class="cn-label">Runtime class runsc (none ticked: any)</label>
+</div>
+</div>
 </div>
 </div>
 </fieldset>
 <fieldset class="ui-token-fieldset">
 <legend>Projects</legend>
 <p class="cn-help">Leave all unchecked for every project of this team, or pick the ones the token may reach. Other projects answer as if they did not exist.</p>
-<div class="ui-check">
-<input id="tok-p2" type="checkbox" class="cn-checkbox" data-bind="p2">
-<label for="tok-p2" class="cursor-pointer">Blog</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-p2" name="p2" type="checkbox" class="cn-checkbox" data-bind="p2">
+<div class="cn-toggle-text">
+<label for="tok-p2" class="cn-label">Blog</label>
 </div>
-<div class="ui-check">
-<input id="tok-p1" type="checkbox" class="cn-checkbox" data-bind="p1">
-<label for="tok-p1" class="cursor-pointer">Shop</label>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-p1" name="p1" type="checkbox" class="cn-checkbox" data-bind="p1">
+<div class="cn-toggle-text">
+<label for="tok-p1" class="cn-label">Shop</label>
+</div>
+</div>
 </div>
 </fieldset>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
@@ -485,10 +614,12 @@
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="create-token" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Create token</button>
+<button data-ui="button" type="button" command="close" commandfor="new-token" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="create-token" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Create token</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="new-token-discard">
 <header class="cn-dialog-head">
@@ -524,7 +655,7 @@
 <div class="flex flex-col gap-3">
 <p>Revoke <strong class="break-all" data-text="$_rev_name">
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
 </p>
 </div>
 </div>
@@ -564,26 +695,27 @@
 <p class="ui-lede">For scripts and CI. A token is shown once and stored hashed.</p>
 </div>
 <div class="ui-page-actions">
-<button type="button" class="cn-button cn-button-primary" command="show-modal" commandfor="new-token" aria-haspopup="dialog" data-on:click="el.commandForElement || document.getElementById('new-token').showModal()">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="key-round">
-<use href="/static/icons.svg?v=HASH#key-round">
-</use>
-</svg>New token</button>
+<button data-ui="button" type="button" command="show-modal" commandfor="new-token" aria-haspopup="dialog" class="cn-button cn-button-primary">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M2.586 17.414A2 2 0 0 VERSION8.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+<circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
+</svg>
+<span>New token</span>
+</button>
 </div>
 </header>
 <div class="ui-settings-main">
 <div class="ui-settings-tokens" data-signals="{&quot;_error&quot;:&quot;&quot;,&quot;_rev_error&quot;:&quot;&quot;,&quot;_rev_id&quot;:&quot;&quot;,&quot;_rev_name&quot;:&quot;&quot;,&quot;c_cpu&quot;:&quot;&quot;,&quot;c_crun&quot;:false,&quot;c_edit&quot;:false,&quot;c_max&quot;:&quot;&quot;,&quot;c_memory&quot;:&quot;&quot;,&quot;c_minutes&quot;:&quot;&quot;,&quot;c_network&quot;:&quot;allowlist&quot;,&quot;c_on&quot;:false,&quot;c_runc&quot;:false,&quot;c_runsc&quot;:false,&quot;expires&quot;:&quot;90&quot;,&quot;name&quot;:&quot;&quot;,&quot;s_delete&quot;:false,&quot;s_deploy&quot;:false,&quot;s_exec&quot;:false,&quot;s_read&quot;:true,&quot;s_read_sensitive&quot;:false,&quot;s_root&quot;:false,&quot;s_sandbox&quot;:false,&quot;s_write&quot;:false}" data-on:close__capture="$_error = ''">
 <div id="token-list">
-<div class="cn-card cn-card-flush" data-ui="card">
+<div data-ui="card" class="cn-card">
 <div class="cn-card-head">
 <div>
-<h2 class="cn-card-title">Your tokens<span class="ui-count">0</span>
-</h2>
-<p class="cn-card-text">Yours. Send one as <code class="ui-mono">Authorization: Bearer pk_…</code>. See docs/api.md.</p>
+<h2 class="cn-card-title">Your tokens</h2>
 </div>
+<span class="ui-count">0</span>
 </div>
-<div>
 <div class="cn-card-body">
+<p class="text-sm text-muted-foreground">Yours. Send one as <code class="ui-mono">Authorization: Bearer pk_…</code>. See docs/api.md.</p>
 <div data-ui="empty-state" class="cn-empty">
 <span class="cn-empty-icon">
 <svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="terminal">
@@ -593,7 +725,6 @@
 </span>
 <h2>No API tokens yet.</h2>
 <p>Make one with New token to call the API from a script or a CI job.</p>
-</div>
 </div>
 </div>
 </div>
@@ -616,123 +747,175 @@
 <div class="cn-dialog-body">
 <form id="create-token" class="flex flex-col gap-5" data-on:submit="evt.preventDefault(); @post('/teams/4/settings/api-tokens')">
 <div class="ui-pair">
-<label class="cn-field cn-label">Name<input class="cn-input" type="text" required maxlength="60" autocomplete="off" placeholder="CI deploy" data-bind:name>
-</label>
-<label class="cn-field cn-label">Expires<select class="cn-input" data-bind:expires>
-<button>
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="input" class="cn-field">
+<label for="token-name" class="cn-label">Name</label>
+<input id="token-name" name="name" type="text" placeholder="CI deploy" autocomplete="off" required class="cn-input" maxlength="60" data-bind:name>
+</div>
+<div data-ui="select" class="cn-field">
+<label for="expires" class="cn-label">Expires</label>
+<div class="cn-select">
+<select id="expires" name="expires" class="cn-input" data-bind:expires>
 <option value="30">In 30 days</option>
 <option value="90" selected>In 90 days</option>
 <option value="365">In a year</option>
 <option value="">Never</option>
 </select>
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
 </div>
-<fieldset class="ui-token-fieldset">
+</div>
+</div>
+<fieldset class="ui-token-fieldset ui-token-scope-names">
 <legend>Scopes</legend>
-<div class="ui-token-scope-row">
-<input id="tok-s_read" type="checkbox" class="cn-checkbox" data-bind="s_read" checked aria-describedby="tok-s_read-hint">
-<label for="tok-s_read" class="ui-token-scope">
-<span class="ui-check-title ui-mono">read</span>
-<small id="tok-s_read-hint">Read anything you can read. Secrets stay hidden.</small>
-</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_read" name="s_read" type="checkbox" aria-describedby="tok-s_read-help" checked class="cn-checkbox" data-bind="s_read">
+<div class="cn-toggle-text">
+<label for="tok-s_read" class="cn-label">read</label>
+<p id="tok-s_read-help" class="cn-help">Read anything you can read. Secrets stay hidden.</p>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_read_sensitive" type="checkbox" class="cn-checkbox" data-bind="s_read_sensitive" aria-describedby="tok-s_read_sensitive-hint">
-<label for="tok-s_read_sensitive" class="ui-token-scope">
-<span class="ui-check-title ui-mono">read:sensitive</span>
-<small id="tok-s_read_sensitive-hint">Also reveal secrets, such as database passwords.</small>
-</label>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_write" type="checkbox" class="cn-checkbox" data-bind="s_write" aria-describedby="tok-s_write-hint">
-<label for="tok-s_write" class="ui-token-scope">
-<span class="ui-check-title ui-mono">write</span>
-<small id="tok-s_write-hint">Create and update.</small>
-</label>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_deploy" type="checkbox" class="cn-checkbox" data-bind="s_deploy" aria-describedby="tok-s_deploy-hint">
-<label for="tok-s_deploy" class="ui-token-scope">
-<span class="ui-check-title ui-mono">deploy</span>
-<small id="tok-s_deploy-hint">Deploy, restart and stop.</small>
-</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_read_sensitive" name="s_read_sensitive" type="checkbox" aria-describedby="tok-s_read_sensitive-help" class="cn-checkbox" data-bind="s_read_sensitive">
+<div class="cn-toggle-text">
+<label for="tok-s_read_sensitive" class="cn-label">read:sensitive</label>
+<p id="tok-s_read_sensitive-help" class="cn-help">Also reveal secrets, such as database passwords.</p>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_delete" type="checkbox" class="cn-checkbox" data-bind="s_delete" aria-describedby="tok-s_delete-hint">
-<label for="tok-s_delete" class="ui-token-scope">
-<span class="ui-check-title ui-mono">delete</span>
-<small id="tok-s_delete-hint">Delete.</small>
-</label>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_sandbox" type="checkbox" class="cn-checkbox" data-bind="s_sandbox" aria-describedby="tok-s_sandbox-hint">
-<label for="tok-s_sandbox" class="ui-token-scope">
-<span class="ui-check-title ui-mono">sandbox</span>
-<small id="tok-s_sandbox-hint">Everything about sandboxes, and nothing else.</small>
-</label>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_exec" type="checkbox" class="cn-checkbox" data-bind="s_exec" aria-describedby="tok-s_exec-hint">
-<label for="tok-s_exec" class="ui-token-scope">
-<span class="ui-check-title ui-mono">exec</span>
-<small id="tok-s_exec-hint">Open shells and run commands in containers.</small>
-</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_write" name="s_write" type="checkbox" aria-describedby="tok-s_write-help" class="cn-checkbox" data-bind="s_write">
+<div class="cn-toggle-text">
+<label for="tok-s_write" class="cn-label">write</label>
+<p id="tok-s_write-help" class="cn-help">Create and update.</p>
 </div>
-<div class="ui-token-scope-row">
-<input id="tok-s_root" type="checkbox" class="cn-checkbox" data-bind="s_root" aria-describedby="tok-s_root-hint">
-<label for="tok-s_root" class="ui-token-scope">
-<span class="ui-check-title ui-mono">root</span>
-<small id="tok-s_root-hint">Everything above, and managing API tokens.</small>
-</label>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_deploy" name="s_deploy" type="checkbox" aria-describedby="tok-s_deploy-help" class="cn-checkbox" data-bind="s_deploy">
+<div class="cn-toggle-text">
+<label for="tok-s_deploy" class="cn-label">deploy</label>
+<p id="tok-s_deploy-help" class="cn-help">Deploy, restart and stop.</p>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_delete" name="s_delete" type="checkbox" aria-describedby="tok-s_delete-help" class="cn-checkbox" data-bind="s_delete">
+<div class="cn-toggle-text">
+<label for="tok-s_delete" class="cn-label">delete</label>
+<p id="tok-s_delete-help" class="cn-help">Delete.</p>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_sandbox" name="s_sandbox" type="checkbox" aria-describedby="tok-s_sandbox-help" class="cn-checkbox" data-bind="s_sandbox">
+<div class="cn-toggle-text">
+<label for="tok-s_sandbox" class="cn-label">sandbox</label>
+<p id="tok-s_sandbox-help" class="cn-help">Everything about sandboxes, and nothing else.</p>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_exec" name="s_exec" type="checkbox" aria-describedby="tok-s_exec-help" class="cn-checkbox" data-bind="s_exec">
+<div class="cn-toggle-text">
+<label for="tok-s_exec" class="cn-label">exec</label>
+<p id="tok-s_exec-help" class="cn-help">Open shells and run commands in containers.</p>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-s_root" name="s_root" type="checkbox" aria-describedby="tok-s_root-help" class="cn-checkbox" data-bind="s_root">
+<div class="cn-toggle-text">
+<label for="tok-s_root" class="cn-label">root</label>
+<p id="tok-s_root-help" class="cn-help">Everything above, and managing API tokens.</p>
+</div>
+</div>
 </div>
 </fieldset>
 <fieldset class="ui-token-fieldset" data-show="$s_sandbox" style="display: none">
 <legend>Sandbox limits</legend>
-<div class="ui-check">
-<input id="tok-c-on" type="checkbox" class="cn-checkbox" data-bind="c_on">
-<label for="tok-c-on" class="cursor-pointer">Limit what its sandboxes can be. Set once, now.</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-on" name="c_on" type="checkbox" class="cn-checkbox" data-bind="c_on">
+<div class="cn-toggle-text">
+<label for="tok-c-on" class="cn-label">Limit what its sandboxes can be. Set once, now.</label>
+</div>
+</div>
 </div>
 <div class="flex flex-col gap-3" data-show="$c_on" style="display: none">
 <div class="ui-pair">
-<label class="cn-field cn-label">Widest network<select class="cn-input" data-bind="c_network">
-<button type="button">
-<selectedcontent>
-</selectedcontent>
-</button>
+<div data-ui="select" class="cn-field">
+<label for="c_network" class="cn-label">Widest network</label>
+<div class="cn-select">
+<select id="c_network" name="c_network" class="cn-input" data-bind:c_network>
 <option value="none">No network</option>
 <option value="allowlist">Listed hosts only</option>
 <option value="open">Open</option>
 </select>
-</label>
-<label class="cn-field cn-label">Most sandboxes at once<input class="cn-input" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_max">
-</label>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</div>
+</div>
+<div data-ui="input" class="cn-field">
+<label for="c_max" class="cn-label">Most sandboxes at once</label>
+<input id="c_max" name="c_max" type="number" autocomplete="off" class="cn-input" min="0" step="1" inputmode="decimal" data-bind="c_max">
+</div>
 </div>
 <div class="ui-pair">
-<label class="cn-field cn-label">CPU cores each<input class="cn-input" type="number" min="0" step="0.1" inputmode="decimal" autocomplete="off" data-bind="c_cpu">
-</label>
-<label class="cn-field cn-label">Memory each, MB<input class="cn-input" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_memory">
-</label>
+<div data-ui="input" class="cn-field">
+<label for="c_cpu" class="cn-label">CPU cores each</label>
+<input id="c_cpu" name="c_cpu" type="number" autocomplete="off" class="cn-input" min="0" step="0.1" inputmode="decimal" data-bind="c_cpu">
 </div>
-<label class="cn-field cn-label">Longest lifetime, minutes<input class="cn-input" type="number" min="0" step="1" inputmode="decimal" autocomplete="off" data-bind="c_minutes">
-</label>
-<div class="ui-check">
-<input id="tok-c-edit" type="checkbox" class="cn-checkbox" data-bind="c_edit">
-<label for="tok-c-edit" class="cursor-pointer">May choose which hosts an allow list holds</label>
+<div data-ui="input" class="cn-field">
+<label for="c_memory" class="cn-label">Memory each, MB</label>
+<input id="c_memory" name="c_memory" type="number" autocomplete="off" class="cn-input" min="0" step="1" inputmode="decimal" data-bind="c_memory">
 </div>
-<div class="ui-check">
-<input id="tok-c-crun" type="checkbox" class="cn-checkbox" data-bind="c_crun">
-<label for="tok-c-crun" class="cursor-pointer">Runtime class <code>crun</code> (none ticked: any)</label>
 </div>
-<div class="ui-check">
-<input id="tok-c-runc" type="checkbox" class="cn-checkbox" data-bind="c_runc">
-<label for="tok-c-runc" class="cursor-pointer">Runtime class <code>runc</code> (none ticked: any)</label>
+<div data-ui="input" class="cn-field">
+<label for="c_minutes" class="cn-label">Longest lifetime, minutes</label>
+<input id="c_minutes" name="c_minutes" type="number" autocomplete="off" class="cn-input" min="0" step="1" inputmode="decimal" data-bind="c_minutes">
 </div>
-<div class="ui-check">
-<input id="tok-c-runsc" type="checkbox" class="cn-checkbox" data-bind="c_runsc">
-<label for="tok-c-runsc" class="cursor-pointer">Runtime class <code>runsc</code> (none ticked: any)</label>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-edit" name="c_edit" type="checkbox" class="cn-checkbox" data-bind="c_edit">
+<div class="cn-toggle-text">
+<label for="tok-c-edit" class="cn-label">May choose which hosts an allow list holds</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-crun" name="c_crun" type="checkbox" class="cn-checkbox" data-bind="c_crun">
+<div class="cn-toggle-text">
+<label for="tok-c-crun" class="cn-label">Runtime class crun (none ticked: any)</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-runc" name="c_runc" type="checkbox" class="cn-checkbox" data-bind="c_runc">
+<div class="cn-toggle-text">
+<label for="tok-c-runc" class="cn-label">Runtime class runc (none ticked: any)</label>
+</div>
+</div>
+</div>
+<div data-ui="checkbox" class="cn-field">
+<div class="cn-toggle">
+<input id="tok-c-runsc" name="c_runsc" type="checkbox" class="cn-checkbox" data-bind="c_runsc">
+<div class="cn-toggle-text">
+<label for="tok-c-runsc" class="cn-label">Runtime class runsc (none ticked: any)</label>
+</div>
+</div>
 </div>
 </div>
 </fieldset>
@@ -745,10 +928,12 @@
 </form>
 </div>
 <footer class="cn-dialog-foot">
-<form method="dialog">
-<button class="cn-button cn-button-secondary">Cancel</button>
-</form>
-<button type="submit" form="create-token" class="cn-button cn-button-primary" data-indicator:_busy data-attr:disabled="$_busy">Create token</button>
+<button data-ui="button" type="button" command="close" commandfor="new-token" class="cn-button cn-button-secondary">
+<span>Cancel</span>
+</button>
+<button data-ui="button" type="submit" class="cn-button cn-button-primary" form="create-token" data-indicator:_busy data-attr:disabled="$_busy">
+<span>Create token</span>
+</button>
 </footer>
 <dialog class="cn-dialog cn-dialog-small" data-cn-discard closedby="closerequest" aria-labelledby="new-token-discard">
 <header class="cn-dialog-head">
@@ -784,7 +969,7 @@
 <div class="flex flex-col gap-3">
 <p>Revoke <strong class="break-all" data-text="$_rev_name">
 </strong>?</p>
-<p class="text-sm text-destructive" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
+<p class="cn-error" role="alert" data-show="$_rev_error" data-text="$_rev_error" style="display: none">
 </p>
 </div>
 </div>

@@ -12,7 +12,7 @@ use maud::{Markup, Render, html};
 
 use super::tab_url;
 use crate::components::{
-	audit_table, empty_state, icon, later_controls, later_notice, security_badge, soon_tag,
+	audit_table, empty_state, glyph, icon, later_controls, later_notice, security_badge, soon_tag,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -181,8 +181,7 @@ fn audit_card(ctx: &TeamCtx, events: &[Event]) -> Markup {
 		.action(
 			Button::link("Export", &export)
 				.size(Size::Small)
-				.class("ui-icon-lead")
-				.trailing(icon("download"))
+				.icon(glyph("download"))
 				.render(),
 		)
 		.body(body)
@@ -234,8 +233,9 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 					// Scanning everything at once has no backend; a resource's Security tab scans it.
 					(later_controls("scan-all", &html! {
 						(Button::new("Run scan")
-							.class("ui-icon-lead")
-							.trailing(html! { (icon("shield")) (soon_tag()) }))
+
+							.icon(glyph("shield"))
+							.trailing(soon_tag()))
 					}))
 				}
 			}
