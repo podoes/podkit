@@ -465,7 +465,7 @@ doc = "docs/cli.md"
 paths = ["crates/core/src/uploads/**", "agent/src/upload.rs", "crates/proto/src/upload.rs", "cli/src/up.rs"]
 scenarios = ["up.deploy.live", "up.unsafe.refused"]
 unproven = [
-	{ what = "an uploaded directory built on a build server, moved to another server or failed over: each sends the kept archive to the new server", issue = 464, blocks_release = false },
+	{ what = "an uploaded directory built on a build server, moved to another server or failed over: each sends the kept archive to the new server", issue = 596, blocks_release = false },
 ]
 
 [[feature]]

@@ -130,7 +130,11 @@ pub fn select(
 	let (mut send, mut env) = (Vec::new(), Vec::new());
 	for entry in walk {
 		let entry = entry.map_err(|e| Fail::new(format!("cannot read the directory: {e}")))?;
-		if entry.file_type().is_none_or(|t| t.is_dir()) {
+		// Directories come with their files; opening a pipe would wait for ever.
+		if !entry
+			.file_type()
+			.is_some_and(|t| t.is_file() || t.is_symlink())
+		{
 			continue;
 		}
 		let Ok(path) = entry.path().strip_prefix(dir) else {
@@ -415,6 +419,16 @@ mod tests {
 			.iter()
 			.map(|p| p.to_string_lossy().into_owned())
 			.collect()
+	}
+
+	#[cfg(unix)]
+	#[test]
+	fn what_is_neither_a_file_nor_a_link_is_left_out() {
+		let dir = tempfile::tempdir().unwrap();
+		write(dir.path(), "a", "x");
+		std::os::unix::fs::symlink("a", dir.path().join("b")).unwrap();
+		let _socket = std::os::unix::net::UnixListener::bind(dir.path().join("c")).unwrap();
+		assert_eq!(sent(dir.path(), false, false), ["a", "b"]);
 	}
 
 	#[test]

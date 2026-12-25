@@ -25,13 +25,17 @@ const HEADER_BYTES: u64 = 128 * 1024;
 const DEADLINE: Duration = Duration::from_secs(600);
 /// Links followed in one link's target before it is called a loop.
 const MAX_HOPS: u32 = 40;
+/// Longest path or link target taken, the kernel's own limit.
+const MAX_PATH: usize = 4096;
+/// Bytes of the paths and targets of all links: they are held in memory until the end.
+const MAX_LINK_BYTES: usize = 16 << 20;
 
 /// What an archive may hold.
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
 	/// Bytes of all files.
 	pub bytes: u64,
-	/// Files, directories and links.
+	/// Files, links and directories, those that only a longer path names included.
 	pub entries: u64,
 	/// Time to unpack.
 	pub deadline: Duration,
@@ -144,12 +148,38 @@ fn write_error(path: &Path, e: io::Error) -> Refused {
 	}
 }
 
-fn make_dirs(dir: &Path, name: &Path) -> Result<(), Refused> {
-	DirBuilder::new()
-		.recursive(true)
-		.mode(0o755)
-		.create(dir)
-		.map_err(|e| write_error(name, e))
+/// Makes `name` and the directories above it in `root`, each counted against the entries.
+fn make_dirs(root: &Path, name: &Path, count: &mut u64, limit: u64) -> Result<(), Refused> {
+	let mut at = root.to_path_buf();
+	for part in name {
+		at.push(part);
+		match DirBuilder::new().mode(0o755).create(&at) {
+			Ok(()) => {
+				*count += 1;
+				if *count > limit {
+					return Err(Refused::TooMany(limit));
+				}
+			}
+			// Links are made last, but one of them can stand here by then.
+			Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+				if !std::fs::symlink_metadata(&at)
+					.map_err(Refused::Write)?
+					.is_dir()
+				{
+					return Err(Refused::Duplicate(show(name)));
+				}
+			}
+			Err(e) => return Err(write_error(name, e)),
+		}
+	}
+	Ok(())
+}
+
+fn check_length(name: &[u8]) -> Result<(), Refused> {
+	if name.len() > MAX_PATH {
+		return Err(Refused::Corrupt(io::Error::other("a path is too long")));
+	}
+	Ok(())
 }
 
 /// Unpacks the gzipped tar `archive` into `root`, which must be empty.
@@ -165,9 +195,13 @@ pub fn unpack(archive: &Path, root: &Path, limits: Limits) -> Result<(), Refused
 		budget: budget.clone(),
 		deadline,
 	});
-	make_dirs(root, root)?;
+	DirBuilder::new()
+		.recursive(true)
+		.mode(0o755)
+		.create(root)
+		.map_err(Refused::Write)?;
 	let mut links = HashMap::new();
-	let (mut count, mut bytes) = (0u64, 0u64);
+	let (mut count, mut bytes, mut link_bytes) = (0u64, 0u64, 0usize);
 	let mut entries = tar.entries().map_err(corrupt)?;
 	loop {
 		budget.set(HEADER_BYTES);
@@ -181,7 +215,9 @@ pub fn unpack(archive: &Path, root: &Path, limits: Limits) -> Result<(), Refused
 		if count > limits.entries {
 			return Err(Refused::TooMany(limits.entries));
 		}
-		let Some(path) = inside(&entry.path_bytes())? else {
+		let name = entry.path_bytes();
+		check_length(&name)?;
+		let Some(path) = inside(&name)? else {
 			continue;
 		};
 		if entry.header().mode().map_err(corrupt)? & 0o6000 != 0 {
@@ -189,14 +225,15 @@ pub fn unpack(archive: &Path, root: &Path, limits: Limits) -> Result<(), Refused
 		}
 		let target = root.join(&path);
 		match kind {
-			EntryType::Directory => make_dirs(&target, &path)?,
+			EntryType::Directory => make_dirs(root, &path, &mut count, limits.entries)?,
 			EntryType::Regular | EntryType::Continuous => {
 				let size = entry.size();
 				bytes = bytes.saturating_add(size);
 				if bytes > limits.bytes {
 					return Err(Refused::TooBig(limits.bytes >> 20));
 				}
-				make_dirs(target.parent().unwrap_or(root), &path)?;
+				let above = path.parent().unwrap_or(Path::new(""));
+				make_dirs(root, above, &mut count, limits.entries)?;
 				let executable = entry.header().mode().map_err(corrupt)? & 0o111 != 0;
 				let mut out = OpenOptions::new()
 					.write(true)
@@ -214,8 +251,13 @@ pub fn unpack(archive: &Path, root: &Path, limits: Limits) -> Result<(), Refused
 			EntryType::Symlink => {
 				let to = entry
 					.link_name_bytes()
-					.map(|l| PathBuf::from(OsStr::from_bytes(&l)))
 					.ok_or_else(|| Refused::Link(show(&path)))?;
+				check_length(&to)?;
+				link_bytes += to.len() + path.as_os_str().len();
+				if link_bytes > MAX_LINK_BYTES {
+					return Err(Refused::Corrupt(io::Error::other("it has too many links")));
+				}
+				let to = PathBuf::from(OsStr::from_bytes(&to));
 				if links.insert(path.clone(), to).is_some() {
 					return Err(Refused::Duplicate(show(&path)));
 				}
@@ -223,12 +265,21 @@ pub fn unpack(archive: &Path, root: &Path, limits: Limits) -> Result<(), Refused
 			_ => return Err(Refused::Special(show(&path))),
 		}
 	}
-	link(root, &links)
+	link(root, &links, &mut count, limits.entries, deadline)
 }
 
 /// Makes the links, after checking that none is under another and none leads out of the tree.
-fn link(root: &Path, links: &HashMap<PathBuf, PathBuf>) -> Result<(), Refused> {
+fn link(
+	root: &Path,
+	links: &HashMap<PathBuf, PathBuf>,
+	count: &mut u64,
+	limit: u64,
+	deadline: Instant,
+) -> Result<(), Refused> {
 	for (path, to) in links {
+		if Instant::now() > deadline {
+			return Err(Refused::Slow);
+		}
 		if path.ancestors().skip(1).any(|a| links.contains_key(a)) {
 			return Err(Refused::Duplicate(show(path)));
 		}
@@ -238,7 +289,7 @@ fn link(root: &Path, links: &HashMap<PathBuf, PathBuf>) -> Result<(), Refused> {
 	}
 	for (path, to) in links {
 		let at = root.join(path);
-		make_dirs(at.parent().unwrap_or(root), path)?;
+		make_dirs(root, path.parent().unwrap_or(Path::new("")), count, limit)?;
 		std::os::unix::fs::symlink(to, &at).map_err(|e| write_error(path, e))?;
 	}
 	Ok(())
@@ -406,6 +457,34 @@ mod tests {
 		let root = dir.path().join("root");
 		unpack(&out, &root, limits()).unwrap();
 		assert_eq!(std::fs::read(root.join("short")).unwrap(), b"hi");
+	}
+
+	#[test]
+	fn directories_only_a_path_names_are_counted() {
+		let why = refused(&[Put::File("a/b/c/d/e/f", b"x", 0o644)]);
+		assert!(why.contains("more than 5 files"), "{why}");
+	}
+
+	#[test]
+	fn a_link_target_too_long_for_the_kernel_is_not_kept() {
+		let dir = tempfile::tempdir().unwrap();
+		let out = dir.path().join("a.tar.gz");
+		let gz = flate2::write::GzEncoder::new(
+			std::fs::File::create(&out).unwrap(),
+			flate2::Compression::fast(),
+		);
+		let mut tar = tar::Builder::new(gz);
+		let mut link = tar::Header::new_gnu();
+		link.set_entry_type(EntryType::Symlink);
+		link.set_size(0);
+		link.set_mode(0o777);
+		tar.append_link(&mut link, "short", "d/".repeat(3000))
+			.unwrap();
+		tar.into_inner().unwrap().finish().unwrap();
+		let why = unpack(&out, &dir.path().join("root"), limits())
+			.unwrap_err()
+			.to_string();
+		assert!(why.contains("a path is too long"), "{why}");
 	}
 
 	#[test]
