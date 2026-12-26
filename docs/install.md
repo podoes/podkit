@@ -37,6 +37,11 @@ loginctl enable-linger podkit
 # An unprivileged user may bind 80 and 443 (and 53, if you run a name server below).
 printf 'net.ipv4.ip_unprivileged_port_start=53\n' > /etc/sysctl.d/50-podkit.conf
 sysctl --system
+
+# Podman keeps a helper process of about 0.2 MB for each command podkit ran in a container, for 5 minutes by
+# default. podkit runs several a minute, so that is about a hundred of them.
+install -d -o podkit -g podkit /home/podkit/.config /home/podkit/.config/containers
+printf "[engine]\nexit_command_delay = 10\n" > /home/podkit/.config/containers/containers.conf
 ```
 
 Default-deny the inbound side, for IPv4 and IPv6. A fresh VPS usually has every chain on `ACCEPT`. Apply it with a

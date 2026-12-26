@@ -47,6 +47,8 @@ pub struct CgroupCpu {
 
 static PREV_HOST_CPU: Mutex<Option<CpuTimes>> = Mutex::new(None);
 static PREV_CONTAINER_CPU: Mutex<Vec<(String, CgroupCpu)>> = Mutex::new(Vec::new());
+/// The cgroup directory of each container seen, by id.
+static CGROUPS: Mutex<Vec<(String, PathBuf)>> = Mutex::new(Vec::new());
 
 /// Gathers a sample. `graph_root` is Podman's storage dir when known;
 /// `data_dir` is the agent's.
@@ -147,13 +149,17 @@ pub(crate) async fn sample(
 	ids: Vec<String>,
 	previous: &Mutex<Vec<(String, CgroupCpu)>>,
 ) -> HashMap<String, (Option<f64>, u64)> {
-	let samples: Vec<(String, ContainerStatsResponse)> = futures_util::stream::iter(ids)
+	let samples: Vec<(String, ContainerStatsResponse, u64)> = futures_util::stream::iter(ids)
 		.map(|id| async move {
 			let sample = tokio::time::timeout(STATS_TIMEOUT, podman.stats_once(&id))
 				.await
 				.ok()?
 				.ok()??;
-			Some((id, sample))
+			let mem = match cgroup_mem(podman, &id).await {
+				Some(mem) => mem,
+				None => container_mem(&sample),
+			};
+			Some((id, sample, mem))
 		})
 		.buffer_unordered(CONCURRENT_CONTAINERS)
 		.filter_map(std::future::ready)
@@ -166,7 +172,7 @@ pub(crate) async fn sample(
 		.unwrap_or_default();
 	let mut current = Vec::with_capacity(samples.len());
 	let mut out = HashMap::with_capacity(samples.len());
-	for (id, sample) in samples {
+	for (id, sample, mem) in samples {
 		let cpu = cgroup_cpu(&sample);
 		let before = prev
 			.iter()
@@ -179,7 +185,7 @@ pub(crate) async fn sample(
 		if let Some(cpu) = cpu {
 			current.push((id.clone(), cpu));
 		}
-		out.insert(id, (cpu_percent, container_mem(&sample)));
+		out.insert(id, (cpu_percent, mem));
 	}
 	if let Ok(mut p) = previous.lock() {
 		*p = current;
@@ -538,6 +544,54 @@ pub fn container_cpu_percent(prev: CgroupCpu, now: CgroupCpu) -> Option<f64> {
 	Some((used as f64 / system as f64 * 100.0).clamp(0.0, 100.0))
 }
 
+/// Memory in use as the kernel counts it. Podman 5 reports only a container's private memory,
+/// which leaves out the shared buffers of a database. `None` without cgroup v2, or when the
+/// container's cgroup cannot be read.
+async fn cgroup_mem(podman: &Podman, id: &str) -> Option<u64> {
+	let known = CGROUPS.lock().ok().and_then(|c| {
+		c.iter()
+			.find(|(k, _)| k == id)
+			.map(|(_, path)| path.clone())
+	});
+	let path = if let Some(path) = known {
+		path
+	} else {
+		let pid = podman.inspect(id).await.ok()??.state?.pid?;
+		let cgroup = std::fs::read_to_string(format!("/proc/{pid}/cgroup")).ok()?;
+		let path = Path::new("/sys/fs/cgroup").join(container_cgroup(&cgroup, id)?);
+		if let Ok(mut c) = CGROUPS.lock() {
+			c.retain(|(k, path)| k != id && path.exists());
+			c.push((id.to_string(), path.clone()));
+		}
+		path
+	};
+	let current = std::fs::read_to_string(path.join("memory.current")).ok()?;
+	let stat = std::fs::read_to_string(path.join("memory.stat")).ok()?;
+	parse_cgroup_mem(&current, &stat)
+}
+
+/// The container's own cgroup in `/proc/<pid>/cgroup`, relative to the root. The process can be
+/// in a cgroup below it.
+fn container_cgroup<'a>(cgroup: &'a str, id: &str) -> Option<&'a Path> {
+	let path = cgroup.lines().find_map(|l| l.strip_prefix("0::/"))?;
+	Path::new(path).ancestors().find(|p| {
+		p.file_name()
+			.is_some_and(|n| n.to_string_lossy().contains(id))
+	})
+}
+
+/// `memory.current` minus the `inactive_file` of `memory.stat`, as `docker stats` counts.
+fn parse_cgroup_mem(current: &str, stat: &str) -> Option<u64> {
+	let current: u64 = current.trim().parse().ok()?;
+	let cache = stat
+		.lines()
+		.find_map(|l| l.strip_prefix("inactive_file "))?
+		.trim()
+		.parse()
+		.ok()?;
+	Some(current.saturating_sub(cache))
+}
+
 /// Memory in use without the page cache, as `docker stats` shows it: usage
 /// minus `inactive_file` (cgroup v2) or `total_inactive_file`/`cache` (v1).
 #[must_use]
@@ -723,6 +777,31 @@ mod tests {
 		let mut s = bollard_stats();
 		s.precpu_stats = Some(bollard::models::ContainerCpuStats::default());
 		assert_eq!(precpu(&s), None);
+	}
+
+	#[test]
+	fn stats_cgroup_memory_counts_shared_buffers() {
+		// femme's database on Podman 5.4.2, which reported 109047808.
+		let stat = "anon 109047808\nfile 245866496\nshmem 168550400\ninactive_file 14225408\n";
+		assert_eq!(parse_cgroup_mem("373600256\n", stat), Some(359_374_848));
+		assert_eq!(parse_cgroup_mem("max\n", stat), None);
+		assert_eq!(parse_cgroup_mem("373600256\n", "anon 1\n"), None);
+	}
+
+	#[test]
+	fn stats_container_cgroup_is_the_whole_container() {
+		let scope = "user.slice/user-1001.slice/user@1001.service/user.slice/libpod-abc123.scope";
+		for below in ["", "/container", "/container/init.scope"] {
+			assert_eq!(
+				container_cgroup(&format!("0::/{scope}{below}\n"), "abc123"),
+				Some(Path::new(scope))
+			);
+		}
+		assert_eq!(container_cgroup("0::/user.slice\n", "abc123"), None);
+		assert_eq!(
+			container_cgroup("4:memory:/libpod-abc123\n", "abc123"),
+			None
+		);
 	}
 
 	#[test]

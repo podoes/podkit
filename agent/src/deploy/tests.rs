@@ -1106,12 +1106,20 @@ fn image(id: &str, tag: &str) -> ImageSummary {
 #[test]
 fn prune_keeps_newest_three_and_used() {
 	let images: Vec<ImageSummary> = (1..=6)
-		.map(|n| image(&format!("sha256:{n}"), &format!("podkit-app-1:{n}")))
+		.map(|n| {
+			image(
+				&format!("sha256:{n}"),
+				&format!("docker.io/library/podkit-app-1:{n}"),
+			)
+		})
 		.collect();
 	let used = HashSet::from(["5".to_string()]);
 	assert_eq!(
 		prune_candidates(&images, &used, "app-1"),
-		["podkit-app-1:4", "podkit-app-1:6"]
+		[
+			"docker.io/library/podkit-app-1:4",
+			"docker.io/library/podkit-app-1:6"
+		]
 	);
 }
 

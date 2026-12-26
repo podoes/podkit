@@ -54,6 +54,16 @@ pub fn image_prefix(service: &str) -> String {
 	format!("{PREFIX}{service}:")
 }
 
+/// Whether `tag` is an image built for `service`. Podman lists a tag under its full name.
+#[must_use]
+pub fn is_image_of(tag: &str, service: &str) -> bool {
+	["docker.io/library/", "localhost/"]
+		.iter()
+		.find_map(|registry| tag.strip_prefix(registry))
+		.unwrap_or(tag)
+		.starts_with(&image_prefix(service))
+}
+
 /// A container that does one job and is removed. `pid` and `seq` keep concurrent jobs apart.
 #[derive(Debug, Clone, Copy)]
 #[allow(missing_docs, reason = "each variant is named after its job")]

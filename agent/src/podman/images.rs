@@ -246,7 +246,7 @@ impl Podman {
 			}))
 			.await?
 			.into_iter()
-			.filter(|i| i.repo_tags.iter().any(|t| t.starts_with(&prefix)))
+			.filter(|i| i.repo_tags.iter().any(|t| names::is_image_of(t, service)))
 			.collect();
 		images.sort_by_key(|i| std::cmp::Reverse(i.created));
 		Ok(images)

@@ -233,13 +233,12 @@ pub(super) fn prune_candidates(
 	used: &HashSet<String>,
 	service: &str,
 ) -> Vec<String> {
-	let prefix = names::image_prefix(service);
 	images
 		.iter()
 		.skip(KEEP_IMAGES)
 		.filter(|image| !used.contains(strip_digest_prefix(&image.id)))
 		.flat_map(|image| image.repo_tags.iter())
-		.filter(|tag| tag.starts_with(&prefix))
+		.filter(|tag| names::is_image_of(tag, service))
 		.cloned()
 		.collect()
 }
