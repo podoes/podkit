@@ -254,6 +254,7 @@ static VOLATILE: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
 		(r"\?v=[A-Za-z0-9_-]{8}", "?v=HASH"),
 		(r"\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z| UTC|[+-]\d{2}:\d{2})?)?", "DATE"),
 		(r"\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*( \d{4})?(,? \d{2}:\d{2}( UTC)?)?", "DATE"),
+		(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}\b(, \d{4})?", "DATE"),
 		// A clock time, also as a script string spells it, and a timestamp for the charts.
 		(r"\d{2}:\d{2}(:\d{2})?( |\\u0020)UTC", "TIME UTC"),
 		(r"\b1[7-9]\d{8}\b", "EPOCH"),
