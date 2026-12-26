@@ -1,0 +1,15 @@
+# Hands visitors of ports 80 and 443 to the forwarder. Containers and the host itself still use the
+# ports Podman publishes. Rules are flushed and the table is never deleted: without its chain the
+# kernel stops translating the connections that are already redirected, and they break.
+table inet podkit_forwarder {
+	chain prerouting {
+		type nat hook prerouting priority dstnat; policy accept;
+	}
+}
+flush table inet podkit_forwarder
+table inet podkit_forwarder {
+	chain prerouting {
+		fib daddr type local tcp dport 80 redirect to :18080
+		fib daddr type local tcp dport 443 redirect to :18443
+	}
+}

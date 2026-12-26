@@ -52,6 +52,8 @@ pub async fn ensure_traefik(
 pub(super) struct TraefikPlan {
 	pub(super) file_provider: bool,
 	pub(super) tunnel: Option<std::net::Ipv4Addr>,
+	/// The address whose PROXY protocol Traefik believes ([`crate::forwarder`]).
+	pub(super) forwarder: Option<std::net::Ipv4Addr>,
 	pub(super) env: Vec<(String, String)>,
 	/// The binds of the DNS providers' secrets.
 	pub(super) solver_binds: Vec<String>,
@@ -73,6 +75,7 @@ pub(super) async fn plan_traefik(
 
 	let file_provider = crate::remote_routes::present(data_dir).await?;
 	let tunnel = crate::tunnel::address(podman, data_dir).await?;
+	let forwarder = crate::forwarder::address(podman, data_dir).await?;
 	let filtered = podman
 		.inspect(TRAEFIK_CONTAINER_NAME)
 		.await?
@@ -83,6 +86,7 @@ pub(super) async fn plan_traefik(
 		filtered,
 		file_provider,
 		tunnel,
+		forwarder,
 		env: Vec::new(),
 		solver_binds: Vec::new(),
 	};
@@ -108,6 +112,7 @@ pub(super) async fn ensure_planned_traefik(
 	let TraefikPlan {
 		file_provider,
 		tunnel,
+		forwarder,
 		mut env,
 		solver_binds,
 		filtered,
@@ -115,6 +120,9 @@ pub(super) async fn ensure_planned_traefik(
 	let mut hash = config_hash(ingress, podman_socket, file_provider, tunnel);
 	if filtered {
 		hash = sha256_hex(&format!("{hash}|podkit-only"));
+	}
+	if let Some(ip) = forwarder {
+		hash = sha256_hex(&format!("{hash}|forwarder:{ip}"));
 	}
 	if let Some(info) = podman.inspect(TRAEFIK_CONTAINER_NAME).await? {
 		let current = info
@@ -139,6 +147,12 @@ pub(super) async fn ensure_planned_traefik(
 	let mut command = traefik_command(ingress, file_provider, tunnel);
 	if !filtered {
 		command.retain(|a| a != PODKIT_ONLY);
+	}
+	if let Some(ip) = forwarder {
+		command.extend(crate::forwarder::trust_flags(
+			ip,
+			ingress.acme_email.is_some(),
+		));
 	}
 	let published_ports = published_ports(ingress);
 	let mut binds = vec![format!("{podman_socket}:/var/run/docker.sock")];

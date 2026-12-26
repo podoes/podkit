@@ -34,12 +34,13 @@ use crate::terminal::service::Caller;
 const MAX_TAIL: u32 = 5000;
 
 /// podkit's own services, the same for every team: their names and images say nothing about one.
-const PLATFORM: [&str; 6] = [
+const PLATFORM: [&str; 7] = [
 	proto::TRAEFIK_CONTAINER,
 	proto::PODGATE_CONTAINER,
 	"podkit-podgate-provider",
 	"podkit-ingress-refresh",
 	"podkit-cloudflared",
+	"podkit-forwarder",
 	"podkit-gateway",
 ];
 

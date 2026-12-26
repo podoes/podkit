@@ -180,6 +180,7 @@ mod tests {
 			"podkit-podgate-provider",
 			"podkit-ingress-refresh",
 			"podkit-cloudflared",
+			"podkit-forwarder",
 			"podkit-ts-app-12-1",
 			"podkit-gateway",
 			"podkit-sbx-9",

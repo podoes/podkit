@@ -933,8 +933,11 @@ scenarios = ["tls.acme.pebble.edge"]
 id = "trusted_proxies"
 title = "Resolve the real client address behind trusted proxies"
 doc = "docs/trusted-proxies.md"
-paths = ["crates/core/src/client_ip.rs", "crates/ui/src/pages/servers/detail.rs"]
+paths = ["crates/core/src/client_ip.rs", "crates/ui/src/pages/servers/detail.rs", "agent/src/forwarder.rs", "deploy/forwarder/**"]
 scenarios = ["trusted.proxies.rootless"]
+unproven = [
+	{ what = "HAProxy and the redirect of deploy/forwarder on a rootless Podman 5 server", issue = 261, blocks_release = false },
+]
 
 [[feature]]
 id = "ui.polish"
