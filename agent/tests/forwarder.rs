@@ -14,6 +14,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 const PORT: u16 = 18180;
 const APP: &str = "podkit-forwarder-test-1";
+const WHOAMI: &str = "docker.io/traefik/whoami:v1.10";
 const HOST: &str = "forwarder-test.127-0-0-1.sslip.io";
 const VISITOR: &str = "203.0.113.7";
 
@@ -74,10 +75,15 @@ async fn only_the_forwarder_names_the_visitor() {
 		.await
 		.unwrap()
 		.expect("the directory turns the forwarder on");
+	let agent = Path::new(env!("CARGO_BIN_EXE_podkit-agent"));
+	let spec = forwarder::container_spec(agent, "test", &dir, ip);
+	for image in [WHOAMI, &spec.image] {
+		common::podman_cli(&["pull", "-q", image]);
+	}
 	podman
 		.create_container(ContainerSpec {
 			name: APP.to_owned(),
-			image: "docker.io/traefik/whoami:v1.10".to_owned(),
+			image: WHOAMI.to_owned(),
 			network: NETWORK.to_owned(),
 			labels: common::routed_labels("forwarder-test", &[HOST.to_owned()], 80),
 			..Default::default()
@@ -85,11 +91,7 @@ async fn only_the_forwarder_names_the_visitor() {
 		.await
 		.unwrap();
 	podman.start(APP).await.unwrap();
-	let agent = Path::new(env!("CARGO_BIN_EXE_podkit-agent"));
-	podman
-		.create_container(forwarder::container_spec(agent, "test", &dir, ip))
-		.await
-		.unwrap();
+	podman.create_container(spec).await.unwrap();
 	podman.start(forwarder::CONTAINER).await.unwrap();
 
 	let mut answer = String::new();
