@@ -3,6 +3,24 @@
 What changed for the person who runs podkit, newest first. Releases before v0.2.0 are on the
 [releases page](https://github.com/podoes/podkit/releases).
 
+## v0.3.1
+
+Applications on a rootless Podman 5 server can see each visitor's own address. Nothing changes until you set it up.
+
+### Upgrade notes
+
+- **Update podkit, then the agents.** The forwarder needs an agent of this release. This release has no migrations.
+
+### New
+
+- **Visitors' addresses on rootless Podman 5:** an optional forwarder, HAProxy on the server, tells the applications who each visitor is. Without it every visitor has one address, so allow lists match nobody and rate limits are shared. It works with Traefik, not with podgate. Turning it on replaces Traefik once, which interrupts every site on that server for about 10 seconds. The setup is in `docs/trusted-proxies.md` (#610).
+
+### Fixed
+
+- **Databases:** podkit's own checks no longer write `FATAL: role "root" does not exist` to a database's log (#608).
+
+**Full Changelog**: https://github.com/podoes/podkit/compare/v0.3.0...v0.3.1
+
 ## v0.3.0
 
 Short-lived sandboxes, storage buckets, Postgres upgrades and pooling, policies for what may be deployed, `podkit up`, and a dashboard rebuilt on one component library.
