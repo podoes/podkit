@@ -280,7 +280,7 @@ fn caller_address_note(podman: &PodmanFacts) -> Option<Markup> {
 	let remedy = if major.is_some_and(|m| m >= 6) {
 		"This Podman can keep the visitor's address: set rootless_port_forwarder = \"pasta\" in the [network] section of the podkit user's containers.conf (it needs a passt that ships pesto), then stop every container so the network namespace is made again."
 	} else {
-		"This Podman cannot keep the address for the networks podkit creates. Use rootful Podman, or Podman 6 or later, for allow lists and per-address rate limits."
+		"This Podman cannot keep the address for the networks podkit creates. Set up podkit's forwarder on the server, or use rootful Podman, or Podman 6 or later, for allow lists and per-address rate limits."
 	};
 	Some(banner(
 		BannerKind::Info,

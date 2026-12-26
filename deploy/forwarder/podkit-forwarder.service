@@ -1,0 +1,27 @@
+# The redirect exists only while HAProxy runs: when it stops or crashes, visitors reach the ports
+# Podman publishes, as they do without a forwarder.
+[Unit]
+Description=podkit forwarder (tells the ingress each visitor's address)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=podkit
+Environment=SOCKETS=/home/podkit/.podkit/forwarder
+ExecStart=/usr/sbin/haproxy -Ws -f /etc/podkit-forwarder/haproxy.cfg
+ExecStartPost=+/usr/sbin/nft -f /etc/podkit-forwarder/redirect.nft
+# The redirect goes first, then open connections have 30 seconds to end.
+ExecStop=-+/usr/sbin/nft flush table inet podkit_forwarder
+ExecStopPost=-+/usr/sbin/nft flush table inet podkit_forwarder
+KillMode=mixed
+KillSignal=SIGUSR1
+TimeoutStopSec=30
+Type=notify
+Restart=always
+RestartSec=2
+LimitNOFILE=65536
+ProtectSystem=strict
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

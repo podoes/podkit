@@ -365,6 +365,9 @@ does not change that setting itself: it applies only when the rootless network n
 has to stop first. The dashboard says it on the server's page, and warns where it matters (Access rules of an
 application on a rootless server).
 
+**On Podman 5, the forwarder keeps the address**: HAProxy on the host, set up as in
+[trusted-proxies.md](trusted-proxies.md#the-forwarder-podman-5). Only Traefik is replaced, once.
+
 On Podman 5, measured with scratch containers on spare ports (a `traefik/whoami` behind a Traefik, reached from
 another host), not on the production proxy ports: a `pasta_options` entry in the user's `containers.conf` that
 forwards a host port straight into the rootless namespace, for example `-t 8080:18080` with the proxy published as

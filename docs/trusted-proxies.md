@@ -41,15 +41,56 @@ Rootful Podman is not affected.
    `podman rm -af`, start the agent again; the ingress and the applications are made again by the next deploy).
    Podman marks the setting experimental. On Podman 5 only a `pasta_options` port forward kept the address, and only
    for fixed host ports; see [install.md](install.md#the-callers-address-rootless).
-3. **Podman 5 on a rootless host.** podkit has no setting that keeps the address for the networks it creates. Put a
-   proxy that is not behind the rootless forwarder in front, and have it pass the address on in `X-Forwarded-For`
-   or PROXY protocol, or move to rootful Podman or Podman 6.
+3. **Podman 5 on a rootless host.** Set up [the forwarder](#the-forwarder-podman-5), or move to rootful Podman or
+   Podman 6.
 
 podkit shows this on the server's page: a rootless server says what its ingress tells the applications, and names
 the setting when its Podman is 6 or later. The access rules form warns when an allow list, refuse list or rate limit
 is set on a rootless server.
 
+### The forwarder (Podman 5)
+
+HAProxy runs on the host, outside Podman, so it sees each visitor's address. It passes the address to Traefik with the
+PROXY protocol, through a socket that only the `podkit` user can open. The `podkit-forwarder` container carries the
+connection to Traefik from a fixed address, and Traefik believes that address alone: a visitor or another container
+that claims an address is not believed.
+
+A firewall rule hands visitors of ports 80 and 443 to HAProxy. The rule exists only while HAProxy runs. When HAProxy or
+the container stops, visitors reach the ports Podman publishes, and all have one address again. Containers that call
+the server's public address, and the host itself, always use the published ports.
+
+It works with Traefik, not with podgate. The files are in [`deploy/forwarder`](../deploy/forwarder); they expect the
+user `podkit`, its data in `/home/podkit/.podkit`, and the ingress on ports 80 and 443.
+
+1. As `podkit`, turn it on, then deploy any application with a domain. That deploy replaces Traefik once, which
+   interrupts every site on the server for a few seconds:
+
+   ```sh
+   mkdir -m 700 ~/.podkit/forwarder
+   ```
+
+   Both `http.sock` and `https.sock` are in that directory once Traefik believes the forwarder.
+2. If the server's firewall drops what it does not know, allow TCP 18080 and 18443. A visitor who uses those ports
+   directly reaches the same applications.
+3. As root, install HAProxy and start the forwarder. Open connections stay open:
+
+   ```sh
+   apt install haproxy nftables
+   systemctl disable --now haproxy
+   install -D -m 0644 -t /etc/podkit-forwarder haproxy.cfg redirect.nft
+   install -m 0644 podkit-forwarder.service /etc/systemd/system/
+   systemctl daemon-reload
+   systemctl enable --now podkit-forwarder
+   ```
+
+4. Open an application from two networks and compare the addresses it is told.
+
+To go back, run `systemctl disable --now podkit-forwarder`. To turn it off in podkit as well, remove
+`~/.podkit/forwarder` and deploy an application with a domain.
+
 **Proof.** The scenario `trusted.proxies.rootless` runs in the lab on a rootless server with Podman 6: an application
 (`traefik/whoami`) behind the `podkit` network is called from another node. With the default forwarder the
 `X-Forwarded-For` it receives is not the caller's address. After `rootless_port_forwarder = "pasta"` is set and the
-containers are made again, it is the caller's.
+containers are made again, it is the caller's. The live test `only_the_forwarder_names_the_visitor` sends the PROXY
+protocol through the forwarder's socket: the application is told the visitor's address, and a container that sends the
+same to Traefik is not believed.

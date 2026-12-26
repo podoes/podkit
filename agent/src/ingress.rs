@@ -112,6 +112,11 @@ async fn ensure_within(
 			supervisor.remove(podgate::PODGATE_CONTAINER_NAME).await;
 			supervisor.remove(podgate::PROVIDER_CONTAINER_NAME).await;
 			podgate::remove(podman).await?;
+			if plan.forwarder.is_none() {
+				// Before the Traefik that believes it goes: the next one would refuse its connections.
+				supervisor.remove(crate::forwarder::CONTAINER).await;
+				podman.remove(crate::forwarder::CONTAINER).await?;
+			}
 			let started = Box::pin(ensure_planned_traefik(
 				podman,
 				ingress,
@@ -121,6 +126,10 @@ async fn ensure_within(
 			))
 			.await?;
 			supervisor.add(TRAEFIK_CONTAINER_NAME).await;
+			// Without it the forwarder on the host falls back to the published ports.
+			if let Err(e) = Box::pin(crate::forwarder::sync(podman, supervisor, data_dir)).await {
+				warn!(error = %e, "starting the forwarder failed; visitors' addresses are lost");
+			}
 			Ok(started)
 		}
 		Proxy::Podgate => {
@@ -130,6 +139,8 @@ async fn ensure_within(
 			let _ = podman.stop(TRAEFIK_CONTAINER_NAME).await;
 			podman.remove(TRAEFIK_CONTAINER_NAME).await?;
 			podman.remove(REFRESH_CONTAINER_NAME).await?;
+			supervisor.remove(crate::forwarder::CONTAINER).await;
+			podman.remove(crate::forwarder::CONTAINER).await?;
 			Box::pin(podgate::ensure_planned(
 				podman,
 				ingress,

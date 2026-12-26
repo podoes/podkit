@@ -19,6 +19,7 @@ pub mod drill;
 pub mod egress;
 pub mod events;
 pub mod firewall;
+pub mod forwarder;
 pub mod gateway;
 pub mod hardware;
 pub mod health;

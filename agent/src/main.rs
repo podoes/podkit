@@ -13,7 +13,7 @@ use agent::{Ctx, routes};
 use tracing::{info, warn};
 
 const BACKUP_MAX_AGE: Duration = Duration::from_hours(24);
-const USAGE: &str = "usage: podkit-agent [--data-dir <dir>] [--podman-socket <path>] [--socket <path>] [--version|-V]\n       podkit-agent --gateway [--gateway-dir <dir>] [--listen <addr>]\n       podkit-agent --sandbox-proxy --dir=<dir> --listen=<addr>\n       podkit-agent --mcp-bridge [--listen <addr>] [--path <path>] -- <command...>";
+const USAGE: &str = "usage: podkit-agent [--data-dir <dir>] [--podman-socket <path>] [--socket <path>] [--version|-V]\n       podkit-agent --gateway [--gateway-dir <dir>] [--listen <addr>]\n       podkit-agent --sandbox-proxy --dir=<dir> --listen=<addr>\n       podkit-agent --forwarder --dir=<dir>\n       podkit-agent --mcp-bridge [--listen <addr>] [--path <path>] -- <command...>";
 
 struct Args {
 	data_dir: PathBuf,
@@ -210,6 +210,15 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 		agent::sandbox_proxy::run(PathBuf::from(dir), listen.to_owned()).await?;
 		return Ok(());
 	}
+	// Between the forwarder on the host and Traefik, run in a container of its own.
+	if args.first().is_some_and(|a| a == "--forwarder") {
+		let dir = args
+			.iter()
+			.find_map(|a| a.strip_prefix("--dir="))
+			.ok_or_else(|| format!("--dir=<dir> is needed\n{USAGE}"))?;
+		better_tracing::fmt().init();
+		return Ok(agent::forwarder::serve(Path::new(dir)).await?);
+	}
 	if let Some(gateway) = gateway_args() {
 		let (dir, listen) = gateway?;
 		better_tracing::fmt().init();
@@ -304,6 +313,17 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 				warn!(error = %e, "starting cloudflared failed");
 			}
 		});
+	}
+
+	// One of an older binary is replaced.
+	if let Err(e) = Box::pin(agent::forwarder::sync(
+		&ctx.podman(),
+		&ctx.supervisor,
+		&ctx.data_dir,
+	))
+	.await
+	{
+		warn!(error = %e, "starting the forwarder failed; visitors' addresses are lost");
 	}
 
 	match std::fs::remove_file(&args.socket) {
