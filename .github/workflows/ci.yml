@@ -367,7 +367,12 @@ jobs:
           for tag in "${tags[@]}"; do args+=(--tag "$tag"); done
           docker buildx imagetools create --prefer-index=false "${args[@]}" "ghcr.io/podoes/podkit@$DIGEST"
           for tag in "${tags[@]}"; do
-            got=$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')
+            # The registry can take a moment to show a tag it has just accepted.
+            got=
+            for _ in 1 2 3 4 5 6; do
+              got=$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}') && break
+              sleep 5
+            done
             echo "$tag $got"
             test "$got" = "$DIGEST"
           done

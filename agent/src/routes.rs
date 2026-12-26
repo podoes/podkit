@@ -831,7 +831,7 @@ async fn delete_service(
 	match podman.service_images(&service).await {
 		Ok(images) => {
 			for tag in images.iter().flat_map(|i| &i.repo_tags) {
-				if tag.starts_with(&names::image_prefix(&service))
+				if names::is_image_of(tag, &service)
 					&& let Err(e) = podman.remove_image(tag).await
 				{
 					warn!(image = %tag, error = %e, "image removal failed");
