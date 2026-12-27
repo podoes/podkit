@@ -103,18 +103,20 @@ fn from(e: &Event) -> Markup {
 /// names it for assistive technology.
 #[must_use]
 pub fn audit_table(id: &str, caption: &str, team: TeamId, events: &[Event]) -> Markup {
-	let rows: Vec<Vec<Markup>> = events
-		.iter()
-		.map(|e| {
-			vec![
-				html! { time datetime=(e.created_at.unix_timestamp()) { (fmt::utc(e.created_at)) } },
-				who(e),
-				what(team, e),
-				from(e),
-			]
-		})
-		.collect();
-	table(id, caption, &["When", "Who", "What", "From"], &rows)
+	let rows: Vec<Vec<Markup>> = events.iter().map(|e| audit_cells(team, e).into()).collect();
+	table(id, caption, &AUDIT_COLUMNS, &rows)
+}
+
+pub(crate) const AUDIT_COLUMNS: [&str; 4] = ["When", "Who", "What", "From"];
+
+/// One event under [`AUDIT_COLUMNS`].
+pub(crate) fn audit_cells(team: TeamId, e: &Event) -> [Markup; 4] {
+	[
+		html! { time datetime=(e.created_at.unix_timestamp()) { (fmt::utc(e.created_at)) } },
+		who(e),
+		what(team, e),
+		from(e),
+	]
 }
 
 /// The Activity card of a resource page: its latest events, and a way to the whole log.

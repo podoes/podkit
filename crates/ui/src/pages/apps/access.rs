@@ -14,6 +14,7 @@ use chadcn_components::choice::{RadioCard, RadioCards, Switch};
 use chadcn_components::disclosure::Disclosure;
 use chadcn_components::field::{Input, PasswordField, TextArea};
 use chadcn_components::icon as glyph;
+use chadcn_components::list_item::{List, ListItem};
 use maud::Render;
 use std::net::IpAddr;
 
@@ -332,18 +333,15 @@ fn users_card(base: &str, users: &[String], can_update: bool) -> Markup {
 		@if users.is_empty() {
 			(empty_state("lock", "No login is asked for.", Some("Add a user to put a username and password in front of the application."), None))
 		} @else {
-			ul class="ui-card-rows" aria-label="Basic auth users" {
-				@for name in users {
-					li class="ui-card-row" {
-						span class="font-mono text-sm break-all" { (name) }
-						@if can_update {
-							(IconButton::new(Label(&format!("Remove {name}")), glyph::TRASH)
-								.variant(Variant::Ghost)
-								.attr("data-on:click", format!("@post({})", js_string(&format!("{base}/access/users/{name}/delete")))))
-						}
+			(users.iter().fold(List::new(Label("Basic auth users")), |list, name| {
+				list.item(ListItem::new(name).mono().actions(html! {
+					@if can_update {
+						(IconButton::new(Label(&format!("Remove {name}")), glyph::TRASH)
+							.variant(Variant::Ghost)
+							.attr("data-on:click", format!("@post({})", js_string(&format!("{base}/access/users/{name}/delete")))))
 					}
-				}
-			}
+				}))
+			}))
 		}
 		@if can_update {
 			form class="ui-card-form flex flex-col gap-4" method="post" "data-on:submit"=(add) aria-labelledby="access-user-title" {

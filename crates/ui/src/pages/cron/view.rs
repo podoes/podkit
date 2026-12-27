@@ -109,13 +109,17 @@ async fn task_page(
 	let settings = if can_update {
 		let choices = form::choices(s, ctx, project.id, task.environment_id).await?;
 		let save = act::submit(&base);
+		let preview = act::post(&format!(
+			"{}/preview",
+			super::cron_url(ctx.team.id, project.id)
+		));
 		html! {
-			form id="cron-settings" class="flex flex-col gap-6" method="post" "data-on:submit"=(save) aria-label="Task settings" {
+			form id="cron-settings" class="flex flex-col gap-6" method="post" "data-on:submit"=(save) "data-on:chadcn:discard__debounce.100ms"=(preview) aria-label="Task settings" {
 				(Card::new()
 					.flush()
 					.title("Settings")
 					.description("Saved changes apply from the next run.")
-					.body(form::fields(&form::Layout { ctx, project: project.id, kind, locked_app: true, choices: &choices, runs: &runs_preview, timezone: &task.timezone, editing: true })))
+					.body(form::fields(&form::Layout { ctx, project: project.id, kind, locked_app: true, choices: &choices, runs: &runs_preview, schedule: &task.schedule, timezone: &task.timezone, editing: true })))
 				(save_bar(&FIELDS))
 			}
 		}

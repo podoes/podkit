@@ -87,6 +87,8 @@ jobs:
         run: cargo install sqlx-cli --no-default-features --features postgres,rustls --locked
       - name: run migrations
         run: sqlx migrate run --source crates/core/migrations
+      # Ubuntu denies the browser's sandbox its user namespace; `tests::clicks` drives one.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: cargo test
         run: cargo test --workspace --all-features
       # crates/core/openapi.json and sdk/ts/client.ts are what the code says. The build above is

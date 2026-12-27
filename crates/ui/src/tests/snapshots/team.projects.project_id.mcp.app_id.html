@@ -87,12 +87,16 @@
 </div>
 </div>
 <div class="cn-card-body">
-<ul class="flex flex-col" aria-label="Linked applications">
-<li class="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 text-sm first:border-t-0 first:pt-0">
-<a class="font-medium hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
+<ul data-ui="list" aria-label="Linked applications" class="cn-list">
+<li class="cn-list-item">
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/apps/1" class="cn-list-title">storefront</a>
+</div>
+<div class="cn-list-actions">
 <button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/mcp/4/unlink?app=1')">
 <span>Unlink</span>
 </button>
+</div>
 </li>
 </ul>
 </div>
@@ -260,9 +264,11 @@
 </div>
 </div>
 <div class="cn-card-body">
-<ul class="flex flex-col" aria-label="Linked applications">
-<li class="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 text-sm first:border-t-0 first:pt-0">
-<a class="font-medium hover:underline" href="/teams/1/projects/1/apps/1">storefront</a>
+<ul data-ui="list" aria-label="Linked applications" class="cn-list">
+<li class="cn-list-item">
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/apps/1" class="cn-list-title">storefront</a>
+</div>
 </li>
 </ul>
 </div>

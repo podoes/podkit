@@ -823,7 +823,7 @@ dependencies = [
 [[package]]
 name = "chadcn"
 version = "0.1.0"
-source = "git+https://github.com/podoes/chadcn?rev=c9c5d5dafe82ea31a3ef06f12a8ce39b00e86b07#c9c5d5dafe82ea31a3ef06f12a8ce39b00e86b07"
+source = "git+https://github.com/podoes/chadcn?rev=7c1a7b3e6c310bde176c530a926f87531f387ce0#7c1a7b3e6c310bde176c530a926f87531f387ce0"
 dependencies = [
  "maud",
 ]
@@ -831,10 +831,20 @@ dependencies = [
 [[package]]
 name = "chadcn-components"
 version = "0.1.0"
-source = "git+https://github.com/podoes/chadcn?rev=c9c5d5dafe82ea31a3ef06f12a8ce39b00e86b07#c9c5d5dafe82ea31a3ef06f12a8ce39b00e86b07"
+source = "git+https://github.com/podoes/chadcn?rev=7c1a7b3e6c310bde176c530a926f87531f387ce0#7c1a7b3e6c310bde176c530a926f87531f387ce0"
 dependencies = [
  "chadcn",
  "maud",
+]
+
+[[package]]
+name = "chadcn-look"
+version = "0.1.0"
+source = "git+https://github.com/podoes/chadcn?rev=7c1a7b3e6c310bde176c530a926f87531f387ce0#7c1a7b3e6c310bde176c530a926f87531f387ce0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3773,6 +3783,7 @@ dependencies = [
  "bytes",
  "chadcn",
  "chadcn-components",
+ "chadcn-look",
  "crypto",
  "datastar",
  "encre-css",

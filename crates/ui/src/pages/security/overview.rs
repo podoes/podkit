@@ -1,18 +1,20 @@
-//! The team's Security overview: a card for each check podkit can really make, the image scans
+//! The team's Security overview: the checks podkit can really make, the image scans
 //! of every resource (riskiest first) and the latest of the audit log. A **Monitor** surface:
 //! what is the state, which resource needs a look. The resource's own Security tab has the
 //! findings.
 
 use axum::extract::State;
 use axum::response::Response;
-use chadcn::Attributes;
+use chadcn::Label;
+use chadcn_components::badge::{self, Badge};
 use chadcn_components::button::{Button, Size};
 use chadcn_components::card::Card;
+use chadcn_components::list_item::{List, ListItem, Tone};
 use maud::{Markup, Render, html};
 
 use super::tab_url;
 use crate::components::{
-	audit_table, empty_state, glyph, icon, later_controls, later_notice, security_badge, soon_tag,
+	audit_table, empty_state, glyph, later_controls, later_notice, security_badge, soon_tag,
 };
 use crate::error;
 use crate::extract::TeamCtx;
@@ -29,35 +31,11 @@ use podkit_core::state::AppState;
 const EVENTS: i64 = 8;
 
 /// The mark of a scan state: the word beside it is in the badge.
-const fn mark(state: BadgeState) -> (&'static str, &'static str) {
+const fn mark(state: BadgeState) -> (Tone, &'static str) {
 	match state {
-		BadgeState::Clean => ("ok", "check"),
-		BadgeState::Found(_) | BadgeState::Failed => ("warn", "triangle-alert"),
-		BadgeState::None | BadgeState::Scanning => ("none", "clock"),
-	}
-}
-
-fn resource(ctx: &TeamCtx, r: &OverviewRow) -> Markup {
-	let href = tab_url(ctx.team.id, r.project_id, r.subject);
-	let (state, glyph) = mark(r.badge.state);
-	tile(html! {
-		span class="ui-scan-mark" data-state=(state) aria-hidden="true" { (icon(glyph)) }
-		div class="ui-scan-id" {
-			h2 { a href=(href) { (r.name) } }
-			p { (r.kind_label) " \u{b7} " (r.project_name) }
-		}
-		@if r.badge.state == BadgeState::None {
-			span class="text-sm text-muted-foreground" { "Not scanned yet" }
-		} @else {
-			(security_badge(&r.badge, Some(&href)))
-		}
-	})
-}
-
-/// One tile of the two grids: a mark, what it is about and how it stands.
-fn tile(body: Markup) -> Markup {
-	html! {
-		li { (Card::new().flush().class("ui-scan-card").body(body)) }
+		BadgeState::Clean => (Tone::Success, "check"),
+		BadgeState::Found(_) | BadgeState::Failed => (Tone::Warning, "triangle-alert"),
+		BadgeState::None | BadgeState::Scanning => (Tone::Neutral, "clock"),
 	}
 }
 
@@ -84,30 +62,32 @@ enum Verdict {
 }
 
 impl Verdict {
-	const fn look(self) -> (&'static str, &'static str, &'static str) {
+	const fn look(self) -> (Tone, &'static str, &'static str) {
 		match self {
-			Self::Pass => ("ok", "check", "Pass"),
-			Self::Warning => ("warn", "triangle-alert", "Warning"),
-			Self::Unknown => ("none", "clock", "Not checked"),
+			Self::Pass => (Tone::Success, "check", "Pass"),
+			Self::Warning => (Tone::Warning, "triangle-alert", "Warning"),
+			Self::Unknown => (Tone::Neutral, "clock", "Not checked"),
 		}
 	}
 }
 
-fn check_card(verdict: Verdict, title: &str, detail: &str) -> Markup {
-	let (state, glyph, word) = verdict.look();
-	tile(html! {
-		span class="ui-scan-mark" data-state=(state) aria-hidden="true" { (icon(glyph)) }
-		div class="ui-scan-id" {
-			h2 { (title) }
-			p { (detail) }
-		}
-		span class="text-sm text-muted-foreground" { (word) }
-	})
+fn check<'a>(verdict: Verdict, title: &'a str, detail: &str) -> ListItem<'a> {
+	let (tone, mark, word) = verdict.look();
+	let said = match verdict {
+		Verdict::Pass => badge::Tone::Success,
+		Verdict::Warning => badge::Tone::Warning,
+		Verdict::Unknown => badge::Tone::Neutral,
+	};
+	ListItem::new(title)
+		.icon(glyph(mark))
+		.tone(tone)
+		.detail(detail)
+		.status(Badge::new(word).tone(said).render())
 }
 
 /// Whether Podman runs rootless on each server, from what the agents last said. A server whose
 /// agent has not said keeps the check from passing.
-fn rootless_card(servers: &[(String, Option<bool>)]) -> Markup {
+fn rootless(servers: &[(String, Option<bool>)]) -> ListItem<'static> {
 	let title = "Containers run rootless";
 	let rootful: Vec<&str> = servers
 		.iter()
@@ -117,21 +97,21 @@ fn rootless_card(servers: &[(String, Option<bool>)]) -> Markup {
 	let unknown = servers.iter().filter(|(_, r)| r.is_none()).count();
 	if !rootful.is_empty() {
 		let detail = format!("Rootful Podman on {}", rootful.join(", "));
-		check_card(Verdict::Warning, title, &detail)
+		check(Verdict::Warning, title, &detail)
 	} else if servers.is_empty() {
-		check_card(Verdict::Unknown, title, "No servers yet")
+		check(Verdict::Unknown, title, "No servers yet")
 	} else if unknown > 0 {
 		let detail = format!("{unknown} of {} servers have not said", servers.len());
-		check_card(Verdict::Unknown, title, &detail)
+		check(Verdict::Unknown, title, &detail)
 	} else {
 		let detail = format!("Rootless on all {} servers", servers.len());
-		check_card(Verdict::Pass, title, &detail)
+		check(Verdict::Pass, title, &detail)
 	}
 }
 
 /// What the image scans add up to: a warning while a finding needs action, a pass only once
 /// every resource has been scanned.
-fn images_card(rows: &[OverviewRow]) -> Markup {
+fn images(rows: &[OverviewRow]) -> ListItem<'static> {
 	let title = "Image vulnerabilities";
 	let act = rows.iter().filter(|r| r.badge.counts.act_now > 0).count();
 	let verdict = if act > 0 {
@@ -141,27 +121,52 @@ fn images_card(rows: &[OverviewRow]) -> Markup {
 	} else {
 		Verdict::Unknown
 	};
-	check_card(verdict, title, &summary(rows))
+	check(verdict, title, &summary(rows))
 }
 
-/// The scans of every resource. Open while something needs action.
-fn scans(ctx: &TeamCtx, rows: &[OverviewRow]) -> Markup {
-	let act = rows.iter().any(|r| r.badge.counts.act_now > 0);
-	let body = html! {
-		details open[act] {
-			summary class="cn-card-head" { h2 class="cn-card-title" { "Image scans by resource" } }
-			div class="cn-card-body" {
-				p class="ui-lede" { "Every image is scanned when it deploys and again each day. A finding warns; it never blocks a deploy." }
-				ul class="ui-scan-grid" {
-					@for row in rows { (resource(ctx, row)) }
-				}
-			}
-		}
-	};
+/// The checks podkit can really make.
+fn checks(servers: Option<&[(String, Option<bool>)]>, rows: &[OverviewRow]) -> Markup {
+	let mut list = List::new(Label("Checks"));
+	if let Some(servers) = servers {
+		list = list.item(rootless(servers));
+	}
 	Card::new()
 		.flush()
-		.class("ui-sec-scans")
-		.body(body)
+		.title("Checks")
+		.body(list.item(images(rows)).render())
+		.render()
+}
+
+/// The scans of every resource.
+fn scans(ctx: &TeamCtx, rows: &[OverviewRow]) -> Markup {
+	let links: Vec<String> = rows
+		.iter()
+		.map(|r| tab_url(ctx.team.id, r.project_id, r.subject))
+		.collect();
+	let list = rows.iter().zip(&links).fold(
+		List::new(Label("Image scans by resource")),
+		|list, (r, href)| {
+			let (tone, mark) = mark(r.badge.state);
+			let status = if r.badge.state == BadgeState::None {
+				Badge::new("Not scanned yet").render()
+			} else {
+				security_badge(&r.badge, None)
+			};
+			list.item(
+				ListItem::new(&r.name)
+					.href(href)
+					.icon(glyph(mark))
+					.tone(tone)
+					.detail(format!("{} \u{b7} {}", r.kind_label, r.project_name))
+					.status(status),
+			)
+		},
+	);
+	Card::new()
+		.flush()
+		.title("Image scans by resource")
+		.description("Every image is scanned when it deploys and again each day. A finding warns; it never blocks a deploy.")
+		.body(list.render())
 		.render()
 }
 
@@ -240,10 +245,7 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 					}))
 				}
 			}
-			ul class="ui-scan-grid" aria-label="Checks" {
-				@if let Some(rootless) = &rootless { (rootless_card(rootless)) }
-				(images_card(&rows))
-			}
+			(checks(rootless.as_deref(), &rows))
 			(later_notice("Checks for SELinux, open ports, secrets at rest and TLS on every public domain.", None))
 			@if rows.is_empty() {
 				(empty_state(

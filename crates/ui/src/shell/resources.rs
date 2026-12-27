@@ -62,6 +62,7 @@ impl Link {
 			.actions(self.menu.clone())
 			.row(self.row.clone())
 			.class("ui-side-res")
+			.attr("title", &self.name)
 			.attr("draggable", "true");
 		if self.current {
 			item = item.current();

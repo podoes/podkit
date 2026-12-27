@@ -17,7 +17,7 @@ use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use chadcn::{Attributes, Label};
-use chadcn_components::button::{Button, Variant};
+use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::choice::{Checkbox, Switch};
 use chadcn_components::disclosure::Disclosure;
@@ -25,6 +25,7 @@ use chadcn_components::field::{
 	Input as TextInput, InputKind, PasswordField, SelectField, TextArea,
 };
 use chadcn_components::icon as glyphs;
+use chadcn_components::list_item::{List, ListItem};
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -175,20 +176,14 @@ fn provider_list(
 		@if list.is_empty() {
 			p class="cn-help" { "No providers yet." }
 		} @else {
-			ul class="ui-sec-list" aria-label=(title) {
-				@for p in list {
-					li class="ui-sec-item" {
-						div class="ui-sec-main" {
-							b { (p.name) }
-							small class="cn-help" { (p.kind.label()) @if let Some(issuer) = &p.issuer { " · " (issuer) } }
-						}
-						div class="ui-actions" {
-							@if !p.enabled { (badge(Tone::Warning, "Off")) }
-							(Button::link("Edit", &format!("{base}/{}/providers/{}", segment(scope), p.id)))
-						}
-					}
-				}
-			}
+			(list.iter().fold(List::new(Label(title)), |rows, p| {
+				rows.item(ListItem::new(&p.name)
+					.detail(html! { (p.kind.label()) @if let Some(issuer) = &p.issuer { " · " (issuer) } })
+					.status(html! { @if !p.enabled { (badge(Tone::Warning, "Off")) } })
+					.actions(html! {
+						(Button::link("Edit", &format!("{base}/{}/providers/{}", segment(scope), p.id)).size(Size::Small))
+					}))
+			}))
 		}
 		// Open when there is nothing to show yet, so the form is what the page offers.
 		(Disclosure::new(Label(adding), add.clone()).open(list.is_empty()))
@@ -330,24 +325,22 @@ fn domain_status(list: &[Domain]) -> Markup {
 	if list.is_empty() {
 		return html! {};
 	}
-	let body = html! {
-		ul class="ui-sec-list" aria-label="Email domains" {
-			@for d in list {
-				li class="ui-sec-item" {
-					div class="ui-sec-main" { code { (d.name) } }
-					div class="ui-actions" {
-						@if d.approved { (badge(Tone::Success, "Approved")) } @else { (badge(Tone::Warning, "Waiting for approval")) }
-					}
-				}
-			}
-		}
-	};
+	let body = list
+		.iter()
+		.fold(List::new(Label("Email domains")), |rows, d| {
+			rows.item(ListItem::new(&d.name).mono().status(if d.approved {
+				badge(Tone::Success, "Approved")
+			} else {
+				badge(Tone::Warning, "Waiting for approval")
+			}))
+		});
 	Card::new()
 		.title("Email domains")
 		.description(
 			"A domain waits for the instance administrator before this provider may create accounts on it.",
 		)
-		.body(body)
+		.flush()
+		.body(body.render())
 		.render()
 }
 
@@ -357,26 +350,31 @@ fn approvals(ctx: &TeamCtx, pending: &[Pending]) -> Markup {
 		return html! {};
 	}
 	let b = base(ctx.team.id);
-	let body = html! {
-		ul class="ui-sec-list" aria-label="Domains waiting for approval" {
-			@for p in pending {
-				li class="ui-sec-item" {
-					div class="ui-sec-main" {
-						b { (p.domain) }
-						small class="cn-help" { (p.provider) " · team " (p.team) }
-					}
-					div class="ui-actions" {
-						(Button::new("Approve")
-							.attr("data-on:click", format_args!("@post({})", js_string(&format!("{b}/domains/{}/{}/approve", p.provider_id, p.domain)))))
-					}
-				}
-			}
-		}
-	};
+	let body = pending.iter().fold(
+		List::new(Label("Domains waiting for approval")),
+		|rows, p| {
+			let approve = format!("{b}/domains/{}/{}/approve", p.provider_id, p.domain);
+			rows.item(
+				ListItem::new(&p.domain)
+					.mono()
+					.detail(html! { (p.provider) " · team " (p.team) })
+					.actions(
+						Button::new("Approve")
+							.size(Size::Small)
+							.attr(
+								"data-on:click",
+								format_args!("@post({})", js_string(&approve)),
+							)
+							.render(),
+					),
+			)
+		},
+	);
 	Card::new()
 		.title("Domains waiting for approval")
 		.description("Team providers may create accounts only for domains you approve. Approve one when you know the team owns the domain.")
-		.body(body)
+		.flush()
+		.body(body.render())
 		.render()
 }
 

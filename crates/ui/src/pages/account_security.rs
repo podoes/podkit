@@ -20,12 +20,14 @@ use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use chadcn::{Attributes, Id, Label};
-use chadcn_components::button::{Button, Variant};
+use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::dialog::Dialog;
 use chadcn_components::disclosure::Disclosure;
 use chadcn_components::field::{Input, PasswordField};
 use chadcn_components::icon as glyphs;
+use chadcn_components::list_item::{List, ListItem};
+use chadcn_components::one_time_code::OneTimeCode;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -338,14 +340,10 @@ fn totp_setup(base: &str, setup: &Enrollment) -> Markup {
 				}
 			}
 			form class="ui-totp-confirm" method="post" "data-on:submit"=(confirm) {
-				(Input::new(Label("Code from the app"), "code")
+				(OneTimeCode::new(Label("Code from the app"), "code")
 					.id("totp-code")
 					.help("Six digits. Enter it to finish.")
-					.autocomplete("one-time-code")
 					.required()
-					.attr("inputmode", "numeric")
-					.attr("pattern", "[0-9 ]{6,7}")
-					.attr("maxlength", 7)
 					.flag("data-bind:code"))
 				(form_error())
 				div class="ui-actions" {
@@ -528,25 +526,29 @@ fn method_label(method: &str) -> &'static str {
 
 fn linked_card(ctx: &TeamCtx, linkages: &[signin::Linkage]) -> Markup {
 	let base = base(ctx);
-	let body = html! {
-		ul class="ui-sec-list" aria-label="Linked sign-ins" {
-			@for l in linkages {
-				li class="ui-sec-item" {
-					div class="ui-sec-main" {
-						b { (l.provider) }
-						@if let Some(email) = &l.email { small class="cn-help" { (email) } }
-					}
-					(Button::new("Unlink")
-						.variant(Variant::Ghost)
-						.attr("data-on:click", format_args!("@post({})", js_string(&format!("{base}/identities/{}/unlink", l.id.0)))))
-				}
-			}
-		}
-	};
+	let body = linkages
+		.iter()
+		.fold(List::new(Label("Linked sign-ins")), |list, l| {
+			let unlink = format!("{base}/identities/{}/unlink", l.id.0);
+			list.item(
+				ListItem::new(&l.provider)
+					.detail(l.email.as_deref().unwrap_or_default())
+					.actions(
+						Button::new("Unlink")
+							.size(Size::Small)
+							.attr(
+								"data-on:click",
+								format_args!("@post({})", js_string(&unlink)),
+							)
+							.render(),
+					),
+			)
+		});
 	Card::new()
 		.title("Linked sign-ins")
 		.description("Identity providers that sign in to this account.")
-		.body(body)
+		.flush()
+		.body(body.render())
 		.render()
 }
 

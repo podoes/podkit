@@ -17,6 +17,7 @@ use chadcn_components::card::Card;
 use chadcn_components::choice::{Checkbox, Switch};
 use chadcn_components::field::{Input, TextArea};
 use chadcn_components::icon as glyph;
+use chadcn_components::list_item::{List, ListItem};
 use chadcn_components::menu::{Item, Menu};
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
@@ -75,8 +76,6 @@ pub fn router() -> Router<AppState> {
 			post(env_remove),
 		)
 }
-
-const ROW: &str = "ui-card-row";
 
 /// The add dialog's id.
 const ADD: &str = "env-add";
@@ -451,20 +450,12 @@ fn inherited_card(inherited: &[Inherited]) -> Markup {
 			@if inherited.is_empty() {
 				(empty_state("layers", "Nothing inherited.", Some("Shared variables set for the team, project or environment show up here."), None))
 			} @else {
-				ul class="ui-card-rows" aria-label="Inherited variables" {
-					@for var in inherited {
-						li class=(ROW) {
-							div class="flex min-w-0 flex-col" {
-								code class="font-mono text-sm font-medium break-all" { (var.key) }
-								span class="text-xs text-muted-foreground" { "Value hidden" }
-							}
-							div class="ui-inherited-end" {
-								(badge(Tone::Neutral, var.level.label()))
-								@if var.overridden { (badge(Tone::Warning, "Overridden here")) }
-							}
-						}
-					}
-				}
+				(inherited.iter().fold(List::new(Label("Inherited variables")), |list, var| {
+					list.item(ListItem::new(&var.key).mono().detail("Value hidden").status(html! {
+						(badge(Tone::Neutral, var.level.label()))
+						@if var.overridden { (badge(Tone::Warning, "Overridden here")) }
+					}))
+				}))
 			}
 		}
 	};

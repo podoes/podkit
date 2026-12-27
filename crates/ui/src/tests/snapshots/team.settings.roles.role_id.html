@@ -22,12 +22,13 @@
 <label for="role-name" class="cn-label">Name</label>
 <input id="role-name" name="name" type="text" value="Owner" placeholder="Support" autocomplete="off" required disabled class="cn-input" maxlength="30" data-bind:name>
 </div>
-<div data-ui="table" role="region" aria-label="Permissions" tabindex="0" class="cn-table cn-table-stacked ui-role-matrix ui-label-hidden">
+<div data-ui="permission-grid" class="cn-perm">
 <table>
 <caption class="cn-sr">Permissions</caption>
 <thead>
 <tr>
-<th scope="col">Resource</th>
+<td>
+</td>
 <th scope="col">Create</th>
 <th scope="col">View</th>
 <th scope="col">Change</th>
@@ -35,12 +36,35 @@
 </tr>
 </thead>
 <tbody>
+<tr class="cn-perm-all">
+<th scope="row">All</th>
+<td>
+<label>
+<input type="checkbox" aria-label="Create: all" autocomplete="off" data-cn-all class="cn-checkbox">
+</label>
+</td>
+<td>
+<label>
+<input type="checkbox" aria-label="View: all" autocomplete="off" data-cn-all class="cn-checkbox">
+</label>
+</td>
+<td>
+<label>
+<input type="checkbox" aria-label="Change: all" autocomplete="off" data-cn-all class="cn-checkbox">
+</label>
+</td>
+<td>
+<label>
+<input type="checkbox" aria-label="Delete: all" autocomplete="off" data-cn-all class="cn-checkbox">
+</label>
+</td>
+</tr>
 <tr>
 <th scope="row">Team settings</th>
-<td data-label="Create">
+<td class="cn-perm-none">
 <span aria-hidden="true">–</span>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_team" name="g_read_team" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_team">
@@ -50,7 +74,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_team" name="g_update_team" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_team">
@@ -60,7 +84,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_team" name="g_delete_team" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_team">
@@ -73,7 +97,7 @@
 </tr>
 <tr>
 <th scope="row">Projects</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_project" name="g_create_project" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_project">
@@ -83,7 +107,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_project" name="g_read_project" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_project">
@@ -93,7 +117,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_project" name="g_update_project" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_project">
@@ -103,7 +127,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_project" name="g_delete_project" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_project">
@@ -116,7 +140,7 @@
 </tr>
 <tr>
 <th scope="row">Members and invites</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_membership" name="g_create_membership" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_membership">
@@ -126,7 +150,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_membership" name="g_read_membership" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_membership">
@@ -136,7 +160,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_membership" name="g_update_membership" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_membership">
@@ -146,7 +170,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_membership" name="g_delete_membership" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_membership">
@@ -159,7 +183,7 @@
 </tr>
 <tr>
 <th scope="row">Roles</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_role" name="g_create_role" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_role">
@@ -169,7 +193,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_role" name="g_read_role" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_role">
@@ -179,7 +203,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_role" name="g_update_role" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_role">
@@ -189,7 +213,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_role" name="g_delete_role" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_role">
@@ -202,7 +226,7 @@
 </tr>
 <tr>
 <th scope="row">Servers</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_server" name="g_create_server" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_server">
@@ -212,7 +236,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_server" name="g_read_server" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_server">
@@ -222,7 +246,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_server" name="g_update_server" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_server">
@@ -232,7 +256,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_server" name="g_delete_server" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_server">
@@ -245,7 +269,7 @@
 </tr>
 <tr>
 <th scope="row">Applications</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_application" name="g_create_application" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_application">
@@ -255,7 +279,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_application" name="g_read_application" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_application">
@@ -265,7 +289,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_application" name="g_update_application" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_application">
@@ -275,7 +299,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_application" name="g_delete_application" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_application">
@@ -288,7 +312,7 @@
 </tr>
 <tr>
 <th scope="row">Deployments</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_deployment" name="g_create_deployment" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_deployment">
@@ -298,7 +322,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_deployment" name="g_read_deployment" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_deployment">
@@ -308,7 +332,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_deployment" name="g_update_deployment" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_deployment">
@@ -318,7 +342,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_deployment" name="g_delete_deployment" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_deployment">
@@ -331,7 +355,7 @@
 </tr>
 <tr>
 <th scope="row">Environment variables</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_env_var" name="g_create_env_var" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_env_var">
@@ -341,7 +365,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_env_var" name="g_read_env_var" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_env_var">
@@ -351,7 +375,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_env_var" name="g_update_env_var" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_env_var">
@@ -361,7 +385,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_env_var" name="g_delete_env_var" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_env_var">
@@ -374,7 +398,7 @@
 </tr>
 <tr>
 <th scope="row">Domains</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_domain" name="g_create_domain" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_domain">
@@ -384,7 +408,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_domain" name="g_read_domain" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_domain">
@@ -394,7 +418,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_domain" name="g_update_domain" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_domain">
@@ -404,7 +428,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_domain" name="g_delete_domain" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_domain">
@@ -417,7 +441,7 @@
 </tr>
 <tr>
 <th scope="row">Databases</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_database" name="g_create_database" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_database">
@@ -427,7 +451,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_database" name="g_read_database" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_database">
@@ -437,7 +461,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_database" name="g_update_database" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_database">
@@ -447,7 +471,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_database" name="g_delete_database" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_database">
@@ -460,7 +484,7 @@
 </tr>
 <tr>
 <th scope="row">Volumes</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_volume" name="g_create_volume" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_volume">
@@ -470,7 +494,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_volume" name="g_read_volume" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_volume">
@@ -480,7 +504,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_volume" name="g_update_volume" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_volume">
@@ -490,7 +514,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_volume" name="g_delete_volume" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_volume">
@@ -503,7 +527,7 @@
 </tr>
 <tr>
 <th scope="row">Backups</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_backup" name="g_create_backup" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_backup">
@@ -513,7 +537,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_backup" name="g_read_backup" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_backup">
@@ -523,7 +547,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_backup" name="g_update_backup" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_backup">
@@ -533,7 +557,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_backup" name="g_delete_backup" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_backup">
@@ -546,7 +570,7 @@
 </tr>
 <tr>
 <th scope="row">Model files</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_model_file" name="g_create_model_file" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_model_file">
@@ -556,7 +580,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_model_file" name="g_read_model_file" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_model_file">
@@ -566,7 +590,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_model_file" name="g_update_model_file" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_model_file">
@@ -576,7 +600,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_model_file" name="g_delete_model_file" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_model_file">
@@ -589,7 +613,7 @@
 </tr>
 <tr>
 <th scope="row">Models</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_model" name="g_create_model" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_model">
@@ -599,7 +623,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_model" name="g_read_model" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_model">
@@ -609,7 +633,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_model" name="g_update_model" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_model">
@@ -619,7 +643,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_model" name="g_delete_model" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_model">
@@ -632,7 +656,7 @@
 </tr>
 <tr>
 <th scope="row">Stacks</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_stack" name="g_create_stack" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_stack">
@@ -642,7 +666,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_stack" name="g_read_stack" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_stack">
@@ -652,7 +676,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_stack" name="g_update_stack" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_stack">
@@ -662,7 +686,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_stack" name="g_delete_stack" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_stack">
@@ -675,7 +699,7 @@
 </tr>
 <tr>
 <th scope="row">SSH keys</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_ssh_key" name="g_create_ssh_key" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_ssh_key">
@@ -685,7 +709,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_ssh_key" name="g_read_ssh_key" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_ssh_key">
@@ -695,7 +719,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_ssh_key" name="g_update_ssh_key" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_ssh_key">
@@ -705,7 +729,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_ssh_key" name="g_delete_ssh_key" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_ssh_key">
@@ -718,7 +742,7 @@
 </tr>
 <tr>
 <th scope="row">Registries</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_registry" name="g_create_registry" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_registry">
@@ -728,7 +752,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_registry" name="g_read_registry" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_registry">
@@ -738,7 +762,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_registry" name="g_update_registry" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_registry">
@@ -748,7 +772,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_registry" name="g_delete_registry" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_registry">
@@ -761,7 +785,7 @@
 </tr>
 <tr>
 <th scope="row">Git providers</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_git_provider" name="g_create_git_provider" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_git_provider">
@@ -771,7 +795,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_git_provider" name="g_read_git_provider" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_git_provider">
@@ -781,7 +805,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_git_provider" name="g_update_git_provider" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_git_provider">
@@ -791,7 +815,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_git_provider" name="g_delete_git_provider" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_git_provider">
@@ -804,7 +828,7 @@
 </tr>
 <tr>
 <th scope="row">Image scans</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_scan" name="g_create_scan" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_scan">
@@ -814,7 +838,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_scan" name="g_read_scan" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_scan">
@@ -824,7 +848,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_scan" name="g_update_scan" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_scan">
@@ -834,7 +858,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_scan" name="g_delete_scan" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_scan">
@@ -847,7 +871,7 @@
 </tr>
 <tr>
 <th scope="row">Notifications</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_notification" name="g_create_notification" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_notification">
@@ -857,7 +881,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_notification" name="g_read_notification" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_notification">
@@ -867,7 +891,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_notification" name="g_update_notification" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_notification">
@@ -877,7 +901,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_notification" name="g_delete_notification" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_notification">
@@ -890,7 +914,7 @@
 </tr>
 <tr>
 <th scope="row">Scheduled tasks</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_cron" name="g_create_cron" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_cron">
@@ -900,7 +924,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_cron" name="g_read_cron" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_cron">
@@ -910,7 +934,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_cron" name="g_update_cron" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_cron">
@@ -920,7 +944,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_cron" name="g_delete_cron" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_cron">
@@ -933,10 +957,10 @@
 </tr>
 <tr>
 <th scope="row">Audit log</th>
-<td data-label="Create">
+<td class="cn-perm-none">
 <span aria-hidden="true">–</span>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_audit" name="g_read_audit" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_audit">
@@ -946,16 +970,16 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td class="cn-perm-none">
 <span aria-hidden="true">–</span>
 </td>
-<td data-label="Delete">
+<td class="cn-perm-none">
 <span aria-hidden="true">–</span>
 </td>
 </tr>
 <tr>
 <th scope="row">Uptime checks</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_uptime" name="g_create_uptime" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_uptime">
@@ -965,7 +989,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_uptime" name="g_read_uptime" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_uptime">
@@ -975,7 +999,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_uptime" name="g_update_uptime" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_uptime">
@@ -985,7 +1009,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_uptime" name="g_delete_uptime" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_uptime">
@@ -998,7 +1022,7 @@
 </tr>
 <tr>
 <th scope="row">Terminal</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_terminal" name="g_create_terminal" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_terminal">
@@ -1008,22 +1032,22 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td class="cn-perm-none">
 <span aria-hidden="true">–</span>
 </td>
-<td data-label="Change">
+<td class="cn-perm-none">
 <span aria-hidden="true">–</span>
 </td>
-<td data-label="Delete">
+<td class="cn-perm-none">
 <span aria-hidden="true">–</span>
 </td>
 </tr>
 <tr>
 <th scope="row">Log search</th>
-<td data-label="Create">
+<td class="cn-perm-none">
 <span aria-hidden="true">–</span>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_logs" name="g_read_logs" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_logs">
@@ -1033,7 +1057,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_logs" name="g_update_logs" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_logs">
@@ -1043,16 +1067,16 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td class="cn-perm-none">
 <span aria-hidden="true">–</span>
 </td>
 </tr>
 <tr>
 <th scope="row">Usage and limits</th>
-<td data-label="Create">
+<td class="cn-perm-none">
 <span aria-hidden="true">–</span>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_quota" name="g_read_quota" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_quota">
@@ -1062,19 +1086,19 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td class="cn-perm-none">
 <span aria-hidden="true">–</span>
 </td>
-<td data-label="Delete">
+<td class="cn-perm-none">
 <span aria-hidden="true">–</span>
 </td>
 </tr>
 <tr>
 <th scope="row">Members' API tokens</th>
-<td data-label="Create">
+<td class="cn-perm-none">
 <span aria-hidden="true">–</span>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_api_token" name="g_read_api_token" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_api_token">
@@ -1084,10 +1108,10 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td class="cn-perm-none">
 <span aria-hidden="true">–</span>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_api_token" name="g_delete_api_token" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_api_token">
@@ -1100,7 +1124,7 @@
 </tr>
 <tr>
 <th scope="row">Secret providers</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_secret_provider" name="g_create_secret_provider" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_secret_provider">
@@ -1110,7 +1134,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_secret_provider" name="g_read_secret_provider" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_secret_provider">
@@ -1120,7 +1144,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_secret_provider" name="g_update_secret_provider" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_secret_provider">
@@ -1130,7 +1154,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_secret_provider" name="g_delete_secret_provider" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_secret_provider">
@@ -1143,7 +1167,7 @@
 </tr>
 <tr>
 <th scope="row">External resources</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_external_resource" name="g_create_external_resource" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_external_resource">
@@ -1153,7 +1177,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_external_resource" name="g_read_external_resource" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_external_resource">
@@ -1163,7 +1187,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_external_resource" name="g_update_external_resource" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_external_resource">
@@ -1173,7 +1197,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_external_resource" name="g_delete_external_resource" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_external_resource">
@@ -1186,7 +1210,7 @@
 </tr>
 <tr>
 <th scope="row">Sandboxes</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_sandbox" name="g_create_sandbox" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_sandbox">
@@ -1196,7 +1220,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_sandbox" name="g_read_sandbox" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_sandbox">
@@ -1206,7 +1230,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_sandbox" name="g_update_sandbox" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_sandbox">
@@ -1216,7 +1240,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_sandbox" name="g_delete_sandbox" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_sandbox">
@@ -1229,7 +1253,7 @@
 </tr>
 <tr>
 <th scope="row">Database upgrades</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_database_upgrade" name="g_create_database_upgrade" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_database_upgrade">
@@ -1239,7 +1263,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_database_upgrade" name="g_read_database_upgrade" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_database_upgrade">
@@ -1249,7 +1273,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_database_upgrade" name="g_update_database_upgrade" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_database_upgrade">
@@ -1259,7 +1283,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_database_upgrade" name="g_delete_database_upgrade" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_database_upgrade">
@@ -1272,7 +1296,7 @@
 </tr>
 <tr>
 <th scope="row">Host containers</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_host_container" name="g_create_host_container" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_host_container">
@@ -1282,7 +1306,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_host_container" name="g_read_host_container" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_host_container">
@@ -1292,7 +1316,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_host_container" name="g_update_host_container" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_host_container">
@@ -1302,7 +1326,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_host_container" name="g_delete_host_container" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_host_container">
@@ -1315,7 +1339,7 @@
 </tr>
 <tr>
 <th scope="row">Storage buckets</th>
-<td data-label="Create">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_create_bucket" name="g_create_bucket" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_create_bucket">
@@ -1325,7 +1349,7 @@
 </div>
 </div>
 </td>
-<td data-label="View">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_read_bucket" name="g_read_bucket" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_read_bucket">
@@ -1335,7 +1359,7 @@
 </div>
 </div>
 </td>
-<td data-label="Change">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_update_bucket" name="g_update_bucket" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_update_bucket">
@@ -1345,7 +1369,7 @@
 </div>
 </div>
 </td>
-<td data-label="Delete">
+<td>
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="perm-g_delete_bucket" name="g_delete_bucket" type="checkbox" checked disabled class="cn-checkbox" data-bind="g_delete_bucket">

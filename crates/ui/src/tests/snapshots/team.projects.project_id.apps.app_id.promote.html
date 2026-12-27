@@ -24,11 +24,13 @@ data: elements <div id="promote-body" class="flex flex-col gap-4">
 </dd>
 </div>
 </dl>
-<ul class="flex flex-col gap-2" aria-label="Environments to promote to">
-<li class="flex flex-wrap items-center justify-between gap-3 rounded-[length:var(--r-md)] border border-border px-4 py-3">
-<div class="flex min-w-0 flex-col gap-0.5">
-<span class="text-sm font-medium">Staging</span>
-<span class="text-xs text-destructive">No application in Staging matches: looked for `storefront` or `storefront-staging`. Create it there (or clone the environment) first.</span>
+<ul data-ui="list" aria-label="Environments to promote to" class="cn-list">
+<li class="cn-list-item">
+<div class="cn-list-text">
+<span class="cn-list-title">Staging</span>
+<div class="cn-list-detail">
+<span class="text-destructive">No application in Staging matches: looked for `storefront` or `storefront-staging`. Create it there (or clone the environment) first.</span>
+</div>
 </div>
 </li>
 </ul>

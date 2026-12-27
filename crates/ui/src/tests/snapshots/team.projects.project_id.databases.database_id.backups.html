@@ -229,9 +229,108 @@
 <a class="ui-link" href="/teams/1/backup-targets">Add an S3 destination</a>
 </p>
 </div>
-<div data-ui="input" class="cn-field">
-<label for="backup_schedule" class="cn-label">Schedule (cron, UTC)</label>
-<input id="backup_schedule" name="backup_schedule" type="text" placeholder="0 3 * * *" autocomplete="off" class="cn-input font-mono" spellcheck="false" data-bind="backup_schedule" data-on:input__debounce.400ms="@post('/teams/1/projects/1/databases/1/schedule')">
+<fieldset data-ui="schedule-field" class="cn-field cn-fieldset">
+<legend class="cn-label">Schedule</legend>
+<div class="cn-sched">
+<span class="cn-select">
+<select data-cn-sched="repeat" aria-label="Repeats" class="cn-input">
+<option value="off">Off</option>
+<option value="minutes">By the minute</option>
+<option value="hours">By the hour</option>
+<option value="daily">Daily</option>
+<option value="weekly">Weekly</option>
+<option value="monthly">Monthly</option>
+<option value="custom">Custom (cron)</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+<span data-cn-for="minutes" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="minutes" aria-label="Minutes between runs" class="cn-input">
+<option value="1">minute</option>
+<option value="2">2 minutes</option>
+<option value="5">5 minutes</option>
+<option value="10">10 minutes</option>
+<option value="15">15 minutes</option>
+<option value="20">20 minutes</option>
+<option value="30">30 minutes</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="hours" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="hours" aria-label="Hours between runs" class="cn-input">
+<option value="1">hour</option>
+<option value="2">2 hours</option>
+<option value="3">3 hours</option>
+<option value="4">4 hours</option>
+<option value="6">6 hours</option>
+<option value="8">8 hours</option>
+<option value="12">12 hours</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span> at minute <input type="number" min="0" max="59" step="1" value="0" required data-cn-sched="minute" aria-label="Minute of the hour" class="cn-input cn-sched-minute">
+</span>
+<span data-cn-for="weekly" hidden class="cn-sched-part">on <span role="group" aria-label="Days" class="cn-sched-days">
+<label class="cn-sched-day">
+<input type="checkbox" value="1" data-cn-sched="day" aria-label="Monday">Mo</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="2" data-cn-sched="day" aria-label="Tuesday">Tu</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="3" data-cn-sched="day" aria-label="Wednesday">We</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="4" data-cn-sched="day" aria-label="Thursday">Th</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="5" data-cn-sched="day" aria-label="Friday">Fr</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="6" data-cn-sched="day" aria-label="Saturday">Sa</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="0" data-cn-sched="day" aria-label="Sunday">Su</label>
+</span>
+</span>
+<span data-cn-for="monthly" hidden class="cn-sched-part">on day <span class="cn-select">
+<select data-cn-sched="date" aria-label="Day of the month" class="cn-input">
+<option value="1">1</option>
+<option value="2">2</option>
+<option value="3">3</option>
+<option value="4">4</option>
+<option value="5">5</option>
+<option value="6">6</option>
+<option value="7">7</option>
+<option value="8">8</option>
+<option value="9">9</option>
+<option value="10">10</option>
+<option value="11">11</option>
+<option value="12">12</option>
+<option value="13">13</option>
+<option value="14">14</option>
+<option value="15">15</option>
+<option value="16">16</option>
+<option value="17">17</option>
+<option value="18">18</option>
+<option value="19">19</option>
+<option value="20">20</option>
+<option value="21">21</option>
+<option value="22">22</option>
+<option value="23">23</option>
+<option value="24">24</option>
+<option value="25">25</option>
+<option value="26">26</option>
+<option value="27">27</option>
+<option value="28">28</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="daily weekly monthly" hidden class="cn-sched-part">at <input type="time" value="03:00" required data-cn-sched="time" aria-label="Time" class="cn-input cn-sched-time"> UTC</span>
+<input id="backup_schedule" name="backup_schedule" type="text" value="0 3 * * *" placeholder="0 3 * * *" aria-label="Cron expression" autocomplete="off" autocapitalize="none" spellcheck="false" class="cn-input cn-sched-cron" data-bind:backup_schedule data-on:input__debounce.400ms="@post('/teams/1/projects/1/databases/1/schedule')">
 </div>
 <div id="schedule-hint" class="text-sm font-normal" role="status">
 <p class="text-muted-foreground">Next runs</p>
@@ -241,17 +340,7 @@
 <li>DATE</li>
 </ol>
 </div>
-<div class="ui-chips" role="group" aria-label="Schedule presets">
-<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$backup_schedule = '0\u0020*\u0020*\u0020*\u0020*'; @post('/teams/1/projects/1/databases/1/schedule')">
-<span>Every hour</span>
-</button>
-<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$backup_schedule = '0\u00203\u0020*\u0020*\u0020*'; @post('/teams/1/projects/1/databases/1/schedule')">
-<span>Daily at 03:00</span>
-</button>
-<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$backup_schedule = '0\u00203\u0020*\u0020*\u00200'; @post('/teams/1/projects/1/databases/1/schedule')">
-<span>Weekly, Sunday 03:00</span>
-</button>
-</div>
+</fieldset>
 <div data-ui="input" class="cn-field">
 <label for="backup_keep" class="cn-label">Backups to keep</label>
 <input id="backup_keep" name="backup_keep" type="text" placeholder="7" class="cn-input" inputmode="numeric" data-bind:backup_keep>
@@ -266,10 +355,109 @@
 </div>
 </div>
 </div>
-<div data-ui="input" class="cn-field">
-<label for="pitr_base_schedule" class="cn-label">Base backups (cron, UTC)</label>
-<input id="pitr_base_schedule" name="pitr_base_schedule" type="text" placeholder="0 3 * * *" autocomplete="off" class="cn-input font-mono" spellcheck="false" data-bind="pitr_base_schedule">
+<fieldset data-ui="schedule-field" class="cn-field cn-fieldset">
+<legend class="cn-label">Base backups</legend>
+<div class="cn-sched">
+<span class="cn-select">
+<select data-cn-sched="repeat" aria-label="Repeats" class="cn-input">
+<option value="minutes">By the minute</option>
+<option value="hours">By the hour</option>
+<option value="daily">Daily</option>
+<option value="weekly">Weekly</option>
+<option value="monthly">Monthly</option>
+<option value="custom">Custom (cron)</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+<span data-cn-for="minutes" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="minutes" aria-label="Minutes between runs" class="cn-input">
+<option value="1">minute</option>
+<option value="2">2 minutes</option>
+<option value="5">5 minutes</option>
+<option value="10">10 minutes</option>
+<option value="15">15 minutes</option>
+<option value="20">20 minutes</option>
+<option value="30">30 minutes</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="hours" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="hours" aria-label="Hours between runs" class="cn-input">
+<option value="1">hour</option>
+<option value="2">2 hours</option>
+<option value="3">3 hours</option>
+<option value="4">4 hours</option>
+<option value="6">6 hours</option>
+<option value="8">8 hours</option>
+<option value="12">12 hours</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span> at minute <input type="number" min="0" max="59" step="1" value="0" required data-cn-sched="minute" aria-label="Minute of the hour" class="cn-input cn-sched-minute">
+</span>
+<span data-cn-for="weekly" hidden class="cn-sched-part">on <span role="group" aria-label="Days" class="cn-sched-days">
+<label class="cn-sched-day">
+<input type="checkbox" value="1" data-cn-sched="day" aria-label="Monday">Mo</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="2" data-cn-sched="day" aria-label="Tuesday">Tu</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="3" data-cn-sched="day" aria-label="Wednesday">We</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="4" data-cn-sched="day" aria-label="Thursday">Th</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="5" data-cn-sched="day" aria-label="Friday">Fr</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="6" data-cn-sched="day" aria-label="Saturday">Sa</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="0" data-cn-sched="day" aria-label="Sunday">Su</label>
+</span>
+</span>
+<span data-cn-for="monthly" hidden class="cn-sched-part">on day <span class="cn-select">
+<select data-cn-sched="date" aria-label="Day of the month" class="cn-input">
+<option value="1">1</option>
+<option value="2">2</option>
+<option value="3">3</option>
+<option value="4">4</option>
+<option value="5">5</option>
+<option value="6">6</option>
+<option value="7">7</option>
+<option value="8">8</option>
+<option value="9">9</option>
+<option value="10">10</option>
+<option value="11">11</option>
+<option value="12">12</option>
+<option value="13">13</option>
+<option value="14">14</option>
+<option value="15">15</option>
+<option value="16">16</option>
+<option value="17">17</option>
+<option value="18">18</option>
+<option value="19">19</option>
+<option value="20">20</option>
+<option value="21">21</option>
+<option value="22">22</option>
+<option value="23">23</option>
+<option value="24">24</option>
+<option value="25">25</option>
+<option value="26">26</option>
+<option value="27">27</option>
+<option value="28">28</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="daily weekly monthly" hidden class="cn-sched-part">at <input type="time" value="03:00" required data-cn-sched="time" aria-label="Time" class="cn-input cn-sched-time"> UTC</span>
+<input id="pitr_base_schedule" name="pitr_base_schedule" type="text" placeholder="0 3 * * *" aria-label="Cron expression" autocomplete="off" autocapitalize="none" spellcheck="false" required class="cn-input cn-sched-cron" data-bind:pitr_base_schedule>
 </div>
+</fieldset>
 </div>
 <p class="cn-error" role="alert" data-show="$_error" data-text="$_error" style="display: none">
 </p>
@@ -501,20 +689,110 @@
 </div>
 <div class="cn-card-body">
 <form id="drill-schedule" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/databases/1/backups/drills/schedule')">
-<div data-ui="select" class="cn-field">
-<label for="drill_schedule" class="cn-label">Run a drill</label>
-<div class="cn-select">
-<select id="drill_schedule" name="drill_schedule" class="cn-input" data-bind:drill_schedule>
-<option value="" selected>Off</option>
-<option value="0 4 * * 0">Weekly, Sunday 04:00</option>
-<option value="0 4 * * *">Daily at 04:00</option>
-<option value="0 4 1 * *">Monthly, on the 1st at 04:00</option>
+<fieldset data-ui="schedule-field" class="cn-field cn-fieldset">
+<legend class="cn-label">Run a drill</legend>
+<div class="cn-sched">
+<span class="cn-select">
+<select data-cn-sched="repeat" aria-label="Repeats" class="cn-input">
+<option value="off">Off</option>
+<option value="minutes">By the minute</option>
+<option value="hours">By the hour</option>
+<option value="daily">Daily</option>
+<option value="weekly">Weekly</option>
+<option value="monthly">Monthly</option>
+<option value="custom">Custom (cron)</option>
 </select>
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="m6 9 6 6 6-6"/>
 </svg>
+</span>
+<span data-cn-for="minutes" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="minutes" aria-label="Minutes between runs" class="cn-input">
+<option value="1">minute</option>
+<option value="2">2 minutes</option>
+<option value="5">5 minutes</option>
+<option value="10">10 minutes</option>
+<option value="15">15 minutes</option>
+<option value="20">20 minutes</option>
+<option value="30">30 minutes</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="hours" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="hours" aria-label="Hours between runs" class="cn-input">
+<option value="1">hour</option>
+<option value="2">2 hours</option>
+<option value="3">3 hours</option>
+<option value="4">4 hours</option>
+<option value="6">6 hours</option>
+<option value="8">8 hours</option>
+<option value="12">12 hours</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span> at minute <input type="number" min="0" max="59" step="1" value="0" required data-cn-sched="minute" aria-label="Minute of the hour" class="cn-input cn-sched-minute">
+</span>
+<span data-cn-for="weekly" hidden class="cn-sched-part">on <span role="group" aria-label="Days" class="cn-sched-days">
+<label class="cn-sched-day">
+<input type="checkbox" value="1" data-cn-sched="day" aria-label="Monday">Mo</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="2" data-cn-sched="day" aria-label="Tuesday">Tu</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="3" data-cn-sched="day" aria-label="Wednesday">We</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="4" data-cn-sched="day" aria-label="Thursday">Th</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="5" data-cn-sched="day" aria-label="Friday">Fr</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="6" data-cn-sched="day" aria-label="Saturday">Sa</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="0" data-cn-sched="day" aria-label="Sunday">Su</label>
+</span>
+</span>
+<span data-cn-for="monthly" hidden class="cn-sched-part">on day <span class="cn-select">
+<select data-cn-sched="date" aria-label="Day of the month" class="cn-input">
+<option value="1">1</option>
+<option value="2">2</option>
+<option value="3">3</option>
+<option value="4">4</option>
+<option value="5">5</option>
+<option value="6">6</option>
+<option value="7">7</option>
+<option value="8">8</option>
+<option value="9">9</option>
+<option value="10">10</option>
+<option value="11">11</option>
+<option value="12">12</option>
+<option value="13">13</option>
+<option value="14">14</option>
+<option value="15">15</option>
+<option value="16">16</option>
+<option value="17">17</option>
+<option value="18">18</option>
+<option value="19">19</option>
+<option value="20">20</option>
+<option value="21">21</option>
+<option value="22">22</option>
+<option value="23">23</option>
+<option value="24">24</option>
+<option value="25">25</option>
+<option value="26">26</option>
+<option value="27">27</option>
+<option value="28">28</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="daily weekly monthly" hidden class="cn-sched-part">at <input type="time" value="03:00" required data-cn-sched="time" aria-label="Time" class="cn-input cn-sched-time"> UTC</span>
+<input id="drill_schedule" name="drill_schedule" type="text" value="" placeholder="0 3 * * *" aria-label="Cron expression" autocomplete="off" autocapitalize="none" spellcheck="false" class="cn-input cn-sched-cron" data-bind:drill_schedule>
 </div>
-</div>
+</fieldset>
 <p id="drill-next" class="text-sm text-muted-foreground" role="status">Scheduled drills are off.</p>
 <button data-ui="button" type="submit" class="cn-button cn-button-primary ui-block" data-indicator:_drill_saving data-attr:disabled="$_drill_saving">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -955,24 +1233,113 @@
 <a class="ui-link" href="/teams/1/backup-targets">Add an S3 destination</a>
 </p>
 </div>
-<div data-ui="input" class="cn-field">
-<label for="backup_schedule" class="cn-label">Schedule (cron, UTC)</label>
-<input id="backup_schedule" name="backup_schedule" type="text" placeholder="0 3 * * *" autocomplete="off" class="cn-input font-mono" spellcheck="false" data-bind="backup_schedule" data-on:input__debounce.400ms="@post('/teams/1/projects/1/databases/2/schedule')">
+<fieldset data-ui="schedule-field" class="cn-field cn-fieldset">
+<legend class="cn-label">Schedule</legend>
+<div class="cn-sched">
+<span class="cn-select">
+<select data-cn-sched="repeat" aria-label="Repeats" class="cn-input">
+<option value="off">Off</option>
+<option value="minutes">By the minute</option>
+<option value="hours">By the hour</option>
+<option value="daily">Daily</option>
+<option value="weekly">Weekly</option>
+<option value="monthly">Monthly</option>
+<option value="custom">Custom (cron)</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+<span data-cn-for="minutes" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="minutes" aria-label="Minutes between runs" class="cn-input">
+<option value="1">minute</option>
+<option value="2">2 minutes</option>
+<option value="5">5 minutes</option>
+<option value="10">10 minutes</option>
+<option value="15">15 minutes</option>
+<option value="20">20 minutes</option>
+<option value="30">30 minutes</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="hours" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="hours" aria-label="Hours between runs" class="cn-input">
+<option value="1">hour</option>
+<option value="2">2 hours</option>
+<option value="3">3 hours</option>
+<option value="4">4 hours</option>
+<option value="6">6 hours</option>
+<option value="8">8 hours</option>
+<option value="12">12 hours</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span> at minute <input type="number" min="0" max="59" step="1" value="0" required data-cn-sched="minute" aria-label="Minute of the hour" class="cn-input cn-sched-minute">
+</span>
+<span data-cn-for="weekly" hidden class="cn-sched-part">on <span role="group" aria-label="Days" class="cn-sched-days">
+<label class="cn-sched-day">
+<input type="checkbox" value="1" data-cn-sched="day" aria-label="Monday">Mo</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="2" data-cn-sched="day" aria-label="Tuesday">Tu</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="3" data-cn-sched="day" aria-label="Wednesday">We</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="4" data-cn-sched="day" aria-label="Thursday">Th</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="5" data-cn-sched="day" aria-label="Friday">Fr</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="6" data-cn-sched="day" aria-label="Saturday">Sa</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="0" data-cn-sched="day" aria-label="Sunday">Su</label>
+</span>
+</span>
+<span data-cn-for="monthly" hidden class="cn-sched-part">on day <span class="cn-select">
+<select data-cn-sched="date" aria-label="Day of the month" class="cn-input">
+<option value="1">1</option>
+<option value="2">2</option>
+<option value="3">3</option>
+<option value="4">4</option>
+<option value="5">5</option>
+<option value="6">6</option>
+<option value="7">7</option>
+<option value="8">8</option>
+<option value="9">9</option>
+<option value="10">10</option>
+<option value="11">11</option>
+<option value="12">12</option>
+<option value="13">13</option>
+<option value="14">14</option>
+<option value="15">15</option>
+<option value="16">16</option>
+<option value="17">17</option>
+<option value="18">18</option>
+<option value="19">19</option>
+<option value="20">20</option>
+<option value="21">21</option>
+<option value="22">22</option>
+<option value="23">23</option>
+<option value="24">24</option>
+<option value="25">25</option>
+<option value="26">26</option>
+<option value="27">27</option>
+<option value="28">28</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="daily weekly monthly" hidden class="cn-sched-part">at <input type="time" value="03:00" required data-cn-sched="time" aria-label="Time" class="cn-input cn-sched-time"> UTC</span>
+<input id="backup_schedule" name="backup_schedule" type="text" value="" placeholder="0 3 * * *" aria-label="Cron expression" autocomplete="off" autocapitalize="none" spellcheck="false" class="cn-input cn-sched-cron" data-bind:backup_schedule data-on:input__debounce.400ms="@post('/teams/1/projects/1/databases/2/schedule')">
 </div>
 <div id="schedule-hint" class="text-sm font-normal" role="status">
 <p class="text-muted-foreground">No schedule: backups run only when you start them.</p>
 </div>
-<div class="ui-chips" role="group" aria-label="Schedule presets">
-<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$backup_schedule = '0\u0020*\u0020*\u0020*\u0020*'; @post('/teams/1/projects/1/databases/2/schedule')">
-<span>Every hour</span>
-</button>
-<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$backup_schedule = '0\u00203\u0020*\u0020*\u0020*'; @post('/teams/1/projects/1/databases/2/schedule')">
-<span>Daily at 03:00</span>
-</button>
-<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$backup_schedule = '0\u00203\u0020*\u0020*\u00200'; @post('/teams/1/projects/1/databases/2/schedule')">
-<span>Weekly, Sunday 03:00</span>
-</button>
-</div>
+</fieldset>
 <div data-ui="input" class="cn-field">
 <label for="backup_keep" class="cn-label">Backups to keep</label>
 <input id="backup_keep" name="backup_keep" type="text" placeholder="7" class="cn-input" inputmode="numeric" data-bind:backup_keep>
@@ -1124,20 +1491,110 @@
 </div>
 <div class="cn-card-body">
 <form id="drill-schedule" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/databases/2/backups/drills/schedule')">
-<div data-ui="select" class="cn-field">
-<label for="drill_schedule" class="cn-label">Run a drill</label>
-<div class="cn-select">
-<select id="drill_schedule" name="drill_schedule" class="cn-input" data-bind:drill_schedule>
-<option value="" selected>Off</option>
-<option value="0 4 * * 0">Weekly, Sunday 04:00</option>
-<option value="0 4 * * *">Daily at 04:00</option>
-<option value="0 4 1 * *">Monthly, on the 1st at 04:00</option>
+<fieldset data-ui="schedule-field" class="cn-field cn-fieldset">
+<legend class="cn-label">Run a drill</legend>
+<div class="cn-sched">
+<span class="cn-select">
+<select data-cn-sched="repeat" aria-label="Repeats" class="cn-input">
+<option value="off">Off</option>
+<option value="minutes">By the minute</option>
+<option value="hours">By the hour</option>
+<option value="daily">Daily</option>
+<option value="weekly">Weekly</option>
+<option value="monthly">Monthly</option>
+<option value="custom">Custom (cron)</option>
 </select>
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="m6 9 6 6 6-6"/>
 </svg>
+</span>
+<span data-cn-for="minutes" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="minutes" aria-label="Minutes between runs" class="cn-input">
+<option value="1">minute</option>
+<option value="2">2 minutes</option>
+<option value="5">5 minutes</option>
+<option value="10">10 minutes</option>
+<option value="15">15 minutes</option>
+<option value="20">20 minutes</option>
+<option value="30">30 minutes</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="hours" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="hours" aria-label="Hours between runs" class="cn-input">
+<option value="1">hour</option>
+<option value="2">2 hours</option>
+<option value="3">3 hours</option>
+<option value="4">4 hours</option>
+<option value="6">6 hours</option>
+<option value="8">8 hours</option>
+<option value="12">12 hours</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span> at minute <input type="number" min="0" max="59" step="1" value="0" required data-cn-sched="minute" aria-label="Minute of the hour" class="cn-input cn-sched-minute">
+</span>
+<span data-cn-for="weekly" hidden class="cn-sched-part">on <span role="group" aria-label="Days" class="cn-sched-days">
+<label class="cn-sched-day">
+<input type="checkbox" value="1" data-cn-sched="day" aria-label="Monday">Mo</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="2" data-cn-sched="day" aria-label="Tuesday">Tu</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="3" data-cn-sched="day" aria-label="Wednesday">We</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="4" data-cn-sched="day" aria-label="Thursday">Th</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="5" data-cn-sched="day" aria-label="Friday">Fr</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="6" data-cn-sched="day" aria-label="Saturday">Sa</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="0" data-cn-sched="day" aria-label="Sunday">Su</label>
+</span>
+</span>
+<span data-cn-for="monthly" hidden class="cn-sched-part">on day <span class="cn-select">
+<select data-cn-sched="date" aria-label="Day of the month" class="cn-input">
+<option value="1">1</option>
+<option value="2">2</option>
+<option value="3">3</option>
+<option value="4">4</option>
+<option value="5">5</option>
+<option value="6">6</option>
+<option value="7">7</option>
+<option value="8">8</option>
+<option value="9">9</option>
+<option value="10">10</option>
+<option value="11">11</option>
+<option value="12">12</option>
+<option value="13">13</option>
+<option value="14">14</option>
+<option value="15">15</option>
+<option value="16">16</option>
+<option value="17">17</option>
+<option value="18">18</option>
+<option value="19">19</option>
+<option value="20">20</option>
+<option value="21">21</option>
+<option value="22">22</option>
+<option value="23">23</option>
+<option value="24">24</option>
+<option value="25">25</option>
+<option value="26">26</option>
+<option value="27">27</option>
+<option value="28">28</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="daily weekly monthly" hidden class="cn-sched-part">at <input type="time" value="03:00" required data-cn-sched="time" aria-label="Time" class="cn-input cn-sched-time"> UTC</span>
+<input id="drill_schedule" name="drill_schedule" type="text" value="" placeholder="0 3 * * *" aria-label="Cron expression" autocomplete="off" autocapitalize="none" spellcheck="false" class="cn-input cn-sched-cron" data-bind:drill_schedule>
 </div>
-</div>
+</fieldset>
 <p id="drill-next" class="text-sm text-muted-foreground" role="status">Scheduled drills are off.</p>
 <button data-ui="button" type="submit" class="cn-button cn-button-primary ui-block" data-indicator:_drill_saving data-attr:disabled="$_drill_saving">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -1335,24 +1792,113 @@
 <a class="ui-link" href="/teams/1/backup-targets">Add an S3 destination</a>
 </p>
 </div>
-<div data-ui="input" class="cn-field">
-<label for="backup_schedule" class="cn-label">Schedule (cron, UTC)</label>
-<input id="backup_schedule" name="backup_schedule" type="text" placeholder="0 3 * * *" autocomplete="off" class="cn-input font-mono" spellcheck="false" data-bind="backup_schedule" data-on:input__debounce.400ms="@post('/teams/1/projects/1/databases/3/schedule')">
+<fieldset data-ui="schedule-field" class="cn-field cn-fieldset">
+<legend class="cn-label">Schedule</legend>
+<div class="cn-sched">
+<span class="cn-select">
+<select data-cn-sched="repeat" aria-label="Repeats" class="cn-input">
+<option value="off">Off</option>
+<option value="minutes">By the minute</option>
+<option value="hours">By the hour</option>
+<option value="daily">Daily</option>
+<option value="weekly">Weekly</option>
+<option value="monthly">Monthly</option>
+<option value="custom">Custom (cron)</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+<span data-cn-for="minutes" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="minutes" aria-label="Minutes between runs" class="cn-input">
+<option value="1">minute</option>
+<option value="2">2 minutes</option>
+<option value="5">5 minutes</option>
+<option value="10">10 minutes</option>
+<option value="15">15 minutes</option>
+<option value="20">20 minutes</option>
+<option value="30">30 minutes</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="hours" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="hours" aria-label="Hours between runs" class="cn-input">
+<option value="1">hour</option>
+<option value="2">2 hours</option>
+<option value="3">3 hours</option>
+<option value="4">4 hours</option>
+<option value="6">6 hours</option>
+<option value="8">8 hours</option>
+<option value="12">12 hours</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span> at minute <input type="number" min="0" max="59" step="1" value="0" required data-cn-sched="minute" aria-label="Minute of the hour" class="cn-input cn-sched-minute">
+</span>
+<span data-cn-for="weekly" hidden class="cn-sched-part">on <span role="group" aria-label="Days" class="cn-sched-days">
+<label class="cn-sched-day">
+<input type="checkbox" value="1" data-cn-sched="day" aria-label="Monday">Mo</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="2" data-cn-sched="day" aria-label="Tuesday">Tu</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="3" data-cn-sched="day" aria-label="Wednesday">We</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="4" data-cn-sched="day" aria-label="Thursday">Th</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="5" data-cn-sched="day" aria-label="Friday">Fr</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="6" data-cn-sched="day" aria-label="Saturday">Sa</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="0" data-cn-sched="day" aria-label="Sunday">Su</label>
+</span>
+</span>
+<span data-cn-for="monthly" hidden class="cn-sched-part">on day <span class="cn-select">
+<select data-cn-sched="date" aria-label="Day of the month" class="cn-input">
+<option value="1">1</option>
+<option value="2">2</option>
+<option value="3">3</option>
+<option value="4">4</option>
+<option value="5">5</option>
+<option value="6">6</option>
+<option value="7">7</option>
+<option value="8">8</option>
+<option value="9">9</option>
+<option value="10">10</option>
+<option value="11">11</option>
+<option value="12">12</option>
+<option value="13">13</option>
+<option value="14">14</option>
+<option value="15">15</option>
+<option value="16">16</option>
+<option value="17">17</option>
+<option value="18">18</option>
+<option value="19">19</option>
+<option value="20">20</option>
+<option value="21">21</option>
+<option value="22">22</option>
+<option value="23">23</option>
+<option value="24">24</option>
+<option value="25">25</option>
+<option value="26">26</option>
+<option value="27">27</option>
+<option value="28">28</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="daily weekly monthly" hidden class="cn-sched-part">at <input type="time" value="03:00" required data-cn-sched="time" aria-label="Time" class="cn-input cn-sched-time"> UTC</span>
+<input id="backup_schedule" name="backup_schedule" type="text" value="" placeholder="0 3 * * *" aria-label="Cron expression" autocomplete="off" autocapitalize="none" spellcheck="false" class="cn-input cn-sched-cron" data-bind:backup_schedule data-on:input__debounce.400ms="@post('/teams/1/projects/1/databases/3/schedule')">
 </div>
 <div id="schedule-hint" class="text-sm font-normal" role="status">
 <p class="text-muted-foreground">No schedule: backups run only when you start them.</p>
 </div>
-<div class="ui-chips" role="group" aria-label="Schedule presets">
-<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$backup_schedule = '0\u0020*\u0020*\u0020*\u0020*'; @post('/teams/1/projects/1/databases/3/schedule')">
-<span>Every hour</span>
-</button>
-<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$backup_schedule = '0\u00203\u0020*\u0020*\u0020*'; @post('/teams/1/projects/1/databases/3/schedule')">
-<span>Daily at 03:00</span>
-</button>
-<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$backup_schedule = '0\u00203\u0020*\u0020*\u00200'; @post('/teams/1/projects/1/databases/3/schedule')">
-<span>Weekly, Sunday 03:00</span>
-</button>
-</div>
+</fieldset>
 <div data-ui="input" class="cn-field">
 <label for="backup_keep" class="cn-label">Backups to keep</label>
 <input id="backup_keep" name="backup_keep" type="text" placeholder="7" class="cn-input" inputmode="numeric" data-bind:backup_keep>
@@ -1504,20 +2050,110 @@
 </div>
 <div class="cn-card-body">
 <form id="drill-schedule" class="flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/databases/3/backups/drills/schedule')">
-<div data-ui="select" class="cn-field">
-<label for="drill_schedule" class="cn-label">Run a drill</label>
-<div class="cn-select">
-<select id="drill_schedule" name="drill_schedule" class="cn-input" data-bind:drill_schedule>
-<option value="" selected>Off</option>
-<option value="0 4 * * 0">Weekly, Sunday 04:00</option>
-<option value="0 4 * * *">Daily at 04:00</option>
-<option value="0 4 1 * *">Monthly, on the 1st at 04:00</option>
+<fieldset data-ui="schedule-field" class="cn-field cn-fieldset">
+<legend class="cn-label">Run a drill</legend>
+<div class="cn-sched">
+<span class="cn-select">
+<select data-cn-sched="repeat" aria-label="Repeats" class="cn-input">
+<option value="off">Off</option>
+<option value="minutes">By the minute</option>
+<option value="hours">By the hour</option>
+<option value="daily">Daily</option>
+<option value="weekly">Weekly</option>
+<option value="monthly">Monthly</option>
+<option value="custom">Custom (cron)</option>
 </select>
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="m6 9 6 6 6-6"/>
 </svg>
+</span>
+<span data-cn-for="minutes" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="minutes" aria-label="Minutes between runs" class="cn-input">
+<option value="1">minute</option>
+<option value="2">2 minutes</option>
+<option value="5">5 minutes</option>
+<option value="10">10 minutes</option>
+<option value="15">15 minutes</option>
+<option value="20">20 minutes</option>
+<option value="30">30 minutes</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="hours" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="hours" aria-label="Hours between runs" class="cn-input">
+<option value="1">hour</option>
+<option value="2">2 hours</option>
+<option value="3">3 hours</option>
+<option value="4">4 hours</option>
+<option value="6">6 hours</option>
+<option value="8">8 hours</option>
+<option value="12">12 hours</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span> at minute <input type="number" min="0" max="59" step="1" value="0" required data-cn-sched="minute" aria-label="Minute of the hour" class="cn-input cn-sched-minute">
+</span>
+<span data-cn-for="weekly" hidden class="cn-sched-part">on <span role="group" aria-label="Days" class="cn-sched-days">
+<label class="cn-sched-day">
+<input type="checkbox" value="1" data-cn-sched="day" aria-label="Monday">Mo</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="2" data-cn-sched="day" aria-label="Tuesday">Tu</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="3" data-cn-sched="day" aria-label="Wednesday">We</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="4" data-cn-sched="day" aria-label="Thursday">Th</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="5" data-cn-sched="day" aria-label="Friday">Fr</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="6" data-cn-sched="day" aria-label="Saturday">Sa</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="0" data-cn-sched="day" aria-label="Sunday">Su</label>
+</span>
+</span>
+<span data-cn-for="monthly" hidden class="cn-sched-part">on day <span class="cn-select">
+<select data-cn-sched="date" aria-label="Day of the month" class="cn-input">
+<option value="1">1</option>
+<option value="2">2</option>
+<option value="3">3</option>
+<option value="4">4</option>
+<option value="5">5</option>
+<option value="6">6</option>
+<option value="7">7</option>
+<option value="8">8</option>
+<option value="9">9</option>
+<option value="10">10</option>
+<option value="11">11</option>
+<option value="12">12</option>
+<option value="13">13</option>
+<option value="14">14</option>
+<option value="15">15</option>
+<option value="16">16</option>
+<option value="17">17</option>
+<option value="18">18</option>
+<option value="19">19</option>
+<option value="20">20</option>
+<option value="21">21</option>
+<option value="22">22</option>
+<option value="23">23</option>
+<option value="24">24</option>
+<option value="25">25</option>
+<option value="26">26</option>
+<option value="27">27</option>
+<option value="28">28</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="daily weekly monthly" hidden class="cn-sched-part">at <input type="time" value="03:00" required data-cn-sched="time" aria-label="Time" class="cn-input cn-sched-time"> UTC</span>
+<input id="drill_schedule" name="drill_schedule" type="text" value="" placeholder="0 3 * * *" aria-label="Cron expression" autocomplete="off" autocapitalize="none" spellcheck="false" class="cn-input cn-sched-cron" data-bind:drill_schedule>
 </div>
-</div>
+</fieldset>
 <p id="drill-next" class="text-sm text-muted-foreground" role="status">Scheduled drills are off.</p>
 <button data-ui="button" type="submit" class="cn-button cn-button-primary ui-block" data-indicator:_drill_saving data-attr:disabled="$_drill_saving">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">

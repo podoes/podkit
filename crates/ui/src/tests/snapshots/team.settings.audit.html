@@ -17,14 +17,11 @@
 </a>
 </div>
 </header>
-<div data-ui="card" class="cn-card">
-<div class="cn-card-head">
-<div>
-<h2 class="cn-card-title">Events</h2>
-</div>
-</div>
-<div class="cn-card-body">
-<form method="get" action="/teams/1/settings/audit" class="ui-audit-filters">
+<div data-ui="data-table" id="audit-events" class="cn-data">
+<div class="cn-data-top">
+<div class="cn-data-tools">
+<form method="get" action="/teams/1/settings/audit">
+<div class="ui-audit-filters">
 <div data-ui="select" class="cn-field">
 <label for="actor" class="cn-label">Person</label>
 <div class="cn-select">
@@ -70,14 +67,62 @@
 <label for="target" class="cn-label">Resource</label>
 <input id="target" name="target" type="text" value="" placeholder="application, server…" autocomplete="off" class="cn-input" maxlength="40">
 </div>
-<div data-ui="date" class="cn-field">
+<fieldset data-ui="date-range" class="cn-field cn-fieldset">
+<legend id="since-legend" class="cn-label">Period</legend>
+<button type="button" id="since-trigger" popovertarget="since-panel" aria-haspopup="dialog" aria-labelledby="since-legend since-range" class="cn-input cn-range-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M8 2v4"/>
+<path d="M16 2v4"/>
+<rect width="18" height="18" x="3" y="4" rx="2"/>
+<path d="M3 10h18"/>
+</svg>
+<span id="since-range" data-cn-empty="Any time" class="cn-range-none">Any time</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</button>
+<div id="since-panel" popover="auto" role="dialog" aria-labelledby="since-legend" data-cn-anchored="start" class="cn-range-panel">
+<div role="group" aria-label="Periods" class="cn-range-presets">
+<button type="button" data-cn-from="DATE" data-cn-to="DATE" aria-pressed="false" class="cn-range-preset">Last 7 days</button>
+<button type="button" data-cn-from="DATE" data-cn-to="DATE" aria-pressed="false" class="cn-range-preset">Last 30 days</button>
+<button type="button" data-cn-from="DATE" data-cn-to="DATE" aria-pressed="false" class="cn-range-preset">This month</button>
+<button type="button" data-cn-from="DATE" data-cn-to="DATE" aria-pressed="false" class="cn-range-preset">Last month</button>
+</div>
+<div class="cn-range-main">
+<div class="cn-range-months">
+<button type="button" data-cn-turn="-1" aria-label="Previous month" class="cn-cal-nav">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m15 18-6-6 6-6"/>
+</svg>
+</button>
+<button type="button" data-cn-turn="1" aria-label="Next month" class="cn-cal-nav">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</button>
+<div class="cn-range-month">
+</div>
+<div class="cn-range-month">
+</div>
+</div>
+<div class="cn-range-ends">
+<div class="cn-range-end">
 <label for="since" class="cn-label">From</label>
 <input id="since" name="since" type="date" value="" class="cn-input cn-date">
 </div>
-<div data-ui="date" class="cn-field">
+<div class="cn-range-end">
 <label for="until" class="cn-label">To</label>
 <input id="until" name="until" type="date" value="" class="cn-input cn-date">
 </div>
+<button data-ui="button" type="button" class="cn-button cn-button-ghost" data-cn-clear="">
+<span>Clear</span>
+</button>
+</div>
+</div>
+<span class="cn-sr" role="status">
+</span>
+</div>
+</fieldset>
 <div class="ui-audit-filters-act">
 <button data-ui="button" type="submit" class="cn-button cn-button-primary">
 <span>Filter</span>
@@ -86,8 +131,12 @@
 <span>Clear</span>
 </a>
 </div>
+</div>
 </form>
-<div data-ui="table" id="audit-events" role="region" aria-label="Audit events" tabindex="0" class="cn-table cn-table-stacked">
+</div>
+</div>
+<div class="cn-data-frame">
+<div class="cn-table cn-table-stacked" role="region" aria-label="Audit events" tabindex="0">
 <table>
 <caption class="cn-sr">Audit events</caption>
 <thead>
@@ -279,14 +328,11 @@
 </a>
 </div>
 </header>
-<div data-ui="card" class="cn-card">
-<div class="cn-card-head">
-<div>
-<h2 class="cn-card-title">Events</h2>
-</div>
-</div>
-<div class="cn-card-body">
-<form method="get" action="/teams/4/settings/audit" class="ui-audit-filters">
+<div data-ui="data-table" id="audit-events" class="cn-data">
+<div class="cn-data-top">
+<div class="cn-data-tools">
+<form method="get" action="/teams/4/settings/audit">
+<div class="ui-audit-filters">
 <div data-ui="select" class="cn-field">
 <label for="actor" class="cn-label">Person</label>
 <div class="cn-select">
@@ -330,14 +376,62 @@
 <label for="target" class="cn-label">Resource</label>
 <input id="target" name="target" type="text" value="" placeholder="application, server…" autocomplete="off" class="cn-input" maxlength="40">
 </div>
-<div data-ui="date" class="cn-field">
+<fieldset data-ui="date-range" class="cn-field cn-fieldset">
+<legend id="since-legend" class="cn-label">Period</legend>
+<button type="button" id="since-trigger" popovertarget="since-panel" aria-haspopup="dialog" aria-labelledby="since-legend since-range" class="cn-input cn-range-trigger">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M8 2v4"/>
+<path d="M16 2v4"/>
+<rect width="18" height="18" x="3" y="4" rx="2"/>
+<path d="M3 10h18"/>
+</svg>
+<span id="since-range" data-cn-empty="Any time" class="cn-range-none">Any time</span>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</button>
+<div id="since-panel" popover="auto" role="dialog" aria-labelledby="since-legend" data-cn-anchored="start" class="cn-range-panel">
+<div role="group" aria-label="Periods" class="cn-range-presets">
+<button type="button" data-cn-from="DATE" data-cn-to="DATE" aria-pressed="false" class="cn-range-preset">Last 7 days</button>
+<button type="button" data-cn-from="DATE" data-cn-to="DATE" aria-pressed="false" class="cn-range-preset">Last 30 days</button>
+<button type="button" data-cn-from="DATE" data-cn-to="DATE" aria-pressed="false" class="cn-range-preset">This month</button>
+<button type="button" data-cn-from="DATE" data-cn-to="DATE" aria-pressed="false" class="cn-range-preset">Last month</button>
+</div>
+<div class="cn-range-main">
+<div class="cn-range-months">
+<button type="button" data-cn-turn="-1" aria-label="Previous month" class="cn-cal-nav">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m15 18-6-6 6-6"/>
+</svg>
+</button>
+<button type="button" data-cn-turn="1" aria-label="Next month" class="cn-cal-nav">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6"/>
+</svg>
+</button>
+<div class="cn-range-month">
+</div>
+<div class="cn-range-month">
+</div>
+</div>
+<div class="cn-range-ends">
+<div class="cn-range-end">
 <label for="since" class="cn-label">From</label>
 <input id="since" name="since" type="date" value="" class="cn-input cn-date">
 </div>
-<div data-ui="date" class="cn-field">
+<div class="cn-range-end">
 <label for="until" class="cn-label">To</label>
 <input id="until" name="until" type="date" value="" class="cn-input cn-date">
 </div>
+<button data-ui="button" type="button" class="cn-button cn-button-ghost" data-cn-clear="">
+<span>Clear</span>
+</button>
+</div>
+</div>
+<span class="cn-sr" role="status">
+</span>
+</div>
+</fieldset>
 <div class="ui-audit-filters-act">
 <button data-ui="button" type="submit" class="cn-button cn-button-primary">
 <span>Filter</span>
@@ -346,8 +440,12 @@
 <span>Clear</span>
 </a>
 </div>
+</div>
 </form>
-<div data-ui="table" id="audit-events" role="region" aria-label="Audit events" tabindex="0" class="cn-table cn-table-stacked">
+</div>
+</div>
+<div class="cn-data-frame">
+<div class="cn-table cn-table-stacked" role="region" aria-label="Audit events" tabindex="0">
 <table>
 <caption class="cn-sr">Audit events</caption>
 <thead>

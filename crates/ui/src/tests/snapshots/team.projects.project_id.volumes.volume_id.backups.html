@@ -175,24 +175,113 @@
 <a class="ui-link" href="/teams/1/backup-targets">Add an S3 destination</a>
 </p>
 </div>
-<div data-ui="input" class="cn-field">
-<label for="vb_schedule" class="cn-label">Schedule (cron, UTC)</label>
-<input id="vb_schedule" name="vb_schedule" type="text" placeholder="0 3 * * *" autocomplete="off" class="cn-input font-mono" spellcheck="false" data-bind:vb_schedule data-on:input__debounce.400ms="@post($vb_url + '/schedule')">
+<fieldset data-ui="schedule-field" class="cn-field cn-fieldset">
+<legend class="cn-label">Schedule</legend>
+<div class="cn-sched">
+<span class="cn-select">
+<select data-cn-sched="repeat" aria-label="Repeats" class="cn-input">
+<option value="off">Off</option>
+<option value="minutes">By the minute</option>
+<option value="hours">By the hour</option>
+<option value="daily">Daily</option>
+<option value="weekly">Weekly</option>
+<option value="monthly">Monthly</option>
+<option value="custom">Custom (cron)</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+<span data-cn-for="minutes" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="minutes" aria-label="Minutes between runs" class="cn-input">
+<option value="1">minute</option>
+<option value="2">2 minutes</option>
+<option value="5">5 minutes</option>
+<option value="10">10 minutes</option>
+<option value="15">15 minutes</option>
+<option value="20">20 minutes</option>
+<option value="30">30 minutes</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="hours" hidden class="cn-sched-part">every <span class="cn-select">
+<select data-cn-sched="hours" aria-label="Hours between runs" class="cn-input">
+<option value="1">hour</option>
+<option value="2">2 hours</option>
+<option value="3">3 hours</option>
+<option value="4">4 hours</option>
+<option value="6">6 hours</option>
+<option value="8">8 hours</option>
+<option value="12">12 hours</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span> at minute <input type="number" min="0" max="59" step="1" value="0" required data-cn-sched="minute" aria-label="Minute of the hour" class="cn-input cn-sched-minute">
+</span>
+<span data-cn-for="weekly" hidden class="cn-sched-part">on <span role="group" aria-label="Days" class="cn-sched-days">
+<label class="cn-sched-day">
+<input type="checkbox" value="1" data-cn-sched="day" aria-label="Monday">Mo</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="2" data-cn-sched="day" aria-label="Tuesday">Tu</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="3" data-cn-sched="day" aria-label="Wednesday">We</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="4" data-cn-sched="day" aria-label="Thursday">Th</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="5" data-cn-sched="day" aria-label="Friday">Fr</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="6" data-cn-sched="day" aria-label="Saturday">Sa</label>
+<label class="cn-sched-day">
+<input type="checkbox" value="0" data-cn-sched="day" aria-label="Sunday">Su</label>
+</span>
+</span>
+<span data-cn-for="monthly" hidden class="cn-sched-part">on day <span class="cn-select">
+<select data-cn-sched="date" aria-label="Day of the month" class="cn-input">
+<option value="1">1</option>
+<option value="2">2</option>
+<option value="3">3</option>
+<option value="4">4</option>
+<option value="5">5</option>
+<option value="6">6</option>
+<option value="7">7</option>
+<option value="8">8</option>
+<option value="9">9</option>
+<option value="10">10</option>
+<option value="11">11</option>
+<option value="12">12</option>
+<option value="13">13</option>
+<option value="14">14</option>
+<option value="15">15</option>
+<option value="16">16</option>
+<option value="17">17</option>
+<option value="18">18</option>
+<option value="19">19</option>
+<option value="20">20</option>
+<option value="21">21</option>
+<option value="22">22</option>
+<option value="23">23</option>
+<option value="24">24</option>
+<option value="25">25</option>
+<option value="26">26</option>
+<option value="27">27</option>
+<option value="28">28</option>
+</select>
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6"/>
+</svg>
+</span>
+</span>
+<span data-cn-for="daily weekly monthly" hidden class="cn-sched-part">at <input type="time" value="03:00" required data-cn-sched="time" aria-label="Time" class="cn-input cn-sched-time"> UTC</span>
+<input id="vb_schedule" name="vb_schedule" type="text" placeholder="0 3 * * *" aria-label="Cron expression" autocomplete="off" autocapitalize="none" spellcheck="false" class="cn-input cn-sched-cron" data-bind:vb_schedule data-on:input__debounce.400ms="@post($vb_url + '/schedule')">
 </div>
 <div id="schedule-hint" class="text-sm font-normal" role="status">
 <p class="text-muted-foreground">No schedule: backups run only when you start them.</p>
 </div>
-<div class="ui-chips" role="group" aria-label="Schedule presets">
-<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$vb_schedule = '0\u0020*\u0020*\u0020*\u0020*'; @post($vb_url + '/schedule')">
-<span>Every hour</span>
-</button>
-<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$vb_schedule = '0\u00203\u0020*\u0020*\u0020*'; @post($vb_url + '/schedule')">
-<span>Daily at 03:00</span>
-</button>
-<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="$vb_schedule = '0\u00203\u0020*\u0020*\u00200'; @post($vb_url + '/schedule')">
-<span>Weekly, Sunday 03:00</span>
-</button>
-</div>
+</fieldset>
 <div data-ui="input" class="cn-field">
 <label for="vb_keep" class="cn-label">Backups to keep</label>
 <input id="vb_keep" name="vb_keep" type="text" placeholder="7" autocomplete="off" class="cn-input" inputmode="numeric" data-bind:vb_keep>

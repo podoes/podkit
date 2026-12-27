@@ -16,6 +16,7 @@ use chadcn_components::card::Card;
 use chadcn_components::choice::Checkbox;
 use chadcn_components::field::{Input, TextArea};
 use chadcn_components::icon as icons;
+use chadcn_components::list_item::{List, ListItem};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -102,6 +103,35 @@ fn tab_links(team: TeamId, info: &ScopeInfo) -> Vec<(String, String, bool)> {
 	out
 }
 
+fn var_row<'a>(
+	base: &str,
+	var: &'a SharedVarView,
+	can_delete: bool,
+	can_mark: bool,
+) -> ListItem<'a> {
+	ListItem::new(&var.key)
+		.mono()
+		.detail(html! {
+			@if let Some(value) = &var.value { code class="font-mono" { (value) } } @else { "Value hidden" }
+		})
+		.status(html! {
+			@if var.is_secret { (badge(Tone::Neutral, "Secret")) }
+			@if var.is_secret && var.preview { (badge(Tone::Neutral, "In previews")) }
+		})
+		.actions(html! {
+			@if var.is_secret && can_mark {
+				(Button::new(if var.preview { "Withhold from previews" } else { "Allow in previews" })
+					.size(Size::Small)
+					.attr("data-on:click", act::post(&format!("{base}/{}/preview/{}", var.id, if var.preview { "off" } else { "on" }))))
+			}
+			@if can_delete {
+				(IconButton::new(Label(&format!("Delete {}", var.key)), icons::TRASH)
+					.variant(Variant::Ghost)
+					.attr("data-on:click", act::post(&format!("{base}/{}/delete", var.id))))
+			}
+		})
+}
+
 fn var_list(base: &str, vars: &[SharedVarView], can_delete: bool, can_mark: bool) -> Markup {
 	html! {
 		div id="shared-list" {
@@ -113,34 +143,9 @@ fn var_list(base: &str, vars: &[SharedVarView], can_delete: bool, can_mark: bool
 					None,
 				))
 			} @else {
-				ul class="ui-card-rows" aria-label="Shared variables" {
-					@for var in vars {
-						li class="ui-card-row" {
-							div class="flex min-w-0 flex-col" {
-								code class="font-mono text-sm font-medium break-all" { (var.key) }
-								@if let Some(value) = &var.value {
-									code class="font-mono text-xs text-muted-foreground break-all" { (value) }
-								} @else {
-									span class="text-xs text-muted-foreground" { "Value hidden" }
-								}
-							}
-							div class="flex items-center gap-2" {
-								@if var.is_secret { (badge(Tone::Neutral, "Secret")) }
-								@if var.is_secret && var.preview { (badge(Tone::Neutral, "In previews")) }
-								@if var.is_secret && can_mark {
-									(Button::new(if var.preview { "Withhold from previews" } else { "Allow in previews" })
-										.size(Size::Small)
-										.attr("data-on:click", act::post(&format!("{base}/{}/preview/{}", var.id, if var.preview { "off" } else { "on" }))))
-								}
-								@if can_delete {
-									(IconButton::new(Label(&format!("Delete {}", var.key)), icons::TRASH)
-										.variant(Variant::Ghost)
-										.attr("data-on:click", act::post(&format!("{base}/{}/delete", var.id))))
-								}
-							}
-						}
-					}
-				}
+				(vars.iter().fold(List::new(Label("Shared variables")), |list, var| {
+					list.item(var_row(base, var, can_delete, can_mark))
+				}))
 			}
 		}
 	}

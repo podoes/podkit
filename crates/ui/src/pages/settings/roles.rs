@@ -17,7 +17,7 @@ use chadcn_components::card::Card;
 use chadcn_components::choice::Checkbox;
 use chadcn_components::field::Input;
 use chadcn_components::icon;
-use chadcn_components::table::Table;
+use chadcn_components::permission_grid::PermissionGrid;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -80,8 +80,8 @@ fn signals(grantable: &[Grantable], ticked: &[Grant], name: &str) -> Value {
 	s
 }
 
-/// The checkbox matrix. Boxes are disabled when the form is read-only or the person does not
-/// hold the permission.
+/// The ticks. They are disabled when the form is read-only or the person does not hold the
+/// permission.
 fn matrix(
 	ctx: &TeamCtx,
 	grantable: &[Grantable],
@@ -97,40 +97,48 @@ fn matrix(
 		.iter()
 		.map(|g| (g.action.as_str(), g.resource.as_str()))
 		.collect();
-	let table = COLUMNS.into_iter().fold(
-		Table::new(Label("Permissions"))
-			.column("Resource")
-			.row_headers()
-			.stacked()
-			.class("ui-role-matrix ui-label-hidden"),
-		|table, (_, label)| table.column(label),
-	);
-	Resource::ALL
+	// Per resource, for each column: the label, the signal and the id of its tick.
+	let rows: Vec<(Resource, [[String; 3]; 4])> = Resource::ALL
 		.into_iter()
 		.filter(|r| grantable.iter().any(|g| g.resource == r.as_str()))
-		.fold(table, |table, resource| {
-			let cells = COLUMNS.into_iter().map(|(action, _)| {
-				if !offered.contains(&(action.as_str(), resource.as_str())) {
-					return html! { span aria-hidden="true" { "–" } };
-				}
+		.map(|resource| {
+			let names = COLUMNS.map(|(action, _)| {
 				let name = signal(action.as_str(), resource.as_str());
 				let id = format!("perm-{name}");
-				let held = ctx.perms.can(action, resource);
-				let label = describe(action, resource);
-				let mut tick = Checkbox::new(Label(&label), &name)
-					.id(&id)
-					.checked(on.contains(&(action.as_str(), resource.as_str())))
-					.disabled(!editable || !held)
-					.attr("data-bind", &name);
-				if editable && !held {
-					tick = tick.attr(
-						"title",
-						"You don't hold this permission, so you can't give it to a role.",
-					);
-				}
-				tick.render()
+				[describe(action, resource), name, id]
 			});
-			table.row(std::iter::once(html! { (resource.noun()) }).chain(cells))
+			(resource, names)
+		})
+		.collect();
+	let grid = COLUMNS.into_iter().fold(
+		PermissionGrid::new(Label("Permissions")),
+		|grid, (_, label)| grid.action(label),
+	);
+	rows.iter()
+		.fold(grid, |grid, (resource, names)| {
+			let ticks = COLUMNS
+				.iter()
+				.zip(names)
+				.map(|((action, _), [label, name, id])| {
+					let key = (action.as_str(), resource.as_str());
+					let held = ctx.perms.can(*action, *resource);
+					offered.contains(&key).then(|| {
+						let tick = Checkbox::new(Label(label), name)
+							.id(id)
+							.checked(on.contains(&key))
+							.disabled(!editable || !held)
+							.attr("data-bind", name);
+						if editable && !held {
+							tick.attr(
+								"title",
+								"You don't hold this permission, so you can't give it to a role.",
+							)
+						} else {
+							tick
+						}
+					})
+				});
+			grid.row(resource.noun(), ticks)
 		})
 		.render()
 }

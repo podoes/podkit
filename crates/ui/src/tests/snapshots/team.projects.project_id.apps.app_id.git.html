@@ -131,17 +131,17 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<ul class="m-0 flex list-none flex-col gap-2 p-0">
-<li class="flex flex-wrap items-center justify-between gap-3 text-sm">
-<span class="flex min-w-0 flex-col gap-1">
-<span class="font-medium break-words">Every week, Mon 01:40 to Mon 03:20 (UTC+00:00)</span>
-<span class="text-muted-foreground break-words">weekend</span>
-</span>
-<span class="flex items-center gap-3">
+<ul data-ui="list" aria-label="Freezes" class="cn-list">
+<li class="cn-list-item">
+<div class="cn-list-text">
+<span class="cn-list-title">Every week, Mon 01:40 to Mon 03:20 (UTC+00:00)</span>
+<div class="cn-list-detail">weekend</div>
+</div>
+<div class="cn-list-actions">
 <button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/projects/1/apps/1/git/freezes/1/remove')">
 <span>Remove</span>
 </button>
-</span>
+</div>
 </li>
 </ul>
 <details data-ui="disclosure" class="cn-disclosure">
@@ -640,14 +640,12 @@ release/*" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck
 </div>
 <div class="cn-card-body">
 <div class="flex flex-col gap-4">
-<ul class="m-0 flex list-none flex-col gap-2 p-0">
-<li class="flex flex-wrap items-center justify-between gap-3 text-sm">
-<span class="flex min-w-0 flex-col gap-1">
-<span class="font-medium break-words">Every week, Mon 01:40 to Mon 03:20 (UTC+00:00)</span>
-<span class="text-muted-foreground break-words">weekend</span>
-</span>
-<span class="flex items-center gap-3">
-</span>
+<ul data-ui="list" aria-label="Freezes" class="cn-list">
+<li class="cn-list-item">
+<div class="cn-list-text">
+<span class="cn-list-title">Every week, Mon 01:40 to Mon 03:20 (UTC+00:00)</span>
+<div class="cn-list-detail">weekend</div>
+</div>
 </li>
 </ul>
 </div>

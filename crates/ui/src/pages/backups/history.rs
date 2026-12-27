@@ -22,6 +22,7 @@ use chadcn_components::card::Card;
 use chadcn_components::choice::Checkbox;
 use chadcn_components::field::{Input, InputKind, SelectField};
 use chadcn_components::menu::{Item, Menu};
+use chadcn_components::schedule_field::ScheduleField;
 use datastar::axum::ReadSignals;
 use maud::Render;
 use maud::{Markup, html};
@@ -198,14 +199,6 @@ fn section(ctx: &TeamCtx, base: &str, o: &Overview) -> Markup {
 // --- the schedule -------------------------------------------------------------------------
 
 /// A preset for the cron field: sets it and asks for the preview.
-fn preset(label: &str, cron: &str, preview: &act::Js) -> Markup {
-	let click = act::set("backup_schedule", cron).then(preview);
-	Button::new(label)
-		.size(Size::Small)
-		.attr("data-on:click", click)
-		.render()
-}
-
 async fn schedule_card(
 	s: &AppState,
 	ctx: &TeamCtx,
@@ -254,24 +247,15 @@ async fn schedule_card(
 	} else {
 		destination
 	};
-	let cron = |label: &'static str, signal: &'static str| {
-		Input::new(Label(label), signal)
-			.autocomplete("off")
-			.placeholder("0 3 * * *")
-			.class("font-mono")
-			.attr("spellcheck", "false")
-			.attr("data-bind", signal)
-	};
 	let form = html! {
 		form id="schedule" class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
 			(destination.attr("data-bind", "backup_target_id"))
-			(cron("Schedule (cron, UTC)", "backup_schedule").attr("data-on:input__debounce.400ms", &preview_call))
-			(schedule_hint(runs.as_ref()))
-			div class="ui-chips" role="group" aria-label="Schedule presets" {
-				(preset("Every hour", "0 * * * *", &preview_call))
-				(preset("Daily at 03:00", "0 3 * * *", &preview_call))
-				(preset("Weekly, Sunday 03:00", "0 3 * * 0", &preview_call))
-			}
+			(ScheduleField::new(Label("Schedule"), "backup_schedule")
+				.value(database.backup_schedule.as_deref().unwrap_or_default())
+				.zone("UTC")
+				.preview(schedule_hint(runs.as_ref()))
+				.flag("data-bind:backup_schedule")
+				.attr("data-on:input__debounce.400ms", &preview_call))
 			(Input::new(Label("Backups to keep"), "backup_keep")
 				.placeholder("7")
 				.attr("inputmode", "numeric")
@@ -281,7 +265,10 @@ async fn schedule_card(
 					(Checkbox::new(Label("Point-in-time recovery"), "pitr_enabled")
 						.help("Archives the WAL to the destination every minute and takes a base backup on the schedule below, so the database can be restored to any moment in between. Needs a destination, and turning it on or off recreates the container (its data is kept).")
 						.flag("data-bind:pitr_enabled"))
-					(cron("Base backups (cron, UTC)", "pitr_base_schedule"))
+					(ScheduleField::new(Label("Base backups"), "pitr_base_schedule")
+						.zone("UTC")
+						.required()
+						.flag("data-bind:pitr_base_schedule"))
 				}
 			}
 			(form_error())

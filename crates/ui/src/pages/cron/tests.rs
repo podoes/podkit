@@ -194,7 +194,7 @@ async fn the_create_form_is_fixed_to_its_kind_and_the_picker_offers_it(db: PgPoo
 	assert_contains(&page, "New scheduled command");
 	assert_contains(&page, "Command, run in the app");
 	assert_contains(&page, "Next runs, in UTC");
-	assert_contains(&page, "Daily at 03:00");
+	assert_contains(&page, "name=\"schedule\"");
 	assert_not_contains(&page, "Based on an application");
 	assert_eq!(page_main(&page).matches("<h1").count(), 1);
 

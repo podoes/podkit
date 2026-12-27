@@ -7,8 +7,9 @@ use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use chadcn::{Attributes, Label};
-use chadcn_components::button::Button;
+use chadcn_components::button::{Button, Size};
 use chadcn_components::field::Input;
+use chadcn_components::list_item::{List, ListItem};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -71,24 +72,22 @@ fn region(
 			@if grants.is_empty() {
 				p class="ui-lede" { "Not lent to any team." }
 			} @else {
-				ul class="ui-stack" aria-label="Teams this server is lent to" {
-					@for g in grants {
-						li class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" {
-							strong { (g.team_name) }
-							span class="text-muted-foreground" {
-								(g.team_slug) " · lent " (relative_time(g.granted_at, now)) " · "
-								(g.resources) @if g.resources == 1 { " resource" } @else { " resources" } " there"
-							}
+				(grants.iter().fold(List::new(Label("Teams this server is lent to")), |list, g| {
+					list.item(ListItem::new(&g.team_name)
+						.detail(html! {
+							(g.team_slug) " · lent " (relative_time(g.granted_at, now)) " · "
+							(g.resources) @if g.resources == 1 { " resource" } @else { " resources" } " there"
+						})
+						.actions(html! {
 							@if can_update {
 								@let post = format!(
 									"@post({})",
 									js_string(&format!("{}/grants/{}/revoke", detail_url(ctx.team.id, server), g.team_id))
 								);
-								(Button::new("Revoke").attr("data-on:click", post))
+								(Button::new("Revoke").size(Size::Small).attr("data-on:click", post))
 							}
-						}
-					}
-				}
+						}))
+				}))
 			}
 		}
 	}

@@ -11,10 +11,11 @@ use axum::extract::{Query, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use chadcn::{Attributes, Label};
+use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::{Button, Variant};
 use chadcn_components::card::Card;
-use chadcn_components::date_picker::DateInput;
+use chadcn_components::data_table::DataTable;
+use chadcn_components::date_range::DateRange;
 use chadcn_components::field::{Input, InputKind, SelectField};
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
@@ -23,7 +24,9 @@ use time::macros::format_description;
 use time::{Date, Duration, OffsetDateTime, Time};
 
 use super::frame::settings_crumbs;
-use crate::components::{Tone, audit_table, empty_state, glyph, save_bar, save_bar_saved};
+use crate::components::{
+	AUDIT_COLUMNS, Tone, audit_cells, empty_state, glyph, save_bar, save_bar_saved,
+};
 use crate::extract::TeamCtx;
 use crate::layout::app_page;
 use crate::sse::{self, js_string};
@@ -166,6 +169,38 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx, Query(p): Query<Params>) 
 		.filter(|_| more)
 		.map(|e| format!("{base}?{}", p.query(Some(e.id))));
 
+	let table = AUDIT_COLUMNS
+		.into_iter()
+		.fold(
+			DataTable::new(Id::new("audit-events"), Label("Audit events")),
+			DataTable::column,
+		)
+		.stacked()
+		.toolbar(filters(&p, &people, &actions, &base))
+		.empty(empty_state(
+			"history",
+			if filtered {
+				"Nothing matches."
+			} else {
+				"Nothing yet."
+			},
+			Some(if filtered {
+				"No event fits these filters."
+			} else {
+				"Changes made from now on show up here."
+			}),
+			None,
+		))
+		.footer(html! {
+			@if let Some(next) = &next {
+				div { (Button::link("Older events", next)) }
+			}
+		});
+	// No row can be selected, so none needs a key.
+	let table = events.iter().fold(table, |table, e| {
+		table.row("", Label(&e.summary), audit_cells(ctx.team.id, e))
+	});
+
 	let body = html! {
 		div class="ui-page-body" {
 			header class="ui-page-head" {
@@ -179,28 +214,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx, Query(p): Query<Params>) 
 						.flag("download"))
 				}
 			}
-			(Card::new()
-				.title("Events")
-				.body(html! {
-					(filters(&p, &people, &actions, &base))
-					@if events.is_empty() {
-						(empty_state(
-							"history",
-							if filtered { "Nothing matches." } else { "Nothing yet." },
-							Some(if filtered {
-								"No event fits these filters."
-							} else {
-								"Changes made from now on show up here."
-							}),
-							None,
-						))
-					} @else {
-						(audit_table("audit-events", "Audit events", ctx.team.id, &events))
-						@if let Some(next) = &next {
-							p class="cn-help" { a href=(next) class="ui-link" { "Older events" } }
-						}
-					}
-				}))
+			(table)
 			(retention_card(&base, days, can_set))
 		}
 	};
@@ -229,8 +243,29 @@ fn filters(
 		SelectField::new(Label("Action"), "action").option("", "Any action"),
 		|select, a| select.option(a, a),
 	);
+	let today = OffsetDateTime::now_utc().date();
+	let month = today - Duration::days(i64::from(today.day()) - 1);
+	let last = month - Duration::DAY;
+	let named = [
+		("Last 7 days", today - Duration::days(6), today),
+		("Last 30 days", today - Duration::days(29), today),
+		("This month", month, today),
+		(
+			"Last month",
+			last - Duration::days(i64::from(last.day()) - 1),
+			last,
+		),
+	]
+	.map(|(name, from, to)| (name, from.to_string(), to.to_string()));
+	let period = named.iter().fold(
+		DateRange::new(Label("Period"), "since", "until")
+			.placeholder("Any time")
+			.value(&p.since, &p.until),
+		|range, (name, from, to)| range.preset(name, from, to),
+	);
 	html! {
-		form method="get" action=(base) class="ui-audit-filters" {
+		form method="get" action=(base) {
+			div class="ui-audit-filters" {
 			(person.selected(&p.actor))
 			(through.selected(&p.kind))
 			(action.selected(&p.action))
@@ -239,11 +274,11 @@ fn filters(
 				.placeholder("application, server…")
 				.autocomplete("off")
 				.attr("maxlength", 40))
-			(DateInput::new(Label("From"), "since").value(&p.since))
-			(DateInput::new(Label("To"), "until").value(&p.until))
+			(period)
 			div class="ui-audit-filters-act" {
 				(Button::new("Filter").variant(Variant::Primary).submit())
 				(Button::link("Clear", base).variant(Variant::Ghost))
+			}
 			}
 		}
 	}
