@@ -61,7 +61,7 @@ AUDIT_JS = r"""(() => {
   for (const e of document.querySelectorAll('[id]')) count[e.id] = (count[e.id] || 0) + 1;
   const dup = Object.keys(count).filter((k) => count[k] > 1);
   const de = document.documentElement;
-  const wide = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > de.clientWidth + 1 && vis(e) && !e.closest('[popover],dialog:not([open]),.ui-visually-hidden,pre,.ui-log,[data-scroll]'); }).slice(0, 3)
+  const wide = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > de.clientWidth + 1 && vis(e) && !e.closest('[popover],dialog:not([open]),.ui-visually-hidden,pre,.cn-log,[data-scroll]'); }).slice(0, 3)
     .map((e) => e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.split(/\s+/)[0] : ''));
   return { unnamed, dup, overflow: de.scrollWidth > de.clientWidth + 1, sw: de.scrollWidth, cw: de.clientWidth, wide, h1: document.querySelectorAll('h1').length };
 })()"""

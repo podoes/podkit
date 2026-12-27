@@ -26,12 +26,12 @@ use serde_json::json;
 use super::{human_bytes, model_url, models_url, playground, state_of};
 use crate::act;
 use crate::components::{
-	Flavor, LogoSize, MetricsSection, TabItem, Tone, badge, dialog, empty_state, glyph, logo,
-	metrics_section, resource_monitoring, table, tabs,
+	Flavor, LogoSize, MetricsSection, TabItem, Tone, badge, dialog, empty_state, glyph, log_viewer,
+	logo, metrics_section, resource_monitoring, table, tabs,
 };
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
-use crate::live::{container_log, job_log, log_view};
+use crate::live::{container_log, job_log};
 use crate::pages::databases::resource_head;
 use crate::pages::security;
 use crate::pages::servers::kit::while_busy;
@@ -329,7 +329,7 @@ fn logs_tab(ctx: &TeamCtx, model: &Model) -> Markup {
 			(Card::new().flush()
 				.title("Log")
 				.description(if model.container_id.is_some() { "The engine's own output." } else { "The deploy, until the engine has a container." })
-				.body(log_view("model-log", &logs_url)))
+				.body(log_viewer("model-log", "Model log", &logs_url)))
 		}
 	}
 }

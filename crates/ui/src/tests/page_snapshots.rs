@@ -263,6 +263,11 @@ static VOLATILE: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
 		// What a sandbox has left counts down while the test runs.
 		(r#"(Time left">)\d+ min<"#, "${1}WHEN<"),
 		(r">\d+ min left<", ">WHEN left<"),
+		// A line that podkit itself writes into a log says when.
+		(
+			r#"(class="cn-log-time">)\d\d:\d\d:\d\d<"#,
+			"${1}WHEN<",
+		),
 		// The test process's own memory.
 		(r"(Control plane</dt>\n<dd>)\d+ MB", "${1}SIZE"),
 		// Snowflake ids of rows the run itself made (sessions and the like).

@@ -202,7 +202,7 @@ pub(super) async fn logs(
 							url::form_urlencoded::byte_serialize(service.as_bytes()).collect::<String>(),
 							u8::from(follow)
 						),
-						Some(&html! { "Service log " span class="ui-logbar-id" { (service) } }),
+						Some(&html! { "Service log " span class="font-normal text-muted-foreground" { (service) } }),
 					))
 				}
 			} @else {

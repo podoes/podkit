@@ -31,10 +31,10 @@ use podkit_core::model_files::service::{self as files_service, CreateFile};
 use podkit_core::model_files::{ModelFile, ModelFileStatus};
 
 use crate::act;
-use crate::components::{Current, LogoSize, glyph, logo, stepper};
+use crate::components::{Current, LogoSize, glyph, log_viewer, logo, stepper};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
-use crate::live::{job_log, log_view};
+use crate::live::job_log;
 use crate::pages::servers::kit::while_busy;
 use crate::sse::js_string;
 use crate::status::{Status, poll, status_badge};
@@ -492,7 +492,7 @@ async fn page(
 			(PageHead::new(&format!("Download {}", file.repo))
 				.description("Then start it as a model in one of your projects."))
 			(body_region)
-			(Card::new().flush().title("Log").body(log_view("download-log", &log_url)))
+			(Card::new().flush().title("Log").body(log_viewer("download-log", "Download log", &log_url)))
 		}
 	};
 	Ok(app_page(

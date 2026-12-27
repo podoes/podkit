@@ -2,7 +2,7 @@
 //! stacks, and the "eject" export of a project (its own page) or the whole team (a card in
 //! team settings).
 //!
-//! The tab shows each generated unit in the log style, with its target path and a Copy
+//! The tab shows each generated unit as text, with its target path and a Copy
 //! button. It never shows a secret: the units name their env file and the variables in it,
 //! never the values (see [`podkit_core::quadlet`]). The export is a plain form POST, so the browser
 //! downloads the archive; the service authorizes and audits it exactly as the API does.
@@ -12,11 +12,11 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Form, Router};
 use chadcn::{Attributes, Label};
-use chadcn_components::button::{Button, Size};
+use chadcn_components::button::Button;
 use chadcn_components::card::Card;
 use chadcn_components::choice::Checkbox;
+use chadcn_components::code_block::CodeBlock;
 use chadcn_components::field::SelectField;
-use chadcn_components::icon as icons;
 use chadcn_components::key_value::{KeyValue, Layout};
 use chadcn_components::page_head::PageHead;
 use maud::Render;
@@ -27,7 +27,6 @@ use crate::components::{empty_state, glyph};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{Crumb, app_page};
-use crate::sse::js_string;
 use podkit_core::auth::permission::{Action, Resource};
 use podkit_core::error::ServerError;
 use podkit_core::ids::{EnvironmentId, ProjectId, TeamId};
@@ -113,55 +112,14 @@ pub(crate) fn tab(
 	}
 }
 
-/// Copies the lines of `#id` as the unit file's text.
-fn copy_script(id: &str) -> String {
-	format!(
-		"const t = Array.from(document.getElementById({}).children).map(l => {{ const s = l.textContent; return s.trim() === '' ? '' : s }}).join('\\n') + '\\n'; const w = el.querySelector('span'); const done = () => {{ w.textContent = 'Copied'; setTimeout(() => w.textContent = 'Copy', 1600) }}; if (window.isSecureContext && navigator.clipboard) {{ navigator.clipboard.writeText(t).then(done) }} else {{ const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }}",
-		js_string(id)
-	)
-}
-
-/// The level a line is drawn at: comments quiet, section headers marked.
-fn level(line: &str) -> &'static str {
-	if line.starts_with('#') {
-		"DEBUG"
-	} else if line.starts_with('[') {
-		"STEP"
-	} else {
-		"INFO"
-	}
-}
-
-/// One unit file in the log style: its name, where it goes, a Copy button and the text.
-fn unit(index: usize, name: &str, path: &str, content: &str) -> Markup {
-	let id = format!("quadlet-unit-{index}");
-	html! {
-		section class="ui-logbox" aria-labelledby={ (id) "-title" } {
-			div class="ui-logbar" {
-				div class="ui-logbar-main" {
-					h2 id={ (id) "-title" } class="ui-logbar-title" {
-						"Generated Quadlet unit " span class="ui-logbar-id font-mono" { (name) }
-					}
-					div class="ui-logbar-end" {
-						span class="font-mono text-xs text-muted-foreground" { (path) }
-						(Button::new("Copy")
-							.size(Size::Small)
-							.icon(icons::COPY)
-							.attr("data-on:click", copy_script(&id)))
-					}
-				}
-			}
-			div class="ui-log ui-quadlet-log" tabindex="0" role="region" aria-label={ "Contents of " (name) } {
-				div id=(id) {
-					@for line in content.lines() {
-						div class="ui-log-line" data-lv=(level(line)) {
-							@if line.is_empty() { " " } @else { (line) }
-						}
-					}
-				}
-			}
-		}
-	}
+/// One unit file: its name, where it goes and its text with a Copy button.
+fn unit(name: &str, path: &str, content: &str) -> Markup {
+	let contents = format!("Contents of {name}");
+	Card::new()
+		.title(&format!("Generated Quadlet unit {name}"))
+		.description(path)
+		.body(CodeBlock::new(Label(&contents), content).copy().render())
+		.render()
 }
 
 /// The tab: what the units are, the env files they read (names only), then each unit.
@@ -218,8 +176,8 @@ fn content(ctx: &TeamCtx, project: ProjectId, view: &View) -> Markup {
 						}
 					}
 				}))
-			@for (i, file) in files.iter().enumerate() {
-				(unit(i, &file.name, &quadlet::target_path(&file.name), &file.content))
+			@for file in &files {
+				(unit(&file.name, &quadlet::target_path(&file.name), &file.content))
 			}
 		}
 	}
@@ -394,16 +352,8 @@ mod tests {
 	use super::*;
 
 	#[test]
-	fn lines_are_drawn_by_kind() {
-		assert_eq!(level("# a comment"), "DEBUG");
-		assert_eq!(level("[Container]"), "STEP");
-		assert_eq!(level("Image=x"), "INFO");
-	}
-
-	#[test]
 	fn a_unit_is_escaped_named_and_copyable() {
 		let html = unit(
-			0,
 			"podkit-app-1.container",
 			"~/.config/containers/systemd/podkit-app-1.container",
 			"[Container]\nLabel=a=<b>\n\n# note",
@@ -417,9 +367,7 @@ mod tests {
 		);
 		assert!(html.contains("Label=a=&lt;b&gt;"), "{html}");
 		assert!(!html.contains("<b>"), "{html}");
-		assert!(html.contains("navigator.clipboard"), "{html}");
-		assert!(html.contains("data-lv=\"STEP\""), "{html}");
-		assert!(html.contains("data-lv=\"DEBUG\""), "{html}");
+		assert!(html.contains("data-cn-copy"), "{html}");
 	}
 
 	#[test]
