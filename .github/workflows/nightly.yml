@@ -81,4 +81,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: prova-dogfood
-          path: target/prova/dogfood
+          # Artifacts are public and the run's directory is not meant to be: name each file.
+          path: |
+            target/prova/dogfood/report.json
+            target/prova/dogfood/lab/setup.log
+            target/prova/dogfood/lab/teardown.log
+            target/prova/dogfood/*/output.log

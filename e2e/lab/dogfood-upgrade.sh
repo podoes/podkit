@@ -29,8 +29,9 @@ pk bash -c 'cp -a ~/podkit/podkit ~/podkit/podkit.prev
   rm -rf ~/podkit/agents.prev; cp -a ~/podkit/agents ~/podkit/agents.prev
   cp -a ~/.podkit/bin/podkit-agent ~/.podkit/bin/podkit-agent.prev
   mkdir -p ~/backups/nightly'
-db=$(pk podman ps --filter name=podkit-db --format '{{.Names}}' | head -1)
-[[ -n $db ]] || { echo "no podkit-db container" >&2; exit 1; }
+# The exact name from docs/install.md: the databases podkit makes are named podkit-db-<id>.
+db=podkit-db
+pk podman container exists "$db" || { echo "no $db container" >&2; exit 1; }
 dump=/home/podkit/backups/nightly/$(date -u +%Y-%m-%dT%H%M%SZ).dump
 pk sh -c "podman exec $db pg_dump -U postgres -Fc podkit > $dump"
 test -s "$dump"
