@@ -68,9 +68,9 @@ maud = { version = "=0.27.0", features = ["axum"] }
 datastar = { version = "=0.4.3", features = ["axum"] }
 encre-css = "=0.21.1"
 # Path while the library grows here; the pinned git revision in the last commit.
-chadcn = { git = "https://github.com/podoes/chadcn", rev = "6ea0acfe17d9e21f8ba8999fc3bf312a8a267cd9" }
-chadcn-components = { git = "https://github.com/podoes/chadcn", rev = "6ea0acfe17d9e21f8ba8999fc3bf312a8a267cd9" }
-chadcn-look = { git = "https://github.com/podoes/chadcn", rev = "6ea0acfe17d9e21f8ba8999fc3bf312a8a267cd9" }
+chadcn = { git = "https://github.com/podoes/chadcn", rev = "7c1a7b3e6c310bde176c530a926f87531f387ce0" }
+chadcn-components = { git = "https://github.com/podoes/chadcn", rev = "7c1a7b3e6c310bde176c530a926f87531f387ce0" }
+chadcn-look = { git = "https://github.com/podoes/chadcn", rev = "7c1a7b3e6c310bde176c530a926f87531f387ce0" }
 futures-util = "=0.3.34"
 tempfile = "=3.27.0"
 rustix = { version = "=1.1.6", default-features = false, features = ["std", "process", "fs"] }
