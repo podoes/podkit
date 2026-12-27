@@ -2251,7 +2251,11 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 /* Scheduled tasks: the overlap policy is a labelled group of three choice cards. */
 
 /* == audit log == */
-.ui-audit-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--s-3); align-items: end; margin-block-end: var(--s-4); }
+.ui-audit-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--s-3); align-items: end; flex: 1 1 100%; }
+/* A range is twice as long as what the other filters say. */
+.ui-audit-filters > [data-ui="date-range"] { grid-column: span 2; }
+.ui-audit-filters .cn-range-trigger { max-width: none; }
+@media (width < 30rem) { .ui-audit-filters > [data-ui="date-range"] { grid-column: 1 / -1; } }
 .ui-audit-filters-act { display: flex; flex-wrap: wrap; gap: var(--s-2); grid-column: 1 / -1; }
 .ui-audit-diff summary { cursor: pointer; font-size: var(--fs-xs); color: var(--muted-foreground); }
 .ui-audit-diff pre { margin: var(--s-2) 0 0; max-inline-size: 36rem; overflow: auto; font-size: var(--fs-xs); }
@@ -2473,7 +2477,7 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-sec-item:first-child { border-block-start: var(--bw) solid var(--border); }
 .ui-sec-main { display: grid; gap: var(--s-1); min-width: 0; overflow-wrap: anywhere; }
 .ui-sec-main small { font-size: var(--fs-xs); color: var(--muted-foreground); }
-.ui-totp-setup { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-5); }
+.ui-totp-setup { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-5); margin-block: var(--s-3) var(--s-4); }
 /* A QR code is dark on light in both themes, or a phone cannot read it. */
 .ui-qr { flex: none; width: 12.5rem; height: 12.5rem; border-radius: var(--r-md); background-color: #fff; fill: #000; }
 .ui-totp-key { display: grid; gap: var(--s-2); min-width: 0; }

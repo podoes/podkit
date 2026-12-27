@@ -26,6 +26,7 @@ use chadcn_components::dialog::Dialog;
 use chadcn_components::disclosure::Disclosure;
 use chadcn_components::field::{Input, PasswordField};
 use chadcn_components::icon as glyphs;
+use chadcn_components::one_time_code::OneTimeCode;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -338,14 +339,10 @@ fn totp_setup(base: &str, setup: &Enrollment) -> Markup {
 				}
 			}
 			form class="ui-totp-confirm" method="post" "data-on:submit"=(confirm) {
-				(Input::new(Label("Code from the app"), "code")
+				(OneTimeCode::new(Label("Code from the app"), "code")
 					.id("totp-code")
 					.help("Six digits. Enter it to finish.")
-					.autocomplete("one-time-code")
 					.required()
-					.attr("inputmode", "numeric")
-					.attr("pattern", "[0-9 ]{6,7}")
-					.attr("maxlength", 7)
 					.flag("data-bind:code"))
 				(form_error())
 				div class="ui-actions" {

@@ -14,6 +14,7 @@ use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::disclosure::Disclosure;
 use chadcn_components::field::{Input, PasswordField};
+use chadcn_components::one_time_code::OneTimeCode;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -107,14 +108,10 @@ pub(crate) fn auth_form(url: &str, body: &Markup) -> Markup {
 }
 
 fn step_card(totp: bool, passkeys: bool) -> Markup {
-	let code = Input::new(Label("Code"), "code")
+	let code = OneTimeCode::new(Label("Code"), "code")
 		.id("tf-code")
 		.help("Six digits. It changes every 30 seconds.")
-		.autocomplete("one-time-code")
 		.required()
-		.attr("inputmode", "numeric")
-		.attr("pattern", "[0-9 ]{6,7}")
-		.attr("maxlength", 7)
 		.flag("autofocus")
 		.flag("data-bind:code");
 	let recovery = Input::new(Label("Recovery code"), "recovery")
