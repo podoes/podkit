@@ -394,6 +394,28 @@ impl Walk {
 		pages
 	}
 
+	/// The addresses of the whole pages the owner sees, resources in other states included.
+	pub(super) async fn addresses(&self) -> Vec<String> {
+		let mut found = Vec::new();
+		for route in self.pages().await {
+			if SIGNED_OUT.contains(&route.as_str()) || ONCE.contains(&route.as_str()) {
+				continue;
+			}
+			let variants = VARIANTS
+				.iter()
+				.filter(|(name, _)| route.contains(&format!("{{{name}}}")))
+				.map(|v| Some(*v));
+			for variant in std::iter::once(None).chain(variants) {
+				let uri = uri_of(&route, variant);
+				let page = get(&self.app, &uri, Some(&self.owner)).await;
+				if page.status == StatusCode::OK && page.body.starts_with("<!DOCTYPE html>") {
+					found.push(uri);
+				}
+			}
+		}
+		found
+	}
+
 	/// The file of `route`, or why it cannot be written.
 	async fn render(&self, route: &str) -> Result<String, String> {
 		let uri = uri_of(route, None);

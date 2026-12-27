@@ -8,6 +8,7 @@ mod administration;
 mod api_tokens;
 mod assets;
 mod avatars;
+mod clicks;
 mod cross_origin;
 mod design;
 mod edge;
