@@ -10,10 +10,12 @@ use axum::routing::{get, post};
 use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::{Button, IconButton, Size, Variant};
 use chadcn_components::card::Card;
+use chadcn_components::checkbox_group::CheckboxGroup;
 use chadcn_components::choice::{Checkbox, Switch};
 use chadcn_components::dialog::Dialog;
 use chadcn_components::field::{Input, InputKind, PasswordField, SelectField};
 use chadcn_components::icon as icons;
+use chadcn_components::list_item::{List, ListItem};
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -272,6 +274,18 @@ fn add_channel_dialog(team: TeamId) -> Markup {
 /// A button that posts to `suffix` under the settings page.
 fn post_button<'a>(label: &'a str, team: TeamId, suffix: &str) -> Button<'a> {
 	Button::new(label).attr("data-on:click", post_to(team, suffix))
+}
+
+/// Turns a rule or an alert on or off, whichever it is not.
+fn turn_button(team: TeamId, what: &str, id: i64, on: bool) -> Markup {
+	let (label, action) = if on {
+		("Turn off", "disable")
+	} else {
+		("Turn on", "enable")
+	};
+	post_button(label, team, &format!("/{what}/{id}/{action}"))
+		.size(Size::Small)
+		.render()
 }
 
 /// The bin of a row: fills the delete dialog's signals and opens it.
@@ -649,7 +663,13 @@ fn scope_text(data: &Data, rule: &Rule) -> String {
 	}
 }
 
-fn rule_row(ctx: &TeamCtx, data: &Data, rule: &Rule, can_edit: bool, can_delete: bool) -> Markup {
+fn rule_row<'a>(
+	ctx: &TeamCtx,
+	data: &Data,
+	rule: &'a Rule,
+	can_edit: bool,
+	can_delete: bool,
+) -> ListItem<'a> {
 	let kinds: Vec<&str> = rule
 		.kinds
 		.iter()
@@ -664,22 +684,18 @@ fn rule_row(ctx: &TeamCtx, data: &Data, rule: &Rule, can_edit: bool, can_delete:
 		.collect();
 	let team = ctx.team.id;
 	let severity = Severity::from_rank(rule.min_severity);
-	html! {
-		li class="ui-list-row" {
-			div class="ui-list-main" {
-				strong { (rule.name) }
-				p { (kinds.join(", ")) }
-				p { "→ " (channels.join(", ")) " · " (scope_text(data, rule)) }
-			}
+	ListItem::new(&rule.name)
+		.detail(html! {
+			(kinds.join(", "))
+			br;
+			"Sent to " (channels.join(", ")) " · " (scope_text(data, rule))
+		})
+		.status(html! {
 			(badge(tone(severity), &format!("{} and up", severity.label())))
 			@if rule.enabled { (badge(Tone::Success, "On")) } @else { (badge(Tone::Neutral, "Off")) }
-			@if can_edit {
-				@if rule.enabled {
-					(post_button("Turn off", team, &format!("/rules/{}/disable", rule.id)))
-				} @else {
-					(post_button("Turn on", team, &format!("/rules/{}/enable", rule.id)))
-				}
-			}
+		})
+		.actions(html! {
+			@if can_edit { (turn_button(team, "rules", rule.id.0, rule.enabled)) }
 			@if can_delete {
 				(delete_button(
 					&format!("Delete rule {}", rule.name),
@@ -687,37 +703,60 @@ fn rule_row(ctx: &TeamCtx, data: &Data, rule: &Rule, can_edit: bool, can_delete:
 					&rule.name,
 				))
 			}
-		}
-	}
+		})
 }
 
 fn add_rule_card(ctx: &TeamCtx, data: &Data) -> Markup {
 	let post = format!("evt.preventDefault(); {}", post_to(ctx.team.id, "/rules"));
-	let mut groups: Vec<(&str, Vec<EventKind>)> = Vec::new();
-	for kind in EventKind::ALL {
-		match groups.iter_mut().find(|(g, _)| *g == kind.group()) {
-			Some((_, list)) => list.push(kind),
-			None => groups.push((kind.group(), vec![kind])),
+	let events: Vec<(EventKind, String, String)> = EventKind::ALL
+		.into_iter()
+		.map(|kind| {
+			let name = kind.as_str();
+			(kind, format!("ev-{name}"), format!("ev_{name}"))
+		})
+		.collect();
+	let mut groups: Vec<&str> = Vec::new();
+	for (kind, ..) in &events {
+		if !groups.contains(&kind.group()) {
+			groups.push(kind.group());
 		}
 	}
-	let event = |kind: EventKind| {
-		let (id, signal) = (
-			format!("ev-{}", kind.as_str()),
-			format!("ev_{}", kind.as_str()),
-		);
-		Checkbox::new(Label(kind.label()), &signal)
-			.id(&id)
-			.attr("data-bind", &signal)
-			.render()
-	};
-	let channel = |channel: &Channel| {
-		let (id, signal) = (format!("rch-{}", channel.id), format!("rch_{}", channel.id));
-		let label = format!("{} ({})", channel.name, channel.kind.label());
-		Checkbox::new(Label(&label), &signal)
-			.id(&id)
-			.attr("data-bind", &signal)
-			.render()
-	};
+	let event_ticks = groups.iter().fold(
+		CheckboxGroup::new(Label("Events"), "rule-events"),
+		|ticks, group| {
+			events
+				.iter()
+				.filter(|(kind, ..)| kind.group() == *group)
+				.fold(ticks.section(group), |ticks, (kind, id, signal)| {
+					ticks.option(
+						Checkbox::new(Label(kind.label()), signal)
+							.id(id)
+							.attr("data-bind", signal),
+					)
+				})
+		},
+	);
+	let channels: Vec<(String, String, String)> = data
+		.channels
+		.iter()
+		.map(|c| {
+			(
+				format!("{} ({})", c.name, c.kind.label()),
+				format!("rch-{}", c.id),
+				format!("rch_{}", c.id),
+			)
+		})
+		.collect();
+	let channel_ticks = channels.iter().fold(
+		CheckboxGroup::new(Label("Send to"), "rule-channels"),
+		|ticks, (label, id, signal)| {
+			ticks.option(
+				Checkbox::new(Label(label), signal)
+					.id(id)
+					.attr("data-bind", signal),
+			)
+		},
+	);
 	let scopes = scope_options(data);
 	let scope = scopes.iter().fold(
 		SelectField::new(Label("Only for"), "rule_scope").flag("data-bind:rule_scope"),
@@ -730,19 +769,11 @@ fn add_rule_card(ctx: &TeamCtx, data: &Data) -> Markup {
 			.placeholder("Failures to chat")
 			.attr("maxlength", 60)
 			.flag("data-bind:rule_name"))
-		@for (group, kinds) in &groups {
-			fieldset class="ui-checks" {
-				legend { (group) }
-				@for kind in kinds { (event(*kind)) }
-			}
-		}
+		(event_ticks)
 		@if data.channels.is_empty() {
 			p class="text-sm text-muted-foreground" { "Add a channel first: a rule needs somewhere to send to." }
 		} @else {
-			fieldset class="ui-checks" {
-				legend { "Send to" }
-				@for c in &data.channels { (channel(c)) }
-			}
+			(channel_ticks)
 		}
 		div class="ui-pair" {
 			(scope)
@@ -786,11 +817,9 @@ fn rules_section(ctx: &TeamCtx, data: &Data) -> Markup {
 			@if data.rules.is_empty() {
 				(empty_state("inbox", "No rules yet.", Some("Without a rule an event only shows up in the bell."), None))
 			} @else {
-				(Card::new().flush().body(html! {
-					ul class="m-0 list-none p-0" {
-						@for rule in &data.rules { (rule_row(ctx, data, rule, can_edit, can_delete)) }
-					}
-				}))
+				(Card::new().flush().body(data.rules.iter().fold(List::new(Label("Rules")), |list, rule| {
+					list.item(rule_row(ctx, data, rule, can_edit, can_delete))
+				}).render()))
 			}
 			@if can_create { (add_rule_card(ctx, data)) }
 		}
@@ -821,36 +850,30 @@ fn alert_target_text(data: &Data, alert: &MetricAlert) -> String {
 	)
 }
 
-fn alert_row(
+fn alert_row<'a>(
 	ctx: &TeamCtx,
 	data: &Data,
-	alert: &MetricAlert,
+	alert: &'a MetricAlert,
 	can_edit: bool,
 	can_delete: bool,
-) -> Markup {
+) -> ListItem<'a> {
 	let team = ctx.team.id;
 	let metric = Metric::parse(&alert.metric);
-	html! {
-		li class="ui-list-row" {
-			div class="ui-list-main" {
-				strong { (alert.name) }
-				p {
-					(alert_target_text(data, alert)) ": "
-					(metric.map_or("metric", Metric::label)) " over " (alert.threshold) (metric.map_or("", Metric::unit))
-					" for " (alert.duration_minutes) " min"
-				}
-			}
-			(badge(tone(Severity::from_rank(alert.severity)), Severity::from_rank(alert.severity).label()))
+	let severity = Severity::from_rank(alert.severity);
+	ListItem::new(&alert.name)
+		.detail(html! {
+			(alert_target_text(data, alert)) ": "
+			(metric.map_or("metric", Metric::label)) " over " (alert.threshold) (metric.map_or("", Metric::unit))
+			" for " (alert.duration_minutes) " min"
+		})
+		.status(html! {
+			(badge(tone(severity), severity.label()))
 			@if alert.state == "firing" { (badge(Tone::Danger, "Firing")) }
 			@else if alert.enabled { (badge(Tone::Success, "Watching")) }
 			@else { (badge(Tone::Neutral, "Off")) }
-			@if can_edit {
-				@if alert.enabled {
-					(post_button("Turn off", team, &format!("/alerts/{}/disable", alert.id)))
-				} @else {
-					(post_button("Turn on", team, &format!("/alerts/{}/enable", alert.id)))
-				}
-			}
+		})
+		.actions(html! {
+			@if can_edit { (turn_button(team, "alerts", alert.id.0, alert.enabled)) }
 			@if can_delete {
 				(delete_button(
 					&format!("Delete alert {}", alert.name),
@@ -858,8 +881,7 @@ fn alert_row(
 					&alert.name,
 				))
 			}
-		}
-	}
+		})
 }
 
 /// What a metric alert can watch. The first few stand alone, the rest are grouped.
@@ -957,11 +979,9 @@ fn alerts_section(ctx: &TeamCtx, data: &Data) -> Markup {
 			@if data.alerts.is_empty() {
 				(empty_state("activity", "No metric alerts.", Some("Try “Disk over 90% for 10 minutes” on your main server."), None))
 			} @else {
-				(Card::new().flush().body(html! {
-					ul class="m-0 list-none p-0" {
-						@for alert in &data.alerts { (alert_row(ctx, data, alert, can_edit, can_delete)) }
-					}
-				}))
+				(Card::new().flush().body(data.alerts.iter().fold(List::new(Label("Metric alerts")), |list, alert| {
+					list.item(alert_row(ctx, data, alert, can_edit, can_delete))
+				}).render()))
 			}
 			@if can_create { (add_alert_card(ctx, data)) }
 		}

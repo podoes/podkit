@@ -24,6 +24,7 @@ const UI_DIR: &str = "src";
 const SCRIPTS: &[&str] = &[
 	"base",
 	"app_shell",
+	"checkbox_group",
 	"command_menu",
 	"confirm_dialog",
 	"data_table",
@@ -34,6 +35,7 @@ const SCRIPTS: &[&str] = &[
 	"file_drop",
 	"menu",
 	"one_time_code",
+	"permission_grid",
 	"popover",
 	"save_bar",
 	"sidebar",

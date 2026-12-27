@@ -235,16 +235,18 @@
 <p class="ui-lede">Which events go to which channels, optionally for one project or environment and above a severity.</p>
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
-<ul class="m-0 list-none p-0">
-<li class="ui-list-row">
-<div class="ui-list-main">
-<strong>failures</strong>
-<p>Deploy failed</p>
-<p>→ ops · Whole team</p>
+<ul data-ui="list" aria-label="Rules" class="cn-list">
+<li class="cn-list-item">
+<div class="cn-list-text">
+<span class="cn-list-title">failures</span>
+<div class="cn-list-detail">Deploy failed<br>Sent to ops · Whole team</div>
 </div>
+<div class="cn-list-status">
 <span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Warning and up</span>
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">On</span>
-<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/settings/notifications/rules/1/disable')">
+</div>
+<div class="cn-list-actions">
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/settings/notifications/rules/1/disable')">
 <span>Turn off</span>
 </button>
 <button data-ui="icon-button" type="button" aria-label="Delete rule failures" command="show-modal" commandfor="delete-note-dialog" class="cn-button cn-button-square cn-button-ghost" data-on:click="$_del_url = '/teams/1/settings/notifications/rules/1/delete'; $_del_name = 'failures'; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()">
@@ -256,6 +258,7 @@
 <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>
 </button>
+</div>
 </li>
 </ul>
 </div>
@@ -273,8 +276,23 @@
 <label for="rule_name" class="cn-label">Name</label>
 <input id="rule_name" name="rule_name" type="text" placeholder="Failures to chat" autocomplete="off" required class="cn-input" maxlength="60" data-bind:rule_name>
 </div>
-<fieldset class="ui-checks">
-<legend>Deploys</legend>
+<fieldset id="rule-events" data-ui="checkbox-group" class="cn-field cn-fieldset">
+<legend class="cn-label">Events</legend>
+<div class="cn-checks">
+<div class="cn-checks-top">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Select all: Events" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Select all</span>
+</label>
+<span class="cn-checks-count">
+</span>
+</div>
+<div role="group" aria-label="Deploys" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Deploys: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Deploys</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-deploy_succeeded" name="ev_deploy_succeeded" type="checkbox" class="cn-checkbox" data-bind="ev_deploy_succeeded">
@@ -323,9 +341,14 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Servers</legend>
+</div>
+</div>
+<div role="group" aria-label="Servers" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Servers: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Servers</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-server_unreachable" name="ev_server_unreachable" type="checkbox" class="cn-checkbox" data-bind="ev_server_unreachable">
@@ -382,9 +405,14 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Backups and jobs</legend>
+</div>
+</div>
+<div role="group" aria-label="Backups and jobs" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Backups and jobs: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Backups and jobs</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-backup_failed" name="ev_backup_failed" type="checkbox" class="cn-checkbox" data-bind="ev_backup_failed">
@@ -433,9 +461,14 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Security</legend>
+</div>
+</div>
+<div role="group" aria-label="Security" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Security: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Security</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-vulnerability" name="ev_vulnerability" type="checkbox" class="cn-checkbox" data-bind="ev_vulnerability">
@@ -468,9 +501,14 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Containers and models</legend>
+</div>
+</div>
+<div role="group" aria-label="Containers and models" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Containers and models: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Containers and models</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-container_oom" name="ev_container_oom" type="checkbox" class="cn-checkbox" data-bind="ev_container_oom">
@@ -503,9 +541,14 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Uptime</legend>
+</div>
+</div>
+<div role="group" aria-label="Uptime" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Uptime: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Uptime</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-uptime_down" name="ev_uptime_down" type="checkbox" class="cn-checkbox" data-bind="ev_uptime_down">
@@ -522,9 +565,14 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Metric alerts</legend>
+</div>
+</div>
+<div role="group" aria-label="Metric alerts" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Metric alerts: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Metric alerts</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-metric_alert" name="ev_metric_alert" type="checkbox" class="cn-checkbox" data-bind="ev_metric_alert">
@@ -541,9 +589,11 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Logs</legend>
+</div>
+</div>
+<div role="group" aria-label="Logs" class="cn-checks-part cn-checks-titled">
+<span class="cn-checks-all">Logs</span>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-log_export_failing" name="ev_log_export_failing" type="checkbox" class="cn-checkbox" data-bind="ev_log_export_failing">
@@ -552,9 +602,11 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Imports</legend>
+</div>
+</div>
+<div role="group" aria-label="Imports" class="cn-checks-part cn-checks-titled">
+<span class="cn-checks-all">Imports</span>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-import_failed" name="ev_import_failed" type="checkbox" class="cn-checkbox" data-bind="ev_import_failed">
@@ -563,9 +615,14 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Quotas</legend>
+</div>
+</div>
+<div role="group" aria-label="Quotas" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Quotas: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Quotas</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-quota_warning" name="ev_quota_warning" type="checkbox" class="cn-checkbox" data-bind="ev_quota_warning">
@@ -582,14 +639,23 @@
 </div>
 </div>
 </div>
+</div>
+</div>
+</div>
 </fieldset>
-<fieldset class="ui-checks">
-<legend>Send to</legend>
+<fieldset id="rule-channels" data-ui="checkbox-group" class="cn-field cn-fieldset">
+<legend class="cn-label">Send to</legend>
+<div class="cn-checks">
+<div class="cn-checks-part">
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="rch-1" name="rch_1" type="checkbox" class="cn-checkbox" data-bind="rch_1">
 <div class="cn-toggle-text">
 <label for="rch-1" class="cn-label">ops (Webhook)</label>
+</div>
+</div>
+</div>
 </div>
 </div>
 </div>
@@ -641,15 +707,18 @@
 <p class="ui-lede">Checked every time podkit samples its servers. An alert sends a “Metric alert” event; rules route it like any other.</p>
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
-<ul class="m-0 list-none p-0">
-<li class="ui-list-row">
-<div class="ui-list-main">
-<strong>hot server</strong>
-<p>Server local: CPU over 90% for 5 min</p>
+<ul data-ui="list" aria-label="Metric alerts" class="cn-list">
+<li class="cn-list-item">
+<div class="cn-list-text">
+<span class="cn-list-title">hot server</span>
+<div class="cn-list-detail">Server local: CPU over 90% for 5 min</div>
 </div>
+<div class="cn-list-status">
 <span data-ui="badge" class="cn-badge cn-badge-danger cn-badge-plain">Critical</span>
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Watching</span>
-<button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/settings/notifications/alerts/1/disable')">
+</div>
+<div class="cn-list-actions">
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="@post('/teams/1/settings/notifications/alerts/1/disable')">
 <span>Turn off</span>
 </button>
 <button data-ui="icon-button" type="button" aria-label="Delete alert hot server" command="show-modal" commandfor="delete-note-dialog" class="cn-button cn-button-square cn-button-ghost" data-on:click="$_del_url = '/teams/1/settings/notifications/alerts/1/delete'; $_del_name = 'hot\u0020server'; $_del_error = ''; el.commandForElement || document.getElementById('delete-note-dialog').showModal()">
@@ -661,6 +730,7 @@
 <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>
 </button>
+</div>
 </li>
 </ul>
 </div>
@@ -1245,15 +1315,16 @@
 <p class="ui-lede">Which events go to which channels, optionally for one project or environment and above a severity.</p>
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
-<ul class="m-0 list-none p-0">
-<li class="ui-list-row">
-<div class="ui-list-main">
-<strong>failures</strong>
-<p>Deploy failed</p>
-<p>→ ops · Whole team</p>
+<ul data-ui="list" aria-label="Rules" class="cn-list">
+<li class="cn-list-item">
+<div class="cn-list-text">
+<span class="cn-list-title">failures</span>
+<div class="cn-list-detail">Deploy failed<br>Sent to ops · Whole team</div>
 </div>
+<div class="cn-list-status">
 <span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Warning and up</span>
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">On</span>
+</div>
 </li>
 </ul>
 </div>
@@ -1264,14 +1335,16 @@
 <p class="ui-lede">Checked every time podkit samples its servers. An alert sends a “Metric alert” event; rules route it like any other.</p>
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
-<ul class="m-0 list-none p-0">
-<li class="ui-list-row">
-<div class="ui-list-main">
-<strong>hot server</strong>
-<p>Server local: CPU over 90% for 5 min</p>
+<ul data-ui="list" aria-label="Metric alerts" class="cn-list">
+<li class="cn-list-item">
+<div class="cn-list-text">
+<span class="cn-list-title">hot server</span>
+<div class="cn-list-detail">Server local: CPU over 90% for 5 min</div>
 </div>
+<div class="cn-list-status">
 <span data-ui="badge" class="cn-badge cn-badge-danger cn-badge-plain">Critical</span>
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Watching</span>
+</div>
 </li>
 </ul>
 </div>
@@ -1508,8 +1581,23 @@
 <label for="rule_name" class="cn-label">Name</label>
 <input id="rule_name" name="rule_name" type="text" placeholder="Failures to chat" autocomplete="off" required class="cn-input" maxlength="60" data-bind:rule_name>
 </div>
-<fieldset class="ui-checks">
-<legend>Deploys</legend>
+<fieldset id="rule-events" data-ui="checkbox-group" class="cn-field cn-fieldset">
+<legend class="cn-label">Events</legend>
+<div class="cn-checks">
+<div class="cn-checks-top">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Select all: Events" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Select all</span>
+</label>
+<span class="cn-checks-count">
+</span>
+</div>
+<div role="group" aria-label="Deploys" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Deploys: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Deploys</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-deploy_succeeded" name="ev_deploy_succeeded" type="checkbox" class="cn-checkbox" data-bind="ev_deploy_succeeded">
@@ -1558,9 +1646,14 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Servers</legend>
+</div>
+</div>
+<div role="group" aria-label="Servers" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Servers: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Servers</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-server_unreachable" name="ev_server_unreachable" type="checkbox" class="cn-checkbox" data-bind="ev_server_unreachable">
@@ -1617,9 +1710,14 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Backups and jobs</legend>
+</div>
+</div>
+<div role="group" aria-label="Backups and jobs" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Backups and jobs: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Backups and jobs</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-backup_failed" name="ev_backup_failed" type="checkbox" class="cn-checkbox" data-bind="ev_backup_failed">
@@ -1668,9 +1766,14 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Security</legend>
+</div>
+</div>
+<div role="group" aria-label="Security" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Security: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Security</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-vulnerability" name="ev_vulnerability" type="checkbox" class="cn-checkbox" data-bind="ev_vulnerability">
@@ -1703,9 +1806,14 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Containers and models</legend>
+</div>
+</div>
+<div role="group" aria-label="Containers and models" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Containers and models: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Containers and models</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-container_oom" name="ev_container_oom" type="checkbox" class="cn-checkbox" data-bind="ev_container_oom">
@@ -1738,9 +1846,14 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Uptime</legend>
+</div>
+</div>
+<div role="group" aria-label="Uptime" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Uptime: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Uptime</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-uptime_down" name="ev_uptime_down" type="checkbox" class="cn-checkbox" data-bind="ev_uptime_down">
@@ -1757,9 +1870,14 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Metric alerts</legend>
+</div>
+</div>
+<div role="group" aria-label="Metric alerts" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Metric alerts: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Metric alerts</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-metric_alert" name="ev_metric_alert" type="checkbox" class="cn-checkbox" data-bind="ev_metric_alert">
@@ -1776,9 +1894,11 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Logs</legend>
+</div>
+</div>
+<div role="group" aria-label="Logs" class="cn-checks-part cn-checks-titled">
+<span class="cn-checks-all">Logs</span>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-log_export_failing" name="ev_log_export_failing" type="checkbox" class="cn-checkbox" data-bind="ev_log_export_failing">
@@ -1787,9 +1907,11 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Imports</legend>
+</div>
+</div>
+<div role="group" aria-label="Imports" class="cn-checks-part cn-checks-titled">
+<span class="cn-checks-all">Imports</span>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-import_failed" name="ev_import_failed" type="checkbox" class="cn-checkbox" data-bind="ev_import_failed">
@@ -1798,9 +1920,14 @@
 </div>
 </div>
 </div>
-</fieldset>
-<fieldset class="ui-checks">
-<legend>Quotas</legend>
+</div>
+</div>
+<div role="group" aria-label="Quotas" class="cn-checks-part cn-checks-titled">
+<label class="cn-checks-all">
+<input type="checkbox" aria-label="Quotas: all" autocomplete="off" data-cn-all class="cn-checkbox">
+<span>Quotas</span>
+</label>
+<div class="cn-checks-options">
 <div data-ui="checkbox" class="cn-field">
 <div class="cn-toggle">
 <input id="ev-quota_warning" name="ev_quota_warning" type="checkbox" class="cn-checkbox" data-bind="ev_quota_warning">
@@ -1814,6 +1941,9 @@
 <input id="ev-quota_exceeded" name="ev_quota_exceeded" type="checkbox" class="cn-checkbox" data-bind="ev_quota_exceeded">
 <div class="cn-toggle-text">
 <label for="ev-quota_exceeded" class="cn-label">Quota reached</label>
+</div>
+</div>
+</div>
 </div>
 </div>
 </div>

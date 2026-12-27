@@ -19,276 +19,237 @@
 </fieldset>
 </div>
 </header>
-<ul class="ui-scan-grid" aria-label="Checks">
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Checks</h2>
+</div>
+</div>
 <div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<ul data-ui="list" aria-label="Checks" class="cn-list">
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>Containers run rootless</h2>
-<p>2 of 3 servers have not said</p>
+<div class="cn-list-text">
+<span class="cn-list-title">Containers run rootless</span>
+<div class="cn-list-detail">2 of 3 servers have not said</div>
 </div>
-<span class="text-sm text-muted-foreground">Not checked</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not checked</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="warn" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon cn-list-icon-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+<path d="M12 9v4" />
+<path d="M12 17h.01" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>Image vulnerabilities</h2>
-<p>1 of 1 scanned need action now.</p>
+<div class="cn-list-text">
+<span class="cn-list-title">Image vulnerabilities</span>
+<div class="cn-list-detail">1 of 1 scanned need action now.</div>
 </div>
-<span class="text-sm text-muted-foreground">Warning</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge cn-badge-warning">Warning</span>
 </div>
 </li>
 </ul>
+</div>
+</div>
 <div class="ui-later" role="note">
 <span class="ui-later-tag">Coming later</span>
 <div class="ui-later-body">
 <p>Checks for SELinux, open ports, secrets at rest and TLS on every public domain.</p>
 </div>
 </div>
-<div data-ui="card" class="cn-card cn-card-flush ui-sec-scans">
-<div class="cn-card-body">
-<details open>
-<summary class="cn-card-head">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
+<div>
 <h2 class="cn-card-title">Image scans by resource</h2>
-</summary>
+<p class="cn-card-text">Every image is scanned when it deploys and again each day. A finding warns; it never blocks a deploy.</p>
+</div>
+</div>
 <div class="cn-card-body">
-<p class="ui-lede">Every image is scanned when it deploys and again each day. A finding warns; it never blocks a deploy.</p>
-<ul class="ui-scan-grid">
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="warn" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<ul data-ui="list" aria-label="Image scans by resource" class="cn-list">
+<li class="cn-list-item">
+<span class="cn-list-icon cn-list-icon-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+<path d="M12 9v4" />
+<path d="M12 17h.01" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/apps/1/security">storefront</a>
-</h2>
-<p>Application · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/apps/1/security" class="cn-list-title">storefront</a>
+<div class="cn-list-detail">Application · Shop</div>
 </div>
-<a class="ui-sev-group" href="/teams/1/projects/1/apps/1/security" title="1 critical (1 act now)" aria-label="Security: 1 critical (1 act now)">
+<div class="cn-list-status">
+<span class="ui-sev-group" title="1 critical (1 act now)">
 <span class="ui-sev" data-level="critical">
 <span class="ui-sev-mark" aria-hidden="true">
 </span>
 <span>Critical</span>
 </span>
 <span class="ui-sev-act" title="Listed as actively exploited, or likely to be and severe">Act now</span>
-</a>
-</div>
+</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/models/1?tab=security">assistant</a>
-</h2>
-<p>Model · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/models/1?tab=security" class="cn-list-title">assistant</a>
+<div class="cn-list-detail">Model · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/stacks/2/security">broken</a>
-</h2>
-<p>Stack · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/stacks/2/security" class="cn-list-title">broken</a>
+<div class="cn-list-detail">Stack · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/databases/2/security">cache</a>
-</h2>
-<p>Database · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/databases/2/security" class="cn-list-title">cache</a>
+<div class="cn-list-detail">Database · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/models/2?tab=security">coder</a>
-</h2>
-<p>Model · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/models/2?tab=security" class="cn-list-title">coder</a>
+<div class="cn-list-detail">Model · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/databases/3/security">legacy</a>
-</h2>
-<p>Database · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/databases/3/security" class="cn-list-title">legacy</a>
+<div class="cn-list-detail">Database · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/stacks/1/security">observability</a>
-</h2>
-<p>Stack · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/stacks/1/security" class="cn-list-title">observability</a>
+<div class="cn-list-detail">Stack · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/databases/1/security">orders</a>
-</h2>
-<p>Database · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/databases/1/security" class="cn-list-title">orders</a>
+<div class="cn-list-detail">Database · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/apps/3/security">preview</a>
-</h2>
-<p>Application · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/apps/3/security" class="cn-list-title">preview</a>
+<div class="cn-list-detail">Application · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/apps/4/security">tools</a>
-</h2>
-<p>Application · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/apps/4/security" class="cn-list-title">tools</a>
+<div class="cn-list-detail">Application · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/apps/2/security">worker</a>
-</h2>
-<p>Application · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/apps/2/security" class="cn-list-title">worker</a>
+<div class="cn-list-detail">Application · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
 </ul>
-</div>
-</details>
 </div>
 </div>
 <div data-ui="card" class="cn-card">
@@ -434,276 +395,237 @@
 </fieldset>
 </div>
 </header>
-<ul class="ui-scan-grid" aria-label="Checks">
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Checks</h2>
+</div>
+</div>
 <div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<ul data-ui="list" aria-label="Checks" class="cn-list">
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>Containers run rootless</h2>
-<p>2 of 3 servers have not said</p>
+<div class="cn-list-text">
+<span class="cn-list-title">Containers run rootless</span>
+<div class="cn-list-detail">2 of 3 servers have not said</div>
 </div>
-<span class="text-sm text-muted-foreground">Not checked</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not checked</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="warn" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon cn-list-icon-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+<path d="M12 9v4" />
+<path d="M12 17h.01" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>Image vulnerabilities</h2>
-<p>1 of 1 scanned need action now.</p>
+<div class="cn-list-text">
+<span class="cn-list-title">Image vulnerabilities</span>
+<div class="cn-list-detail">1 of 1 scanned need action now.</div>
 </div>
-<span class="text-sm text-muted-foreground">Warning</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge cn-badge-warning">Warning</span>
 </div>
 </li>
 </ul>
+</div>
+</div>
 <div class="ui-later" role="note">
 <span class="ui-later-tag">Coming later</span>
 <div class="ui-later-body">
 <p>Checks for SELinux, open ports, secrets at rest and TLS on every public domain.</p>
 </div>
 </div>
-<div data-ui="card" class="cn-card cn-card-flush ui-sec-scans">
-<div class="cn-card-body">
-<details open>
-<summary class="cn-card-head">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
+<div>
 <h2 class="cn-card-title">Image scans by resource</h2>
-</summary>
+<p class="cn-card-text">Every image is scanned when it deploys and again each day. A finding warns; it never blocks a deploy.</p>
+</div>
+</div>
 <div class="cn-card-body">
-<p class="ui-lede">Every image is scanned when it deploys and again each day. A finding warns; it never blocks a deploy.</p>
-<ul class="ui-scan-grid">
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="warn" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="triangle-alert">
-<use href="/static/icons.svg?v=HASH#triangle-alert">
-</use>
+<ul data-ui="list" aria-label="Image scans by resource" class="cn-list">
+<li class="cn-list-item">
+<span class="cn-list-icon cn-list-icon-warning">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+<path d="M12 9v4" />
+<path d="M12 17h.01" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/apps/1/security">storefront</a>
-</h2>
-<p>Application · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/apps/1/security" class="cn-list-title">storefront</a>
+<div class="cn-list-detail">Application · Shop</div>
 </div>
-<a class="ui-sev-group" href="/teams/1/projects/1/apps/1/security" title="1 critical (1 act now)" aria-label="Security: 1 critical (1 act now)">
+<div class="cn-list-status">
+<span class="ui-sev-group" title="1 critical (1 act now)">
 <span class="ui-sev" data-level="critical">
 <span class="ui-sev-mark" aria-hidden="true">
 </span>
 <span>Critical</span>
 </span>
 <span class="ui-sev-act" title="Listed as actively exploited, or likely to be and severe">Act now</span>
-</a>
-</div>
+</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/models/1?tab=security">assistant</a>
-</h2>
-<p>Model · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/models/1?tab=security" class="cn-list-title">assistant</a>
+<div class="cn-list-detail">Model · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/stacks/2/security">broken</a>
-</h2>
-<p>Stack · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/stacks/2/security" class="cn-list-title">broken</a>
+<div class="cn-list-detail">Stack · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/databases/2/security">cache</a>
-</h2>
-<p>Database · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/databases/2/security" class="cn-list-title">cache</a>
+<div class="cn-list-detail">Database · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/models/2?tab=security">coder</a>
-</h2>
-<p>Model · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/models/2?tab=security" class="cn-list-title">coder</a>
+<div class="cn-list-detail">Model · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/databases/3/security">legacy</a>
-</h2>
-<p>Database · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/databases/3/security" class="cn-list-title">legacy</a>
+<div class="cn-list-detail">Database · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/stacks/1/security">observability</a>
-</h2>
-<p>Stack · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/stacks/1/security" class="cn-list-title">observability</a>
+<div class="cn-list-detail">Stack · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/databases/1/security">orders</a>
-</h2>
-<p>Database · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/databases/1/security" class="cn-list-title">orders</a>
+<div class="cn-list-detail">Database · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/apps/3/security">preview</a>
-</h2>
-<p>Application · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/apps/3/security" class="cn-list-title">preview</a>
+<div class="cn-list-detail">Application · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/apps/4/security">tools</a>
-</h2>
-<p>Application · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/apps/4/security" class="cn-list-title">tools</a>
+<div class="cn-list-detail">Application · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>
-<a href="/teams/1/projects/1/apps/2/security">worker</a>
-</h2>
-<p>Application · Shop</p>
+<div class="cn-list-text">
+<a href="/teams/1/projects/1/apps/2/security" class="cn-list-title">worker</a>
+<div class="cn-list-detail">Application · Shop</div>
 </div>
-<span class="text-sm text-muted-foreground">Not scanned yet</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not scanned yet</span>
 </div>
 </li>
 </ul>
-</div>
-</details>
 </div>
 </div>
 </div>
@@ -731,42 +653,47 @@
 </fieldset>
 </div>
 </header>
-<ul class="ui-scan-grid" aria-label="Checks">
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
+<div data-ui="card" class="cn-card cn-card-flush">
+<div class="cn-card-head">
+<div>
+<h2 class="cn-card-title">Checks</h2>
+</div>
+</div>
 <div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<ul data-ui="list" aria-label="Checks" class="cn-list">
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>Containers run rootless</h2>
-<p>No servers yet</p>
+<div class="cn-list-text">
+<span class="cn-list-title">Containers run rootless</span>
+<div class="cn-list-detail">No servers yet</div>
 </div>
-<span class="text-sm text-muted-foreground">Not checked</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not checked</span>
 </div>
 </li>
-<li>
-<div data-ui="card" class="cn-card cn-card-flush ui-scan-card">
-<div class="cn-card-body">
-<span class="ui-scan-mark" data-state="none" aria-hidden="true">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="clock">
-<use href="/static/icons.svg?v=HASH#clock">
-</use>
+<li class="cn-list-item">
+<span class="cn-list-icon">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10" />
+<path d="M12 6v6l4 2" />
 </svg>
 </span>
-<div class="ui-scan-id">
-<h2>Image vulnerabilities</h2>
-<p>Nothing has been scanned yet.</p>
+<div class="cn-list-text">
+<span class="cn-list-title">Image vulnerabilities</span>
+<div class="cn-list-detail">Nothing has been scanned yet.</div>
 </div>
-<span class="text-sm text-muted-foreground">Not checked</span>
-</div>
+<div class="cn-list-status">
+<span data-ui="badge" class="cn-badge">Not checked</span>
 </div>
 </li>
 </ul>
+</div>
+</div>
 <div class="ui-later" role="note">
 <span class="ui-later-tag">Coming later</span>
 <div class="ui-later-body">

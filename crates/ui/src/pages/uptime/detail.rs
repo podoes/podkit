@@ -5,10 +5,11 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use chadcn::{Attributes, Id};
+use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::Button;
 use chadcn_components::card::Card;
 use chadcn_components::icon as icons;
+use chadcn_components::list_item::{List, ListItem};
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -132,28 +133,31 @@ fn facts(check: &Check, days: &[podkit_core::uptime::DayStat], now: OffsetDateTi
 }
 
 fn incident_list(incidents: &[Incident], now: OffsetDateTime) -> Markup {
-	html! {
-		@if incidents.is_empty() {
+	if incidents.is_empty() {
+		return html! {
 			p class="text-sm text-muted-foreground" { "No incidents. A check goes down after " (podkit_core::uptime::DOWN_AFTER) " failed runs in a row." }
-		} @else {
-			ul class="m-0 grid list-none p-0" {
-				@for i in incidents {
-					li class="ui-list-row" {
-						div class="ui-list-main" {
-							strong { "Down " (relative_time(i.started_at, now)) }
-							p {
-								@match i.ended_at {
-									Some(end) => { "Back up after " (runner::span(end - i.started_at)) },
-									None => { (badge(Tone::Danger, "Still down")) },
-								}
-								@if let Some(e) = &i.error { " · " (e) }
-							}
-						}
-					}
-				}
-			}
-		}
+		};
 	}
+	let rows: Vec<(&Incident, String)> = incidents
+		.iter()
+		.map(|i| {
+			let lasted = i.ended_at.unwrap_or(now) - i.started_at;
+			(i, format!("Down for {}", runner::span(lasted)))
+		})
+		.collect();
+	rows.iter()
+		.fold(List::new(Label("Incidents")), |list, (i, title)| {
+			let item = ListItem::new(title).detail(html! {
+				"Went down " (relative_time(i.started_at, now))
+				@if let Some(e) = &i.error { " · " (e) }
+			});
+			list.item(if i.ended_at.is_none() {
+				item.status(badge(Tone::Danger, "Still down"))
+			} else {
+				item
+			})
+		})
+		.render()
 }
 
 const DELETE_DIALOG: Id<'static> = Id::new("delete-check-dialog");

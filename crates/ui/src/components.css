@@ -164,7 +164,7 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 .cn-card-flush > .cn-card-head { padding-inline: var(--card-pad); }
 .cn-card-flush > .cn-card-foot { padding: var(--s-3) var(--card-pad); }
 .cn-card-head > div { min-width: 0; }
-.ui-card-action { display: flex; align-items: center; gap: var(--s-3); flex-shrink: 0; }
+.ui-card-action { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); min-width: 0; }
 /* The head has its own space below, so the body does not add more. */
 
 /* Banner: a lead line, text and an optional action. Shape (the icon) says the kind too. */
@@ -591,7 +591,12 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 
 /* A row with its menu: the dots show on hover and focus, and always where there is no hover. */
 .ui-side-item { position: relative; display: flex; align-items: center; border-radius: var(--r-sm); }
-.ui-sidebar .ui-side-res { min-height: 34px; padding-inline: 8px; color: var(--foreground); }
+.ui-sidebar .ui-side-res { gap: 8px; min-height: 34px; padding-inline: 8px; color: var(--foreground); }
+/* A name that does not fit ends in dots, not in half a word on a second line. */
+.ui-sidebar .ui-side-res > .cn-nav-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The header of a permission grid stops under the page's own. */
+.cn-perm { --cn-sticky-top: var(--bar-h); }
+@media (max-width: 760px) { .cn-perm { --cn-sticky-top: 0px; } }
 .ui-side-more {
 	display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-xs);
 	background: none; color: var(--muted-foreground); cursor: pointer;
@@ -1646,8 +1651,6 @@ code.font-mono { font-size: 0.92em; }
 
 .ui-token-scopes { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .ui-settings-tokens { display: grid; gap: var(--s-6); min-width: 0; }
-.ui-role-matrix th[scope="row"] { font-weight: var(--fw-medium); }
-.ui-role-matrix td { text-align: center; }
 
 /* == git providers ============================================================================== */
 /* The repository picker of a new application: results of a server-side search, one row each. */
@@ -2238,14 +2241,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 
 /* Settings → Notifications: a group of checkboxes (events, channels) in columns, and the rows of a
    rule or alert list that carry their own buttons. */
-.ui-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--s-2) var(--s-4); margin: 0; padding: 0; border: 0; }
-.ui-checks legend { margin-block-end: var(--s-2); padding: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); }
-.ui-checks .ui-check { margin: 0; }
-.ui-list-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); padding: var(--s-3) 0; border-block-end: var(--bw) solid var(--border); }
-.ui-list-row:last-child { border-block-end: 0; }
-.ui-list-row > .ui-list-main { flex: 1 1 16rem; min-width: 0; }
-.ui-list-main p { margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.ui-list-main strong { overflow-wrap: anywhere; }
 
 /* == cron == */
 /* Scheduled tasks: the overlap policy is a labelled group of three choice cards. */
@@ -2446,16 +2441,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-up-alerts span { flex: none; color: var(--muted-foreground); font-size: var(--fs-sm); }
 .ui-up-alerts span[data-on] { color: var(--success); }
 /* The security overview: a card per resource with the mark of its newest scan. */
-.ui-scan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
-.ui-scan-card { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); padding: var(--card-pad); }
-.ui-scan-mark { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: var(--r-sm); background-color: var(--muted); color: var(--muted-foreground); }
-.ui-scan-mark[data-state="ok"] { background-color: var(--success-soft); color: var(--success); }
-.ui-scan-mark[data-state="warn"] { background-color: var(--warning-soft); color: var(--warning); }
-.ui-scan-id { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
-.ui-scan-id h2 { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-bold); }
-.ui-scan-id a { color: inherit; text-decoration: none; }
-.ui-scan-id a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.ui-scan-id p { margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); }
 /* Notification channels, the read-only event matrix and the latest of the bell. */
 .ui-notif-act { display: flex; justify-content: flex-end; gap: var(--s-2); }
 @container (width < 48rem) { .ui-notif-act { flex-wrap: wrap; justify-content: flex-start; } }

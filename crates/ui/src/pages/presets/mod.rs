@@ -456,8 +456,8 @@ async fn save_page(
 					li { "No server, SSH key or registry of this team: each reads " code { "${choose}" } "." }
 					li { "No hostname, and no application slug of its own: both are unique on an install. A slug is made from the project the preset is applied to." }
 				}
-				div class="mt-4" { (canvas::canvas(&file)) }
-				pre class="ui-iac-pre mt-4" tabindex="0" aria-label="The preset file" { (file) }
+				(canvas::canvas(&file))
+				pre class="ui-compose" tabindex="0" aria-label="The preset file" { (file) }
 			}))
 			(Card::new().flush().title("Name it").body(html! {
 				form class="flex flex-col gap-4" method="post" "data-on:submit"=(post) "data-indicator:_busy" {
@@ -698,7 +698,7 @@ async fn apply_page(
 					.title("This preset came from a file")
 					.description("Nobody at podkit or in this team wrote it. Read all of it before you apply it: it says what will run on your servers.")
 					.body(html! {
-						pre class="ui-iac-pre" tabindex="0" aria-label="The preset file" { (preset.file) }
+						pre class="ui-compose" tabindex="0" aria-label="The preset file" { (preset.file) }
 					}))
 			}
 			(Card::new()
