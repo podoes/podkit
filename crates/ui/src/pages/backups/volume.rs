@@ -15,6 +15,7 @@ use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::choice::Checkbox;
 use chadcn_components::field::{Input, SelectField, TextArea};
+use chadcn_components::key_value::{KeyValue, Layout};
 use datastar::axum::ReadSignals;
 use maud::Render;
 use maud::{Markup, html};
@@ -465,26 +466,24 @@ async fn overview(
 		"file_name": "", "file_content": "",
 	});
 	let about = html! {
-		dl class="ui-facts ui-facts-col" {
-			div { dt { "Kind" } dd {
+		(KeyValue::new()
+			.layout(Layout::Beside)
+			.row("Kind", html! {
 				@match v.kind {
 					VolumeKind::File => "File, encrypted at rest",
 					VolumeKind::Tmpfs => "Memory that dies with the container",
 					VolumeKind::Data if v.source_id.is_some() => "Folder of a volume source, on one server",
 					VolumeKind::Data => "Data volume on one server",
 				}
-			} }
-			@if let Some(source) = &v.source {
-				div { dt { "Source" } dd { (source) } }
-				div { dt { "Folder" } dd { code class="font-mono break-all" { "/" (v.subpath) } } }
-				div { dt { "Backups" } dd { "None: the storage is the administrator's to back up." } }
-			}
-			@if let Some(mb) = v.size_mb { div { dt { "Size cap" } dd { (mb) " MB" } } }
-			@if let Some(server) = &detail.server { div { dt { "Server" } dd { (server) } } }
-			@if file { div { dt { "Size" } dd { (v.content_size) " bytes" } } }
-			div { dt { "Created" } dd { (fmt::utc(v.created_at)) } }
-			div { dt { "Standalone" } dd { (if v.standalone { "Yes, kept when an app is deleted" } else { "No, it goes with its app unless another mounts it" }) } }
-		}
+			})
+			.maybe_row("Source", v.source.as_ref().map(|source| html! { (source) }))
+			.maybe_row("Folder", v.source.as_ref().map(|_| html! { code class="font-mono" { "/" (v.subpath) } }))
+			.maybe_row("Backups", v.source.as_ref().map(|_| html! { "None: the storage is the administrator's to back up." }))
+			.maybe_row("Size cap", v.size_mb.map(|mb| html! { (mb) " MB" }))
+			.maybe_row("Server", detail.server.as_ref().map(|server| html! { (server) }))
+			.maybe_row("Size", file.then(|| html! { (v.content_size) " bytes" }))
+			.row("Created", html! { (fmt::utc(v.created_at)) })
+			.row("Standalone", html! { (if v.standalone { "Yes, kept when an app is deleted" } else { "No, it goes with its app unless another mounts it" }) }))
 	};
 	let content = html! {
 		div class="flex flex-col gap-6" data-signals=(signals.to_string()) {
@@ -565,9 +564,9 @@ async fn settings(
 			}
 		}
 		@if v.kind == VolumeKind::Data && v.source_id.is_none() {
-			dl class="ui-facts ui-facts-col" {
-				div { dt { "Podman name" } dd { code { (v.name) } } }
-			}
+			(KeyValue::new()
+				.layout(Layout::Above)
+				.row("Podman name", html! { code { (v.name) } }))
 		}
 		}
 	};

@@ -9,7 +9,9 @@ use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::Button;
 use chadcn_components::card::Card;
 use chadcn_components::icon as icons;
+use chadcn_components::key_value::{KeyValue, Layout};
 use chadcn_components::list_item::{List, ListItem};
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -86,49 +88,30 @@ fn charts(points: &[LatencyPoint], range: Range, now: i64) -> Markup {
 
 fn facts(check: &Check, days: &[podkit_core::uptime::DayStat], now: OffsetDateTime) -> Markup {
 	html! {
-		dl class="ui-dest-facts" {
-			dt { "Address" }
-			dd class="ui-mono" { (check.target()) }
-			dt { "Every" }
-			dd { (check.interval_secs) " s, gives up after " (check.timeout_secs) " s" }
-			@if check.kind() == Kind::Http {
-				dt { "Expects" }
-				dd {
-					@if check.expected_status == 0 { "any answer below 400" } @else { "status " (check.expected_status) }
-					@if let Some(k) = &check.keyword { ", containing " q { (k) } }
-					", " (check.method)
-				}
-			}
-			dt { "State" }
-			dd {
+		(KeyValue::new()
+			.layout(Layout::Beside)
+			.row("Address", html! { span class="ui-mono" { (check.target()) } })
+			.row("Every", html! { (check.interval_secs) " s, gives up after " (check.timeout_secs) " s" })
+			.maybe_row("Expects", (check.kind() == Kind::Http).then(|| html! {
+				@if check.expected_status == 0 { "any answer below 400" } @else { "status " (check.expected_status) }
+				@if let Some(k) = &check.keyword { ", containing " q { (k) } }
+				", " (check.method)
+			}))
+			.row("State", html! {
 				(state_badge(check.state()))
 				@if let Some(since) = check.state_since { " since " (relative_time(since, now)) }
-			}
-			@if let Some(at) = check.last_checked_at {
-				dt { "Last run" }
-				dd {
-					(relative_time(at, now))
-					@if let Some(ms) = check.last_latency_ms { ", " (ms) " ms" }
-				}
-			}
-			@if let Some(e) = check.last_error.as_deref().filter(|_| check.state() != CheckState::Up) {
-				dt { "Last error" }
-				dd { (e) }
-			}
-			@if let Some(at) = check.tls_expires_at {
-				dt { "Certificate" }
-				dd {
-					@let left = days_left(at, now);
-					@if left < 0 { "expired" } @else { "expires in " (left) " day" @if left != 1 { "s" } }
-				}
-			}
-			@if let Some(p) = uptime_percent(days) {
-				dt { "Uptime" }
-				dd { (percent_text(p)) " over 30 days" }
-			}
-			dt { "Added by" }
-			dd { @if check.auto_key.is_some() { "podkit, for an application domain" } @else { "a team member" } }
-		}
+			})
+			.maybe_row("Last run", check.last_checked_at.map(|at| html! {
+				(relative_time(at, now))
+				@if let Some(ms) = check.last_latency_ms { ", " (ms) " ms" }
+			}))
+			.maybe_row("Last error", check.last_error.as_deref().filter(|_| check.state() != CheckState::Up).map(|e| html! { (e) }))
+			.maybe_row("Certificate", check.tls_expires_at.map(|at| html! {
+				@let left = days_left(at, now);
+				@if left < 0 { "expired" } @else { "expires in " (left) " day" @if left != 1 { "s" } }
+			}))
+			.maybe_row("Uptime", uptime_percent(days).map(|p| html! { (percent_text(p)) " over 30 days" }))
+			.row("Added by", html! { @if check.auto_key.is_some() { "podkit, for an application domain" } @else { "a team member" } }))
 	}
 }
 
@@ -221,12 +204,13 @@ async fn page(
 	let post = act::submit(&format!("{page_url}/edit"));
 	let body = html! {
 		div class="flex flex-col gap-6" "data-signals"=(signals.to_string()) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { (check.name) }
-					p class="ui-lede" { (state_badge(check.state())) @if !check.enabled { " " (badge(Tone::Neutral, "Paused")) } @if check.tls_skip_verify { " " (super::tls_skip_badge()) } }
-				}
-				div class="flex flex-wrap gap-2" {
+			(PageHead::new(&check.name)
+				.beside(html! {
+					(state_badge(check.state()))
+					@if !check.enabled { (badge(Tone::Neutral, "Paused")) }
+					@if check.tls_skip_verify { (super::tls_skip_badge()) }
+				})
+				.actions(html! {
 					@if can_edit {
 						(Button::new("Check now")
 							.icon(glyph("refresh-cw"))
@@ -235,8 +219,7 @@ async fn page(
 					@if can_delete {
 						(Button::new("Delete").icon(icons::TRASH).opens(DELETE_DIALOG))
 					}
-				}
-			}
+				}))
 			(Card::new().flush().body(facts(&check, &days, now)))
 			(metrics_section(&section, &charts(&points, range, now.unix_timestamp())))
 			(Card::new().flush().title("Incidents").body(incident_list(&incidents, now)))

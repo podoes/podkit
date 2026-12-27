@@ -15,25 +15,35 @@
 </div>
 </div>
 <div class="cn-card-body">
-<dl class="grid gap-3 text-sm">
-<div>
-<dt class="text-muted-foreground">Install to</dt>
-<dd class="font-mono">~/.config/containers/systemd/</dd>
-<dd class="text-xs text-muted-foreground">On server local, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</dd>
+<dl data-ui="key-value" class="cn-kv cn-kv-beside">
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Install to</dt>
+<dd class="cn-kv-value">
+<code class="font-mono">~/.config/containers/systemd/</code>
+<p class="text-xs text-muted-foreground">On server local, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</p>
+</dd>
 </div>
-<div>
-<dt class="text-muted-foreground">Start</dt>
-<dd class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-app-1.service</dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Start</dt>
+<dd class="cn-kv-value">
+<code class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-app-1.service</code>
+</dd>
 </div>
-<div>
-<dt class="text-muted-foreground">Env files</dt>
-<dd>
-<span class="font-mono">podkit-app-1.env</span> holds API_KEY, REGION, DATABASE_URL, LOG_LEVEL, PODKIT_MCP_SERVERS, MCP_TOOLS_URL, MCP_TOOLS_KEY</dd>
-<dd class="text-xs text-muted-foreground">The values are secrets: they are never shown here, only put in an export that asks for them.</dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Env files</dt>
+<dd class="cn-kv-value">
+<p>
+<code class="font-mono">podkit-app-1.env</code> holds API_KEY, REGION, DATABASE_URL, LOG_LEVEL, PODKIT_MCP_SERVERS, MCP_TOOLS_URL, MCP_TOOLS_KEY</p>
+<p class="text-xs text-muted-foreground">The values are secrets: they are never shown here, only put in an export that asks for them.</p>
+</dd>
 </div>
-<div>
-<dt class="text-muted-foreground">Mounted files</dt>
-<dd class="font-mono">podkit-files/app-1/1-nginx.conf</dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Mounted files</dt>
+<dd class="cn-kv-value">
+<p>
+<code class="font-mono">podkit-files/app-1/1-nginx.conf</code>
+</p>
+</dd>
 </div>
 </dl>
 <p class="mt-4 text-sm">
@@ -436,25 +446,35 @@
 </div>
 </div>
 <div class="cn-card-body">
-<dl class="grid gap-3 text-sm">
-<div>
-<dt class="text-muted-foreground">Install to</dt>
-<dd class="font-mono">~/.config/containers/systemd/</dd>
-<dd class="text-xs text-muted-foreground">On server local, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</dd>
+<dl data-ui="key-value" class="cn-kv cn-kv-beside">
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Install to</dt>
+<dd class="cn-kv-value">
+<code class="font-mono">~/.config/containers/systemd/</code>
+<p class="text-xs text-muted-foreground">On server local, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</p>
+</dd>
 </div>
-<div>
-<dt class="text-muted-foreground">Start</dt>
-<dd class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-app-1.service</dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Start</dt>
+<dd class="cn-kv-value">
+<code class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-app-1.service</code>
+</dd>
 </div>
-<div>
-<dt class="text-muted-foreground">Env files</dt>
-<dd>
-<span class="font-mono">podkit-app-1.env</span> holds API_KEY, REGION, DATABASE_URL, LOG_LEVEL, PODKIT_MCP_SERVERS, MCP_TOOLS_URL, MCP_TOOLS_KEY</dd>
-<dd class="text-xs text-muted-foreground">The values are secrets: they are never shown here, only put in an export that asks for them.</dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Env files</dt>
+<dd class="cn-kv-value">
+<p>
+<code class="font-mono">podkit-app-1.env</code> holds API_KEY, REGION, DATABASE_URL, LOG_LEVEL, PODKIT_MCP_SERVERS, MCP_TOOLS_URL, MCP_TOOLS_KEY</p>
+<p class="text-xs text-muted-foreground">The values are secrets: they are never shown here, only put in an export that asks for them.</p>
+</dd>
 </div>
-<div>
-<dt class="text-muted-foreground">Mounted files</dt>
-<dd class="font-mono">podkit-files/app-1/1-nginx.conf</dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Mounted files</dt>
+<dd class="cn-kv-value">
+<p>
+<code class="font-mono">podkit-files/app-1/1-nginx.conf</code>
+</p>
+</dd>
 </div>
 </dl>
 <p class="mt-4 text-sm">
@@ -624,21 +644,27 @@
 </div>
 </div>
 <div class="cn-card-body">
-<dl class="grid gap-3 text-sm">
-<div>
-<dt class="text-muted-foreground">Install to</dt>
-<dd class="font-mono">~/.config/containers/systemd/</dd>
-<dd class="text-xs text-muted-foreground">On server local, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</dd>
+<dl data-ui="key-value" class="cn-kv cn-kv-beside">
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Install to</dt>
+<dd class="cn-kv-value">
+<code class="font-mono">~/.config/containers/systemd/</code>
+<p class="text-xs text-muted-foreground">On server local, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</p>
+</dd>
 </div>
-<div>
-<dt class="text-muted-foreground">Start</dt>
-<dd class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-app-2.service<br>systemctl --user start podkit-app-2-r2.service</dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Start</dt>
+<dd class="cn-kv-value">
+<code class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-app-2.service<br>systemctl --user start podkit-app-2-r2.service</code>
+</dd>
 </div>
-<div>
-<dt class="text-muted-foreground">Env files</dt>
-<dd>
-<span class="font-mono">podkit-app-2.env</span> holds API_KEY, REGION</dd>
-<dd class="text-xs text-muted-foreground">The values are secrets: they are never shown here, only put in an export that asks for them.</dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Env files</dt>
+<dd class="cn-kv-value">
+<p>
+<code class="font-mono">podkit-app-2.env</code> holds API_KEY, REGION</p>
+<p class="text-xs text-muted-foreground">The values are secrets: they are never shown here, only put in an export that asks for them.</p>
+</dd>
 </div>
 </dl>
 <p class="mt-4 text-sm">
@@ -1023,21 +1049,27 @@
 </div>
 </div>
 <div class="cn-card-body">
-<dl class="grid gap-3 text-sm">
-<div>
-<dt class="text-muted-foreground">Install to</dt>
-<dd class="font-mono">~/.config/containers/systemd/</dd>
-<dd class="text-xs text-muted-foreground">On server edge-fra, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</dd>
+<dl data-ui="key-value" class="cn-kv cn-kv-beside">
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Install to</dt>
+<dd class="cn-kv-value">
+<code class="font-mono">~/.config/containers/systemd/</code>
+<p class="text-xs text-muted-foreground">On server edge-fra, as the user that runs Podman; /etc/containers/systemd/ for rootful Podman.</p>
+</dd>
 </div>
-<div>
-<dt class="text-muted-foreground">Start</dt>
-<dd class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-app-3.service</dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Start</dt>
+<dd class="cn-kv-value">
+<code class="font-mono">systemctl --user daemon-reload<br>systemctl --user start podkit-app-3.service</code>
+</dd>
 </div>
-<div>
-<dt class="text-muted-foreground">Env files</dt>
-<dd>
-<span class="font-mono">podkit-app-3.env</span> holds REGION</dd>
-<dd class="text-xs text-muted-foreground">The values are secrets: they are never shown here, only put in an export that asks for them.</dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Env files</dt>
+<dd class="cn-kv-value">
+<p>
+<code class="font-mono">podkit-app-3.env</code> holds REGION</p>
+<p class="text-xs text-muted-foreground">The values are secrets: they are never shown here, only put in an export that asks for them.</p>
+</dd>
 </div>
 </dl>
 <p class="mt-4 text-sm">

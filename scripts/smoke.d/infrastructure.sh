@@ -5,7 +5,7 @@ section_infrastructure() {
 	local base="/teams/$TEAM/infrastructure"
 	expect_page "$base" "What runs where"
 	expect_body 'aria-label="Infrastructure sections"' "the tabs of the servers area"
-	expect_body "<h1>Infrastructure</h1>" "overview heading"
+	expect_body ">Infrastructure</h1>" "overview heading"
 	expect_page "$base/networks" "Networks"
 	expect_page "$base/setup" "Set up your infrastructure"
 	local step

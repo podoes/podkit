@@ -12,6 +12,7 @@ use chadcn::{Attributes, Id};
 use chadcn_components::button::Button;
 use chadcn_components::card::Card;
 use chadcn_components::icon;
+use chadcn_components::key_value::{KeyValue, Layout};
 use datastar::axum::ReadSignals;
 use maud::Render;
 use maud::{Markup, html};
@@ -48,14 +49,17 @@ const DELETE_DIALOG: Id<'static> = Id::new("delete-cron-dialog");
 fn facts(view: &TaskView) -> Markup {
 	let t = &view.task;
 	html! {
-		dl class="ui-facts ui-facts-col" {
-			div { dt { "Runs in" } dd { (target(view)) } }
-			div { dt { "Command" } dd { code { (t.command) } } }
-			div { dt { "Schedule" } dd { code { (t.schedule) } " " (t.timezone) } }
-			div { dt { "Timeout" } dd { (service::duration(t.timeout_s.unsigned_abs().into())) } }
-			div { dt { "Overlapping runs" } dd { (t.concurrency.label()) } }
-			div { dt { "Retries" } dd { (t.max_retries) @if t.max_retries > 0 { ", first after " (service::duration(t.retry_backoff_s.unsigned_abs().into())) } } }
-		}
+		(KeyValue::new()
+			.layout(Layout::Beside)
+			.row("Runs in", html! { (target(view)) })
+			.row("Command", html! { code { (t.command) } })
+			.row("Schedule", html! { code { (t.schedule) } " " (t.timezone) })
+			.row("Timeout", html! { (service::duration(t.timeout_s.unsigned_abs().into())) })
+			.row("Overlapping runs", html! { (t.concurrency.label()) })
+			.row("Retries", html! {
+				(t.max_retries)
+				@if t.max_retries > 0 { ", first after " (service::duration(t.retry_backoff_s.unsigned_abs().into())) }
+			}))
 	}
 }
 

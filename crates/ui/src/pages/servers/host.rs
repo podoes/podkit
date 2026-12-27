@@ -9,6 +9,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use chadcn::{Attributes, Id};
 use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::key_value::{KeyValue, Layout};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -419,23 +420,15 @@ fn detail(ctx: &TeamCtx, server: ServerId, c: &HostInspect, may_reveal: bool) ->
 		section class="ui-stack" aria-labelledby="container-title" {
 			h2 id="container-title" class="ui-sec-h" { (c.name) }
 			(actions(ctx, server, c))
-			dl class="ui-facts" {
-				@for (label, value) in [
-					("State", None),
-					("Image", Some(c.image.clone())),
-					("Ports", Some(joined(&c.ports))),
-					("Networks", Some(joined(&c.networks))),
-					("Restart policy", Some(c.restart_policy.clone())),
-					("Exit code", c.exit_code.filter(|_| c.state != ContainerState::Running).map(|n| n.to_string())),
-					("Id", Some(c.id.chars().take(12).collect())),
-				] {
-					@if label == "State" {
-						div class="ui-fact" { dt { (label) } dd { (state_word(c.state)) } }
-					} @else if let Some(value) = value {
-						div class="ui-fact" { dt { (label) } dd class="break-all" { (value) } }
-					}
-				}
-			}
+			(KeyValue::new()
+				.layout(Layout::Beside)
+				.row("State", html! { (state_word(c.state)) })
+				.row("Image", html! { (c.image) })
+				.row("Ports", html! { (joined(&c.ports)) })
+				.row("Networks", html! { (joined(&c.networks)) })
+				.row("Restart policy", html! { (c.restart_policy) })
+				.maybe_row("Exit code", c.exit_code.filter(|_| c.state != ContainerState::Running).map(|n| html! { (n) }))
+				.row("Id", html! { (c.id.chars().take(12).collect::<String>()) }))
 		}
 		section class="ui-stack" aria-labelledby="log-title" {
 			h2 id="log-title" class="ui-sec-h" { "Log" }

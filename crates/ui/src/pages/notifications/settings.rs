@@ -16,6 +16,7 @@ use chadcn_components::dialog::Dialog;
 use chadcn_components::field::{Input, InputKind, PasswordField, SelectField};
 use chadcn_components::icon as icons;
 use chadcn_components::list_item::{List, ListItem};
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -1141,20 +1142,16 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	let can_create = ctx.perms.can(Action::Create, Resource::Notification);
 	let body = html! {
 		div class="ui-page-body" "data-signals"=(signals(&data)) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Notifications" }
-					p class="ui-lede" { "Where podkit tells you about deploys, failures, certificates and alerts." }
-				}
-				@if can_create {
-					div class="ui-page-actions" {
+			(PageHead::new("Notifications")
+				.description("Where podkit tells you about deploys, failures, certificates and alerts.")
+				.actions(html! {
+					@if can_create {
 						(Button::new("Add channel")
 							.variant(Variant::Primary)
 							.icon(icons::PLUS)
 							.opens(ADD_CHANNEL))
 					}
-				}
-			}
+				}))
 			(channels_card(&ctx, &data, now))
 			(routes_card(&data))
 			(bell_card(ctx.team.id, &data.feed, now))

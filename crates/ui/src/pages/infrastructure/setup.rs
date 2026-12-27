@@ -9,6 +9,8 @@ use axum::response::{IntoResponse, Response};
 use chadcn::Attributes;
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
+use chadcn_components::key_value::{KeyValue, Layout};
+use chadcn_components::page_head::PageHead;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
 
@@ -206,26 +208,20 @@ fn intro(step: Step) -> &'static str {
 fn proxy_facts(view: &SetupView) -> Markup {
 	let p = &view.proxy;
 	html! {
-		dl class="ui-fact-list" {
-			div class="ui-fact" { dt { "Default proxy" } dd { (p.proxy.label()) } }
-			div class="ui-fact" { dt { "HTTP port" } dd { code { ":" (p.http_port) } } }
-			div class="ui-fact" {
-				dt { "HTTPS port" }
-				dd {
-					@if p.acme_email.is_some() { code { ":" (p.https_port) } } @else { "Closed: no ACME email is set" }
+		(KeyValue::new()
+			.layout(Layout::Beside)
+			.row("Default proxy", html! { (p.proxy.label()) })
+			.row("HTTP port", html! { code { ":" (p.http_port) } })
+			.row("HTTPS port", html! {
+				@if p.acme_email.is_some() { code { ":" (p.https_port) } } @else { "Closed: no ACME email is set" }
+			})
+			.row("ACME email", html! {
+				@if let Some(email) = &p.acme_email { (email) } @else {
+					"Not set. Custom domains are served over HTTP only. Set "
+					code { "ACME_EMAIL" }
+					" on the podkit host to get Let's Encrypt certificates."
 				}
-			}
-			div class="ui-fact" {
-				dt { "ACME email" }
-				dd {
-					@if let Some(email) = &p.acme_email { (email) } @else {
-						"Not set. Custom domains are served over HTTP only. Set "
-						code { "ACME_EMAIL" }
-						" on the podkit host to get Let's Encrypt certificates."
-					}
-				}
-			}
-		}
+			}))
 	}
 }
 
@@ -276,12 +272,9 @@ pub(super) async fn page(
 	let overview = overview_url(team);
 	let body = html! {
 		div class="ui-page-body" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Set up your infrastructure" }
-					p class="ui-lede" { "Six steps from a bare host to a first deploy. Skip what you do not need; podkit marks a step done when it finds the work." }
-				}
-				div class="ui-page-actions" {
+			(PageHead::new("Set up your infrastructure")
+				.description("Six steps from a bare host to a first deploy. Skip what you do not need; podkit marks a step done when it finds the work.")
+				.actions(html! {
 					(Button::link("Back to overview", &overview))
 					@if can_update && !view.steps.is_empty() {
 						@let (label, verb) = if view.progress.dismissed {
@@ -294,8 +287,7 @@ pub(super) async fn page(
 							format_args!("@post({})", js_string(&format!("{}/{verb}", setup_url(team)))),
 						))
 					}
-				}
-			}
+				}))
 			@if view.steps.is_empty() {
 				(empty_state(
 					"circle-check",

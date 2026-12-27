@@ -17,6 +17,7 @@ use axum::routing::{get, post};
 use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
+use chadcn_components::key_value::{KeyValue, Layout};
 use chadcn_components::schedule_field::ScheduleField;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
@@ -120,15 +121,14 @@ fn status_cell(drill: &Drill) -> Markup {
 /// The newest drill as facts: what happened, when, with which backup, what it found.
 fn last_result(drill: &Drill) -> Markup {
 	html! {
-		dl class="ui-facts ui-facts-col" id="drill-last" {
-			div { dt { "Last drill" } dd { (status_cell(drill)) } }
-			div { dt { "Ran" } dd { (fmt::utc(drill.started_at.unwrap_or(drill.created_at))) } }
-			div { dt { @if drill.pitr_target.is_some() { "Restored" } @else { "Backup used" } } dd { (backup_used(drill)) } }
-			div { dt { "Tables restored" } dd { (tables(drill)) } }
-			@if let Some(ms) = drill.duration_ms {
-				div { dt { "Took" } dd { (human_duration(ms)) } }
-			}
-		}
+		(KeyValue::new()
+			.layout(Layout::Above)
+			.attr("id", "drill-last")
+			.row("Last drill", status_cell(drill))
+			.row("Ran", html! { (fmt::utc(drill.started_at.unwrap_or(drill.created_at))) })
+			.row(if drill.pitr_target.is_some() { "Restored" } else { "Backup used" }, html! { (backup_used(drill)) })
+			.row("Tables restored", html! { (tables(drill)) })
+			.maybe_row("Took", drill.duration_ms.map(|ms| html! { (human_duration(ms)) })))
 	}
 }
 
@@ -205,9 +205,9 @@ fn schedule_card(ctx: &TeamCtx, base: &str, settings: &Settings) -> Markup {
 	if !ctx.perms.can(Action::Update, Resource::Database) {
 		let body = html! {
 			div class="flex flex-col gap-4" {
-				dl class="ui-facts ui-facts-col" {
-					div { dt { "Schedule (cron, UTC)" } dd { code { (settings.schedule.as_deref().unwrap_or("Off")) } } }
-				}
+				(KeyValue::new()
+					.layout(Layout::Above)
+					.row("Schedule (cron, UTC)", html! { code { (settings.schedule.as_deref().unwrap_or("Off")) } }))
 				(next_run(settings))
 			}
 		};

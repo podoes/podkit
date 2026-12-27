@@ -22,6 +22,7 @@ use chadcn_components::choice::Checkbox;
 use chadcn_components::dialog::Dialog;
 use chadcn_components::field::Input;
 use chadcn_components::icon as icons;
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -348,14 +349,9 @@ async fn list_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Re
 	};
 	let body = html! {
 		div class="ui-page-body" "data-signals"=(signals.to_string()) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Uptime" }
-					p class="ui-lede" {
-						"HTTP, TCP and keyword checks, asked by podkit. Application domains are checked by themselves."
-					}
-				}
-				div class="ui-page-actions" {
+			(PageHead::new("Uptime")
+				.description("HTTP, TCP and keyword checks, asked by podkit. Application domains are checked by themselves.")
+				.actions(html! {
 					(Button::link("Status page", &status_href)
 						.icon(glyph("globe")))
 					@if can_create {
@@ -364,8 +360,7 @@ async fn list_page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Re
 							.icon(icons::PLUS)
 							.opens(ADD_DIALOG))
 					}
-				}
-			}
+				}))
 			(monitoring_tabs(&ctx, Monitoring::Uptime))
 			@if rows.is_empty() {
 				(empty_state(

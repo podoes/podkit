@@ -12,6 +12,7 @@ use chadcn_components::card::Card;
 use chadcn_components::disclosure::Disclosure;
 use chadcn_components::field::{Input, InputKind, SelectField};
 use chadcn_components::icon as chad;
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -488,12 +489,8 @@ async fn page(
 	let log_url = format!("{}/log", download_url(ctx.team.id, file.id));
 	let body = html! {
 		div class="ui-page-body" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Download " (file.repo) }
-					p class="ui-lede" { "Then start it as a model in one of your projects." }
-				}
-			}
+			(PageHead::new(&format!("Download {}", file.repo))
+				.description("Then start it as a model in one of your projects."))
 			(body_region)
 			(Card::new().flush().title("Log").body(log_view("download-log", &log_url)))
 		}

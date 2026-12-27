@@ -374,6 +374,7 @@ fn first_difference(stored: &str, now: &str) -> String {
 }
 
 pub(super) struct Walk {
+	db: PgPool,
 	pub(super) app: Router,
 	pub(super) owner: String,
 	pub(super) viewer: String,
@@ -418,6 +419,15 @@ impl Walk {
 
 	/// The file of `route`, or why it cannot be written.
 	async fn render(&self, route: &str) -> Result<String, String> {
+		// A resource opened again after a minute moves up the sidebar's recents, so a walk slower
+		// than that would order them differently. Ahead of the clock they keep their order.
+		sqlx::query(
+			"UPDATE sidebar_resources SET opened_at = opened_at + INTERVAL '1 day' \
+			 WHERE opened_at <= NOW()",
+		)
+		.execute(&self.db)
+		.await
+		.unwrap();
 		let uri = uri_of(route, None);
 		let cookie = (!SIGNED_OUT.contains(&route)).then_some(self.owner.as_str());
 		let first = get(&self.app, &uri, cookie).await;
@@ -486,7 +496,7 @@ impl Walk {
 }
 
 pub(super) async fn walk(db: PgPool) -> Walk {
-	let mut state = crate::tests::state(db);
+	let mut state = crate::tests::state(db.clone());
 	// With mail configured the password reset pages exist.
 	let mut config = (*state.config).clone();
 	config.public_url = Some("https://podkit.example.com".to_owned());
@@ -503,7 +513,12 @@ pub(super) async fn walk(db: PgPool) -> Walk {
 	rich::seed(&app, &state).await;
 	let owner = ui_login(&app, "alice").await;
 	let viewer = ui_login(&app, "vera").await;
-	Walk { app, owner, viewer }
+	Walk {
+		db,
+		app,
+		owner,
+		viewer,
+	}
 }
 
 /// The routes the tables above name must still be pages, or an entry outlives its reason.

@@ -19,6 +19,7 @@ use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, Size};
 use chadcn_components::card::Card;
 use chadcn_components::field::{Input, SelectField};
+use chadcn_components::key_value::{KeyValue, Layout};
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde_json::{Map, Value, json};
@@ -187,20 +188,11 @@ fn read_only_team(view: &TeamView) -> Markup {
 			.map_or_else(|| "a removed server".to_owned(), |r| r.server.name.clone())
 	};
 	html! {
-		dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3" {
-			div class="flex flex-col gap-1" {
-				dt class="text-muted-foreground" { "Build server" }
-				dd class="m-0 font-medium" { @match view.settings.build_server_id { Some(id) => { (name(id)) } None => "Each app builds where it runs" } }
-			}
-			div class="flex flex-col gap-1" {
-				dt class="text-muted-foreground" { "CPU cap" }
-				dd class="m-0 font-medium" { @match view.settings.cpu_limit { Some(c) => { (c) " cores" } None => "No cap" } }
-			}
-			div class="flex flex-col gap-1" {
-				dt class="text-muted-foreground" { "Memory cap" }
-				dd class="m-0 font-medium" { @match view.settings.memory_limit_mb { Some(m) => { (m) " MB" } None => "No cap" } }
-			}
-		}
+		(KeyValue::new()
+			.layout(Layout::Above)
+			.row("Build server", html! { @match view.settings.build_server_id { Some(id) => { (name(id)) } None => "Each app builds where it runs" } })
+			.row("CPU cap", html! { @match view.settings.cpu_limit { Some(c) => { (c) " cores" } None => "No cap" } })
+			.row("Memory cap", html! { @match view.settings.memory_limit_mb { Some(m) => { (m) " MB" } None => "No cap" } }))
 	}
 }
 

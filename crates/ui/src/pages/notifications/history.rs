@@ -10,6 +10,7 @@ use chadcn::Attributes;
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::icon as icons;
+use chadcn_components::page_head::PageHead;
 use maud::{Markup, html};
 use serde::Deserialize;
 use serde_json::json;
@@ -155,15 +156,12 @@ async fn page(
 	let manage = ctx.perms.can(Action::Read, Resource::Notification);
 	let body = html! {
 		div class="ui-page-body" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Notifications" }
-					p class="ui-lede" {
-						"What happened in " (ctx.team.name) ": deploys, servers, backups, alerts. "
-						"Where else it is sent is decided by rules."
-					}
-				}
-				div class="flex flex-wrap gap-2" {
+			(PageHead::new("Notifications")
+				.lede(html! {
+					"What happened in " (ctx.team.name) ": deploys, servers, backups, alerts. "
+					"Where else it is sent is decided by rules."
+				})
+				.actions(html! {
 					@if unread > 0 {
 						(Button::new("Mark all as read")
 							.icon(icons::CHECK)
@@ -173,8 +171,7 @@ async fn page(
 						(Button::link("Channels and rules", &format!("/teams/{}/settings/notifications", ctx.team.id))
 							.icon(glyph("settings")))
 					}
-				}
-			}
+				}))
 			@if items.is_empty() {
 				(empty_state(
 					"bell",

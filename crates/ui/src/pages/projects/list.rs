@@ -18,6 +18,7 @@ use chadcn_components::dialog::Dialog;
 use chadcn_components::field::{Input, SelectField};
 use chadcn_components::icon as icons;
 use chadcn_components::menu::Item;
+use chadcn_components::page_head::PageHead;
 use chadcn_components::search_field::SearchField;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
@@ -518,19 +519,15 @@ async fn list_page(
 	});
 	let body = html! {
 		div class="ui-wide ui-proj-page" data-signals=(signals.to_string()) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Projects" }
-					p class="ui-lede" { "Each project holds environments, and each environment its apps, databases, models and volumes." }
-				}
-				@if can_create {
-					div class="ui-page-actions" {
+			(PageHead::new("Projects")
+				.description("Each project holds environments, and each environment its apps, databases, models and volumes.")
+				.actions(html! {
+					@if can_create {
 						(Button::link("Import", &format!("/teams/{}/import", ctx.team.id))
 							.icon(glyph("download")))
 						(new_button)
 					}
-				}
-			}
+				}))
 			@if cards.is_empty() {
 				@if let Some(setup) = &first_run {
 					(banner(

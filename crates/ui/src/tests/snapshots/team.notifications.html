@@ -1,12 +1,13 @@
 <main id="main" tabindex="-1" class="cn-shell-content">
 <div class="ui-page">
 <div class="ui-page-body">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>Notifications</h1>
-<p class="ui-lede">What happened in alice: deploys, servers, backups, alerts. Where else it is sent is decided by rules.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">Notifications</h1>
+<p class="cn-page-text">What happened in alice: deploys, servers, backups, alerts. Where else it is sent is decided by rules.</p>
 </div>
-<div class="flex flex-wrap gap-2">
+<div class="cn-page-actions">
 <button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/notifications/read-all')">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="M20 6 9 17l-5-5"/>
@@ -20,6 +21,7 @@
 </svg>
 <span>Channels and rules</span>
 </a>
+</div>
 </div>
 </header>
 <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Show">
@@ -66,12 +68,13 @@
 <main id="main" tabindex="-1" class="cn-shell-content">
 <div class="ui-page">
 <div class="ui-page-body">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>Notifications</h1>
-<p class="ui-lede">What happened in empty: deploys, servers, backups, alerts. Where else it is sent is decided by rules.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">Notifications</h1>
+<p class="cn-page-text">What happened in empty: deploys, servers, backups, alerts. Where else it is sent is decided by rules.</p>
 </div>
-<div class="flex flex-wrap gap-2">
+<div class="cn-page-actions">
 <a data-ui="button" href="/teams/4/settings/notifications" class="cn-button cn-button-secondary">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
@@ -79,6 +82,7 @@
 </svg>
 <span>Channels and rules</span>
 </a>
+</div>
 </div>
 </header>
 <div data-ui="empty-state" class="cn-empty">

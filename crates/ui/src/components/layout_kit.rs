@@ -2,6 +2,7 @@
 //! filter bar, a row's dots menu, radio cards and a block of text to copy. Each is small so
 //! that a page composes them with its own markup.
 
+use chadcn_components::key_value::{KeyValue, Layout};
 use chadcn_components::page_head::PageHead;
 use maud::{Markup, Render, html};
 
@@ -153,19 +154,15 @@ pub fn mark_link(href: &str, mark: &Markup, label: &str) -> Markup {
 	}
 }
 
-/// Labelled values in a row.
+/// Labelled values, one a line.
 #[must_use]
-pub fn facts(rows: &[(&str, Markup)]) -> Markup {
-	html! {
-		dl class="ui-facts" {
-			@for (label, value) in rows {
-				div class="ui-fact" {
-					dt { (label) }
-					dd { (value) }
-				}
-			}
-		}
-	}
+pub fn facts<const N: usize>(rows: [(&str, Markup); N]) -> Markup {
+	rows.into_iter()
+		.fold(
+			KeyValue::new().layout(Layout::Beside),
+			|list, (label, value)| list.row(label, value),
+		)
+		.render()
 }
 
 #[cfg(test)]

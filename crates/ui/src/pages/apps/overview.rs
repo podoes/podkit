@@ -13,6 +13,7 @@ use axum::routing::get;
 use chadcn::Attributes;
 use chadcn_components::button::{Button, Size};
 use chadcn_components::card::Card;
+use chadcn_components::key_value::KeyValue;
 use maud::{Markup, Render, html};
 use time::{Duration, OffsetDateTime};
 
@@ -380,14 +381,7 @@ async fn setup(s: &AppState, ctx: &TeamCtx, app: &ApplicationView) -> Markup {
 		"Setup",
 		edit,
 		html! {
-			dl class="ui-setup-list" {
-				@for (name, value) in &rows {
-					div {
-						dt { (name) }
-						dd { (value) }
-					}
-				}
-			}
+			(rows.iter().fold(KeyValue::new().class("ui-setup-list"), |list, (name, value)| list.row(name, html! { (value) })))
 		},
 	)
 }

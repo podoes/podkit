@@ -18,6 +18,7 @@ use chadcn_components::button::{Button, Size};
 use chadcn_components::card::Card;
 use chadcn_components::icon as icons;
 use chadcn_components::menu::{Item, Menu};
+use chadcn_components::page_head::PageHead;
 use maud::{Markup, Render, html};
 use serde_json::json;
 use time::OffsetDateTime;
@@ -330,17 +331,13 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 
 	let body = html! {
 		div class="ui-page-body" data-signals=(signals) "data-on:close__capture"=(on_close) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Git providers" }
-					p class="ui-lede" {
-						"Connect where your code lives, then pick a repository when you create an application. Private repositories need no token or deploy key of their own."
+			(PageHead::new("Git providers")
+				.description("Connect where your code lives, then pick a repository when you create an application. Private repositories need no token or deploy key of their own.")
+				.actions(html! {
+					@if can_create {
+						(add_menu())
 					}
-				}
-				@if can_create {
-					div class="ui-page-actions" { (add_menu()) }
-				}
-			}
+				}))
 			@if !public {
 				(banner(
 					BannerKind::Warning,

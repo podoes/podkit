@@ -69,7 +69,7 @@ async fn log_search_page_lists_the_search_and_the_settings_with_one_h1(db: PgPoo
 	let w = world(&db).await;
 	let (s, _, body) = get_html(&w.app, &w.url(""), Some(&w.cookie)).await;
 	assert_eq!(s, StatusCode::OK);
-	assert_contains(&body, "<h1>Logs</h1>");
+	assert_contains(&body, ">Logs</h1>");
 	assert_eq!(body.matches("<h1").count(), 1);
 	assert_contains(&body, "Retention and forwarding");
 	assert_contains(&body, "Keep lines for (days)");

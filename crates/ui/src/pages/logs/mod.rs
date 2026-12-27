@@ -18,6 +18,7 @@ use chadcn_components::button::{Button, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::choice::{Checkbox, Segmented};
 use chadcn_components::field::{Input, InputKind, PasswordField};
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -115,16 +116,13 @@ async fn page(
 	let tails = params.tails();
 	let body = html! {
 		div class="ui-page-body" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Logs" }
-					p class="ui-lede" {
-						"What your containers printed, searchable across deploys. Kept up to "
-						(settings.retention_days) " days. Times are UTC."
-					}
-				}
-				@if !sources.is_empty() {
-					div class="ui-page-actions" {
+			(PageHead::new("Logs")
+				.lede(html! {
+					"What your containers printed, searchable across deploys. Kept up to "
+					(settings.retention_days) " days. Times are UTC."
+				})
+				.actions(html! {
+					@if !sources.is_empty() {
 						// Alerts on log lines are designed and have no backend.
 						(later_controls("log-alert", &html! {
 							(Button::new("Create alert")
@@ -133,8 +131,7 @@ async fn page(
 						}))
 						(tail_link(&params.tail_toggled(&url(ctx.team.id)), tails))
 					}
-				}
-			}
+				}))
 			(monitoring_tabs(&ctx, Monitoring::Logs))
 			@if sources.is_empty() {
 				(empty_state(

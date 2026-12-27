@@ -6,7 +6,6 @@
 //!
 //! The page reads and writes through `auto_update::service`, which authorizes and scopes.
 
-use super::chrome::fact;
 use crate::extract::text_or_number;
 use crate::fmt;
 use axum::Router;
@@ -16,6 +15,7 @@ use axum::routing::post;
 use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, Size};
 use chadcn_components::field::{Input, InputKind, SelectField};
+use chadcn_components::key_value::{KeyValue, Layout};
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -150,27 +150,27 @@ fn status(base: &str, view: &View, can_deploy: bool) -> Markup {
 			@if view.frozen_now && enabled {
 				(banner(BannerKind::Warning, None, "A freeze is open now. A new image waits until it ends.", None))
 			}
-			dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2" {
-				(fact("Last check", &html! {
+			(KeyValue::new()
+				.layout(Layout::Above)
+				.row("Last check", html! {
 					@match row.and_then(|r| r.last_checked_at) {
 						Some(t) => time datetime=(fmt::utc(t)) { (fmt::utc(t)) },
 						None => "Never",
 					}
-				}))
-				(fact("Result", &result_cell(row.and_then(podkit_core::auto_update::Row::last))))
-				(fact("Next check", &html! {
+				})
+				.row("Result", result_cell(row.and_then(podkit_core::auto_update::Row::last)))
+				.row("Next check", html! {
 					@match row.and_then(|r| r.next_check_at).filter(|_| enabled) {
 						Some(t) => time datetime=(fmt::utc(t)) { (fmt::utc(t)) },
 						None => "Off",
 					}
-				}))
-				(fact("The tag names", &html! {
+				})
+				.row("The tag names", html! {
 					@match row.and_then(|r| r.remote_digest.as_deref()) {
 						Some(d) => code class="font-mono" title=(d) { (rules::short_digest(d)) },
 						None => "Not known yet",
 					}
 				}))
-			}
 			@if let Some(r) = row.filter(|r| !r.last_detail.is_empty()) {
 				p class="text-sm text-muted-foreground break-words" { (r.last_detail) }
 			}

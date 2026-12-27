@@ -11,6 +11,7 @@ use chadcn_components::button::{Button, IconButton, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::field::{Input, SelectField};
 use chadcn_components::icon as chad;
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use proto::Hardware;
@@ -493,17 +494,9 @@ async fn page(
 	let your_models = models_url(ctx.team.id);
 	let body = html! {
 		div class="ui-page-body" data-signals=(signals) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Model catalog" }
-					p class="ui-lede" {
-						"Models chiko has run and ranked, rated against one of your servers. Pick one to download its weights and serve it."
-					}
-				}
-				div class="ui-page-actions" {
-					(Button::link("Your models", &your_models))
-				}
-			}
+			(PageHead::new("Model catalog")
+				.description("Models chiko has run and ranked, rated against one of your servers. Pick one to download its weights and serve it.")
+				.actions(html! { (Button::link("Your models", &your_models)) }))
 			(tabs("Catalog sections", &[
 				TabItem { label: "Catalog", href: &catalog_tab, current: !view.hugging_face },
 				TabItem { label: "Hugging Face", href: &hf_tab, current: view.hugging_face },

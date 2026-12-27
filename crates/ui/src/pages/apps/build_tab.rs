@@ -12,6 +12,7 @@ use axum::routing::{get, post};
 use chadcn::{Attributes, Label};
 use chadcn_components::choice::{Checkbox, RadioCards};
 use chadcn_components::field::{Input, SelectField, TextArea};
+use chadcn_components::key_value::{KeyValue, Layout};
 use datastar::axum::ReadSignals;
 use maud::Render;
 use maud::{Markup, html};
@@ -234,18 +235,12 @@ fn pre_deploy_card(setting: &predeploy::Settings, editable: bool) -> Markup {
 						(timeout)
 					}
 				} @else {
-					dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3" {
-						div class="flex flex-col gap-1 sm:col-span-2" {
-							dt class="text-muted-foreground" { "Pre-deploy command" }
-							dd class="m-0 font-medium font-mono break-all" {
-								@if setting.command.is_empty() { "None" } @else { (setting.command) }
-							}
-						}
-						div class="flex flex-col gap-1" {
-							dt class="text-muted-foreground" { "Timeout" }
-							dd class="m-0 font-medium" { (stored) " seconds" }
-						}
-					}
+					(KeyValue::new()
+						.layout(Layout::Above)
+						.row("Pre-deploy command", html! {
+							@if setting.command.is_empty() { "None" } @else { code class="font-mono" { (setting.command) } }
+						})
+						.row("Timeout", html! { (stored) " seconds" }))
 				}
 		},
 	)
@@ -274,20 +269,11 @@ fn image_form(base: &str, app: &ApplicationView, setting: &predeploy::Settings) 
 fn summary(view: &AppView, app: &ApplicationView) -> Markup {
 	html! {
 		(titled("Build", None, html! {
-				dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3" {
-					div class="flex flex-col gap-1" {
-						dt class="text-muted-foreground" { "Strategy" }
-						dd class="m-0 font-medium" { (strategy_word(view.strategy, &view.dockerfile_path)) }
-					}
-					div class="flex flex-col gap-1" {
-						dt class="text-muted-foreground" { "Layer cache" }
-						dd class="m-0 font-medium" { @if view.settings.cache_enabled { "On" } @else { "Off" } }
-					}
-					div class="flex flex-col gap-1" {
-						dt class="text-muted-foreground" { "Built on" }
-						dd class="m-0 font-medium break-words" { (builder_name(view, app)) }
-					}
-				}
+				(KeyValue::new()
+					.layout(Layout::Above)
+					.row("Strategy", html! { (strategy_word(view.strategy, &view.dockerfile_path)) })
+					.row("Layer cache", html! { @if view.settings.cache_enabled { "On" } @else { "Off" } })
+					.row("Built on", html! { (builder_name(view, app)) }))
 		}))
 	}
 }

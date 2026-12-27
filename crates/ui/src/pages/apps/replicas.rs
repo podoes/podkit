@@ -12,6 +12,7 @@ use axum::routing::get;
 use chadcn::{Attributes, Label};
 use chadcn_components::disclosure::Disclosure;
 use chadcn_components::field::{Input, SelectField};
+use chadcn_components::key_value::{KeyValue, Layout};
 use maud::Render;
 use maud::{Markup, html};
 use serde_json::{Map, Value, json};
@@ -275,23 +276,14 @@ fn fields(settings: &Settings, server: &str) -> Markup {
 fn summary(config: &ReplicaConfig) -> Markup {
 	html! {
 		@if config.is_scaled() {
-			dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3" {
-				div class="flex flex-col gap-1" {
-					dt class="text-muted-foreground" { "Replicas" }
-					dd class="font-medium" { (config.replicas) }
-				}
-				div class="flex flex-col gap-1" {
-					dt class="text-muted-foreground" { "Sticky sessions" }
-					dd class="font-medium" { @if config.sticky { "On" } @else { "Off" } }
-				}
-				div class="flex flex-col gap-1" {
-					dt class="text-muted-foreground" { "Update" }
-					dd class="font-medium" {
-						@if config.max_surge > 0 { (config.max_surge) " extra at a time" }
-						@else { (config.max_unavailable) " down at a time" }
-					}
-				}
-			}
+			(KeyValue::new()
+				.layout(Layout::Above)
+				.row("Replicas", html! { (config.replicas) })
+				.row("Sticky sessions", html! { @if config.sticky { "On" } @else { "Off" } })
+				.row("Update", html! {
+					@if config.max_surge > 0 { (config.max_surge) " extra at a time" }
+					@else { (config.max_unavailable) " down at a time" }
+				}))
 		} @else {
 			p class="text-sm text-muted-foreground" { "One container runs the application." }
 		}

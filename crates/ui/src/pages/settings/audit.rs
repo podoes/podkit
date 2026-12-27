@@ -17,6 +17,7 @@ use chadcn_components::card::Card;
 use chadcn_components::data_table::DataTable;
 use chadcn_components::date_range::DateRange;
 use chadcn_components::field::{Input, InputKind, SelectField};
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -203,17 +204,13 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx, Query(p): Query<Params>) 
 
 	let body = html! {
 		div class="ui-page-body" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Audit log" }
-					p class="ui-lede" { "Every change made in this team: who made it, from where, and what changed. Secrets are never recorded, only that they changed." }
-				}
-				div class="ui-page-actions" {
+			(PageHead::new("Audit log")
+				.description("Every change made in this team: who made it, from where, and what changed. Secrets are never recorded, only that they changed.")
+				.actions(html! {
 					(Button::link("Export CSV", &export)
 						.icon(glyph("download"))
 						.flag("download"))
-				}
-			}
+				}))
 			(table)
 			(retention_card(&base, days, can_set))
 		}

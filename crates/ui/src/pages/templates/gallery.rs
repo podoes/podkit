@@ -13,6 +13,7 @@ use axum::response::Response;
 use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::icon as icons;
+use chadcn_components::page_head::PageHead;
 use chadcn_components::search_field::SearchField;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
@@ -269,7 +270,7 @@ fn page_of(view: &View, hits: usize) -> (usize, usize) {
 pub(super) fn count_line(view: &View) -> Markup {
 	let total = templates::search(None, None).len();
 	html! {
-		p id="tpl-count" class="ui-lede" aria-live="polite" {
+		span id="tpl-count" aria-live="polite" {
 			@if view.q.is_empty() && view.category.is_none() {
 				(total) " ready-to-run services. Each one is a compose file and a few questions."
 			} @else {
@@ -445,21 +446,17 @@ fn render(
 	let signals = json!({ "q": view.q, "category": view.category.unwrap_or_default() });
 	let body = html! {
 		div class="ui-tpl-page" data-signals=(signals.to_string()) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Templates" }
+			(PageHead::new("Templates")
+				.lede(html! {
+					@if let Some(p) = project { "Deploying into " strong { (p.name) } ". " }
 					@if !empty { (count_line(view)) }
-					@if let Some(p) = project {
-						p class="ui-lede" { "Deploying into " strong { (p.name) } "." }
-					}
-				}
-				@if project.is_none() {
-					div class="ui-page-actions" {
+				})
+				.actions(html! {
+					@if project.is_none() {
 						(Button::link("Presets", &format!("/teams/{}/presets", ctx.team.id))
 							.icon(glyph("layers")))
 					}
-				}
-			}
+				}))
 			@if project.is_none() { (section_tabs(ctx.team.id, false)) }
 			@if empty {
 				(no_catalog(ctx, admin))

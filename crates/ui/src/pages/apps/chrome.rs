@@ -121,16 +121,6 @@ pub fn span(d: time::Duration) -> String {
 	}
 }
 
-/// One labelled value of a definition list.
-pub(super) fn fact(label: &str, value: &Markup) -> Markup {
-	html! {
-		div class="flex flex-col gap-1" {
-			dt class="text-muted-foreground" { (label) }
-			dd class="font-medium break-words" { (value) }
-		}
-	}
-}
-
 #[cfg(test)]
 mod tests {
 	use super::*;

@@ -17,6 +17,7 @@ use chadcn_components::choice::Checkbox;
 use chadcn_components::field::{Input, TextArea};
 use chadcn_components::icon as icons;
 use chadcn_components::list_item::{List, ListItem};
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -301,19 +302,15 @@ async fn render(s: &AppState, ctx: &TeamCtx, scope: Scope) -> Result<Markup, Res
 				.collect();
 			html! {
 				div class="flex min-w-0 flex-col gap-4" {
-					header class="ui-page-head" {
-						div class="ui-page-title" {
-							p class="ui-eyebrow" { (project_name) }
-							h1 { "Shared variables" }
-							p class="ui-lede" {
-								@if let Some((_, env)) = &info.environment {
-									"Set once for the " (env) " environment."
-								} @else {
-									"Set once for every environment of this project."
-								}
+					(PageHead::new("Shared variables")
+						.eyebrow(html! { (project_name) })
+						.lede(html! {
+							@if let Some((_, env)) = &info.environment {
+								"Set once for the " (env) " environment."
+							} @else {
+								"Set once for every environment of this project."
 							}
-						}
-					}
+						}))
 					div class="min-w-0" { (tabs("Shared variables scope", &items)) }
 					div class="min-w-0" { (content) }
 				}

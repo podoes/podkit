@@ -2,6 +2,7 @@
 //! settings pages is the sidebar's (`shell::nav::settings_groups`). Pages of other areas that
 //! sit among them (Hugging Face, Cloudflare, notifications) only use the frame.
 
+use crate::components::page_head;
 use maud::{Markup, html};
 
 use crate::extract::TeamCtx;
@@ -22,13 +23,7 @@ pub fn settings_body_with(
 	content: &Markup,
 ) -> Markup {
 	html! {
-		header class="ui-page-head" {
-			div class="ui-page-title" {
-				h1 { (title) }
-				p class="ui-lede" { (lede) }
-			}
-			@if let Some(actions) = actions { div class="ui-page-actions" { (actions) } }
-		}
+		(page_head(title, Some(lede).filter(|l| !l.is_empty()), actions))
 		div class="ui-settings-main" { (content) }
 	}
 }

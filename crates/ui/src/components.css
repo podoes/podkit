@@ -827,7 +827,6 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 	.ui-placenav-links a { border-radius: var(--r-sm); background-color: var(--secondary); }
 	.ui-placenav-links a[aria-current="page"] { background-color: var(--accent); box-shadow: inset 0 -3px 0 var(--primary); color: var(--ink-strong); font-weight: var(--fw-bold); }
 	.ui-page { padding: var(--s-4) var(--s-4) calc(var(--tab-h) + var(--s-7)); gap: var(--s-4); }
-	.ui-page-head { align-items: stretch; }
 	.ui-page-actions { width: 100%; }
 	.ui-tabbar {
 		position: fixed; inset-inline: 10px; inset-block-end: calc(10px + env(safe-area-inset-bottom)); z-index: 30; display: block; padding: 5px;
@@ -1068,8 +1067,6 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 
 /* The environment: what is deploying, the last day's charts, a card per application and stack,
    then a row per database and model. */
-.ui-res-titlebar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); }
-.ui-res-titlebar h1 { min-width: 0; overflow-wrap: anywhere; }
 .ui-res-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
 
 .ui-res-type { inline-size: 11rem; }
@@ -1242,6 +1239,8 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 .ui-box-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-3) var(--s-5); }
 .ui-box-title { margin: 0; font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-bold); overflow-wrap: anywhere; }
 .ui-box-sub { margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+/* The setup facts start with a line, level with the versions beside them. */
+.ui-setup-list { border-block-start: var(--bw) solid var(--border); }
 .ui-box-link { color: var(--foreground); font-size: var(--fs-sm); text-underline-offset: 3px; }
 
 .ui-stages { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
@@ -1277,10 +1276,6 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 .ui-version-id p { margin: 0; color: var(--muted-foreground); font-size: var(--fs-sm); }
 .ui-version-id code { font-family: var(--font-mono); }
 .ui-version-act { display: flex; justify-content: flex-end; }
-.ui-setup-list { margin: 0; }
-.ui-setup-list > div { display: flex; justify-content: space-between; gap: var(--s-5); padding-block: var(--s-4); border-block-start: var(--bw) solid var(--border); }
-.ui-setup-list dt { color: var(--muted-foreground); }
-.ui-setup-list dd { min-width: 0; margin: 0; text-align: end; overflow-wrap: anywhere; }
 
 .ui-dep { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: var(--s-5); align-items: start; }
 .ui-dep-main .ui-stages { display: flex; flex-wrap: wrap; }
@@ -1350,16 +1345,6 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 	.ui-deps-row { grid-template-columns: minmax(0, 1fr) auto; }
 	.ui-deps-when { justify-self: end; }
 }
-
-/* Facts, defined once. `.ui-facts` is a list of label/value pairs (`<dl>`): `.ui-fact` lines with hairlines
-   between (servers, models, MCP); `-col` stacks bare pairs; `-row` lays figures out in a row that wraps
-   (a deployment, a scan). */
-.ui-facts { display: grid; margin: 0; }
-.ui-facts dt { color: var(--subtle-foreground); font-size: var(--fs-xs); }
-.ui-facts dd { margin: 0; font-size: var(--fs-sm); }
-.ui-facts code { font-family: var(--font-mono); }
-.ui-facts-col { display: grid; gap: var(--s-3); margin: 0; }
-.ui-facts-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-6); }
 
 /* The log viewer as one panel: a toolbar (title, live, follow, copy; then the level chips and
    search) over the lines. Each line is a time, a level and the text. */
@@ -1439,11 +1424,6 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 	.ui-card-why { text-align: start; }
 }
 
-/* S3 destinations: one card each, the facts of the bucket under its name. */
-.ui-dest-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2) var(--s-4); margin: 0; font-size: var(--fs-sm); }
-.ui-dest-facts dt { color: var(--subtle-foreground); }
-.ui-dest-facts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
-
 /* == templates, presets, models, MCP ======================================================= */
 
 /* Template gallery: a search, a row of category pills, then the catalog as cards. Cards below
@@ -1481,14 +1461,9 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 .ui-model-curl { overflow-x: auto; margin: 0; padding: var(--s-4); border-radius: var(--r-md); background-color: var(--log); font: var(--fs-xs) / 1.8 var(--font-mono); }
 .ui-model-curl:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
-/* The team MCP server: its address beside the tools it offers. */
-.ui-mcp-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--s-5); margin: 0; }
-.ui-mcp-facts dt { margin-block-end: var(--s-2); color: var(--muted-foreground); font-size: var(--fs-sm); }
-.ui-mcp-facts dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 900px) {
 	.ui-gpu { grid-template-columns: auto minmax(0, 1fr); }
 	.ui-gpu-meters { grid-column: 1 / -1; }
-	.ui-mcp-facts { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
 	.ui-gpu-meters { grid-template-columns: minmax(0, 1fr); }
@@ -1516,12 +1491,6 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 .ui-hw-k { font-size: var(--fs-xs); color: var(--subtle-foreground); }
 .ui-hw-v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--foreground); font-size: var(--fs-md); font-weight: var(--fw-bold); }
 .ui-hw-s { font-size: var(--fs-xs); color: var(--muted-foreground); }
-
-/* Facts as lines: a label and its value per line, hairlines between. */
-.ui-fact { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr); gap: var(--s-4); padding: var(--s-3) 0; border-block-start: var(--bw) solid var(--border); font-size: var(--fs-sm); }
-.ui-fact:first-child { border-block-start: 0; }
-.ui-fact dt { color: var(--muted-foreground); }
-.ui-fact dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
 /* Rows: models, one line each; the whole row is the link. */
 .ui-row-main { display: grid; gap: var(--s-1); min-width: 0; }
@@ -1580,7 +1549,6 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 .ui-ustat-u { margin-inline-start: var(--s-1); font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--muted-foreground); }
 
 @media (max-width: 760px) {
-	.ui-fact { grid-template-columns: 1fr; gap: var(--s-1); }
 	.ui-hw-item { border-inline-end: 0; border-block-end: var(--bw) solid var(--border); }
 	.ui-hw-item:last-child { border-block-end: 0; }
 	.ui-pg { grid-template-columns: minmax(0, 1fr); }
@@ -1628,9 +1596,6 @@ code.font-mono { font-size: 0.92em; }
 
 /* == keys ======================================================================================= */
 .ui-key-fp { font-family: var(--font-mono); font-size: var(--fs-xs); overflow-wrap: anywhere; }
-.ui-key-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--s-1) var(--s-4); margin: 0; font-size: var(--fs-sm); }
-.ui-key-facts dt { color: var(--muted-foreground); }
-.ui-key-facts dd { margin: 0; min-width: 0; }
 .ui-key-report { display: grid; gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
 .ui-key-report li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); font-size: var(--fs-sm); }
 .ui-key-report small { flex-basis: 100%; color: var(--muted-foreground); font-size: var(--fs-xs); }
@@ -1685,9 +1650,6 @@ code.font-mono { font-size: 0.92em; }
 /* == security pages == */
 /* The badge sits above the row-wide link of a resource list, so it is a link of its own. */
 .ui-res-kind .ui-sev-group { position: relative; z-index: 1; margin-inline-start: var(--s-2); }
-/* The scan facts sit in a row that wraps, like the deployment facts. */
-.ui-scan-facts { align-items: flex-start; }
-.ui-scan-facts code { font-size: var(--fs-sm); }
 /* In a resource row the badge shares the kind line, so it must not make that line taller than a row without one. */
 .ui-res-kind .ui-sev { padding-block: 0; line-height: 1rem; }
 .ui-res-kind .ui-sev-act { padding-block: 0; line-height: 0.875rem; }
@@ -1713,10 +1675,6 @@ code.font-mono { font-size: 0.92em; }
 .ui-infra-more > summary:hover { color: var(--foreground); }
 .ui-infra-more > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--r-xs); }
 .ui-infra-more > :not(summary) { margin-block-start: var(--s-4); }
-.ui-infra-facts { display: grid; gap: var(--s-3); margin: 0; }
-.ui-infra-facts > div { display: grid; grid-template-columns: minmax(5.5rem, 8rem) minmax(0, 1fr); align-items: baseline; gap: var(--s-4); font-size: var(--fs-sm); }
-.ui-infra-facts dt { color: var(--muted-foreground); }
-.ui-infra-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin: 0; min-width: 0; }
 .ui-infra-note { color: var(--muted-foreground); font-size: var(--fs-xs); }
 .ui-infra-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
 .ui-infra-chip { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 1.75rem; padding: 0 var(--s-3); border: var(--bw) solid var(--border); border-radius: var(--r-md); color: var(--foreground); font-size: var(--fs-sm); text-decoration: none; transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease); }
@@ -1751,10 +1709,9 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-todo-mark { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border: var(--bw) solid var(--input); border-radius: 50%; color: var(--primary-foreground); font-size: 0.75rem; }
 .ui-todo-mark[data-state="done"] { border-color: transparent; background-color: var(--success-mark); }
 .ui-todo-mark[data-state="skipped"] { border-style: dashed; color: var(--muted-foreground); }
-.ui-fact-list { display: grid; margin: 0 0 var(--s-4); }
 .ui-setup-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
 @media (max-width: 760px) {
-	.ui-infra-facts > div, .ui-infra-env { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); }
+	.ui-infra-env { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); }
 	.ui-infra-spark { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
 	.ui-todo-row { grid-template-columns: auto minmax(0, 1fr); row-gap: var(--s-2); }
 	.ui-todo-act { grid-column: 2; justify-content: flex-start; }
@@ -1775,7 +1732,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-srv-rings { display: flex; flex-wrap: wrap; gap: var(--s-4) var(--s-6); }
 .ui-srv .ui-mem { position: relative; z-index: 1; }
 /* A server's own page: the name beside its state, each part of the page on a card. */
-.ui-srv-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
 .ui-srv-detail > section { min-width: 0; padding: var(--card-pad); border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--card); box-shadow: var(--sh-1); }
 .ui-srv-detail > section:empty { display: none; }
 .ui-srv-pick { display: flex; flex-wrap: wrap; gap: var(--s-2); }
@@ -2175,10 +2131,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
    Fixes from the designer review of the infra batch.
    One block, appended: nothing above it was reordered. */
 
-/* A page head lets its title take the row first and the actions follow, so a long lede wraps beside
-   the buttons instead of pushing them onto a row of their own (Git providers). */
-.ui-page-head > .ui-page-title { flex: 1 1 26rem; }
-
 /* Tab panels: an empty status slot (`#saved`, `#networks-saved`) is a flex item and added a 24 px gap
    above the first card on Environment, Domains, Volumes and Networks, so the content jumped when you
    switched tabs. It takes no space until a message is patched in (then it is not :empty). */
@@ -2351,10 +2303,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 
 /* A lone chart (an uptime check's response time) takes the whole row, not half of it. */
 #metrics-body > div > :only-child { grid-column: 1 / -1; }
-/* Volume backup settings read as one row of figures, label over value. */
-.ui-vb-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--s-4) var(--s-6); }
-.ui-vb-facts > div { display: grid; align-content: start; gap: var(--s-1); min-width: 0; }
-.ui-vb-facts dd { overflow-wrap: anywhere; }
 /* The time and the repeat count of a notification: a dot between them, not a bare gap. */
 .ui-note-meta > * + *::before { content: "\00b7"; margin-inline-end: var(--s-3); }
 /* A notification at phone width: the buttons go under the text instead of taking a column from it. */
@@ -2560,10 +2508,7 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 
 /* == what podkit adds to chadcn's components ============================================= */
 
-/* The head of a page that writes its own. */
-.ui-page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-4); }
-.ui-page-title { display: grid; flex: 1 1 18rem; gap: var(--s-2); min-width: 0; overflow-wrap: anywhere; }
-.ui-page-title h1 { font-family: var(--font-display); font-size: var(--fs-3xl); font-weight: var(--fw-bold); letter-spacing: -0.02em; line-height: 1.1; }
+/* Buttons in a row outside a page head. */
 .ui-page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
 
 /* Sprite icons where the components expect their own. */

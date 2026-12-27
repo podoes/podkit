@@ -16,6 +16,7 @@ use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::choice::Switch;
 use chadcn_components::field::{Input, SelectField};
+use chadcn_components::key_value::{KeyValue, Layout};
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -415,17 +416,14 @@ async fn settings_page(
 		js_string(&format!("{base}/settings"))
 	);
 	let facts = html! {
-		dl class="ui-facts ui-facts-col" {
-			(fact("Engine", engine_label(database.engine)))
-			(fact("Version", &database.version))
-			div {
-				dt { "Server" }
-				dd { (d.server_name) (placed_note(why.as_ref())) }
-			}
-			(fact("Public port", &database.public_port.map_or_else(|| "Not published".to_owned(), |p| p.to_string())))
-			(fact("Memory limit", &database.memory_limit_mb.map_or_else(|| "No limit".to_owned(), |m| format!("{m} MB"))))
-			(fact("CPU limit", &database.cpu_limit.map_or_else(|| "No limit".to_owned(), |c| format!("{c} cores"))))
-		}
+		(KeyValue::new()
+			.layout(Layout::Above)
+			.row("Engine", html! { (engine_label(database.engine)) })
+			.row("Version", html! { (database.version) })
+			.row("Server", html! { (d.server_name) (placed_note(why.as_ref())) })
+			.row("Public port", html! { @if let Some(port) = database.public_port { (port) } @else { "Not published" } })
+			.row("Memory limit", html! { @if let Some(mb) = database.memory_limit_mb { (mb) " MB" } @else { "No limit" } })
+			.row("CPU limit", html! { @if let Some(cores) = database.cpu_limit { (cores) " cores" } @else { "No limit" } }))
 	};
 	let details = Card::new().title("Details").body(facts).render();
 	let limits = html! {
@@ -458,15 +456,6 @@ async fn settings_page(
 		}
 	};
 	Ok(page(&s, &ctx, &project, &d, Tab::Settings, &content).await)
-}
-
-fn fact(label: &str, value: &str) -> Markup {
-	html! {
-		div {
-			dt { (label) }
-			dd { (value) }
-		}
-	}
 }
 
 async fn job_log_stream(

@@ -9,6 +9,7 @@ use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, Size};
 use chadcn_components::card::Card;
 use chadcn_components::list_item::{List, ListItem};
+use chadcn_components::page_head::PageHead;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
 
@@ -42,26 +43,16 @@ fn header(ctx: &TeamCtx, project_name: &str, detail: &Detail) -> Markup {
 	let app = &detail.app;
 	let manage = app_url(ctx.team.id, app.project_id, app.id);
 	html! {
-		header class="ui-page-head" {
-			div class="ui-head-id" {
-				(logo("mcp", LogoSize::Lg))
-				div class="ui-page-title" {
-					p class="ui-eyebrow" { "MCP server · " (project_name) }
-					h1 { (app.name) }
-					ul class="ui-chips" aria-label="MCP server details" {
-						li {
-							@if detail.running { (badge(Tone::Success, "Running")) }
-							@else { (badge(Tone::Neutral, "Not running")) }
-						}
-						li { (badge(Tone::Neutral, detail.mcp.transport.as_str())) }
-						li { (badge(Tone::Neutral, &app.server_name)) }
-					}
-				}
-			}
-			div class="ui-page-actions" {
-				(Button::link("Deploys and settings", &manage))
-			}
-		}
+		(PageHead::new(&app.name)
+			.mark(logo("mcp", LogoSize::Lg))
+			.eyebrow(html! { "MCP server · " (project_name) })
+			.beside(html! {
+				@if detail.running { (badge(Tone::Success, "Running")) }
+				@else { (badge(Tone::Neutral, "Not running")) }
+				(badge(Tone::Neutral, detail.mcp.transport.as_str()))
+				(badge(Tone::Neutral, &app.server_name))
+			})
+			.actions(Button::link("Deploys and settings", &manage).render()))
 	}
 }
 
@@ -70,7 +61,7 @@ fn connection_card(detail: &Detail) -> Markup {
 	Card::new().flush()
 		.title("Connection")
 		.description("Linked applications reach the server through the gateway with a key of their own. It is never routed to the internet.")
-		.body(facts(&[
+		.body(facts([
 			("Gateway URL", html! { code { (mcp_servers::gateway_url(&detail.app.slug)) } }),
 			("Transport", html! {
 				@match mcp.transport {

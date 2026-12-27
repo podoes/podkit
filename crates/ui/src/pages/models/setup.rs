@@ -15,6 +15,7 @@ use chadcn_components::button::{Button, IconButton, Variant};
 use chadcn_components::choice::{RadioCard, RadioCards};
 use chadcn_components::field::{Input, InputKind, SelectField};
 use chadcn_components::icon as chad;
+use chadcn_components::page_head::PageHead;
 use maud::{Markup, Render, html};
 use proto::Hardware;
 
@@ -428,18 +429,12 @@ impl Setup<'_> {
 		let m = self.model;
 		html! {
 			div class="ui-page-body" "data-signals"=(self.signals()) {
-				header class="ui-page-head" {
-					div class="ui-head-id" {
-						(family_logo(&m.family, LogoSize::Lg))
-						div class="ui-page-title" {
-							p class="ui-eyebrow" { "Catalog" }
-							h1 { (m.name) }
-							p class="ui-lede" {
-								(m.family) " · " (params_text(m.params_b, m.active_params_b)) " · " (m.license) " · " (tier_label(m.tier))
-							}
-						}
-					}
-				}
+				(PageHead::new(&m.name)
+					.mark(family_logo(&m.family, LogoSize::Lg))
+					.eyebrow(html! { "Catalog" })
+					.lede(html! {
+						(m.family) " · " (params_text(m.params_b, m.active_params_b)) " · " (m.license) " · " (tier_label(m.tier))
+					}))
 				(self.step_server())
 				(self.form())
 			}

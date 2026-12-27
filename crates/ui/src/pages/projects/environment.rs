@@ -22,6 +22,7 @@ use chadcn_components::dialog::Dialog;
 use chadcn_components::field::{Input, SelectField};
 use chadcn_components::icon as icons;
 use chadcn_components::menu::{Item, Menu};
+use chadcn_components::page_head::PageHead;
 use chadcn_components::search_field::SearchField;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
@@ -1178,14 +1179,9 @@ fn page_head(ctx: &TeamCtx, view: &EnvironmentView, previews: &HashSet<Environme
 		view.environment.slug
 	);
 	html! {
-		header class="ui-page-head" {
-			div class="ui-page-title" {
-				div class="ui-res-titlebar" {
-					h1 { (view.project.name) }
-					(env_menu(ctx, view, previews))
-				}
-			}
-			div class="ui-page-actions" {
+		(PageHead::new(&view.project.name)
+			.beside(env_menu(ctx, view, previews))
+			.actions(html! {
 				nav class="ui-range" aria-label="View" {
 					a class="ui-range-link" href=(page) aria-current="true" {
 						(icon("file-text")) "List"
@@ -1203,8 +1199,7 @@ fn page_head(ctx: &TeamCtx, view: &EnvironmentView, previews: &HashSet<Environme
 				@if picker::can_create_any(ctx) {
 					(picker::open_button(&create_url(ctx.team.id, view.project.id, &view.environment.slug)))
 				}
-			}
-		}
+			}))
 	}
 }
 

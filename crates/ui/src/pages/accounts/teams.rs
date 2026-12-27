@@ -8,6 +8,7 @@ use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::field::Input;
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -33,12 +34,8 @@ pub async fn no_team_page(s: &AppState, user: &UiUser) -> Response {
 	let body = match service::can_create(&s.db, s.config.team_creation, user.id).await {
 		Ok(true) => create_form("You aren't in a team yet. Create one to get started."),
 		Ok(false) => html! {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "No team yet" }
-					p class="ui-lede" { "You are not in a team yet. Ask the administrator for an invite." }
-				}
-			}
+			(PageHead::new("No team yet")
+				.description("You are not in a team yet. Ask the administrator for an invite."))
 		},
 		Err(e) => return error::bare(Some(user), &e.into()),
 	};
@@ -80,12 +77,8 @@ fn create_form(intro: &str) -> Markup {
 	};
 	html! {
 		div class="ui-create-team" data-signals="{name: '', slug: '', _slugEdited: false, _error: ''}" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Create a team" }
-					p class="ui-lede" { (intro) }
-				}
-			}
+			(PageHead::new("Create a team")
+				.description(intro))
 			(Card::new().body(form))
 		}
 	}

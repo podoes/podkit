@@ -65,7 +65,7 @@ async fn runtime_classes_listed(ctx: &Ctx, id: &Value) -> Result<()> {
 		180,
 		|| async {
 			let page = session.get(&path).await?;
-			if page.contains("crun</span> (default)") {
+			if page.contains("crun (default)") {
 				Ok(Some(()))
 			} else {
 				bail!("crun is not listed yet")

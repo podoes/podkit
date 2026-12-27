@@ -19,6 +19,7 @@ use chadcn_components::dialog::Dialog;
 use chadcn_components::field::{Input as TextInput, SelectField};
 use chadcn_components::icon as icons;
 use chadcn_components::menu::Item;
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use datastar::consts::ElementPatchMode;
 use maud::{Markup, Render, html};
@@ -482,13 +483,9 @@ async fn clone_page(
 	let log_url = format!("{}/clones/{}/log", base(ctx.team.id, project), clone.id);
 	let body = html! {
 		div class="ui-wide ui-res-page" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					p class="ui-eyebrow" { "Clone environment" }
-					h1 { (clone.source_name) " into " (clone.name) }
-					p class="ui-lede" { "The configuration is copied. Databases start, data is copied and resources are deployed as the options asked." }
-				}
-			}
+			(PageHead::new(&format!("{} into {}", clone.source_name, clone.name))
+				.eyebrow(html! { "Clone environment" })
+				.description("The configuration is copied. Databases start, data is copied and resources are deployed as the options asked."))
 			(Card::new().flush().title("Progress").body(progress_region(&ctx, project, &clone)))
 			@if clone.job_id.is_some() {
 				(Card::new().flush().title("Log").body(log_viewer("clone-log", "Clone log", &log_url)))

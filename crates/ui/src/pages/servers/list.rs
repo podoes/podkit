@@ -11,6 +11,7 @@ use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::{Button, Variant};
 use chadcn_components::field::{Input, InputKind};
 use chadcn_components::icon as chad;
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -381,17 +382,13 @@ async fn page(
 
 	let body = html! {
 		div class="ui-page-body" data-signals=(signals) "data-on:close__capture"=(on_close) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Servers" }
-					p class="ui-lede" { "The podman hosts this team deploys to." }
-				}
-				@if can_create {
-					div class="ui-page-actions" {
+			(PageHead::new("Servers")
+				.description("The podman hosts this team deploys to.")
+				.actions(html! {
+					@if can_create {
 						(Button::new("Add a server").variant(Variant::Primary).icon(chad::PLUS).opens(DIALOG))
 					}
-				}
-			}
+				}))
 			(infrastructure::tabs(ctx.team.id, Tab::Servers))
 			(server_list(&ctx, &loaded))
 			(rows_poll(&rows_url, "30s"))

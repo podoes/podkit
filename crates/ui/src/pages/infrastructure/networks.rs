@@ -8,6 +8,7 @@ use chadcn::{Id, Label};
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::icon;
 use chadcn_components::menu::{Item, Menu};
+use chadcn_components::page_head::PageHead;
 use maud::{Markup, Render, html};
 
 use super::{Tab, crumbs, tabs};
@@ -124,15 +125,13 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 	}
 	let body = html! {
 		div class="ui-page-body" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Networks" }
-					p class="ui-lede" { "Resources on a network reach each other by name. Each environment has its own; add shared ones where two need to talk." }
-				}
-				@if ctx.perms.can(Action::Update, Resource::Server) && !per_server.is_empty() {
-					div class="ui-page-actions" { (new_network(&ctx, &per_server)) }
-				}
-			}
+			(PageHead::new("Networks")
+				.description("Resources on a network reach each other by name. Each environment has its own; add shared ones where two need to talk.")
+				.actions(html! {
+					@if ctx.perms.can(Action::Update, Resource::Server) && !per_server.is_empty() {
+						(new_network(&ctx, &per_server))
+					}
+				}))
 			(tabs(ctx.team.id, Tab::Networks))
 			@if per_server.is_empty() {
 				(empty_state("server", "No servers yet", Some("Networks belong to a server. Add a server first."), None))

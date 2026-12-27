@@ -1,14 +1,15 @@
 <main id="main" tabindex="-1" class="cn-shell-content">
 <div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{&quot;_delete_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;enabled&quot;:true,&quot;expected_status&quot;:200,&quot;host&quot;:&quot;&quot;,&quot;interval_secs&quot;:60,&quot;keyword&quot;:&quot;&quot;,&quot;kind&quot;:&quot;http&quot;,&quot;method&quot;:&quot;GET&quot;,&quot;name&quot;:&quot;storefront&quot;,&quot;port&quot;:443,&quot;status_name&quot;:&quot;&quot;,&quot;status_visible&quot;:true,&quot;timeout_secs&quot;:10,&quot;tls_skip_verify&quot;:false,&quot;tls_warn_days&quot;:14,&quot;url&quot;:&quot;https://shop.example.com&quot;}">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>storefront</h1>
-<p class="ui-lede">
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<div class="cn-page-line">
+<h1 class="cn-page-title">storefront</h1>
 <span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Up</span>
-</p>
 </div>
-<div class="flex flex-wrap gap-2">
+</div>
+<div class="cn-page-actions">
 <button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/uptime/1/run')">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
@@ -29,25 +30,40 @@
 <span>Delete</span>
 </button>
 </div>
+</div>
 </header>
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
-<dl class="ui-dest-facts">
-<dt>Address</dt>
-<dd class="ui-mono">https://shop.example.com</dd>
-<dt>Every</dt>
-<dd>60 s, gives up after 10 s</dd>
-<dt>Expects</dt>
-<dd>status 200, GET</dd>
-<dt>State</dt>
-<dd>
+<dl data-ui="key-value" class="cn-kv cn-kv-beside">
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Address</dt>
+<dd class="cn-kv-value">
+<span class="ui-mono">https://shop.example.com</span>
+</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Every</dt>
+<dd class="cn-kv-value">60 s, gives up after 10 s</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Expects</dt>
+<dd class="cn-kv-value">status 200, GET</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">State</dt>
+<dd class="cn-kv-value">
 <span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Up</span> since <time datetime="DATE" title="DATE">WHEN</time>
 </dd>
-<dt>Last run</dt>
-<dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Last run</dt>
+<dd class="cn-kv-value">
 <time datetime="DATE" title="DATE">WHEN</time>, 42 ms</dd>
-<dt>Added by</dt>
-<dd>a team member</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Added by</dt>
+<dd class="cn-kv-value">a team member</dd>
+</div>
 </dl>
 </div>
 </div>
@@ -287,34 +303,48 @@
 <main id="main" tabindex="-1" class="cn-shell-content">
 <div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{&quot;_delete_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;enabled&quot;:true,&quot;expected_status&quot;:200,&quot;host&quot;:&quot;&quot;,&quot;interval_secs&quot;:60,&quot;keyword&quot;:&quot;&quot;,&quot;kind&quot;:&quot;http&quot;,&quot;method&quot;:&quot;GET&quot;,&quot;name&quot;:&quot;storefront&quot;,&quot;port&quot;:443,&quot;status_name&quot;:&quot;&quot;,&quot;status_visible&quot;:true,&quot;timeout_secs&quot;:10,&quot;tls_skip_verify&quot;:false,&quot;tls_warn_days&quot;:14,&quot;url&quot;:&quot;https://shop.example.com&quot;}">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>storefront</h1>
-<p class="ui-lede">
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<div class="cn-page-line">
+<h1 class="cn-page-title">storefront</h1>
 <span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Up</span>
-</p>
 </div>
-<div class="flex flex-wrap gap-2">
+</div>
 </div>
 </header>
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
-<dl class="ui-dest-facts">
-<dt>Address</dt>
-<dd class="ui-mono">https://shop.example.com</dd>
-<dt>Every</dt>
-<dd>60 s, gives up after 10 s</dd>
-<dt>Expects</dt>
-<dd>status 200, GET</dd>
-<dt>State</dt>
-<dd>
+<dl data-ui="key-value" class="cn-kv cn-kv-beside">
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Address</dt>
+<dd class="cn-kv-value">
+<span class="ui-mono">https://shop.example.com</span>
+</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Every</dt>
+<dd class="cn-kv-value">60 s, gives up after 10 s</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Expects</dt>
+<dd class="cn-kv-value">status 200, GET</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">State</dt>
+<dd class="cn-kv-value">
 <span data-ui="badge" class="cn-badge cn-badge-success" data-status="running">Up</span> since <time datetime="DATE" title="DATE">WHEN</time>
 </dd>
-<dt>Last run</dt>
-<dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Last run</dt>
+<dd class="cn-kv-value">
 <time datetime="DATE" title="DATE">WHEN</time>, 42 ms</dd>
-<dt>Added by</dt>
-<dd>a team member</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Added by</dt>
+<dd class="cn-kv-value">a team member</dd>
+</div>
 </dl>
 </div>
 </div>
@@ -364,14 +394,16 @@
 <main id="main" tabindex="-1" class="cn-shell-content">
 <div class="ui-page">
 <div class="flex flex-col gap-6" data-signals="{&quot;_delete_error&quot;:&quot;&quot;,&quot;_error&quot;:&quot;&quot;,&quot;enabled&quot;:false,&quot;expected_status&quot;:200,&quot;host&quot;:&quot;mail.example.com&quot;,&quot;interval_secs&quot;:60,&quot;keyword&quot;:&quot;&quot;,&quot;kind&quot;:&quot;tcp&quot;,&quot;method&quot;:&quot;GET&quot;,&quot;name&quot;:&quot;smtp&quot;,&quot;port&quot;:25,&quot;status_name&quot;:&quot;&quot;,&quot;status_visible&quot;:false,&quot;timeout_secs&quot;:10,&quot;tls_skip_verify&quot;:false,&quot;tls_warn_days&quot;:14,&quot;url&quot;:&quot;&quot;}">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>smtp</h1>
-<p class="ui-lede">
-<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Down</span> <span data-ui="badge" class="cn-badge cn-badge-plain">Paused</span>
-</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<div class="cn-page-line">
+<h1 class="cn-page-title">smtp</h1>
+<span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Down</span>
+<span data-ui="badge" class="cn-badge cn-badge-plain">Paused</span>
 </div>
-<div class="flex flex-wrap gap-2">
+</div>
+<div class="cn-page-actions">
 <button data-ui="button" type="button" class="cn-button cn-button-secondary" data-on:click="@post('/teams/1/uptime/2/run')">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
@@ -392,26 +424,41 @@
 <span>Delete</span>
 </button>
 </div>
+</div>
 </header>
 <div data-ui="card" class="cn-card cn-card-flush">
 <div class="cn-card-body">
-<dl class="ui-dest-facts">
-<dt>Address</dt>
-<dd class="ui-mono">mail.example.com:25</dd>
-<dt>Every</dt>
-<dd>60 s, gives up after 10 s</dd>
-<dt>State</dt>
-<dd>
+<dl data-ui="key-value" class="cn-kv cn-kv-beside">
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Address</dt>
+<dd class="cn-kv-value">
+<span class="ui-mono">mail.example.com:25</span>
+</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Every</dt>
+<dd class="cn-kv-value">60 s, gives up after 10 s</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">State</dt>
+<dd class="cn-kv-value">
 <span data-ui="badge" class="cn-badge cn-badge-danger" data-status="failed">Down</span> since <time datetime="DATE" title="DATE">WHEN</time>
 </dd>
-<dt>Last run</dt>
-<dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Last run</dt>
+<dd class="cn-kv-value">
 <time datetime="DATE" title="DATE">WHEN</time>
 </dd>
-<dt>Last error</dt>
-<dd>connection refused</dd>
-<dt>Added by</dt>
-<dd>a team member</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Last error</dt>
+<dd class="cn-kv-value">connection refused</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Added by</dt>
+<dd class="cn-kv-value">a team member</dd>
+</div>
 </dl>
 </div>
 </div>

@@ -14,7 +14,9 @@ use chadcn::{Attributes, Id};
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::icon as glyphs;
+use chadcn_components::key_value::{KeyValue, Layout};
 use chadcn_components::menu::Item;
+use chadcn_components::page_head::PageHead;
 use maud::{Markup, Render, html};
 use serde_json::json;
 use time::OffsetDateTime;
@@ -218,15 +220,10 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 
 	let body = html! {
 		div class="ui-page-body" data-signals=(signals) "data-on:close__capture"=(on_close) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Keys" }
-					p class="ui-lede" {
-						"SSH keys podkit uses to reach servers and clone repositories."
-					}
-				}
-				@if can_create {
-					div class="ui-page-actions" {
+			(PageHead::new("Keys")
+				.description("SSH keys podkit uses to reach servers and clone repositories.")
+				.actions(html! {
+					@if can_create {
 						(Button::new("Add key")
 							.variant(Variant::Primary)
 							.icon(glyphs::PLUS)
@@ -235,8 +232,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 							.icon(glyph("key-round"))
 							.opens(dialogs::GENERATE))
 					}
-				}
-			}
+				}))
 			(list)
 			(Card::new()
 				.title("Looking for API tokens?")
@@ -266,12 +262,10 @@ fn made_panel(id: &str, key: &KeyView, lead: &str) -> Markup {
 	html! {
 		div id=(id) class="flex flex-col gap-3" {
 			p class="text-sm" { (lead) " " strong { (key.name) } "." }
-			dl class="ui-key-facts" {
-				dt { "Type" }
-				dd { (key.algorithm_label()) }
-				dt { "Fingerprint" }
-				dd class="ui-key-fp" { (key.fingerprint) }
-			}
+			(KeyValue::new()
+				.layout(Layout::Beside)
+				.row("Type", html! { (key.algorithm_label()) })
+				.row("Fingerprint", html! { span class="ui-key-fp" { (key.fingerprint) } }))
 			(copy_field(&format!("{id}-public"), "Public key", &key.public_key))
 		}
 	}

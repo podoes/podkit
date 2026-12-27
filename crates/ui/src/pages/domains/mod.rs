@@ -8,13 +8,14 @@ use chadcn_components::button::{Button, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::field::SelectField;
 use chadcn_components::icon as glyph;
+use chadcn_components::key_value::{KeyValue, Layout};
 use std::net::IpAddr;
 
 use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde::Deserialize;
 use time::OffsetDateTime;
 use tower_cookies::Cookies;
@@ -153,14 +154,13 @@ fn certificate(
 	}
 }
 
-fn facts(rows: &[(&str, Markup)]) -> Markup {
-	html! {
-		dl class="ui-domain-facts" {
-			@for (label, value) in rows {
-				div { dt { (label) } dd { (value) } }
-			}
-		}
-	}
+fn facts<const N: usize>(rows: [(&str, Markup); N]) -> Markup {
+	rows.into_iter()
+		.fold(
+			KeyValue::new().layout(Layout::Above),
+			|list, (label, value)| list.row(label, value),
+		)
+		.render()
 }
 
 /// The record to make at the DNS provider, or why there is none to make.
@@ -176,7 +176,7 @@ fn dns_record(domain: &Domain, server_host: &str) -> Markup {
 		Err(_) => "CNAME",
 	};
 	html! {
-		(facts(&[
+		(facts([
 			("Type", html! { code { (kind) } }),
 			("Name", html! { code { (domain.hostname) } }),
 			("Value", html! { code { (server_host) } }),
@@ -357,7 +357,7 @@ async fn page(
 				.body(html! { div class="ui-card-table" { (routes_table(ctx.team.id, &routes, domain.id)) } }))
 			div class="ui-grid-2" {
 				(Card::new().flush().title("Certificate").body(html! {
-						(facts(&[
+						(facts([
 							("Served over", html! { (cert.served) }),
 							("Challenge", html! { (cert.challenge) }),
 							("Issuer", html! { (cert.issuer) }),

@@ -22,7 +22,7 @@ async fn keys_page_lists_keys_without_secrets_and_refuses_forged_posts(db: PgPoo
 	assert_eq!(s, StatusCode::OK);
 	let (s, _, page) = get_html(&app, &format!("/teams/{team}/keys"), Some(&alice)).await;
 	assert_eq!(s, StatusCode::OK);
-	assert_contains(&page, "<h1>Keys</h1>");
+	assert_contains(&page, ">Keys</h1>");
 	assert_contains(&page, "laptop");
 	assert_contains(&page, "SHA256:");
 	assert_contains(&page, "ssh-ed25519 ");

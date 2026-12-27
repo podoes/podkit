@@ -14,6 +14,7 @@ use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::choice::Switch;
 use chadcn_components::field::Input;
+use chadcn_components::key_value::{KeyValue, Layout};
 use datastar::axum::ReadSignals;
 use maud::Render;
 use maud::{Markup, html};
@@ -93,31 +94,20 @@ fn expose_row(on: bool, disabled: bool, on_change: Option<&str>) -> Markup {
 /// The node's address, its tags and how it is doing.
 fn exposure_facts(exposure: &Exposure, tags: &[String]) -> Markup {
 	html! {
-		dl class="ui-fact-cols" {
-			div {
-				dt { "Tailnet name" }
-				dd {
-					@if let Some(url) = exposure.url() {
-						a href=(url) class="inline-flex min-w-0 items-center gap-1 hover:underline" target="_blank" rel="noopener noreferrer" {
-							span class="break-all" { (url) }
-							(icon("external-link"))
-						}
-					} @else {
-						"Node " code class="font-mono" { (exposure.hostname) }
+		(KeyValue::new()
+			.layout(Layout::Above)
+			.row("Tailnet name", html! {
+				@if let Some(url) = exposure.url() {
+					a href=(url) class="inline-flex min-w-0 items-center gap-1 hover:underline" target="_blank" rel="noopener noreferrer" {
+						span class="break-all" { (url) }
+						(icon("external-link"))
 					}
+				} @else {
+					"Node " code class="font-mono" { (exposure.hostname) }
 				}
-			}
-			@if !tags.is_empty() {
-				div {
-					dt { "Tags" }
-					dd { code class="font-mono break-all" { (tags.join(", ")) } }
-				}
-			}
-			div {
-				dt { "State" }
-				dd { (status_badge(exposure.status)) }
-			}
-		}
+			})
+			.maybe_row("Tags", (!tags.is_empty()).then(|| html! { code class="font-mono" { (tags.join(", ")) } }))
+			.row("State", status_badge(exposure.status)))
 	}
 }
 
