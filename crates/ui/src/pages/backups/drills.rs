@@ -17,7 +17,7 @@ use axum::routing::{get, post};
 use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
-use chadcn_components::field::SelectField;
+use chadcn_components::schedule_field::ScheduleField;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -38,14 +38,6 @@ use podkit_core::ids::{DatabaseId, ProjectId, TeamId};
 use podkit_core::state::AppState;
 
 const DB: &str = "/teams/{team_id}/projects/{project_id}/databases/{database_id}";
-
-/// The schedules the form offers; a custom cron set through the API is shown as is.
-const PRESETS: [(&str, &str); 4] = [
-	("", "Off"),
-	("0 4 * * 0", "Weekly, Sunday 04:00"),
-	("0 4 * * *", "Daily at 04:00"),
-	("0 4 1 * *", "Monthly, on the 1st at 04:00"),
-];
 
 pub fn router() -> Router<AppState> {
 	let at = |path: &str| format!("{DB}{path}");
@@ -208,10 +200,8 @@ fn next_run(settings: &Settings) -> Markup {
 	}
 }
 
-/// The schedule: a choice of presets, saved on its own route.
+/// The schedule, saved on its own route.
 fn schedule_card(ctx: &TeamCtx, base: &str, settings: &Settings) -> Markup {
-	let current = settings.schedule.as_deref().unwrap_or("");
-	let custom = !PRESETS.iter().any(|(cron, _)| *cron == current);
 	if !ctx.perms.can(Action::Update, Resource::Database) {
 		let body = html! {
 			div class="flex flex-col gap-4" {
@@ -224,17 +214,12 @@ fn schedule_card(ctx: &TeamCtx, base: &str, settings: &Settings) -> Markup {
 		return Card::new().title("Drill schedule").body(body).render();
 	}
 	let save = act::submit(&format!("{base}/schedule"));
-	let custom_name = format!("Custom: {current}");
-	let mut schedule = PRESETS.iter().fold(
-		SelectField::new(Label("Run a drill"), "drill_schedule"),
-		|select, (cron, name)| select.option(cron, name),
-	);
-	if custom {
-		schedule = schedule.option(current, &custom_name);
-	}
 	let form = html! {
 		form id="drill-schedule" class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
-			(schedule.selected(current).flag("data-bind:drill_schedule"))
+			(ScheduleField::new(Label("Run a drill"), "drill_schedule")
+				.value(settings.schedule.as_deref().unwrap_or_default())
+				.zone("UTC")
+				.flag("data-bind:drill_schedule"))
 			(next_run(settings))
 			(Button::new("Save drill schedule")
 				.variant(Variant::Primary)
@@ -362,14 +347,6 @@ mod tests {
 			(-5, "0 ms"),
 		] {
 			assert_eq!(human_duration(ms), text, "{ms}");
-		}
-	}
-
-	#[test]
-	fn presets_start_with_off() {
-		assert_eq!(PRESETS[0], ("", "Off"));
-		for (cron, _) in &PRESETS[1..] {
-			assert!(podkit_core::backups::parse_schedule(cron).is_ok(), "{cron}");
 		}
 	}
 }

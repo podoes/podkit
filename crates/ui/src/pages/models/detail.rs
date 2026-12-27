@@ -17,6 +17,7 @@ use chadcn_components::card::Card;
 use chadcn_components::choice::Checkbox;
 use chadcn_components::field::SelectField;
 use chadcn_components::icon as chad;
+use chadcn_components::list_item::{List, ListItem};
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -386,19 +387,15 @@ fn links_card(ctx: &TeamCtx, model: &Model, links: &ModelLinks) -> Markup {
 			@if links.linked.is_empty() {
 				p class="text-sm text-muted-foreground" { "No application uses this model yet." }
 			} @else {
-				ul class="flex flex-col" {
-					@for app in &links.linked {
-						li class="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 text-sm first:border-t-0 first:pt-0" {
-							span class="flex items-center gap-2 font-medium" {
-								(app.name)
-								@if app.is_default { (badge(Tone::Neutral, "default")) }
-							}
+				(links.linked.iter().fold(List::new(Label("Linked applications")), |list, app| {
+					list.item(ListItem::new(&app.name)
+						.status(html! { @if app.is_default { (badge(Tone::Neutral, "default")) } })
+						.actions(html! {
 							@if can_link {
 								(Button::new("Unlink").size(Size::Small).attr("data-on:click", unlink(app.application_id)))
 							}
-						}
-					}
-				}
+						}))
+				}))
 			}
 			@if can_link && !links.linkable.is_empty() {
 				form class="flex flex-col gap-3 border-t border-border pt-5" method="post" "data-on:submit"=(post) {

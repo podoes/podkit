@@ -12,6 +12,7 @@ use chadcn_components::choice::Checkbox;
 use chadcn_components::dialog::Dialog;
 use chadcn_components::field::{Input, SelectField};
 use chadcn_components::icon;
+use chadcn_components::list_item::{List, ListItem};
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -96,18 +97,17 @@ fn manage(team: TeamId, v: &View, teams: &[(TeamId, String)]) -> Markup {
 					format!("{at}/set/{}", if shared { "no-relabel" } else { "relabel" }),
 				))
 			}
-			ul class="flex flex-col gap-2" aria-label="Teams that may use it" {
-				@for (id, name) in teams {
-					@let granted = v.teams.iter().any(|t| t.id == *id);
-					li class="flex items-center justify-between gap-3" {
-						span class="break-all" { (name) @if granted { " " (badge(Tone::Neutral, "Granted")) } }
+			(teams.iter().fold(List::new(Label("Teams that may use it")), |list, (id, name)| {
+				let granted = v.teams.iter().any(|t| t.id == *id);
+				list.item(ListItem::new(name)
+					.status(html! { @if granted { (badge(Tone::Neutral, "Granted")) } })
+					.actions(html! {
 						(Button::new(if granted { "Revoke" } else { "Grant" })
 							.size(Size::Small)
 							.trailing(html! { span class="sr-only" { " " (name) } })
 							.attr("data-on:click", post_to(&format!("{at}/{}/{id}", if granted { "revoke" } else { "grant" }))))
-					}
-				}
-			}
+					}))
+			}))
 			(form_error())
 		}
 	};

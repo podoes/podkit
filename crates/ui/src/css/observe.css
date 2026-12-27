@@ -14,5 +14,9 @@
 
 /* A table that reaches the card's edges: the card's body takes no padding around it. */
 .cn-card-flush > .cn-card-body:has(> .ui-card-table, > .ui-card-list, > .cn-list) { padding: 0; }
-/* The rows of a list line up with the card's title. */
-.cn-card .cn-list-item { padding-inline: var(--card-pad); }
+/* The rows of a list line up with the card's title: they reach the edges of a card that is all
+   list, and stay inside what is around them everywhere else. */
+.cn-list-item { padding-inline: 0; }
+.cn-list-item:has(> .cn-list-text > a:hover) { background: none; }
+:is(.ui-card-bleed .cn-list, .cn-card-flush > .cn-card-body > .cn-list, .cn-card-flush #shared-list > .cn-list) > .cn-list-item { padding-inline: var(--card-pad); }
+:is(.ui-card-bleed .cn-list, .cn-card-flush > .cn-card-body > .cn-list, .cn-card-flush #shared-list > .cn-list) > .cn-list-item:has(> .cn-list-text > a:hover) { background: var(--accent); }

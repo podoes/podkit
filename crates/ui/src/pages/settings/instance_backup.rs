@@ -15,6 +15,7 @@ use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::field::{Input, SelectField};
+use chadcn_components::schedule_field::ScheduleField;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -131,15 +132,15 @@ fn settings_card(ctx: &TeamCtx, page: &Page) -> Markup {
 								(monospaced("Postgres user", "cp_user").flag("data-bind:cp_user"))
 								(monospaced("Database", "cp_database").flag("data-bind:cp_database"))
 							}
-							div class="grid grid-cols-2 gap-4" {
-								(monospaced("Schedule (cron, UTC)", "cp_schedule")
-									.placeholder("0 3 * * *")
-									.flag("data-bind:cp_schedule"))
-								(Input::new(Label("Backups to keep"), "cp_keep")
-									.placeholder("7")
-									.attr("inputmode", "numeric")
-									.flag("data-bind:cp_keep"))
-							}
+							(ScheduleField::new(Label("Schedule"), "cp_schedule")
+								.value(page.settings.as_ref().map_or("0 3 * * *", |s| s.schedule.as_str()))
+								.zone("UTC")
+								.required()
+								.flag("data-bind:cp_schedule"))
+							(Input::new(Label("Backups to keep"), "cp_keep")
+								.placeholder("7")
+								.attr("inputmode", "numeric")
+								.flag("data-bind:cp_keep"))
 							@if let Some(next) = page.settings.as_ref().and_then(|s| s.next_run_at) {
 								p class="cn-help" { "Next run: " (fmt::utc(next)) "." }
 							}

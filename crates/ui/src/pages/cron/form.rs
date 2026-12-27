@@ -18,6 +18,7 @@ use chadcn_components::button::{Button, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::choice::{Checkbox, RadioCards};
 use chadcn_components::field::{Input, SelectField, TextArea};
+use chadcn_components::schedule_field::ScheduleField;
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -216,14 +217,6 @@ pub(super) fn upcoming(schedule_text: &str, timezone: &str) -> Result<Vec<Offset
 	)
 }
 
-/// A preset for the cron field: sets it and asks for the preview.
-fn preset(label: &str, cron: &str, preview: &act::Js) -> Markup {
-	let click = act::set("schedule", cron).then(preview);
-	html! {
-		button type="button" class="ui-chip" "data-on:click"=(click) { (label) }
-	}
-}
-
 /// What the form needs to list: the environment's applications and the team's servers.
 pub(super) struct Choices {
 	pub apps: Vec<ApplicationView>,
@@ -255,6 +248,7 @@ pub(super) struct Layout<'a> {
 	pub locked_app: bool,
 	pub choices: &'a Choices,
 	pub runs: &'a Result<Vec<OffsetDateTime>, String>,
+	pub schedule: &'a str,
 	pub timezone: &'a str,
 	pub editing: bool,
 }
@@ -272,6 +266,7 @@ pub(super) fn fields(layout: &Layout<'_>) -> Markup {
 		locked_app,
 		choices,
 		runs,
+		schedule,
 		timezone,
 		editing,
 	} = *layout;
@@ -360,30 +355,21 @@ pub(super) fn fields(layout: &Layout<'_>) -> Markup {
 			.attr("autocapitalize", "none")
 			.attr("placeholder", if exec { "php artisan schedule:run" } else { "date" })
 			.flag("data-bind:command"))
-		div class="ui-pair" {
-			(typed("Schedule (cron, five fields)", "schedule")
-				.required()
-				.placeholder("*/5 * * * *")
-				.class("font-mono")
-				.flag("data-bind:schedule")
-				.attr("data-on:input__debounce.400ms", &preview_call))
-			(typed("Time zone", "timezone")
-				.required()
-				.placeholder("UTC")
-				.attr("list", "cron-zones")
-				.flag("data-bind:timezone")
-				.attr("data-on:input__debounce.400ms", &preview_call))
-			datalist id="cron-zones" {
-				@for zone in ZONES { option value=(zone) {} }
-			}
-		}
-		(hint(runs, timezone))
-		div class="ui-chips" role="group" aria-label="Schedule presets" {
-			(preset("Every minute", "* * * * *", &preview_call))
-			(preset("Every 5 minutes", "*/5 * * * *", &preview_call))
-			(preset("Hourly", "0 * * * *", &preview_call))
-			(preset("Daily at 03:00", "0 3 * * *", &preview_call))
-			(preset("Weekly, Sunday 03:00", "0 3 * * 0", &preview_call))
+		(ScheduleField::new(Label("Schedule"), "schedule")
+			.id("cron-schedule")
+			.value(schedule)
+			.required()
+			.preview(hint(runs, timezone))
+			.flag("data-bind:schedule")
+			.attr("data-on:input__debounce.400ms", &preview_call))
+		(typed("Time zone", "timezone")
+			.required()
+			.placeholder("UTC")
+			.attr("list", "cron-zones")
+			.flag("data-bind:timezone")
+			.attr("data-on:input__debounce.400ms", &preview_call))
+		datalist id="cron-zones" {
+			@for zone in ZONES { option value=(zone) {} }
 		}
 		(concurrency)
 		div class="ui-pair" {
@@ -408,7 +394,6 @@ fn input<'a>(label: &'a str, name: &'static str) -> Input<'a> {
 	Input::new(Label(label), name).id(match name {
 		"name" => "cron-name",
 		"image" => "cron-image",
-		"schedule" => "cron-schedule",
 		"timezone" => "cron-timezone",
 		other => other,
 	})
@@ -529,7 +514,7 @@ async fn new_page(
 					.title("Task")
 					.description("Everything can be changed later except what it runs in.")
 					.body(html! {
-						(fields(&Layout { ctx: &ctx, project: project.id, kind, locked_app: locked, choices: &choices, runs: &runs, timezone: "UTC", editing: false }))
+						(fields(&Layout { ctx: &ctx, project: project.id, kind, locked_app: locked, choices: &choices, runs: &runs, schedule: "*/5 * * * *", timezone: "UTC", editing: false }))
 						(form_error())
 					})
 					.footer(html! {

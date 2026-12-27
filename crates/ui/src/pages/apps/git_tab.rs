@@ -22,6 +22,7 @@ use chadcn_components::card::Card;
 use chadcn_components::choice::Segmented;
 use chadcn_components::disclosure::Disclosure;
 use chadcn_components::field::{Input, InputKind, SelectField, TextArea};
+use chadcn_components::list_item::{List, ListItem};
 use datastar::axum::ReadSignals;
 use maud::Render;
 use maud::{Markup, html};
@@ -403,6 +404,7 @@ pub(super) fn freeze_card(
 	can_edit: bool,
 ) -> Markup {
 	let now = OffsetDateTime::now_utc();
+	let when: Vec<String> = freezes.iter().map(freeze_text).collect();
 	html! {
 		div id="autodeploy-freezes" {
 			(titled("Freeze windows", Some("A push or an image auto-update during a freeze waits and deploys when the freeze ends, unless someone with deploy rights sends it sooner."), html! {
@@ -413,24 +415,20 @@ pub(super) fn freeze_card(
 						@if freezes.is_empty() {
 							p class="text-sm text-muted-foreground" { "No freezes. Deploys from pushes and auto-update start at once." }
 						} @else {
-							ul class="m-0 flex list-none flex-col gap-2 p-0" {
-								@for f in freezes {
-									li class="flex flex-wrap items-center justify-between gap-3 text-sm" {
-										span class="flex min-w-0 flex-col gap-1" {
-											span class="font-medium break-words" { (freeze_text(f)) }
-											@if !f.note.is_empty() { span class="text-muted-foreground break-words" { (f.note) } }
+							(freezes.iter().zip(&when).fold(List::new(Label("Freezes")), |list, (f, when)| {
+								list.item(ListItem::new(when)
+									.detail(&f.note)
+									.status(html! {
+										@if f.window().is_some_and(|w| w.open_at(now)) { (badge(Tone::Warning, "Open now")) }
+									})
+									.actions(html! {
+										@if can_edit {
+											(Button::new("Remove")
+												.size(Size::Small)
+												.attr("data-on:click", format!("@post({})", js_string(&format!("{base}/freezes/{}/remove", f.id)))))
 										}
-										span class="flex items-center gap-3" {
-											@if f.window().is_some_and(|w| w.open_at(now)) { (badge(Tone::Warning, "Open now")) }
-											@if can_edit {
-												(Button::new("Remove")
-													.size(Size::Small)
-													.attr("data-on:click", format!("@post({})", js_string(&format!("{base}/freezes/{}/remove", f.id)))))
-											}
-										}
-									}
-								}
-							}
+									}))
+							}))
 						}
 						@if can_edit { (freeze_form(base)) }
 					}

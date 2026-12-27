@@ -13,8 +13,9 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use chadcn::{Attributes, Id};
+use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::list_item::{List, ListItem};
 use maud::{Markup, html};
 
 use super::app_url;
@@ -153,11 +154,9 @@ fn body_markup(ctx: &TeamCtx, plan: &Plan) -> Markup {
 							"This project has only one environment. Add another to the project to promote between them."
 						}
 					} @else {
-						ul class="flex flex-col gap-2" aria-label="Environments to promote to" {
-							@for d in &plan.destinations {
-								(destination_row(&base, plan, d, source.id))
-							}
-						}
+						(plan.destinations.iter().fold(List::new(Label("Environments to promote to")), |list, d| {
+							list.item(destination_row(&base, plan, d, source.id))
+						}))
 					}
 				}
 			}
@@ -165,7 +164,12 @@ fn body_markup(ctx: &TeamCtx, plan: &Plan) -> Markup {
 	}
 }
 
-fn destination_row(base: &str, plan: &Plan, d: &Destination, source: DeploymentId) -> Markup {
+fn destination_row<'a>(
+	base: &str,
+	plan: &Plan,
+	d: &'a Destination,
+	source: DeploymentId,
+) -> ListItem<'a> {
 	let post = format!(
 		"@post({})",
 		js_string(&format!(
@@ -173,14 +177,11 @@ fn destination_row(base: &str, plan: &Plan, d: &Destination, source: DeploymentI
 			d.environment.id
 		))
 	);
-	html! {
-		li class="flex flex-wrap items-center justify-between gap-3 rounded-[length:var(--r-md)] border border-border px-4 py-3" {
-			div class="flex min-w-0 flex-col gap-0.5" {
-				span class="text-sm font-medium" { (d.environment.name) }
-				span class={ "text-xs " @if d.matched.is_ok() { "text-muted-foreground" } @else { "text-destructive" } } {
-					(destination_note(plan, d))
-				}
-			}
+	ListItem::new(&d.environment.name)
+		.detail(html! {
+			span class=[d.matched.is_err().then_some("text-destructive")] { (destination_note(plan, d)) }
+		})
+		.actions(html! {
 			@if d.matched.is_ok() {
 				(Button::new(&format!("Promote to {}", d.environment.name))
 					.variant(Variant::Primary)
@@ -190,8 +191,7 @@ fn destination_row(base: &str, plan: &Plan, d: &Destination, source: DeploymentI
 					.flag("data-indicator:_acting")
 					.attr("data-attr:disabled", "$_acting"))
 			}
-		}
-	}
+		})
 }
 
 /// The dialog's body, asked for each time it opens, so it shows what runs now.

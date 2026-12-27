@@ -24,6 +24,7 @@ use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::field::{Input, SelectField};
 use chadcn_components::menu::{Item, Menu};
+use chadcn_components::schedule_field::ScheduleField;
 use datastar::axum::ReadSignals;
 use maud::Render;
 use maud::{Markup, html};
@@ -371,14 +372,6 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 
 // --- the dialogs --------------------------------------------------------------------------
 
-fn preset(label: &str, cron: &str, preview: &act::Js) -> Markup {
-	let click = act::set("vb_schedule", cron).then(preview);
-	Button::new(label)
-		.size(Size::Small)
-		.attr("data-on:click", click)
-		.render()
-}
-
 fn settings_dialog(
 	team: TeamId,
 	destinations: &[(BackupTargetId, String)],
@@ -409,19 +402,11 @@ fn settings_dialog(
 			(closer("_vb_close", "vb-settings-dialog"))
 			form id="vb-settings-form" class="flex flex-col gap-4" method="post" "data-on:submit"=(save) {
 				(destination.flag("autofocus").flag("data-bind:vb_target"))
-				(Input::new(Label("Schedule (cron, UTC)"), "vb_schedule")
-					.autocomplete("off")
-					.placeholder("0 3 * * *")
-					.class("font-mono")
-					.attr("spellcheck", "false")
+				(ScheduleField::new(Label("Schedule"), "vb_schedule")
+					.zone("UTC")
+					.preview(schedule_hint(None))
 					.flag("data-bind:vb_schedule")
 					.attr("data-on:input__debounce.400ms", &preview))
-				(schedule_hint(None))
-				div class="ui-chips" role="group" aria-label="Schedule presets" {
-					(preset("Every hour", "0 * * * *", &preview))
-					(preset("Daily at 03:00", "0 3 * * *", &preview))
-					(preset("Weekly, Sunday 03:00", "0 3 * * 0", &preview))
-				}
 				(Input::new(Label("Backups to keep"), "vb_keep")
 					.autocomplete("off")
 					.placeholder("7")

@@ -5,9 +5,10 @@ use axum::Router;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use chadcn::Attributes;
+use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, Size};
 use chadcn_components::card::Card;
+use chadcn_components::list_item::{List, ListItem};
 use maud::{Markup, Render, html};
 use serde::Deserialize;
 
@@ -97,21 +98,16 @@ fn tool_list(tools: &Tools) -> Markup {
 			@if tools.tools.is_empty() {
 				p class="text-sm text-muted-foreground" { "The server lists no tools." }
 			} @else {
-				ul class="flex flex-col" aria-label="Tools" {
-					@for tool in &tools.tools {
-						li class="flex flex-col gap-1 border-t border-border py-3 first:border-t-0 first:pt-0" {
-							span class="font-mono text-sm font-semibold" { (tool.name) }
-							@if let Some(description) = &tool.description {
-								span class="text-sm text-muted-foreground" { (description) }
-							}
-							@if !tool.params.is_empty() {
-								span class="flex flex-wrap gap-1" aria-label="Arguments" {
-									@for param in &tool.params { (badge(Tone::Neutral, param)) }
-								}
+				(tools.tools.iter().fold(List::new(Label("Tools")), |list, tool| {
+					list.item(ListItem::new(&tool.name).mono().detail(html! {
+						@if let Some(description) = &tool.description { (description) }
+						@if !tool.params.is_empty() {
+							div class="mt-1 flex flex-wrap gap-1" role="group" aria-label="Arguments" {
+								@for param in &tool.params { (badge(Tone::Neutral, param)) }
 							}
 						}
-					}
-				}
+					}))
+				}))
 			}
 		}
 	}
@@ -154,20 +150,25 @@ fn links_card(ctx: &TeamCtx, detail: &Detail, project: ProjectId, linked: &[Link
 			mcp_url(ctx.team.id, project, detail.app.id)
 		))
 	};
+	let hrefs: Vec<String> = linked
+		.iter()
+		.map(|app| app_url(ctx.team.id, app.project_id, app.application_id))
+		.collect();
+	let links = linked.iter().zip(&hrefs).fold(
+		List::new(Label("Linked applications")),
+		|list, (app, href)| {
+			list.item(ListItem::new(&app.name).href(href).actions(html! {
+				@if can_unlink {
+					(Button::new("Unlink").size(Size::Small).attr("data-on:click", unlink(app.application_id)))
+				}
+			}))
+		},
+	);
 	let body = html! {
 		@if linked.is_empty() {
 			p class="text-sm text-muted-foreground" { "No application uses this server yet." }
 		} @else {
-			ul class="flex flex-col" aria-label="Linked applications" {
-				@for app in linked {
-					li class="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3 text-sm first:border-t-0 first:pt-0" {
-						a class="font-medium hover:underline" href=(app_url(ctx.team.id, app.project_id, app.application_id)) { (app.name) }
-						@if can_unlink {
-							(Button::new("Unlink").size(Size::Small).attr("data-on:click", unlink(app.application_id)))
-						}
-					}
-				}
-			}
+			(links)
 		}
 	};
 	html! {

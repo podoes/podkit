@@ -6,11 +6,12 @@ use axum::extract::{DefaultBodyLimit, Multipart, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use chadcn::{Attributes, Id, Label};
-use chadcn_components::button::{Button, Variant};
+use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::choice::Checkbox;
 use chadcn_components::field::{Input, InputKind, SelectField};
 use chadcn_components::icon;
+use chadcn_components::list_item::{List, ListItem};
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -322,28 +323,31 @@ async fn save_data_view(
 /// The integrations whose keys live on pages of their own.
 fn integrations_card(ctx: &TeamCtx) -> Markup {
 	let base = format!("/teams/{}", ctx.team.id);
-	let row = |title: &str, text: &str, href: String| {
-		html! {
-			li class="ui-sec-item" {
-				div class="ui-sec-main" { b { (title) } small class="cn-help" { (text) } }
-				div class="ui-actions" {
-					(Button::link("Manage", &href)
-						.trailing(html! { span class="ui-visually-hidden" { " " (title) } }))
-				}
-			}
-		}
+	let row = |title: &'static str, text: &'static str, path: &str| {
+		ListItem::new(title).detail(text).actions(
+			Button::link("Manage", &format!("{base}{path}"))
+				.size(Size::Small)
+				.trailing(html! { span class="ui-visually-hidden" { " " (title) } })
+				.render(),
+		)
 	};
+	let mut list = List::new(Label("Integrations")).item(row(
+		"Tailscale auth key",
+		"Puts applications on your tailnet.",
+		"/settings/tailscale",
+	));
+	if ctx.perms.can(Action::Read, Resource::Model) {
+		list = list.item(row(
+			"Hugging Face token",
+			"For gated models and higher download limits.",
+			"/models/settings",
+		));
+	}
 	Card::new()
 		.title("Integrations")
 		.description("Keys podkit uses on your behalf.")
-		.body(html! {
-			ul class="ui-sec-list" aria-label="Integrations" {
-				(row("Tailscale auth key", "Puts applications on your tailnet.", format!("{base}/settings/tailscale")))
-				@if ctx.perms.can(Action::Read, Resource::Model) {
-					(row("Hugging Face token", "For gated models and higher download limits.", format!("{base}/models/settings")))
-				}
-			}
-		})
+		.flush()
+		.body(list.render())
 		.render()
 }
 

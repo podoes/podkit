@@ -114,9 +114,12 @@
 </div>
 </div>
 <div class="cn-card-body">
-<ul class="ui-card-rows" aria-label="Basic auth users">
-<li class="ui-card-row">
-<span class="font-mono text-sm break-all">qa</span>
+<ul data-ui="list" aria-label="Basic auth users" class="cn-list">
+<li class="cn-list-item">
+<div class="cn-list-text">
+<span class="cn-list-title cn-list-mono">qa</span>
+</div>
+<div class="cn-list-actions">
 <button data-ui="icon-button" type="button" aria-label="Remove qa" class="cn-button cn-button-square cn-button-ghost" data-on:click="@post('/teams/1/projects/1/apps/1/access/users/qa/delete')">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="M10 11v6"/>
@@ -126,6 +129,7 @@
 <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
 </svg>
 </button>
+</div>
 </li>
 </ul>
 <form class="ui-card-form flex flex-col gap-4" method="post" data-on:submit="evt.preventDefault(); @post('/teams/1/projects/1/apps/1/access/users')" aria-labelledby="access-user-title">
@@ -495,9 +499,11 @@
 </div>
 </div>
 <div class="cn-card-body">
-<ul class="ui-card-rows" aria-label="Basic auth users">
-<li class="ui-card-row">
-<span class="font-mono text-sm break-all">qa</span>
+<ul data-ui="list" aria-label="Basic auth users" class="cn-list">
+<li class="cn-list-item">
+<div class="cn-list-text">
+<span class="cn-list-title cn-list-mono">qa</span>
+</div>
 </li>
 </ul>
 </div>

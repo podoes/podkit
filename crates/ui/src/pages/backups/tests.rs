@@ -689,10 +689,10 @@ async fn the_settings_target_select_links_to_adding_one(db: PgPool) {
 	let (_, page) = f.get(&f.base()).await;
 	assert_contains(&page, "Add an S3 destination");
 	assert_contains(&page, &format!("href=\"{}\"", f.targets()));
-	// The destination, the cron field with its preview, and the retention are all here.
+	// The destination, the schedule with its preview, and the retention are all here.
 	for text in [
 		"Destination",
-		"Schedule (cron, UTC)",
+		"name=\"backup_schedule\"",
 		"Backups to keep",
 		"schedule-hint",
 		"offsite",

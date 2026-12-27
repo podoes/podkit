@@ -38,6 +38,7 @@ const SCRIPTS: &[&str] = &[
 	"permission_grid",
 	"popover",
 	"save_bar",
+	"schedule_field",
 	"sidebar",
 	"tabs",
 	"toast",

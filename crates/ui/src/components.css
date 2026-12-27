@@ -2068,9 +2068,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-card-list { display: grid; }
 .ui-card-slot { padding-inline: var(--card-pad); }
 .ui-card-slot:has(> [role="alert"]:not([style*="display: none"])) { padding-block: var(--s-3); }
-.ui-card-rows { margin: 0; padding: 0; list-style: none; }
-.ui-card-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--card-pad); border-top: var(--bw) solid var(--border); }
-.ui-card-rows > .ui-card-row:first-child { border-top: 0; }
 /* An empty state inside a card is the card's own content: flush, no second box, text on the header's edge. */
 .cn-card .cn-empty { border: 0; border-radius: 0; padding: var(--s-7) var(--card-pad); }
 
@@ -2262,7 +2259,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-shared-affected { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: 0; padding: 0; list-style: none; }
 .ui-shared-affected > li { min-inline-size: 0; overflow-wrap: anywhere; }
 /* An application's inherited variables: source and override state sit after the name and wrap below it when narrow. */
-.ui-inherited-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s-2); }
 
 /* == environment clone == */
 /* The dialog's preview and the clone page's steps: a mark, then the name with what it does under it. */
@@ -2457,11 +2453,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-auth-alt { display: grid; gap: var(--s-3); font-size: var(--fs-sm); }
 .ui-auth-alt > summary { cursor: pointer; color: var(--primary-text); text-underline-offset: 3px; }
 .ui-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
-.ui-sec-list { display: grid; margin: 0 0 var(--s-5); padding: 0; list-style: none; }
-.ui-sec-item { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding-block: var(--s-3); border-block-end: var(--bw) solid var(--border); }
-.ui-sec-item:first-child { border-block-start: var(--bw) solid var(--border); }
-.ui-sec-main { display: grid; gap: var(--s-1); min-width: 0; overflow-wrap: anywhere; }
-.ui-sec-main small { font-size: var(--fs-xs); color: var(--muted-foreground); }
 .ui-totp-setup { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-5); margin-block: var(--s-3) var(--s-4); }
 /* A QR code is dark on light in both themes, or a phone cannot read it. */
 .ui-qr { flex: none; width: 12.5rem; height: 12.5rem; border-radius: var(--r-md); background-color: #fff; fill: #000; }
@@ -2539,10 +2530,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
    and its own: its text sat 16 px right of the card's heading. Alone in a body it already sits on the inset. */
 /* A list that is the card's own child (the identity providers) sits on the card inset, under the heading's rule, with
    no second rule of its own. */
-.cn-card > .ui-sec-list { margin: 0; }
-.cn-card > .ui-sec-list > .ui-sec-item { padding-inline: var(--card-pad); }
-.cn-card > .ui-sec-list > .ui-sec-item:first-child { border-block-start: 0; }
-.cn-card > .ui-sec-list > .ui-sec-item:last-child { border-block-end: 0; }
 /* The passkey form: the name field and its button were touching. */
 [data-passkey-register-form] { display: grid; gap: var(--s-4); }
 /* A lone button in a card body is as wide as its content, not the card (Account, Sessions). */

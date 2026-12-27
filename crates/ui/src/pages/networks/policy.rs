@@ -5,7 +5,9 @@
 //! is how it can be reached from outside the server. Nothing here reads the database:
 //! `access_rules::policy` hands over a [`Policy`].
 
+use chadcn::Label;
 use chadcn_components::card::Card;
+use chadcn_components::list_item::{List, ListItem};
 use maud::{Markup, Render, html};
 
 use crate::components::{BannerKind, Tone, badge, banner};
@@ -66,22 +68,32 @@ fn network_card(team: TeamId, n: &NetworkPolicy) -> Markup {
 	} else {
 		format!("These {count} resources reach each other by name.")
 	};
-	Card::new().flush()
+	let hrefs: Vec<String> = n
+		.members
+		.iter()
+		.map(|m| {
+			let kind = m.member.kind().unwrap_or(ResourceKind::Application);
+			resource_url(team, kind, m.member.project_id, m.member.resource_id)
+		})
+		.collect();
+	let label = format!("Resources on {}", n.network.name);
+	let members = n
+		.members
+		.iter()
+		.zip(&hrefs)
+		.fold(List::new(Label(&label)), |list, (m, href)| {
+			list.item(
+				ListItem::new(&m.member.name)
+					.href(href)
+					.detail(&m.member.resource_kind)
+					.status(exposure_badge(m.exposure)),
+			)
+		});
+	Card::new()
+		.flush()
 		.title(&n.network.name)
 		.description(&text)
-		.body(html! {
-			ul class="m-0 flex list-none flex-col gap-2 p-0" aria-label={ "Resources on " (n.network.name) } {
-				@for m in &n.members {
-					li class="flex flex-wrap items-center justify-between gap-2 text-sm" {
-						span class="flex min-w-0 items-center gap-2" {
-							a class="font-medium hover:underline" href=(resource_url(team, m.member.kind().unwrap_or(ResourceKind::Application), m.member.project_id, m.member.resource_id)) { (m.member.name) }
-							span class="text-muted-foreground" { (m.member.resource_kind) }
-						}
-						(exposure_badge(m.exposure))
-					}
-				}
-			}
-		})
+		.body(members.render())
 		.render()
 }
 
