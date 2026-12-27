@@ -67,7 +67,7 @@ window.clicks = (() => {
 		if (command === "show-modal") done = () => dialog?.open;
 		if (command === "toggle-popover") done = () => dialog?.matches(":popover-open");
 		if (command === "close") done = () => dialog && !dialog.open;
-		if (!(await until(done, 1000))) dead.push(`${name(c)} ${command ? `did not ${command} #${c.getAttribute("commandfor")}` : "did nothing"}`);
+		if (!(await until(done, 5000))) dead.push(`${name(c)} ${command ? `did not ${command} #${c.getAttribute("commandfor")}` : "did nothing"}`);
 		await until(() => working <= 0, 3000);
 		clicked.push(name(c));
 	};

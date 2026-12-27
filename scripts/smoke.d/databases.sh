@@ -28,7 +28,7 @@ section_databases() {
 	expect_page "$base/$db" "Reveal password and URLs"
 	! grep -qF -- "$password" "$BODY" || fail "GET $base/$db after a reveal: the password is in the page"
 	expect_page "$base/$db/logs" "Container log"
-	expect_page "$base/$db/backups" "Schedule (cron, UTC)"
+	expect_page "$base/$db/backups" "name=\"backup_schedule\""
 	expect_page "$base/$db/advanced" "Danger zone"
 	expect_page "/teams/$TEAM/projects/$project" "$name"
 
