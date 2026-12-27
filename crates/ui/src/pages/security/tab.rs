@@ -12,6 +12,7 @@ use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::dialog::Dialog;
 use chadcn_components::field::{Input, SelectField};
+use chadcn_components::key_value::{KeyValue, Layout};
 use maud::{Markup, Render, html};
 use serde::Deserialize;
 
@@ -313,18 +314,17 @@ fn scan_card(
 							span class="ui-lede" { (view.counts.summary()) }
 						}
 					}
-					dl class="ui-facts ui-facts-row ui-scan-facts" aria-label="Scan details" {
-						(fact("Image", &html! { code class="break-all" { (scan.image_ref) } }))
-						@if !scan.image_digest.is_empty() {
-							(fact("Digest", &html! { code title=(scan.image_digest) { (digest(&scan.image_digest)) } }))
-						}
-						(fact("Scanned", &html! {
-							@if let Some(t) = scan.rescanned_at.or(scan.finished_at) { (fmt::utc(t)) } @else { "\u{2014}" }
+					(KeyValue::new()
+						.layout(Layout::Above)
+						.attr("aria-label", "Scan details")
+						.row("Image", html! { code { (scan.image_ref) } })
+						.maybe_row("Digest", (!scan.image_digest.is_empty()).then(|| html! {
+							code title=(scan.image_digest) { (digest(&scan.image_digest)) }
 						}))
-						@if let Some(built) = &scan.db_built {
-							(fact("Vulnerability data", &html! { (built) }))
-						}
-					}
+						.row("Scanned", html! {
+							@if let Some(t) = scan.rescanned_at.or(scan.finished_at) { (fmt::utc(t)) } @else { "\u{2014}" }
+						})
+						.maybe_row("Vulnerability data", scan.db_built.as_ref().map(|built| html! { (built) })))
 				}
 	};
 	Card::new()
@@ -333,15 +333,6 @@ fn scan_card(
 		.action(action)
 		.body(body)
 		.render()
-}
-
-fn fact(label: &str, value: &Markup) -> Markup {
-	html! {
-		div {
-			dt { (label) }
-			dd { (value) }
-		}
-	}
 }
 
 fn filters(page: &str, query: &TabQuery, view: &ScanView) -> Markup {

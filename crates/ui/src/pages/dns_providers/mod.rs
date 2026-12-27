@@ -17,6 +17,7 @@ use chadcn_components::choice::RadioCards;
 use chadcn_components::dialog::Dialog;
 use chadcn_components::field::{Input as TextInput, PasswordField, SelectField, TextArea};
 use chadcn_components::icon as chad;
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use proto::DnsConfig;
@@ -295,14 +296,9 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	let on_close = assign(&blank());
 	let body = html! {
 		div class="ui-page-body" "data-signals"=(signals.to_string()) "data-on:close__capture"=(on_close) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "DNS providers" }
-					p class="ui-lede" {
-						"For ACME DNS-01 certificates, wildcards and hosts that cannot be reached from the internet."
-					}
-				}
-				div class="ui-page-actions" {
+			(PageHead::new("DNS providers")
+				.description("For ACME DNS-01 certificates, wildcards and hosts that cannot be reached from the internet.")
+				.actions(html! {
 					@if can_update && !providers.is_empty() {
 						(Button::new("Send again")
 							.icon(glyph("refresh-cw"))
@@ -313,8 +309,7 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 					@if can_create {
 						(Button::new("Add provider").variant(Variant::Primary).icon(chad::PLUS).opens(FORM_ID))
 					}
-				}
-			}
+				}))
 			p class="text-sm" role="status" "data-show"="$_note" "data-text"="$_note" style="display: none" {}
 			p class="text-sm text-muted-foreground" "data-show"="$_testing" style="display: none" {
 				"Testing " strong "data-text"="$_testing_name" {} ": this publishes a TXT record, looks for it and removes it. It takes a few seconds."

@@ -17,6 +17,8 @@ use chadcn_components::card::Card;
 use chadcn_components::choice::Checkbox;
 use chadcn_components::field::SelectField;
 use chadcn_components::icon as icons;
+use chadcn_components::key_value::{KeyValue, Layout};
+use chadcn_components::page_head::PageHead;
 use maud::Render;
 use maud::{Markup, html};
 use serde::Deserialize;
@@ -179,46 +181,35 @@ fn content(ctx: &TeamCtx, project: ProjectId, view: &View) -> Markup {
 				.title("Quadlet units")
 				.description("What podkit runs, as Podman Quadlet units for systemd. Read-only: podkit does not use them. They are the way out if you ever run these containers without podkit.")
 				.body(html! {
-					dl class="grid gap-3 text-sm" {
-						div {
-							dt class="text-muted-foreground" { "Install to" }
-							dd class="font-mono" { (proto::quadlet::ROOTLESS_DIR) "/" }
-							dd class="text-xs text-muted-foreground" {
+					(KeyValue::new()
+						.layout(Layout::Beside)
+						.row("Install to", html! {
+							code class="font-mono" { (proto::quadlet::ROOTLESS_DIR) "/" }
+							p class="text-xs text-muted-foreground" {
 								"On server " (view.server) ", as the user that runs Podman; " (proto::quadlet::ROOTFUL_DIR) "/ for rootful Podman."
 							}
-						}
-						div {
-							dt class="text-muted-foreground" { "Start" }
-							dd class="font-mono" {
+						})
+						.row("Start", html! {
+							code class="font-mono" {
 								"systemctl --user daemon-reload"
 								@for service in &services {
 									br; "systemctl --user start " (service)
 								}
 							}
-						}
-						@if !env_files.is_empty() {
-							div {
-								dt class="text-muted-foreground" { "Env files" }
-								@for (name, keys) in &env_files {
-									dd {
-										span class="font-mono" { (name) }
-										" holds " (keys.join(", "))
-									}
-								}
-								dd class="text-xs text-muted-foreground" {
-									"The values are secrets: they are never shown here, only put in an export that asks for them."
-								}
+						})
+						.maybe_row("Env files", (!env_files.is_empty()).then(|| html! {
+							@for (name, keys) in &env_files {
+								p { code class="font-mono" { (name) } " holds " (keys.join(", ")) }
 							}
-						}
-						@if !mounted.is_empty() {
-							div {
-								dt class="text-muted-foreground" { "Mounted files" }
-								@for name in &mounted {
-									dd class="font-mono" { (name) }
-								}
+							p class="text-xs text-muted-foreground" {
+								"The values are secrets: they are never shown here, only put in an export that asks for them."
 							}
-						}
-					}
+						}))
+						.maybe_row("Mounted files", (!mounted.is_empty()).then(|| html! {
+							@for name in &mounted {
+								p { code class="font-mono" { (name) } }
+							}
+						})))
 					@if can_export(ctx) {
 						p class="mt-4 text-sm" {
 							a class="underline" href=(export_url(ctx.team.id, project)) {
@@ -318,15 +309,9 @@ async fn project_page(
 	let base = export_url(ctx.team.id, project.id);
 	let body = html! {
 		div class="ui-page-body" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					p class="ui-eyebrow" { (project.name) }
-					h1 { "Eject to Quadlet" }
-					p class="ui-lede" {
-						"Every container of this project as Podman Quadlet units, with a README on installing and starting them. A way to run them with systemd alone, or to read what podkit runs."
-					}
-				}
-			}
+			(PageHead::new("Eject to Quadlet")
+				.eyebrow(html! { (project.name) })
+				.description("Every container of this project as Podman Quadlet units, with a README on installing and starting them. A way to run them with systemd alone, or to read what podkit runs."))
 			(Card::new()
 				.flush()
 				.title("Export units")

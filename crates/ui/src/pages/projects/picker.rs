@@ -11,6 +11,7 @@
 
 use chadcn_components::button::{Button, Variant};
 use chadcn_components::icon as icons;
+use chadcn_components::page_head::PageHead;
 use maud::{Markup, Render, html};
 
 use crate::components::{LogoSize, icon, logo, soon_tag};
@@ -349,17 +350,9 @@ pub fn page(ctx: &TeamCtx, project: &Project, env: &Environment) -> Markup {
 	);
 	html! {
 		div class="ui-wide ui-pk-page" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Create in " (env.name) }
-					p class="ui-lede" {
-						"Pick what to add. Everything lands in " (project.name) " · " (env.name) "."
-					}
-				}
-				div class="ui-page-actions" {
-					(Button::link("Cancel", &cancel))
-				}
-			}
+			(PageHead::new(&format!("Create in {}", env.name))
+				.lede(html! { "Pick what to add. Everything lands in " (project.name) " · " (env.name) "." })
+				.actions(html! { (Button::link("Cancel", &cancel)) }))
 			@for group in GROUPS {
 				@if allowed.iter().any(|k| k.group == group) {
 					section class="ui-pk-section" aria-label=(group) {

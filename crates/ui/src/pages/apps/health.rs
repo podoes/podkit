@@ -8,6 +8,7 @@
 use chadcn::{Attributes, Label};
 use chadcn_components::choice::Segmented;
 use chadcn_components::field::Input;
+use chadcn_components::key_value::{KeyValue, Layout};
 use maud::{Markup, Render, html};
 use serde_json::{Map, Value, json};
 
@@ -148,28 +149,19 @@ pub(super) fn summary(config: Option<&HealthConfig>) -> Markup {
 		@match config {
 			None => { p class="text-sm text-muted-foreground" { "Deploys don't wait for a health check." } }
 			Some(c) => {
-				dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3" {
-					div class="flex flex-col gap-1" {
-						dt class="text-muted-foreground" { "Check" }
-						dd class="font-medium break-words" {
-							@match c.kind {
-								Kind::Http => { code class="font-mono" { "GET " (c.path) } " expects " (c.expect_status) }
-								Kind::Command => { code class="font-mono" { (c.command.as_deref().unwrap_or_default()) } }
-							}
+				(KeyValue::new()
+					.layout(Layout::Above)
+					.row("Check", html! {
+						@match c.kind {
+							Kind::Http => { code class="font-mono" { "GET " (c.path) } " expects " (c.expect_status) }
+							Kind::Command => { code class="font-mono" { (c.command.as_deref().unwrap_or_default()) } }
 						}
-					}
-					div class="flex flex-col gap-1" {
-						dt class="text-muted-foreground" { "Deploy waits up to" }
-						dd class="font-medium" { (c.gate_timeout_s) " s, then drains " (c.drain_s) " s" }
-					}
-					div class="flex flex-col gap-1" {
-						dt class="text-muted-foreground" { "Automatic rollback" }
-						dd class="font-medium" {
-							@if c.rolls_back() { (c.rollback_window_min) " min, after " (c.rollback_after) " failed checks" }
-							@else { "Off" }
-						}
-					}
-				}
+					})
+					.row("Deploy waits up to", html! { (c.gate_timeout_s) " s, then drains " (c.drain_s) " s" })
+					.row("Automatic rollback", html! {
+						@if c.rolls_back() { (c.rollback_window_min) " min, after " (c.rollback_after) " failed checks" }
+						@else { "Off" }
+					}))
 			}
 		}
 	}

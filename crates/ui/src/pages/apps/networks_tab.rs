@@ -7,6 +7,7 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::Response;
 use axum::routing::get;
+use chadcn_components::key_value::{KeyValue, Layout};
 use maud::{Markup, html};
 
 use super::{Tab, load, page, tailnet};
@@ -32,11 +33,11 @@ fn inside(port: i32) -> Markup {
 		"Inside the project",
 		None,
 		html! {
-			dl class="ui-fact-cols" {
-				div { dt { "Ports" } dd { code { (port) "/tcp" } } }
-				div { dt { "Private hostname" } dd { (soon_tag()) } }
-				div { dt { "Egress rules" } dd { (soon_tag()) } }
-			}
+			(KeyValue::new()
+				.layout(Layout::Above)
+				.row("Ports", html! { code { (port) "/tcp" } })
+				.row("Private hostname", soon_tag())
+				.row("Egress rules", soon_tag()))
 		},
 	)
 }

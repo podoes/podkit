@@ -18,6 +18,7 @@ use chadcn_components::card::Card;
 use chadcn_components::choice::Checkbox;
 use chadcn_components::dialog::Dialog;
 use chadcn_components::field::{Input, PasswordField};
+use chadcn_components::key_value::{KeyValue, Layout};
 use chadcn_components::search_field::SearchField;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
@@ -373,13 +374,13 @@ async fn user_page(
 				.title(&u.name)
 				.description(&u.email)
 				.body(html! {
-					dl class="grid grid-cols-2 gap-2 text-sm" {
-						dt { "Status" } dd { (user_status(u)) }
-						dt { "Created" } dd { (fmt::utc(u.created_at)) }
-						dt { "Last sign-in" } dd { @if let Some(t) = u.last_sign_in_at { (fmt::utc(t)) } @else { "Never" } }
-						dt { "Two-step verification" } dd { @if u.two_factor { "On" } @else { "Off" } }
-						@if let Some(t) = u.suspended_at { dt { "Suspended" } dd { (fmt::utc(t)) } }
-					}
+					(KeyValue::new()
+						.layout(Layout::Beside)
+						.row("Status", html! { (user_status(u)) })
+						.row("Created", html! { (fmt::utc(u.created_at)) })
+						.row("Last sign-in", html! { @if let Some(t) = u.last_sign_in_at { (fmt::utc(t)) } @else { "Never" } })
+						.row("Two-step verification", html! { @if u.two_factor { "On" } @else { "Off" } })
+						.maybe_row("Suspended", u.suspended_at.map(|t| html! { (fmt::utc(t)) })))
 				}))
 			(Card::new()
 				.title("Teams")
@@ -682,17 +683,16 @@ async fn team_page(
 				.title(&t.name)
 				.description(&t.slug)
 				.body(html! {
-					dl class="grid grid-cols-2 gap-2 text-sm" {
-						dt { "Status" } dd { (team_status(t)) }
-						dt { "Created" } dd { (fmt::utc(t.created_at)) }
-						dt { "Owners" } dd { (t.owners.join(", ")) }
-						dt { "Servers" } dd { (t.servers) }
-						@if !detail.borrowers.is_empty() {
-							dt { "Used by other teams" }
-							dd { (detail.borrowers.iter().map(|b| format!("{} ({})", b.name, b.count)).collect::<Vec<_>>().join(", ")) }
-						}
-						@if let Some(at) = t.suspended_at { dt { "Suspended" } dd { (fmt::utc(at)) } }
-					}
+					(KeyValue::new()
+						.layout(Layout::Beside)
+						.row("Status", html! { (team_status(t)) })
+						.row("Created", html! { (fmt::utc(t.created_at)) })
+						.row("Owners", html! { (t.owners.join(", ")) })
+						.row("Servers", html! { (t.servers) })
+						.maybe_row("Used by other teams", (!detail.borrowers.is_empty()).then(|| html! {
+							(detail.borrowers.iter().map(|b| format!("{} ({})", b.name, b.count)).collect::<Vec<_>>().join(", "))
+						}))
+						.maybe_row("Suspended", t.suspended_at.map(|at| html! { (fmt::utc(at)) })))
 				}))
 			(Card::new()
 				.title("Usage")

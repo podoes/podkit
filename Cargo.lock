@@ -823,7 +823,7 @@ dependencies = [
 [[package]]
 name = "chadcn"
 version = "0.1.0"
-source = "git+https://github.com/podoes/chadcn?rev=7c1a7b3e6c310bde176c530a926f87531f387ce0#7c1a7b3e6c310bde176c530a926f87531f387ce0"
+source = "git+https://github.com/podoes/chadcn?rev=1d205f68adde3f1a1b0a6a671e1548a3012a8a13#1d205f68adde3f1a1b0a6a671e1548a3012a8a13"
 dependencies = [
  "maud",
 ]
@@ -831,7 +831,7 @@ dependencies = [
 [[package]]
 name = "chadcn-components"
 version = "0.1.0"
-source = "git+https://github.com/podoes/chadcn?rev=7c1a7b3e6c310bde176c530a926f87531f387ce0#7c1a7b3e6c310bde176c530a926f87531f387ce0"
+source = "git+https://github.com/podoes/chadcn?rev=1d205f68adde3f1a1b0a6a671e1548a3012a8a13#1d205f68adde3f1a1b0a6a671e1548a3012a8a13"
 dependencies = [
  "chadcn",
  "maud",
@@ -840,7 +840,7 @@ dependencies = [
 [[package]]
 name = "chadcn-look"
 version = "0.1.0"
-source = "git+https://github.com/podoes/chadcn?rev=7c1a7b3e6c310bde176c530a926f87531f387ce0#7c1a7b3e6c310bde176c530a926f87531f387ce0"
+source = "git+https://github.com/podoes/chadcn?rev=1d205f68adde3f1a1b0a6a671e1548a3012a8a13#1d205f68adde3f1a1b0a6a671e1548a3012a8a13"
 dependencies = [
  "serde",
  "serde_json",

@@ -16,6 +16,7 @@ use chadcn_components::button::{Button, IconButton, Variant};
 use chadcn_components::dialog::Dialog;
 use chadcn_components::field::{Input, InputKind, SelectField, TextArea};
 use chadcn_components::icon as chad;
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use podkit_firewall::protocol::PreviewInfo;
@@ -293,19 +294,15 @@ async fn team_page(
 	});
 	let body = html! {
 		div class="ui-page-body" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Firewall" }
-					p class="ui-lede" { "What reaches each server from outside. podkit writes nftables rules on the server." }
-				}
-				@if let Some(view) = view.as_ref().filter(|v| may_change(&ctx, v)) {
-					div class="ui-page-actions" {
+			(PageHead::new("Firewall")
+				.description("What reaches each server from outside. podkit writes nftables rules on the server.")
+				.actions(html! {
+					@if let Some(view) = view.as_ref().filter(|v| may_change(&ctx, v)) {
 						(Button::link("Add rule", &format!("{}#firewall-add", base_url(ctx.team.id, view.server.id)))
 							.variant(Variant::Primary)
 							.icon(chad::PLUS))
 					}
-				}
-			}
+				}))
 			(infrastructure::tabs(ctx.team.id, Tab::Firewall))
 			@if let Some(view) = &view {
 				(banners(view, false))

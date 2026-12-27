@@ -17,6 +17,7 @@ use axum::routing::{get, post};
 use chadcn::{Attributes, Id};
 use chadcn_components::button::{Button, Size};
 use chadcn_components::card::Card;
+use chadcn_components::key_value::{KeyValue, Layout};
 use maud::{Markup, Render, html};
 
 use time::OffsetDateTime;
@@ -487,15 +488,6 @@ async fn cancel(
 
 // --- one deployment ---------------------------------------------------------------------------
 
-fn fact(label: &str, value: &Markup) -> Markup {
-	html! {
-		div {
-			dt { (label) }
-			dd { (value) }
-		}
-	}
-}
-
 /// Stages, status, times and the Cancel button of the deployment being read.
 /// `#deployment-status` is what polling re-renders while it is in flight.
 fn status_card(
@@ -527,31 +519,26 @@ fn status_card(
 				}
 			}
 			@if d.in_flight() { (stages(d, app.source_kind == SourceKind::Git, gated)) }
-			dl class="ui-facts ui-facts-row" aria-label={ "Deployment #" (d.id) } {
-				(fact("Status", &{
+			(KeyValue::new()
+				.layout(Layout::Above)
+				.attr("aria-label", format_args!("Deployment #{}", d.id))
+				.row("Status", {
 					let (shape, word) = chrome::deployment_state(d);
 					chrome::dot(shape, &word)
-				}))
-				(fact("Trigger", &html! { (trigger_label(&d.trigger)) }))
-				@if d.promoted_from.is_some() {
-					(fact("Promoted from", &origin(ctx.team.id, app.project_id, d)))
-				}
-				@if let Some(note) = health_note(d) {
-					(fact("Health", &html! { (note) }))
-				}
+				})
+				.row("Trigger", html! { (trigger_label(&d.trigger)) })
+				.maybe_row("Promoted from", d.promoted_from.is_some().then(|| origin(ctx.team.id, app.project_id, d)))
+				.maybe_row("Health", health_note(d).map(|note| html! { (note) }))
 				// An image application is never cloned: there is no commit to name.
-				@if app.source_kind == SourceKind::Git {
-					(fact("Commit", &html! {
-						@if let Some(sha) = &d.commit_sha { code { (short_sha(sha)) } } @else { "Not cloned yet" }
-					}))
-				}
-				(fact("Started", &html! {
-					@if let Some(t) = d.started_at { (fmt::utc(t)) } @else { "\u{2014}" }
+				.maybe_row("Commit", (app.source_kind == SourceKind::Git).then(|| html! {
+					@if let Some(sha) = &d.commit_sha { code { (short_sha(sha)) } } @else { "Not cloned yet" }
 				}))
-				(fact("Duration", &html! {
+				.row("Started", html! {
+					@if let Some(t) = d.started_at { (fmt::utc(t)) } @else { "\u{2014}" }
+				})
+				.row("Duration", html! {
 					@if let Some(t) = d.duration() { (duration(t)) } @else { "\u{2014}" }
 				}))
-			}
 			@if let Some(message) = &d.error_message {
 				(banner(BannerKind::Error, Some("This deployment failed."), message, None))
 			}

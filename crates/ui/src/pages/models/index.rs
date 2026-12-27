@@ -13,6 +13,7 @@ use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::choice::Switch;
 use chadcn_components::icon as chad;
+use chadcn_components::page_head::PageHead;
 use maud::{Markup, Render, html};
 
 use super::{
@@ -325,17 +326,9 @@ async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Response, Respo
 	});
 	let body = html! {
 		div class="ui-page-body" data-signals="{_error: ''}" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "AI models" }
-					p class="ui-lede" {
-						"Open models on your own servers, reached by your apps through the podkit gateway."
-					}
-				}
-				div class="ui-page-actions" {
-					@if let Some(deploy) = &deploy { (deploy) }
-				}
-			}
+			(PageHead::new("AI models")
+				.description("Open models on your own servers, reached by your apps through the podkit gateway.")
+				.actions(html! { @if let Some(deploy) = &deploy { (deploy) } }))
 			(section_tabs(&ctx, false))
 			@if !gpus.is_empty() {
 				(gpu_card(&ctx, &gpus))

@@ -1,12 +1,13 @@
 <main id="main" tabindex="-1" class="cn-shell-content">
 <div class="ui-page">
 <div class="ui-page-body" data-signals="{name: '', hostname: '', ssh_port: 22, ssh_user: '', ssh_key_id: '', ssh_private_key: '', podman_socket_path: '%t/podman/podman.sock', _step: 1, _busy: false, _error: ''}" data-on:close__capture="($_step == 3 &amp;&amp; @get('/teams/1/servers/rows', {filterSignals: {include: /^$/}})); $_step = 1; $ssh_private_key = ''; $ssh_key_id = ''; $_error = ''">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>Servers</h1>
-<p class="ui-lede">The podman hosts this team deploys to.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">Servers</h1>
+<p class="cn-page-text">The podman hosts this team deploys to.</p>
 </div>
-<div class="ui-page-actions">
+<div class="cn-page-actions">
 <button data-ui="button" type="button" command="show-modal" commandfor="add-server" aria-haspopup="dialog" class="cn-button cn-button-primary">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="M5 12h14"/>
@@ -14,6 +15,7 @@
 </svg>
 <span>Add a server</span>
 </button>
+</div>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">
@@ -226,10 +228,12 @@
 <main id="main" tabindex="-1" class="cn-shell-content">
 <div class="ui-page">
 <div class="ui-page-body" data-signals="{name: '', hostname: '', ssh_port: 22, ssh_user: '', ssh_key_id: '', ssh_private_key: '', podman_socket_path: '%t/podman/podman.sock', _step: 1, _busy: false, _error: ''}" data-on:close__capture="($_step == 3 &amp;&amp; @get('/teams/1/servers/rows', {filterSignals: {include: /^$/}})); $_step = 1; $ssh_private_key = ''; $ssh_key_id = ''; $_error = ''">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>Servers</h1>
-<p class="ui-lede">The podman hosts this team deploys to.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">Servers</h1>
+<p class="cn-page-text">The podman hosts this team deploys to.</p>
+</div>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">
@@ -317,12 +321,13 @@
 <main id="main" tabindex="-1" class="cn-shell-content">
 <div class="ui-page">
 <div class="ui-page-body" data-signals="{name: '', hostname: '', ssh_port: 22, ssh_user: '', ssh_key_id: '', ssh_private_key: '', podman_socket_path: '%t/podman/podman.sock', _step: 1, _busy: false, _error: ''}" data-on:close__capture="($_step == 3 &amp;&amp; @get('/teams/4/servers/rows', {filterSignals: {include: /^$/}})); $_step = 1; $ssh_private_key = ''; $ssh_key_id = ''; $_error = ''">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>Servers</h1>
-<p class="ui-lede">The podman hosts this team deploys to.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">Servers</h1>
+<p class="cn-page-text">The podman hosts this team deploys to.</p>
 </div>
-<div class="ui-page-actions">
+<div class="cn-page-actions">
 <button data-ui="button" type="button" command="show-modal" commandfor="add-server" aria-haspopup="dialog" class="cn-button cn-button-primary">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="M5 12h14"/>
@@ -330,6 +335,7 @@
 </svg>
 <span>Add a server</span>
 </button>
+</div>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">

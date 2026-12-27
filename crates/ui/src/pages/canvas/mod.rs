@@ -21,6 +21,7 @@ use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::{Button, Variant};
 use chadcn_components::icon as icons;
 use chadcn_components::menu::{Item, Menu};
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -306,14 +307,9 @@ fn body(
 	let back = resources_url(ctx.team.id, graph.project.id, graph);
 	html! {
 		div class="ui-wide ui-cv-page" data-signals=(signals.to_string()) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					div class="ui-res-titlebar" {
-						h1 { (graph.project.name) }
-						(env_menu(ctx, graph.project.id, &environments, &shown))
-					}
-				}
-				div class="ui-page-actions" {
+			(PageHead::new(&graph.project.name)
+				.beside(env_menu(ctx, graph.project.id, &environments, &shown))
+				.actions(html! {
 					nav class="ui-range" aria-label="View" {
 						a class="ui-range-link" href=(back) { (icon("file-text")) "List" }
 						a class="ui-range-link" href=(c.url("")) aria-current="true" { (icon("network")) "Canvas" }
@@ -332,8 +328,7 @@ fn body(
 					@if !graph.nodes.is_empty() && picker::can_create_any(ctx) {
 						(picker::open_button(&format!("{back}/create")))
 					}
-				}
-			}
+				}))
 			@if graph.nodes.is_empty() {
 				(empty_state(
 					"network",

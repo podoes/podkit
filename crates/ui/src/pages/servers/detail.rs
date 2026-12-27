@@ -9,6 +9,8 @@ use axum::routing::{get, post};
 use chadcn::{Attributes, Label};
 use chadcn_components::button::{Button, Size};
 use chadcn_components::field::Input;
+use chadcn_components::key_value::{KeyValue, Layout};
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -73,15 +75,6 @@ fn job_label(status: JobStatus) -> &'static str {
 
 fn job_in_flight(job: Option<&Job>) -> bool {
 	job.is_some_and(|j| matches!(j.status, JobStatus::Queued | JobStatus::Running))
-}
-
-fn fact(label: &str, value: &Markup) -> Markup {
-	html! {
-		div class="ui-fact" {
-			dt { (label) }
-			dd { (value) }
-		}
-	}
 }
 
 /// One cell of the hardware strip: an icon, what it is, the figure and a line under it.
@@ -197,45 +190,33 @@ fn status_region(
 				p class="ui-err" { (message) }
 			}
 			(hardware_strip(server, forecast))
-			dl class="ui-facts" {
-				@if let Some(state) = availability.state {
-					(fact("Availability", &html! {
-						(status_badge(state))
-						@if let Some(since) = availability.since { " since " (relative_time(since, now)) }
-						@if availability.held_since.is_some() {
-							br;
-							span class="text-xs text-muted-foreground" {
-								"Most of the team's servers are out of reach at once, so this one is not marked down yet."
-							}
+			(KeyValue::new()
+				.layout(Layout::Beside)
+				.maybe_row("Availability", availability.state.map(|state| html! {
+					(status_badge(state))
+					@if let Some(since) = availability.since { " since " (relative_time(since, now)) }
+					@if availability.held_since.is_some() {
+						br;
+						span class="text-xs text-muted-foreground" {
+							"Most of the team's servers are out of reach at once, so this one is not marked down yet."
 						}
-					}))
-				}
-				@if let Some(seen) = availability.last_seen_at {
-					(fact("Last answered", &html! { (relative_time(seen, now)) }))
-				}
-				@if let Some(address) = availability.private_address {
-					(fact("Private address", &html! { span class="font-mono" { (address) } }))
-				}
-				(fact("Address", &html! { (host_port(server)) }))
-				@if let Some(user) = &server.ssh_user {
-					(fact("SSH user", &html! { (user) }))
-				}
-				(fact("Podman socket", &html! { span class="font-mono" { (server.podman_socket_path) } }))
-				(fact("Agent version", &html! { (server.agent_version.as_deref().unwrap_or("not installed yet")) }))
-				(fact("Architecture", &html! { (server.arch.as_deref().unwrap_or("unknown")) }))
-				@if let Some(version) = &podman.version {
-					(fact("Podman", &html! { (version) }))
-				}
-				@if !server.is_local {
-					(fact("Host key", &html! {
-						@if let Some(fp) = &fingerprint {
-							span class="font-mono text-xs break-all" { (fp) }
-						} @else {
-							"not pinned yet; the next bootstrap scans it"
-						}
-					}))
-				}
-			}
+					}
+				}))
+				.maybe_row("Last answered", availability.last_seen_at.map(|seen| html! { (relative_time(seen, now)) }))
+				.maybe_row("Private address", availability.private_address.map(|address| html! { span class="font-mono" { (address) } }))
+				.row("Address", html! { (host_port(server)) })
+				.maybe_row("SSH user", server.ssh_user.as_ref().map(|user| html! { (user) }))
+				.row("Podman socket", html! { span class="font-mono" { (server.podman_socket_path) } })
+				.row("Agent version", html! { (server.agent_version.as_deref().unwrap_or("not installed yet")) })
+				.row("Architecture", html! { (server.arch.as_deref().unwrap_or("unknown")) })
+				.maybe_row("Podman", podman.version.as_ref().map(|version| html! { (version) }))
+				.maybe_row("Host key", (!server.is_local).then(|| html! {
+					@if let Some(fp) = &fingerprint {
+						span class="font-mono text-xs" { (fp) }
+					} @else {
+						"not pinned yet; the next bootstrap scans it"
+					}
+				})))
 			(poll(&url, polling))
 		}
 	}
@@ -249,17 +230,13 @@ fn runtime_classes(podman: &PodmanFacts) -> Markup {
 			@if podman.runtimes.is_empty() {
 				p class="ui-lede" { "The agent has not reported a runtime class." }
 			} @else {
-				dl class="ui-facts" {
-					@for class in &podman.runtimes {
-						div class="ui-fact" {
-							dt {
-								span class="font-mono" { (class) }
-								@if podman.default_runtime.as_ref() == Some(class) { " (default)" }
-							}
-							dd { (runtime_isolation(class).unwrap_or("This version of podkit cannot describe this class.")) }
-						}
-					}
-				}
+				@let labels: Vec<_> = podman.runtimes.iter().map(|class| {
+					let note = if podman.default_runtime.as_ref() == Some(class) { " (default)" } else { "" };
+					(class, format!("{class}{note}"))
+				}).collect();
+				(labels.iter().fold(KeyValue::new().layout(Layout::Beside), |list, (class, label)| {
+					list.row(label, html! { (runtime_isolation(class).unwrap_or("This version of podkit cannot describe this class.")) })
+				}))
 			}
 		}
 	}
@@ -359,22 +336,18 @@ fn header_with(
 ) -> Markup {
 	html! {
 		div class="ui-stack" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					div class="ui-srv-title" {
-						h1 { (server.name) }
-						(header_badge(server, health, draining))
-						@if server.is_local { (local_badge()) }
-					}
-					p class="ui-lede" {
-						"Linux"
-						@if let Some(arch) = &server.arch { " · " (arch) }
-						" · " (host_port(server))
-						@if let Some(version) = &server.agent_version { " · agent " (version) }
-					}
-				}
-				div class="ui-page-actions" { (actions) }
-			}
+			(PageHead::new(&server.name)
+				.beside(html! {
+					(header_badge(server, health, draining))
+					@if server.is_local { (local_badge()) }
+				})
+				.lede(html! {
+					"Linux"
+					@if let Some(arch) = &server.arch { " · " (arch) }
+					" · " (host_port(server))
+					@if let Some(version) = &server.agent_version { " · agent " (version) }
+				})
+				.actions(html! { (actions) }))
 			(server_tabs(team, server.id, tab))
 		}
 	}

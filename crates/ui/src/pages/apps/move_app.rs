@@ -14,6 +14,7 @@ use axum::routing::{get, post};
 use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::field::SelectField;
+use chadcn_components::key_value::{KeyValue, Layout};
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde::Deserialize;
@@ -174,10 +175,10 @@ fn candidate_row(base: &str, plan: &Plan, c: &Candidate) -> Markup {
 				@if v.movable() { (move_button(base, plan, c)) }
 			}
 			@if v.movable() {
-				dl class="ui-facts" {
-					div class="ui-fact" { dt { "Method" } dd { (v.method.label()) } }
-					div class="ui-fact" { dt { "Downtime" } dd { (v.downtime) } }
-				}
+				(KeyValue::new()
+					.layout(Layout::Beside)
+					.row("Method", html! { (v.method.label()) })
+					.row("Downtime", html! { (v.downtime) }))
 				@if !v.warnings.is_empty() {
 					ul class="flex flex-col gap-1" aria-label={ "What changes on " (c.server.name) } {
 						@for w in &v.warnings {
@@ -202,10 +203,11 @@ fn body_markup(ctx: &TeamCtx, plan: &Plan) -> Markup {
 	let active = plan.active();
 	html! {
 		div id=(BODY) class="flex flex-col gap-4" {
-			dl class="ui-facts ui-facts-row" aria-label="Where it runs" {
-				div { dt { "Runs on" } dd { (plan.server.as_ref().map_or("an unknown server", |s| s.name.as_str())) } }
-				div { dt { "Volumes" } dd { (plan.volumes) } }
-			}
+			(KeyValue::new()
+				.layout(Layout::Above)
+				.attr("aria-label", "Where it runs")
+				.row("Runs on", html! { (plan.server.as_ref().map_or("an unknown server", |s| s.name.as_str())) })
+				.row("Volumes", html! { (plan.volumes) }))
 			@if let Some(m) = active {
 				div class="flex flex-col gap-1 rounded-[length:var(--r-md)] border border-border px-4 py-3" role="status" {
 					span class="text-sm font-medium" { "Moving to " (m.to_server_name) }

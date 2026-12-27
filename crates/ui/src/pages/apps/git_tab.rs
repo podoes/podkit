@@ -9,7 +9,6 @@
 //!
 //! The page reads and writes through `autodeploy::service`, which authorizes and scopes.
 
-use super::chrome::fact;
 use crate::extract::text_or_number;
 use crate::fmt;
 use axum::Router;
@@ -22,6 +21,7 @@ use chadcn_components::card::Card;
 use chadcn_components::choice::Segmented;
 use chadcn_components::disclosure::Disclosure;
 use chadcn_components::field::{Input, InputKind, SelectField, TextArea};
+use chadcn_components::key_value::{KeyValue, Layout};
 use chadcn_components::list_item::{List, ListItem};
 use datastar::axum::ReadSignals;
 use maud::Render;
@@ -290,20 +290,20 @@ fn checks_fields(has_provider: bool) -> Markup {
 fn rules_summary(settings: Option<&Settings>) -> Markup {
 	let s = settings.cloned().unwrap_or_default();
 	html! {
-		dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2" {
-			(fact("Autodeploy", &html! { @if s.enabled { "On" } @else { "Off" } }))
-			(fact("Branches", &html! {
+		(KeyValue::new()
+			.layout(Layout::Above)
+			.row("Autodeploy", html! { @if s.enabled { "On" } @else { "Off" } })
+			.row("Branches", html! {
 				@if s.branch_patterns.is_empty() { "The branch the application follows" }
-				@else { code class="font-mono break-words" { (s.branch_patterns.join(", ")) } }
-			}))
-			(fact("Path filters", &html! {
+				@else { code class="font-mono" { (s.branch_patterns.join(", ")) } }
+			})
+			.row("Path filters", html! {
 				@if s.path_filters.is_empty() { "None" }
-				@else { code class="font-mono break-words" { (s.path_filters.join(", ")) } }
-			}))
-			(fact("Checks", &html! {
+				@else { code class="font-mono" { (s.path_filters.join(", ")) } }
+			})
+			.row("Checks", html! {
 				@if s.wait_for_ci { "Waits up to " (s.ci_timeout_secs / 60) " min" } @else { "Not waited for" }
 			}))
-		}
 	}
 }
 

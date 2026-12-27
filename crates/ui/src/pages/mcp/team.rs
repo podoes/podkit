@@ -13,6 +13,8 @@ use axum::routing::get;
 use chadcn::{Attributes, Id};
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
+use chadcn_components::key_value::{KeyValue, Layout};
+use chadcn_components::page_head::PageHead;
 use maud::{Markup, Render, html};
 use time::OffsetDateTime;
 
@@ -39,23 +41,17 @@ pub fn router() -> Router<AppState> {
 fn endpoint_card(endpoint: &str) -> Markup {
 	let tools = podkit_core::mcp::tool_names();
 	let body = html! {
-		dl class="ui-mcp-facts" {
-			div {
-				dt { "podkit MCP endpoint" }
-				dd { code { (endpoint) } }
-			}
-			div {
-				dt { "Tools" }
-				dd {
-					code {
-						@for (i, (name, _)) in tools.iter().enumerate() {
-							@if i > 0 { ", " }
-							(name)
-						}
+		(KeyValue::new()
+			.layout(Layout::Beside)
+			.row("podkit MCP endpoint", html! { code { (endpoint) } })
+			.row("Tools", html! {
+				code {
+					@for (i, (name, _)) in tools.iter().enumerate() {
+						@if i > 0 { ", " }
+						(name)
 					}
 				}
-			}
-		}
+			}))
 		(banner(
 			BannerKind::Info,
 			None,
@@ -197,17 +193,9 @@ async fn page(
 	let new_token = format!("/teams/{}/settings/api-tokens", ctx.team.id);
 	let body = html! {
 		div class="ui-page-body" data-signals="{_rev_id: '', _rev_name: '', _rev_error: ''}" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "MCP servers" }
-					p class="ui-lede" {
-						"Give AI clients tools that act on your podkit, or on one app, with tokens you control."
-					}
-				}
-				div class="ui-page-actions" {
-					(Button::link("New token", &new_token).variant(Variant::Primary).icon(glyph("key-round")))
-				}
-			}
+			(PageHead::new("MCP servers")
+				.description("Give AI clients tools that act on your podkit, or on one app, with tokens you control.")
+				.actions(html! { (Button::link("New token", &new_token).variant(Variant::Primary).icon(glyph("key-round"))) }))
 			(section_tabs(&ctx, true))
 			(endpoint_card(&endpoint))
 			(tokens_card(&tokens, &names))

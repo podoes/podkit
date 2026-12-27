@@ -13,6 +13,8 @@ use chadcn::Attributes;
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::icon as chad;
+use chadcn_components::key_value::{KeyValue, Layout};
+use chadcn_components::page_head::PageHead;
 use maud::{Markup, Render, html};
 
 use super::{Tab, busiest, crumbs, setup, setup_url, tabs};
@@ -284,13 +286,11 @@ fn server_row(
 			}
 			details class="ui-infra-more" {
 				summary { "Details" span class="ui-visually-hidden" { " of " (sv.name) } }
-				dl class="ui-infra-facts" {
-					div { dt { "Proxy" } dd { (proxy_text(o, card)) } }
-					div { dt { "Networks" } dd { (networks_text(ctx, card)) } }
-					@if let Some(line) = &card.scanner {
-						div { dt { "Scanner" } dd { (scanner_text(line)) } }
-					}
-				}
+				(KeyValue::new()
+					.layout(Layout::Beside)
+					.row("Proxy", html! { div class="flex flex-wrap items-center gap-x-3 gap-y-2" { (proxy_text(o, card)) } })
+					.row("Networks", html! { div class="flex flex-wrap items-center gap-x-3 gap-y-2" { (networks_text(ctx, card)) } })
+					.maybe_row("Scanner", card.scanner.as_ref().map(|line| html! { div class="flex flex-wrap items-center gap-x-3 gap-y-2" { (scanner_text(line)) } })))
 				(residents(ctx, &card.groups))
 				(load(&card.points))
 			}
@@ -584,20 +584,16 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 	let add_url = format!("{servers_url}?add=true");
 	let body = html! {
 		div class="ui-page-body" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Infrastructure" }
-					p class="ui-lede" { "The servers and networks your projects run on." }
-				}
-				div class="ui-page-actions" {
+			(PageHead::new("Infrastructure")
+				.description("The servers and networks your projects run on.")
+				.actions(html! {
 					@if !overview.setup.steps.is_empty() && !overview.setup.shown() {
 						(Button::link("Setup", &setup_url))
 					}
 					@if ctx.perms.can(Action::Create, Resource::Server) {
 						(Button::link("Add server", &add_url).variant(Variant::Primary).icon(chad::PLUS))
 					}
-				}
-			}
+				}))
 			(tabs(ctx.team.id, Tab::Overview))
 			(figures(&overview, &health, draining.len(), expiring.as_ref().map(Vec::len)))
 			@if overview.setup.shown() { (setup::checklist(&ctx, &overview.setup)) }

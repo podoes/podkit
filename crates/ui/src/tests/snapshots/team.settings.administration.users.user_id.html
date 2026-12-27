@@ -1,9 +1,11 @@
 <main id="main" tabindex="-1" class="cn-shell-content">
 <div class="ui-page">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>Administration</h1>
-<p class="ui-lede">Instance admin. Only the administrator of this podkit sees this page.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">Administration</h1>
+<p class="cn-page-text">Instance admin. Only the administrator of this podkit sees this page.</p>
+</div>
 </div>
 </header>
 <div class="ui-settings-main">
@@ -20,17 +22,25 @@
 </div>
 </div>
 <div class="cn-card-body">
-<dl class="grid grid-cols-2 gap-2 text-sm">
-<dt>Status</dt>
-<dd>
+<dl data-ui="key-value" class="cn-kv cn-kv-beside">
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Status</dt>
+<dd class="cn-kv-value">
 <span data-ui="badge" class="cn-badge cn-badge-warning cn-badge-plain">Administrator</span>
 </dd>
-<dt>Created</dt>
-<dd>DATE</dd>
-<dt>Last sign-in</dt>
-<dd>DATE</dd>
-<dt>Two-step verification</dt>
-<dd>Off</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Created</dt>
+<dd class="cn-kv-value">DATE</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Last sign-in</dt>
+<dd class="cn-kv-value">DATE</dd>
+</div>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Two-step verification</dt>
+<dd class="cn-kv-value">Off</dd>
+</div>
 </dl>
 </div>
 </div>

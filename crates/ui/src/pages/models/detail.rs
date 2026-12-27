@@ -252,7 +252,7 @@ fn general_tab(model: &Model, files: Option<&ModelFile>) -> Markup {
 		.description(
 			"What this model is served with. Other containers on the server reach it at the internal URL.",
 		)
-		.body(facts(&[
+		.body(facts([
 			("Engine", html! { (spec.label) }),
 			(
 				"Recipe",
@@ -275,7 +275,7 @@ fn advanced_tab(ctx: &TeamCtx, model: &Model) -> Markup {
 	let can_delete = ctx.perms.can(Action::Delete, Resource::Model);
 	let removing = model.status == ModelStatus::Removing;
 	let remove = act::post(&url(ctx, model.project_id, model.id, "/remove"));
-	let engine = facts(&[
+	let engine = facts([
 		("Image", html! { code { (model.image) } }),
 		(
 			"Model file",

@@ -21,6 +21,7 @@ use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::choice::Checkbox;
 use chadcn_components::field::{Input, InputKind, SelectField};
+use chadcn_components::key_value::{KeyValue, Layout};
 use chadcn_components::menu::{Item, Menu};
 use chadcn_components::schedule_field::ScheduleField;
 use datastar::axum::ReadSignals;
@@ -212,16 +213,10 @@ async fn schedule_card(
 		.map(|schedule| databases::upcoming_runs(schedule, databases::PREVIEW_RUNS));
 	if !can_update {
 		let facts = html! {
-			dl class="ui-facts ui-facts-col" {
-				div {
-					dt { "Schedule (cron, UTC)" }
-					dd { code { (database.backup_schedule.as_deref().unwrap_or("None")) } }
-				}
-				div {
-					dt { "Backups kept" }
-					dd { (database.backup_keep) }
-				}
-			}
+			(KeyValue::new()
+				.layout(Layout::Above)
+				.row("Schedule (cron, UTC)", html! { code { (database.backup_schedule.as_deref().unwrap_or("None")) } })
+				.row("Backups kept", html! { (database.backup_keep) }))
 		};
 		return Ok(Card::new().title("Schedule").body(facts).render());
 	}
@@ -315,18 +310,15 @@ fn pitr_card(can_restore: bool, base: &str, message: Option<&str>, o: &pitr::Ove
 			@if let Some(message) = message {
 				p class="cn-help" { (message) }
 			}
-			dl class="ui-facts ui-facts-col" {
-				div { dt { "Base backups (cron, UTC)" } dd { code { (o.base_schedule) } } }
-				div {
-					dt { "Restorable" }
-					dd {
-						@match o.window {
-							Some((from, until)) => { (fmt::utc(from)) " to " (fmt::utc(until)) },
-							None => "Not yet",
-						}
+			(KeyValue::new()
+				.layout(Layout::Above)
+				.row("Base backups (cron, UTC)", html! { code { (o.base_schedule) } })
+				.row("Restorable", html! {
+					@match o.window {
+						Some((from, until)) => { (fmt::utc(from)) " to " (fmt::utc(until)) },
+						None => "Not yet",
 					}
-				}
-			}
+				}))
 			@if !rows.is_empty() {
 				(table("pitr-base-table", "Base backups of this database", &["Started", "Size", "Status"], &rows))
 			}

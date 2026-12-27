@@ -15,6 +15,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::{Button, Size, Variant};
+use chadcn_components::key_value::{KeyValue, Layout};
 use chadcn_components::list_item::{List, ListItem};
 use maud::{Markup, html};
 
@@ -81,15 +82,6 @@ fn short(sha: &str) -> &str {
 	sha.get(..7).unwrap_or(sha)
 }
 
-fn fact(label: &str, value: &Markup) -> Markup {
-	html! {
-		div {
-			dt { (label) }
-			dd { (value) }
-		}
-	}
-}
-
 /// What one destination would get, in a line: the application, its server, and what happens
 /// to the image on the way.
 fn destination_note(plan: &Plan, d: &Destination) -> String {
@@ -135,20 +127,17 @@ fn body_markup(ctx: &TeamCtx, plan: &Plan) -> Markup {
 					}
 				}
 				Some(source) => {
-					dl class="ui-facts ui-facts-row" aria-label="What would be deployed" {
-						(fact("From", &html! { (plan.environment.name) }))
-						(fact("Deployment", &html! {
+					(KeyValue::new()
+						.layout(Layout::Above)
+						.attr("aria-label", "What would be deployed")
+						.row("From", html! { (plan.environment.name) })
+						.row("Deployment", html! {
 							a href=(deployment_url(&base, source.id)) { "#" (source.id) }
+						})
+						.maybe_row("Commit", (app.source_kind == SourceKind::Git).then(|| html! {
+							@if let Some(sha) = &source.commit_sha { code { (short(sha)) } } @else { "\u{2014}" }
 						}))
-						@if app.source_kind == SourceKind::Git {
-							(fact("Commit", &html! {
-								@if let Some(sha) = &source.commit_sha { code { (short(sha)) } } @else { "\u{2014}" }
-							}))
-						}
-						(fact("Image", &html! {
-							code class="break-all" { (source.image_tag.as_deref().unwrap_or_default()) }
-						}))
-					}
+						.row("Image", html! { code { (source.image_tag.as_deref().unwrap_or_default()) } }))
 					@if plan.destinations.is_empty() {
 						p class="text-sm text-muted-foreground" {
 							"This project has only one environment. Add another to the project to promote between them."

@@ -23,6 +23,7 @@ use chadcn::{Attributes, Id, Label};
 use chadcn_components::button::{Button, Size, Variant};
 use chadcn_components::card::Card;
 use chadcn_components::field::{Input, SelectField};
+use chadcn_components::key_value::{KeyValue, Layout};
 use chadcn_components::menu::{Item, Menu};
 use chadcn_components::schedule_field::ScheduleField;
 use datastar::axum::ReadSignals;
@@ -328,27 +329,15 @@ pub fn section(ctx: &TeamCtx, url: &str, v: &View) -> Markup {
 	let title = format!("Backups \u{b7} {}", v.subject.label);
 	let body = html! {
 		div class="flex flex-col gap-4" {
-		dl class="ui-facts ui-vb-facts" {
-			div {
-				dt { "Destination" }
-				dd { (v.target_name.as_deref().unwrap_or("None")) }
-			}
-			div {
-				dt { "Schedule (cron, UTC)" }
-				dd {
-					@if let Some(schedule) = schedule { code { (schedule) } } @else { "None" }
-					@if let Some(next) = v.next_runs.first() { " \u{b7} next " (fmt::utc(*next)) }
-				}
-			}
-			div {
-				dt { "Kept" }
-				dd { (keep) }
-			}
-			div {
-				dt { "While backing up" }
-				dd { (consistency_word(consistency)) }
-			}
-		}
+		(KeyValue::new()
+			.layout(Layout::Above)
+			.row("Destination", html! { (v.target_name.as_deref().unwrap_or("None")) })
+			.row("Schedule (cron, UTC)", html! {
+				@if let Some(schedule) = schedule { code { (schedule) } } @else { "None" }
+				@if let Some(next) = v.next_runs.first() { " \u{b7} next " (fmt::utc(*next)) }
+			})
+			.row("Kept", html! { (keep) })
+			.row("While backing up", html! { (consistency_word(consistency)) }))
 		@if v.entries.is_empty() {
 			(empty_state("archive", "No backups yet.", Some("A backup is a compressed copy of this volume's files, stored in the destination. Back one up now or set a schedule."), None))
 		} @else {

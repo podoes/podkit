@@ -479,7 +479,7 @@ async fn the_overview_says_what_runs_where_and_escapes_every_name(db: PgPool) {
 	assert_eq!(s, StatusCode::OK);
 	let main = page_main(&body);
 	assert_eq!(body.matches("<h1").count(), 1, "one h1");
-	assert_contains(main, "<h1>Infrastructure</h1>");
+	assert_contains(main, ">Infrastructure</h1>");
 
 	// The server: its proxy, networks with member counts and scanner.
 	assert_contains(main, "Traefik running");

@@ -22,6 +22,7 @@ use chadcn_components::dialog::Dialog;
 use chadcn_components::field::{Input, PasswordField, SelectField};
 use chadcn_components::file_drop::FileDrop;
 use chadcn_components::icon as icons;
+use chadcn_components::page_head::PageHead;
 use datastar::axum::ReadSignals;
 use maud::{Markup, Render, html};
 use serde_json::{Value, json};
@@ -320,21 +321,15 @@ async fn list(State(s): State<AppState>, ctx: TeamCtx) -> Result<Markup, Respons
 	}));
 	let body = html! {
 		div class="ui-page-body" data-signals=(json!({ "_remove_id": "", "_remove_name": "", "_removing": false }).to_string()) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Presets" }
-					p class="ui-lede" {
-						"Whole projects, saved so a new one starts the same way: environments, databases and applications."
-					}
-				}
-				@if can_keep {
-					div class="ui-page-actions" {
+			(PageHead::new("Presets")
+				.description("Whole projects, saved so a new one starts the same way: environments, databases and applications.")
+				.actions(html! {
+					@if can_keep {
 						(Button::link("New preset", "#new-preset")
 							.variant(Variant::Primary)
 							.icon(icons::PLUS))
 					}
-				}
-			}
+				}))
 			(section_tabs(ctx.team.id, true))
 			(Card::new()
 				.flush()
@@ -441,15 +436,9 @@ async fn save_page(
 	let post = act::submit(&format!("{}/save/{project}", base(ctx.team.id)));
 	let body = html! {
 		div class="ui-page-body" data-signals=(save_signals(&name)) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					p class="ui-eyebrow" { "Presets" }
-					h1 { "Save " (name) " as a preset" }
-					p class="ui-lede" {
-						"This is what will be kept. Read it before you save: a preset is meant to be handed to others."
-					}
-				}
-			}
+			(PageHead::new(&format!("Save {name} as a preset"))
+				.eyebrow(html! { "Presets" })
+				.description("This is what will be kept. Read it before you save: a preset is meant to be handed to others."))
 			(Card::new().flush().title("What is kept").body(html! {
 				ul class="text-sm list-disc pl-5" {
 					li { "No secret: each one is a placeholder that whoever applies the preset fills in." }
@@ -681,16 +670,10 @@ async fn apply_page(
 	let plan_post = act::submit(&format!("{here}/plan"));
 	let body = html! {
 		div class="ui-page-body" data-signals=(apply_signals(&asked)) {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					p class="ui-eyebrow" { "Presets" }
-					h1 {
-						(preset.name)
-						@if preset.unofficial { " " (badge(Tone::Warning, "Unofficial")) }
-					}
-					@if !preset.description.is_empty() { p class="ui-lede" { (preset.description) } }
-				}
-			}
+			(PageHead::new(&preset.name)
+				.eyebrow(html! { "Presets" })
+				.beside(html! { @if preset.unofficial { (badge(Tone::Warning, "Unofficial")) } })
+				.lede(html! { (preset.description) }))
 			(canvas::canvas(&preset.file))
 			@if preset.unofficial {
 				(Card::new()

@@ -84,7 +84,7 @@ async fn git_providers_page_lists_providers_without_secrets_and_escapes_names(db
 
 	let (s, _, empty) = get_html(&w.app, &w.url(""), Some(&w.cookie)).await;
 	assert_eq!(s, StatusCode::OK);
-	assert_contains(&empty, "<h1>Git providers</h1>");
+	assert_contains(&empty, ">Git providers</h1>");
 	assert_contains(&empty, "Not connected");
 	assert_contains(&empty, "podkit has no public address.");
 	// Reachable from the sidebar and the palette.

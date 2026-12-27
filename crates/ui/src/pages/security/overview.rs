@@ -10,6 +10,7 @@ use chadcn_components::badge::{self, Badge};
 use chadcn_components::button::{Button, Size};
 use chadcn_components::card::Card;
 use chadcn_components::list_item::{List, ListItem, Tone};
+use chadcn_components::page_head::PageHead;
 use maud::{Markup, Render, html};
 
 use super::tab_url;
@@ -231,20 +232,16 @@ pub(super) async fn page(State(s): State<AppState>, ctx: TeamCtx) -> Result<Mark
 	};
 	let body = html! {
 		div class="ui-page-body" {
-			header class="ui-page-head" {
-				div class="ui-page-title" {
-					h1 { "Security" }
-					p class="ui-lede" { "What podkit can check on your servers and images." }
-				}
-				div class="ui-page-actions" {
+			(PageHead::new("Security")
+				.description("What podkit can check on your servers and images.")
+				.actions(html! {
 					// Scanning everything at once has no backend; a resource's Security tab scans it.
 					(later_controls("scan-all", &html! {
 						(Button::new("Run scan")
 							.icon(glyph("shield"))
 							.trailing(soon_tag()))
 					}))
-				}
-			}
+				}))
 			(checks(rootless.as_deref(), &rows))
 			(later_notice("Checks for SELinux, open ports, secrets at rest and TLS on every public domain.", None))
 			@if rows.is_empty() {

@@ -8,12 +8,6 @@
 .ui-field-pair { display: grid; grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr); gap: var(--s-4); align-items: start; }
 @media (max-width: 40rem) { .ui-field-pair { grid-template-columns: minmax(0, 1fr); } }
 
-/* Facts with the label over the value, several to a line. */
-.ui-fact-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--s-4); margin: 0; }
-.ui-fact-cols dt { color: var(--muted-foreground); font-size: var(--fs-xs); }
-.ui-fact-cols dd { margin: 0; min-width: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.ui-fact-cols code, .ui-fact-cols .ui-mono { font-family: var(--font-mono); font-size: var(--fs-xs); }
-
 /* A switch whose whole line is the setting, with the switch at the far end. */
 
 /* A label with its "Soon" tag is as tall as one without, so fields in a row line up. */

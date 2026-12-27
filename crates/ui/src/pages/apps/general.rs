@@ -5,11 +5,11 @@
 //!
 //! The Replicas page posts to this page's route too, with its own fields alone.
 
-use super::chrome::fact;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use chadcn_components::key_value::{KeyValue, Layout};
 use datastar::axum::ReadSignals;
 use maud::{Markup, html};
 use serde_json::json;
@@ -74,37 +74,36 @@ fn summary(
 ) -> Markup {
 	html! {
 		(titled("Source", None, html! {
-				dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2" {
-					(fact("Server", &html! { (app.server_name) (placed_note(why)) }))
-					@match app.source_kind {
-						SourceKind::Image => {
-							(fact("Image", &html! { code class="font-mono" { (app.image.as_deref().unwrap_or_default()) } }))
-							(fact("Registry login", &html! { @if app.has_registry_auth { "Stored" } @else { "None" } }))
-						}
-						SourceKind::Upload => {
-							(fact("Source", &html! { "Uploaded with podkit up" }))
-							(fact("Archive", &html! { (header::upload_line(app)) }))
-						}
-						SourceKind::Git => {
-							(fact("Repository", &html! {
-								@if let Some(repo) = &app.git_repo { code class="font-mono break-all" { (repo) } }
-								@else { code class="font-mono break-all" { (app.repo_url.as_deref().unwrap_or_default()) } }
-							}))
-							(fact("Ref", &html! { code class="font-mono" { (app.git_ref) } }))
-							(fact("Source access", &html! {
+				({
+					let facts = KeyValue::new()
+						.layout(Layout::Above)
+						.row("Server", html! { (app.server_name) (placed_note(why)) });
+					match app.source_kind {
+						SourceKind::Image => facts
+							.row("Image", html! { code class="font-mono" { (app.image.as_deref().unwrap_or_default()) } })
+							.row("Registry login", html! { @if app.has_registry_auth { "Stored" } @else { "None" } }),
+						SourceKind::Upload => facts
+							.row("Source", html! { "Uploaded with podkit up" })
+							.row("Archive", html! { (header::upload_line(app)) }),
+						SourceKind::Git => facts
+							.row("Repository", html! {
+								code class="font-mono" { (app.git_repo.as_deref().or(app.repo_url.as_deref()).unwrap_or_default()) }
+							})
+							.row("Ref", html! { code class="font-mono" { (app.git_ref) } })
+							.row("Source access", html! {
 								@if app.git_provider_id.is_some() { "Git provider " (provider_label(provider)) }
 								@else if app.has_deploy_key { "Deploy key stored" }
 								@else if app.has_git_token { "Access token stored" }
 								@else { "Public repository" }
-							}))
-						}
+							}),
 					}
-				}
+				})
 		}))
 		@if app.source_kind != SourceKind::Image {
 			(titled("Build", None, html! {
-					dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2" {
-						(fact("Strategy", &html! {
+					(KeyValue::new()
+						.layout(Layout::Above)
+						.row("Strategy", html! {
 							@match app.build_strategy {
 								BuildStrategy::Dockerfile => { "Dockerfile (" (app.dockerfile_path) ")" }
 								BuildStrategy::Nixpacks => { "Nixpacks" }
@@ -112,19 +111,14 @@ fn summary(
 								BuildStrategy::Static => { "Static site" }
 							}
 						}))
-					}
 			}))
 		}
 		(titled("Runtime", None, html! {
-				dl class="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-3" {
-					(fact("Container port", &html! { (app.container_port) }))
-					(fact("Memory limit", &html! {
-						@if let Some(mb) = app.memory_limit_mb { (mb) " MB" } @else { "No limit" }
-					}))
-					(fact("CPU limit", &html! {
-						@if let Some(cpu) = app.cpu_limit { (cpu) " cores" } @else { "No limit" }
-					}))
-				}
+				(KeyValue::new()
+					.layout(Layout::Above)
+					.row("Container port", html! { (app.container_port) })
+					.row("Memory limit", html! { @if let Some(mb) = app.memory_limit_mb { (mb) " MB" } @else { "No limit" } })
+					.row("CPU limit", html! { @if let Some(cpu) = app.cpu_limit { (cpu) " cores" } @else { "No limit" } }))
 		}))
 		(titled("Health", None, health::summary(health_config)))
 	}

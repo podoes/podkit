@@ -1620,7 +1620,7 @@ async fn the_page_lists_the_runtime_classes_the_agent_last_reported(db: PgPool) 
 		"runtimes": ["crun", "runsc", "kata"], "default_runtime": "crun",
 	}))
 	.await;
-	assert_contains(&new, "crun</span> (default)");
+	assert_contains(&new, "crun (default)");
 	assert_contains(&new, "A user-space kernel (gVisor)");
 	assert_contains(&new, "This version of podkit cannot describe this class.");
 

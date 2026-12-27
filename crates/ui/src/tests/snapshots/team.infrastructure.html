@@ -1,12 +1,13 @@
 <main id="main" tabindex="-1" class="cn-shell-content">
 <div class="ui-page">
 <div class="ui-page-body">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>Infrastructure</h1>
-<p class="ui-lede">The servers and networks your projects run on.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">Infrastructure</h1>
+<p class="cn-page-text">The servers and networks your projects run on.</p>
 </div>
-<div class="ui-page-actions">
+<div class="cn-page-actions">
 <a data-ui="button" href="/teams/1/servers?add=true" class="cn-button cn-button-primary">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="M5 12h14"/>
@@ -14,6 +15,7 @@
 </svg>
 <span>Add server</span>
 </a>
+</div>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">
@@ -160,25 +162,31 @@
 <details class="ui-infra-more">
 <summary>Details<span class="ui-visually-hidden"> of edge-fra</span>
 </summary>
-<dl class="ui-infra-facts">
-<div>
-<dt>Proxy</dt>
-<dd>
+<dl data-ui="key-value" class="cn-kv cn-kv-beside">
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Proxy</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span data-ui="badge" class="cn-badge cn-badge-plain">Starts with the first app</span>
 <span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
+</div>
 </dd>
 </div>
-<div>
-<dt>Networks</dt>
-<dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Networks</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span class="ui-infra-note">None yet. One appears with the first deploy.</span>
+</div>
 </dd>
 </div>
-<div>
-<dt>Scanner</dt>
-<dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Scanner</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Scanning on</span>
 <span class="ui-infra-note">Database downloads with the first scan</span>
+</div>
 </dd>
 </div>
 </dl>
@@ -239,30 +247,36 @@
 <details class="ui-infra-more">
 <summary>Details<span class="ui-visually-hidden"> of local</span>
 </summary>
-<dl class="ui-infra-facts">
-<div>
-<dt>Proxy</dt>
-<dd>
+<dl data-ui="key-value" class="cn-kv cn-kv-beside">
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Proxy</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Traefik running</span>
 <span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
+</div>
 </dd>
 </div>
-<div>
-<dt>Networks</dt>
-<dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Networks</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <ul class="ui-infra-chips" aria-label="Networks on local">
 <li>
 <a class="ui-infra-chip" title="Shared network, no outbound access" href="/teams/1/infrastructure/networks#server-1">backplane<span class="ui-infra-count">1</span>
 </a>
 </li>
 </ul>
+</div>
 </dd>
 </div>
-<div>
-<dt>Scanner</dt>
-<dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Scanner</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Scanning on</span>
 <span class="ui-infra-note">Database downloads with the first scan</span>
+</div>
 </dd>
 </div>
 </dl>
@@ -386,25 +400,31 @@
 <details class="ui-infra-more">
 <summary>Details<span class="ui-visually-hidden"> of new-box</span>
 </summary>
-<dl class="ui-infra-facts">
-<div>
-<dt>Proxy</dt>
-<dd>
+<dl data-ui="key-value" class="cn-kv cn-kv-beside">
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Proxy</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span data-ui="badge" class="cn-badge cn-badge-plain">Starts with the first app</span>
 <span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
+</div>
 </dd>
 </div>
-<div>
-<dt>Networks</dt>
-<dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Networks</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span class="ui-infra-note">None yet. One appears with the first deploy.</span>
+</div>
 </dd>
 </div>
-<div>
-<dt>Scanner</dt>
-<dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Scanner</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Scanning on</span>
 <span class="ui-infra-note">Database downloads with the first scan</span>
+</div>
 </dd>
 </div>
 </dl>
@@ -829,12 +849,12 @@
 <main id="main" tabindex="-1" class="cn-shell-content">
 <div class="ui-page">
 <div class="ui-page-body">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>Infrastructure</h1>
-<p class="ui-lede">The servers and networks your projects run on.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">Infrastructure</h1>
+<p class="cn-page-text">The servers and networks your projects run on.</p>
 </div>
-<div class="ui-page-actions">
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">
@@ -978,25 +998,31 @@
 <details class="ui-infra-more">
 <summary>Details<span class="ui-visually-hidden"> of edge-fra</span>
 </summary>
-<dl class="ui-infra-facts">
-<div>
-<dt>Proxy</dt>
-<dd>
+<dl data-ui="key-value" class="cn-kv cn-kv-beside">
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Proxy</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span data-ui="badge" class="cn-badge cn-badge-plain">Starts with the first app</span>
 <span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
+</div>
 </dd>
 </div>
-<div>
-<dt>Networks</dt>
-<dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Networks</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span class="ui-infra-note">None yet. One appears with the first deploy.</span>
+</div>
 </dd>
 </div>
-<div>
-<dt>Scanner</dt>
-<dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Scanner</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Scanning on</span>
 <span class="ui-infra-note">Database downloads with the first scan</span>
+</div>
 </dd>
 </div>
 </dl>
@@ -1057,30 +1083,36 @@
 <details class="ui-infra-more">
 <summary>Details<span class="ui-visually-hidden"> of local</span>
 </summary>
-<dl class="ui-infra-facts">
-<div>
-<dt>Proxy</dt>
-<dd>
+<dl data-ui="key-value" class="cn-kv cn-kv-beside">
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Proxy</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Traefik running</span>
 <span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
+</div>
 </dd>
 </div>
-<div>
-<dt>Networks</dt>
-<dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Networks</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <ul class="ui-infra-chips" aria-label="Networks on local">
 <li>
 <a class="ui-infra-chip" title="Shared network, no outbound access" href="/teams/1/infrastructure/networks#server-1">backplane<span class="ui-infra-count">1</span>
 </a>
 </li>
 </ul>
+</div>
 </dd>
 </div>
-<div>
-<dt>Scanner</dt>
-<dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Scanner</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Scanning on</span>
 <span class="ui-infra-note">Database downloads with the first scan</span>
+</div>
 </dd>
 </div>
 </dl>
@@ -1204,25 +1236,31 @@
 <details class="ui-infra-more">
 <summary>Details<span class="ui-visually-hidden"> of new-box</span>
 </summary>
-<dl class="ui-infra-facts">
-<div>
-<dt>Proxy</dt>
-<dd>
+<dl data-ui="key-value" class="cn-kv cn-kv-beside">
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Proxy</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span data-ui="badge" class="cn-badge cn-badge-plain">Starts with the first app</span>
 <span class="ui-infra-note">HTTP :8088 · HTTPS off</span>
+</div>
 </dd>
 </div>
-<div>
-<dt>Networks</dt>
-<dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Networks</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span class="ui-infra-note">None yet. One appears with the first deploy.</span>
+</div>
 </dd>
 </div>
-<div>
-<dt>Scanner</dt>
-<dd>
+<div class="cn-kv-row">
+<dt class="cn-kv-label">Scanner</dt>
+<dd class="cn-kv-value">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 <span data-ui="badge" class="cn-badge cn-badge-success cn-badge-plain">Scanning on</span>
 <span class="ui-infra-note">Database downloads with the first scan</span>
+</div>
 </dd>
 </div>
 </dl>
@@ -1647,12 +1685,13 @@
 <main id="main" tabindex="-1" class="cn-shell-content">
 <div class="ui-page">
 <div class="ui-page-body">
-<header class="ui-page-head">
-<div class="ui-page-title">
-<h1>Infrastructure</h1>
-<p class="ui-lede">The servers and networks your projects run on.</p>
+<header data-ui="page-head" class="cn-page-head">
+<div class="cn-page-row">
+<div class="cn-page-name">
+<h1 class="cn-page-title">Infrastructure</h1>
+<p class="cn-page-text">The servers and networks your projects run on.</p>
 </div>
-<div class="ui-page-actions">
+<div class="cn-page-actions">
 <a data-ui="button" href="/teams/4/servers?add=true" class="cn-button cn-button-primary">
 <svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 <path d="M5 12h14"/>
@@ -1660,6 +1699,7 @@
 </svg>
 <span>Add server</span>
 </a>
+</div>
 </div>
 </header>
 <nav data-ui="link-tabs" aria-label="Infrastructure sections" class="cn-tabs">

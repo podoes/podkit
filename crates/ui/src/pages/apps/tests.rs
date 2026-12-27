@@ -614,7 +614,10 @@ async fn creating_an_image_app_shows_the_image_on_general_and_deploys_it(db: PgP
 	// The header says what it runs and from where, and an image is never "cloned": nothing
 	// on its page speaks of a repository or a git provider.
 	assert_contains(&page, "traefik/whoami:v1.10");
-	assert_contains(&page, "<dt>Image</dt><dd>traefik/whoami:v1.10</dd>");
+	assert_contains(
+		&page,
+		">Image</dt><dd class=\"cn-kv-value\">traefik/whoami:v1.10</dd>",
+	);
 	assert_not_contains(&page, "Not cloned yet");
 	let (_, hooks) = f.get(&format!("{app_uri}/webhooks")).await;
 	assert_contains(&hooks, "Deploy on a new image");
