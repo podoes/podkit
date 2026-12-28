@@ -132,6 +132,10 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("install.debian", scenario!(install::local_server_active)),
 	("apps.image.deploy.debian", scenario!(apps::image_deploy)),
 	(
+		"trusted.proxies.forwarder.debian",
+		scenario!(trusted_proxies::forwarder_on_podman_5),
+	),
+	(
 		"dogfood.tls.letsencrypt",
 		scenario!(dogfood::tls_letsencrypt),
 	),
