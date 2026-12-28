@@ -92,6 +92,15 @@ pub fn client_addr_with(
 	)
 }
 
+/// The peer of a request that names a client in a forwarding header which is not believed: the
+/// address to add to `TRUSTED_PROXIES` when it is the administrator's own proxy.
+#[must_use]
+pub fn untrusted_proxy(peer: Option<IpAddr>, headers: &HeaderMap) -> Option<IpAddr> {
+	let peer = unmap(peer?);
+	let trusted = TRUSTED.get().is_some_and(|t| t.trusts(peer));
+	(!trusted && !chain(headers).is_empty()).then_some(peer)
+}
+
 /// The forwarded addresses, client first: `X-Forwarded-For`, else `Forwarded: for=`.
 fn chain(headers: &HeaderMap) -> Vec<IpAddr> {
 	let xff: Vec<IpAddr> = headers

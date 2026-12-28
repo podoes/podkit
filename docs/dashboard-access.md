@@ -46,6 +46,15 @@ Set `PUBLIC_URL` to the dashboard's address. podkit takes the scheme of a reques
 `X-Forwarded-Proto`, which Traefik sets, so the session cookie is `__Host-session` and changes from
 the pages are accepted ([registration](registration.md)).
 
+Set `TRUSTED_PROXIES=127.0.0.1` in `server.env` as well, and restart podkit. The relay connects from
+`127.0.0.1`, and without the setting every session and audit entry shows that address
+([trusted-proxies](trusted-proxies.md)).
+
+On rootless Podman that is not enough. Podman's default port forwarder gives Traefik a container address for
+every visitor, so the sessions then show that one. Podman 6 can keep the visitor's address with one setting,
+and Podman 5 needs podkit's forwarder. Both are in
+[trusted-proxies](trusted-proxies.md#the-application-side-rootless-podman).
+
 ## Under podgate
 
 podgate reads the same `traefik.*` labels, so the relay container is routed there too, with one condition. When an
