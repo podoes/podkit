@@ -321,6 +321,7 @@ fn build_spec(
 		canary: None,
 		egress: None,
 		predeploy: None,
+		ready: None,
 	}
 }
 

@@ -276,6 +276,7 @@ pub fn build_spec(s: &Sidecar<'_>) -> DeploySpec {
 		canary: None,
 		egress: None,
 		predeploy: None,
+		ready: None,
 	}
 }
 

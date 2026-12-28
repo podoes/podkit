@@ -386,6 +386,12 @@ fn build_spec(
 		egress: None,
 		ingress,
 		predeploy: None,
+		// A server that replays its WAL to a time may take hours, and the restore follows it.
+		ready: database
+			.engine()
+			.ready_cmd()
+			.filter(|_| !recovering)
+			.map(str::to_owned),
 	})
 }
 

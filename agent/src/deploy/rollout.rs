@@ -1,8 +1,8 @@
 use super::{
 	Ctx, DeploySpec, Duration, Event, FAILURE_LOG_TAIL, HEALTH_CHECK_ATTEMPTS,
 	HEALTH_CHECK_INTERVAL, HashMap, LazyLock, Mutex, MutexGuard, NETWORK, Phase, Podman,
-	PoisonError, Restart, SWAP_DELAY, Source, Strategy, Stream, StreamExt, Supervisor, VecDeque,
-	container_spec, ingress, log, mpsc, phase, prune_images, sync_ingress_networks, warn,
+	PoisonError, READY_POLL, Restart, SWAP_DELAY, Source, Strategy, Stream, StreamExt, Supervisor,
+	VecDeque, container_spec, ingress, log, mpsc, phase, prune_images, sync_ingress_networks, warn,
 };
 
 /// Removes the containers this deploy created unless they were swapped in.
@@ -347,6 +347,20 @@ async fn health_check(podman: &Podman, name: &str) -> Result<(), String> {
 		}
 	}
 	Ok(())
+}
+
+/// Whether `command` succeeds in the container within `limit`. A container that restarts
+/// meanwhile is asked again.
+pub(super) async fn answers(podman: &Podman, name: &str, command: &str, limit: Duration) -> bool {
+	let ask = async {
+		while !matches!(
+			podman.exec_output(name, &["sh", "-c", command]).await,
+			Ok((0, _))
+		) {
+			tokio::time::sleep(READY_POLL).await;
+		}
+	};
+	tokio::time::timeout(limit, ask).await.is_ok()
 }
 
 /// The last log lines of each service whose newest deploy failed its health check. The failed

@@ -145,7 +145,8 @@ impl Engine {
 	/// Shell command that exits 0 once the engine accepts connections from its final server
 	/// process. The official images run a temporary server while they initialise; it listens
 	/// on a socket only (Postgres, `MySQL`) or on `127.0.0.1` without `--bind_ip_all`
-	/// (`MongoDB`), so asking over TCP, or asking how it was started, tells the two apart.
+	/// (`MongoDB`, which reports the flag as `bindIp: "*"`), so asking over TCP, or asking how it was
+	/// started, tells the two apart.
 	/// `None` for Redis.
 	#[must_use]
 	pub fn ready_cmd(self) -> Option<&'static str> {
@@ -157,7 +158,7 @@ impl Engine {
 				Some(r#"mysqladmin ping --silent -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD""#)
 			}
 			Self::Mongodb => Some(
-				r#"mongosh --quiet --host 127.0.0.1 -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval 'const o = db.adminCommand({ getCmdLineOpts: 1 }); quit(o.parsed && o.parsed.net && o.parsed.net.bindIpAll ? 0 : 1)'"#,
+				r#"mongosh --quiet --host 127.0.0.1 -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval 'const o = db.adminCommand({ getCmdLineOpts: 1 }); quit(o.parsed && o.parsed.net && o.parsed.net.bindIp === "*" ? 0 : 1)'"#,
 			),
 			Self::Redis => None,
 		}

@@ -765,6 +765,7 @@ fn canary_spec(
 		canary,
 		egress: None,
 		predeploy: None,
+		ready: None,
 	}
 }
 

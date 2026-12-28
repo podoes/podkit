@@ -288,6 +288,7 @@ fn translate(stack: i64, s: &Service, settings: &Settings<'_>) -> Result<DeployS
 		canary: None,
 		egress: None,
 		predeploy: None,
+		ready: None,
 	})
 }
 

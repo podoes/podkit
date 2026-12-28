@@ -468,6 +468,7 @@ async fn redirects_headers_and_raw_labels_work_through_a_real_traefik() {
 		canary: None,
 		egress: None,
 		predeploy: None,
+		ready: None,
 	};
 	let body = reqwest::Client::new()
 		.post(format!("http://{addr}/v1/deploy"))
@@ -678,6 +679,7 @@ async fn http_01_is_issued_while_plain_http_redirects_to_https() {
 		canary: None,
 		egress: None,
 		predeploy: None,
+		ready: None,
 	};
 	let body = reqwest::Client::new()
 		.post(format!("http://{addr}/v1/deploy"))

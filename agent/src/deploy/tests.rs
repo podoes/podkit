@@ -55,6 +55,7 @@ fn spec() -> DeploySpec {
 		canary: None,
 		egress: None,
 		predeploy: None,
+		ready: None,
 	}
 }
 
