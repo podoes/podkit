@@ -3,6 +3,36 @@
 What changed for the person who runs podkit, newest first. Releases before v0.2.0 are on the
 [releases page](https://github.com/podoes/podkit/releases).
 
+## v0.3.2
+
+Menu items and restore drills that did nothing or always failed now work, new databases wait until they are ready, and schedules are picked in words.
+
+### Upgrade notes
+
+- **Update podkit, then the agents.** The fixes for images, memory, new databases and podgate need an agent of this release. This release has no migrations.
+- **Old images go at once.** The first deploy of each application removes all its images except the newest three.
+- **Memory charts of databases on Podman 5 go up.** The databases do not use more than before: their shared memory was missing.
+- **One setting for existing servers:** `exit_command_delay = 10` in `containers.conf`, then `systemctl --user restart podman.service`. Without it, Podman keeps about 100 leftover processes around. The step is in `docs/install.md`.
+- **Updating the agent of a server on podgate interrupts every site on it for about 11 seconds,** once. It moves to podgate 0.3.3, which replaces the proxy. Servers on Traefik are not affected.
+
+### Changed
+
+- **Schedules in words:** tasks, backups and restore drills offer "Daily at 03:00" or "Weekly on Mo, We". Custom cron stays possible, and saved schedules do not change (#615).
+- **Permissions and notification rules** can be ticked a whole column or section at a time (#615).
+- **Page headers, facts, logs, uptime and Quadlet units** look the same on every page. Log levels are written in full, and a log line on a phone shows its time (#616, #618).
+
+### Fixed
+
+- **Promote** and **Move to another server** in an application's menu did nothing (#615).
+- **Restore drills of MongoDB backups** always ran out of time, so none could pass (#622).
+- **A new Postgres, MySQL or MongoDB database** showed "Running" before it accepted connections (#603).
+- **Old images** were never removed, neither after a deploy nor when an application was deleted (#613).
+- **The memory of databases** on Podman 5 left out shared memory: a Postgres that used 359 MB showed 109 MB (#614).
+- **On podgate,** requests waiting for a container that had just stopped could get `503`, although another one could answer (#626).
+- The firewall page no longer scrolls sideways on a phone, and discarding a task's changes also resets its "Next runs" (#615).
+
+**Full Changelog**: https://github.com/podoes/podkit/compare/v0.3.1...v0.3.2
+
 ## v0.3.1
 
 Applications on a rootless Podman 5 server can see each visitor's own address. Nothing changes until you set it up.

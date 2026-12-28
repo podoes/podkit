@@ -446,6 +446,8 @@ async fn count_inner(ctx: &Ctx, req: &CountRequest) -> Result<u64, String> {
 }
 
 #[cfg(test)]
+mod live_tests;
+#[cfg(test)]
 mod tests {
 	use super::*;
 
