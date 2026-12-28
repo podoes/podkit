@@ -1011,6 +1011,7 @@ mod tests {
 			canary: None,
 			egress: None,
 			predeploy: None,
+			ready: None,
 		}
 	}
 

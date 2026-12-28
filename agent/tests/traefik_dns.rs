@@ -630,6 +630,7 @@ async fn www_redirect_sends_the_other_spelling_to_the_domain_over_tls() {
 		canary: None,
 		egress: None,
 		predeploy: None,
+		ready: None,
 	};
 	let body = reqwest::Client::new()
 		.post(format!("http://{addr}/v1/deploy"))

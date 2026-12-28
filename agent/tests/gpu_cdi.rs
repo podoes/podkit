@@ -193,6 +193,7 @@ async fn deploy_route_passes_the_gpu_through() {
 		canary: None,
 		egress: None,
 		predeploy: None,
+		ready: None,
 	};
 	let body = reqwest::Client::new()
 		.post(format!("http://{addr}/v1/deploy"))

@@ -90,6 +90,7 @@ async fn pitr_relax_confirms_the_reason_after_the_failed_container_is_gone() {
 		canary: None,
 		egress: None,
 		predeploy: None,
+		ready: None,
 	};
 
 	let (tx, rx) = mpsc::channel(64);

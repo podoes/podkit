@@ -41,6 +41,9 @@ const HEALTH_CHECK_ATTEMPTS: u32 = 3;
 const HEALTH_CHECK_INTERVAL: Duration = Duration::from_secs(1);
 /// Traefik's docker provider polls; give it time to pick the new container up.
 const SWAP_DELAY: Duration = Duration::from_secs(3);
+/// How long a started container may take to pass [`DeploySpec::ready`].
+const READY_TIMEOUT: Duration = Duration::from_mins(2);
+const READY_POLL: Duration = Duration::from_millis(250);
 const KEEP_IMAGES: usize = 3;
 const FAILURE_LOG_TAIL: u32 = 20;
 
@@ -343,6 +346,19 @@ async fn execute(
 		cleanup.disarm();
 	}
 	let container_id = container_id.ok_or_else(|| "no container was started".to_string())?;
+	if let Some(command) = &spec.ready
+		&& !answers(&podman, &names[0], command, READY_TIMEOUT).await
+	{
+		log(
+			tx,
+			Stream::System,
+			format!(
+				"the container runs, but its readiness check did not pass within {}s; see its log",
+				READY_TIMEOUT.as_secs()
+			),
+		)
+		.await?;
+	}
 	if spec.routing.is_some() {
 		sync_ingress_networks(&podman).await;
 	}

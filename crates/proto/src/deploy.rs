@@ -125,6 +125,12 @@ pub struct DeploySpec {
 	/// older payloads.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub predeploy: Option<PreDeploy>,
+	/// A command, run as `sh -c` in the new container, that succeeds once the service answers. The
+	/// agent reports the deploy as done only then, or after two minutes, with a line in the log: a
+	/// database that recovers for longer is not a failed deploy. An older agent does not wait.
+	/// Absent in older payloads.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub ready: Option<String>,
 }
 
 /// The one-off command of [`DeploySpec::predeploy`].

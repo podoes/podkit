@@ -289,6 +289,7 @@ async fn spec(
 		canary: None,
 		egress: None,
 		predeploy: None,
+		ready: None,
 	})
 }
 

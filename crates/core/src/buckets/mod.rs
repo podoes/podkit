@@ -492,5 +492,6 @@ pub(crate) async fn spec(s: &AppState, instance_id: i64, bucket: &Bucket) -> App
 		canary: None,
 		egress: None,
 		predeploy: None,
+		ready: None,
 	})
 }
