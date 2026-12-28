@@ -64,7 +64,8 @@ INSERT INTO custom_domains (id, application_id, hostname) VALUES (1, 1, 'shop.ex
 INSERT INTO access_rules (application_id, allow_cidrs, security_headers, redirect_https) VALUES (1, '{10.0.0.0/8}', TRUE, TRUE);
 INSERT INTO access_users (application_id, username, password_hash) VALUES (1, 'qa', 'x');
 INSERT INTO autodeploy_settings (application_id, enabled, branch_patterns) VALUES (1, TRUE, '{main}');
-INSERT INTO autodeploy_freezes (application_id, kind, start_minute, end_minute, utc_offset_minutes, note, created_by) VALUES (1, 'recurring', 100, 200, 0, 'weekend', 1);
+-- Far ahead: a weekly one is active for part of its day, and the page says so.
+INSERT INTO autodeploy_freezes (application_id, kind, utc_offset_minutes, starts_at, ends_at, note, created_by) VALUES (1, 'once', 0, '2099-01-03 00:00+00', '2099-01-05 00:00+00', 'weekend', 1);
 INSERT INTO application_health (application_id, kind, path, expect_status) VALUES (1, 'http', '/healthz', 200);
 INSERT INTO application_replicas (application_id, replicas, max_surge, max_unavailable) VALUES (2, 2, 1, 0);
 INSERT INTO preview_settings (application_id, enabled) VALUES (1, TRUE);
