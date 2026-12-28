@@ -211,6 +211,7 @@ Network=podkit-env-1.network:alias=podkit-db-1
 PublishPort=15432:5432
 Volume=podkit-db-1-data.volume:/var/lib/postgresql/data
 PodmanArgs=--memory=1073741824
+PodmanArgs=--shm-size=536870912
 # podkit logs to a 10 MB k8s-file; under systemd the journal has the logs (journalctl).
 
 [Service]
@@ -452,6 +453,7 @@ Network=podkit-env-1.network:alias=podkit-db-1
 PublishPort=15432:5432
 Volume=podkit-db-1-data.volume:/var/lib/postgresql/data
 PodmanArgs=--memory=1073741824
+PodmanArgs=--shm-size=536870912
 # podkit logs to a 10 MB k8s-file; under systemd the journal has the logs (journalctl).
 
 [Service]
