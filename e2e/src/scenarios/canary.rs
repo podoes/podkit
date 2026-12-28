@@ -182,7 +182,8 @@ async fn get(client: &reqwest::Client, base: &str, host: &str) -> Result<String,
 	let status = answer.status();
 	let body = answer.text().await.map_err(|e| chain(&e))?;
 	if !status.is_success() {
-		return Err(status.to_string());
+		let said: String = body.trim().chars().take(200).collect();
+		return Err(format!("{status}: {said}"));
 	}
 	body.lines()
 		.find_map(|line| line.strip_prefix("Hostname: "))
