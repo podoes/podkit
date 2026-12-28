@@ -338,7 +338,7 @@ fn view(
 							"build-log",
 							"Build log",
 							&format!("{}/log", deployment_url(&base, d.id)),
-							Some(&html! { "Build log " span class="ui-logbar-id" { "#" (d.id) } }),
+							Some(&html! { "Build log " span class="font-normal text-muted-foreground" { "#" (d.id) } }),
 						))
 					}
 				}))

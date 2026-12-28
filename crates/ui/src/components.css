@@ -105,8 +105,8 @@ code { font-size: 0.92em; }
 
 /* Number fields draw no spinner: the arrow keys still step them. */
 /* Scroll areas inside the page get a thinner bar than the page's own. */
-:is(textarea.cn-input, .ui-log, .cn-sidebar-body, .xterm-viewport)::-webkit-scrollbar { width: 8px; height: 8px; }
-:is(textarea.cn-input, .ui-log, .cn-sidebar-body, .xterm-viewport)::-webkit-scrollbar-thumb { border-width: 2px; }
+:is(textarea.cn-input, .cn-log, .cn-sidebar-body, .xterm-viewport)::-webkit-scrollbar { width: 8px; height: 8px; }
+:is(textarea.cn-input, .cn-log, .cn-sidebar-body, .xterm-viewport)::-webkit-scrollbar-thumb { border-width: 2px; }
 
 /* Invalid once the user touched it (`:user-invalid`), or when the server says so with
    aria-invalid. Never on page load. */
@@ -328,22 +328,6 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 .ui-empty-act { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: var(--s-2); }
 /* ---- Log viewer and charts --------------------------------------------------------------- */
 
-.ui-log { height: 24rem; overflow: auto; padding: var(--s-3) 0; border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--log); color: var(--foreground); font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 1.7; outline: none; }
-.ui-log:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.ui-log-line { padding: 0 var(--s-4); white-space: pre-wrap; overflow-wrap: anywhere; }
-.ui-log-line:hover { background-color: var(--secondary); }
-.ui-log-line[hidden] { display: none; }
-.ui-log-line[data-lv="ERR"] { color: var(--destructive); background-color: var(--destructive-soft); }
-.ui-log-line[data-lv="WARN"] { color: var(--warning); }
-.ui-log-line[data-lv="OK"] { color: var(--success); }
-.ui-log-line[data-lv="STEP"] { color: var(--primary-text); }
-.ui-log-line[data-lv="DEBUG"] { color: var(--muted-foreground); }
-.ui-log[data-filter="ERR"] > * > .ui-log-line:not([data-lv="ERR"]),
-.ui-log[data-filter="WARN"] > * > .ui-log-line:not([data-lv="WARN"], [data-lv="ERR"]),
-.ui-log[data-filter="INFO"] > * > .ui-log-line[data-lv="DEBUG"] { display: none; }
-@media (prefers-reduced-motion: no-preference) {
-	.ui-log-line { animation: ui-log-in var(--dur-2) var(--ease-out) both; }
-}
 
 /* Charts: inline SVG with non-scaling strokes; the axis labels are HTML so they never stretch. */
 .ui-chart { display: flex; flex-direction: column; }
@@ -363,7 +347,6 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 @keyframes ui-dot-pulse { 50% { opacity: 0.25; transform: scale(0.7); } }
 @keyframes ui-badge-flip { 0% { transform: scale(0.8); opacity: 0.2; } 60% { transform: scale(1.08); } 100% { transform: none; opacity: 1; } }
 @keyframes ui-shimmer { to { background-position: -200% 0; } }
-@keyframes ui-log-in { from { opacity: 0; transform: translateY(4px); } }
 @keyframes ui-chart-in { from { opacity: 0; transform: scaleY(0.6); } }
 @keyframes ui-vt-out { to { opacity: 0; transform: translateY(-4px); } }
 @keyframes ui-vt-in { from { opacity: 0; transform: translateY(6px); } }
@@ -1253,7 +1236,7 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 /* The end of the build log: anchored at the bottom, so the newest lines are the ones shown. */
 /* Five whole lines: the space above and below is a border, so no half line shows in it. */
 .ui-tail { display: flex; flex-direction: column-reverse; box-sizing: content-box; max-height: 9em; overflow: hidden; padding-inline: var(--s-5); border: solid var(--log); border-width: var(--s-4) 0; border-radius: var(--r-md); background-color: var(--log); font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 1.8; }
-.ui-tail .ui-log-line { padding: 0; }
+.ui-tail .cn-log-line { padding: 0; }
 .ui-tail > div:empty::after { content: "Waiting for the build log\2026"; color: var(--muted-foreground); }
 
 .ui-figures { display: grid; grid-template-columns: minmax(0, 1.65fr) repeat(2, minmax(0, 1fr)); gap: var(--s-5); }
@@ -1305,14 +1288,6 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 .ui-app-mon figcaption { flex-direction: column; align-items: flex-start; gap: var(--s-3); }
 .ui-app-mon #metrics-body figure h3 { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: var(--fw-bold); }
 
-.ui-app-logs .ui-logbox > .ui-log { height: min(40rem, 66dvh); max-height: none; }
-.ui-app-logs .ui-log-line { padding-block: 3px; border-block-end: var(--bw) solid var(--grid); }
-/* A level or a search that leaves no line says so. */
-.ui-log-none { display: none; margin: 0; padding: var(--s-7) var(--s-5); color: var(--muted-foreground); font-family: var(--font-sans); text-align: center; }
-.ui-log:not([data-filter]):has(.ui-log-line):not(:has(.ui-log-line:not([hidden]))) > .ui-log-none,
-.ui-log[data-filter="INFO"]:has(.ui-log-line):not(:has(.ui-log-line:not([hidden], [data-lv="DEBUG"]))) > .ui-log-none,
-.ui-log[data-filter="WARN"]:has(.ui-log-line):not(:has(.ui-log-line:is([data-lv="WARN"], [data-lv="ERR"]):not([hidden]))) > .ui-log-none,
-.ui-log[data-filter="ERR"]:has(.ui-log-line):not(:has(.ui-log-line[data-lv="ERR"]:not([hidden]))) > .ui-log-none { display: block; }
 
 @media (max-width: 1100px) {
 	.ui-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1346,40 +1321,15 @@ html input:where([type="checkbox"]):disabled, html input:where([type="radio"]):d
 	.ui-deps-when { justify-self: end; }
 }
 
-/* The log viewer as one panel: a toolbar (title, live, follow, copy; then the level chips and
-   search) over the lines. Each line is a time, a level and the text. */
-.ui-logbox { min-width: 0; border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--log); overflow: clip; }
-.ui-logbar { display: grid; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-bottom: var(--bw) solid var(--border); }
-.ui-logbar-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); }
-.ui-logbar-title { margin: 0 auto 0 0; font-size: var(--fs-md); font-weight: var(--fw-bold); }
-.ui-logbar-id { color: var(--subtle-foreground); font-weight: var(--fw-regular); }
-.ui-logbar-live { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--muted-foreground); font-size: var(--fs-xs); }
-.ui-logbar-end { display: flex; align-items: center; gap: var(--s-4); margin-inline-start: auto; }
-.ui-logbar-title + .ui-logbar-live + .ui-logbar-end { margin-inline-start: 0; }
-.ui-logbar-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
-.ui-logbar-search { flex: 1 1 10rem; max-width: 16rem; margin-inline-start: auto; }
-.ui-logbox > .ui-log { min-height: 10rem; max-height: min(32rem, 60dvh); height: auto; border: 0; border-radius: 0; background-color: transparent; }
-/* A generated file (the Quadlet tab): as tall as its text, up to the log's height. */
-.ui-logbox > .ui-log.ui-quadlet-log { height: auto; max-block-size: min(32rem, 60dvh); }
-.ui-log-line:has(> .ui-log-ts) { display: grid; grid-template-columns: 8ch 5ch minmax(0, 1fr); gap: var(--s-3); color: var(--foreground); }
-.ui-log-ts { color: var(--subtle-foreground); }
-.ui-log-lv { font-weight: var(--fw-bold); }
-.ui-log-tx { overflow-wrap: anywhere; }
-.ui-log-line[data-lv="INFO"] > .ui-log-lv { color: var(--info); }
-.ui-log-line[data-lv="STEP"] > .ui-log-lv { color: var(--primary-text); }
-.ui-log-line[data-lv="WARN"] > .ui-log-lv { color: var(--warning); }
-.ui-log-line[data-lv="OK"] > .ui-log-lv { color: var(--success); }
-.ui-log-line[data-lv="DEBUG"] > .ui-log-lv, .ui-log-line[data-lv="DEBUG"] > .ui-log-tx { color: var(--muted-foreground); }
-.ui-log-line[data-lv="ERR"] > .ui-log-lv, .ui-log-line[data-lv="ERR"] > .ui-log-tx { color: var(--destructive); }
+/* The log viewer is as tall as its lines, up to a good part of the screen. */
+.cn-log-panel { background-color: var(--log); }
+.cn-log-panel > .cn-log { height: auto; min-height: 10rem; max-height: min(32rem, 60dvh); }
+.ui-app-logs .cn-log-panel > .cn-log { height: min(40rem, 66dvh); max-height: none; }
 
 @media (max-width: 760px) {
 	.ui-head-id h1 { font-size: var(--fs-2xl); font-family: var(--font-display); }
 	.ui-head > .ui-app-actions { flex-basis: 100%; margin-inline-start: 0; }
 	.ui-stats > div { flex-basis: 9rem; }
-	.ui-logbar-search { max-width: none; flex-basis: 100%; }
-	.ui-log-line:has(> .ui-log-ts) { grid-template-columns: 5ch minmax(0, 1fr); }
-	.ui-log-ts { display: none; }
-	.ui-logbox > .ui-log { max-height: min(26rem, 52dvh); }
 }
 
 /* A service of a stack: its mark, name, image and, when it failed, why. */
@@ -2234,13 +2184,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-clone-options .ui-check > span { display: grid; gap: var(--s-1); }
 .ui-clone-progress { display: grid; gap: var(--s-4); }
 /* == uptime == */
-/* The day strip: one bar per UTC day, oldest first; the label of the strip carries the number. */
-.ui-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(2px, 1fr); align-items: end; gap: 2px; height: 2rem; margin: 0; padding: 0; list-style: none; }
-/* A bad day is shorter as well as another colour. */
-.ui-strip-day { height: 20%; border-radius: 3px; background-color: var(--border-strong); }
-.ui-strip-day[data-level="ok"] { height: 100%; background-color: var(--success-mark); }
-.ui-strip-day[data-level="partial"] { height: 75%; background-color: var(--warning); }
-.ui-strip-day[data-level="down"] { height: 50%; background-color: var(--destructive-mark); }
 
 /* A check in the list and on the public status page. */
 .ui-probe-row { display: grid; gap: var(--s-3); padding: var(--s-4) 0; border-block-end: var(--bw) solid var(--border); }
@@ -2257,8 +2200,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-pub-summary[data-state="down"] { background-color: var(--destructive-soft); }
 .ui-pub-summary[data-state="unknown"] { background-color: var(--muted); }
 .ui-pub-list { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0 var(--s-5); border: var(--bw) solid var(--border); border-radius: var(--r-lg); background-color: var(--card); list-style: none; }
-/* 90 day cells need 90 columns plus gaps: below 30rem the gap goes to 1px so the strip fits a phone instead of widening the page. */
-@media (max-width: 30rem) { .ui-pub .ui-strip { grid-auto-columns: minmax(1px, 1fr); gap: 1px; } }
 .ui-probe-row { min-inline-size: 0; }
 .ui-pub-foot { color: var(--subtle-foreground); font-size: var(--fs-sm); }
 /* == chart markers and counters ==
@@ -2350,15 +2291,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-logs-range { flex: 0 1 11rem; }
 .ui-logs-checks { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); width: 100%; }
 .ui-logs-chips { display: grid; gap: var(--s-2); }
-.ui-log-line.ui-log-stored:has(> .ui-log-ts) { grid-template-columns: 14ch minmax(0, 14ch) 7ch minmax(0, 1fr); grid-template-areas: "ts src lv tx"; padding-block: 5px; border-block-end: var(--bw) solid var(--grid); }
-.ui-log-stored > .ui-log-ts { grid-area: ts; }
-.ui-log-stored > .ui-log-lv { grid-area: lv; }
-.ui-log-stored > .ui-log-tx { grid-area: tx; }
-.ui-log-src { grid-area: src; overflow: hidden; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 40rem) {
-	.ui-log-line.ui-log-stored:has(> .ui-log-ts) { grid-template-columns: auto 7ch minmax(0, 1fr); grid-template-areas: "ts lv src" "tx tx tx"; }
-	.ui-log-stored > .ui-log-ts { display: block; }
-}
 /* One card per uptime check: its state and figures over a bar per day. */
 .ui-up-list { display: grid; gap: var(--s-4); margin: 0; padding: 0; list-style: none; }
 .ui-up { display: grid; gap: var(--s-4); min-width: 0; padding: var(--card-pad); }
@@ -2373,7 +2305,6 @@ a.ui-todo-name:focus-visible { outline: 2px solid var(--ring); outline-offset: 2
 .ui-up-figures { display: flex; gap: var(--s-6); margin: 0; margin-inline-start: auto; text-align: end; font-variant-numeric: tabular-nums; }
 .ui-up-figures dt { color: var(--muted-foreground); font-size: var(--fs-sm); }
 .ui-up-figures dd { margin: 0; font-weight: var(--fw-bold); }
-@media (max-width: 40rem) { .ui-up .ui-strip { grid-auto-columns: minmax(1px, 1fr); gap: 1px; } }
 .ui-up-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; gap: var(--page-gap); min-width: 0; }
 .ui-up-cols > :only-child { grid-column: 1 / -1; }
 @media (max-width: 68rem) { .ui-up-cols { grid-template-columns: minmax(0, 1fr); } }

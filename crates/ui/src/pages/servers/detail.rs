@@ -22,10 +22,12 @@ use super::{
 	server_tabs,
 };
 use crate::act;
-use crate::components::{BannerKind, Confirm, banner, glyph, icon, later_controls, soon_tag};
+use crate::components::{
+	BannerKind, Confirm, banner, glyph, icon, later_controls, log_viewer, soon_tag,
+};
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
-use crate::live::{job_log, log_view};
+use crate::live::job_log;
 use crate::pages::projects::cards::relative_time;
 use crate::status::{Status, poll, status_badge};
 use crate::{error, sse};
@@ -513,7 +515,7 @@ async fn detail(
 				h2 id="bootstrap-title" class="ui-sec-h" { "Bootstrap log" }
 				@if frame.found.bootstrap.is_some() {
 					p class="ui-lede" { "Re-running reinstalls the agent and refreshes its service unit over SSH." }
-					(log_view(LOG_ID, &log_url))
+					(log_viewer(LOG_ID, "Setup log", &log_url))
 				} @else {
 					p class="ui-lede" { "No bootstrap has run yet." }
 				}

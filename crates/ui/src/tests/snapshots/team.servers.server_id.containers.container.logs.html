@@ -1,7 +1,9 @@
 event: datastar-patch-elements
 data: selector #host-log
 data: mode append
-data: elements <div class="break-all whitespace-pre-wrap text-muted-foreground">server agent unavailable</div>
+data: elements <div class="cn-log-line cn-log-error">
+<span class="cn-log-time">WHEN</span> <span class="cn-log-level">error</span> <span class="cn-log-message">server agent unavailable</span>
+</div>
 
 event: datastar-patch-signals
 data: signals {"_live":false}
@@ -11,7 +13,9 @@ data: signals {"_live":false}
 event: datastar-patch-elements
 data: selector #host-log
 data: mode append
-data: elements <div class="break-all whitespace-pre-wrap text-muted-foreground">You don't have permission to do that.</div>
+data: elements <div class="cn-log-line cn-log-error">
+<span class="cn-log-time">WHEN</span> <span class="cn-log-level">error</span> <span class="cn-log-message">You don't have permission to do that.</span>
+</div>
 
 event: datastar-patch-signals
 data: signals {"_live":false}
@@ -21,7 +25,9 @@ data: signals {"_live":false}
 event: datastar-patch-elements
 data: selector #host-log
 data: mode append
-data: elements <div class="break-all whitespace-pre-wrap text-muted-foreground">server agent is not installed yet; bootstrap the server first</div>
+data: elements <div class="cn-log-line cn-log-error">
+<span class="cn-log-time">WHEN</span> <span class="cn-log-level">error</span> <span class="cn-log-message">server agent is not installed yet; bootstrap the server first</span>
+</div>
 
 event: datastar-patch-signals
 data: signals {"_live":false}

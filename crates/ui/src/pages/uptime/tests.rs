@@ -342,7 +342,7 @@ async fn uptime_the_public_page_shows_only_picked_checks_and_no_internal_address
 	assert_not_contains(&body, "<i>Website</i>");
 	assert_contains(&body, "docs");
 	assert_contains(&body, "Some systems are down");
-	assert_contains(&body, "ui-strip");
+	assert_contains(&body, "cn-uptime");
 	assert_contains(&body, "95%");
 	// Nothing internal, however it is spelled.
 	for leak in [

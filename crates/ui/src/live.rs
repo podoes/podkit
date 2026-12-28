@@ -13,15 +13,16 @@ use std::time::Duration;
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response, Sse, sse::Event, sse::KeepAlive};
+use chadcn_components::log_view::{Level, LogLine};
 use datastar::consts::ElementPatchMode;
 use datastar::prelude::*;
 use futures_util::StreamExt;
 use futures_util::stream::{self, BoxStream, Stream};
-use maud::{Markup, html};
+use maud::{Markup, Render, html};
 use serde_json::json;
 use tokio::time::{Instant, timeout_at};
 
-use super::sse::{self, js_string};
+use super::sse;
 use crate::error;
 use podkit_core::applications::routes::{AgentLogStep, agent_log_step};
 use podkit_core::auth::access::StreamAccess;
@@ -141,12 +142,13 @@ pub(crate) fn job_log(
 /// A log stream that could not start: say so inside the log and stop the "Live" indicator.
 pub(crate) fn log_failure(target: &str, e: &ServerError) -> Response {
 	let message = error::message(e);
-	let line = html! {
-		div class="break-all whitespace-pre-wrap text-muted-foreground" { (message) }
-	};
-	sse::patch_into(&format!("#{target}"), ElementPatchMode::Append, &line)
-		.and(sse::signals(&json!({ "_live": false })))
-		.into_response()
+	sse::patch_into(
+		&format!("#{target}"),
+		ElementPatchMode::Append,
+		&error_line(&message),
+	)
+	.and(sse::signals(&json!({ "_live": false })))
+	.into_response()
 }
 
 /// Streams a container's log from the agent into `#target_id`. The tail the
@@ -272,10 +274,10 @@ fn append_event(selector: &str, batch: &[Item]) -> Event {
 		.write_as_axum_sse_event()
 }
 
-/// The level a line is shown at (`data-lv`): what the colour and the filter chips key on.
+/// The level a line is shown at: what the colour and the filter key on.
 /// Podkit's own narration (the system stream) reads as a step; for the rest the words of the
 /// line decide, because a container writes plain progress to stderr as often as an error.
-fn level(stream: proto::Stream, line: &str) -> &'static str {
+fn level(stream: proto::Stream, line: &str) -> Level {
 	let lower = line.to_ascii_lowercase();
 	let has = |words: &[&str]| {
 		lower
@@ -293,23 +295,23 @@ fn level(stream: proto::Stream, line: &str) -> &'static str {
 		"denied",
 		"oom",
 	]) {
-		"ERR"
+		Level::Error
 	} else if has(&["warn", "warning", "deprecated"]) {
-		"WARN"
+		Level::Warn
 	} else if has(&["debug", "trace"]) {
-		"DEBUG"
+		Level::Debug
 	} else if line.starts_with('\u{2713}')
 		|| lower.starts_with("successfully")
 		|| lower.contains("health check passed")
 	{
-		"OK"
+		Level::Success
 	} else if matches!(stream, proto::Stream::System)
 		|| lower.starts_with("step ")
 		|| (line.starts_with('[') && line.contains('/') && line.contains("] "))
 	{
-		"STEP"
+		Level::Step
 	} else {
-		"INFO"
+		Level::Info
 	}
 }
 
@@ -321,85 +323,44 @@ fn clock(ts: Option<i64>) -> String {
 	format!("{:02}:{:02}:{:02}", at.hour(), at.minute(), at.second())
 }
 
-/// One log line: time, level and text. Text goes through maud's escaping only.
+/// One log line: time, level and text.
 fn line_markup(stream: proto::Stream, line: &str, ts: Option<i64>) -> Markup {
-	let lv = level(stream, line);
-	html! {
-		div class="ui-log-line" data-lv=(lv) {
-			span class="ui-log-ts" { (clock(ts)) }
-			span class="ui-log-lv" { (lv) }
-			span class="ui-log-tx" { (line) }
-		}
-	}
+	LogLine::new(line)
+		.time(&clock(ts))
+		.level(level(stream, line))
+		.render()
 }
 
 /// A stored line: day and time, level, where it came from and the text. The level is the one the
 /// line said; a line that said nothing is read like a live one.
 fn stored_markup(l: &StoredLine) -> Markup {
-	let lv = match l.level {
-		Some(proto::LogLevel::Debug) => "DEBUG",
-		Some(proto::LogLevel::Info) => "INFO",
-		Some(proto::LogLevel::Warn) => "WARN",
-		Some(proto::LogLevel::Error) => "ERR",
-		Some(proto::LogLevel::Unknown) => "UNKNOWN",
+	let level = match l.level {
+		Some(proto::LogLevel::Debug) => Level::Debug,
+		Some(proto::LogLevel::Info) => Level::Info,
+		Some(proto::LogLevel::Warn) => Level::Warn,
+		Some(proto::LogLevel::Error) => Level::Error,
+		Some(proto::LogLevel::Unknown) => Level::Unknown,
 		None => level(l.stream, &l.line),
 	};
-	html! {
-		div class="ui-log-line ui-log-stored" data-lv=(lv) {
-			span class="ui-log-ts" { (fmt::stamp(l.ts)) }
-			span class="ui-log-lv" { (lv) }
-			span class="ui-log-src" title=(l.source) { (l.source) }
-			span class="ui-log-tx" { (l.line) }
-		}
-	}
+	LogLine::new(&l.line)
+		.time(&fmt::stamp(l.ts))
+		.level(level)
+		.source(&l.source)
+		.render()
 }
 
 fn notice_markup(text: &str) -> Markup {
-	html! {
-		div class="ui-log-line" data-lv="DEBUG" {
-			span class="ui-log-ts" { (clock(None)) }
-			span class="ui-log-lv" { "NOTE" }
-			span class="ui-log-tx" { (text) }
-		}
-	}
+	LogLine::new(text).time(&clock(None)).render()
 }
 
 /// A line the page itself writes into the log when the stream cannot start (nothing is
 /// running, the agent is down): an error row like any other, so it is filtered and read the
 /// same way.
 pub(crate) fn error_line(text: &str) -> Markup {
-	html! {
-		div class="ui-log-line" data-lv="ERR" {
-			span class="ui-log-ts" { (clock(None)) }
-			span class="ui-log-lv" { "ERR" }
-			span class="ui-log-tx" { (text) }
-		}
-	}
-}
-
-/// A scrollable monospace log that starts streaming from `stream_url` as soon
-/// as it loads. The endpoint must answer with [`job_log`] or [`container_log`]
-/// for the same `id`.
-///
-/// Uses the signals `_live` (shown while streaming) and `_follow` (the
-/// auto-scroll toggle), so a page holds one log view.
-pub fn log_view(id: &str, stream_url: &str) -> Markup {
-	let on_load = format!("@get({})", js_string(stream_url));
-	html! {
-		div class="flex flex-col gap-2" "data-signals"="{_live: true, _follow: true}" {
-			div class="flex items-center justify-between text-xs text-muted-foreground" {
-				span "data-text"="$_live ? 'Live' : 'Ended'" {}
-				label class="flex cursor-pointer items-center gap-2" {
-					input type="checkbox" "data-bind:_follow";
-					"Auto-scroll"
-				}
-			}
-			div class="h-96 overflow-auto rounded-[length:var(--r-md)] border border-border bg-card p-3 font-mono text-xs leading-5 text-card-foreground"
-				"data-init"="new MutationObserver(() => { if ($_follow) el.scrollTop = el.scrollHeight }).observe(el, {childList: true, subtree: true})" {
-				div id=(id) "data-init"=(on_load) {}
-			}
-		}
-	}
+	LogLine::new(text)
+		.time(&clock(None))
+		.level(Level::Error)
+		.render()
 }
 
 #[cfg(test)]
@@ -415,7 +376,7 @@ pub(super) fn test_router() -> axum::Router<AppState> {
 	}
 	async fn view() -> Markup {
 		html! {
-			(log_view("log", "/_test/live/job/1"))
+			(crate::components::log_viewer("log", "Log", "/_test/live/job/1"))
 			(super::status::status_badge(podkit_core::deployments::DeploymentStatus::Building))
 			(super::status::poll("/_test/live/view", true))
 		}
@@ -509,14 +470,14 @@ mod tests {
 			.collect()
 	}
 
-	/// The text of each line, in order, across all append patches (the `ui-log-tx` span).
+	/// The text of each line, in order, across all append patches (the `cn-log-message` span).
 	fn lines(events: &[Sse]) -> Vec<String> {
 		events
 			.iter()
 			.filter(|e| e.is_append_to("#log"))
 			.flat_map(|e| {
 				let html = e.html();
-				html.split("class=\"ui-log-tx\">")
+				html.split("class=\"cn-log-message\">")
 					.skip(1)
 					.filter_map(|d| d.split_once("</span>").map(|(text, _)| text.to_owned()))
 					.collect::<Vec<_>>()
@@ -560,12 +521,9 @@ mod tests {
 		let events = reader.await.unwrap();
 		assert_eq!(lines(&events), ["one", "two", "three", "four"]);
 		let html: String = events.iter().map(Sse::html).collect();
-		assert!(
-			html.contains(r#"<div class="ui-log-line" data-lv="INFO">"#),
-			"{html}"
-		);
+		assert!(html.contains(r#"<div class="cn-log-line">"#), "{html}");
 		// The system stream is podkit's own narration: a step.
-		assert!(html.contains(r#"data-lv="STEP"><span"#), "{html}");
+		assert!(html.contains(r#"cn-log-step"><span"#), "{html}");
 		assert!(ends_with_live_false(&events), "{events:?}");
 	}
 
@@ -573,21 +531,21 @@ mod tests {
 	fn the_level_comes_from_the_words_of_the_line() {
 		use proto::Stream::{Stderr, Stdout, System};
 		for (stream, line, want) in [
-			(Stdout, "listening on :8080", "INFO"),
-			(Stderr, "listening on :8080", "INFO"),
-			(Stderr, "error: connection refused", "ERR"),
-			(Stdout, "npm ERR! code ELIFECYCLE", "ERR"),
-			(Stdout, "Build failed with 2 errors", "ERR"),
-			(Stdout, "warn: image is 2 MB", "WARN"),
-			(Stdout, "WARNING deprecated flag", "WARN"),
-			(Stdout, "debug: cache miss", "DEBUG"),
-			(Stdout, "\u{2713} Compiled successfully", "OK"),
-			(Stdout, "Health check passed (3/3)", "OK"),
-			(Stdout, "STEP 4/7: RUN pnpm build", "STEP"),
-			(Stdout, "[2/7] WORKDIR /app", "STEP"),
-			(System, "removing service db", "STEP"),
+			(Stdout, "listening on :8080", Level::Info),
+			(Stderr, "listening on :8080", Level::Info),
+			(Stderr, "error: connection refused", Level::Error),
+			(Stdout, "npm ERR! code ELIFECYCLE", Level::Error),
+			(Stdout, "Build failed with 2 errors", Level::Error),
+			(Stdout, "warn: image is 2 MB", Level::Warn),
+			(Stdout, "WARNING deprecated flag", Level::Warn),
+			(Stdout, "debug: cache miss", Level::Debug),
+			(Stdout, "\u{2713} Compiled successfully", Level::Success),
+			(Stdout, "Health check passed (3/3)", Level::Success),
+			(Stdout, "STEP 4/7: RUN pnpm build", Level::Step),
+			(Stdout, "[2/7] WORKDIR /app", Level::Step),
+			(System, "removing service db", Level::Step),
 			// A word inside a longer word is not the level.
-			(Stdout, "terror of the deep, warnings-as-docs", "INFO"),
+			(Stdout, "terror of the deep, warnings-as-docs", Level::Info),
 		] {
 			assert_eq!(level(stream, line), want, "{line}");
 		}
@@ -598,11 +556,11 @@ mod tests {
 		let html =
 			line_markup(proto::Stream::Stdout, "error: <b>x</b>", Some(3_723_000)).into_string();
 		assert!(
-			html.contains(r#"<span class="ui-log-ts">01:02:03</span>"#),
+			html.contains(r#"<span class="cn-log-time">01:02:03</span>"#),
 			"{html}"
 		);
 		assert!(
-			html.contains(r#"<span class="ui-log-lv">ERR</span>"#),
+			html.contains(r#"<span class="cn-log-level">error</span>"#),
 			"{html}"
 		);
 		assert!(html.contains("error: &lt;b&gt;x&lt;/b&gt;"), "{html}");
@@ -816,13 +774,5 @@ mod tests {
 		assert_eq!(stream.headers()[header::CONTENT_TYPE], "text/event-stream");
 		let events = read(stream).await;
 		assert_eq!(lines(&events), ["hi"]);
-	}
-
-	#[test]
-	fn log_view_embeds_the_stream_url_safely() {
-		let html = log_view("log", "/x');alert(1);//").0;
-		assert!(html.contains(r#"id="log""#), "{html}");
-		assert!(html.contains(r"/x\u0027);alert(1);//')"), "{html}");
-		assert!(html.contains("data-bind:_follow"), "{html}");
 	}
 }

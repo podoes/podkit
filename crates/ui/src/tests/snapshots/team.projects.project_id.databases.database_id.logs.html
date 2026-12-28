@@ -97,49 +97,49 @@
 </div>
 </div>
 <div class="cn-card-body">
-<div class="ui-logbox" data-signals="{_live: true, _follow: true, _q: '', _copied: false}">
-<div class="ui-logbar">
-<div class="ui-logbar-main">
-<span class="ui-logbar-live" role="status">
-<span class="ui-dot ui-dot-progress" data-class:ui-dot-progress="$_live" data-class:ui-dot-neutral="!$_live" aria-hidden="true">
-</span>
-<span data-text="$_live ? 'Live' : 'Ended'">Live</span>
-</span>
-<div class="ui-logbar-end">
-<label class="ui-check text-xs text-muted-foreground">
-<input type="checkbox" class="cn-checkbox" data-bind:_follow>Follow</label>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const root = document.getElementById('container-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
-<use href="/static/icons.svg?v=HASH#copy">
-</use>
+<div class="cn-log-panel">
+<div class="cn-log-bar">
+<div class="cn-log-row">
+<span class="cn-log-live" role="status">Live</span>
+<label class="cn-log-follow cn-log-tool">
+<input type="checkbox" class="cn-checkbox" form="" autocomplete="off" data-cn-log-follow checked>Follow</label>
+<div class="cn-log-tool">
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-cn-log-copy="">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
 </svg>
-<span data-text="$_copied ? 'Copied' : 'Copy'">Copy</span>
+<span>Copy</span>
 </button>
 </div>
 </div>
-<div class="ui-logbar-filter">
-<div class="ui-seg" role="group" aria-label="Show log levels">
-<button type="button" class="ui-seg-btn" aria-pressed="true" data-on:click="const s = document.getElementById('container-log-scroll'); delete s.dataset.filter; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">All</button>
-<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('container-log-scroll'); s.dataset.filter = 'INFO'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Info</button>
-<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('container-log-scroll'); s.dataset.filter = 'WARN'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Warn</button>
-<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('container-log-scroll'); s.dataset.filter = 'ERR'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Error</button>
+<div class="cn-log-row cn-log-tool">
+<fieldset data-ui="segmented" class="cn-field cn-fieldset">
+<legend class="cn-sr">Lines to show</legend>
+<div class="cn-segments cn-segments-sm">
+<label class="cn-segment">
+<input type="radio" name="container-log-level" value="all" checked class="cn-segment-input" form="" autocomplete="off">All</label>
+<label class="cn-segment">
+<input type="radio" name="container-log-level" value="info" class="cn-segment-input" form="" autocomplete="off">Info</label>
+<label class="cn-segment">
+<input type="radio" name="container-log-level" value="warn" class="cn-segment-input" form="" autocomplete="off">Warn</label>
+<label class="cn-segment">
+<input type="radio" name="container-log-level" value="error" class="cn-segment-input" form="" autocomplete="off">Error</label>
 </div>
-<div class="ui-field-icon ui-logbar-search">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
+</fieldset>
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
 </svg>
-<input type="search" class="cn-input" autocomplete="off" placeholder="Search the log" aria-label="Search the container log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('container-log-scroll')._apply()">
+<span class="cn-sr">Search the log</span>
+<input name="container-log-search" type="search" placeholder="Search the log" class="cn-search-input" form="" autocomplete="off">
+</label>
 </div>
 </div>
+<div data-ui="log-view" id="container-log" role="log" aria-label="Container log" tabindex="0" class="cn-log" data-signals="{_live: true}" data-attr:data-cn-ended="!$_live" data-init="@get('/teams/1/projects/1/databases/1/logs/stream')">
 </div>
-<div id="container-log-scroll" class="ui-log" tabindex="0" role="region" aria-label="Container log" data-init="const apply = () =&gt; { const q = ($_q || '').toLowerCase(); if (q !== '' || el._filtered) { for (const l of el.firstElementChild.children) l.hidden = q !== '' &amp;&amp; !l.textContent.toLowerCase().includes(q); el._filtered = q !== '' } if ($_follow) el.scrollTop = el.scrollHeight }; el._apply = apply; new MutationObserver(apply).observe(el, {childList: true, subtree: true})">
-<div id="container-log" data-init="@get('/teams/1/projects/1/databases/1/logs/stream')">
-</div>
-<p class="ui-log-none">No lines match. Change the level or the search.</p>
-</div>
-<p class="sr-only" role="status" data-text="$_copied ? 'Copied the log' : ''">
-</p>
+<p class="cn-log-none" role="status" hidden>No lines match. Change the level or the search.</p>
 </div>
 </div>
 </div>
@@ -262,49 +262,49 @@
 </div>
 </div>
 <div class="cn-card-body">
-<div class="ui-logbox" data-signals="{_live: true, _follow: true, _q: '', _copied: false}">
-<div class="ui-logbar">
-<div class="ui-logbar-main">
-<span class="ui-logbar-live" role="status">
-<span class="ui-dot ui-dot-progress" data-class:ui-dot-progress="$_live" data-class:ui-dot-neutral="!$_live" aria-hidden="true">
-</span>
-<span data-text="$_live ? 'Live' : 'Ended'">Live</span>
-</span>
-<div class="ui-logbar-end">
-<label class="ui-check text-xs text-muted-foreground">
-<input type="checkbox" class="cn-checkbox" data-bind:_follow>Follow</label>
-<button type="button" class="cn-button cn-button-secondary cn-button-sm" data-on:click="const root = document.getElementById('container-log'); const t = Array.from(root.children).filter(l =&gt; !l.hidden &amp;&amp; getComputedStyle(l).display !== 'none').map(l =&gt; Array.from(l.children).map(c =&gt; c.textContent).join(' ') || l.textContent).join('\n'); const done = () =&gt; { $_copied = true; setTimeout(() =&gt; $_copied = false, 1600) }; if (window.isSecureContext &amp;&amp; navigator.clipboard) { navigator.clipboard.writeText(t).then(done) } else { const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0'; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); done() }">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="copy">
-<use href="/static/icons.svg?v=HASH#copy">
-</use>
+<div class="cn-log-panel">
+<div class="cn-log-bar">
+<div class="cn-log-row">
+<span class="cn-log-live" role="status">Live</span>
+<label class="cn-log-follow cn-log-tool">
+<input type="checkbox" class="cn-checkbox" form="" autocomplete="off" data-cn-log-follow checked>Follow</label>
+<div class="cn-log-tool">
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-cn-log-copy="">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
 </svg>
-<span data-text="$_copied ? 'Copied' : 'Copy'">Copy</span>
+<span>Copy</span>
 </button>
 </div>
 </div>
-<div class="ui-logbar-filter">
-<div class="ui-seg" role="group" aria-label="Show log levels">
-<button type="button" class="ui-seg-btn" aria-pressed="true" data-on:click="const s = document.getElementById('container-log-scroll'); delete s.dataset.filter; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">All</button>
-<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('container-log-scroll'); s.dataset.filter = 'INFO'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Info</button>
-<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('container-log-scroll'); s.dataset.filter = 'WARN'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Warn</button>
-<button type="button" class="ui-seg-btn" aria-pressed="false" data-on:click="const s = document.getElementById('container-log-scroll'); s.dataset.filter = 'ERR'; for (const b of el.parentElement.children) b.setAttribute('aria-pressed', String(b === el))">Error</button>
+<div class="cn-log-row cn-log-tool">
+<fieldset data-ui="segmented" class="cn-field cn-fieldset">
+<legend class="cn-sr">Lines to show</legend>
+<div class="cn-segments cn-segments-sm">
+<label class="cn-segment">
+<input type="radio" name="container-log-level" value="all" checked class="cn-segment-input" form="" autocomplete="off">All</label>
+<label class="cn-segment">
+<input type="radio" name="container-log-level" value="info" class="cn-segment-input" form="" autocomplete="off">Info</label>
+<label class="cn-segment">
+<input type="radio" name="container-log-level" value="warn" class="cn-segment-input" form="" autocomplete="off">Warn</label>
+<label class="cn-segment">
+<input type="radio" name="container-log-level" value="error" class="cn-segment-input" form="" autocomplete="off">Error</label>
 </div>
-<div class="ui-field-icon ui-logbar-search">
-<svg class="ui-icon " aria-hidden="true" focusable="false" data-icon="search">
-<use href="/static/icons.svg?v=HASH#search">
-</use>
+</fieldset>
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
 </svg>
-<input type="search" class="cn-input" autocomplete="off" placeholder="Search the log" aria-label="Search the container log" data-bind:_q data-on:input__debounce.150ms="document.getElementById('container-log-scroll')._apply()">
+<span class="cn-sr">Search the log</span>
+<input name="container-log-search" type="search" placeholder="Search the log" class="cn-search-input" form="" autocomplete="off">
+</label>
 </div>
 </div>
+<div data-ui="log-view" id="container-log" role="log" aria-label="Container log" tabindex="0" class="cn-log" data-signals="{_live: true}" data-attr:data-cn-ended="!$_live" data-init="@get('/teams/1/projects/1/databases/1/logs/stream')">
 </div>
-<div id="container-log-scroll" class="ui-log" tabindex="0" role="region" aria-label="Container log" data-init="const apply = () =&gt; { const q = ($_q || '').toLowerCase(); if (q !== '' || el._filtered) { for (const l of el.firstElementChild.children) l.hidden = q !== '' &amp;&amp; !l.textContent.toLowerCase().includes(q); el._filtered = q !== '' } if ($_follow) el.scrollTop = el.scrollHeight }; el._apply = apply; new MutationObserver(apply).observe(el, {childList: true, subtree: true})">
-<div id="container-log" data-init="@get('/teams/1/projects/1/databases/1/logs/stream')">
-</div>
-<p class="ui-log-none">No lines match. Change the level or the search.</p>
-</div>
-<p class="sr-only" role="status" data-text="$_copied ? 'Copied the log' : ''">
-</p>
+<p class="cn-log-none" role="status" hidden>No lines match. Change the level or the search.</p>
 </div>
 </div>
 </div>

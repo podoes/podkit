@@ -20,11 +20,10 @@ use serde_json::json;
 use super::key_picker::key_picker;
 use super::usage::{load_ring, memory_of, percent};
 use super::{detail_url, hardware_parts, host_port, list_url, local_badge, server_mark};
-use crate::components::{Tone, badge, dialog, icon};
+use crate::components::{Tone, badge, dialog, icon, log_viewer};
 use crate::error;
 use crate::extract::TeamCtx;
 use crate::layout::{app_page, form_error};
-use crate::live::log_view;
 use crate::pages::infrastructure::{self, Tab};
 use crate::sse::{self, js_string};
 use crate::status::Status;
@@ -450,7 +449,7 @@ fn bootstrap_step(team: TeamId, server: &Server) -> Markup {
 			p class="text-sm" {
 				"Added " strong { (server.name) } ". podkit is connecting, pinning the host key and installing the agent."
 			}
-			(log_view(LOG_ID, &format!("{url}/log")))
+			(log_viewer(LOG_ID, "Setup log", &format!("{url}/log")))
 			p class="text-sm" {
 				a class="font-medium underline underline-offset-4" href=(url) { "Open the server" }
 			}

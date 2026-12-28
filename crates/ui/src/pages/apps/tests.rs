@@ -1236,11 +1236,10 @@ async fn deploy_queues_a_deployment_and_opens_its_page_with_a_streaming_log(db: 
 	assert_contains(&page, &format!("{page_uri}/log"));
 	assert_contains(&page, "id=\"build-log\"");
 	// The viewer is a named region the keyboard can scroll, with search, follow and copy.
-	assert_contains(&page, "id=\"build-log-scroll\"");
 	assert_contains(&page, "tabindex=\"0\"");
 	assert_contains(&page, "aria-label=\"Build log\"");
-	assert_contains(&page, "Search the build log");
-	assert_contains(&page, "data-bind:_follow");
+	assert_contains(&page, "Search the log");
+	assert_contains(&page, "data-cn-log-follow");
 	assert_contains(&page, "Copy");
 
 	// A fake job log: the agent isn't needed.
@@ -2873,7 +2872,7 @@ async fn quadlet_tab_shows_the_units_and_never_a_value(db: PgPool) {
 		&format!("EnvironmentFile=podkit-app-{}.env", f.application),
 	);
 	assert_contains(main, "API_KEY");
-	assert_contains(main, "navigator.clipboard");
+	assert_contains(main, "data-cn-copy");
 	assert_not_contains(&page, SECRET);
 	assert_eq!(page.matches("<h1").count(), 1);
 }

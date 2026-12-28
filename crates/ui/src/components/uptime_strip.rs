@@ -2,18 +2,20 @@
 //! much of the day the check was up. No script. The strip is one image to assistive
 //! technology: its label carries the percentage, so the colours are never the only message.
 
-use maud::{Markup, html};
+use chadcn::Label;
+use chadcn_components::uptime_bar::{Day, UptimeBar};
+use maud::{Markup, Render};
 use time::{Date, Duration};
 
 use podkit_core::uptime::DayStat;
 
 /// How a day reads: no runs, up the whole day (99.5% or more), partly down, or mostly down.
-fn level(stat: Option<&DayStat>) -> &'static str {
-	match stat.and_then(|s| s.percent()) {
-		None => "none",
-		Some(p) if p >= 99.5 => "ok",
-		Some(p) if p >= 90.0 => "partial",
-		Some(_) => "down",
+fn level(percent: Option<f64>) -> Day {
+	match percent {
+		None => Day::NoData,
+		Some(p) if p >= 99.5 => Day::Up,
+		Some(p) if p >= 90.0 => Day::Degraded,
+		Some(_) => Day::Down,
 	}
 }
 
@@ -35,18 +37,18 @@ pub fn percent_text(p: f64) -> String {
 /// says as a whole (`Last 90 days: 99.95% up`).
 #[must_use]
 pub fn uptime_strip(days: &[DayStat], span: i64, today: Date, label: &str) -> Markup {
-	html! {
-		ol class="ui-strip" role="img" aria-label=(label) {
-			@for back in (0..span).rev() {
-				@let day = today - Duration::days(back);
-				@let stat = days.iter().find(|d| d.day == day);
-				li class="ui-strip-day" data-level=(level(stat)) title=(match stat.and_then(|s| s.percent()) {
-					Some(p) => format!("{day}: {}", percent_text(p)),
-					None => format!("{day}: no data"),
-				}) {}
-			}
-		}
-	}
+	(0..span)
+		.rev()
+		.fold(UptimeBar::new(Label(label)), |bar, back| {
+			let day = today - Duration::days(back);
+			let percent = days.iter().find(|d| d.day == day).and_then(|d| d.percent());
+			let title = match percent {
+				Some(p) => format!("{day}: {}", percent_text(p)),
+				None => format!("{day}: no data"),
+			};
+			bar.titled_day(level(percent), title)
+		})
+		.render()
 }
 
 #[cfg(test)]
@@ -78,12 +80,15 @@ mod tests {
 			},
 		];
 		let html = uptime_strip(&days, 5, today, "Last 5 days: 60% up").into_string();
-		assert_eq!(html.matches("ui-strip-day").count(), 5, "{html}");
+		assert_eq!(html.matches("<rect").count(), 5, "{html}");
 		assert!(
-			html.contains("aria-label=\"Last 5 days: 60% up\""),
+			html.contains("Last 5 days: 60% up. 5 days: 1 up, 0 degraded, 1 down, 3 without data."),
 			"{html}"
 		);
-		assert!(html.contains("data-level=\"down\""), "{html}");
-		assert!(html.contains("data-level=\"none\""), "{html}");
+		assert!(html.contains("<title>2026-11-19: 20%</title>"), "{html}");
+		assert!(
+			html.contains("<title>2026-11-16: no data</title>"),
+			"{html}"
+		);
 	}
 }

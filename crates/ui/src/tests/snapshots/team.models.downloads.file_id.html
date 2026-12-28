@@ -165,17 +165,49 @@
 </div>
 </div>
 <div class="cn-card-body">
-<div class="flex flex-col gap-2" data-signals="{_live: true, _follow: true}">
-<div class="flex items-center justify-between text-xs text-muted-foreground">
-<span data-text="$_live ? 'Live' : 'Ended'">
-</span>
-<label class="flex cursor-pointer items-center gap-2">
-<input type="checkbox" data-bind:_follow>Auto-scroll</label>
+<div class="cn-log-panel">
+<div class="cn-log-bar">
+<div class="cn-log-row">
+<span class="cn-log-live" role="status">Live</span>
+<label class="cn-log-follow cn-log-tool">
+<input type="checkbox" class="cn-checkbox" form="" autocomplete="off" data-cn-log-follow checked>Follow</label>
+<div class="cn-log-tool">
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-cn-log-copy="">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+</svg>
+<span>Copy</span>
+</button>
 </div>
-<div class="h-96 overflow-auto rounded-[length:var(--r-md)] border border-border bg-card p-3 font-mono text-xs leading-5 text-card-foreground" data-init="new MutationObserver(() =&gt; { if ($_follow) el.scrollTop = el.scrollHeight }).observe(el, {childList: true, subtree: true})">
-<div id="download-log" data-init="@get('/teams/1/models/downloads/1/log')">
+</div>
+<div class="cn-log-row cn-log-tool">
+<fieldset data-ui="segmented" class="cn-field cn-fieldset">
+<legend class="cn-sr">Lines to show</legend>
+<div class="cn-segments cn-segments-sm">
+<label class="cn-segment">
+<input type="radio" name="download-log-level" value="all" checked class="cn-segment-input" form="" autocomplete="off">All</label>
+<label class="cn-segment">
+<input type="radio" name="download-log-level" value="info" class="cn-segment-input" form="" autocomplete="off">Info</label>
+<label class="cn-segment">
+<input type="radio" name="download-log-level" value="warn" class="cn-segment-input" form="" autocomplete="off">Warn</label>
+<label class="cn-segment">
+<input type="radio" name="download-log-level" value="error" class="cn-segment-input" form="" autocomplete="off">Error</label>
+</div>
+</fieldset>
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-sr">Search the log</span>
+<input name="download-log-search" type="search" placeholder="Search the log" class="cn-search-input" form="" autocomplete="off">
+</label>
 </div>
 </div>
+<div data-ui="log-view" id="download-log" role="log" aria-label="Download log" tabindex="0" class="cn-log" data-signals="{_live: true}" data-attr:data-cn-ended="!$_live" data-init="@get('/teams/1/models/downloads/1/log')">
+</div>
+<p class="cn-log-none" role="status" hidden>No lines match. Change the level or the search.</p>
 </div>
 </div>
 </div>
@@ -260,17 +292,49 @@
 </div>
 </div>
 <div class="cn-card-body">
-<div class="flex flex-col gap-2" data-signals="{_live: true, _follow: true}">
-<div class="flex items-center justify-between text-xs text-muted-foreground">
-<span data-text="$_live ? 'Live' : 'Ended'">
-</span>
-<label class="flex cursor-pointer items-center gap-2">
-<input type="checkbox" data-bind:_follow>Auto-scroll</label>
+<div class="cn-log-panel">
+<div class="cn-log-bar">
+<div class="cn-log-row">
+<span class="cn-log-live" role="status">Live</span>
+<label class="cn-log-follow cn-log-tool">
+<input type="checkbox" class="cn-checkbox" form="" autocomplete="off" data-cn-log-follow checked>Follow</label>
+<div class="cn-log-tool">
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-cn-log-copy="">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+</svg>
+<span>Copy</span>
+</button>
 </div>
-<div class="h-96 overflow-auto rounded-[length:var(--r-md)] border border-border bg-card p-3 font-mono text-xs leading-5 text-card-foreground" data-init="new MutationObserver(() =&gt; { if ($_follow) el.scrollTop = el.scrollHeight }).observe(el, {childList: true, subtree: true})">
-<div id="download-log" data-init="@get('/teams/1/models/downloads/1/log')">
+</div>
+<div class="cn-log-row cn-log-tool">
+<fieldset data-ui="segmented" class="cn-field cn-fieldset">
+<legend class="cn-sr">Lines to show</legend>
+<div class="cn-segments cn-segments-sm">
+<label class="cn-segment">
+<input type="radio" name="download-log-level" value="all" checked class="cn-segment-input" form="" autocomplete="off">All</label>
+<label class="cn-segment">
+<input type="radio" name="download-log-level" value="info" class="cn-segment-input" form="" autocomplete="off">Info</label>
+<label class="cn-segment">
+<input type="radio" name="download-log-level" value="warn" class="cn-segment-input" form="" autocomplete="off">Warn</label>
+<label class="cn-segment">
+<input type="radio" name="download-log-level" value="error" class="cn-segment-input" form="" autocomplete="off">Error</label>
+</div>
+</fieldset>
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-sr">Search the log</span>
+<input name="download-log-search" type="search" placeholder="Search the log" class="cn-search-input" form="" autocomplete="off">
+</label>
 </div>
 </div>
+<div data-ui="log-view" id="download-log" role="log" aria-label="Download log" tabindex="0" class="cn-log" data-signals="{_live: true}" data-attr:data-cn-ended="!$_live" data-init="@get('/teams/1/models/downloads/1/log')">
+</div>
+<p class="cn-log-none" role="status" hidden>No lines match. Change the level or the search.</p>
 </div>
 </div>
 </div>
@@ -375,17 +439,49 @@
 </div>
 </div>
 <div class="cn-card-body">
-<div class="flex flex-col gap-2" data-signals="{_live: true, _follow: true}">
-<div class="flex items-center justify-between text-xs text-muted-foreground">
-<span data-text="$_live ? 'Live' : 'Ended'">
-</span>
-<label class="flex cursor-pointer items-center gap-2">
-<input type="checkbox" data-bind:_follow>Auto-scroll</label>
+<div class="cn-log-panel">
+<div class="cn-log-bar">
+<div class="cn-log-row">
+<span class="cn-log-live" role="status">Live</span>
+<label class="cn-log-follow cn-log-tool">
+<input type="checkbox" class="cn-checkbox" form="" autocomplete="off" data-cn-log-follow checked>Follow</label>
+<div class="cn-log-tool">
+<button data-ui="button" type="button" class="cn-button cn-button-secondary cn-button-sm" data-cn-log-copy="">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+</svg>
+<span>Copy</span>
+</button>
 </div>
-<div class="h-96 overflow-auto rounded-[length:var(--r-md)] border border-border bg-card p-3 font-mono text-xs leading-5 text-card-foreground" data-init="new MutationObserver(() =&gt; { if ($_follow) el.scrollTop = el.scrollHeight }).observe(el, {childList: true, subtree: true})">
-<div id="download-log" data-init="@get('/teams/1/models/downloads/2/log')">
+</div>
+<div class="cn-log-row cn-log-tool">
+<fieldset data-ui="segmented" class="cn-field cn-fieldset">
+<legend class="cn-sr">Lines to show</legend>
+<div class="cn-segments cn-segments-sm">
+<label class="cn-segment">
+<input type="radio" name="download-log-level" value="all" checked class="cn-segment-input" form="" autocomplete="off">All</label>
+<label class="cn-segment">
+<input type="radio" name="download-log-level" value="info" class="cn-segment-input" form="" autocomplete="off">Info</label>
+<label class="cn-segment">
+<input type="radio" name="download-log-level" value="warn" class="cn-segment-input" form="" autocomplete="off">Warn</label>
+<label class="cn-segment">
+<input type="radio" name="download-log-level" value="error" class="cn-segment-input" form="" autocomplete="off">Error</label>
+</div>
+</fieldset>
+<label data-ui="search-field" class="cn-search">
+<svg data-ui="icon" class="cn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m21 21-4.34-4.34"/>
+<circle cx="11" cy="11" r="8"/>
+</svg>
+<span class="cn-sr">Search the log</span>
+<input name="download-log-search" type="search" placeholder="Search the log" class="cn-search-input" form="" autocomplete="off">
+</label>
 </div>
 </div>
+<div data-ui="log-view" id="download-log" role="log" aria-label="Download log" tabindex="0" class="cn-log" data-signals="{_live: true}" data-attr:data-cn-ended="!$_live" data-init="@get('/teams/1/models/downloads/2/log')">
+</div>
+<p class="cn-log-none" role="status" hidden>No lines match. Change the level or the search.</p>
 </div>
 </div>
 </div>
