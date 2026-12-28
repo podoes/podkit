@@ -13,9 +13,11 @@
 //!
 //! The handlers call `two_factor`, `sso` and `auth` services only.
 
+use std::net::IpAddr;
+
 use crate::fmt;
 use axum::Router;
-use axum::extract::{Json, Path, State};
+use axum::extract::{Json, Path, Request, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -36,7 +38,7 @@ use serde_json::{Value, json};
 use tower_cookies::Cookies;
 
 use crate::assets::passkey_script;
-use crate::components::{BannerKind, Tone, badge, banner, glyph, icon, table};
+use crate::components::{BannerKind, Tone, badge, banner, glyph, icon, notice, table};
 use crate::extract::{TeamCtx, UiUser};
 use crate::layout::{app_page, form_error};
 use crate::pages::settings::settings_body;
@@ -44,8 +46,10 @@ use crate::sse::{self, js_string};
 use crate::{error, shell};
 use podkit_core::auth::origin::external_base;
 use podkit_core::auth::{self, SessionToken};
+use podkit_core::client_ip::{peer_of, untrusted_proxy};
 use podkit_core::error::{AppResult, ServerError};
 use podkit_core::ids::{IdentityId, PasskeyId};
+use podkit_core::quotas::service::is_instance_admin;
 use podkit_core::sso::signin;
 use podkit_core::state::AppState;
 use podkit_core::two_factor::policy::{self, Standing};
@@ -452,7 +456,26 @@ fn two_factor_card(
 		.render()
 }
 
-fn sessions_card(ctx: &TeamCtx, sessions: &[auth::session::Entry]) -> Markup {
+/// For the administrator: the addresses below are a proxy's, and how to get the visitors'.
+fn proxy_hint(proxy: IpAddr) -> Markup {
+	notice(
+		BannerKind::Warning,
+		&html! {
+			b { "podkit sees a proxy's address instead of yours." }
+			" This page came through " code class="ui-mono" { (proxy) }
+			", so sessions, the audit log and the sign-in limits use that address for everybody behind it. If the proxy is yours, add the address to "
+			code class="ui-mono" { "TRUSTED_PROXIES" }
+			" and restart podkit. See docs/trusted-proxies.md."
+		},
+		None,
+	)
+}
+
+fn sessions_card(
+	ctx: &TeamCtx,
+	sessions: &[auth::session::Entry],
+	proxy: Option<IpAddr>,
+) -> Markup {
 	let base = base(ctx);
 	let revoke_others = format!(
 		"@post({})",
@@ -460,6 +483,7 @@ fn sessions_card(ctx: &TeamCtx, sessions: &[auth::session::Entry]) -> Markup {
 	);
 	let body = html! {
 		div class="flex flex-col gap-4" {
+		@if let Some(proxy) = proxy { (proxy_hint(proxy)) }
 		(session_table(&base, "sessions-open", "Your open sessions", sessions.iter().take(SESSIONS_SHOWN)))
 		@if sessions.len() > SESSIONS_SHOWN {
 			(Disclosure::new(
@@ -583,7 +607,7 @@ async fn render(
 	ctx: &TeamCtx,
 	token: &str,
 	origin: &str,
-	revealed: &[String],
+	proxy: Option<IpAddr>,
 ) -> AppResult<Markup> {
 	let user = ctx.user.id;
 	let status = tf::status(&s.db, user).await?;
@@ -604,10 +628,10 @@ async fn render(
 	let content = html! {
 		(banners)
 		div class="ui-settings-main" "data-signals"=(json!({ "code": "", "_error": "", "pw": "", "cur": "", "npw": "", "ncf": "", "tfcode": "", "_act": "", "_title": "", "_text": "", "_confirm_error": "" }).to_string()) {
-			(codes_block(revealed, &base))
+			(codes_block(&[], &base))
 			(password_card(ctx, has_password, status.enrolled()))
 			(two_factor_card(ctx, &status, pending.as_ref(), &rp_sync))
-			(sessions_card(ctx, &sessions))
+			(sessions_card(ctx, &sessions, proxy))
 			@if !linkages.is_empty() { (linked_card(ctx, &linkages)) }
 			(confirm_dialog(has_password))
 		}
@@ -627,9 +651,14 @@ async fn page(
 	ctx: TeamCtx,
 	headers: HeaderMap,
 	SessionToken(token): SessionToken,
+	req: Request,
 ) -> Response {
 	let origin = external_base(&s.config, &headers);
-	match render(&s, &ctx, &token, &origin, &[]).await {
+	let proxy = match untrusted_proxy(peer_of(req.extensions()), &headers) {
+		Some(proxy) if is_instance_admin(&s.db, ctx.user.id).await.unwrap_or(false) => Some(proxy),
+		_ => None,
+	};
+	match render(&s, &ctx, &token, &origin, proxy).await {
 		Ok(page) => page.into_response(),
 		Err(e) => error::page(&ctx, &e),
 	}

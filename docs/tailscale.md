@@ -43,6 +43,8 @@ Pick one on the machine that runs podkit:
 
 - **Behind `tailscale serve`:** set `HOST=127.0.0.1` in podkit's configuration and run
   `tailscale serve --bg 8080` (use your `PORT`). Only your tailnet reaches the UI, over HTTPS.
+  Also set `TRUSTED_PROXIES=127.0.0.1`, so that sessions and the audit log show each device's
+  address and not `127.0.0.1` ([trusted-proxies](trusted-proxies.md)).
 - **Bound to the Tailscale interface:** set `HOST` to the machine's Tailscale address
   (`tailscale ip -4`, a `100.x.y.z` one). podkit then listens on that interface only. Start
   podkit after `tailscaled` is up, or the bind fails.

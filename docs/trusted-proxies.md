@@ -11,6 +11,16 @@ address as podkit sees it. podkit then reads the forwarded chain from the right 
 address that is not a trusted proxy, so a client cannot prepend a fake one. An invalid entry stops
 podkit from starting.
 
+This includes a proxy or relay on the same machine, such as `tailscale serve` or the
+[dashboard relay](dashboard-access.md). Without the setting, every session and every audit entry says
+`127.0.0.1`, and everybody shares one sign-in limit. Set `TRUSTED_PROXIES=127.0.0.1` in `server.env` and
+restart podkit. Any process on that machine can then claim another address, so do it only where you
+trust what runs there.
+
+podkit never trusts a proxy by itself. When a page reaches the instance administrator through one that is
+not in the list, **Account → Sign-in and security** names the address to add. Sessions that are already open keep the
+address they were opened from.
+
 ## The application side: rootless Podman
 
 The list above is about the address podkit's own server sees. The applications podkit runs have the same

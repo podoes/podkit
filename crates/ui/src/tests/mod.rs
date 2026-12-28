@@ -30,6 +30,7 @@ mod stream_access;
 mod suspended;
 mod tailscale;
 mod throttle;
+mod trusted_proxies;
 mod two_factor;
 mod ui;
 mod volume_backups;

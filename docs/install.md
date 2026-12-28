@@ -139,6 +139,8 @@ LOCAL_AGENT_SOCKET=/home/podkit/.podkit/agent.sock
 AGENT_BINARIES_DIR=/home/podkit/podkit/agents
 ACME_EMAIL=you@example.com                 # without it custom-domain HTTPS is off
 SETUP_TOKEN=<random, 32+ characters>       # the first account needs it; unset, a random one is in the log
+# Once a proxy or relay on this host is in front of podkit (docs/trusted-proxies.md):
+# TRUSTED_PROXIES=127.0.0.1
 ```
 
 To let people reset a forgotten password by email, also set `SMTP_HOST`, `SMTP_FROM` and `PUBLIC_URL` (and `SMTP_PORT`,
