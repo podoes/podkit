@@ -156,7 +156,6 @@ async fn bound(state: &AppState, team: TeamId, request: &Request) -> AppResult<B
 		// Adding to a project removes nothing of it. A new one is made whole by the import.
 		prune: false,
 		deploy: request.deploy,
-		reuse_networks: Vec::new(),
 	};
 	Ok(Bound { input, into, apps })
 }

@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use super::apply::{self, Cx, Options, Report};
 use super::doc::{self, Doc, EnvironmentDoc, ProjectDoc};
 use super::objects::{Kind, Secrets, flatten};
-use super::plan::{Action, Plan, diff, validate_doc};
+use super::plan::{Action, Issue, Plan, diff, validate_doc};
 use super::snapshot::{self, Lookup};
 use crate::audit::{self, Diff};
 use crate::auth::permission::{Action as Do, Resource, authorize};
@@ -29,9 +29,6 @@ pub struct Input {
 	pub prune: bool,
 	/// Apply only: deploy what was created or changed.
 	pub deploy: bool,
-	/// Networks of the project that have no member yet. A snapshot finds a network by its
-	/// members, so a resumed bundle import names the ones it made before it stopped.
-	pub reuse_networks: Vec<NetworkId>,
 }
 
 /// An apply that ran: the plan it followed and what happened.
@@ -119,35 +116,21 @@ async fn prepare(
 	fill_limits(state, team, &mut desired).await?;
 	let lookup = Lookup::load(state, user, team).await?;
 	let mut snapshot = snapshot::read(state, &project, &lookup).await?;
-	for &id in &input.reuse_networks {
-		let Some(network) = crate::networks::find(&state.db, team, id).await? else {
-			continue;
-		};
-		let Some((server, _)) = lookup
-			.servers
-			.iter()
-			.find(|(_, s)| **s == network.server_id)
-		else {
-			continue;
-		};
-		let key = format!("{server}/{}", network.name);
-		if let std::collections::btree_map::Entry::Vacant(slot) = snapshot.ids.networks.entry(key) {
-			slot.insert(id);
-			snapshot.doc.networks.push(doc::NetworkDoc {
-				name: network.name,
-				server: server.clone(),
-				internal: network.internal,
-				members: Vec::new(),
-			});
-		}
+	let (reused, issues) =
+		existing_networks(state, team, &desired, &lookup, &snapshot.ids.networks).await?;
+	for (id, network) in reused {
+		let key = format!("{}/{}", network.server, network.name);
+		snapshot.ids.networks.insert(key, id);
+		snapshot.doc.networks.push(network);
 	}
-	let plan = compare(
+	let mut plan = compare(
 		&snapshot,
 		&desired,
 		&lookup,
 		input,
 		Some(project.slug.clone()),
 	);
+	plan.issues.extend(issues);
 	Ok(Prepared {
 		project,
 		desired,
@@ -155,6 +138,63 @@ async fn prepare(
 		snapshot,
 		plan,
 	})
+}
+
+/// The networks of the file that exist though the project has none by that name in `known`: a
+/// snapshot finds a network by its members, and an apply that stopped part way left one with none.
+/// One without members is reused. Any other is an issue, since a name is taken once per server.
+async fn existing_networks(
+	state: &AppState,
+	team: TeamId,
+	desired: &ProjectDoc,
+	lookup: &Lookup,
+	known: &std::collections::BTreeMap<String, NetworkId>,
+) -> AppResult<(Vec<(NetworkId, doc::NetworkDoc)>, Vec<Issue>)> {
+	let mut reused = Vec::new();
+	let mut issues = Vec::new();
+	for network in &desired.networks {
+		let (Some(&server), Some(slug)) = (
+			lookup.servers.get(&network.server),
+			crate::networks::slugify(&network.name),
+		) else {
+			continue;
+		};
+		if known.contains_key(&format!("{}/{}", network.server, network.name)) {
+			continue;
+		}
+		let existing: Option<(NetworkId, bool, bool)> = sqlx::query_as(
+			"SELECT n.id, n.internal,
+				n.team_id = $3 AND n.name = $4 AND n.kind = 'user' AND NOT n.imported
+					AND NOT EXISTS (SELECT 1 FROM resource_networks r WHERE r.network_id = n.id)
+			FROM networks n WHERE n.server_id = $1 AND n.slug = $2",
+		)
+		.bind(server)
+		.bind(&slug)
+		.bind(team)
+		.bind(&network.name)
+		.fetch_optional(&state.db)
+		.await?;
+		match existing {
+			None => {}
+			Some((id, internal, true)) => reused.push((
+				id,
+				doc::NetworkDoc {
+					name: network.name.clone(),
+					server: network.server.clone(),
+					internal,
+					members: Vec::new(),
+				},
+			)),
+			Some(_) => issues.push(Issue::new(
+				format!("networks.{}", network.name),
+				format!(
+					"a network \"{}\" already exists on server \"{}\"",
+					network.name, network.server
+				),
+			)),
+		}
+	}
+	Ok((reused, issues))
 }
 
 /// Gives what the file leaves without a CPU or memory limit the instance's default, when the
@@ -382,7 +422,6 @@ pub fn plan_of_new(slug: &str, desired: &ProjectDoc, lookup: &Lookup, secrets: S
 		secrets,
 		prune: true,
 		deploy: false,
-		reuse_networks: Vec::new(),
 	};
 	compare_docs(
 		&fresh_project(&desired.name),
@@ -448,28 +487,39 @@ pub async fn import_plan(
 		fill_limits(state, team, desired).await?;
 		let mut forced = input.clone();
 		forced.prune = true;
+		let mut fresh = fresh_project(&desired.name);
+		let (reused, issues) = existing_networks(
+			state,
+			team,
+			desired,
+			&lookup,
+			&std::collections::BTreeMap::new(),
+		)
+		.await?;
+		fresh.networks = reused.into_iter().map(|(_, network)| network).collect();
 		let mut plan = compare_docs(
-			&fresh_project(&desired.name),
+			&fresh,
 			&Secrets::default(),
 			desired,
 			&lookup,
 			&forced,
 			Some(slug.clone()),
 		);
+		plan.issues.extend(issues);
 		if taken.contains(slug) {
-			plan.issues.push(super::plan::Issue::new(
+			plan.issues.push(Issue::new(
 				format!("projects.{slug}"),
 				"a project with this slug already exists; import makes new projects, so open it and apply the file there",
 			));
 		}
 		if !crate::validate::slug(slug) {
-			plan.issues.push(super::plan::Issue::new(
+			plan.issues.push(Issue::new(
 				format!("projects.{slug}"),
 				"a project is named by a slug: lowercase letters, digits and hyphens",
 			));
 		}
 		if desired.name.trim().is_empty() {
-			plan.issues.push(super::plan::Issue::new(
+			plan.issues.push(Issue::new(
 				format!("projects.{slug}.name"),
 				"the name is empty",
 			));
@@ -539,7 +589,6 @@ pub async fn import_apply(
 				secrets: input.secrets.clone(),
 				prune: true,
 				deploy: input.deploy,
-				reuse_networks: Vec::new(),
 			};
 			match apply(state, user, team, made.id, &sub).await? {
 				Outcome::Done(applied) => {

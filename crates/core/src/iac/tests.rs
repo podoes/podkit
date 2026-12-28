@@ -49,6 +49,24 @@ struct World {
 impl World {
 	async fn new(db: PgPool, name: &str) -> Self {
 		let app = app(db.clone()).await;
+		Self::on(app, db, name).await
+	}
+
+	/// With an agent that makes networks.
+	async fn with_agent(db: PgPool, name: &str) -> Self {
+		let state = crate::tests::state(db.clone());
+		let made = |body: axum::Json<Value>| async move {
+			axum::Json(json!({
+				"name": body["name"], "internal": false, "driver": "bridge", "containers": [],
+			}))
+		};
+		let agent = Router::new().route("/v1/networks", axum::routing::post(made));
+		let listener = tokio::net::UnixListener::bind(&state.config.local_agent_socket).unwrap();
+		tokio::spawn(async move { axum::serve(listener, agent).await.unwrap() });
+		Self::on(crate::routes::routes(state).await.unwrap(), db, name).await
+	}
+
+	async fn on(app: Router, db: PgPool, name: &str) -> Self {
 		let (token, team) = user_with_team(&app, name).await;
 		crate::tests::server_id(&db, team).await;
 		let (s, project) = call(
@@ -1098,6 +1116,89 @@ async fn iac_a_network_with_a_member_of_the_project_is_exported_with_its_members
 	assert_eq!(off["extra"].as_array().unwrap().len(), 1, "{off}");
 	let on = w.plan(&without, &secrets(), true).await;
 	assert_eq!(count_of(&on, "delete"), 1, "{on}");
+}
+
+/// `file` with the user network `back` that its application `web` is on.
+fn file_with_network(server: &str) -> String {
+	format!(
+		"{}\n[[projects.shop.networks]]\nname = \"back\"\nserver = \"{server}\"\n\
+		members = [{{ environment = \"production\", kind = \"application\", name = \"web\" }}]\n",
+		file(server)
+	)
+}
+
+/// Another project of the team that applied `text`, so it holds the hostnames of `file`.
+async fn other_project(w: &World, text: &str) {
+	let (s, other) = call(
+		&w.app,
+		"POST",
+		&format!("/api/v1/teams/{}/projects", w.team),
+		Some(&w.token),
+		Some(json!({ "name": "Other", "slug": "other" })),
+	)
+	.await;
+	assert!(s.is_success(), "{other}");
+	let id = other["id"].as_i64().unwrap();
+	let (s, done) = call(
+		&w.app,
+		"POST",
+		&format!("/api/v1/teams/{}/projects/{id}/apply", w.team),
+		Some(&w.token),
+		Some(json!({
+			"file": text
+				.replace("slug = \"web\"", "slug = \"web3\"")
+				.replace("slug = \"cache\"", "slug = \"cache3\"")
+				.replace("projects.shop", "projects.other"),
+			"secrets": secrets(),
+		})),
+	)
+	.await;
+	assert_eq!(s, StatusCode::OK, "{done}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn iac_an_apply_that_stopped_after_its_network_is_finished_by_a_second_one(db: PgPool) {
+	let w = World::with_agent(db.clone(), "alice").await;
+	other_project(&w, &file(&w.server)).await;
+	let text = file_with_network(&w.server);
+	// The other project holds the hostname of `web`.
+	let (s, first) = w.apply(&text, &secrets(), false).await;
+	assert_eq!(s, StatusCode::CONFLICT, "{first}");
+	assert_eq!(first["report"]["failed"]["name"], "web", "{first}");
+	let applied = first["report"]["applied"].as_array().unwrap();
+	assert!(applied.iter().any(|c| c["kind"] == "network"), "{first}");
+	let text = text
+		.replace("shop.example.com", "shop2.example.com")
+		.replace("www.example.com", "www2.example.com");
+
+	let (s, second) = w.apply(&text, &secrets(), false).await;
+
+	assert_eq!(s, StatusCode::OK, "{second}");
+	assert_eq!(count(&db, "networks WHERE kind = 'user'").await, 1);
+	let exported = w.export().await;
+	assert!(
+		exported.contains("[[projects.shop.networks]]"),
+		"{exported}"
+	);
+	let again = w.plan(&text, &secrets(), true).await;
+	assert_eq!(again["changes"].as_array().unwrap().len(), 0, "{again}");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn iac_a_network_another_project_uses_is_an_issue_before_anything_is_made(db: PgPool) {
+	let w = World::with_agent(db.clone(), "alice").await;
+	other_project(&w, &file_with_network(&w.server)).await;
+
+	let (s, refused) = w
+		.apply(&file_with_network(&w.server), &secrets(), false)
+		.await;
+
+	assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{refused}");
+	assert!(
+		refused.to_string().contains("already exists on server"),
+		"{refused}"
+	);
+	assert!(!w.export().await.contains("apps.web"));
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
