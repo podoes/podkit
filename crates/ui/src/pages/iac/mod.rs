@@ -130,7 +130,6 @@ impl Signals {
 			secrets,
 			prune: self.iac_prune,
 			deploy: self.iac_deploy,
-			reuse_networks: Vec::new(),
 		})
 	}
 }

@@ -32,7 +32,7 @@ use crate::iac::doc::{self, Doc, ProjectDoc};
 use crate::iac::objects::Secrets;
 use crate::iac::service::{self, Input, Outcome, authorize_reads};
 use crate::iac::snapshot::{self, Lookup};
-use crate::ids::{NetworkId, ProjectId, ServerId, TeamId, UserId};
+use crate::ids::{ProjectId, ServerId, TeamId, UserId};
 use crate::quotas::{QuotaKind, service::Need};
 use crate::state::AppState;
 use crate::{applications, deployments, projects, scope, stacks};
@@ -107,8 +107,6 @@ struct Prepared {
 	secrets: Secrets,
 	project: Option<ProjectId>,
 	restored: BTreeSet<String>,
-	/// Networks an earlier run of this import made that have no member yet.
-	networks: Vec<NetworkId>,
 }
 
 /// A bundle read to its end: what it holds, and the files staged for an apply.
@@ -531,13 +529,7 @@ async fn strip_taken_hosts(
 	Ok(())
 }
 
-fn input(
-	slug: &str,
-	doc: ProjectDoc,
-	secrets: Secrets,
-	prune: bool,
-	networks: &[NetworkId],
-) -> AppResult<Input> {
+fn input(slug: &str, doc: ProjectDoc, secrets: Secrets, prune: bool) -> AppResult<Input> {
 	let mut file = Doc::new();
 	file.projects.insert(slug.to_owned(), doc);
 	Ok(Input {
@@ -545,7 +537,6 @@ fn input(
 		secrets,
 		prune,
 		deploy: false,
-		reuse_networks: networks.to_vec(),
 	})
 }
 
@@ -637,17 +628,16 @@ async fn prepare(
 		issues.push(format!("\"{}\" is not a project name", doc.name));
 	}
 
-	let mut networks = Vec::new();
 	if plan_state != State::Done {
 		check_application_names(state, &doc, &lookup, ours, &mut issues).await?;
 		check_ports(state, &doc, &lookup, ours, &mut issues).await?;
-		networks = check_networks(state, &doc, &lookup, ours, &mut issues).await?;
+		check_networks(state, &doc, &lookup, ours, &mut issues).await?;
 	}
 
 	let mut changes = Vec::new();
 	let mut planned = None;
 	if issues.is_empty() && plan_state != State::Done {
-		let wanted = input(&slug, held(&doc), secrets.clone(), false, &networks)?;
+		let wanted = input(&slug, held(&doc), secrets.clone(), false)?;
 		let iac = if let Some(project) = ours {
 			service::plan(state, user, team, project, &wanted).await?
 		} else {
@@ -734,7 +724,6 @@ async fn prepare(
 		secrets,
 		project: ours,
 		restored,
-		networks,
 	})
 }
 
@@ -920,8 +909,7 @@ async fn check_networks(
 	lookup: &Lookup,
 	project: Option<ProjectId>,
 	issues: &mut Vec<String>,
-) -> AppResult<Vec<NetworkId>> {
-	let mut reuse = Vec::new();
+) -> AppResult<()> {
 	let mut seen = BTreeSet::new();
 	for network in &doc.networks {
 		let Some(&server) = lookup.servers.get(&network.server) else {
@@ -930,8 +918,8 @@ async fn check_networks(
 		let Some(slug) = crate::networks::slugify(&network.name) else {
 			continue;
 		};
-		let existing: Option<(NetworkId, bool)> = sqlx::query_as(
-			"SELECT n.id, COALESCE(n.kind = 'user' AND NOT n.imported AND n.created_at >= i.started_at
+		let ours: Option<bool> = sqlx::query_scalar(
+			"SELECT COALESCE(n.kind = 'user' AND NOT n.imported AND n.created_at >= i.started_at
 				AND NOT EXISTS (SELECT 1 FROM resource_networks r WHERE r.network_id = n.id
 					AND r.resource_id NOT IN (
 						SELECT id FROM project_resources WHERE project_id = $3
@@ -944,16 +932,14 @@ async fn check_networks(
 		.bind(project)
 		.fetch_optional(&state.db)
 		.await?;
-		match existing {
-			Some((id, true)) if seen.insert((server.0, slug.clone())) => reuse.push(id),
-			None if seen.insert((server.0, slug.clone())) => {}
-			_ => issues.push(format!(
+		if !(ours.unwrap_or(true) && seen.insert((server.0, slug))) {
+			issues.push(format!(
 				"a network \"{}\" already exists on server \"{}\"",
 				network.name, network.server
-			)),
+			));
 		}
 	}
-	Ok(reuse)
+	Ok(())
 }
 
 /// Whether any application or stack of the project has been started. An import deploys only
@@ -1046,13 +1032,7 @@ async fn run(
 	};
 
 	say(tx, format!("making the resources of {slug}"));
-	let wanted = input(
-		&slug,
-		held(&prepared.doc),
-		prepared.secrets.clone(),
-		fresh,
-		&prepared.networks,
-	)?;
+	let wanted = input(&slug, held(&prepared.doc), prepared.secrets.clone(), fresh)?;
 	apply_file(state, user, team, project, &wanted).await?;
 
 	let row = scope::project(&state.db, team, project).await?;
@@ -1083,14 +1063,7 @@ async fn run(
 	}
 
 	// Everything is in place: the scheduled tasks may run.
-	// The networks have their members by now, so the snapshot finds them.
-	let wanted = input(
-		&slug,
-		prepared.doc.clone(),
-		prepared.secrets.clone(),
-		false,
-		&prepared.networks,
-	)?;
+	let wanted = input(&slug, prepared.doc.clone(), prepared.secrets.clone(), false)?;
 	apply_file(state, user, team, project, &wanted).await?;
 	if deploy {
 		start_project(state, user, team, project, tx).await?;

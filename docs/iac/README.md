@@ -205,7 +205,9 @@ use, so every permission and every rule of those applies.
   applications, then links, domains and mounts. The first change that fails stops the run; the answer says what
   was done (`report.applied`), what failed (`report.failed`) and what did not run (`report.not_run`).
   It is `409` then.
-- **Idempotent.** Apply, then apply again: the second plan is empty.
+- **Idempotent.** Apply, then apply again: the second plan is empty. After a run that stopped, fix the
+  cause and apply again to do the rest. A network of the file that exists without members is used; one
+  that has members outside the project is an issue.
 - **Deletes only with `prune=true`.** Without it, nothing is ever deleted, not a resource and not a
   variable, domain, volume, link or network member. Pruning an application removes its containers
   and its volumes (as deleting it in the UI does); a database's data volume and a stack's volumes

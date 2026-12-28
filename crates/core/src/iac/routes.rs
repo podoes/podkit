@@ -101,7 +101,6 @@ fn input(headers: &HeaderMap, flags: &Flags, body: &Bytes) -> AppResult<Input> {
 			secrets: Secrets(envelope.secrets),
 			prune: flags.prune.unwrap_or(envelope.prune),
 			deploy: flags.deploy.unwrap_or(envelope.deploy),
-			reuse_networks: Vec::new(),
 		});
 	}
 	let text = std::str::from_utf8(body)
@@ -112,7 +111,6 @@ fn input(headers: &HeaderMap, flags: &Flags, body: &Bytes) -> AppResult<Input> {
 		secrets: Secrets::default(),
 		prune: flags.prune.unwrap_or(false),
 		deploy: flags.deploy.unwrap_or(false),
-		reuse_networks: Vec::new(),
 	})
 }
 
