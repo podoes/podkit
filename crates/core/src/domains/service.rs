@@ -11,7 +11,7 @@ use crate::cloudflare;
 use crate::db::is_unique_violation;
 use crate::dns_providers::{self, DnsProvider};
 use crate::error::{AppResult, ServerError};
-use crate::ids::{ApplicationId, DnsProviderId, DomainId, ProjectId, TeamId, UserId};
+use crate::ids::{ApplicationId, DnsProviderId, DomainId, ProjectId, ServerId, TeamId, UserId};
 use crate::state::AppState;
 use crate::{scope, validate};
 
@@ -122,6 +122,78 @@ async fn tunnel_route(
 	Ok(route)
 }
 
+/// Refuses what is no hostname, and a wildcard that no DNS provider proves.
+fn check_name(hostname: &str, dns_provider: Option<DnsProviderId>) -> AppResult<()> {
+	let base = hostname.strip_prefix("*.");
+	if !validate::hostname(base.unwrap_or(hostname)) {
+		return Err(ServerError::Validation("invalid hostname".to_string()));
+	}
+	if base.is_some() && dns_provider.is_none() {
+		return Err(ServerError::Validation(
+			"a wildcard hostname is only proven over DNS: choose a DNS provider".to_string(),
+		));
+	}
+	Ok(())
+}
+
+/// Refuses a route beside the ones `hostname` has, all of applications of one team: one route per
+/// path, all to one server, with the certificate proven one way.
+async fn check_routes(
+	conn: &mut sqlx::PgConnection,
+	server: ServerId,
+	hostname: &str,
+	prefix: &str,
+	dns_provider: Option<DnsProviderId>,
+	via_tunnel: bool,
+) -> AppResult<()> {
+	let others: Vec<(i64, Option<i64>, String, bool)> = sqlx::query_as(
+		"SELECT a.server_id, d.dns_provider_id, d.path_prefix, d.via_tunnel
+		FROM custom_domains d
+		JOIN applications a ON a.id = d.application_id
+		WHERE d.hostname = $1",
+	)
+	.bind(hostname)
+	.fetch_all(conn)
+	.await?;
+	if others.iter().any(|o| o.2 == prefix) {
+		return Err(ServerError::DomainTaken);
+	}
+	if others
+		.iter()
+		.any(|o| o.0 != server.0 || o.1 != dns_provider.map(|p| p.0))
+		|| others.iter().any(|o| o.3 != via_tunnel)
+		|| (via_tunnel && !others.is_empty())
+	{
+		return Err(ServerError::Conflict(
+			"the host has other routes: all of them must go to the same server and prove the \
+			certificate the same way"
+				.to_string(),
+		));
+	}
+	Ok(())
+}
+
+/// Whether `claimant` may be given the whole of `hostname`, with a certificate over HTTP-01, on
+/// `server`. Nothing is claimed, so the change itself checks again.
+///
+/// # Errors
+/// What [`create`] and a stack's `set_domain` refuse a hostname with.
+pub(crate) async fn check_new(
+	db: &PgPool,
+	team: TeamId,
+	server: ServerId,
+	hostname: &str,
+	claimant: super::Claimant,
+) -> AppResult<()> {
+	check_name(hostname, None)?;
+	let mut conn = db.acquire().await?;
+	super::check_host(db, &mut conn, team, server, hostname, claimant).await?;
+	if matches!(claimant, super::Claimant::Application(_)) {
+		check_routes(&mut conn, server, hostname, "", None, false).await?;
+	}
+	Ok(())
+}
+
 /// Routes a custom hostname, or a path under it, to an application; needs `create domain`. The
 /// hostname is lower-cased. A hostname (and prefix) already routed anywhere on this install is
 /// `DomainTaken`.
@@ -174,14 +246,7 @@ pub async fn create(
 			"strip prefix needs a path prefix".to_string(),
 		));
 	}
-	if !validate::hostname(hostname.strip_prefix("*.").unwrap_or(&hostname)) {
-		return Err(ServerError::Validation("invalid hostname".to_string()));
-	}
-	if wildcard && dns_provider.is_none() {
-		return Err(ServerError::Validation(
-			"a wildcard hostname is only proven over DNS: choose a DNS provider".to_string(),
-		));
-	}
+	check_name(&hostname, dns_provider)?;
 	if let Some(id) = dns_provider {
 		let server = scope::resource_server(db, team, app.server_id).await?;
 		check_provider(db, team, &server, &hostname, id).await?;
@@ -209,31 +274,15 @@ pub async fn create(
 		super::Claimant::Application(app.id),
 	)
 	.await?;
-	// Only the team's own applications are left: one route per path.
-	let others: Vec<(i64, Option<i64>, String, bool)> = sqlx::query_as(
-		"SELECT a.server_id, d.dns_provider_id, d.path_prefix, d.via_tunnel
-		FROM custom_domains d
-		JOIN applications a ON a.id = d.application_id
-		WHERE d.hostname = $1",
+	check_routes(
+		&mut tx,
+		app.server_id,
+		&hostname,
+		&prefix,
+		dns_provider,
+		input.via_tunnel,
 	)
-	.bind(&hostname)
-	.fetch_all(&mut *tx)
 	.await?;
-	if others.iter().any(|o| o.2 == prefix) {
-		return Err(ServerError::DomainTaken);
-	}
-	if others
-		.iter()
-		.any(|o| o.0 != app.server_id.0 || o.1 != dns_provider.map(|p| p.0))
-		|| others.iter().any(|o| o.3 != input.via_tunnel)
-		|| (input.via_tunnel && !others.is_empty())
-	{
-		return Err(ServerError::Conflict(
-			"the host has other routes: all of them must go to the same server and prove the \
-			certificate the same way"
-				.to_string(),
-		));
-	}
 	// Before the row, so a Cloudflare failure stores nothing.
 	if let Some(route) = &tunnel {
 		let mut hosts = cloudflare::tunnel_hosts(&mut *tx, app.server_id).await?;

@@ -112,6 +112,14 @@ pub struct Cx<'a> {
 	pub ids: Ids,
 }
 
+/// The hostname and the port of a stack's domain, as the plan shows it: `host:port` or `host`.
+pub(super) fn split_target(target: &str) -> (&str, Option<u16>) {
+	target
+		.rsplit_once(':')
+		.and_then(|(host, port)| Some((host, Some(port.parse().ok()?))))
+		.unwrap_or((target, None))
+}
+
 fn invalid(message: impl Into<String>) -> ServerError {
 	ServerError::Validation(message.into())
 }
@@ -724,10 +732,7 @@ impl Cx<'_> {
 		{
 			let service = &f.field["domain.".len()..];
 			if let Some(Value::String(target)) = &f.to {
-				let (host, port) = match target.rsplit_once(':') {
-					Some((h, p)) if p.parse::<u16>().is_ok() => (h, p.parse::<u16>().ok()),
-					_ => (target.as_str(), None),
-				};
+				let (host, port) = split_target(target);
 				stacks::service::set_domain(
 					self.state,
 					self.user,

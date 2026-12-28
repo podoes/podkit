@@ -350,8 +350,23 @@ pub(crate) async fn claim_host(
 	claimant: Claimant,
 ) -> AppResult<()> {
 	lock_host(tx, host).await?;
+	check_host(db, tx, team, server, host, claimant).await
+}
+
+/// What [`claim_host`] refuses, without the locks: for a plan, which writes nothing.
+///
+/// # Errors
+/// As [`claim_host`].
+pub(crate) async fn check_host(
+	db: &sqlx::PgPool,
+	conn: &mut sqlx::PgConnection,
+	team: TeamId,
+	server: ServerId,
+	host: &str,
+	claimant: Claimant,
+) -> AppResult<()> {
 	check_other_teams_wildcards(db, team, server, host).await?;
-	if host_in_use(&mut *tx, host, team, claimant).await? {
+	if host_in_use(&mut *conn, host, team, claimant).await? {
 		return Err(ServerError::DomainTaken);
 	}
 	// The other spelling of a domain whose application redirects it: that name is spoken for.
@@ -359,7 +374,7 @@ pub(crate) async fn claim_host(
 		Claimant::Application(id) => id,
 		_ => ApplicationId(0),
 	};
-	if !host.starts_with("*.") && is_taken_by_www_redirect(&mut *tx, app, host).await? {
+	if !host.starts_with("*.") && is_taken_by_www_redirect(&mut *conn, app, host).await? {
 		return Err(ServerError::DomainTaken);
 	}
 	Ok(())
