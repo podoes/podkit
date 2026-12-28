@@ -373,7 +373,7 @@ fn build_spec(
 		strategy: Strategy::Recreate,
 		gpus: None,
 		entrypoint,
-		shm_bytes: None,
+		shm_bytes: engines::shm_bytes(database.engine(), database.memory_limit_mb),
 		stop_timeout_s: None,
 		networks: Vec::new(),
 		options: proto::ContainerOptions::default(),

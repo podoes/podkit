@@ -743,6 +743,7 @@ async fn followups_shared_env_a_database_gets_the_shared_variables_and_keeps_its
 	let spec = databases::run::deploy_spec(&f.state, &job(&f), &database)
 		.await
 		.unwrap_or_else(|e| panic!("deploy_spec: {e:?}"));
+	assert_eq!(spec.shm_bytes, Some(1 << 30));
 	let env = env_map(spec.env);
 	assert_eq!(env["STRIPE_KEY"], "sk_test_123");
 	assert_eq!(env["TZ"], "Europe/Berlin");

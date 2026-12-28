@@ -171,6 +171,21 @@ const REDIS: EngineSpec = EngineSpec {
 	]),
 };
 
+/// `/dev/shm` of an engine's container; `None` keeps the runtime's 64 MB. Postgres shares the
+/// memory of parallel queries there and fails them when it is full. The size is a cap and
+/// reserves nothing, but what is used counts towards the memory limit, so half of that is left
+/// for the rest: a query that fails is better than a server that is killed.
+#[must_use]
+pub fn shm_bytes(engine: Engine, memory_limit_mb: Option<i32>) -> Option<i64> {
+	const DEFAULT: i64 = 64 << 20;
+	const UNLIMITED: i64 = 1 << 30;
+	(engine == Engine::Postgres).then(|| {
+		memory_limit_mb
+			.map_or(UNLIMITED, |mb| (i64::from(mb) << 20) / 2)
+			.max(DEFAULT)
+	})
+}
+
 /// Where a point-in-time database's server archives its WAL, inside the container.
 pub const WAL_SPOOL: &str = "/wal-spool";
 /// Where a server recovering to a time reads its WAL from, inside the container.
@@ -266,6 +281,14 @@ mod tests {
 			.unwrap_err();
 		assert!(matches!(err, ServerError::Validation(m) if m.contains("18, 17")));
 		assert!(spec(Engine::Mysql).resolve_version(Some("8.0")).is_err());
+	}
+
+	#[test]
+	fn postgres_gets_shared_memory_for_parallel_queries() {
+		assert_eq!(shm_bytes(Engine::Postgres, Some(1024)), Some(512 << 20));
+		assert_eq!(shm_bytes(Engine::Postgres, None), Some(1 << 30));
+		assert_eq!(shm_bytes(Engine::Postgres, Some(64)), Some(64 << 20));
+		assert_eq!(shm_bytes(Engine::Redis, Some(1024)), None);
 	}
 
 	#[test]
