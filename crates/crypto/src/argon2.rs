@@ -44,13 +44,25 @@ impl Drop for Queued {
 	}
 }
 
-/// Builds an Argon2id instance with hardened parameters:
-/// m=64 MiB, t=3 iterations, p=4 lanes
-fn argon2() -> anyhow::Result<Argon2<'static>> {
+#[cfg(all(feature = "weak-hashing", not(debug_assertions)))]
+compile_error!("`weak-hashing` is for tests: a release build must hash passwords with full cost");
+
+/// What a password hash costs: KiB of memory, iterations and lanes.
+type Cost = (u32, u32, u32);
+
+const HARDENED: Cost = (64 * 1024, 3, 4);
+
+const COST: Cost = if cfg!(feature = "weak-hashing") {
+	(32, 1, 4)
+} else {
+	HARDENED
+};
+
+fn argon2((memory, iterations, lanes): Cost) -> anyhow::Result<Argon2<'static>> {
 	Ok(Argon2::new(
 		Algorithm::Argon2id,
 		Version::V0x13,
-		Params::new(64 * 1024, 3, 4, None).map_err(|e| anyhow!(e))?,
+		Params::new(memory, iterations, lanes, None).map_err(|e| anyhow!(e))?,
 	))
 }
 
@@ -58,7 +70,7 @@ fn argon2() -> anyhow::Result<Argon2<'static>> {
 /// PHC string would short-circuit `PasswordHash::new` and return in microseconds instead of
 /// the full ~100 ms argon2 window.
 static DUMMY_HASH: LazyLock<String> = LazyLock::new(|| {
-	argon2()
+	argon2(COST)
 		.expect("valid argon2 params")
 		.hash_password(b"__podkit_timing_sentinel__")
 		.expect("failed to compute dummy hash")
@@ -97,7 +109,7 @@ async fn hash_under(
 ) -> anyhow::Result<String> {
 	let _permit = limit.acquire().await.context("argon2 limiter closed")?;
 	task::spawn_blocking(move || {
-		Ok(argon2()?
+		Ok(argon2(COST)?
 			.hash_password(password.as_bytes())
 			.map_err(|e| anyhow!(e).context("failed to hash password"))?
 			.to_string())
@@ -140,7 +152,7 @@ async fn check(
 		let hash =
 			PasswordHash::new(&hash).map_err(|e| anyhow!(e).context("invalid password hash"))?;
 
-		match argon2()?.verify_password(password.as_bytes(), &hash) {
+		match argon2(COST)?.verify_password(password.as_bytes(), &hash) {
 			Ok(()) => Ok(true),
 			Err(password_hash::Error::PasswordInvalid) => Ok(false),
 			Err(e) => Err(anyhow!(e).context("failed to verify password")),
@@ -155,6 +167,17 @@ mod tests {
 	use std::time::Duration;
 
 	use super::*;
+
+	/// What a server hashes with, whatever `weak-hashing` does to this build.
+	#[test]
+	fn a_password_costs_64_mib_and_three_passes() {
+		let hash = argon2(HARDENED).unwrap().hash_password(b"x").unwrap();
+		assert!(
+			hash.to_string()
+				.starts_with("$argon2id$v=19$m=65536,t=3,p=4$"),
+			"{hash}"
+		);
+	}
 
 	/// Tests that count the registration queue, fill it or hold a permit run one at a time.
 	static QUEUE_TESTS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());

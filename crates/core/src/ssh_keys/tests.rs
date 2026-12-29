@@ -242,6 +242,7 @@ async fn ssh_keys_backfill_moves_every_stored_key_into_the_vault(db: PgPool) {
 			.collect(),
 		..sqlx::migrate::Migrator::DEFAULT
 	};
+	crate::tests::empty(&db).await;
 	upto40.run(&db).await.unwrap();
 
 	let team = crypto::generate_id();

@@ -449,6 +449,13 @@ fn outbound_no_file_but_the_operators_own_endpoints_uses_the_plain_http_client()
 		if is_test_file(path) || ALLOWED.iter().any(|(suffix, _)| path.ends_with(suffix)) {
 			continue;
 		}
+		// Walking every line of the control plane takes ten seconds in a debug build.
+		if !["reqwest::", ".http", "TcpStream::connect("]
+			.iter()
+			.any(|needle| text.contains(needle))
+		{
+			continue;
+		}
 		for (n, line) in production(text).lines().enumerate() {
 			let code = line.split("//").next().unwrap_or_default();
 			let plain_state_client = has_token(code, "s.http") || has_token(code, "state.http");

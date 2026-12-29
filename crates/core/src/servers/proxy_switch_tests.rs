@@ -375,7 +375,7 @@ async fn a_requested_switch_does_not_ask_for_if_idle(db: PgPool) {
 }
 
 /// An edge whose agent sits in a first-time pull must cost the status sync one ordinary
-/// agent timeout (30 s), not the 11 minutes a person's switch may wait: the sweep runs the edges
+/// agent timeout (30 s, here 10), not the 11 minutes a person's switch may wait: the sweep runs the edges
 /// one after the other and then the failover sweep, so everything behind it waits too.
 #[crate::tests::db_test(migrator = "crate::db::MIGRATOR")]
 async fn a_stuck_edge_agent_costs_the_status_sync_one_ordinary_timeout(db: PgPool) {
@@ -398,7 +398,7 @@ async fn a_stuck_edge_agent_costs_the_status_sync_one_ordinary_timeout(db: PgPoo
 		"the edge was asked, and the sweep stopped waiting for it"
 	);
 	assert!(
-		started.elapsed() >= Duration::from_secs(25),
+		started.elapsed() >= Duration::from_secs(8),
 		"{:?}",
 		started.elapsed()
 	);

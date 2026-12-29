@@ -469,6 +469,7 @@ async fn the_migration_keeps_every_volume_under_its_name_and_path(db: PgPool) {
 			.collect(),
 		..sqlx::migrate::Migrator::DEFAULT
 	};
+	crate::tests::empty(&db).await;
 	upto(119).run(&db).await.unwrap();
 	for sql in [
 		"INSERT INTO teams (id, name, slug, logo) VALUES (1, 'T', 't', '')",

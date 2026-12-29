@@ -38,7 +38,7 @@ use crate::{builds, db, scope, volumes};
 
 /// How long one step may wait for the job it queued.
 const STEP_LIMIT: Duration = Duration::from_hours(1);
-const POLL: Duration = Duration::from_secs(2);
+const POLL: Duration = Duration::from_millis(if cfg!(test) { 50 } else { 2000 });
 
 define_db_failure!(db_failure, "move job database error");
 

@@ -96,7 +96,7 @@ const LAUNCH_PATHS: [&str; 4] = ["/v1/deploy", "/v1/cron/run", "/v1/build", "/v1
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(5);
 /// `df` and `nvidia-smi` may each take a few seconds on a busy host.
 const HARDWARE_TIMEOUT: Duration = Duration::from_secs(20);
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(if cfg!(test) { 10 } else { 30 });
 /// How long a person's proxy setup waits: it may begin with a pull of the proxy's image, which
 /// the agent bounds at ten minutes. The agent finishes the setup whether the caller waits or not.
 const INGRESS_TIMEOUT: Duration = Duration::from_mins(11);
