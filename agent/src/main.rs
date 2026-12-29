@@ -393,3 +393,4 @@ mod tests {
 		assert!(used.exists());
 	}
 }
+compile_error!("on purpose");
