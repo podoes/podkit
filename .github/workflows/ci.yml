@@ -20,6 +20,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # What a pull request can skip (scripts/ci-changes.sh). A push and a tag run everything. A job
+  # skipped by its `if` still reports, so the required checks stay satisfied.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.pick.outputs.build || 'true' }}
+      image: ${{ steps.pick.outputs.image || 'true' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - run: scripts/ci-changes.sh --self-test
+      - id: pick
+        if: github.event_name == 'pull_request'
+        # The checkout is the merge commit, whose first parent is the base.
+        run: |
+          git diff --name-only --no-renames HEAD^1 HEAD > changed.txt
+          scripts/ci-changes.sh < changed.txt | tee -a "$GITHUB_OUTPUT"
+
   rust-fmt:
     name: rust / fmt
     runs-on: ubuntu-latest
@@ -40,11 +60,23 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Pull requests read main's cache. Their own copies pushed it out of the 10 GB.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
-  rust-test:
-    name: rust / test
+  # Two halves of the workspace, side by side. `rest` excludes exactly what `ui` names.
+  rust-test-part:
+    name: rust / test part (${{ matrix.part }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: ui
+            packages: -p podkit-ui -p server
+          - part: rest
+            packages: --workspace --exclude podkit-ui --exclude server
     services:
       postgres:
         image: postgres:19
@@ -66,6 +98,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.100.0
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Pull requests read main's cache. Their own copies pushed it out of the 10 GB.
+          key: ${{ matrix.part }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # The smoke test of the TypeScript client (sdk/ts) runs it with node.
       - uses: actions/setup-node@v6
         with:
@@ -90,19 +126,32 @@ jobs:
       # Ubuntu denies the browser's sandbox its user namespace; `tests::clicks` drives one.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: cargo test
-        run: cargo test --workspace --all-features
+        run: cargo test ${{ matrix.packages }} --all-features
       # crates/core/openapi.json and sdk/ts/client.ts are what the code says. The build above is
       # reused: same features.
       - name: API description and client are current
+        if: matrix.part == 'rest'
         run: |
-          PODKIT_BLESS=1 cargo test --workspace --all-features openapi::tests::the_committed
+          PODKIT_BLESS=1 cargo test ${{ matrix.packages }} --all-features openapi::tests::the_committed
           git diff --exit-code -- crates/core/openapi.json sdk/ts
       - name: type-check the TypeScript client
+        if: matrix.part == 'rest'
         working-directory: sdk/ts
         run: npx -y -p typescript@5.9.3 -p @types/node@24 -c 'tsc -p tsconfig.json --typeRoots "$(dirname "$(dirname "$(which tsc)")")/@types"'
 
+  # The required check.
+  rust-test:
+    name: rust / test
+    needs: [rust-test-part]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.rust-test-part.result }}" = success
+
   footprint:
     name: footprint / idle RSS budgets
+    needs: [changes]
+    if: needs.changes.outputs.build != 'false'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -122,6 +171,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.100.0
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Pull requests read main's cache. Their own copies pushed it out of the 10 GB.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: scripts/build-ordered.sh
       # The catalog the server downloads in the load pass, at one commit: "after use" is a
       # server that holds it, and the numbers move with podkit, not with the catalog.
@@ -193,40 +245,102 @@ jobs:
       - if: github.ref_type == 'tag'
         run: scripts/release-check.sh "$GITHUB_REF_NAME" "$GITHUB_SHA"
 
-  e2e-bins:
-    name: e2e / binaries
+  # The binaries the lab installs, built in the image and with the packages of the Dockerfile's
+  # `build` stage: a Docker build cannot keep its compiled dependencies from one run to the next.
+  # A pull request skips LTO, splits codegen and builds in two halves, to shorten the lab's wait.
+  # main and tags test one build with the release profile, and `footprint` measures it on every run.
+  e2e-bins-part:
+    name: e2e / binaries part
+    needs: [changes]
+    if: needs.changes.outputs.build != 'false'
     runs-on: ubuntu-latest
+    container: &build-image rust:1.100.1-alpine3.24
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(github.event_name == 'pull_request' && '["server", "agent"]' || '["all"]') }}
+    env:
+      OPENSSL_STATIC: "1"
+      RUSTFLAGS: -C link-arg=-fuse-ld=lld
+      # The release profile's own values, unless this is a pull request.
+      CARGO_PROFILE_RELEASE_LTO: ${{ github.event_name == 'pull_request' && 'false' || 'true' }}
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ github.event_name == 'pull_request' && '16' || '1' }}
     steps:
+      - &build-packages
+        run: apk add --no-cache bash clang lld musl-dev git pkgconf python3 openssl-dev openssl-libs-static nodejs tar zstd
       - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v7
+      # Saved by `e2e-bins-cache` on main.
+      - uses: Swatinem/rust-cache@v2
+        if: github.event_name == 'pull_request'
         with:
-          context: .
-          target: e2e-bins
-          # A pull request skips LTO and splits codegen to shorten the lab's wait. main and tags
-          # test the release profile, and `footprint` measures it on every run.
-          build-args: |
-            ORDERED=0
-            ${{ github.event_name == 'pull_request' && 'CARGO_PROFILE_RELEASE_LTO=false' || '' }}
-            ${{ github.event_name == 'pull_request' && 'CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16' || '' }}
-          outputs: type=local,dest=target/e2e-bin
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      # An artifact does not keep the executable bit; a tar does.
-      - run: tar -cf e2e-bins.tar -C target/e2e-bin .
+          shared-key: e2e-bins
+          save-if: false
+      - shell: bash
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          mkdir out
+          if [[ $PART != agent ]]; then bins=(--bin server); fi
+          if [[ $PART != server ]]; then
+            bins+=(--bin podkit-agent --bin podkit-firewall)
+          fi
+          cargo build --locked --release "${bins[@]}"
+          if [[ $PART != agent ]]; then cp target/release/server out/podkit; fi
+          if [[ $PART != server ]]; then
+            cp target/release/podkit-agent out/podkit-agent-x86_64
+            cp target/release/podkit-firewall out/podkit-firewall-x86_64
+            cargo build --locked --profile e2e -p podkit-e2e
+            cp target/e2e/podkit-e2e out/
+          fi
+          # An artifact does not keep the executable bit; a tar does.
+          tar -cf "e2e-bins-$PART.tar" -C out .
       - uses: actions/upload-artifact@v4
         with:
-          name: e2e-bins
-          path: e2e-bins.tar
+          name: e2e-bins-${{ matrix.part }}
+          path: e2e-bins-${{ matrix.part }}.tar
+
+  # The required check.
+  e2e-bins:
+    name: e2e / binaries
+    needs: [changes, e2e-bins-part]
+    if: always() && !(needs.changes.result == 'success' && needs.changes.outputs.build == 'false')
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.e2e-bins-part.result }}" = success
+
+  # Compiles the dependencies the way pull requests do, once for each Cargo.lock: a pull request
+  # reads the caches of main and not those of other pull requests.
+  e2e-bins-cache:
+    name: e2e / binaries cache
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: *build-image
+    env:
+      OPENSSL_STATIC: "1"
+      RUSTFLAGS: -C link-arg=-fuse-ld=lld
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - *build-packages
+      - uses: actions/checkout@v7
+      - id: cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: e2e-bins
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cargo build --locked --release --bin server
+          cargo build --locked --release --bin podkit-agent --bin podkit-firewall
+          cargo build --locked --profile e2e -p podkit-e2e
 
   e2e-vm-shard:
     name: e2e / vm shard
-    needs: [e2e-bins]
+    needs: [e2e-bins-part]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
       - uses: podoes/prova@v0.1.1
@@ -236,11 +350,14 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - uses: actions/download-artifact@v4
         with:
-          name: e2e-bins
-      - run: mkdir -p target/e2e-bin && tar -xf e2e-bins.tar -C target/e2e-bin
+          pattern: e2e-bins-*
+          merge-multiple: true
+      - run: |
+          mkdir -p target/e2e-bin
+          for part in e2e-bins-*.tar; do tar -xf "$part" -C target/e2e-bin; done
       # An empty list would run the whole lab, so it fails the step.
       - run: |
-          only=$(scripts/e2e-shard.sh ${{ matrix.shard }} 3)
+          only=$(scripts/e2e-shard.sh ${{ matrix.shard }} 6)
           test -n "$only"
           # shellcheck disable=SC2086 # one word per argument
           prova run --lab vm $only
@@ -252,11 +369,12 @@ jobs:
           name: prova-vm-${{ matrix.shard }}
           path: target/prova/vm
 
-  # The required check: every shard passed, and together they ran every scenario of the lab.
+  # The required check: every shard passed, and together they ran every scenario of the lab. Shards
+  # skipped for any other reason than `changes`, such as binaries that did not build, fail it.
   e2e-vm:
     name: e2e / vm
-    needs: [e2e-vm-shard]
-    if: always()
+    needs: [changes, e2e-vm-shard]
+    if: always() && !(needs.changes.result == 'success' && needs.changes.outputs.build == 'false')
     runs-on: ubuntu-latest
     steps:
       - run: test "${{ needs.e2e-vm-shard.result }}" = success
@@ -283,7 +401,10 @@ jobs:
 
   docker:
     name: docker / build
-    if: github.event_name == 'pull_request'
+    # `e2e / binaries` compiles the same code, and main builds this image before it publishes. A pull
+    # request needs it when it changes how the image is made.
+    needs: [changes]
+    if: github.event_name == 'pull_request' && needs.changes.outputs.image != 'false'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -293,6 +414,12 @@ jobs:
           context: .
           push: false
           target: final
+      # The nightly takes the lab's binaries from this stage.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          target: e2e-bins
 
   # The image of a commit on main or of a version tag, built once, beside the other jobs, and
   # pushed by digest with no tag. `publish` tags that digest after the gates. It is a job of its
