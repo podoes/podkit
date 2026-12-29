@@ -52,6 +52,17 @@ local_servers() {
 		jq -c '[.[] | {name, is_local, status, status_message}]' 2>&1 || true
 }
 
+# active_local_server: the id of the team's active local server. podkit checks servers every 30
+# seconds, so one slow answer of the agent leaves the status unreachable until the next check.
+active_local_server() {
+	local deadline=$((SECONDS + 90))
+	until api GET "/api/v1/teams/$TEAM/servers" |
+		jq -er 'first(.[] | select(.is_local and .status == "active")).id'; do
+		((SECONDS < deadline)) || fail "no active local server in team $TEAM: $(local_servers)"
+		sleep 3
+	done
+}
+
 # expect_page PATH MARKER [STATUS]: GET PATH with the session cookie, check the
 # status (default 200) and that the body contains MARKER.
 expect_page() {

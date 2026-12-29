@@ -8,9 +8,7 @@ section_apps_image() {
 	slug="smoke-img-$suffix"
 	project="$(api POST "/api/v1/teams/$TEAM/projects" \
 		"$(jq -n --arg s "smoke-i-$suffix" '{name: "Smoke image", slug: $s}')" | jq -er .id)"
-	server="$(api GET "/api/v1/teams/$TEAM/servers" |
-		jq -er '[.[] | select(.is_local and .status == "active")][0].id')" ||
-		fail "no active local server in team $TEAM: $(local_servers)"
+	server="$(active_local_server)"
 	base="/teams/$TEAM/projects/$project"
 
 	expect_page "$base/apps/new?source=image" "Docker image"
