@@ -101,6 +101,12 @@ To go back, run `systemctl disable --now podkit-forwarder`. To turn it off in po
 **Proof.** The scenario `trusted.proxies.rootless` runs in the lab on a rootless server with Podman 6: an application
 (`traefik/whoami`) behind the `podkit` network is called from another node. With the default forwarder the
 `X-Forwarded-For` it receives is not the caller's address. After `rootless_port_forwarder = "pasta"` is set and the
-containers are made again, it is the caller's. The live test `only_the_forwarder_names_the_visitor` sends the PROXY
+containers are made again, it is the caller's.
+
+`trusted.proxies.forwarder.debian` follows the steps above on Debian 13 with Podman 5, over HTTP on port 80. A visitor
+from outside the machine, who also claims another address in the request, is seen under the real one. After HAProxy
+stops, the application still answers, without the visitor's address. Port 443 is not covered there.
+
+The live test `only_the_forwarder_names_the_visitor` sends the PROXY
 protocol through the forwarder's socket: the application is told the visitor's address, and a container that sends the
 same to Traefik is not believed.

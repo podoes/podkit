@@ -5,7 +5,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
-use super::common::{Deployed, Session, create_app, server_active};
+use super::common::{Deployed, Session, create_app, local_server, server_active};
 
 use super::servers::enroll;
 use crate::ctx::{Ctx, until};
@@ -170,6 +170,145 @@ async fn agent_up(ctx: &Ctx, id: &Value) -> Result<()> {
 			.is_some_and(|s| s["status"] == "active");
 		Ok(active.then_some(()))
 	})
+	.await
+}
+
+/// The files of `deploy/forwarder`, as docs/trusted-proxies.md has them installed.
+const FORWARDER_FILES: [(&str, &str); 3] = [
+	(
+		"/etc/podkit-forwarder/haproxy.cfg",
+		include_str!("../../../deploy/forwarder/haproxy.cfg"),
+	),
+	(
+		"/etc/podkit-forwarder/redirect.nft",
+		include_str!("../../../deploy/forwarder/redirect.nft"),
+	),
+	(
+		"/etc/systemd/system/podkit-forwarder.service",
+		include_str!("../../../deploy/forwarder/podkit-forwarder.service"),
+	),
+];
+const SOCKETS: &str = "/home/podkit/.podkit/forwarder";
+/// An address the visitor claims and does not have.
+const CLAIMED: &str = "203.0.113.7";
+
+/// The forwarder of docs/trusted-proxies.md on Debian 13, whose Podman 5 has no setting that keeps
+/// the visitor's address. Without it the application is told an address of the proxy's own; with
+/// it, the address of the runner, which calls from outside the machine. When `HAProxy` stops, the
+/// application still answers.
+pub async fn forwarder_on_podman_5(ctx: &Ctx) -> Result<()> {
+	let version = ctx
+		.nodes
+		.ssh(CALLER, &format!("{AS_PODKIT} podman --version"))
+		.await?;
+	ensure!(
+		version.contains(" 5."),
+		"the server has {}, not Podman 5",
+		version.trim()
+	);
+	let server = local_server(ctx, 180).await?;
+	let app = create_app(ctx, "forwarder", &server["id"]).await?;
+	let proven = prove_forwarder(ctx, &app).await;
+	let removed = ctx
+		.nodes
+		.ssh(
+			CALLER,
+			&format!("systemctl disable --now podkit-forwarder; rm -rf {SOCKETS}"),
+		)
+		.await;
+	let deleted = app.delete(ctx).await;
+	proven?;
+	removed?;
+	deleted
+}
+
+async fn prove_forwarder(ctx: &Ctx, app: &Deployed) -> Result<()> {
+	let ssh = |cmd: String| async move { ctx.nodes.ssh(CALLER, &cmd).await };
+	// The address sshd sees is the one a visitor from here has.
+	let visitor = ssh("echo ${SSH_CONNECTION%% *}".to_owned()).await?;
+	let visitor = visitor.trim();
+
+	app.deploy(ctx).await?;
+	let before = told(ctx, app, |_| true).await?;
+	ensure!(
+		before != visitor,
+		"without the forwarder the application was told the visitor's address {visitor}; docs/trusted-proxies.md says it is not"
+	);
+
+	ssh(format!("{AS_PODKIT} mkdir -m 700 {SOCKETS}")).await?;
+	app.deploy(ctx).await?;
+	until("the forwarder's sockets are there", 120, || async {
+		ssh(format!(
+			"test -S {SOCKETS}/http.sock && test -S {SOCKETS}/https.sock"
+		))
+		.await
+		.map(Some)
+	})
+	.await?;
+	ssh(
+		"iptables -A INPUT -p tcp -m multiport --dports 18080,18443 -j ACCEPT && \
+		 ip6tables -A INPUT -p tcp -m multiport --dports 18080,18443 -j ACCEPT"
+			.to_owned(),
+	)
+	.await?;
+	ssh(
+		"DEBIAN_FRONTEND=noninteractive apt-get install -y haproxy nftables && \
+		 systemctl disable --now haproxy && mkdir -p /etc/podkit-forwarder"
+			.to_owned(),
+	)
+	.await?;
+	for (path, text) in FORWARDER_FILES {
+		ssh(format!("cat > {path} <<'PODKIT_EOF'\n{text}PODKIT_EOF\n")).await?;
+	}
+	ssh("systemctl daemon-reload && systemctl enable --now podkit-forwarder".to_owned()).await?;
+
+	if let Err(e) = told(ctx, app, |ip| ip == visitor).await {
+		let state = ssh(
+			"systemctl status --no-pager podkit-forwarder; nft list table inet podkit_forwarder; \
+			 journalctl --no-pager -u podkit-forwarder -n 20; true"
+				.to_owned(),
+		)
+		.await
+		.unwrap_or_default();
+		bail!("with the forwarder the application is not told {visitor}: {e:#}\n{state}");
+	}
+
+	ssh("systemctl stop podkit-forwarder".to_owned()).await?;
+	told(ctx, app, |ip| ip != visitor)
+		.await
+		.context("after HAProxy stopped, the application answers through the published port")?;
+	Ok(())
+}
+
+/// Calls the application from the runner, which claims to be [`CLAIMED`], until the
+/// `X-Forwarded-For` it receives is `expected`, and returns that.
+async fn told(ctx: &Ctx, app: &Deployed, expected: impl Fn(&str) -> bool) -> Result<String> {
+	let url = format!("{}/", ctx.nodes.url(CALLER, 80)?);
+	until(
+		"the application is told the expected address",
+		60,
+		|| async {
+			let body = cli::client()
+				.get(&url)
+				.header("host", app.host())
+				.header("x-forwarded-for", CLAIMED)
+				// A connection that is open keeps the way it came in.
+				.header("connection", "close")
+				.timeout(Duration::from_secs(10))
+				.send()
+				.await?
+				.error_for_status()?
+				.text()
+				.await?;
+			let ip = body
+				.lines()
+				.find_map(|l| l.strip_prefix("X-Forwarded-For:"))
+				.with_context(|| format!("the application got no X-Forwarded-For: {body}"))?
+				.trim();
+			ensure!(expected(ip), "the application was told {ip}");
+			Ok(Some(ip.to_owned()))
+		},
+	)
 	.await
 }
 

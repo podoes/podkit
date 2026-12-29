@@ -40,6 +40,7 @@ RUN --mount=type=bind,source=crates,target=crates \
     --mount=type=bind,source=agent,target=agent \
     --mount=type=bind,source=cli,target=cli \
     --mount=type=bind,source=e2e,target=e2e \
+    --mount=type=bind,source=deploy,target=deploy \
     --mount=type=bind,source=server,target=server \
     --mount=type=bind,source=scripts,target=scripts \
     --mount=type=bind,source=.sqlx,target=.sqlx \
