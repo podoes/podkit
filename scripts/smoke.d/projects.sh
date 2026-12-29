@@ -13,9 +13,7 @@ section_applications() {
 	rmdir "$keydir"
 	project="$(api POST "/api/v1/teams/$TEAM/projects" \
 		"$(jq -n --arg s "smoke-$suffix" '{name: "Smoke apps", slug: $s}')" | jq -er .id)"
-	server="$(api GET "/api/v1/teams/$TEAM/servers" |
-		jq -er '[.[] | select(.is_local and .status == "active")][0].id')" ||
-		fail "no active local server in team $TEAM: $(local_servers)"
+	server="$(active_local_server)"
 	base="/teams/$TEAM/projects/$project"
 
 	expect_page "$base/apps/new" "New application"
@@ -66,9 +64,7 @@ section_deployments() {
 	slug="smoke-dep-$suffix"
 	project="$(api POST "/api/v1/teams/$TEAM/projects" \
 		"$(jq -n --arg s "smoke-d-$suffix" '{name: "Smoke deploys", slug: $s}')" | jq -er .id)"
-	server="$(api GET "/api/v1/teams/$TEAM/servers" |
-		jq -er '[.[] | select(.is_local and .status == "active")][0].id')" ||
-		fail "no active local server in team $TEAM: $(local_servers)"
+	server="$(active_local_server)"
 	base="/teams/$TEAM/projects/$project"
 	form="$(jq -n --arg slug "$slug" --arg server "$server" '{
 		name: "Smoke deploy", slug: $slug, server_id: $server,
@@ -121,9 +117,7 @@ section_app_config() {
 	local slug="smoke-cfg-$suffix" host="smoke-$suffix.example.com"
 	project="$(api POST "/api/v1/teams/$TEAM/projects" \
 		"$(jq -n --arg s "smoke-cfg-$suffix" '{name: "Smoke config", slug: $s}')" | jq -er .id)"
-	server="$(api GET "/api/v1/teams/$TEAM/servers" |
-		jq -er '[.[] | select(.is_local and .status == "active")][0].id')" ||
-		fail "no active local server in team $TEAM: $(local_servers)"
+	server="$(active_local_server)"
 	base="/teams/$TEAM/projects/$project"
 	ui_post "$base/apps" "$(jq -n --arg slug "$slug" --arg server "$server" '{
 		name: "Smoke cfg", slug: $slug, server_id: $server,
