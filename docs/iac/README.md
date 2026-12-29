@@ -208,6 +208,10 @@ use, so every permission and every rule of those applies.
 - **Idempotent.** Apply, then apply again: the second plan is empty. After a run that stopped, fix the
   cause and apply again to do the rest. A network of the file that exists without members is used; one
   that has members outside the project is an issue.
+- **A hostname that would be refused is an issue**, before anything is made: one that is routed elsewhere, one
+  the file gives out twice, and a wildcard, which needs a DNS provider that a file cannot name. Changes run in the
+  order of the plan, so a hostname moves in one apply only to a resource that comes later in it. For the other
+  way round, take it off first and apply, then add it.
 - **Deletes only with `prune=true`.** Without it, nothing is ever deleted, not a resource and not a
   variable, domain, volume, link or network member. Pruning an application removes its containers
   and its volumes (as deleting it in the UI does); a database's data volume and a stack's volumes

@@ -8,15 +8,18 @@
 
 use std::collections::BTreeSet;
 
-use super::apply::{self, Cx, Options, Report};
+use serde_json::Value;
+
+use super::apply::{self, Cx, Options, Report, split_target};
 use super::doc::{self, Doc, EnvironmentDoc, ProjectDoc};
-use super::objects::{Kind, Secrets, flatten};
+use super::objects::{Key, Kind, Secrets, flatten};
 use super::plan::{Action, Issue, Plan, diff, validate_doc};
 use super::snapshot::{self, Lookup};
 use crate::audit::{self, Diff};
 use crate::auth::permission::{Action as Do, Resource, authorize};
+use crate::domains::Claimant;
 use crate::error::{AppResult, ServerError};
-use crate::ids::{NetworkId, ProjectId, TeamId, UserId};
+use crate::ids::{ApplicationId, NetworkId, ProjectId, StackId, StackServiceId, TeamId, UserId};
 use crate::projects::Project;
 use crate::scope;
 use crate::state::AppState;
@@ -131,6 +134,8 @@ async fn prepare(
 		Some(project.slug.clone()),
 	);
 	plan.issues.extend(issues);
+	let issues = refused_domains(state, team, &desired, &lookup, &snapshot.ids, &plan).await?;
+	plan.issues.extend(issues);
 	Ok(Prepared {
 		project,
 		desired,
@@ -195,6 +200,94 @@ async fn existing_networks(
 		}
 	}
 	Ok((reused, issues))
+}
+
+/// The hostnames `plan` gives to an application or a stack that an apply would refuse at that
+/// point. The changes are walked in the order they run: a hostname that an earlier one lets go of
+/// is free, and one that an earlier one took is not.
+async fn refused_domains(
+	state: &AppState,
+	team: TeamId,
+	desired: &ProjectDoc,
+	lookup: &Lookup,
+	ids: &snapshot::Ids,
+	plan: &Plan,
+) -> AppResult<Vec<Issue>> {
+	let mut free = BTreeSet::new();
+	let mut given = BTreeSet::new();
+	let mut issues = Vec::new();
+	for change in plan.changes.iter().filter(|c| c.action != Action::Delete) {
+		let slug = change.environment.as_deref().unwrap_or_default();
+		let Some(env) = desired.environments.get(slug) else {
+			continue;
+		};
+		let id = ids
+			.objects
+			.get(&Key::of(change.kind, Some(slug), &change.name))
+			.copied();
+		let (server, group) = match change.kind {
+			Kind::App => (env.apps.get(&change.name).map(|a| &a.server), "apps"),
+			Kind::Stack => (env.stacks.get(&change.name).map(|s| &s.server), "stacks"),
+			_ => continue,
+		};
+		let Some(&server) = server.and_then(|name| lookup.servers.get(name)) else {
+			continue;
+		};
+		for f in &change.fields {
+			let Some(name) = f.field.strip_prefix("domain.") else {
+				continue;
+			};
+			let host = |v: &Option<Value>| match (change.kind, v) {
+				(Kind::App, Some(_)) => Some(name.to_owned()),
+				(_, Some(Value::String(target))) => Some(split_target(target).0.to_owned()),
+				_ => None,
+			};
+			let (from, to) = (host(&f.from), host(&f.to));
+			if from == to {
+				continue;
+			}
+			if let Some(host) = to {
+				let checked = if given.contains(&host) {
+					Err(ServerError::DomainTaken)
+				} else if free.contains(&host) {
+					Ok(())
+				} else {
+					let claimant = if change.kind == Kind::App {
+						Claimant::Application(ApplicationId(id.unwrap_or_default()))
+					} else {
+						let service = match id {
+							Some(id) => {
+								crate::stacks::find_service(&state.db, StackId(id), name).await?
+							}
+							None => None,
+						};
+						Claimant::StackService(service.map_or(StackServiceId(0), |s| s.id))
+					};
+					crate::domains::service::check_new(&state.db, team, server, &host, claimant)
+						.await
+				};
+				match checked {
+					Ok(()) => {}
+					Err(
+						e @ (ServerError::DomainTaken
+						| ServerError::Validation(_)
+						| ServerError::Conflict(_)),
+					) => issues.push(Issue::new(
+						format!("environments.{slug}.{group}.{}.domains", change.name),
+						format!("{host}: {e}"),
+					)),
+					Err(e) => return Err(e),
+				}
+				free.remove(&host);
+				given.insert(host);
+			}
+			if let Some(host) = from {
+				given.remove(&host);
+				free.insert(host);
+			}
+		}
+	}
+	Ok(issues)
 }
 
 /// Gives what the file leaves without a CPU or memory limit the instance's default, when the
@@ -505,6 +598,9 @@ pub async fn import_plan(
 			&forced,
 			Some(slug.clone()),
 		);
+		plan.issues.extend(issues);
+		let ids = snapshot::Ids::default();
+		let issues = refused_domains(state, team, desired, &lookup, &ids, &plan).await?;
 		plan.issues.extend(issues);
 		if taken.contains(slug) {
 			plan.issues.push(Issue::new(

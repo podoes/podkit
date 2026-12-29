@@ -973,7 +973,7 @@ async fn iac_a_failing_change_stops_the_apply_and_the_report_says_where(db: PgPo
 	let w = World::new(db.clone(), "alice").await;
 	let (s, _) = w.apply(&file(&w.server), &secrets(), false).await;
 	assert_eq!(s, StatusCode::OK);
-	// A second project that wants the same hostnames: the install allows each only once.
+	// A second project whose application wants the same slug: a server has each only once.
 	let (_, other) = call(
 		&w.app,
 		"POST",
@@ -984,7 +984,7 @@ async fn iac_a_failing_change_stops_the_apply_and_the_report_says_where(db: PgPo
 	.await;
 	let other = other["id"].as_i64().unwrap();
 	let clash = file(&w.server)
-		.replace("slug = \"web\"", "slug = \"web3\"")
+		.replace("example.com", "example.org")
 		.replace("slug = \"cache\"", "slug = \"cache3\"")
 		.replace("[projects.shop", "[projects.other");
 	let (s, done) = call(
@@ -999,13 +999,104 @@ async fn iac_a_failing_change_stops_the_apply_and_the_report_says_where(db: PgPo
 	let failed = &done["report"]["failed"];
 	assert_eq!(failed["name"], "web", "{done}");
 	assert!(
-		failed["message"].as_str().unwrap().contains("hostname"),
+		failed["message"].as_str().unwrap().contains("slug"),
 		"{done}"
 	);
 	assert!(
 		!done["report"]["applied"].as_array().unwrap().is_empty(),
 		"what ran before it is listed: {done}"
 	);
+}
+
+/// The issues of a plan as `path: message`.
+fn issues(plan: &Value) -> Vec<String> {
+	plan["issues"]
+		.as_array()
+		.unwrap()
+		.iter()
+		.map(|i| {
+			format!(
+				"{}: {}",
+				i["path"].as_str().unwrap(),
+				i["message"].as_str().unwrap()
+			)
+		})
+		.collect()
+}
+
+const WEB: &str = "environments.production.apps.web.domains";
+const TAKEN: &str = "that hostname and path are already routed to another application";
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn iac_a_hostname_that_would_be_refused_is_an_issue_before_anything_is_made(db: PgPool) {
+	let w = World::new(db.clone(), "alice").await;
+	other_project(&w, &file(&w.server)).await;
+	let text = file(&w.server)
+		.replace("slug = \"web\"", "slug = \"web2\"")
+		.replace("www.example.com", "*.example.org")
+		+ "\n[projects.shop.environments.production.stacks.queue.domains.broker]\nhost = \"www.example.com\"\nport = 15672\n";
+	let expected = [
+		format!(
+			"{WEB}: *.example.org: a wildcard hostname is only proven over DNS: choose a DNS provider"
+		),
+		format!("{WEB}: shop.example.com: {TAKEN}"),
+		format!("environments.production.stacks.queue.domains: www.example.com: {TAKEN}"),
+	];
+
+	let plan = w.plan(&text, &secrets(), false).await;
+	let mut found = issues(&plan);
+	found.sort();
+	assert_eq!(found, expected);
+
+	let before = count(&db, "applications").await;
+	let (s, refused) = w.apply(&text, &secrets(), false).await;
+	assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{refused}");
+	assert_eq!(count(&db, "applications").await, before);
+	assert_eq!(count(&db, "databases").await, 1, "the other project's");
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn iac_a_hostname_moves_to_an_application_that_comes_later(db: PgPool) {
+	let w = World::new(db.clone(), "alice").await;
+	let on_cache = file(&w.server)
+		.replace(
+			r#"domains = ["shop.example.com", "www.example.com"]"#,
+			r#"domains = ["shop.example.com"]"#,
+		)
+		.replace(
+			"port = 6379",
+			"port = 6379\ndomains = [\"www.example.com\"]",
+		);
+	let on_web = file(&w.server);
+	let (s, done) = w.apply(&on_cache, &secrets(), true).await;
+	assert_eq!(s, StatusCode::OK, "{done}");
+
+	// `cache` comes before `web`, so it has let go of the hostname when `web` asks.
+	assert!(issues(&w.plan(&on_web, &secrets(), true).await).is_empty());
+	let kept = w.plan(&on_web, &secrets(), false).await;
+	assert_eq!(issues(&kept), [format!("{WEB}: www.example.com: {TAKEN}")]);
+	let (s, done) = w.apply(&on_web, &secrets(), true).await;
+	assert_eq!(s, StatusCode::OK, "{done}");
+
+	// The other way round `cache` asks while `web` still has it.
+	let back = w.plan(&on_cache, &secrets(), true).await;
+	assert_eq!(
+		issues(&back),
+		[format!(
+			"environments.production.apps.cache.domains: www.example.com: {TAKEN}"
+		)]
+	);
+}
+
+#[db_test(migrator = "crate::db::MIGRATOR")]
+async fn iac_one_hostname_twice_in_a_file_is_an_issue(db: PgPool) {
+	let w = World::new(db, "alice").await;
+	let text = file(&w.server).replace(
+		"port = 6379",
+		"port = 6379\ndomains = [\"WWW.example.com\"]",
+	);
+	let plan = w.plan(&text, &secrets(), true).await;
+	assert_eq!(issues(&plan), [format!("{WEB}: www.example.com: {TAKEN}")]);
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]
@@ -1127,7 +1218,8 @@ fn file_with_network(server: &str) -> String {
 	)
 }
 
-/// Another project of the team that applied `text`, so it holds the hostnames of `file`.
+/// Another project of the team that applied `text`, so it holds the hostnames of `file` and the
+/// slug `web`.
 async fn other_project(w: &World, text: &str) {
 	let (s, other) = call(
 		&w.app,
@@ -1146,7 +1238,6 @@ async fn other_project(w: &World, text: &str) {
 		Some(&w.token),
 		Some(json!({
 			"file": text
-				.replace("slug = \"web\"", "slug = \"web3\"")
 				.replace("slug = \"cache\"", "slug = \"cache3\"")
 				.replace("projects.shop", "projects.other"),
 			"secrets": secrets(),
@@ -1160,16 +1251,14 @@ async fn other_project(w: &World, text: &str) {
 async fn iac_an_apply_that_stopped_after_its_network_is_finished_by_a_second_one(db: PgPool) {
 	let w = World::with_agent(db.clone(), "alice").await;
 	other_project(&w, &file(&w.server)).await;
-	let text = file_with_network(&w.server);
-	// The other project holds the hostname of `web`.
+	let text = file_with_network(&w.server).replace("example.com", "example.org");
+	// The other project holds the slug of `web`.
 	let (s, first) = w.apply(&text, &secrets(), false).await;
 	assert_eq!(s, StatusCode::CONFLICT, "{first}");
 	assert_eq!(first["report"]["failed"]["name"], "web", "{first}");
 	let applied = first["report"]["applied"].as_array().unwrap();
 	assert!(applied.iter().any(|c| c["kind"] == "network"), "{first}");
-	let text = text
-		.replace("shop.example.com", "shop2.example.com")
-		.replace("www.example.com", "www2.example.com");
+	let text = text.replace("slug = \"web\"", "slug = \"web2\"");
 
 	let (s, second) = w.apply(&text, &secrets(), false).await;
 
