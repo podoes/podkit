@@ -173,3 +173,5 @@ See [Sandboxes](sandboxes.md) for what they are. `exec` waits for the command an
 ```
 
 Inputs: `url`, `token`, `app` (required), `team`, `project`, `settle`, `timeout`, and `cli-url`, a prebuilt Linux binary to download instead of building the CLI from the action's own checkout (which needs a Rust toolchain on the runner, as GitHub's Ubuntu images have). The token reaches the CLI through `PODKIT_TOKEN`, never the command line. The step fails when the deploy does; the output `deployment` holds the final deployment as JSON.
+
+A line for a test.
