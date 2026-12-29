@@ -3,6 +3,27 @@
 What changed for the person who runs podkit, newest first. Releases before v0.2.0 are on the
 [releases page](https://github.com/podoes/podkit/releases).
 
+## v0.3.3
+
+`podkit apply` can finish what it started and says earlier what it cannot do, and Postgres no longer fails large queries for lack of shared memory.
+
+### Upgrade notes
+
+- **Restart each Postgres database once, with Restart in podkit.** Until then it keeps the old 64 MB of shared memory. Stop and Start is not enough. A restart interrupts the database for a moment.
+- **Nothing to do for the agents.** Their code did not change, and podkit updates the ones on other servers by itself. This release has no migrations.
+
+### Changed
+
+- **`podkit apply` names refused hostnames in the plan,** before it creates anything: one that something else already serves, one the file gives out twice, a wildcard, and an invalid one. To move a hostname to a resource that comes earlier in the plan, take it off first and apply, then add it (#632).
+- **Behind a proxy podkit does not trust,** the instance administrator's **Sign-in and security** page now says so, and names the address to add to `TRUSTED_PROXIES`. Before, every session showed `127.0.0.1` with no explanation. podkit still trusts no proxy by itself (#605).
+
+### Fixed
+
+- **`podkit apply`** that stopped part way could not be run again when the file had a network: it failed with "A network with that name already exists" (#606).
+- **Postgres** failed parallel queries with "could not resize shared memory segment". Its shared memory is now half of the memory limit, or 1 GB without a limit, instead of always 64 MB. This is a cap and reserves nothing (#628).
+
+**Full Changelog**: https://github.com/podoes/podkit/compare/v0.3.2...v0.3.3
+
 ## v0.3.2
 
 Menu items and restore drills that did nothing or always failed now work, new databases wait until they are ready, and schedules are picked in words.
