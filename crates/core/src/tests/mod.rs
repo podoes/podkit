@@ -237,6 +237,15 @@ pub fn state(db: PgPool) -> AppState {
 	}
 }
 
+/// Undoes every migration, for a test that runs them itself: a test's database is a copy of
+/// `template1`, which may be migrated already (`scripts/test-db.sh`).
+pub async fn empty(db: &PgPool) {
+	sqlx::raw_sql("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
+		.execute(db)
+		.await
+		.unwrap();
+}
+
 pub async fn call(
 	app: &Router,
 	method: &str,

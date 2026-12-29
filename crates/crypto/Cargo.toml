@@ -6,6 +6,11 @@ authors.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+# Hashes passwords with almost no work, for tests that only need an account. A build without debug
+# assertions refuses it (src/argon2.rs).
+weak-hashing = []
+
 [dependencies]
 age.workspace = true
 argon2.workspace = true
