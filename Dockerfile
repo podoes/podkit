@@ -78,3 +78,4 @@ COPY --from=build /bin/podkit-firewall-* /usr/lib/podkit/agents/
 ENV AGENT_BINARIES_DIR=/usr/lib/podkit/agents DATA_DIR=/var/lib/podkit
 EXPOSE 8080
 CMD ["/bin/podkit"]
+# a test
