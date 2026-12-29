@@ -12,6 +12,7 @@ use base64::engine::general_purpose::STANDARD;
 use super::common::{create_app, expect_page, server_active};
 use super::containers::podman;
 use super::servers::enroll;
+use super::trusted_proxies::deploy;
 use crate::ctx::Ctx;
 use crate::remote::{AS_PODKIT, line};
 
@@ -32,7 +33,7 @@ pub async fn export_live(ctx: &Ctx) -> Result<()> {
 	let server = enroll(ctx, NODE, "podkit", "/run/user/1000/podman/podman.sock").await?;
 	server_active(ctx, NODE, 300).await?;
 	let app = create_app(ctx, "quadlet", &server).await?;
-	app.deploy(ctx).await?;
+	deploy(ctx, &app).await?;
 	expect_page(&ctx.nodes.url(NODE, 80)?, app.host(), "Hostname:", 60).await?;
 
 	let view = ctx

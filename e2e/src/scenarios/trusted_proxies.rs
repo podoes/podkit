@@ -449,7 +449,7 @@ async fn netns_state(ctx: &Ctx) -> String {
 
 /// Deploy, and deploy again when the agent was not there for the first try: the server's agent
 /// restarts after earlier scenarios, and a deployment that found it down is failed for good.
-async fn deploy(ctx: &Ctx, app: &Deployed) -> Result<()> {
+pub async fn deploy(ctx: &Ctx, app: &Deployed) -> Result<()> {
 	let mut last = String::new();
 	for _ in 0..5 {
 		let id = ctx
