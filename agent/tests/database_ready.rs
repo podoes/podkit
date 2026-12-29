@@ -53,6 +53,7 @@ async fn first_client(
 	}))
 	.unwrap();
 	spec.ready = engine.ready_cmd().map(str::to_owned);
+	spec.shm_bytes = Some(256 << 20);
 
 	let (tx, mut rx) = mpsc::channel(64);
 	let run = tokio::spawn(agent::deploy::run(ctx, spec, tx));
@@ -63,6 +64,7 @@ async fn first_client(
 	run.await.unwrap();
 	let name = format!("podkit-{service}-1");
 	let answer = podman.exec_output(&name, &["sh", "-c", client]).await;
+	let shm = podman.exec_output(&name, &["df", "-k", "/dev/shm"]).await;
 	let _ = podman.remove(&name).await;
 
 	assert!(
@@ -77,6 +79,8 @@ async fn first_client(
 	);
 	let (code, out) = answer.unwrap();
 	assert_eq!((code, out.trim()), (0, "1"));
+	let (_, shm) = shm.unwrap();
+	assert!(shm.split_whitespace().any(|w| w == "262144"), "{shm}");
 }
 
 #[tokio::test]
