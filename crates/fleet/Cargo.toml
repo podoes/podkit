@@ -49,9 +49,15 @@ base64 = { workspace = true, optional = true }
 podkit-firewall = { path = "../firewall", optional = true }
 
 [dev-dependencies]
+anyhow.workspace = true
 axum.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+
+# Built only when asked for by name, with just what a game panel needs.
+[[example]]
+name = "game-panel"
+required-features = ["ssh", "install", "containers", "volumes", "logs", "stats", "terminal"]
 
 [lints]
 workspace = true

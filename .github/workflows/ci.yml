@@ -293,7 +293,8 @@ jobs:
             cp "target/$PROFILE/podkit-agent" out/podkit-agent-x86_64
             cp "target/$PROFILE/podkit-firewall" out/podkit-firewall-x86_64
             cargo build --locked --profile e2e -p podkit-e2e
-            cp target/e2e/podkit-e2e out/
+            cargo build --locked --profile e2e -p podkit-fleet --example game-panel --features ssh,install,containers,volumes,logs,stats,terminal
+            cp target/e2e/podkit-e2e target/e2e/examples/game-panel out/
           fi
           # An artifact does not keep the executable bit; a tar does.
           tar -cf "e2e-bins-$PART.tar" -C out .
@@ -333,6 +334,7 @@ jobs:
           cargo build --locked --profile lab --bin server
           cargo build --locked --profile lab --bin podkit-agent --bin podkit-firewall
           cargo build --locked --profile e2e -p podkit-e2e
+          cargo build --locked --profile e2e -p podkit-fleet --example game-panel --features ssh,install,containers,volumes,logs,stats,terminal
 
   e2e-vm-shard:
     name: e2e / vm shard

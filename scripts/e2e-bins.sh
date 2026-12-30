@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the binaries the end-to-end labs install into target/e2e-bin: podkit, the agent and
-# firewall helper for this architecture, and podkit-e2e (the scenarios).
+# firewall helper for this architecture, podkit-e2e (the scenarios) and game-panel
+# (the example of podkit-fleet).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf target/e2e-bin

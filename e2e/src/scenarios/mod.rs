@@ -14,6 +14,7 @@ mod dns;
 mod dogfood;
 mod egress;
 mod failover;
+mod fleet;
 mod forgejo;
 mod host_containers;
 mod iac;
@@ -64,6 +65,7 @@ pub static REGISTRY: &[(&str, Run)] = &[
 	("apps.image.deploy", scenario!(apps::image_deploy)),
 	("servers.remote.rootless", scenario!(servers::rootless)),
 	("servers.remote.rootful", scenario!(servers::rootful)),
+	("fleet.game_panel", scenario!(fleet::game_panel)),
 	(
 		"tls.acme.pebble.podgate",
 		scenario!(tls::acme_pebble_podgate),

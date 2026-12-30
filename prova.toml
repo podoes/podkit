@@ -105,6 +105,12 @@ run = ["bin/podkit-e2e", "scenario", "servers.remote.rootful"]
 timeout_secs = 900
 
 [[scenario]]
+id = "fleet.game_panel"
+lab = "vm"
+run = ["bin/podkit-e2e", "scenario", "fleet.game_panel"]
+timeout_secs = 900
+
+[[scenario]]
 id = "tls.acme.pebble.podgate"
 lab = "vm"
 run = ["bin/podkit-e2e", "scenario", "tls.acme.pebble.podgate"]
@@ -666,6 +672,13 @@ title = "Add a remote server over SSH and run workloads on it through an agent"
 doc = "docs/install.md"
 paths = ["crates/core/src/servers/**", "crates/core/src/agents/**", "crates/fleet/src/**", "agent/src/**", "crates/core/src/moves/**", "crates/core/src/placement/**", "crates/verified/src/placement.rs", "crates/ui/src/pages/servers/**", "crates/ui/src/pages/server_pick.rs"]
 scenarios = ["servers.remote.rootless", "servers.remote.rootful", "rootless.dns.recovery", "smoke.servers"]
+
+[[feature]]
+id = "fleet"
+title = "Use podkit's agent from a program of your own, without podkit"
+doc = "docs/fleet.md"
+paths = ["crates/fleet/src/**", "crates/fleet/examples/**"]
+scenarios = ["fleet.game_panel"]
 
 [[feature]]
 id = "servers.containers"

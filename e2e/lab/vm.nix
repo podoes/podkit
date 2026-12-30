@@ -228,6 +228,12 @@ in
 
     rootless = { nodes, ... }: {
       imports = [ common ];
+      # Runs an agent of its own for `fleet.game_panel`, apart from the one podkit installs.
+      users.users.panel = {
+        isNormalUser = true;
+        uid = 1001;
+        linger = true;
+      };
       # gVisor, so that the `runsc` runtime class can be tried on a rootless host.
       virtualisation.containers.containersConf.settings.engine.runtimes.runsc = [
         "${pkgs.gvisor}/bin/runsc"
