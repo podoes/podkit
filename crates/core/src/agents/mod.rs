@@ -14,6 +14,11 @@ pub mod tunnel {
 	pub use podkit_fleet::tunnel::*;
 }
 
+/// Installing the agent on a server.
+pub mod install {
+	pub use podkit_fleet::install::*;
+}
+
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
