@@ -130,6 +130,14 @@ missing_docs = "warn"
 # Verus macros test these cfgs.
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(verus_only)', 'cfg(verus_keep_ghost)'] }
 
+# Line numbers in backtraces, no variable names: half the compile time and disk of full debug
+# info. For a debugger: CARGO_PROFILE_DEV_DEBUG=2.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # Generating an RSA-4096 key is a prime search: far too slow unoptimized.
 [profile.dev.package.rsa]
 opt-level = 3
@@ -147,3 +155,14 @@ lto = false
 codegen-units = 16
 opt-level = 1
 panic = "unwind"
+
+# The server and agent a pull request's VM lab installs. Dependencies stay optimized; podkit's
+# two big crates are not, which is what the lab used to wait for. main and tags test `release`.
+[profile.lab]
+inherits = "release"
+lto = false
+codegen-units = 16
+[profile.lab.package.podkit-core]
+opt-level = 0
+[profile.lab.package.podkit-ui]
+opt-level = 0

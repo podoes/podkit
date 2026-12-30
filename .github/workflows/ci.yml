@@ -251,7 +251,7 @@ jobs:
 
   # The binaries the lab installs, built in the image and with the packages of the Dockerfile's
   # `build` stage: a Docker build cannot keep its compiled dependencies from one run to the next.
-  # A pull request skips LTO, splits codegen and builds in two halves, to shorten the lab's wait.
+  # A pull request builds the `lab` profile, in two halves, to shorten the lab's wait.
   # main and tags test one build with the release profile, and `footprint` measures it on every run.
   e2e-bins-part:
     name: e2e / binaries part
@@ -266,9 +266,6 @@ jobs:
     env:
       OPENSSL_STATIC: "1"
       RUSTFLAGS: -C link-arg=-fuse-ld=lld
-      # The release profile's own values, unless this is a pull request.
-      CARGO_PROFILE_RELEASE_LTO: ${{ github.event_name == 'pull_request' && 'false' || 'true' }}
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ github.event_name == 'pull_request' && '16' || '1' }}
     steps:
       - &build-packages
         run: apk add --no-cache bash clang lld musl-dev git pkgconf python3 openssl-dev openssl-libs-static nodejs tar zstd
@@ -282,17 +279,18 @@ jobs:
       - shell: bash
         env:
           PART: ${{ matrix.part }}
+          PROFILE: ${{ github.event_name == 'pull_request' && 'lab' || 'release' }}
         run: |
           mkdir out
           if [[ $PART != agent ]]; then bins=(--bin server); fi
           if [[ $PART != server ]]; then
             bins+=(--bin podkit-agent --bin podkit-firewall)
           fi
-          cargo build --locked --release "${bins[@]}"
-          if [[ $PART != agent ]]; then cp target/release/server out/podkit; fi
+          cargo build --locked --profile "$PROFILE" "${bins[@]}"
+          if [[ $PART != agent ]]; then cp "target/$PROFILE/server" out/podkit; fi
           if [[ $PART != server ]]; then
-            cp target/release/podkit-agent out/podkit-agent-x86_64
-            cp target/release/podkit-firewall out/podkit-firewall-x86_64
+            cp "target/$PROFILE/podkit-agent" out/podkit-agent-x86_64
+            cp "target/$PROFILE/podkit-firewall" out/podkit-firewall-x86_64
             cargo build --locked --profile e2e -p podkit-e2e
             cp target/e2e/podkit-e2e out/
           fi
@@ -322,8 +320,6 @@ jobs:
     env:
       OPENSSL_STATIC: "1"
       RUSTFLAGS: -C link-arg=-fuse-ld=lld
-      CARGO_PROFILE_RELEASE_LTO: "false"
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
       - *build-packages
       - uses: actions/checkout@v7
@@ -333,8 +329,8 @@ jobs:
           shared-key: e2e-bins
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          cargo build --locked --release --bin server
-          cargo build --locked --release --bin podkit-agent --bin podkit-firewall
+          cargo build --locked --profile lab --bin server
+          cargo build --locked --profile lab --bin podkit-agent --bin podkit-firewall
           cargo build --locked --profile e2e -p podkit-e2e
 
   e2e-vm-shard:
