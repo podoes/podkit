@@ -11,6 +11,8 @@ pub mod grid;
 pub mod health;
 pub mod importers;
 pub mod infrastructure_ui;
+#[cfg(test)]
+mod layers;
 pub mod log_search;
 pub mod mcp_servers;
 pub mod models_env;
