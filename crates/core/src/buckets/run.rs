@@ -87,11 +87,7 @@ pub(crate) async fn writer(client: &AgentClient, bucket: &Bucket) -> AppResult<O
 		// Asked, so that one that is gone is not "started again" afterwards.
 		BucketStatus::Pending | BucketStatus::Failed => {
 			let listed: Vec<ContainerInfo> = client
-				.json(
-					Method::GET,
-					&format!("/v1/containers?prefix=podkit-bucket-{}-", bucket.id),
-					None::<&()>,
-				)
+				.list_containers(Some(&format!("podkit-bucket-{}-", bucket.id)))
 				.await?;
 			listed.iter().any(|c| {
 				c.id == container
@@ -237,7 +233,7 @@ pub(crate) async fn run(
 		JobKind::BucketStop => {
 			if let Some(container) = bucket.container_id.as_deref() {
 				client
-					.send(Method::POST, &format!("/v1/containers/{container}/stop"))
+					.stop_container(container)
 					.await
 					.map_err(agent_failure)?;
 			}
@@ -349,12 +345,7 @@ async fn close_access(
 		Ok(Some(bucket)) if bucket.former_domain.is_some() => {}
 		_ => return failure,
 	}
-	let removed = client
-		.send(
-			Method::DELETE,
-			&format!("/v1/services/{}", super::service_name(id)),
-		)
-		.await;
+	let removed = client.remove_service(&super::service_name(id)).await;
 	let outcome = match removed {
 		Ok(()) => {
 			if let Err(e) = sqlx::query(
@@ -391,10 +382,7 @@ async fn remove_bucket(
 	log.push(Stream::System, "removing the bucket's container")
 		.await;
 	client
-		.send(
-			Method::DELETE,
-			&format!("/v1/services/{}", super::service_name(bucket.id)),
-		)
+		.remove_service(&super::service_name(bucket.id))
 		.await
 		.map_err(agent_failure)?;
 	let volume = crate::volumes::find(&s.db, bucket.volume_id)

@@ -330,9 +330,7 @@ pub(super) fn attached_switch(health: &Result<proto::Health, FleetError>) -> boo
 }
 
 async fn proxy_present(client: &AgentClient) -> AppResult<bool> {
-	let containers: Vec<proto::ContainerInfo> = client
-		.json(axum::http::Method::GET, "/v1/containers", None::<&()>)
-		.await?;
+	let containers: Vec<proto::ContainerInfo> = client.list_containers(None).await?;
 	Ok(containers
 		.iter()
 		.any(|c| c.name == proto::TRAEFIK_CONTAINER || c.name == proto::PODGATE_CONTAINER))

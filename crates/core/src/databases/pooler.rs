@@ -382,9 +382,7 @@ pub(crate) async fn set_message(
 
 /// Removes the pooler's containers from the database's server; harmless when there are none.
 pub(crate) async fn remove_containers(client: &AgentClient, id: DatabaseId) -> AppResult<()> {
-	Ok(client
-		.send(Method::DELETE, &format!("/v1/services/{}", service(id)))
-		.await?)
+	Ok(client.remove_service(&service(id)).await?)
 }
 
 /// Makes the server match the pooler's row. Does nothing for a database without one. A failure
@@ -521,13 +519,7 @@ pub(crate) async fn reconcile(
 	if rows.is_empty() {
 		return Ok(());
 	}
-	let containers: Vec<ContainerInfo> = client
-		.json(
-			Method::GET,
-			"/v1/containers?prefix=podkit-pooler-",
-			None::<&()>,
-		)
-		.await?;
+	let containers: Vec<ContainerInfo> = client.list_containers(Some("podkit-pooler-")).await?;
 	for (id, enabled, status, container) in rows {
 		let alive = container.as_deref().is_some_and(|c| {
 			containers.iter().any(|i| {

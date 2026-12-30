@@ -358,13 +358,7 @@ pub async fn teardown(
 		},
 		None => notes.push("the sidecar never started, so there is no node to log out".to_owned()),
 	}
-	if let Err(e) = client
-		.send(
-			Method::DELETE,
-			&format!("/v1/services/{}", spec::service(app)),
-		)
-		.await
-	{
+	if let Err(e) = client.remove_service(&spec::service(app)).await {
 		notes.push(format!("could not remove the sidecar container: {e}"));
 		return notes;
 	}

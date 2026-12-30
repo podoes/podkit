@@ -4,7 +4,6 @@
 //! Containers of compose stacks are left alone; they move on their next
 //! deploy. Anything not migrated moves on its next deploy anyway.
 
-use axum::http::Method;
 use proto::{ContainerInfo, ContainerState, NetworkMember};
 use tracing::warn;
 
@@ -48,9 +47,7 @@ pub async fn run(
 		.ensure_ingress(&ingress, crate::agents::IngressCall::Switch)
 		.await?;
 
-	let containers: Vec<ContainerInfo> = client
-		.json(Method::GET, "/v1/containers", None::<&()>)
-		.await?;
+	let containers: Vec<ContainerInfo> = client.list_containers(None).await?;
 	for container in containers
 		.into_iter()
 		.filter(|c| c.state == ContainerState::Running)

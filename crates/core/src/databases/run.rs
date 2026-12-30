@@ -427,23 +427,22 @@ async fn set_running(
 	let Some(container_id) = database.container_id.as_deref() else {
 		return Err(failed("database has no container; use restart"));
 	};
-	let (action, progressive, status) = if start {
-		("start", "starting", DatabaseStatus::Running)
+	let (progressive, status) = if start {
+		("starting", DatabaseStatus::Running)
 	} else {
-		("stop", "stopping", DatabaseStatus::Stopped)
+		("stopping", DatabaseStatus::Stopped)
 	};
 	log.push(
 		Stream::System,
 		&format!("{progressive} container {container_id}"),
 	)
 	.await;
-	client
-		.send(
-			Method::POST,
-			&format!("/v1/containers/{container_id}/{action}"),
-		)
-		.await
-		.map_err(agent_failure)?;
+	let done = if start {
+		client.start_container(container_id).await
+	} else {
+		client.stop_container(container_id).await
+	};
+	done.map_err(agent_failure)?;
 	databases::set_status(&state.db, database.id, status, None)
 		.await
 		.map_err(|e| db_failure(&e))
@@ -469,7 +468,7 @@ async fn remove_database(
 			.map_err(agent_failure)?;
 	}
 	client
-		.send(Method::DELETE, &format!("/v1/services/db-{}", database.id))
+		.remove_service(&format!("db-{}", database.id))
 		.await
 		.map_err(agent_failure)?;
 	if purge {

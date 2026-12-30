@@ -4,7 +4,6 @@
 //! Nothing here hands out the encrypted credentials: callers get an
 //! [`ApplicationView`], which only says whether one is stored.
 
-use axum::http::Method;
 use sqlx::PgPool;
 
 use super::{
@@ -1266,7 +1265,7 @@ pub(crate) async fn remove_service(s: &AppState, team: TeamId, app: &Application
 		.await
 		.map_err(|e| refused("containers", e))?;
 	client
-		.send(Method::DELETE, &format!("/v1/services/app-{}", app.id))
+		.remove_service(&format!("app-{}", app.id))
 		.await
 		.map_err(|e| refused("containers", e.into()))?;
 	for volume in volumes::claim_owned(&s.db, app.id).await? {

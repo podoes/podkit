@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 
-use super::data;
+use crate::agents::FleetError;
 use crate::audit::{self, Diff, Target};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{JobId, ProjectId, ServerId, TeamId, UserId};
@@ -104,10 +104,10 @@ async fn start(
 		let started = async {
 			let server = scope::resource_server(&state.db, row.team_id, row.server_id).await?;
 			let client = state.agents.client(state, &server).await?;
-			match data::container(&client, &row.container_id, "start").await {
+			match client.start_container(&row.container_id).await {
 				// Removed since, by a deploy: there is nothing left to start.
-				Err(ServerError::Validation(m)) if m.ends_with("not found") => Ok(()),
-				other => other,
+				Err(FleetError::Invalid(m)) if m.ends_with("not found") => Ok(()),
+				other => other.map_err(ServerError::from),
 			}
 		}
 		.await;

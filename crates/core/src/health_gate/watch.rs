@@ -4,7 +4,6 @@
 
 use std::time::Duration;
 
-use axum::http::Method;
 use proto::{ContainerHealth, ContainerState, HealthStatus};
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -53,11 +52,7 @@ pub async fn sweep(state: &AppState, server: ServerId, client: &AgentClient) {
 
 async fn look(state: &AppState, server: ServerId, client: &AgentClient) -> Result<(), ServerError> {
 	for c in candidates(&state.db, server).await? {
-		let path = format!("/v1/containers/{}/health", c.container_id);
-		let Ok(report) = client
-			.json::<ContainerHealth>(Method::GET, &path, None::<&()>)
-			.await
-		else {
+		let Ok(report) = client.container_health(&c.container_id).await else {
 			// The container is gone or the agent hiccuped; the crash sweep handles the former.
 			continue;
 		};

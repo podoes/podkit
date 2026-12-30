@@ -240,9 +240,7 @@ pub async fn tunnel(
 async fn refresh_proxy(s: &AppState, server: &Server) {
 	let result: AppResult<()> = async {
 		let client = s.agents.client(s, server).await?;
-		let containers: Vec<proto::ContainerInfo> = client
-			.json(Method::GET, "/v1/containers", None::<&()>)
-			.await?;
+		let containers: Vec<proto::ContainerInfo> = client.list_containers(None).await?;
 		if containers
 			.iter()
 			.any(|c| c.name == proto::TRAEFIK_CONTAINER)

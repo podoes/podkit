@@ -2,7 +2,10 @@
 //! accounts.
 
 mod client;
+#[cfg(feature = "containers")]
+mod containers;
 #[cfg(any(
+	feature = "containers",
 	feature = "logs",
 	feature = "networks",
 	feature = "terminal",

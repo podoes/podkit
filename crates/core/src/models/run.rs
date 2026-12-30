@@ -5,7 +5,6 @@
 
 use std::time::{Duration, Instant};
 
-use axum::http::Method;
 use futures_util::StreamExt;
 use proto::{
 	DeploySpec, Event, GpuDevices, GpuRequest, GpuVendor, Ingress, ProbeRequest, ProbeResponse,
@@ -362,10 +361,7 @@ async fn wait_ready(
 	let started = Instant::now();
 	let mut logged = String::new();
 	loop {
-		let last = match client
-			.json::<ProbeResponse>(Method::POST, "/v1/probes", Some(&request))
-			.await
-		{
+		let last = match client.probe_container(&request).await {
 			Ok(r) if !r.running => {
 				let tail = log_tail(client, container_id).await;
 				return Err(failed(cap(&format!(
@@ -402,10 +398,7 @@ async fn wait_ready(
 
 		if started.elapsed() >= timeout {
 			let tail = log_tail(client, container_id).await;
-			if let Err(e) = client
-				.send(Method::POST, &format!("/v1/containers/{container_id}/stop"))
-				.await
-			{
+			if let Err(e) = client.stop_container(container_id).await {
 				warn!(
 					model = model.id.0,
 					"stopping the unready engine failed: {e}"
@@ -501,7 +494,7 @@ async fn stop(
 	)
 	.await;
 	client
-		.send(Method::POST, &format!("/v1/containers/{container_id}/stop"))
+		.stop_container(container_id)
 		.await
 		.map_err(agent_failure)?;
 	models::set_status(&state.db, model.id, ModelStatus::Stopped, None)
@@ -520,7 +513,7 @@ async fn remove(
 	log.push(Stream::System, "removing the engine container")
 		.await;
 	client
-		.send(Method::DELETE, &format!("/v1/services/{}", model.service()))
+		.remove_service(&model.service())
 		.await
 		.map_err(agent_failure)?;
 	if engines::spec(model.engine).state_dir.is_some() {

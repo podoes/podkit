@@ -1,7 +1,6 @@
 //! Replica use cases shared by the web UI: authorize, then scope, then validate, then touch the
 //! database or the agent.
 
-use axum::http::Method;
 use proto::{ContainerHealth, ContainerInfo};
 use sqlx::PgPool;
 
@@ -219,13 +218,7 @@ async fn fetch(
 	let listed = names(&client, app.id.0, deployment).await?;
 	let mut reports = Vec::with_capacity(listed.len());
 	for container in &listed {
-		let report: ContainerHealth = client
-			.json(
-				Method::GET,
-				&format!("/v1/containers/{}/health", container.id),
-				None::<&()>,
-			)
-			.await?;
+		let report: ContainerHealth = client.container_health(&container.id).await?;
 		reports.push(report);
 	}
 	let stats = client.stats().await?;
@@ -244,11 +237,7 @@ pub async fn names(
 	deployment: i64,
 ) -> Result<Vec<ContainerInfo>, ServerError> {
 	let all: Vec<ContainerInfo> = client
-		.json(
-			Method::GET,
-			&format!("/v1/containers?prefix=podkit-app-{app}-{deployment}"),
-			None::<&()>,
-		)
+		.list_containers(Some(&format!("podkit-app-{app}-{deployment}")))
 		.await?;
 	Ok(all
 		.into_iter()

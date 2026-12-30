@@ -9,7 +9,6 @@
 use proto::{
 	Event, Stream as LogStream, UploadPartsRequest, VolumeDumpRequest, VolumeRestoreRequest,
 };
-use reqwest::Method;
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
@@ -115,11 +114,7 @@ impl Containers<'_> {
 	async fn stop(&self, containers: &[String]) -> Result<Vec<String>, (Vec<String>, JobFailure)> {
 		let mut stopped = Vec::new();
 		for container in containers {
-			if let Err(e) = self
-				.client
-				.send(Method::POST, &format!("/v1/containers/{container}/stop"))
-				.await
-			{
+			if let Err(e) = self.client.stop_container(container).await {
 				warn!(
 					container,
 					"cannot stop a container for a volume backup: {e}"
@@ -139,11 +134,7 @@ impl Containers<'_> {
 	async fn start(&self, containers: &[String]) -> Option<String> {
 		let mut problems = Vec::new();
 		for container in containers.iter().rev() {
-			if let Err(e) = self
-				.client
-				.send(Method::POST, &format!("/v1/containers/{container}/start"))
-				.await
-			{
+			if let Err(e) = self.client.start_container(container).await {
 				warn!(
 					container,
 					"cannot start a container after a volume job: {e}"
