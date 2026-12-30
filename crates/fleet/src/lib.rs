@@ -10,6 +10,8 @@ mod full;
 pub mod install;
 #[cfg(feature = "containers")]
 mod launch;
+#[cfg(feature = "logs")]
+mod logs;
 /// Reaching another machine's agent over ssh.
 #[cfg(feature = "ssh")]
 pub mod tunnel;

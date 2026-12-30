@@ -10,16 +10,15 @@ use hyper::body::Incoming;
 use hyper::header::{CONTENT_TYPE, HOST};
 use hyper::{Method, Request, Response, StatusCode, client::conn::http1};
 use hyper_util::rt::TokioIo;
-use serde::Serialize;
-use serde::de::DeserializeOwned;
 use tokio::net::UnixStream;
 
 use crate::client::{
-	AgentClient, HARDWARE_TIMEOUT, HEALTH_TIMEOUT, MAX_ANSWER_BYTES, REQUEST_TIMEOUT, answer_bytes,
-	drain, encode, ok_or_error, ok_or_reason, read_limited, unavailable, with_timeout,
+	AgentClient, HARDWARE_TIMEOUT, HEALTH_TIMEOUT, REQUEST_TIMEOUT, answer_bytes, drain, encode,
+	ok_or_error, ok_or_reason, unavailable, with_timeout,
 };
 use crate::error::FleetError;
 use crate::launch::sandbox_answer;
+use crate::logs::urlencode;
 
 /// What `GET /v1/podgate/events` answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -437,27 +436,6 @@ impl AgentClient {
 		.await
 	}
 
-	/// Searches the container logs the agent keeps.
-	///
-	/// # Errors
-	/// `Invalid` carrying the agent's message for a query it refuses (a regular expression
-	/// that does not compile); see [`AgentClient::health`] otherwise.
-	pub async fn log_search(
-		&self,
-		req: &proto::LogSearchRequest,
-	) -> Result<proto::LogSearchResult, FleetError> {
-		self.json_within_messages(REQUEST_TIMEOUT, Method::POST, "/v1/logs/search", Some(req))
-			.await
-	}
-
-	/// Tells the agent how long and how much to keep, and where to forward.
-	///
-	/// # Errors
-	/// See [`AgentClient::json`].
-	pub async fn log_config(&self, config: &proto::LogConfig) -> Result<(), FleetError> {
-		self.send_json(Method::PUT, "/v1/logs/config", config).await
-	}
-
 	/// Tells the agent which applications of its server log their requests.
 	///
 	/// # Errors
@@ -490,15 +468,6 @@ impl AgentClient {
 			Some(req),
 		)
 		.await
-	}
-
-	/// What the agent's log store holds and how forwarding is doing.
-	///
-	/// # Errors
-	/// See [`AgentClient::health`].
-	pub async fn log_status(&self) -> Result<proto::LogStatus, FleetError> {
-		self.json_within(HEALTH_TIMEOUT, Method::GET, "/v1/logs/status", None::<&()>)
-			.await
 	}
 
 	/// Which image id a reference names on the server.
@@ -609,50 +578,6 @@ impl AgentClient {
 			lenient_events(&bytes)
 				.map(|(batch, malformed)| PodgateEventsAnswer::Events(batch, malformed))
 				.map_err(unavailable("decode agent response"))
-		})
-		.await
-	}
-
-	/// Like `json_within`, but a non-2xx answer keeps the agent's message.
-	async fn json_within_messages<T: DeserializeOwned>(
-		&self,
-		limit: Duration,
-		method: Method,
-		path: &str,
-		body: Option<&(impl Serialize + Sync)>,
-	) -> Result<T, FleetError> {
-		self.json_within_messages_capped(limit, MAX_ANSWER_BYTES, method, path, body)
-			.await
-	}
-
-	/// [`Self::json_within_messages`] for an answer that may be longer than [`MAX_ANSWER_BYTES`].
-	async fn json_within_messages_capped<T: DeserializeOwned>(
-		&self,
-		limit: Duration,
-		max_answer: usize,
-		method: Method,
-		path: &str,
-		body: Option<&(impl Serialize + Sync)>,
-	) -> Result<T, FleetError> {
-		let body = encode(body)?;
-		let request = self.request(method, path, body);
-		with_timeout(limit, async {
-			let resp = request?.await?;
-			let status = resp.status();
-			let bytes = read_limited(resp.into_body(), max_answer).await?;
-			if status.is_success() {
-				return serde_json::from_slice(&bytes)
-					.map_err(unavailable("decode agent response"));
-			}
-			let message = serde_json::from_slice::<proto::ErrorBody>(&bytes)
-				.ok()
-				.map(|b| b.error);
-			if let Some(message) = message {
-				Err(FleetError::Invalid(message))
-			} else {
-				tracing::warn!(%status, "agent returned an error");
-				Err(FleetError::Unavailable)
-			}
 		})
 		.await
 	}
@@ -888,19 +813,6 @@ impl AgentClient {
 		})
 		.await
 	}
-}
-
-/// Percent-encodes a query value: everything but unreserved characters.
-fn urlencode(value: &str) -> String {
-	use std::fmt::Write;
-	value.bytes().fold(String::new(), |mut out, b| {
-		if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
-			out.push(char::from(b));
-		} else {
-			let _ = write!(out, "%{b:02X}");
-		}
-		out
-	})
 }
 
 #[cfg(test)]

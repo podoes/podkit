@@ -106,6 +106,53 @@ impl AgentClient {
 		.await
 	}
 
+	/// Like [`AgentClient::json_within`], but a non-2xx answer keeps the agent's message.
+	///
+	/// # Errors
+	/// `Invalid` carrying the agent's message; as [`AgentClient::json`] when it gave none.
+	pub async fn json_within_messages<T: DeserializeOwned>(
+		&self,
+		limit: Duration,
+		method: Method,
+		path: &str,
+		body: Option<&(impl Serialize + Sync)>,
+	) -> Result<T, FleetError> {
+		self.json_within_messages_capped(limit, MAX_ANSWER_BYTES, method, path, body)
+			.await
+	}
+
+	/// [`Self::json_within_messages`] for an answer that may be longer than [`MAX_ANSWER_BYTES`].
+	pub(crate) async fn json_within_messages_capped<T: DeserializeOwned>(
+		&self,
+		limit: Duration,
+		max_answer: usize,
+		method: Method,
+		path: &str,
+		body: Option<&(impl Serialize + Sync)>,
+	) -> Result<T, FleetError> {
+		let body = encode(body)?;
+		let request = self.request(method, path, body);
+		with_timeout(limit, async {
+			let resp = request?.await?;
+			let status = resp.status();
+			let bytes = read_limited(resp.into_body(), max_answer).await?;
+			if status.is_success() {
+				return serde_json::from_slice(&bytes)
+					.map_err(unavailable("decode agent response"));
+			}
+			let message = serde_json::from_slice::<proto::ErrorBody>(&bytes)
+				.ok()
+				.map(|b| b.error);
+			if let Some(message) = message {
+				Err(FleetError::Invalid(message))
+			} else {
+				tracing::warn!(%status, "agent returned an error");
+				Err(FleetError::Unavailable)
+			}
+		})
+		.await
+	}
+
 	/// Expects a 2xx response and ignores its body.
 	///
 	/// # Errors

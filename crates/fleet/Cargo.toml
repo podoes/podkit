@@ -15,8 +15,10 @@ ssh = ["dep:tempfile", "dep:zeroize", "dep:base64"]
 containers = []
 # Install the agent and the firewall helper on a server over ssh.
 install = ["ssh"]
+# Follow a container's log, and search and configure the logs the agent keeps.
+logs = []
 # Everything, for podkit.
-full = ["ssh", "containers", "install", "dep:tokio-tungstenite", "dep:podkit-firewall"]
+full = ["ssh", "containers", "install", "logs", "dep:tokio-tungstenite", "dep:podkit-firewall"]
 # Shorter waits for tests. Never enabled by a build.
 testing = []
 

@@ -1135,11 +1135,9 @@ pub async fn service_logs(
 	};
 	let server = scope::resource_server(&s.db, team, stack.server_id).await?;
 	let client = s.agents.client(s, &server).await?;
-	let path = format!(
-		"/v1/containers/{container_id}/logs?tail={}&follow={follow}",
-		tail.min(MAX_TAIL)
-	);
-	Ok(client.stream(Method::GET, &path, None::<&()>).await?)
+	Ok(client
+		.container_logs(container_id, tail.min(MAX_TAIL), follow)
+		.await?)
 }
 
 /// The state a freshly deployed service row gets.

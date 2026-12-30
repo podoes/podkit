@@ -457,9 +457,11 @@ fn cap(message: &str) -> String {
 
 /// The last lines the container printed, or a note when there are none.
 async fn log_tail(client: &AgentClient, container_id: &str) -> String {
-	let path = format!("/v1/containers/{container_id}/logs?tail={ERROR_TAIL_LINES}&follow=false");
 	let mut lines = Vec::new();
-	match client.stream(Method::GET, &path, None::<&()>).await {
+	match client
+		.container_logs(container_id, ERROR_TAIL_LINES, false)
+		.await
+	{
 		Ok(mut events) => {
 			while let Some(event) = events.next().await {
 				match event {

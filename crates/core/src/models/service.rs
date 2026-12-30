@@ -3,7 +3,6 @@
 //! Creating a model refuses what cannot work, with the numbers, before a row
 //! or a job exists.
 
-use axum::http::Method;
 use futures_util::stream::BoxStream;
 use proto::{Event, GpuVendor};
 
@@ -650,11 +649,9 @@ pub async fn logs(
 	};
 	let server = scope::resource_server(&s.db, team, model.server_id).await?;
 	let client = s.agents.client(s, &server).await?;
-	let path = format!(
-		"/v1/containers/{container_id}/logs?tail={}&follow={follow}",
-		tail.min(MAX_TAIL)
-	);
-	Ok(client.stream(Method::GET, &path, None::<&()>).await?)
+	Ok(client
+		.container_logs(container_id, tail.min(MAX_TAIL), follow)
+		.await?)
 }
 
 /// Every model of the team, in any project, oldest first.

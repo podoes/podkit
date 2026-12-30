@@ -1,7 +1,6 @@
 //! Database use cases shared by the JSON API and the web UI: authorize, then
 //! scope, then validate, then touch the database or the agent.
 
-use axum::http::Method;
 use futures_util::stream::BoxStream;
 use serde::Serialize;
 use sqlx::PgPool;
@@ -1038,11 +1037,9 @@ pub async fn container_logs(
 
 	let server = scope::resource_server(&s.db, team, database.server_id).await?;
 	let client = s.agents.client(s, &server).await?;
-	let path = format!(
-		"/v1/containers/{container_id}/logs?tail={}&follow={follow}",
-		tail.min(MAX_TAIL)
-	);
-	Ok(client.stream(Method::GET, &path, None::<&()>).await?)
+	Ok(client
+		.container_logs(container_id, tail.min(MAX_TAIL), follow)
+		.await?)
 }
 
 #[cfg(test)]
