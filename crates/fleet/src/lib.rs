@@ -5,6 +5,9 @@ mod client;
 pub mod error;
 #[cfg(feature = "full")]
 mod full;
+/// Installing the agent on a server.
+#[cfg(feature = "install")]
+pub mod install;
 #[cfg(feature = "containers")]
 mod launch;
 /// Reaching another machine's agent over ssh.
