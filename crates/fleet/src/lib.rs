@@ -40,5 +40,10 @@ pub use error::FleetError;
 pub use full::{IngressCall, MalformedEvent, PodgateEventsAnswer};
 #[cfg(feature = "containers")]
 pub use launch::LaunchUnguarded;
+/// The types the agent speaks.
+pub use proto;
 #[cfg(feature = "terminal")]
 pub use terminal::AgentTerminal;
+/// The frames of [`AgentTerminal::socket`].
+#[cfg(feature = "terminal")]
+pub use tokio_tungstenite::tungstenite;

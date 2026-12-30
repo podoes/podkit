@@ -121,6 +121,7 @@ Deploying things:
 Automating and extending:
 
 - [API](docs/api.md), [command line](docs/cli.md) and [MCP server](docs/mcp.md).
+- [podkit-fleet](docs/fleet.md): the agent in a Rust program of your own, without podkit.
 - [Cloud extension point](docs/cloud-extension.md).
 
 Working on podkit:

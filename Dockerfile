@@ -50,12 +50,13 @@ RUN --mount=type=bind,source=crates,target=crates \
     --mount=type=cache,target=/usr/local/cargo/git/db \
     --mount=type=cache,target=/usr/local/cargo/registry/ \
 SQLX_OFFLINE=true cargo build --locked --profile e2e -p podkit-e2e && \
-cp ./target/e2e/podkit-e2e /bin/podkit-e2e
+cargo build --locked --profile e2e -p podkit-fleet --example game-panel --features ssh,install,containers,volumes,logs,stats,terminal && \
+cp ./target/e2e/podkit-e2e ./target/e2e/examples/game-panel /bin/
 
 # The binaries the end-to-end labs install: `scripts/e2e-bins.sh` writes them to target/e2e-bin.
 FROM scratch AS e2e-bins
 COPY --from=build /bin/podkit /bin/podkit-agent-* /bin/podkit-firewall-* /
-COPY --from=e2e-runner /bin/podkit-e2e /
+COPY --from=e2e-runner /bin/podkit-e2e /bin/game-panel /
 
 FROM alpine:3.25 AS final
 

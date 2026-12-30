@@ -3850,6 +3850,7 @@ dependencies = [
 name = "podkit-fleet"
 version = "0.3.3"
 dependencies = [
+ "anyhow",
  "axum",
  "base64 0.23.1",
  "bytes",

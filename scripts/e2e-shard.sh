@@ -20,7 +20,7 @@ cd "$(dirname "$0")/.."
 			w["secrets.openbao.rotate"] = 85; w["sandboxes.live"] = 84
 			w["sandboxes.allowlist.live"] = 84; w["smoke.templates"] = 82
 			w["up.deploy.live"] = 73; w["apps.requests.live"] = 72
-			w["trusted.proxies.rootless"] = 72; w["canvas.volume.mounts"] = 70
+			w["fleet.game_panel"] = 40; w["trusted.proxies.rootless"] = 72; w["canvas.volume.mounts"] = 70
 			w["canvas.batch.apply"] = 69; w["buckets.live"] = 62; w["canary.promote.live"] = 61
 			w["tls.acme.pebble.edge"] = 60; w["dns.paths.podgate"] = 57
 			w["servers.containers.live"] = 56; w["bundle.roundtrip"] = 55
