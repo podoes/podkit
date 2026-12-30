@@ -6,6 +6,10 @@ authors.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[lib]
+# It has none; looking for them compiles the whole crate a second time.
+doctest = false
+
 [features]
 config_file = []
 # The hosted offering's billing hooks. Off by default: a self-hosted podkit never builds them.
