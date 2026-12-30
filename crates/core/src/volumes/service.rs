@@ -1,7 +1,6 @@
 //! Volume use cases shared by the JSON API and the web UI: authorize, then
 //! scope, then validate, then touch the database or the agent.
 
-use axum::http::Method;
 use sqlx::{PgConnection, PgPool};
 
 use super::{
@@ -766,7 +765,7 @@ async fn remove_data(s: &AppState, team: TeamId, volume: &Volume) -> AppResult<(
 	s.agents
 		.client(s, &server)
 		.await?
-		.send(Method::DELETE, &format!("/v1/volumes/{}", volume.name))
+		.remove_volume(&volume.name)
 		.await
 		.map_err(|e| match e {
 			FleetError::Conflict(_) => conflict("volume is in use; stop the application first"),

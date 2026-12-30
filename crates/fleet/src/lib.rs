@@ -2,6 +2,8 @@
 //! accounts.
 
 mod client;
+#[cfg(any(feature = "logs", feature = "volumes"))]
+mod encode;
 pub mod error;
 #[cfg(feature = "full")]
 mod full;
@@ -17,6 +19,8 @@ mod stats;
 /// Reaching another machine's agent over ssh.
 #[cfg(feature = "ssh")]
 pub mod tunnel;
+#[cfg(feature = "volumes")]
+mod volumes;
 
 pub use client::{AgentClient, EventStream};
 pub use error::FleetError;

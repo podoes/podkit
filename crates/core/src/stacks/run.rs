@@ -587,7 +587,7 @@ impl Ctx<'_> {
 			log.push(Stream::System, &format!("removing volume {volume}"))
 				.await;
 			self.client
-				.send(Method::DELETE, &format!("/v1/volumes/{volume}"))
+				.remove_volume(volume)
 				.await
 				.map_err(agent_failure)?;
 		}

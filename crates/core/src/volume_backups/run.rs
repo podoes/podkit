@@ -21,7 +21,7 @@ use super::{
 };
 use crate::agents::AgentClient;
 use crate::backups::{
-	self, BackupTarget, call, db_failure, decrypt_secret, find_target, s3, team_of,
+	self, BackupTarget, db_failure, decrypt_secret, find_target, follow, s3, team_of,
 };
 use crate::error::ServerError;
 use crate::ids::{BackupTargetId, TeamId, VolumeBackupId, VolumeRestoreId};
@@ -231,9 +231,7 @@ async fn discard(client: &AgentClient, path: &str) {
 		part_size: 1,
 		urls: Vec::new(),
 	};
-	let _ = client
-		.stream(Method::POST, "/v1/volume-backups/upload", Some(&request))
-		.await;
+	let _ = client.upload_volume_dump(&request).await;
 }
 
 /// Runs one Volume backup job: archive on the agent, upload as a multipart upload,
@@ -297,7 +295,8 @@ pub async fn run_backup(
 		backup_id: backup.id.0,
 		volume: p.subject.volume_name.clone(),
 	};
-	let dumped = call(&p.client, "/v1/volume-backups/dump", &dump, cancel, log).await;
+	let opened = p.client.dump_volume(&dump).await;
+	let dumped = follow("volume dump", opened, cancel, log).await;
 	// Started again whatever the read did, before the long upload.
 	if !stopped.is_empty() {
 		log.push(
@@ -376,10 +375,9 @@ async fn upload(
 			part_size,
 			urls: urls.iter().map(ToString::to_string).collect(),
 		};
-		let Event::PartsUploaded { etags } = call(
-			&p.client,
-			"/v1/volume-backups/upload",
-			&request,
+		let Event::PartsUploaded { etags } = follow(
+			"volume upload",
+			p.client.upload_volume_dump(&request).await,
 			cancel,
 			log,
 		)
@@ -555,10 +553,9 @@ pub async fn run_restore(
 		RestoreState::Restoring,
 	)
 	.await?;
-	let restored = call(
-		&p.client,
-		"/v1/volume-backups/restore",
-		&request,
+	let restored = follow(
+		"volume restore",
+		p.client.restore_volume(&request).await,
 		cancel,
 		log,
 	)

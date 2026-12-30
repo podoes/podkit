@@ -527,10 +527,7 @@ async fn remove(
 		log.push(Stream::System, "removing the engine's state volume")
 			.await;
 		client
-			.send(
-				Method::DELETE,
-				&format!("/v1/volumes/{}", model.state_volume()),
-			)
+			.remove_volume(&model.state_volume())
 			.await
 			.map_err(agent_failure)?;
 	}

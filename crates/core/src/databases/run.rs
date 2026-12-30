@@ -492,10 +492,7 @@ async fn remove_database(
 			.flat_map(|&g| [data_volume(database.id, g), wal_volume(database.id, g)])
 			.chain([wal_restore_volume(database.id)]);
 		for volume in volumes {
-			client
-				.send(Method::DELETE, &format!("/v1/volumes/{volume}"))
-				.await
-				.map_err(agent_failure)?;
+			client.remove_volume(&volume).await.map_err(agent_failure)?;
 		}
 		// The data is being destroyed on purpose, and the archive is its history, in a path of
 		// podkit's own. A target that cannot be reached does not hold the deletion back.

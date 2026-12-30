@@ -1,7 +1,6 @@
 //! Volume sources: folders an administrator registers on a server, and grants to teams. A team
 //! never types a host path; it picks a source and a folder inside it.
 
-use axum::http::Method;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 
@@ -563,12 +562,5 @@ pub async fn test(s: &AppState, user: UserId, id: VolumeSourceId) -> AppResult<(
 		.await?
 		.ok_or(ServerError::ServerNotFound)?;
 	let client = s.agents.client(s, &server).await?;
-	client.require_volume_sources().await?;
-	Ok(client
-		.send_json(
-			Method::POST,
-			"/v1/volume-sources/probe",
-			&proto::ProbeSourceRequest { root: source.root },
-		)
-		.await?)
+	Ok(client.probe_volume_source(source.root).await?)
 }

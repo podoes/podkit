@@ -368,13 +368,7 @@ pub async fn teardown(
 		notes.push(format!("could not remove the sidecar container: {e}"));
 		return notes;
 	}
-	match client
-		.send(
-			Method::DELETE,
-			&format!("/v1/volumes/{}", spec::volume(app)),
-		)
-		.await
-	{
+	match client.remove_volume(&spec::volume(app)).await {
 		Ok(()) => notes.push("the sidecar and its state are removed".to_owned()),
 		Err(e) => notes.push(format!("could not remove the sidecar's state volume: {e}")),
 	}

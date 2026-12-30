@@ -8,7 +8,7 @@ use proto::{Engine, Event};
 use serde::Serialize;
 
 use super::format::DataRef;
-use crate::agents::AgentClient;
+use crate::agents::{AgentClient, EventStream, FleetError};
 use crate::databases::{self, DatabaseStatus};
 use crate::error::{AppResult, ServerError};
 use crate::iac::objects::{Key, Kind};
@@ -123,11 +123,13 @@ pub(super) async fn finish(
 	path: &str,
 	body: &(impl Serialize + Sync),
 ) -> Result<Event, String> {
+	outcome(client.stream(Method::POST, path, Some(body)).await).await
+}
+
+/// The terminal event of the agent's work.
+pub(super) async fn outcome(opened: Result<EventStream, FleetError>) -> Result<Event, String> {
 	let lost = || "lost the connection to the server agent".to_owned();
-	let mut events = client
-		.stream(Method::POST, path, Some(body))
-		.await
-		.map_err(|e| e.to_string())?;
+	let mut events = opened.map_err(|e| e.to_string())?;
 	while let Some(event) = events.next().await {
 		match event {
 			Ok(
