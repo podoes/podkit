@@ -14,7 +14,6 @@ pub mod targets;
 use axum::http::Method;
 use crypto::age::{AgeError, SecretBox};
 use futures_util::StreamExt;
-use futures_util::stream::BoxStream;
 use proto::{CountRequest, DumpRequest, Event, RestoreRequest, Stream as LogStream, UploadRequest};
 use serde::Serialize;
 use sqlx::{PgExecutor, PgPool};
@@ -23,8 +22,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::warn;
 use zeroize::Zeroizing;
 
-use crate::agents::AgentClient;
-use crate::agents::FleetError;
+use crate::agents::{AgentClient, EventStream, FleetError};
 use crate::databases::{self, Database};
 use crate::error::ServerError;
 use crate::ids::{BackupId, BackupTargetId, DatabaseId, ProjectId, ServerId, TeamId, UserId};
@@ -538,9 +536,7 @@ pub(crate) async fn resolve(state: &AppState, id: BackupId) -> Result<Resolved, 
 	})
 }
 
-/// Posts `body` to a streaming agent endpoint and returns its terminal event,
-/// mirroring log lines onto the job log on the way. Dropping the stream on
-/// cancel closes the connection, which stops the agent's work.
+/// Posts `body` to a streaming agent endpoint and [`follow`]s it.
 pub(crate) async fn call(
 	client: &AgentClient,
 	path: &str,
@@ -548,16 +544,26 @@ pub(crate) async fn call(
 	cancel: &CancellationToken,
 	log: &mut JobLog,
 ) -> Result<Event, JobFailure> {
-	let mut events: BoxStream<'static, Result<Event, FleetError>> = client
-		.stream(Method::POST, path, Some(body))
-		.await
-		.map_err(|e| match e {
-			FleetError::Invalid(message) | FleetError::Conflict(message) => failed(message),
-			e => {
-				warn!(path, "failed to start agent stream: {e}");
-				failed("server agent unavailable")
-			}
-		})?;
+	let opened = client.stream(Method::POST, path, Some(body)).await;
+	follow(path, opened, cancel, log).await
+}
+
+/// Returns the terminal event of the agent's work, mirroring log lines onto the job log on the
+/// way. Dropping the stream on cancel closes the connection, which stops the agent's work.
+/// `work` names it in podkit's own log.
+pub(crate) async fn follow(
+	work: &str,
+	opened: Result<EventStream, FleetError>,
+	cancel: &CancellationToken,
+	log: &mut JobLog,
+) -> Result<Event, JobFailure> {
+	let mut events = opened.map_err(|e| match e {
+		FleetError::Invalid(message) | FleetError::Conflict(message) => failed(message),
+		e => {
+			warn!(work, "failed to start agent stream: {e}");
+			failed("server agent unavailable")
+		}
+	})?;
 
 	loop {
 		let event = tokio::select! {
@@ -570,7 +576,7 @@ pub(crate) async fn call(
 			Some(Ok(Event::Failed { message })) => return Err(JobFailure::Failed(message)),
 			Some(Ok(terminal)) => return Ok(terminal),
 			Some(Err(e)) => {
-				warn!(path, "agent stream failed: {e}");
+				warn!(work, "agent stream failed: {e}");
 				return Err(failed(LOST_CONNECTION));
 			}
 			None => return Err(failed(LOST_CONNECTION)),

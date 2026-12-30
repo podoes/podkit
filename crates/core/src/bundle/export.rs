@@ -501,7 +501,7 @@ async fn take(client: &crate::agents::AgentClient, place: &Place) -> Result<Stri
 				backup_id: VolumeBackupId::generate().0,
 				volume: volume.clone(),
 			};
-			match data::finish(client, "/v1/volume-backups/dump", &request).await? {
+			match data::outcome(client.dump_volume(&request).await).await? {
 				Event::VolumeDumped { path, .. } => Ok(path),
 				_ => Err("the agent finished the archive without a file".to_owned()),
 			}

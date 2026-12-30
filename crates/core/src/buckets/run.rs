@@ -403,7 +403,7 @@ async fn remove_bucket(
 	if purge && let Some(volume) = volume.as_ref().filter(|v| v.source_id.is_none()) {
 		log.push(Stream::System, "removing the data volume").await;
 		client
-			.send(Method::DELETE, &format!("/v1/volumes/{}", volume.name))
+			.remove_volume(&volume.name)
 			.await
 			.map_err(agent_failure)?;
 	}

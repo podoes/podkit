@@ -690,10 +690,7 @@ async fn delete_expired(
 		};
 		if !kept {
 			let wal = wal_volume(database.id, generation);
-			client
-				.send(Method::DELETE, &format!("/v1/volumes/{wal}"))
-				.await
-				.map_err(agent_failure)?;
+			client.remove_volume(&wal).await.map_err(agent_failure)?;
 		}
 		sqlx::query(
 			"UPDATE database_upgrades SET kept_until = NULL, error = COALESCE($2, error)

@@ -1,6 +1,7 @@
 use hyper::Method;
 
 use crate::client::{AgentClient, EventStream, HEALTH_TIMEOUT, REQUEST_TIMEOUT};
+use crate::encode::urlencode;
 use crate::error::FleetError;
 
 impl AgentClient {
@@ -51,19 +52,6 @@ impl AgentClient {
 		self.json_within(HEALTH_TIMEOUT, Method::GET, "/v1/logs/status", None::<&()>)
 			.await
 	}
-}
-
-/// Percent-encodes a query value or a path segment: everything but unreserved characters.
-pub(crate) fn urlencode(value: &str) -> String {
-	use std::fmt::Write;
-	value.bytes().fold(String::new(), |mut out, b| {
-		if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
-			out.push(char::from(b));
-		} else {
-			let _ = write!(out, "%{b:02X}");
-		}
-		out
-	})
 }
 
 #[cfg(test)]

@@ -2,8 +2,6 @@
 //! scopes to the team, validates, and only then touches the database or the
 //! agent. The web UI calls these too.
 
-use axum::http::Method;
-
 use super::hf::{self, Selection};
 use super::{ModelFile, ModelFileStatus, NewModelFile};
 use crate::agents::FleetError;
@@ -294,7 +292,7 @@ pub async fn remove(
 	s.agents
 		.client(s, &server)
 		.await?
-		.send(Method::DELETE, &format!("/v1/volumes/{}", file.volume_name))
+		.remove_volume(&file.volume_name)
 		.await
 		.map_err(|e| match e {
 			FleetError::Conflict(_) => {

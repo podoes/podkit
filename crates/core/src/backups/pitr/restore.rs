@@ -6,7 +6,6 @@
 //! replays the WAL and promotes. Once it has, the container is recreated without the WAL
 //! volume, which is removed.
 
-use axum::http::Method;
 use proto::{
 	DrillRequest, Event, PitrFinishRequest, PitrPlan, PitrRelaxRequest, PitrRestoreRequest,
 	Stream as LogStream, WalObject,
@@ -322,10 +321,7 @@ pub async fn run(
 		.await;
 	provision(cx, database, client, true).await?;
 	client
-		.send(
-			Method::DELETE,
-			&format!("/v1/volumes/{}", wal_restore_volume(database.id)),
-		)
+		.remove_volume(&wal_restore_volume(database.id))
 		.await
 		.map_err(|e| {
 			tracing::warn!(

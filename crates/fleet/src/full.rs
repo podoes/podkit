@@ -16,9 +16,9 @@ use crate::client::{
 	AgentClient, HARDWARE_TIMEOUT, HEALTH_TIMEOUT, REQUEST_TIMEOUT, answer_bytes, drain, encode,
 	ok_or_error, ok_or_reason, unavailable, with_timeout,
 };
+use crate::encode::urlencode;
 use crate::error::FleetError;
 use crate::launch::sandbox_answer;
-use crate::logs::urlencode;
 
 /// What `GET /v1/podgate/events` answered.
 #[derive(Debug, Clone, PartialEq, Eq)]

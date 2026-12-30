@@ -1274,7 +1274,7 @@ pub(crate) async fn remove_service(s: &AppState, team: TeamId, app: &Application
 			continue;
 		}
 		client
-			.send(Method::DELETE, &format!("/v1/volumes/{}", volume.name))
+			.remove_volume(&volume.name)
 			.await
 			.map_err(|e| refused("volumes", e.into()))?;
 	}
