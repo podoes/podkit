@@ -133,6 +133,50 @@ pub struct DeploySpec {
 	pub ready: Option<String>,
 }
 
+impl DeploySpec {
+	/// One container with nothing optional set: no volume, no port, no domain, and no limit on
+	/// memory or CPU. Set the rest with `DeploySpec { memory_bytes: …, ..DeploySpec::new(…) }`.
+	#[must_use]
+	pub fn new(
+		service: impl Into<String>,
+		instance_id: i64,
+		source: Source,
+		strategy: Strategy,
+	) -> Self {
+		Self {
+			service: service.into(),
+			instance_id,
+			source,
+			env: Vec::new(),
+			command: None,
+			container_port: None,
+			routing: None,
+			network_aliases: Vec::new(),
+			volumes: Vec::new(),
+			published_ports: Vec::new(),
+			memory_bytes: None,
+			cpu_cores: None,
+			strategy,
+			ingress: Ingress::default(),
+			gpus: None,
+			entrypoint: None,
+			shm_bytes: None,
+			stop_timeout_s: None,
+			networks: Vec::new(),
+			options: ContainerOptions::default(),
+			attach: Vec::new(),
+			health: None,
+			replicas: None,
+			auto_update: false,
+			sleep: None,
+			canary: None,
+			egress: None,
+			predeploy: None,
+			ready: None,
+		}
+	}
+}
+
 /// The one-off command of [`DeploySpec::predeploy`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PreDeploy {

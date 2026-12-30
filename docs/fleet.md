@@ -46,6 +46,14 @@ cargo run -p podkit-fleet --example game-panel \
   <host> <user> <private key file> <folder with podkit-agent-x86_64> <backup file>
 ```
 
+The agent for each architecture is in podkit's image. Take the image of the same version as the crate:
+
+```sh
+c=$(podman create ghcr.io/podoes/podkit:<version>)
+podman cp $c:/usr/lib/podkit/agents/. agents/
+podman rm $c
+```
+
 The VM lab runs the example for every pull request (`fleet.game_panel`).
 
 ## What your program has to do
@@ -60,6 +68,8 @@ The VM lab runs the example for every pull request (`fleet.game_panel`).
   new one.
 - **Install the agent of the same release.** `await_agent` refuses another version. Update the crate
   and the agents together.
+- **Set limits.** `DeploySpec::new` fills in everything but the name, the image and the strategy, and
+  sets no limit. Without `memory_bytes`, one game server can use all the memory of the machine.
 - **Name services `app-<number>`.** `stats` leaves out containers whose service has a name the agent
   does not know. The container is then `podkit-app-<number>-<instance>`. Use a new instance number for
   each deploy.
