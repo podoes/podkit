@@ -23,8 +23,10 @@ stats = []
 volumes = []
 # Create and remove networks, and move containers between them.
 networks = []
+# A shell or a command in a container, over a WebSocket.
+terminal = ["dep:tokio-tungstenite"]
 # Everything, for podkit.
-full = ["ssh", "containers", "install", "logs", "stats", "volumes", "networks", "dep:tokio-tungstenite", "dep:podkit-firewall"]
+full = ["ssh", "containers", "install", "logs", "stats", "volumes", "networks", "terminal", "dep:podkit-firewall"]
 # Shorter waits for tests. Never enabled by a build.
 testing = []
 

@@ -2,7 +2,12 @@
 //! accounts.
 
 mod client;
-#[cfg(any(feature = "logs", feature = "networks", feature = "volumes"))]
+#[cfg(any(
+	feature = "logs",
+	feature = "networks",
+	feature = "terminal",
+	feature = "volumes"
+))]
 mod encode;
 pub mod error;
 #[cfg(feature = "full")]
@@ -18,6 +23,8 @@ mod logs;
 mod networks;
 #[cfg(feature = "stats")]
 mod stats;
+#[cfg(feature = "terminal")]
+mod terminal;
 /// Reaching another machine's agent over ssh.
 #[cfg(feature = "ssh")]
 pub mod tunnel;
@@ -27,6 +34,8 @@ mod volumes;
 pub use client::{AgentClient, EventStream};
 pub use error::FleetError;
 #[cfg(feature = "full")]
-pub use full::{AgentTerminal, IngressCall, MalformedEvent, PodgateEventsAnswer};
+pub use full::{IngressCall, MalformedEvent, PodgateEventsAnswer};
 #[cfg(feature = "containers")]
 pub use launch::LaunchUnguarded;
+#[cfg(feature = "terminal")]
+pub use terminal::AgentTerminal;

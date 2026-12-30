@@ -123,8 +123,6 @@ pub struct Prepared {
 	project: Option<ProjectId>,
 	server: crate::servers::Server,
 	container: String,
-	/// Where the agent serves this container: `/v1/containers` or the host view's.
-	agent_path: &'static str,
 	kind: &'static str,
 	target_id: i64,
 	name: String,
@@ -280,11 +278,6 @@ pub async fn prepare(
 		project,
 		server,
 		container,
-		agent_path: if matches!(subject, Subject::Host(..)) {
-			"/v1/host/containers"
-		} else {
-			"/v1/containers"
-		},
 		kind: subject.kind(),
 		target_id,
 		name,
@@ -334,18 +327,14 @@ pub async fn open(
 	let client = s.agents.client(s, &prepared.server).await?;
 	let agent = if exec {
 		client
-			.exec(
-				&prepared.server.name,
-				prepared.agent_path,
-				&prepared.container,
-				cols,
-				rows,
-			)
+			.exec(&prepared.server.name, &prepared.container, cols, rows)
+			.await?
+	} else if prepared.kind == "host_container" {
+		client
+			.host_terminal(&prepared.container, cols, rows)
 			.await?
 	} else {
-		client
-			.terminal(prepared.agent_path, &prepared.container, cols, rows)
-			.await?
+		client.terminal(&prepared.container, cols, rows).await?
 	};
 
 	let record = sqlx::query_scalar!(

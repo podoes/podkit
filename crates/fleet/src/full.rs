@@ -1,5 +1,3 @@
-use std::any::Any;
-use std::sync::Arc;
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -13,12 +11,13 @@ use hyper_util::rt::TokioIo;
 use tokio::net::UnixStream;
 
 use crate::client::{
-	AgentClient, HARDWARE_TIMEOUT, HEALTH_TIMEOUT, REQUEST_TIMEOUT, answer_bytes, drain, encode,
-	ok_or_error, ok_or_reason, unavailable, with_timeout,
+	AgentClient, HARDWARE_TIMEOUT, REQUEST_TIMEOUT, answer_bytes, drain, encode, ok_or_error,
+	ok_or_reason, unavailable, with_timeout,
 };
 use crate::encode::urlencode;
 use crate::error::FleetError;
 use crate::launch::sandbox_answer;
+use crate::terminal::AgentTerminal;
 
 /// What `GET /v1/podgate/events` answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -109,14 +108,6 @@ const WAL_SHIP_TIMEOUT: Duration = Duration::from_mins(10);
 /// refuses a scanner output over 64 MiB, and escaping the quotes in it can make it several times
 /// longer in the answer, so the scan call reads up to eight times that.
 const MAX_SCAN_ANSWER_BYTES: usize = 512 * 1024 * 1024;
-
-/// An open terminal on an agent: the WebSocket, plus the tunnel it runs through (kept
-/// alive while the shell is).
-pub struct AgentTerminal {
-	/// Carries the frames of the shell.
-	pub socket: tokio_tungstenite::WebSocketStream<UnixStream>,
-	_tunnel: Option<Arc<dyn Any + Send + Sync>>,
-}
 
 /// Who asks the agent to set the reverse proxy up, which decides how long the call waits.
 /// A setup runs detached on the agent, so giving up early loses nothing: the work goes on and
@@ -608,116 +599,9 @@ impl AgentClient {
 	/// # Errors
 	/// `Unavailable` when the agent does not take it.
 	pub async fn sandbox_stream(&self, container: &str) -> Result<AgentTerminal, FleetError> {
-		let stream = with_timeout(HEALTH_TIMEOUT, async {
-			UnixStream::connect(&self.socket)
-				.await
-				.map_err(unavailable("connect to agent"))
-		})
-		.await?;
-		let uri = format!("ws://agent/v1/sandboxes/{container}/exec/stream");
-		let handshake = tokio_tungstenite::client_async(uri, stream);
-		let (socket, _) = with_timeout(REQUEST_TIMEOUT, async {
-			handshake
-				.await
-				.map_err(unavailable("agent stream handshake"))
-		})
-		.await?;
-		Ok(AgentTerminal {
-			socket,
-			_tunnel: self.keep_alive.clone(),
-		})
-	}
-
-	/// Opens an interactive shell in `container` and returns the agent's WebSocket (the
-	/// frames are described at [`proto::TerminalControl`]). The handshake happens here, so
-	/// a container that is gone or not running fails now, before the caller upgrades its
-	/// own client. There is no timeout once it is open; dropping the socket ends the shell.
-	///
-	/// # Errors
-	/// `Conflict` when the container is not running, `Invalid` when it does not exist,
-	/// `Unavailable` otherwise.
-	pub async fn terminal(
-		&self,
-		containers: &str,
-		container: &str,
-		cols: u16,
-		rows: u16,
-	) -> Result<AgentTerminal, FleetError> {
-		self.socket_to(containers, container, "terminal", cols, rows)
-			.await
-	}
-
-	/// Opens the socket a command is run over (`GET /v1/containers/{container}/command`).
-	///
-	/// # Errors
-	/// As [`AgentClient::terminal`], and `Conflict` naming `server` when its agent is too old.
-	pub async fn exec(
-		&self,
-		server: &str,
-		containers: &str,
-		container: &str,
-		cols: u16,
-		rows: u16,
-	) -> Result<AgentTerminal, FleetError> {
-		let health = self.health().await?;
-		if !health
-			.features
-			.iter()
-			.any(|f| f == proto::FEATURE_TERMINAL_EXEC)
-		{
-			return Err(FleetError::Conflict(format!(
-				"the agent of server {server} (version {}) is too old to run a command: update podkit-agent",
-				health.version
-			)));
-		}
-		self.socket_to(containers, container, "command", cols, rows)
-			.await
-	}
-
-	async fn socket_to(
-		&self,
-		containers: &str,
-		container: &str,
-		route: &str,
-		cols: u16,
-		rows: u16,
-	) -> Result<AgentTerminal, FleetError> {
-		use tokio_tungstenite::tungstenite::Error as WsError;
-
-		let stream = with_timeout(HEALTH_TIMEOUT, async {
-			UnixStream::connect(&self.socket)
-				.await
-				.map_err(unavailable("connect to agent"))
-		})
-		.await?;
-		let uri = format!("ws://agent{containers}/{container}/{route}?cols={cols}&rows={rows}");
-		let handshake = tokio_tungstenite::client_async(uri, stream);
-		match with_timeout(REQUEST_TIMEOUT, async { Ok(handshake.await) }).await? {
-			Ok((socket, _)) => Ok(AgentTerminal {
-				socket,
-				_tunnel: self.keep_alive.clone(),
-			}),
-			Err(WsError::Http(resp)) => {
-				let message = resp
-					.body()
-					.as_deref()
-					.and_then(|b| serde_json::from_slice::<proto::ErrorBody>(b).ok())
-					.map(|b| b.error);
-				Err(match (resp.status(), message) {
-					(StatusCode::CONFLICT, _) => {
-						FleetError::Conflict("The container is not running.".to_owned())
-					}
-					(StatusCode::NOT_FOUND, _) => {
-						FleetError::Invalid("The container does not exist.".to_owned())
-					}
-					(status, message) => {
-						tracing::warn!(%status, ?message, "agent refused the terminal");
-						FleetError::Unavailable
-					}
-				})
-			}
-			Err(e) => Err(unavailable("agent terminal handshake")(e)),
-		}
+		self.websocket(&format!("/v1/sandboxes/{container}/exec/stream"))
+			.await?
+			.map_err(unavailable("agent stream handshake"))
 	}
 
 	/// A call about a sandbox that exists. What the agent refuses is returned in its words.
