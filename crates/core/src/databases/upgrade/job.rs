@@ -601,7 +601,7 @@ async fn finish_rollback(
 			.await
 			.map_err(agent_failure)?;
 		client
-			.send(Method::DELETE, &format!("/v1/services/db-{}", database.id))
+			.remove_service(&format!("db-{}", database.id))
 			.await
 			.map_err(agent_failure)?;
 		sqlx::query(

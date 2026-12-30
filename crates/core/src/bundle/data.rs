@@ -168,21 +168,4 @@ impl Drop for Staged {
 
 /// A stop lasts as long as the container's grace period; the agent gives up on Podman after
 /// 15 minutes, so its answer comes before this does.
-const STOP_TIMEOUT: Duration = Duration::from_mins(16);
-
-/// Stops or starts a container.
-pub(super) async fn container(
-	client: &AgentClient,
-	id: &str,
-	verb: &str,
-) -> Result<(), ServerError> {
-	let path = format!("/v1/containers/{id}/{verb}");
-	if verb == "stop" {
-		client
-			.send_within(STOP_TIMEOUT, Method::POST, &path)
-			.await?;
-	} else {
-		client.send(Method::POST, &path).await?;
-	}
-	Ok(())
-}
+pub(super) const STOP_TIMEOUT: Duration = Duration::from_mins(16);

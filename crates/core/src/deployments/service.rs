@@ -1,7 +1,6 @@
 //! Deployment use cases shared by the JSON API and the web UI: authorize,
 //! then scope, then validate, then touch the database or the agent.
 
-use axum::http::Method;
 use futures_util::stream::BoxStream;
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -445,15 +444,11 @@ pub async fn stop_running(
 
 	let server = scope::resource_server(&s.db, team, app.server_id).await?;
 	let client = s.agents.client(s, &server).await?;
-	client
-		.send(Method::POST, &format!("/v1/containers/{container_id}/stop"))
-		.await?;
+	client.stop_container(container_id).await?;
 	// The other replicas of the deployment go with it.
 	if let Ok(others) = crate::replicas::service::names(&client, app.id.0, current.id.0).await {
 		for other in others.iter().filter(|c| c.id != container_id) {
-			client
-				.send(Method::POST, &format!("/v1/containers/{}/stop", other.id))
-				.await?;
+			client.stop_container(&other.id).await?;
 		}
 	}
 

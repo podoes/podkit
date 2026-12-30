@@ -5,7 +5,6 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use axum::http::Method;
 use futures_util::StreamExt;
 use proto::{ContainerHealth, Event, HealthStatus, Stream};
 use tokio_util::sync::CancellationToken;
@@ -222,13 +221,7 @@ impl Ctx<'_> {
 			log.push(Stream::System, &format!("removing service {}", row.name))
 				.await;
 			self.client
-				.send(
-					Method::DELETE,
-					&format!(
-						"/v1/services/{}",
-						translate::service_name(self.stack.id.0, &row.name)
-					),
-				)
+				.remove_service(&translate::service_name(self.stack.id.0, &row.name))
 				.await
 				.map_err(agent_failure)?;
 			stacks::delete_service(&self.state.db, row.id)
@@ -475,11 +468,7 @@ impl Ctx<'_> {
 
 	async fn health(&self, container: &str) -> Result<ContainerHealth, JobFailure> {
 		self.client
-			.json(
-				Method::GET,
-				&format!("/v1/containers/{container}/health"),
-				None::<&()>,
-			)
+			.container_health(container)
 			.await
 			.map_err(agent_failure)
 	}
@@ -501,7 +490,7 @@ impl Ctx<'_> {
 			log.push(Stream::System, &format!("{}: stopping", row.name))
 				.await;
 			self.client
-				.send(Method::POST, &format!("/v1/containers/{container}/stop"))
+				.stop_container(container)
 				.await
 				.map_err(agent_failure)?;
 			stacks::set_service_status(&self.state.db, row.id, ServiceStatus::Stopped, None, None)
@@ -568,13 +557,7 @@ impl Ctx<'_> {
 		log.push(Stream::System, "removing stack containers").await;
 		for row in &rows {
 			self.client
-				.send(
-					Method::DELETE,
-					&format!(
-						"/v1/services/{}",
-						translate::service_name(self.stack.id.0, &row.name)
-					),
-				)
+				.remove_service(&translate::service_name(self.stack.id.0, &row.name))
 				.await
 				.map_err(agent_failure)?;
 		}

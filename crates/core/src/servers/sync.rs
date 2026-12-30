@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use axum::http::Method;
 use futures_util::StreamExt;
 use proto::{ContainerInfo, ContainerState};
 use sqlx::PgPool;
@@ -237,13 +236,7 @@ async fn mark_crashed(
 		return Ok(());
 	}
 
-	let containers: Vec<ContainerInfo> = client
-		.json(
-			Method::GET,
-			&format!("/v1/containers?prefix={CONTAINER_PREFIX}"),
-			None::<&()>,
-		)
-		.await?;
+	let containers: Vec<ContainerInfo> = client.list_containers(Some(CONTAINER_PREFIX)).await?;
 	let by_id: HashMap<&str, &ContainerInfo> =
 		containers.iter().map(|c| (c.id.as_str(), c)).collect();
 

@@ -4,7 +4,6 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use axum::http::Method;
 use futures_util::stream::BoxStream;
 use proto::{ContainerHealth, ContainerState};
 use sqlx::PgPool;
@@ -686,11 +685,7 @@ async fn refresh(s: &AppState, stack: &Stack, services: &mut [StackService]) {
 		if !matches!(svc.status, ServiceStatus::Running | ServiceStatus::Failed) {
 			continue;
 		}
-		let path = format!("/v1/containers/{container}/health");
-		let Ok(report) = client
-			.json::<ContainerHealth>(Method::GET, &path, None::<&()>)
-			.await
-		else {
+		let Ok(report) = client.container_health(&container).await else {
 			continue;
 		};
 		let (status, message) = observed(&report);

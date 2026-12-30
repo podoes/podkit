@@ -11,7 +11,6 @@
 use std::future::Future;
 use std::time::Duration;
 
-use axum::http::Method as HttpMethod;
 use proto::Stream as LogStream;
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
@@ -142,10 +141,7 @@ pub(crate) async fn containers(
 async fn stop_all(client: &AgentClient, ids: &[String]) -> Result<Vec<String>, JobFailure> {
 	let mut stopped = Vec::new();
 	for id in ids {
-		if let Err(e) = client
-			.send(HttpMethod::POST, &format!("/v1/containers/{id}/stop"))
-			.await
-		{
+		if let Err(e) = client.stop_container(id).await {
 			start_all(client, &stopped).await;
 			return Err(failed(format!("could not stop the application: {e}")));
 		}
@@ -157,10 +153,7 @@ async fn stop_all(client: &AgentClient, ids: &[String]) -> Result<Vec<String>, J
 /// Starts the containers again, last stopped first; best effort, each failure logged.
 async fn start_all(client: &AgentClient, ids: &[String]) {
 	for id in ids.iter().rev() {
-		if let Err(e) = client
-			.send(HttpMethod::POST, &format!("/v1/containers/{id}/start"))
-			.await
-		{
+		if let Err(e) = client.start_container(id).await {
 			warn!(container = %id, "cannot start a container again after a failed move: {e}");
 		}
 	}
@@ -396,10 +389,7 @@ async fn clean_up(state: &AppState, app: ApplicationId, from: &Server) -> Option
 			));
 		}
 	};
-	match client
-		.send(HttpMethod::DELETE, &format!("/v1/services/app-{app}"))
-		.await
-	{
+	match client.remove_service(&format!("app-{app}")).await {
 		Ok(()) => None,
 		Err(e) => Some(format!(
 			"could not remove the old container on {}: {e}",

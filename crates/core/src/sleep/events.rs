@@ -200,13 +200,7 @@ fn application_of_container(name: &str) -> Option<i64> {
 
 /// Sets every application's `sleeping` from what its containers say.
 async fn reconcile(state: &AppState, server: ServerId, client: &AgentClient) -> AppResult<()> {
-	let containers: Vec<proto::ContainerInfo> = client
-		.json(
-			axum::http::Method::GET,
-			&format!("/v1/containers?prefix={APP_PREFIX}"),
-			None::<&()>,
-		)
-		.await?;
+	let containers: Vec<proto::ContainerInfo> = client.list_containers(Some(APP_PREFIX)).await?;
 	let asleep: Vec<i64> = containers
 		.iter()
 		.filter(|c| c.sleeping)

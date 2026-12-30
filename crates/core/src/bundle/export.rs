@@ -577,7 +577,10 @@ async fn stop_project(
 	}
 	let restart = restart::record(state, user, team, project, &running).await?;
 	for (server, id) in &running {
-		if let Err(e) = data::container(&clients[server], id, "stop").await {
+		if let Err(e) = clients[server]
+			.stop_container_within(data::STOP_TIMEOUT, id)
+			.await
+		{
 			let problems = restart::finish(state, restart).await;
 			return Err(ServerError::Conflict(format!(
 				"could not stop the project: {e}{}",
