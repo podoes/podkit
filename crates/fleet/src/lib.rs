@@ -12,6 +12,8 @@ pub mod install;
 mod launch;
 #[cfg(feature = "logs")]
 mod logs;
+#[cfg(feature = "stats")]
+mod stats;
 /// Reaching another machine's agent over ssh.
 #[cfg(feature = "ssh")]
 pub mod tunnel;
