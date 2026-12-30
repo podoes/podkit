@@ -194,10 +194,7 @@ pub async fn pass(state: &AppState, server: &Server, quiet: Quiet) -> bool {
 	};
 	let mut failures = 0;
 	for network in found {
-		match client
-			.send(Method::DELETE, &format!("/v1/networks/{}", network.name))
-			.await
-		{
+		match client.remove_network(&network.name).await {
 			Ok(()) | Err(FleetError::Invalid(_)) => {
 				failures = 0;
 				tracing::info!("removed network {} on server {}", network.name, server.id);
@@ -227,9 +224,7 @@ pub async fn pass(state: &AppState, server: &Server, quiet: Quiet) -> bool {
 
 /// The networks on the agent that this database had and no environment owns any more.
 async fn orphans(state: &AppState, client: &AgentClient) -> Result<Vec<NetworkInfo>, ServerError> {
-	let listed: Vec<NetworkInfo> = client
-		.json(Method::GET, "/v1/networks", None::<&()>)
-		.await?;
+	let listed = client.list_networks().await?;
 	let gone: HashSet<String> = sqlx::query_scalar(
 		"SELECT r.podman_name FROM retired_networks r WHERE r.podman_name = ANY($1)
 		AND NOT EXISTS (SELECT 1 FROM environments e WHERE r.podman_name = $2 || e.id)",

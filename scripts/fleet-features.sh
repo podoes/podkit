@@ -9,6 +9,6 @@ lint() {
 }
 
 lint
-for feature in ssh containers install logs stats volumes full; do
+for feature in ssh containers install logs stats volumes networks full; do
 	lint --features "$feature"
 done

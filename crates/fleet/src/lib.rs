@@ -2,7 +2,7 @@
 //! accounts.
 
 mod client;
-#[cfg(any(feature = "logs", feature = "volumes"))]
+#[cfg(any(feature = "logs", feature = "networks", feature = "volumes"))]
 mod encode;
 pub mod error;
 #[cfg(feature = "full")]
@@ -14,6 +14,8 @@ pub mod install;
 mod launch;
 #[cfg(feature = "logs")]
 mod logs;
+#[cfg(feature = "networks")]
+mod networks;
 #[cfg(feature = "stats")]
 mod stats;
 /// Reaching another machine's agent over ssh.
