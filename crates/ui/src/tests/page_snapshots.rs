@@ -270,6 +270,11 @@ static VOLATILE: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
 		),
 		// The test process's own memory.
 		(r"(Control plane</dt>\n<dd>)\d+ MB", "${1}SIZE"),
+		// The version of a template's image moves with every update of it.
+		(
+			r#"(<span class="block max-w-64 truncate font-mono text-xs" title=")([^":]+):[^":]+">[^<]*<"#,
+			"${1}${2}:TAG\">${2}:TAG<",
+		),
 		// Snowflake ids of rows the run itself made (sessions and the like).
 		(r"\b\d{15,}\b", "ID"),
 		(
