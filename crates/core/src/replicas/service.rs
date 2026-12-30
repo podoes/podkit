@@ -2,7 +2,7 @@
 //! database or the agent.
 
 use axum::http::Method;
-use proto::{ContainerHealth, ContainerInfo, Stats};
+use proto::{ContainerHealth, ContainerInfo};
 use sqlx::PgPool;
 
 use super::status::{self, ReplicaRow, Rollup};
@@ -228,7 +228,7 @@ async fn fetch(
 			.await?;
 		reports.push(report);
 	}
-	let stats: Stats = client.json(Method::GET, "/v1/stats", None::<&()>).await?;
+	let stats = client.stats().await?;
 	Ok(status::rows(
 		app.id.0,
 		deployment,

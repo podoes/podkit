@@ -17,8 +17,10 @@ containers = []
 install = ["ssh"]
 # Follow a container's log, and search and configure the logs the agent keeps.
 logs = []
+# CPU, memory and network of a server and its containers, and what happened to them.
+stats = []
 # Everything, for podkit.
-full = ["ssh", "containers", "install", "logs", "dep:tokio-tungstenite", "dep:podkit-firewall"]
+full = ["ssh", "containers", "install", "logs", "stats", "dep:tokio-tungstenite", "dep:podkit-firewall"]
 # Shorter waits for tests. Never enabled by a build.
 testing = []
 
