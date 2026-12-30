@@ -1,6 +1,6 @@
 services:
   uptime-kotlin:
-    image: ghcr.io/theomeunier/uptime-kotlin:1.6.5
+    image: ghcr.io/theomeunier/uptime-kotlin:1.7.1
     restart: unless-stopped
     mem_limit: 512m
     expose:
