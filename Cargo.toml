@@ -31,10 +31,10 @@ license = "AGPL-3.0-or-later"
 rust-version = "1.94"
 
 [workspace.dependencies]
-tokio = { version = "=1.55.0", features = ["full"] }
-thiserror = "=2.0.21"
+tokio = { version = "=1.55.1", features = ["full"] }
+thiserror = "=2.0.27"
 anyhow = "=1.0.105"
-tracing = "=0.1.44"
+tracing = "=0.1.45"
 better-tracing = { version = "=0.6.0", features = ["env-filter"] }
 bollard = { version = "=0.22.0", features = [
 	"buildkit",
@@ -54,7 +54,7 @@ sqlx = { version = "=0.9.1", features = [
 axum = { version = "=0.8.9", features = ["multipart", "ws"] }
 tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
-axum-extra = { version = "=0.12.6", features = ["typed-header"] }
+axum-extra = { version = "=0.12.7", features = ["typed-header"] }
 age = "=0.13.0"
 argon2 = "=0.6.0"
 bcrypt = { version = "=0.19.3", default-features = false, features = ["std"] }
@@ -73,9 +73,9 @@ chadcn-components = { git = "https://github.com/podoes/chadcn", rev = "1bf52671b
 chadcn-look = { git = "https://github.com/podoes/chadcn", rev = "1bf52671b14f876b4ed50219d5f7abcf3432cfa3" }
 futures-util = "=0.3.34"
 tempfile = "=3.27.0"
-rustix = { version = "=1.1.6", default-features = false, features = ["std", "process", "fs"] }
+rustix = { version = "=1.1.7", default-features = false, features = ["std", "process", "fs"] }
 hyper = { version = "=1.13.1", features = ["client", "http1"] }
-hyper-util = { version = "=0.1.22", features = ["tokio"] }
+hyper-util = { version = "=0.1.23", features = ["tokio"] }
 http-body-util = "=0.1.5"
 tokio-util = { version = "=0.7.20", features = ["rt"] }
 bytes = "=1.12.2"
@@ -86,21 +86,21 @@ toml = "=1.2.3"
 sha2 = "=0.11.3"
 hmac = "=0.13.0"
 base64 = "=0.23.1"
-flate2 = "=1.1.11"
+flate2 = "=1.2.0"
 globset = "=0.4.22"
 ignore = "=0.4.35"
-tar = "=0.4.46"
+tar = "=0.4.47"
 url = "=2.5.9"
 # The log search of the agent; no perf or unicode-heavy extras, to keep the binary small.
 regex = { version = "=1.13.2", default-features = false, features = ["std", "unicode"] }
-croner = { version = "=5.1.0", default-features = false, features = ["jiff"] }
+croner = { version = "=5.1.3", default-features = false, features = ["jiff"] }
 # The zone database is bundled: a minimal container has no /usr/share/zoneinfo.
 jiff = { version = "=1.1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 ssh-key = { version = "=0.7.1", default-features = false, features = ["alloc", "std", "ed25519", "rsa", "ecdsa", "getrandom"] }
 rsa = { version = "=0.10.0", default-features = false, features = ["std", "encoding", "getrandom", "pkcs1v15"] }
 rusty-s3 = { version = "=0.12.0", default-features = false, features = ["rustcrypto", "xml"] }
-reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider", "stream"] }
-lettre = { version = "=0.11.26", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls", "ring", "webpki-roots"] }
+reqwest = { version = "=0.13.6", default-features = false, features = ["rustls-no-provider", "stream"] }
+lettre = { version = "=0.11.27", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls", "ring", "webpki-roots"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
 # The CA and certificates of a sandbox's credential proxy, and the roots it verifies upstreams by.
 ring = "=0.17.14"
