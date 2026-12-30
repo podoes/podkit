@@ -12,6 +12,8 @@ use tracing::warn;
 
 use super::{Deployment, DeploymentStatus};
 use crate::agents::AgentClient;
+use crate::agents::FleetError;
+use crate::agents::Launch;
 use crate::applications::{self, Application, BuildStrategy, SourceKind, StoredRegistryAuth};
 use crate::builds;
 use crate::dns_providers;
@@ -224,7 +226,7 @@ pub async fn run(
 		warn!(server = %server.id, "failed to start deploy stream: {e}");
 		match e {
 			// A refusal of the control plane's own, which says what to do.
-			ServerError::Conflict(why) => failed(why),
+			FleetError::Conflict(why) => failed(why),
 			_ => failed("server agent unavailable"),
 		}
 	})?;

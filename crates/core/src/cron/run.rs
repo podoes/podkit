@@ -11,6 +11,8 @@ use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
 
 use super::{CronRun, CronTask, Kind, RunStatus, Trigger, store};
+use crate::agents::FleetError;
+use crate::agents::Launch;
 use crate::applications::{self, Application, SourceKind};
 use crate::error::ServerError;
 use crate::ids::{CronRunId, TeamId};
@@ -74,7 +76,7 @@ pub const MAX_TEAM_CONTAINERS: i64 = 2;
 /// `cancel` fires. Returning drops `events`, which closes the connection, and that is what
 /// makes the agent kill the command or remove the container.
 pub async fn drive(
-	mut events: BoxStream<'static, Result<Event, ServerError>>,
+	mut events: BoxStream<'static, Result<Event, FleetError>>,
 	log: &mut JobLog,
 	cancel: &CancellationToken,
 	timeout: Duration,

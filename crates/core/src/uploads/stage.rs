@@ -5,8 +5,8 @@ use tokio_util::io::ReaderStream;
 
 use super::store;
 use crate::agents::AgentClient;
+use crate::agents::FleetError;
 use crate::bundle::data::Staged;
-use crate::error::ServerError;
 use crate::ids::DeploymentId;
 use crate::jobs::JobFailure;
 use crate::state::AppState;
@@ -53,7 +53,7 @@ pub(crate) async fn stage(
 	let body = ReaderStream::new(file)
 		.map_err(|e| {
 			tracing::error!("cannot read an upload: {e}");
-			ServerError::Internal
+			FleetError::Internal
 		})
 		.boxed();
 	let token = format!("up-{}-{}", deployment.0, crate::ids::BackupId::generate().0);

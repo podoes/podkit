@@ -56,7 +56,7 @@ the egress state (`crates/proto/src/egress.rs`).
 | Feature | What it needs from Podman | Source | Without it, the UI shows |
 |---|---|---|---|
 | Quadlet view and eject | Quadlet units under systemd; rootless and rootful unit directories | `crates/proto/src/quadlet.rs`, `crates/core/src/quadlet/mod.rs` | "Quadlet export needs Podman" |
-| Outbound limits of limited teams | Rootless: `podman unshare --rootless-netns` to load nft, `podman network ls --format json` for subnets. The rules run before netavark's chains | `agent/src/egress.rs` | Existing egress state "not enforced" with the reason; a required policy refuses the launch (`crates/core/src/agents/client.rs`) |
+| Outbound limits of limited teams | Rootless: `podman unshare --rootless-netns` to load nft, `podman network ls --format json` for subnets. The rules run before netavark's chains | `agent/src/egress.rs` | Existing egress state "not enforced" with the reason; a required policy refuses the launch (`crates/fleet/src/client.rs`) |
 | Environment and user networks | Named bridge networks with DNS aliases. Docker has these too | `agent/src/podman.rs`, `agent/src/networks.rs` | Nothing: assume every backend has them |
 | Stale DNS cleanup | Netavark loses track of aardvark-dns files; the agent serialises removals and deletes stale files | `agent/src/aardvark.rs` | Nothing: a workaround another backend does not need |
 | Proxy never leaves a network | Rootless Podman resets every open connection through a container's published ports when it leaves a network (measured on 5.4) | `agent/src/ingress.rs`, `docs/dashboard-access.md` | Nothing: the workaround is harmless elsewhere |

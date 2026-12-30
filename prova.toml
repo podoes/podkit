@@ -664,7 +664,7 @@ unproven = [
 id = "servers.remote"
 title = "Add a remote server over SSH and run workloads on it through an agent"
 doc = "docs/install.md"
-paths = ["crates/core/src/servers/**", "crates/core/src/agents/**", "agent/src/**", "crates/core/src/moves/**", "crates/core/src/placement/**", "crates/verified/src/placement.rs", "crates/ui/src/pages/servers/**", "crates/ui/src/pages/server_pick.rs"]
+paths = ["crates/core/src/servers/**", "crates/core/src/agents/**", "crates/fleet/src/**", "agent/src/**", "crates/core/src/moves/**", "crates/core/src/placement/**", "crates/verified/src/placement.rs", "crates/ui/src/pages/servers/**", "crates/ui/src/pages/server_pick.rs"]
 scenarios = ["servers.remote.rootless", "servers.remote.rootful", "rootless.dns.recovery", "smoke.servers"]
 
 [[feature]]

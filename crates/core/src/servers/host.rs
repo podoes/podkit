@@ -20,6 +20,7 @@ use sqlx::PgPool;
 
 use super::Server;
 use crate::agents::AgentClient;
+use crate::agents::FleetError;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{self, Action, Resource, authorize};
 use crate::auth::tokens::Scope;
@@ -312,18 +313,18 @@ pub async fn logs(
 	container: &str,
 	tail: u32,
 	follow: bool,
-) -> AppResult<BoxStream<'static, Result<proto::Event, ServerError>>> {
+) -> AppResult<BoxStream<'static, Result<proto::Event, FleetError>>> {
 	let server = access(&s.db, caller, team, id, Action::Read).await?;
 	full_id(container)?;
 	let tail = tail.min(MAX_TAIL);
-	client(s, &server)
+	Ok(client(s, &server)
 		.await?
 		.stream(
 			Method::GET,
 			&format!("/v1/host/containers/{container}/logs?tail={tail}&follow={follow}"),
 			None::<&()>,
 		)
-		.await
+		.await?)
 }
 
 /// Starts, stops, restarts or removes a container podkit did not make. Removing needs `delete`,
@@ -422,7 +423,7 @@ pub async fn reclaimable(
 	let request = ReclaimableRequest {
 		keep_images: kept_images(&s.db, server.id).await?,
 	};
-	client(s, &server).await?.reclaimable(&request).await
+	Ok(client(s, &server).await?.reclaimable(&request).await?)
 }
 
 /// Removes those of `images` and `volumes`, as [`reclaimable`] listed them, that are still

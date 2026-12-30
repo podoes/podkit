@@ -176,8 +176,11 @@ pub(super) async fn container(
 ) -> Result<(), ServerError> {
 	let path = format!("/v1/containers/{id}/{verb}");
 	if verb == "stop" {
-		client.send_within(STOP_TIMEOUT, Method::POST, &path).await
+		client
+			.send_within(STOP_TIMEOUT, Method::POST, &path)
+			.await?;
 	} else {
-		client.send(Method::POST, &path).await
+		client.send(Method::POST, &path).await?;
 	}
+	Ok(())
 }

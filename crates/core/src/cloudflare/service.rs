@@ -441,7 +441,7 @@ pub async fn disable(
 			Err(e) if forced => {
 				tracing::warn!(server = %server.id, "the agent did not stop cloudflared: {e}");
 			}
-			Err(e) => return Err(e),
+			Err(e) => return Err(e.into()),
 		}
 	} else {
 		tracing::warn!(server = %server.id, "the agent does not answer; its tunnel is removed at Cloudflare only");

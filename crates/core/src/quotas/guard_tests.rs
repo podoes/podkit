@@ -9,6 +9,7 @@ use sqlx::PgPool;
 
 use super::guard;
 use super::tests::{Fx, fx};
+use crate::agents::FleetError;
 use crate::error::ServerError;
 use crate::ids::TeamId;
 use crate::tests::{call, db_test};
@@ -425,24 +426,25 @@ fn the_client_refuses_launch_requests_that_skip_the_guard() {
 		.build()
 		.unwrap();
 	rt.block_on(async {
-		let client = crate::agents::AgentClient::at("/nonexistent/agent.sock".into());
+		let client = crate::agents::AgentClient::local("/nonexistent/agent.sock".into());
 		let body = spec("app-1", Some(512 * MB), Some(0.5));
 		for path in [
 			"/v1/deploy",
 			"/v1/cron/run",
 			"/v1/build",
+			"/v1/deploy/",
 			"/v1/deploy?x=1",
 			"/v1/cron/run/",
 			"/v1/build?a=b#c",
 			"/v1/deploy/?",
 		] {
 			let streamed = client.stream(Method::POST, path, Some(&body)).await;
-			assert!(matches!(streamed, Err(ServerError::Internal)), "{path}");
+			assert!(matches!(streamed, Err(FleetError::Internal)), "{path}");
 			let sent = client.send_json(Method::POST, path, &body).await;
-			assert!(matches!(sent, Err(ServerError::Internal)), "{path}");
+			assert!(matches!(sent, Err(FleetError::Internal)), "{path}");
 			let json: Result<serde_json::Value, _> =
 				client.json(Method::POST, path, Some(&body)).await;
-			assert!(matches!(json, Err(ServerError::Internal)), "{path}");
+			assert!(matches!(json, Err(FleetError::Internal)), "{path}");
 		}
 	});
 }
@@ -544,7 +546,7 @@ fn every_caller_of_the_agents_launch_requests_goes_through_the_guard() {
 		"\"/v1/sandboxes\"",
 	] {
 		for (file, text) in &all {
-			if file.ends_with("agents/client.rs") || file.ends_with("quotas/guard.rs") {
+			if file.ends_with("quotas/guard.rs") {
 				continue;
 			}
 			assert!(
@@ -584,6 +586,45 @@ fn every_caller_of_the_agents_launch_requests_goes_through_the_guard() {
 		assert!(
 			text.contains("quotas::guard::") || text.contains("Admitted<"),
 			"{file} must ask the guard first ({check})"
+		);
+	}
+}
+
+/// The agent client's crate starts containers without a quota. Only `agents` may reach it, and
+/// only `agents/launch.rs` the trait that does so.
+#[test]
+fn only_agents_reaches_the_client_crate_and_only_launch_its_unguarded_requests() {
+	fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+		for entry in std::fs::read_dir(dir).unwrap() {
+			let path = entry.unwrap().path();
+			if path.is_dir() {
+				walk(&path, out);
+			} else if path.extension().is_some_and(|e| e == "rs") {
+				out.push(path);
+			}
+		}
+	}
+	let core = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+	let mut files = Vec::new();
+	for root in ["src", "../ui/src", "../../server/src"] {
+		walk(&core.join(root), &mut files);
+	}
+	let agents = core.join("src/agents");
+	let launch = agents.join("launch.rs");
+	for path in files {
+		if path.ends_with("quotas/guard_tests.rs") {
+			continue;
+		}
+		let text = std::fs::read_to_string(&path).unwrap();
+		assert!(
+			path.starts_with(&agents) || !text.contains("podkit_fleet"),
+			"{}: reach the agent client through crate::agents",
+			path.display()
+		);
+		assert!(
+			path == launch || !text.contains("LaunchUnguarded"),
+			"{}: launch through crate::agents::Launch",
+			path.display()
 		);
 	}
 }
@@ -740,6 +781,7 @@ fn no_limit_is_converted_outside_the_two_converters() {
 		"crates/core/src",
 		"crates/ui/src",
 		"crates/proto/src",
+		"crates/fleet/src",
 		"agent/src",
 		"server/src",
 		"cli/src",

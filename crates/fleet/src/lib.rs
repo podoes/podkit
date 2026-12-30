@@ -1,0 +1,19 @@
+//! Talks to a podkit-agent: connect, run containers, follow what they do. No database, no
+//! accounts.
+
+mod client;
+pub mod error;
+#[cfg(feature = "full")]
+mod full;
+#[cfg(feature = "containers")]
+mod launch;
+/// Reaching another machine's agent over ssh.
+#[cfg(feature = "ssh")]
+pub mod tunnel;
+
+pub use client::{AgentClient, EventStream};
+pub use error::FleetError;
+#[cfg(feature = "full")]
+pub use full::{AgentTerminal, IngressCall, MalformedEvent, PodgateEventsAnswer};
+#[cfg(feature = "containers")]
+pub use launch::LaunchUnguarded;

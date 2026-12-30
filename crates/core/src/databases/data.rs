@@ -275,7 +275,7 @@ async fn send(s: &AppState, open: &Open, sql: String, write: bool) -> AppResult<
 		)));
 	}
 	let timeout_s = u32::try_from(open.settings.timeout_s).unwrap_or(10);
-	client
+	Ok(client
 		.json_within(
 			Duration::from_secs(u64::from(timeout_s) + 60),
 			Method::POST,
@@ -287,7 +287,7 @@ async fn send(s: &AppState, open: &Open, sql: String, write: bool) -> AppResult<
 				timeout_s,
 			}),
 		)
-		.await
+		.await?)
 }
 
 fn text(cell: Option<&DataCell>) -> Option<&str> {

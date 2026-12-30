@@ -554,7 +554,7 @@ pub async fn search(s: &AppState, user: UserId, team: TeamId, query: &Query) -> 
 			}
 			let result = async {
 				let agent = s.agents.client(s, &server).await?;
-				agent.log_search(&req).await
+				Ok::<_, ServerError>(agent.log_search(&req).await?)
 			}
 			.await;
 			(server.id, name, result)

@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use tracing::warn;
 
 use super::service::{self, AppInput, ApplicationView};
+use crate::agents::FleetError;
 use crate::auth::AuthUser;
 use crate::auth::SessionToken;
 use crate::auth::access::{Need, StreamAccess};
@@ -479,7 +480,7 @@ pub async fn logs(
 }
 
 pub fn log_events(
-	events: BoxStream<'static, Result<proto::Event, ServerError>>,
+	events: BoxStream<'static, Result<proto::Event, FleetError>>,
 	access: StreamAccess,
 ) -> impl Stream<Item = Result<SseEvent, Infallible>> {
 	futures_util::stream::unfold(Some((events, access)), |state| async move {
@@ -522,7 +523,7 @@ pub enum AgentLogStep {
 
 /// Maps one agent event to a [`AgentLogStep`], logging failures. Shared by the
 /// JSON/SSE endpoint and the web UI so both read the stream the same way.
-pub fn agent_log_step(next: Option<Result<proto::Event, ServerError>>) -> AgentLogStep {
+pub fn agent_log_step(next: Option<Result<proto::Event, FleetError>>) -> AgentLogStep {
 	match next {
 		Some(Ok(proto::Event::Log { stream, line })) => AgentLogStep::Line { stream, line },
 		Some(Ok(proto::Event::Failed { message })) => {

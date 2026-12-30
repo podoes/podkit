@@ -12,6 +12,7 @@ use super::{
 	Credentials, Database, DatabaseStatus, EngineKind, NAME_CONSTRAINT, NewDatabase,
 	PORT_CONSTRAINT, SettingsUpdate, engines,
 };
+use crate::agents::FleetError;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
@@ -1027,7 +1028,7 @@ pub async fn container_logs(
 	id: DatabaseId,
 	tail: u32,
 	follow: bool,
-) -> AppResult<BoxStream<'static, Result<proto::Event, ServerError>>> {
+) -> AppResult<BoxStream<'static, Result<proto::Event, FleetError>>> {
 	let database = find(&s.db, user, team, project, id).await?;
 	let Some(container_id) = database.container_id.as_deref() else {
 		return Err(ServerError::Validation(
@@ -1041,7 +1042,7 @@ pub async fn container_logs(
 		"/v1/containers/{container_id}/logs?tail={}&follow={follow}",
 		tail.min(MAX_TAIL)
 	);
-	client.stream(Method::GET, &path, None::<&()>).await
+	Ok(client.stream(Method::GET, &path, None::<&()>).await?)
 }
 
 #[cfg(test)]

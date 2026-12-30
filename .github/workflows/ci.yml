@@ -64,6 +64,7 @@ jobs:
           # Pull requests read main's cache. Their own copies pushed it out of the 10 GB.
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - run: scripts/fleet-features.sh
 
   # Two halves of the workspace, side by side. `rest` excludes exactly what `ui` names.
   rust-test-part:

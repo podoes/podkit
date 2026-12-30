@@ -13,6 +13,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
 use crate::agents::AgentClient;
+use crate::agents::Launch;
 use crate::jobs::JobFailure;
 use crate::logs::JobLog;
 use crate::quotas::guard::Admitted;

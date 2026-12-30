@@ -20,6 +20,7 @@ use super::{
 	DEFAULT_PIDS, Injected, MAX_LIFETIME_S, RUNTIMES, Sandbox, SandboxNetwork, Status, Workspace,
 	container_name, templates::TEMPLATES,
 };
+use crate::agents::Launch;
 use crate::agents::{AgentClient, AgentTerminal};
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
@@ -1061,7 +1062,7 @@ pub(super) async fn end(
 }
 
 pub(super) async fn delete_on_agent(client: &AgentClient, container: &str) -> AppResult<()> {
-	client
+	Ok(client
 		.sandbox(
 			Method::DELETE,
 			&format!("/v1/sandboxes/{container}"),
@@ -1069,7 +1070,7 @@ pub(super) async fn delete_on_agent(client: &AgentClient, container: &str) -> Ap
 			DELETE_LIMIT,
 		)
 		.await
-		.map(drop)
+		.map(drop)?)
 }
 
 /// Removes an ended sandbox's container and notes it. What fails is tried again by the sweeper.
@@ -1596,6 +1597,7 @@ pub async fn exec(
 			Duration::from_secs(u64::from(request.timeout_s)) + EXEC_GRACE,
 		)
 		.await
+		.map_err(ServerError::from)
 		.and_then(|bytes| {
 			serde_json::from_slice::<SandboxExecResult>(&bytes).map_err(|e| {
 				tracing::warn!("the agent's exec answer: {e}");
@@ -1696,14 +1698,14 @@ pub async fn read_file(
 		writes: false,
 	};
 	let (sandbox, client) = usable(s, caller, team, id, reach).await?;
-	client
+	Ok(client
 		.sandbox(
 			Method::GET,
 			&file_route(&sandbox.container(), "file", path),
 			None,
 			FILE_LIMIT,
 		)
-		.await
+		.await?)
 }
 
 async fn write_to(
@@ -1712,7 +1714,7 @@ async fn write_to(
 	path: &str,
 	content: Bytes,
 ) -> AppResult<()> {
-	client
+	Ok(client
 		.sandbox(
 			Method::PUT,
 			&file_route(container, "file", path),
@@ -1720,7 +1722,7 @@ async fn write_to(
 			FILE_LIMIT,
 		)
 		.await
-		.map(drop)
+		.map(drop)?)
 }
 
 /// Writes a file as the sandbox's user, and restarts the idle timeout.

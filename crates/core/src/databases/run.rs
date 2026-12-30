@@ -10,6 +10,7 @@ use tracing::warn;
 
 use super::{Database, DatabaseStatus, engines};
 use crate::agents::AgentClient;
+use crate::agents::Launch;
 use crate::databases;
 use crate::error::ServerError;
 use crate::ids::DatabaseId;

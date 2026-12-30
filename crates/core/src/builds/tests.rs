@@ -331,7 +331,7 @@ fn stub_agent(stub: &Arc<Stub>) -> AgentClient {
 		.with_state(Arc::clone(stub));
 	let listener = tokio::net::UnixListener::bind(&socket).unwrap();
 	tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-	AgentClient::at(socket)
+	AgentClient::local(socket)
 }
 
 fn archive() -> Vec<u8> {

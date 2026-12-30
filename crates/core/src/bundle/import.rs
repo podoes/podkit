@@ -24,6 +24,7 @@ use super::data::{self, Place, Staged};
 use super::format::{BundleError, Data, DataRef, Head, Key, Note, Reader};
 use super::lease::Lease;
 use crate::agents::AgentClient;
+use crate::agents::FleetError;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::databases::DatabaseStatus;
@@ -235,7 +236,7 @@ fn stage<R: io::Read>(
 	data: &Data,
 	client: AgentClient,
 ) -> AppResult<Staged> {
-	let (tx, rx) = mpsc::channel::<Result<Bytes, ServerError>>(8);
+	let (tx, rx) = mpsc::channel::<Result<Bytes, FleetError>>(8);
 	let upload = {
 		let (client, size, raw) = (client.clone(), data.size, data.raw_bytes);
 		let body = futures_util::stream::unfold(rx, |mut rx| async move {
@@ -251,7 +252,7 @@ fn stage<R: io::Read>(
 	});
 	if let Err(ChunkError::Bundle(_)) = &sent {
 		// The agent must not take what arrived for the whole file.
-		let _ = tx.blocking_send(Err(ServerError::AgentUnavailable));
+		let _ = tx.blocking_send(Err(FleetError::Unavailable));
 	}
 	drop(tx);
 	let uploaded = runtime.block_on(upload).map_err(|e| {

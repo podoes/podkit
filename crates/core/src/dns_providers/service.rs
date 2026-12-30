@@ -457,7 +457,7 @@ pub async fn test(
 					server.name
 				))
 			} else {
-				e
+				e.into()
 			}
 		})?;
 	let first_failure = report

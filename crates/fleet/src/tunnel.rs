@@ -1,15 +1,14 @@
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use crypto::age::SecretBox;
 use tempfile::TempDir;
 use tokio::io::AsyncReadExt;
 use tokio::process::{Child, Command};
 use zeroize::Zeroizing;
 
-use crate::servers::Server;
+use crate::client::AgentClient;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -17,29 +16,30 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// stderr at most, never key material.
 #[derive(thiserror::Error, Debug)]
 pub enum TunnelError {
-	#[error("server is missing ssh credentials or a pinned host key")]
-	MissingCredentials,
-
-	#[error("could not decrypt the server's ssh key")]
-	Decrypt,
-
+	/// A local file or process operation failed.
 	#[error("io error: {0}")]
 	Io(#[from] std::io::Error),
 
+	/// `ssh` exited, with what it wrote to stderr.
 	#[error("ssh failed: {0}")]
 	Ssh(String),
 
+	/// The tunnel's socket did not appear in time.
 	#[error("timed out waiting for the ssh tunnel to come up")]
 	Timeout,
 
+	/// The host offered no key to pin.
 	#[error("ssh-keyscan returned no host key")]
 	NoHostKey,
 }
 
 /// Everything needed to reach a remote server over ssh, with its host key pinned.
 pub struct SshTarget {
+	/// Host name or address.
 	pub host: String,
+	/// SSH port.
 	pub port: u16,
+	/// Login name.
 	pub user: String,
 	/// Decrypted OpenSSH-format private key.
 	pub private_key: Zeroizing<String>,
@@ -48,34 +48,6 @@ pub struct SshTarget {
 }
 
 impl SshTarget {
-	/// `sealed_key` is the server's vault key, as stored (age-encrypted).
-	///
-	/// # Errors
-	/// Fails if the server lacks an ssh user or pinned host key, or the key cannot be
-	/// decrypted.
-	pub fn for_server(
-		server: &Server,
-		sealed_key: &[u8],
-		secrets: &SecretBox,
-	) -> Result<Self, TunnelError> {
-		let (Some(user), Some(host_key)) = (server.ssh_user.as_ref(), server.host_key.as_ref())
-		else {
-			return Err(TunnelError::MissingCredentials);
-		};
-		let private_key = secrets.decrypt(sealed_key).map_err(|e| {
-			tracing::warn!(server_id = %server.id, error = %e, "ssh key decryption failed");
-			TunnelError::Decrypt
-		})?;
-		let port = u16::try_from(server.ssh_port).map_err(|_| TunnelError::MissingCredentials)?;
-		Ok(Self {
-			host: server.hostname.clone(),
-			port,
-			user: user.clone(),
-			private_key: Zeroizing::new(private_key),
-			host_key: host_key.clone(),
-		})
-	}
-
 	/// The same host and user, logged in with another key.
 	#[must_use]
 	pub fn with_private_key(&self, private_key: Zeroizing<String>) -> Self {
@@ -197,6 +169,16 @@ impl SshTunnel {
 	#[must_use]
 	pub fn local_socket_path(&self) -> &Path {
 		&self.local_socket_path
+	}
+
+	/// A client for the agent behind this tunnel. The tunnel stays up as long as the client, or
+	/// anything it started, is alive.
+	#[must_use]
+	pub fn client(self: Arc<Self>) -> AgentClient {
+		AgentClient {
+			socket: self.local_socket_path().to_path_buf(),
+			keep_alive: Some(self),
+		}
 	}
 
 	/// `true` while the underlying `ssh` process has not exited.

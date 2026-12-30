@@ -564,11 +564,11 @@ pub async fn test(s: &AppState, user: UserId, id: VolumeSourceId) -> AppResult<(
 		.ok_or(ServerError::ServerNotFound)?;
 	let client = s.agents.client(s, &server).await?;
 	client.require_volume_sources().await?;
-	client
+	Ok(client
 		.send_json(
 			Method::POST,
 			"/v1/volume-sources/probe",
 			&proto::ProbeSourceRequest { root: source.root },
 		)
-		.await
+		.await?)
 }

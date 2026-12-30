@@ -24,6 +24,7 @@ use tokio::time::{Instant, timeout_at};
 
 use super::sse;
 use crate::error;
+use podkit_core::agents::FleetError;
 use podkit_core::applications::routes::{AgentLogStep, agent_log_step};
 use podkit_core::auth::access::StreamAccess;
 use podkit_core::error::ServerError;
@@ -154,7 +155,7 @@ pub(crate) fn log_failure(target: &str, e: &ServerError) -> Response {
 /// Streams a container's log from the agent into `#target_id`. The tail the
 /// caller asked the agent for is the replay, so no extra cap applies.
 pub(crate) fn container_log(
-	events: BoxStream<'static, Result<proto::Event, ServerError>>,
+	events: BoxStream<'static, Result<proto::Event, FleetError>>,
 	target_id: &str,
 	access: StreamAccess,
 ) -> Response {
@@ -492,7 +493,7 @@ mod tests {
 		})
 	}
 
-	fn agent_lines(n: usize) -> BoxStream<'static, Result<proto::Event, ServerError>> {
+	fn agent_lines(n: usize) -> BoxStream<'static, Result<proto::Event, FleetError>> {
 		stream::iter((0..n).map(|i| {
 			Ok(proto::Event::Log {
 				stream: proto::Stream::Stdout,
@@ -652,8 +653,8 @@ mod tests {
 	}
 
 	fn tokio_stream_from(
-		mut rx: tokio::sync::mpsc::UnboundedReceiver<Result<proto::Event, ServerError>>,
-	) -> BoxStream<'static, Result<proto::Event, ServerError>> {
+		mut rx: tokio::sync::mpsc::UnboundedReceiver<Result<proto::Event, FleetError>>,
+	) -> BoxStream<'static, Result<proto::Event, FleetError>> {
 		stream::poll_fn(move |cx| rx.poll_recv(cx)).boxed()
 	}
 
@@ -702,7 +703,7 @@ mod tests {
 				stream: proto::Stream::Stdout,
 				line: "hello".to_owned(),
 			}),
-			Err(ServerError::NotFound),
+			Err(FleetError::Unavailable),
 		])
 		.boxed();
 		let events = read(container_log(

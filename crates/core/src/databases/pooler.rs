@@ -19,6 +19,7 @@ use sqlx::{PgConnection, PgPool};
 
 use super::{Credentials, Database, DatabaseStatus, engines};
 use crate::agents::AgentClient;
+use crate::agents::Launch;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
@@ -311,14 +312,14 @@ async fn auth(
 	container: &str,
 	request: &PoolerAuth,
 ) -> AppResult<PoolerAuthResult> {
-	client
+	Ok(client
 		.json_within(
 			AUTH_TIMEOUT,
 			Method::PUT,
 			&format!("/v1/containers/{container}/pooler-auth"),
 			Some(request),
 		)
-		.await
+		.await?)
 }
 
 /// The container of a database that can be asked to run SQL.
@@ -381,9 +382,9 @@ pub(crate) async fn set_message(
 
 /// Removes the pooler's containers from the database's server; harmless when there are none.
 pub(crate) async fn remove_containers(client: &AgentClient, id: DatabaseId) -> AppResult<()> {
-	client
+	Ok(client
 		.send(Method::DELETE, &format!("/v1/services/{}", service(id)))
-		.await
+		.await?)
 }
 
 /// Makes the server match the pooler's row. Does nothing for a database without one. A failure

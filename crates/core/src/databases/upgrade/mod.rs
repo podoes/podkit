@@ -238,13 +238,13 @@ async fn volumes(
 	database: DatabaseId,
 	volume: &str,
 ) -> AppResult<proto::DatabaseVolumes> {
-	client
+	Ok(client
 		.json(
 			Method::GET,
 			&format!("/v1/database-upgrades/{database}?volume={volume}"),
 			None::<&()>,
 		)
-		.await
+		.await?)
 }
 
 /// Asks the database's server and runs every check. Changes nothing.

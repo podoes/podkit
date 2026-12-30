@@ -1268,7 +1268,7 @@ pub(crate) async fn remove_service(s: &AppState, team: TeamId, app: &Application
 	client
 		.send(Method::DELETE, &format!("/v1/services/app-{}", app.id))
 		.await
-		.map_err(|e| refused("containers", e))?;
+		.map_err(|e| refused("containers", e.into()))?;
 	for volume in volumes::claim_owned(&s.db, app.id).await? {
 		if volume.server_id.is_none() || volume.source_id.is_some() {
 			continue;
@@ -1276,7 +1276,7 @@ pub(crate) async fn remove_service(s: &AppState, team: TeamId, app: &Application
 		client
 			.send(Method::DELETE, &format!("/v1/volumes/{}", volume.name))
 			.await
-			.map_err(|e| refused("volumes", e))?;
+			.map_err(|e| refused("volumes", e.into()))?;
 	}
 	Ok(())
 }

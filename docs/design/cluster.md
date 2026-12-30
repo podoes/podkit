@@ -95,7 +95,7 @@ Facts that shape every decision below (all from the code at `d8d5002`):
 | Networks `(server_id, environment_id)` unique; aliases are Podman DNS names, so they only resolve on one server | N1 `0040_networks.up.sql` | An environment can already span servers as separate islands. |
 | Backups: `Dump`/`Upload`/`Restore` agent routes, S3 targets, queued as jobs | `agent/routes.rs`, `backups/` | Moving a database is a backup plus a restore with the pieces that exist. |
 | Volumes: the agent can only `DELETE /v1/volumes/{name}`; no export/import | `agent/routes.rs` | Moving an app's volume needs one new capability. |
-| Agent reached through an SSH tunnel per server; `ssh_user` may be `root` | `agents/tunnel.rs`, `servers/bootstrap.rs` | Agents never talk to each other. Server-to-server data goes through the control plane or a private network. |
+| Agent reached through an SSH tunnel per server; `ssh_user` may be `root` | `crates/fleet/src/tunnel.rs`, `servers/bootstrap.rs` | Agents never talk to each other. Server-to-server data goes through the control plane or a private network. |
 | The earlier cloud notes the card mentions: `docs/` has none (`grep -ri cloud docs/*.md` is empty) | | The cloud section is written from the existing tenancy model, not from prior notes. |
 
 ## Options and trade-offs

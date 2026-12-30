@@ -1,6 +1,7 @@
 //! The outbound policy: who is limited, what the guard stamps, who may change it and what each
 //! server says. `cargo test -p podkit-core --lib -- quotas::egress_tests`.
 
+use crate::agents::Launch;
 use axum::http::StatusCode;
 use proto::{CronRunRequest, CronTarget, DeploySpec, Egress, EgressRules};
 use serde_json::{Value, json};
@@ -439,7 +440,7 @@ fn agent_with(
 		}),
 	);
 	tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-	(dir, crate::agents::AgentClient::at(socket))
+	(dir, crate::agents::AgentClient::local(socket))
 }
 
 #[db_test(migrator = "crate::db::MIGRATOR")]

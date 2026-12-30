@@ -9,6 +9,7 @@ use proto::{Event, GpuVendor};
 
 use super::engines::{self, EngineKind, EngineSpec, GpuNeed};
 use super::{Model, ModelStatus, NAME_CONSTRAINT, NewModel, SLUG_CONSTRAINT};
+use crate::agents::FleetError;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
@@ -639,7 +640,7 @@ pub async fn logs(
 	id: ModelId,
 	tail: u32,
 	follow: bool,
-) -> AppResult<BoxStream<'static, Result<Event, ServerError>>> {
+) -> AppResult<BoxStream<'static, Result<Event, FleetError>>> {
 	authorize(&s.db, user, team, Action::Read, Resource::Model).await?;
 	let model = scope::model(&s.db, team, project, id).await?;
 	let Some(container_id) = model.container_id.as_deref() else {
@@ -653,7 +654,7 @@ pub async fn logs(
 		"/v1/containers/{container_id}/logs?tail={}&follow={follow}",
 		tail.min(MAX_TAIL)
 	);
-	client.stream(Method::GET, &path, None::<&()>).await
+	Ok(client.stream(Method::GET, &path, None::<&()>).await?)
 }
 
 /// Every model of the team, in any project, oldest first.
@@ -668,7 +669,7 @@ pub async fn list_team(s: &AppState, user: UserId, team: TeamId) -> AppResult<Ve
 /// Where a model's log comes from.
 pub enum LogSource {
 	/// The engine container's output, live.
-	Container(BoxStream<'static, Result<Event, ServerError>>),
+	Container(BoxStream<'static, Result<Event, FleetError>>),
 	/// The start job's log: the deploy, before there is a container.
 	Job(Option<crate::ids::JobId>),
 }

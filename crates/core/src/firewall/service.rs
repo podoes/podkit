@@ -11,6 +11,7 @@ use super::{
 	settings,
 };
 use crate::agents::AgentClient;
+use crate::agents::FleetError;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
@@ -100,7 +101,7 @@ pub async fn get(
 		Ok(c) => match c.firewall(&Request::Status).await {
 			Ok(Response::Status(s)) => Helper::Ready(s),
 			Ok(Response::NotInstalled) => Helper::NotInstalled,
-			Ok(Response::Error { message }) | Err(ServerError::Validation(message)) => {
+			Ok(Response::Error { message }) | Err(FleetError::Invalid(message)) => {
 				Helper::Unreachable(message)
 			}
 			Ok(_) => {

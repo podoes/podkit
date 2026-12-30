@@ -18,6 +18,7 @@ use super::{
 	ServiceState, ServiceStatus, Stack, StackService, StackStatus, find_by_id, find_service_by_id,
 };
 use crate::agents::AgentClient;
+use crate::agents::Launch;
 use crate::error::ServerError;
 use crate::ids::{StackId, StackServiceId};
 use crate::jobs::{Job, JobFailure, JobKind, define_agent_failure, define_db_failure, failed};

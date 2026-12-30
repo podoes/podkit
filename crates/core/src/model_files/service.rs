@@ -6,6 +6,7 @@ use axum::http::Method;
 
 use super::hf::{self, Selection};
 use super::{ModelFile, ModelFileStatus, NewModelFile};
+use crate::agents::FleetError;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
@@ -296,10 +297,10 @@ pub async fn remove(
 		.send(Method::DELETE, &format!("/v1/volumes/{}", file.volume_name))
 		.await
 		.map_err(|e| match e {
-			ServerError::Conflict(_) => {
+			FleetError::Conflict(_) => {
 				ServerError::Conflict("the volume is in use; stop what uses it first".to_owned())
 			}
-			e => e,
+			e => e.into(),
 		})?;
 	model_files::delete(&s.db, file.id).await?;
 	log(

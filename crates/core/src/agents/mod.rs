@@ -1,21 +1,82 @@
 //! Reaching each server's agent: a unix socket, directly for the local server
 //! and through one cached `ssh -L` tunnel per remote server.
 
-mod client;
-pub mod tunnel;
+mod launch;
 
-pub use client::{AgentClient, AgentTerminal, IngressCall, MalformedEvent, PodgateEventsAnswer};
+pub use launch::Launch;
+pub use podkit_fleet::{
+	AgentClient, AgentTerminal, EventStream, FleetError, IngressCall, MalformedEvent,
+	PodgateEventsAnswer,
+};
+
+/// Reaching another machine's agent over ssh.
+pub mod tunnel {
+	pub use podkit_fleet::tunnel::*;
+}
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use crypto::age::SecretBox;
 use tunnel::{SshTarget, SshTunnel};
+use zeroize::Zeroizing;
 
 use crate::error::ServerError;
 use crate::ids::ServerId;
 use crate::servers::Server;
 use crate::state::AppState;
+
+impl From<FleetError> for ServerError {
+	fn from(e: FleetError) -> Self {
+		match e {
+			FleetError::Unavailable => Self::AgentUnavailable,
+			FleetError::Failed(m) => Self::AgentFailed(m),
+			FleetError::Conflict(m) => Self::Conflict(m),
+			FleetError::Invalid(m) => Self::Validation(m),
+			FleetError::TooLarge(m) => Self::PayloadTooLarge(m),
+			FleetError::Unenforced(m) => Self::QuotaExceeded(m),
+			FleetError::Internal => Self::Internal,
+		}
+	}
+}
+
+/// Why the ssh target of a server row cannot be built. Messages are safe to store in a
+/// server's `status_message`.
+#[derive(Debug, thiserror::Error)]
+pub enum TargetError {
+	#[error("server is missing ssh credentials or a pinned host key")]
+	MissingCredentials,
+	#[error("could not decrypt the server's ssh key")]
+	Decrypt,
+}
+
+/// `sealed_key` is the server's vault key, as stored (age-encrypted).
+///
+/// # Errors
+/// Fails if the server lacks an ssh user or pinned host key, or the key cannot be
+/// decrypted.
+pub fn ssh_target(
+	server: &Server,
+	sealed_key: &[u8],
+	secrets: &SecretBox,
+) -> Result<SshTarget, TargetError> {
+	let (Some(user), Some(host_key)) = (server.ssh_user.as_ref(), server.host_key.as_ref()) else {
+		return Err(TargetError::MissingCredentials);
+	};
+	let private_key = secrets.decrypt(sealed_key).map_err(|e| {
+		tracing::warn!(server_id = %server.id, error = %e, "ssh key decryption failed");
+		TargetError::Decrypt
+	})?;
+	let port = u16::try_from(server.ssh_port).map_err(|_| TargetError::MissingCredentials)?;
+	Ok(SshTarget {
+		host: server.hostname.clone(),
+		port,
+		user: user.clone(),
+		private_key: Zeroizing::new(private_key),
+		host_key: host_key.clone(),
+	})
+}
 
 /// Which agent a server row talks to. Every team has its own `local` row and they are all this
 /// host's agent; a remote row is its host's agent, whichever row reaches it.
@@ -134,7 +195,7 @@ impl AgentPool {
 		server: &Server,
 	) -> Result<AgentClient, ServerError> {
 		if server.is_local {
-			return Ok(AgentClient::new(self.local_socket.clone(), None));
+			return Ok(AgentClient::local(self.local_socket.clone()));
 		}
 		#[cfg(test)]
 		if let Some(socket) = self
@@ -143,14 +204,14 @@ impl AgentPool {
 			.unwrap_or_else(PoisonError::into_inner)
 			.get(&server.id)
 		{
-			return Ok(AgentClient::new(socket.clone(), None));
+			return Ok(AgentClient::local(socket.clone()));
 		}
 		let (Some(_), Some(agent_socket)) = (&server.host_key, &server.agent_socket_path) else {
 			return Err(ServerError::ServerNotReady);
 		};
 
 		if let Some(tunnel) = self.live_tunnel(server.id) {
-			return Ok(client_for(tunnel));
+			return Ok(tunnel.client());
 		}
 
 		let unavailable = |what: &str, e: &dyn std::fmt::Display| {
@@ -164,7 +225,7 @@ impl AgentPool {
 			.await
 			.map_err(|e| unavailable("cannot load the ssh key", &e))?
 			.ok_or_else(|| unavailable("cannot load the ssh key", &"the key is gone"))?;
-		let target = SshTarget::for_server(server, &sealed, &state.secrets)
+		let target = ssh_target(server, &sealed, &state.secrets)
 			.map_err(|e| unavailable("cannot build ssh target", &e))?;
 		let _ = crate::ssh_keys::touch(&state.db, key).await;
 		let opened = SshTunnel::open(&target, agent_socket).await.map_err(|e| {
@@ -175,11 +236,11 @@ impl AgentPool {
 		let mut tunnels = self.lock();
 		// A concurrent caller may have opened one while we were connecting.
 		if let Some(existing) = tunnels.get(&server.id).filter(|t| t.is_alive()) {
-			return Ok(client_for(Arc::clone(existing)));
+			return Ok(Arc::clone(existing).client());
 		}
 		let tunnel = Arc::new(opened);
 		tunnels.insert(server.id, Arc::clone(&tunnel));
-		Ok(client_for(tunnel))
+		Ok(tunnel.client())
 	}
 
 	/// Drops the cached tunnel, e.g. after a server is deleted or its agent
@@ -199,8 +260,4 @@ impl AgentPool {
 	fn lock(&self) -> MutexGuard<'_, HashMap<ServerId, Arc<SshTunnel>>> {
 		self.tunnels.lock().unwrap_or_else(PoisonError::into_inner)
 	}
-}
-
-fn client_for(tunnel: Arc<SshTunnel>) -> AgentClient {
-	AgentClient::new(tunnel.local_socket_path().to_path_buf(), Some(tunnel))
 }
