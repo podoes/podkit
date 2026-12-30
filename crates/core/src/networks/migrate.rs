@@ -123,20 +123,15 @@ async fn move_one(
 	for network in attach::for_resource(&state.db, home, &aliases).await? {
 		if !importable_name(&network.name) {
 			client
-				.send_json(
-					Method::POST,
-					"/v1/networks",
-					&proto::NetworkCreate {
-						name: network.name.clone(),
-						internal: network.internal,
-					},
-				)
+				.create_network(&proto::NetworkCreate {
+					name: network.name.clone(),
+					internal: network.internal,
+				})
 				.await?;
 		}
 		client
-			.send_json(
-				Method::POST,
-				&format!("/v1/networks/{}/connect", network.name),
+			.connect_network(
+				&network.name,
 				&NetworkMember {
 					container: container.to_owned(),
 					aliases: network.aliases.clone(),
@@ -146,14 +141,7 @@ async fn move_one(
 	}
 	// Only now that it is reachable on its own network.
 	client
-		.send_json(
-			Method::POST,
-			&format!("/v1/networks/{}/disconnect", proto::SYSTEM_NETWORK),
-			&NetworkMember {
-				container: container.to_owned(),
-				aliases: Vec::new(),
-			},
-		)
+		.disconnect_network(proto::SYSTEM_NETWORK, container)
 		.await?;
 	Ok(true)
 }

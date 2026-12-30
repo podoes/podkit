@@ -21,8 +21,10 @@ logs = []
 stats = []
 # Remove, archive, upload and restore volumes.
 volumes = []
+# Create and remove networks, and move containers between them.
+networks = []
 # Everything, for podkit.
-full = ["ssh", "containers", "install", "logs", "stats", "volumes", "dep:tokio-tungstenite", "dep:podkit-firewall"]
+full = ["ssh", "containers", "install", "logs", "stats", "volumes", "networks", "dep:tokio-tungstenite", "dep:podkit-firewall"]
 # Shorter waits for tests. Never enabled by a build.
 testing = []
 

@@ -5,7 +5,6 @@
 //! `read` to look, `update` to create, rename, import, delete and migrate.
 //! Attaching a resource needs `update` on the resource itself.
 
-use axum::http::Method;
 use proto::{NetworkCreate, NetworkInfo};
 
 use super::{
@@ -186,14 +185,10 @@ pub async fn create(
 	let made = async {
 		let agent = client(state, &server).await?;
 		let info = agent
-			.json::<NetworkInfo>(
-				Method::POST,
-				"/v1/networks",
-				Some(&NetworkCreate {
-					name: podman_name.clone(),
-					internal,
-				}),
-			)
+			.create_network(&NetworkCreate {
+				name: podman_name.clone(),
+				internal,
+			})
 			.await?;
 		Ok::<_, ServerError>(info)
 	}
@@ -279,10 +274,7 @@ pub async fn delete(state: &AppState, user: UserId, team: TeamId, id: NetworkId)
 		let server = scope::server(&state.db, team, current.server_id).await?;
 		client(state, &server)
 			.await?
-			.send(
-				Method::DELETE,
-				&format!("/v1/networks/{}", current.podman_name),
-			)
+			.remove_network(&current.podman_name)
 			.await?;
 	}
 	sqlx::query("DELETE FROM networks WHERE id = $1")
@@ -318,10 +310,7 @@ pub async fn scan(
 			.bind(server.id)
 			.fetch_all(&state.db)
 			.await?;
-	let all: Vec<NetworkInfo> = client(state, &server)
-		.await?
-		.json(Method::GET, "/v1/networks", None::<&()>)
-		.await?;
+	let all = client(state, &server).await?.list_networks().await?;
 	Ok(all
 		.into_iter()
 		.filter(|n| importable_name(&n.name) && !known.contains(&n.name))
@@ -347,13 +336,9 @@ pub async fn import(
 				.to_owned(),
 		));
 	}
-	let info: NetworkInfo = client(state, &server)
+	let info = client(state, &server)
 		.await?
-		.json(
-			Method::GET,
-			&format!("/v1/networks/{podman_name}"),
-			None::<&()>,
-		)
+		.network(podman_name)
 		.await
 		.map_err(|e| match e {
 			FleetError::Invalid(_) => ServerError::Validation(format!(

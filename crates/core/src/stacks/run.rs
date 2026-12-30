@@ -580,7 +580,7 @@ impl Ctx<'_> {
 		}
 		log.push(Stream::System, "removing stack network").await;
 		self.client
-			.send(Method::DELETE, &format!("/v1/networks/{network}"))
+			.remove_network(&network)
 			.await
 			.map_err(agent_failure)?;
 		for volume in &volumes {
