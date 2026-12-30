@@ -20,6 +20,16 @@
 			"matchManagers": ["custom.regex"],
 			"groupName": "images podkit installs",
 			"automerge": false
+		},
+		{
+			"description": "vstd only builds with the Verus release it belongs to: scripts/verus.sh pins both",
+			"matchPackageNames": ["vstd"],
+			"enabled": false
+		},
+		{
+			"description": "Spikes are finished experiments, their results are in docs/spikes",
+			"matchFileNames": ["spikes/**"],
+			"enabled": false
 		}
 	],
 	"customManagers": [
