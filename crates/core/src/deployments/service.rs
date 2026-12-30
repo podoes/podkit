@@ -7,6 +7,7 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 
 use super::{Deployment, DeploymentStatus};
+use crate::agents::FleetError;
 use crate::applications::Application;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
@@ -536,7 +537,7 @@ pub async fn runtime_log(
 	app: ApplicationId,
 	tail: u32,
 	follow: bool,
-) -> AppResult<BoxStream<'static, Result<proto::Event, ServerError>>> {
+) -> AppResult<BoxStream<'static, Result<proto::Event, FleetError>>> {
 	let app = application(
 		&s.db,
 		user,
@@ -565,5 +566,5 @@ pub async fn runtime_log(
 		"/v1/containers/{container_id}/logs?tail={}&follow={follow}",
 		tail.min(MAX_TAIL)
 	);
-	client.stream(Method::GET, &path, None::<&()>).await
+	Ok(client.stream(Method::GET, &path, None::<&()>).await?)
 }

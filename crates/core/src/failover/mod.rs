@@ -601,7 +601,8 @@ async fn remove_one(state: &AppState, app: ApplicationId, from: ServerId) -> boo
 		let client = state.agents.client(state, &server).await?;
 		client
 			.send(Method::DELETE, &format!("/v1/services/app-{app}"))
-			.await
+			.await?;
+		Ok::<_, crate::error::ServerError>(())
 	}
 	.await;
 	match removed {

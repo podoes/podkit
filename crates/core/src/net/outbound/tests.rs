@@ -437,7 +437,7 @@ fn outbound_no_file_but_the_operators_own_endpoints_uses_the_plain_http_client()
 	];
 	// Every layer of the control plane: this crate, and the web UI and `main.rs` above it.
 	let mut files = Vec::new();
-	for root in ["src", "../ui/src", "../../server/src"] {
+	for root in ["src", "../ui/src", "../fleet/src", "../../server/src"] {
 		sources(
 			&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(root),
 			&mut files,

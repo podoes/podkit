@@ -8,6 +8,7 @@ use super::{
 	AppVolume, LABEL_CONSTRAINT, MAX_CONTENT, MOUNT_PATH_CONSTRAINT, MOUNTED_CONSTRAINT, Mounter,
 	NewVolume, Volume, VolumeKind,
 };
+use crate::agents::FleetError;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::db::is_unique_violation;
@@ -768,8 +769,8 @@ async fn remove_data(s: &AppState, team: TeamId, volume: &Volume) -> AppResult<(
 		.send(Method::DELETE, &format!("/v1/volumes/{}", volume.name))
 		.await
 		.map_err(|e| match e {
-			ServerError::Conflict(_) => conflict("volume is in use; stop the application first"),
-			e => e,
+			FleetError::Conflict(_) => conflict("volume is in use; stop the application first"),
+			e => e.into(),
 		})
 }
 

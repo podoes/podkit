@@ -3768,8 +3768,6 @@ dependencies = [
  "getrandom 0.4.4",
  "hmac",
  "http-body-util",
- "hyper",
- "hyper-util",
  "image",
  "jiff 1.1.1",
  "jsonschema",
@@ -3779,6 +3777,7 @@ dependencies = [
  "podkit-billing",
  "podkit-cloud",
  "podkit-firewall",
+ "podkit-fleet",
  "proto",
  "qrcode",
  "regex",
@@ -3845,6 +3844,29 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "podkit-fleet"
+version = "0.3.3"
+dependencies = [
+ "axum",
+ "base64 0.23.1",
+ "bytes",
+ "futures-util",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "podkit-firewall",
+ "proto",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.27",
+ "tokio",
+ "tokio-tungstenite 0.30.0",
+ "tracing",
+ "zeroize",
 ]
 
 [[package]]

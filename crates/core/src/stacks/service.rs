@@ -15,6 +15,7 @@ use super::{
 	DOMAIN_INDEX, NAME_CONSTRAINT, NewStack, SLUG_CONSTRAINT, ServiceState, ServiceStatus, Stack,
 	StackService, StackStatus,
 };
+use crate::agents::FleetError;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::change::Change;
@@ -1124,7 +1125,7 @@ pub async fn service_logs(
 	service: &str,
 	tail: u32,
 	follow: bool,
-) -> AppResult<BoxStream<'static, Result<proto::Event, ServerError>>> {
+) -> AppResult<BoxStream<'static, Result<proto::Event, FleetError>>> {
 	let stack = find(&s.db, user, team, project, id).await?;
 	let svc = service_row(&s.db, &stack, service).await?;
 	let Some(container_id) = svc.container_id.as_deref() else {
@@ -1138,7 +1139,7 @@ pub async fn service_logs(
 		"/v1/containers/{container_id}/logs?tail={}&follow={follow}",
 		tail.min(MAX_TAIL)
 	);
-	client.stream(Method::GET, &path, None::<&()>).await
+	Ok(client.stream(Method::GET, &path, None::<&()>).await?)
 }
 
 /// The state a freshly deployed service row gets.

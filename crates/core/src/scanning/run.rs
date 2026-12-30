@@ -16,9 +16,9 @@ use crate::state::AppState;
 define_db_failure!(db_failure, "scan job database error");
 
 /// What the person who deployed the image reads when a scan fails.
-fn agent_failure(e: &ServerError) -> JobFailure {
-	failed(match e {
-		ServerError::Validation(message) | ServerError::Conflict(message) => message.clone(),
+fn agent_failure(e: impl Into<ServerError>) -> JobFailure {
+	failed(match e.into() {
+		ServerError::Validation(message) | ServerError::Conflict(message) => message,
 		other => other.to_string(),
 	})
 }
@@ -88,16 +88,16 @@ async fn scan(
 		.map_err(|e| db_failure(&e))?;
 	let server = scope::resource_server(&state.db, scan.team_id, scan.server_id)
 		.await
-		.map_err(|e| agent_failure(&e))?;
+		.map_err(agent_failure)?;
 	let client = state
 		.agents
 		.client(state, &server)
 		.await
-		.map_err(|e| agent_failure(&e))?;
+		.map_err(agent_failure)?;
 
 	let digest = tokio::select! {
 		() = cancel.cancelled() => return Err(JobFailure::Cancelled),
-		resolved = client.scan_resolve(&scan.image_ref) => resolved.map_err(|e| agent_failure(&e))?,
+		resolved = client.scan_resolve(&scan.image_ref) => resolved.map_err(agent_failure)?,
 	};
 	store::set_digest(&state.db, id, &digest)
 		.await
@@ -138,7 +138,7 @@ async fn scan(
 	};
 	let result = tokio::select! {
 		() = cancel.cancelled() => return Err(JobFailure::Cancelled),
-		result = client.scan(&request) => result.map_err(|e| agent_failure(&e))?,
+		result = client.scan(&request) => result.map_err(agent_failure)?,
 	};
 	let sbom = result.sbom.as_deref().map(|s| (compress(s), s.len()));
 	let (packed, size) = match sbom {
@@ -191,12 +191,12 @@ async fn rescan(
 	}
 	let server = scope::server(&state.db, settings.team_id, server_id)
 		.await
-		.map_err(|e| agent_failure(&e))?;
+		.map_err(agent_failure)?;
 	let client = state
 		.agents
 		.client(state, &server)
 		.await
-		.map_err(|e| agent_failure(&e))?;
+		.map_err(agent_failure)?;
 
 	let (mut done, mut errors) = (0_usize, 0_usize);
 	for id in scans {

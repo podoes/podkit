@@ -12,6 +12,7 @@ use sqlx::PgPool;
 use tokio::sync::Notify;
 
 use super::service::{ProxySwitch, set_ingress_proxy};
+use crate::agents::FleetError;
 use crate::agents::{AgentPool, Claim};
 use crate::error::ServerError;
 use crate::ids::{ServerId, TeamId, UserId};
@@ -421,7 +422,7 @@ fn only_an_answered_health_check_without_the_feature_earns_the_attached_switch_w
 		proto::FEATURE_DETACHED_PROXY_SWITCH
 	]))));
 	assert!(
-		!super::service::attached_switch(&Err(ServerError::AgentUnavailable)),
+		!super::service::attached_switch(&Err(FleetError::Unavailable)),
 		"an agent that did not answer says nothing about its features"
 	);
 }

@@ -23,6 +23,7 @@ use axum::http::Method;
 use futures_util::StreamExt;
 use proto::{IngressConnections, NetworkInfo};
 
+use crate::agents::FleetError;
 use crate::agents::{AgentClient, AgentKey, Claim};
 use crate::error::ServerError;
 use crate::ids::{EnvironmentId, ServerId};
@@ -197,11 +198,11 @@ pub async fn pass(state: &AppState, server: &Server, quiet: Quiet) -> bool {
 			.send(Method::DELETE, &format!("/v1/networks/{}", network.name))
 			.await
 		{
-			Ok(()) | Err(ServerError::Validation(_)) => {
+			Ok(()) | Err(FleetError::Invalid(_)) => {
 				failures = 0;
 				tracing::info!("removed network {} on server {}", network.name, server.id);
 			}
-			Err(ServerError::Conflict(message)) => {
+			Err(FleetError::Conflict(message)) => {
 				failures = 0;
 				tracing::warn!(
 					server = %server.id,

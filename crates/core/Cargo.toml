@@ -17,7 +17,7 @@ config_file = []
 cloud = ["dep:podkit-cloud"]
 # The helpers of `tests` (a test `AppState`, the router over it, SQL fixtures) for the tests
 # of the layers above; nothing but a test build turns it on.
-testing = ["outbound/test-util", "crypto/weak-hashing", "dep:agent"]
+testing = ["outbound/test-util", "crypto/weak-hashing", "dep:agent", "podkit-fleet/testing"]
 # The derives that describe the API (`src/openapi`). Tests and the generator only: the server
 # serves the committed file.
 openapi = ["testing", "dep:schemars", "proto/openapi"]
@@ -48,11 +48,10 @@ proto.workspace = true
 verified.workspace = true
 outbound.workspace = true
 podkit-billing = { path = "../billing" }
+podkit-fleet = { path = "../fleet", features = ["full"] }
 podkit-cloud = { path = "../cloud", optional = true }
 # Only with `testing`: the stand-in agent of the log search tests has the real log store.
 agent = { path = "../../agent", optional = true }
-hyper.workspace = true
-hyper-util.workspace = true
 http-body-util.workspace = true
 tokio-util = { workspace = true, features = ["io", "io-util"] }
 age.workspace = true
@@ -93,6 +92,7 @@ flate2.workspace = true
 workspace = true
 
 [dev-dependencies]
+podkit-fleet = { path = "../fleet", features = ["testing"] }
 crypto = { workspace = true, features = ["weak-hashing"] }
 outbound = { workspace = true, features = ["test-util"] }
 # Live model-download test runs the real agent in process.

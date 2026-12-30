@@ -13,6 +13,7 @@ use tracing::warn;
 
 use super::{Phase, RETENTION_DAYS, Upgrade, preflight};
 use crate::agents::AgentClient;
+use crate::agents::FleetError;
 use crate::backups::{self, drills};
 use crate::databases::run::{data_volume, provision, wal_volume};
 use crate::databases::{self, Database, engines};
@@ -24,7 +25,8 @@ use crate::state::AppState;
 
 define_db_failure!(db_failure, "upgrade job database error");
 
-fn agent_failure(e: &ServerError) -> JobFailure {
+fn agent_failure(e: impl Into<ServerError>) -> JobFailure {
+	let e = e.into();
 	warn!("agent request failed: {e}");
 	failed("server agent unavailable")
 }
@@ -52,7 +54,7 @@ async fn clear(client: &AgentClient, database: &Database) -> Result<(), JobFailu
 			&format!("/v1/database-upgrades/{}", database.id),
 		)
 		.await
-		.map_err(|e| agent_failure(&e))
+		.map_err(agent_failure)
 }
 
 async fn set_phase(state: &AppState, upgrade: i64, phase: Phase) -> Result<(), JobFailure> {
@@ -135,7 +137,7 @@ async fn follow_server(
 	let new = data_volume(database.id, upgrade.id);
 	let served = super::volumes(client, database.id, &new)
 		.await
-		.map_err(|e| agent_failure(&e))?
+		.map_err(agent_failure)?
 		.served;
 	if !served.contains(&new) {
 		return Ok(false);
@@ -337,7 +339,7 @@ async fn copy(
 			.await;
 		databases::pooler::remove_containers(client, database.id)
 			.await
-			.map_err(|e| agent_failure(&e))?;
+			.map_err(agent_failure)?;
 		sqlx::query("UPDATE database_poolers SET container_id = NULL WHERE database_id = $1")
 			.bind(database.id)
 			.execute(&state.db)
@@ -597,11 +599,11 @@ async fn finish_rollback(
 			.await;
 		databases::pooler::remove_containers(client, database.id)
 			.await
-			.map_err(|e| agent_failure(&e))?;
+			.map_err(agent_failure)?;
 		client
 			.send(Method::DELETE, &format!("/v1/services/db-{}", database.id))
 			.await
-			.map_err(|e| agent_failure(&e))?;
+			.map_err(agent_failure)?;
 		sqlx::query(
 			"UPDATE databases SET version = $3, generation = $4, pitr_archived_until = $5,
 				pitr_enabled_at = CASE WHEN pitr_enabled THEN NOW() END, container_id = NULL,
@@ -683,15 +685,15 @@ async fn delete_expired(
 			.await
 		{
 			Ok(()) => false,
-			Err(ServerError::Conflict(m)) if m == proto::VOLUME_KEPT => true,
-			Err(e) => return Err(agent_failure(&e)),
+			Err(FleetError::Conflict(m)) if m == proto::VOLUME_KEPT => true,
+			Err(e) => return Err(agent_failure(e)),
 		};
 		if !kept {
 			let wal = wal_volume(database.id, generation);
 			client
 				.send(Method::DELETE, &format!("/v1/volumes/{wal}"))
 				.await
-				.map_err(|e| agent_failure(&e))?;
+				.map_err(agent_failure)?;
 		}
 		sqlx::query(
 			"UPDATE database_upgrades SET kept_until = NULL, error = COALESCE($2, error)

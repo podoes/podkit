@@ -17,6 +17,7 @@ use tracing::warn;
 use super::engines::{self, Format, LaunchInput, MODELS_MOUNT};
 use super::{Model, ModelStatus};
 use crate::agents::AgentClient;
+use crate::agents::Launch;
 use crate::error::ServerError;
 use crate::ids::ModelId;
 use crate::jobs::{

@@ -32,7 +32,7 @@
 //! this module alone and replaces whatever the request carried.
 //!
 //! The agent client refuses these requests unless they carry an [`Admitted`], which only this
-//! module makes: see [`crate::agents::AgentClient::deploy`], `cron_run` and `build`. A test
+//! module makes: see [`crate::agents::Launch::deploy`], `cron_run` and `build`. A test
 //! scans the source for the request paths so a new caller cannot skip it.
 
 use std::borrow::Cow;

@@ -338,7 +338,7 @@ pub async fn run(
 		.await
 		.map_err(|e| db_failed(&e))?
 		.ok_or_else(|| failed("the server's ssh key no longer exists"))?;
-	let target = SshTarget::for_server(&server, &sealed, &state.secrets)
+	let target = crate::agents::ssh_target(&server, &sealed, &state.secrets)
 		.map_err(|e| failed(e.to_string()))?;
 	let _ = crate::ssh_keys::touch(&state.db, key).await;
 
@@ -462,7 +462,7 @@ async fn await_agent(
 		}
 		let health = async {
 			let client = state.agents.client(state, server).await?;
-			client.health().await
+			Ok::<_, crate::error::ServerError>(client.health().await?)
 		};
 		match cancellable(cancel, health).await? {
 			Ok(health) => return Ok(health.version),

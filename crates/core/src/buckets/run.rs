@@ -12,6 +12,7 @@ use tracing::warn;
 
 use super::{Bucket, BucketStatus};
 use crate::agents::AgentClient;
+use crate::agents::Launch;
 use crate::error::{AppResult, ServerError};
 use crate::ids::BucketId;
 use crate::jobs::{self, Job, JobFailure, JobKind, LockKey, define_db_failure, failed};
@@ -25,8 +26,8 @@ const SETUP_TIMEOUT: Duration = Duration::from_secs(120);
 define_db_failure!(db_failure, "bucket job database error");
 
 /// Keeps the messages a bucket's owner may see and hides the rest.
-fn agent_failure(e: ServerError) -> JobFailure {
-	match e {
+fn agent_failure(e: impl Into<ServerError>) -> JobFailure {
+	match e.into() {
 		ServerError::Conflict(m) | ServerError::Validation(m) => failed(m),
 		ServerError::ServerNotReady => failed(ServerError::ServerNotReady.to_string()),
 		e => {

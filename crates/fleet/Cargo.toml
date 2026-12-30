@@ -1,0 +1,45 @@
+[package]
+name = "podkit-fleet"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Talks to a podkit-agent: connect, run containers, follow what they do. No database, no accounts."
+
+[features]
+default = []
+# Reach an agent on another machine through the system's ssh and ssh-keyscan.
+ssh = ["dep:tempfile", "dep:zeroize", "dep:base64"]
+# Start containers, builds and one-off commands.
+containers = []
+# Everything, for podkit.
+full = ["ssh", "containers", "dep:tokio-tungstenite", "dep:podkit-firewall"]
+# Shorter waits for tests. Never enabled by a build.
+testing = []
+
+[dependencies]
+proto.workspace = true
+tokio.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+http-body-util.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tokio-tungstenite = { workspace = true, optional = true }
+tempfile = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
+base64 = { workspace = true, optional = true }
+podkit-firewall = { path = "../firewall", optional = true }
+
+[dev-dependencies]
+axum.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

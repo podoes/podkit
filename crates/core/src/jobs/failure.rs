@@ -37,8 +37,8 @@ macro_rules! define_db_failure {
 /// and hides the rest. A macro for the same reason as `define_db_failure`.
 macro_rules! define_agent_failure {
 	() => {
-		fn agent_failure(e: $crate::error::ServerError) -> $crate::jobs::JobFailure {
-			match e {
+		fn agent_failure(e: impl Into<$crate::error::ServerError>) -> $crate::jobs::JobFailure {
+			match e.into() {
 				$crate::error::ServerError::Conflict(m)
 				| $crate::error::ServerError::Validation(m) => $crate::jobs::failed(m),
 				e => {

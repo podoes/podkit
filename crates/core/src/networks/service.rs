@@ -13,6 +13,7 @@ use super::{
 	member_count, members, memberships, remove_member, slugify, upsert_member, valid_alias,
 };
 use crate::agents::AgentClient;
+use crate::agents::FleetError;
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::db;
@@ -184,7 +185,7 @@ pub async fn create(
 
 	let made = async {
 		let agent = client(state, &server).await?;
-		agent
+		let info = agent
 			.json::<NetworkInfo>(
 				Method::POST,
 				"/v1/networks",
@@ -193,7 +194,8 @@ pub async fn create(
 					internal,
 				}),
 			)
-			.await
+			.await?;
+		Ok::<_, ServerError>(info)
 	}
 	.await;
 	if let Err(e) = made {
@@ -354,10 +356,10 @@ pub async fn import(
 		)
 		.await
 		.map_err(|e| match e {
-			ServerError::Validation(_) => ServerError::Validation(format!(
+			FleetError::Invalid(_) => ServerError::Validation(format!(
 				"There is no network named \"{podman_name}\" on this server."
 			)),
-			other => other,
+			other => other.into(),
 		})?;
 	let (name, slug) = validate_name(name.filter(|n| !n.trim().is_empty()).unwrap_or(&info.name))?;
 	let imported: Network = sqlx::query_as(

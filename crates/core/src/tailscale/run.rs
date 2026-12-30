@@ -13,6 +13,7 @@ use tracing::warn;
 use super::ExposureStatus;
 use super::spec::{self, Node, Sidecar};
 use crate::agents::AgentClient;
+use crate::agents::Launch;
 use crate::applications::{self, Application};
 use crate::audit::{self, Diff, Target};
 use crate::error::ServerError;
@@ -214,7 +215,7 @@ async fn exec(
 	container: &str,
 	cmd: Vec<String>,
 ) -> Result<ExecResult, ServerError> {
-	client
+	Ok(client
 		.json(
 			Method::POST,
 			&format!("/v1/containers/{container}/exec"),
@@ -223,7 +224,7 @@ async fn exec(
 				timeout_s: Some(15),
 			}),
 		)
-		.await
+		.await?)
 }
 
 /// Looks at the node until it is on the tailnet, then records its name. A node that still asks

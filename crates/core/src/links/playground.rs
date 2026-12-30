@@ -14,6 +14,7 @@ use proto::{Event, GatewayChatRequest};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::agents::FleetError;
 use crate::auth::permission::{Action, Resource, authorize};
 use crate::error::{AppResult, ServerError};
 use crate::ids::{ModelId, ProjectId, TeamId, UserId};
@@ -154,7 +155,7 @@ pub async fn chat(
 }
 
 fn translate(
-	events: BoxStream<'static, Result<Event, ServerError>>,
+	events: BoxStream<'static, Result<Event, FleetError>>,
 ) -> BoxStream<'static, ChatEvent> {
 	events
 		.flat_map(|item| {

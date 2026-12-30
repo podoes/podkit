@@ -447,6 +447,26 @@ pub type AppResult<T> = Result<T, ServerError>;
 #[cfg(test)]
 mod tests {
 	use super::*;
+	use crate::agents::FleetError;
+
+	#[test]
+	fn an_agent_error_reads_the_same_and_keeps_its_status() {
+		let m = || "why".to_owned();
+		for (fleet, status) in [
+			(FleetError::Unavailable, 502),
+			(FleetError::Failed(m()), 502),
+			(FleetError::Conflict(m()), 409),
+			(FleetError::Invalid(m()), 400),
+			(FleetError::TooLarge(m()), 413),
+			(FleetError::Unenforced(m()), 402),
+			(FleetError::Internal, 500),
+		] {
+			let said = fleet.to_string();
+			let server = ServerError::from(fleet);
+			assert_eq!(server.to_string(), said);
+			assert_eq!(server.status().as_u16(), status, "{said}");
+		}
+	}
 
 	/// The same constraint answers a 404 when an insert points at a parent that is gone and a 409
 	/// when a delete is refused because rows still point at the parent. Before, the refused

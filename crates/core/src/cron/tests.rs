@@ -25,7 +25,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::run::{self, Outcome};
 use super::{RunStatus, Trigger, scheduler, service, store};
-use crate::error::ServerError;
+use crate::agents::FleetError;
 use crate::ids::{CronRunId, CronTaskId, JobId, TeamId, UserId};
 use crate::state::AppState;
 use crate::tests::{call, count, state, user_id, user_with_team};
@@ -966,7 +966,7 @@ async fn cron_old_runs_and_their_logs_are_purged(db: PgPool) {
 struct Watch(Arc<AtomicBool>);
 
 impl futures_util::Stream for Watch {
-	type Item = Result<Event, ServerError>;
+	type Item = Result<Event, FleetError>;
 
 	fn poll_next(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Option<Self::Item>> {
 		Poll::Pending
@@ -979,7 +979,7 @@ impl Drop for Watch {
 	}
 }
 
-fn lines(items: Vec<Result<Event, ServerError>>) -> BoxStream<'static, Result<Event, ServerError>> {
+fn lines(items: Vec<Result<Event, FleetError>>) -> BoxStream<'static, Result<Event, FleetError>> {
 	stream::iter(items).boxed()
 }
 
@@ -1041,7 +1041,7 @@ async fn cron_cancel_stops_the_run_too(db: PgPool) {
 async fn cron_the_outcome_follows_the_agents_last_word(db: PgPool) {
 	let state = state(db);
 	let mut log = state.logs.open(JobId(3)).await.unwrap();
-	let go = |events: Vec<Result<Event, ServerError>>| lines(events);
+	let go = |events: Vec<Result<Event, FleetError>>| lines(events);
 	let outcome = run::drive(
 		go(vec![
 			Ok(out("a")),
@@ -1089,7 +1089,7 @@ async fn cron_a_log_is_cut_at_one_mebibyte(db: PgPool) {
 	let state = state(db);
 	let mut log = state.logs.open(JobId(4)).await.unwrap();
 	let line = "x".repeat(4000);
-	let mut events: Vec<Result<Event, ServerError>> = (0..400).map(|_| Ok(out(&line))).collect();
+	let mut events: Vec<Result<Event, FleetError>> = (0..400).map(|_| Ok(out(&line))).collect();
 	events.push(Ok(Event::Exited { code: 0 }));
 	let outcome = run::drive(
 		lines(events),

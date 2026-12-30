@@ -326,7 +326,7 @@ async fn rotate_server<R: SshRunner>(
 	};
 
 	// The target is the old key's: that is the connection the new line travels over.
-	let Ok(old_target) = SshTarget::for_server(server, plan.old_sealed, &s.secrets) else {
+	let Ok(old_target) = crate::agents::ssh_target(server, plan.old_sealed, &s.secrets) else {
 		return failed("The server has no pinned host key yet. Bootstrap it first.".to_owned());
 	};
 	let new_target =

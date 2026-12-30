@@ -4,6 +4,7 @@
 use sqlx::PgPool;
 
 use super::Server;
+use crate::agents::FleetError;
 use crate::agents::{AgentClient, Claim};
 use crate::audit::{self, Diff, Target};
 use crate::auth::permission::{Action, Resource, authorize};
@@ -320,7 +321,7 @@ async fn switch(
 
 /// Whether `health` is from an agent that stops a proxy switch when its caller goes away. A
 /// health call that failed says nothing about the agent's features.
-pub(super) fn attached_switch(health: &AppResult<proto::Health>) -> bool {
+pub(super) fn attached_switch(health: &Result<proto::Health, FleetError>) -> bool {
 	health.as_ref().is_ok_and(|h| {
 		!h.features
 			.iter()

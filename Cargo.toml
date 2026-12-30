@@ -9,6 +9,7 @@ members = [
 	"crates/core",
 	"crates/crypto",
 	"crates/firewall",
+	"crates/fleet",
 	"crates/outbound",
 	"crates/proto",
 	"crates/verified",

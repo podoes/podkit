@@ -24,6 +24,7 @@ use tracing::warn;
 use zeroize::Zeroizing;
 
 use crate::agents::AgentClient;
+use crate::agents::FleetError;
 use crate::databases::{self, Database};
 use crate::error::ServerError;
 use crate::ids::{BackupId, BackupTargetId, DatabaseId, ProjectId, ServerId, TeamId, UserId};
@@ -547,11 +548,11 @@ pub(crate) async fn call(
 	cancel: &CancellationToken,
 	log: &mut JobLog,
 ) -> Result<Event, JobFailure> {
-	let mut events: BoxStream<'static, Result<Event, ServerError>> = client
+	let mut events: BoxStream<'static, Result<Event, FleetError>> = client
 		.stream(Method::POST, path, Some(body))
 		.await
 		.map_err(|e| match e {
-			ServerError::Validation(message) | ServerError::Conflict(message) => failed(message),
+			FleetError::Invalid(message) | FleetError::Conflict(message) => failed(message),
 			e => {
 				warn!(path, "failed to start agent stream: {e}");
 				failed("server agent unavailable")
@@ -849,7 +850,7 @@ mod tests {
 		let hub = crate::logs::LogHub::new(dir.path().to_owned());
 		let mut log = hub.open(crate::ids::JobId(1)).await.unwrap();
 		let ended = call(
-			&AgentClient::at(socket),
+			&AgentClient::local(socket),
 			"/v1/pitr/relax",
 			&(),
 			&CancellationToken::new(),

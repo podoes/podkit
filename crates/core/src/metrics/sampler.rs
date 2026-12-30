@@ -156,7 +156,7 @@ async fn database_stats(
 	if rows.is_empty() {
 		return Ok(Vec::new());
 	}
-	agent
+	Ok(agent
 		.db_stats(
 			rows.into_iter()
 				.map(|(id, engine, container)| proto::DbStatsTarget {
@@ -166,7 +166,7 @@ async fn database_stats(
 				})
 				.collect(),
 		)
-		.await
+		.await?)
 }
 
 /// `(model id, requests, tokens)` served so far by each model of `server`, from the usage the
