@@ -18,9 +18,8 @@ use anyhow::{Context, Result, bail, ensure};
 use futures_util::{SinkExt, StreamExt};
 use podkit_fleet::install::{self, Host};
 use podkit_fleet::proto::{
-	ContainerOptions, ContainerState, DeploySpec, EXEC_STDOUT, Event, Ingress, Protocol, Proxy,
-	PublishedPort, Source, Strategy, TerminalControl, TerminalNotice, VolumeDumpRequest,
-	VolumeMount, VolumeSource,
+	ContainerState, DeploySpec, EXEC_STDOUT, Event, Protocol, PublishedPort, Source, Strategy,
+	TerminalControl, TerminalNotice, VolumeDumpRequest, VolumeMount, VolumeSource,
 };
 use podkit_fleet::tungstenite::Message;
 use podkit_fleet::tunnel::{self, SshTarget, SshTunnel, TunnelError};
@@ -37,15 +36,20 @@ const PATIENCE: Duration = Duration::from_secs(60);
 
 const GAME: &str = "
 import signal, socket, sys
+
+# One write for each line: the agent sends what one write printed as a line of its own.
+def log(line):
+    sys.stdout.write(line + '\\n')
+
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 with open('/data/world', 'a') as world:
     world.write('a castle\\n')
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 s.bind(('', 27015))
-print('ready for players')
+log('ready for players')
 while True:
     message, player = s.recvfrom(1500)
-    print('a player says', message.decode())
+    log('a player says ' + message.decode())
     s.sendto(b'welcome', player)
 ";
 
@@ -86,8 +90,7 @@ async fn install_agent(target: &SshTarget, agents: &Path) -> Result<AgentClient>
 	};
 	install::install_unit(target, &host, &podman).await?;
 	let socket = host.agent_socket();
-	install::await_agent(|| connect(target, &socket)).await?;
-	Ok(connect(target, &socket).await?)
+	Ok(install::await_agent(|| connect(target, &socket)).await?)
 }
 
 async fn connect(target: &SshTarget, socket: &str) -> Result<AgentClient, TunnelError> {
@@ -100,18 +103,26 @@ async fn play(agent: &AgentClient, target: &SshTarget, backup: &Path) -> Result<
 	};
 	println!("the game server runs as {container_id}");
 
-	let mut log = agent.container_logs(&container_id, 100, true).await?;
-	greet(&target.host).await?;
-	timeout(PATIENCE, async {
-		while let Some(event) = log.next().await {
-			if let Event::Log { line, .. } = event? {
-				println!("game: {line}");
-				if line.contains("a player says hello") {
-					return Ok(());
+	let player_in_log = async {
+		loop {
+			let mut log = agent.container_logs(&container_id, 100, true).await?;
+			while let Some(event) = log.next().await {
+				if let Event::Log { line, .. } = event? {
+					println!("game: {line}");
+					if line.contains("a player says hello") {
+						return anyhow::Ok(());
+					}
 				}
 			}
+			// It can end while the container runs, and always does when the container restarts.
+			sleep(Duration::from_secs(1)).await;
 		}
-		bail!("the log ended")
+	};
+	timeout(PATIENCE, async {
+		tokio::select! {
+			seen = player_in_log => seen,
+			failed = greet(&target.host) => failed,
+		}
 	})
 	.await
 	.context("the log never showed the player")??;
@@ -142,16 +153,12 @@ async fn play(agent: &AgentClient, target: &SshTarget, backup: &Path) -> Result<
 }
 
 fn game() -> DeploySpec {
+	let image = Source::Image {
+		reference: "docker.io/library/python:3.13-alpine".to_owned(),
+		pull: true,
+		auth: None,
+	};
 	DeploySpec {
-		service: SERVICE.to_owned(),
-		// A new number for each deploy; it ends the container's name.
-		instance_id: 1,
-		source: Source::Image {
-			reference: "docker.io/library/python:3.13-alpine".to_owned(),
-			pull: true,
-			auth: None,
-		},
-		env: Vec::new(),
 		command: Some(["python", "-u", "-c", GAME].map(str::to_owned).to_vec()),
 		volumes: vec![VolumeMount {
 			name: VOLUME.to_owned(),
@@ -167,37 +174,9 @@ fn game() -> DeploySpec {
 		}],
 		memory_bytes: Some(MEMORY),
 		cpu_cores: Some(1.0),
-		// The old container has to let go of the volume and the port first.
-		strategy: Strategy::Recreate,
-		// Without a domain the agent starts no proxy, and these ports stay free.
-		routing: None,
-		container_port: None,
-		ingress: Ingress {
-			http_port: 80,
-			https_port: 443,
-			acme_email: None,
-			proxy: Proxy::default(),
-			acme_directory: None,
-			acme_ca_file: None,
-			dns: Vec::new(),
-			private: None,
-		},
-		network_aliases: Vec::new(),
-		gpus: None,
-		entrypoint: None,
-		shm_bytes: None,
-		stop_timeout_s: None,
-		networks: Vec::new(),
-		options: ContainerOptions::default(),
-		attach: Vec::new(),
-		health: None,
-		replicas: None,
-		auto_update: false,
-		sleep: None,
-		canary: None,
-		egress: None,
-		predeploy: None,
-		ready: None,
+		// The number is new for each deploy; it ends the container's name. `Recreate`, because the
+		// old container has to let go of the volume and the port first.
+		..DeploySpec::new(SERVICE, 1, image, Strategy::Recreate)
 	}
 }
 
@@ -214,22 +193,25 @@ async fn finish(mut events: EventStream) -> Result<Event> {
 	bail!("lost the connection to the agent")
 }
 
-/// Says hello as a player would. UDP may lose a message, so it is said again.
+/// Says hello as a player would, once a second for as long as it is polled. UDP may lose a message,
+/// and a log that was just opened may hold a new line back until the next one is written.
 async fn greet(host: &str) -> Result<()> {
 	let socket = UdpSocket::bind("0.0.0.0:0").await?;
 	socket.connect((host, PORT)).await?;
 	let mut answer = [0; 64];
-	for _ in 0..30 {
+	let mut joined = false;
+	loop {
 		// An error here is "nobody listens yet", reported for the message before.
 		let _ = socket.send(b"hello").await;
 		if let Ok(Ok(n)) = timeout(Duration::from_secs(1), socket.recv(&mut answer)).await {
 			ensure!(&answer[..n] == b"welcome", "an unexpected answer");
-			println!("a player joined over UDP");
-			return Ok(());
+			if !joined {
+				println!("a player joined over UDP");
+				joined = true;
+			}
 		}
 		sleep(Duration::from_secs(1)).await;
 	}
-	bail!("the game does not answer on UDP port {PORT}")
 }
 
 /// Runs a command in the container and returns what it prints.

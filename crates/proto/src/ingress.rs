@@ -256,6 +256,22 @@ pub struct Ingress {
 	pub private: Option<PrivateEntry>,
 }
 
+impl Default for Ingress {
+	/// HTTP on port 80 and no HTTPS, which needs an ACME contact.
+	fn default() -> Self {
+		Self {
+			http_port: 80,
+			https_port: 443,
+			acme_email: None,
+			proxy: Proxy::default(),
+			acme_directory: None,
+			acme_ca_file: None,
+			dns: Vec::new(),
+			private: None,
+		}
+	}
+}
+
 /// The entrypoint a proxy offers to the proxies of other servers: HTTP, bound to one address.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PrivateEntry {

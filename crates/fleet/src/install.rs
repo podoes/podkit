@@ -168,11 +168,12 @@ pub async fn install_unit(
 	Ok(())
 }
 
-/// Polls the agent's health until it answers, then requires it to be this release.
+/// Polls the agent's health until it answers, requires it to be this release, and returns the
+/// client that reached it.
 ///
 /// # Errors
 /// The agent does not answer in time, or is another release.
-pub async fn await_agent<F, Fut, E>(mut connect: F) -> Result<(), InstallError>
+pub async fn await_agent<F, Fut, E>(mut connect: F) -> Result<AgentClient, InstallError>
 where
 	F: FnMut() -> Fut,
 	Fut: Future<Output = Result<AgentClient, E>>,
@@ -184,12 +185,15 @@ where
 			tokio::time::sleep(HEALTH_INTERVAL).await;
 		}
 		let health = match connect().await {
-			Ok(client) => client.health().await.map_err(|e| e.to_string()),
+			Ok(client) => match client.health().await {
+				Ok(health) => Ok((client, health)),
+				Err(e) => Err(e.to_string()),
+			},
 			Err(e) => Err(e.to_string()),
 		};
 		match health {
-			Ok(health) if health.version == VERSION => return Ok(()),
-			Ok(health) => return Err(InstallError::Version(health.version)),
+			Ok((client, health)) if health.version == VERSION => return Ok(client),
+			Ok((_, health)) => return Err(InstallError::Version(health.version)),
 			Err(e) => last_error = e,
 		}
 	}
@@ -566,7 +570,7 @@ mod tests {
 		let app = axum::Router::new().route("/v1/health", axum::routing::get(|| async { health }));
 		tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
 		let connect = || async { Ok::<_, crate::FleetError>(AgentClient::local(socket.clone())) };
-		let refused = await_agent(connect).await.unwrap_err().to_string();
+		let refused = await_agent(connect).await.err().unwrap().to_string();
 		assert_eq!(
 			refused,
 			format!("agent reports version 0.0.1, expected {VERSION}")
