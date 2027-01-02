@@ -7,6 +7,8 @@
     python3
     # scripts/startup-order.sh profiles the server's start-up with callgrind.
     valgrind
+    # scripts/build-bench.sh counts instructions with it.
+    perf
     # webauthn-rs links OpenSSL.
     openssl
     # scripts/tlc.sh model-checks verification/tla.
