@@ -28,6 +28,7 @@ pub mod ingress;
 pub mod labels;
 pub mod lease;
 pub mod logstore;
+mod logstream;
 pub mod managed;
 pub mod mcp_bridge;
 pub mod model_download;

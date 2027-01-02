@@ -11,14 +11,12 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
-use bollard::container::LogOutput;
 use bollard::models::ContainerSummaryStateEnum;
 use bytes::Bytes;
-use futures_util::{StreamExt, stream};
+use futures_util::stream;
 use proto::{
 	ContainerInfo, ContainerState, DeploySpec, DumpRequest, ErrorBody, Event, Health,
-	RestoreRequest, Stream, UploadPartsRequest, UploadRequest, VolumeDumpRequest,
-	VolumeRestoreRequest,
+	RestoreRequest, UploadPartsRequest, UploadRequest, VolumeDumpRequest, VolumeRestoreRequest,
 };
 use serde::Deserialize;
 use tokio::sync::mpsc;
@@ -760,45 +758,8 @@ async fn container_logs(
 	}
 	let follow = query.follow.unwrap_or(false);
 	Ok(ndjson(move |tx| {
-		stream_logs(podman, id, query.tail, follow, tx)
+		crate::logstream::send(podman, id, query.tail, follow, tx)
 	}))
-}
-
-async fn stream_logs(
-	podman: Podman,
-	id: String,
-	tail: Option<u32>,
-	follow: bool,
-	tx: mpsc::Sender<Event>,
-) {
-	let mut logs = std::pin::pin!(podman.logs(&id, tail, follow));
-	while let Some(item) = logs.next().await {
-		let output = match item {
-			Ok(output) => output,
-			Err(e) => {
-				let _ = tx
-					.send(Event::Failed {
-						message: e.to_string(),
-					})
-					.await;
-				return;
-			}
-		};
-		let stream = match output {
-			LogOutput::StdErr { .. } => Stream::Stderr,
-			_ => Stream::Stdout,
-		};
-		for line in String::from_utf8_lossy(output.as_ref()).lines() {
-			let event = Event::Log {
-				stream,
-				line: line.to_string(),
-			};
-			if tx.send(event).await.is_err() {
-				return;
-			}
-		}
-	}
-	let _ = tx.send(Event::Done).await;
 }
 
 async fn delete_service(

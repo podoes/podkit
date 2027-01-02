@@ -37,19 +37,15 @@ const PATIENCE: Duration = Duration::from_secs(60);
 const GAME: &str = "
 import signal, socket, sys
 
-# One write for each line: the agent sends what one write printed as a line of its own.
-def log(line):
-    sys.stdout.write(line + '\\n')
-
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 with open('/data/world', 'a') as world:
     world.write('a castle\\n')
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 s.bind(('', 27015))
-log('ready for players')
+print('ready for players')
 while True:
     message, player = s.recvfrom(1500)
-    log('a player says ' + message.decode())
+    print('a player says', message.decode())
     s.sendto(b'welcome', player)
 ";
 
@@ -114,7 +110,7 @@ async fn play(agent: &AgentClient, target: &SshTarget, backup: &Path) -> Result<
 					}
 				}
 			}
-			// It can end while the container runs, and always does when the container restarts.
+			// It ends when the container restarts.
 			sleep(Duration::from_secs(1)).await;
 		}
 	};
@@ -193,8 +189,7 @@ async fn finish(mut events: EventStream) -> Result<Event> {
 	bail!("lost the connection to the agent")
 }
 
-/// Says hello as a player would, once a second for as long as it is polled. UDP may lose a message,
-/// and a log that was just opened may hold a new line back until the next one is written.
+/// Says hello as a player would, once a second for as long as it is polled. UDP may lose a message.
 async fn greet(host: &str) -> Result<()> {
 	let socket = UdpSocket::bind("0.0.0.0:0").await?;
 	socket.connect((host, PORT)).await?;
