@@ -151,7 +151,7 @@ impl Follow {
 		let resume = self.store.cursor(&self.name);
 		let since = resume.map_or(0, |ms| ms.div_euclid(1000));
 		let dep = deployment_of(&self.name, &self.svc);
-		let mut stream = std::pin::pin!(self.podman.logs_stamped(&self.name, since, true));
+		let mut stream = std::pin::pin!(self.podman.logs_stamped(&self.name, None, since, true));
 		let mut pending = Pending::default();
 		while let Some(item) = stream.next().await {
 			let output = match item {
@@ -205,7 +205,12 @@ impl Pending {
 			Stream::Stderr => &mut self.err,
 			_ => &mut self.out,
 		};
-		carry.push_str(chunk);
+		// Podman stamps every piece of a line, not only the first.
+		carry.push_str(if carry.is_empty() {
+			chunk
+		} else {
+			split_timestamp(chunk).1
+		});
 		let mut lines = Vec::new();
 		while let Some(i) = carry.find('\n') {
 			lines.push(carry[..i].trim_end_matches('\r').to_owned());
@@ -289,6 +294,21 @@ mod tests {
 		let rest = pending.take_all(Some(3));
 		assert_eq!(rest.len(), 1);
 		assert_eq!(rest[0].line, "par");
+	}
+
+	#[test]
+	fn logstore_a_line_written_in_pieces_keeps_only_its_first_stamp() {
+		let mut pending = Pending::default();
+		let first = pending.push(
+			Stream::Stdout,
+			"2026-11-21T08:00:00.001Z a player says",
+			None,
+		);
+		assert!(first.is_empty());
+		let done = pending.push(Stream::Stdout, "2026-11-21T08:00:00.301Z  hello\n", None);
+		assert_eq!(done.len(), 1);
+		assert_eq!(done[0].line, "a player says hello");
+		assert_eq!(done[0].ts, 1_795_248_000_001);
 	}
 
 	#[test]

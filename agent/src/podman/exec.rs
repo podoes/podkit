@@ -48,9 +48,12 @@ impl Podman {
 	/// Container logs with Podman's own timestamp in front of every line, from `since` (unix
 	/// seconds; 0 for the beginning) on, following new output when `follow`. The stream ends
 	/// when the container stops, or at the end of what is stored when not following.
+	///
+	/// Never follow with a `tail`: see [`crate::logstream`].
 	pub fn logs_stamped(
 		&self,
 		name: &str,
+		tail: Option<u32>,
 		since: i64,
 		follow: bool,
 	) -> impl Stream<Item = Result<LogOutput, PodmanError>> + '_ {
@@ -63,7 +66,7 @@ impl Podman {
 					stderr: true,
 					timestamps: true,
 					since: i32::try_from(since).unwrap_or(i32::MAX),
-					tail: "all".to_string(),
+					tail: tail.map_or_else(|| "all".to_string(), |n| n.to_string()),
 					..Default::default()
 				}),
 			)

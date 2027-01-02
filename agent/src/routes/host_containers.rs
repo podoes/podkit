@@ -2,7 +2,7 @@ use super::{
 	ApiError, Arc, Ctx, Deserialize, HostAction, HostContainers, HostError, HostInspect, Json,
 	LogsQuery, Path, PruneRequest, Pruned, Query, Reclaimable, ReclaimableRequest, Response,
 	Router, State, StatusCode, TerminalQuery, WebSocketUpgrade, get, host, ndjson, open_terminal,
-	post, stream_logs,
+	post,
 };
 
 /// The whole host, podkit's or not; see [`crate::host`].
@@ -68,7 +68,7 @@ async fn host_logs(
 	host::unmanaged(&podman, &host::host_of(&ctx), &id).await?;
 	let follow = query.follow.unwrap_or(false);
 	Ok(ndjson(move |tx| {
-		stream_logs(podman, id, query.tail, follow, tx)
+		crate::logstream::send(podman, id, query.tail, follow, tx)
 	}))
 }
 

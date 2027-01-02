@@ -16,7 +16,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use bollard::Docker;
-use bollard::container::LogOutput;
 use bollard::exec::{CreateExecOptions, StartExecResults};
 use futures_util::StreamExt;
 use proto::{CronRunRequest, CronTarget, Event, NetworkAttach, RegistryAuth, Stream, VolumeMount};
@@ -24,6 +23,7 @@ use tokio::sync::mpsc;
 
 use crate::Ctx;
 use crate::backup::exit_code_within;
+use crate::logstream::Lines;
 use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman};
 
@@ -75,48 +75,8 @@ pub async fn run(ctx: Arc<Ctx>, req: CronRunRequest, tx: mpsc::Sender<Event>) {
 	let _ = tx.send(event).await;
 }
 
-/// Splits output into lines. A line ends at `\n`; one cut short by the end of the stream is
-/// still a line.
-#[derive(Default)]
-struct Lines {
-	out: Vec<u8>,
-	err: Vec<u8>,
-}
-
-impl Lines {
-	fn feed(&mut self, chunk: &LogOutput) -> Vec<(Stream, String)> {
-		let (stream, buf) = match chunk {
-			LogOutput::StdErr { .. } => (Stream::Stderr, &mut self.err),
-			_ => (Stream::Stdout, &mut self.out),
-		};
-		buf.extend_from_slice(chunk.as_ref());
-		let mut lines = Vec::new();
-		while let Some(end) = buf.iter().position(|b| *b == b'\n') {
-			let rest = buf.split_off(end + 1);
-			let line = std::mem::replace(buf, rest);
-			lines.push((stream, text(&line[..end])));
-		}
-		lines
-	}
-
-	fn finish(&mut self) -> Vec<(Stream, String)> {
-		let mut lines = Vec::new();
-		for (stream, buf) in [
-			(Stream::Stdout, &mut self.out),
-			(Stream::Stderr, &mut self.err),
-		] {
-			if !buf.is_empty() {
-				lines.push((stream, text(buf)));
-				buf.clear();
-			}
-		}
-		lines
-	}
-}
-
-fn text(bytes: &[u8]) -> String {
-	let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
-	let mut line = String::from_utf8_lossy(bytes).into_owned();
+/// A line as it is sent on; no longer than [`MAX_LINE`].
+fn clip(mut line: String) -> String {
 	if line.len() > MAX_LINE {
 		let mut end = MAX_LINE;
 		while !line.is_char_boundary(end) {
@@ -129,6 +89,7 @@ fn text(bytes: &[u8]) -> String {
 
 async fn send(tx: &mpsc::Sender<Event>, lines: Vec<(Stream, String)>) -> Result<(), String> {
 	for (stream, line) in lines {
+		let line = clip(line);
 		tx.send(Event::Log { stream, line })
 			.await
 			.map_err(|_| "the server stopped the run".to_owned())?;
@@ -450,45 +411,12 @@ pub(crate) async fn run_container(
 
 #[cfg(test)]
 mod tests {
-	use bytes::Bytes;
-
 	use super::*;
-
-	fn out(s: &str) -> LogOutput {
-		LogOutput::StdOut {
-			message: Bytes::from(s.to_owned()),
-		}
-	}
-
-	fn err(s: &str) -> LogOutput {
-		LogOutput::StdErr {
-			message: Bytes::from(s.to_owned()),
-		}
-	}
-
-	#[test]
-	fn lines_are_split_across_chunks_and_streams() {
-		let mut lines = Lines::default();
-		assert_eq!(
-			lines.feed(&out("one\ntw")),
-			[(Stream::Stdout, "one".to_owned())]
-		);
-		assert_eq!(
-			lines.feed(&err("bad\r\n")),
-			[(Stream::Stderr, "bad".to_owned())]
-		);
-		assert_eq!(
-			lines.feed(&out("o\nthree")),
-			[(Stream::Stdout, "two".to_owned())]
-		);
-		assert_eq!(lines.finish(), [(Stream::Stdout, "three".to_owned())]);
-		assert!(lines.finish().is_empty());
-	}
 
 	#[test]
 	fn a_long_line_is_cut_on_a_character_boundary() {
 		let long = "é".repeat(MAX_LINE);
-		let cut = text(long.as_bytes());
+		let cut = clip(long);
 		assert!(cut.len() <= MAX_LINE);
 		assert!(cut.chars().all(|c| c == 'é'));
 	}
