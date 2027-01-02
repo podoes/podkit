@@ -27,6 +27,7 @@ use tracing::warn;
 
 use crate::Ctx;
 use crate::deploy::emit;
+use crate::logstream::Lines;
 use crate::oneoff::OneOff;
 use crate::podman::{ContainerSpec, Podman, PodmanError};
 
@@ -277,6 +278,51 @@ async fn execute(
 	result
 }
 
+/// What the downloader prints, as whole lines without the token. Podman hands a line over in the
+/// pieces it was written in, and a token cut in two would not be recognized.
+struct Output<'a> {
+	token: Option<&'a str>,
+	lines: Lines,
+	/// The last lines, for the message of a failure.
+	tail: VecDeque<String>,
+}
+
+impl<'a> Output<'a> {
+	fn new(token: Option<&'a str>) -> Self {
+		Self {
+			token,
+			lines: Lines::default(),
+			tail: VecDeque::new(),
+		}
+	}
+
+	fn feed(&mut self, chunk: &LogOutput) -> Vec<Event> {
+		let lines = self.lines.feed(chunk);
+		self.events(lines)
+	}
+
+	fn finish(&mut self) -> Vec<Event> {
+		let lines = self.lines.finish();
+		self.events(lines)
+	}
+
+	fn events(&mut self, lines: Vec<(Stream, String)>) -> Vec<Event> {
+		let mut events = Vec::new();
+		for (stream, line) in lines {
+			let line = scrub(&line, self.token);
+			if line.trim().is_empty() {
+				continue;
+			}
+			if self.tail.len() == TAIL_LINES {
+				self.tail.pop_front();
+			}
+			self.tail.push_back(line.clone());
+			events.push(Event::Log { stream, line });
+		}
+		events
+	}
+}
+
 /// Starts the created container and follows it to its exit.
 async fn download(
 	ctx: &Ctx,
@@ -285,7 +331,6 @@ async fn download(
 	podman: &Podman,
 	name: &str,
 ) -> Result<(), String> {
-	let token = req.token.as_deref();
 	podman
 		.start(name)
 		.await
@@ -304,26 +349,14 @@ async fn download(
 
 	let mut logs = std::pin::pin!(podman.logs(name, None, true));
 	let mut ticker = tokio::time::interval(PROGRESS_INTERVAL);
-	let mut tail: VecDeque<String> = VecDeque::new();
+	let mut printed = Output::new(req.token.as_deref());
 	loop {
 		tokio::select! {
 			item = logs.next() => {
 				let Some(item) = item else { break };
-				let output = item.map_err(|e| format!("reading downloader logs failed: {e}"))?;
-				let stream = match output {
-					LogOutput::StdErr { .. } => Stream::Stderr,
-					_ => Stream::Stdout,
-				};
-				for line in String::from_utf8_lossy(output.as_ref()).lines() {
-					let line = scrub(line, token);
-					if line.trim().is_empty() {
-						continue;
-					}
-					if tail.len() == TAIL_LINES {
-						tail.pop_front();
-					}
-					tail.push_back(line.clone());
-					emit(tx, Event::Log { stream, line }).await?;
+				let chunk = item.map_err(|e| format!("reading downloader logs failed: {e}"))?;
+				for event in printed.feed(&chunk) {
+					emit(tx, event).await?;
 				}
 			}
 			_ = ticker.tick() => {
@@ -333,10 +366,13 @@ async fn download(
 			}
 		}
 	}
+	for event in printed.finish() {
+		emit(tx, event).await?;
+	}
 
 	let code = exit_code(podman, name).await?;
 	if code != 0 {
-		return Err(failure_message(code, &tail));
+		return Err(failure_message(code, &printed.tail));
 	}
 	Ok(())
 }
@@ -419,6 +455,27 @@ mod tests {
 		let shown = format!("{:?}", request());
 		assert!(!shown.contains("hf_secrettoken123"));
 		assert!(shown.contains("redacted"));
+	}
+
+	#[test]
+	fn a_token_printed_in_two_pieces_is_hidden() {
+		let out = |s: &'static str| LogOutput::StdOut { message: s.into() };
+		let text = |events: Vec<Event>| -> Vec<String> {
+			events
+				.into_iter()
+				.map(|e| match e {
+					Event::Log { line, .. } => line,
+					other => panic!("{other:?}"),
+				})
+				.collect()
+		};
+		let mut printed = Output::new(Some("hf_secrettoken123"));
+		assert!(text(printed.feed(&out("using hf_secret"))).is_empty());
+		let line = text(printed.feed(&out("token123 now\n\nlast"))).join("|");
+		assert_eq!(line, scrub("using hf_secrettoken123 now", printed.token));
+		assert!(!line.contains("secret") && !line.contains("token123"));
+		assert_eq!(text(printed.finish()), ["last"]);
+		assert_eq!(printed.tail, [line.as_str(), "last"]);
 	}
 
 	#[test]
