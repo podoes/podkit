@@ -268,6 +268,11 @@ static VOLATILE: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
 			r#"(class="cn-log-time">)\d\d:\d\d:\d\d<"#,
 			"${1}WHEN<",
 		),
+		// The seed's builds are from the days before, which early in a month is last month.
+		(
+			r#"(Build minutes</(?:span|th)>\n<(?:span class="cn-meter-value"|td data-label="Used")>)\d+ min"#,
+			"${1}N min",
+		),
 		// The test process's own memory.
 		(r"(Control plane</dt>\n<dd>)\d+ MB", "${1}SIZE"),
 		// The version of a template's image moves with every update of it.
